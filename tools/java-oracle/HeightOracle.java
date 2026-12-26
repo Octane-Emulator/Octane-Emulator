@@ -7,12 +7,7 @@ import polaris.hotel.rooms.StackHeightCode;
  * StackHeightCode -- vendored unmodified next to this file -- so the Rust port is held to the
  * emulator's behaviour rather than to a reading of it.
  *
- * <p>Run from the repository root:
- *
- * <pre>
- * java --source-path tools/java-oracle tools/java-oracle/HeightOracle.java \
- *     &gt; crates/game/tests/golden/height-oracle.txt
- * </pre>
+ * <p>Run it with regenerate.sh, next to this file.
  */
 public final class HeightOracle {
 

@@ -289,11 +289,39 @@ rejected because furniture heights arrive as decimals and are added up as decima
 furniture is meant to line up, and nothing about being more exact makes a hotel's furniture sit where
 its builder put it.
 
-**What the floor deliberately does not carry** is a pathfinder's working state. The reference
-implementation keeps the cost so far, the guess at the cost remaining and the tile it came from on
-the tiles themselves: per-search state on shared data, where two searches in one room write over each
-other and the only thing keeping them apart is that the room cycle happens to run them one at a time.
-A search here will carry its own, so the floor it reads is a floor it cannot write to.
+## Walking
+
+Two halves: `path.rs` finds the way, `unit.rs` takes it one step a cycle.
+
+**The paths are the emulator's, square for square.** `PathOracle.java` runs the emulator's own
+`GridSearch`, vendored unmodified, across 616 rooms made up at random: walls, seats, steps, people
+standing about, squares the walker may override, and every combination of the room's settings. The
+Rust has to find the same path in each. Three things in there are worth knowing:
+
+- **A diagonal costs eleven against a straight step's ten.** The emulator also has a fourteen, which
+  is what a diagonal measures, but only code nothing calls any more reads it.
+- **The climb onto a seat is measured to where the unit was sent, not to the seat.** For somebody
+  clicking a chair that is the same square. It differs only on a seat the walker may override,
+  passed on the way to somewhere higher; it is kept, and named in the code.
+- **Somebody by the door does not stop a path being planned, but does stop the step.** The search
+  makes an exception within two squares of the door and the step makes none, so a unit sets off and
+  stops short if they have not moved on by the time it gets there.
+
+**The search owns its working state**, where the emulator reuses one set of buffers per room behind a
+lock and its searches take turns.
+
+**There is no clock.** The emulator gives up after 25 milliseconds and the unit stays where it is, so
+whether a click works can depend on how busy the machine is. A search ends on its own: each square is
+expanded at most once, and a floor has at most 65,536.
+
+**A unit is told to the clients as where it was and where it is stepping to.** `Unit::announce` hands
+out that record and moves on where the next one starts from, so one call serves the whole room. Two
+details of the emulator's packet are settled rather than copied: statuses come in a fixed order,
+where the emulator walks a hash map whose order changes from run to run, and stopping a unit drops
+its path, where the emulator keeps the old squares and could walk them after a roller moved it.
+
+`unit.rs` covers a floor with no furniture. Sitting, lying down, standing on furniture and gates wait
+for items; riding waits for pets; leaving by the door waits for the room itself.
 
 ## One decision that needs a second opinion
 

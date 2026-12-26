@@ -3,13 +3,7 @@
 //! `tests/golden/height-oracle.txt` is produced by `tools/java-oracle/HeightOracle.java`, which
 //! calls the emulator's own `StackHeightCode` -- vendored unmodified under
 //! `tools/java-oracle/polaris/hotel/rooms/` -- so what is compared here is this port against that
-//! class, not against a reading of it. Regenerate from the repository root with:
-//!
-//! ```text
-//! javac -d /tmp/oracle tools/java-oracle/HeightOracle.java \
-//!     tools/java-oracle/polaris/hotel/rooms/StackHeightCode.java
-//! java -cp /tmp/oracle HeightOracle > crates/game/tests/golden/height-oracle.txt
-//! ```
+//! class, not against a reading of it. Regenerate it with `tools/java-oracle/regenerate.sh`.
 //!
 //! CI regenerates it and fails on any difference, so a golden file edited by hand -- which would
 //! let this pass against nothing -- is caught.

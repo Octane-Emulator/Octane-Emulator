@@ -43,19 +43,14 @@ jobs:
           java-version: "21"
       # The golden files are the reference implementation's own output. Regenerating them here means
       # a hand-edited golden file — which would let a fidelity test pass against nothing — fails.
-      - name: Regenerate and compare the packet framing
+      # The classes under tools/java-oracle/polaris are the emulator's own, vendored unmodified, so
+      # what is compared is the port against them rather than against a reading of them.
+      - name: Regenerate the golden files
+        run: tools/java-oracle/regenerate.sh
+      - name: Nothing changed
         run: |
-          java tools/java-oracle/Oracle.java > /tmp/java-oracle.txt
-          diff -u crates/protocol/tests/golden/java-oracle.txt /tmp/java-oracle.txt
-      # This one compiles the emulator's own StackHeightCode, vendored unmodified, so what is
-      # compared is the port against that class rather than against a reading of it.
-      - name: Regenerate and compare the stacking height codes
-        run: |
-          javac -d /tmp/oracle-classes \
-            tools/java-oracle/HeightOracle.java \
-            tools/java-oracle/polaris/hotel/rooms/StackHeightCode.java
-          java -cp /tmp/oracle-classes HeightOracle > /tmp/height-oracle.txt
-          diff -u crates/game/tests/golden/height-oracle.txt /tmp/height-oracle.txt
+          git add --all
+          git diff --cached --exit-code
 
   database:
     name: migrations against a real MariaDB

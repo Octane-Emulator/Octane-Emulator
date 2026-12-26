@@ -71,3 +71,11 @@ fn every_direction_is_listed_once_in_the_order_the_client_numbers_them() {
         assert_eq!(usize::from(direction.rotation()), number);
     }
 }
+
+#[test]
+fn two_directions_are_never_more_than_a_half_turn_apart() {
+    assert_eq!(Direction::North.eighths_from(Direction::North), 0);
+    assert_eq!(Direction::North.eighths_from(Direction::NorthWest), 1);
+    assert_eq!(Direction::NorthWest.eighths_from(Direction::North), 1);
+    assert_eq!(Direction::East.eighths_from(Direction::West), 4);
+}

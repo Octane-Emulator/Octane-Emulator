@@ -1,5 +1,9 @@
 //! The eight directions a unit or an item can face.
 
+use std::cmp::Ordering;
+
+use crate::tile::Position;
+
 /// One of the eight directions, numbered as the client numbers them: 0 is north, and each step is
 /// an eighth turn clockwise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -60,6 +64,32 @@ impl Direction {
             // 0, and nothing else: rem_euclid(8) is 0..=7.
             _ => Self::North,
         }
+    }
+
+    /// The direction from one square towards another, however far apart, or nothing when they are
+    /// the same square.
+    ///
+    /// Anything off both axes is a diagonal, even one across and ten down.
+    #[must_use]
+    pub fn towards(from: Position, to: Position) -> Option<Self> {
+        match (to.x.cmp(&from.x), to.y.cmp(&from.y)) {
+            (Ordering::Equal, Ordering::Equal) => None,
+            (Ordering::Equal, Ordering::Less) => Some(Self::North),
+            (Ordering::Greater, Ordering::Less) => Some(Self::NorthEast),
+            (Ordering::Greater, Ordering::Equal) => Some(Self::East),
+            (Ordering::Greater, Ordering::Greater) => Some(Self::SouthEast),
+            (Ordering::Equal, Ordering::Greater) => Some(Self::South),
+            (Ordering::Less, Ordering::Greater) => Some(Self::SouthWest),
+            (Ordering::Less, Ordering::Equal) => Some(Self::West),
+            (Ordering::Less, Ordering::Less) => Some(Self::NorthWest),
+        }
+    }
+
+    /// How many eighth turns lie between two directions, the short way round: 0 to 4.
+    #[must_use]
+    pub const fn eighths_from(self, other: Self) -> u8 {
+        let apart = self.rotation().abs_diff(other.rotation());
+        if apart > 4 { 8 - apart } else { apart }
     }
 
     /// The number the client knows this direction by.

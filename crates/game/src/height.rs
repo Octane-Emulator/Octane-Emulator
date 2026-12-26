@@ -65,3 +65,23 @@ pub fn decode(code: i16) -> f64 {
 pub fn is_blocked(code: i16) -> bool {
     code != NO_TILE && (code.cast_unsigned() & BLOCKED_BIT) != 0
 }
+
+/// Writes a height as the text a unit's status carries it in.
+///
+/// The reference implementation joins its heights into the packet as text, so what the client gets
+/// is whatever Java writes for a double: `1.0` rather than `1`, and `1.0E-4` below a thousandth or
+/// from ten million up. Both languages write the shortest digits that read back as the same number,
+/// so only the shape around them differs.
+#[must_use]
+pub fn text(height: f64) -> String {
+    let size = height.abs();
+    if size == 0.0 || (1e-3..1e7).contains(&size) {
+        return format!("{height:?}");
+    }
+
+    let text = format!("{height:E}");
+    match text.split_once('E') {
+        Some((digits, exponent)) if !digits.contains('.') => format!("{digits}.0E{exponent}"),
+        _ => text,
+    }
+}
