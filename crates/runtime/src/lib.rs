@@ -38,7 +38,7 @@ mod room;
 mod schedule;
 mod shard;
 
-pub use room::{Room, RoomId, Tick};
+pub use room::{Next, Room, RoomId, Tick};
 pub use schedule::{Advance, CatchUp, advance};
 pub use shard::{
     MAX_WORKERS, SendError, ShardConfig, ShardConfigError, ShardPool, default_workers,

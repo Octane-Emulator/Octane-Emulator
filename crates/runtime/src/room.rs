@@ -63,8 +63,22 @@ pub trait Room: Send + 'static {
     /// Advances the room by one cycle.
     ///
     /// Called every [`crate::ShardConfig::period`] — 500 ms in the reference implementation — for as
-    /// long as the room is in the shard.
-    fn tick(&mut self, tick: Tick);
+    /// long as the room is in the shard. The answer says whether there is to be another: a room is the
+    /// only one who knows it has been empty long enough, and the shard is the only one who can let go
+    /// of it.
+    fn tick(&mut self, tick: Tick) -> Next;
+}
+
+/// What a room wants after a cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Next {
+    /// To be cycled again.
+    Run,
+    /// To be dropped: it has nothing left to do.
+    ///
+    /// A command already on its way to a room that closes is dropped with it, as one for any room
+    /// the shard does not hold is.
+    Close,
 }
 
 /// What a room is told about the cycle it is running.

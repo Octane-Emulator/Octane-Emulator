@@ -22,18 +22,17 @@ fn parse(model: shipped::Model) -> Layout {
 
 #[test]
 fn every_shipped_model_parses_to_the_floor_it_describes() {
-    // Width, length and the number of squares read one by one, worked out from the models
-    // themselves and from the reference implementation's parse.
+    // Width and length, worked out from the models themselves.
     let expected = [
-        ("model_s", 6, 8, 48),
-        ("custom_model", 29, 13, 377),
-        ("cinema_a", 24, 29, 696),
-        ("the_den", 16, 46, 720),
-        ("model_1", 34, 49, 1666),
-        ("model_0", 69, 10, 690),
+        ("model_s", 6, 8),
+        ("custom_model", 29, 13),
+        ("cinema_a", 24, 29),
+        ("the_den", 16, 46),
+        ("model_1", 34, 49),
+        ("model_0", 69, 10),
     ];
 
-    for (model, (name, width, length, squares)) in shipped::ALL.iter().zip(expected) {
+    for (model, (name, width, length)) in shipped::ALL.iter().zip(expected) {
         assert_eq!(
             model.0, name,
             "the fixtures are in a different order than expected"
@@ -42,7 +41,6 @@ fn every_shipped_model_parses_to_the_floor_it_describes() {
 
         assert_eq!(layout.width(), width, "{name}: width");
         assert_eq!(layout.length(), length, "{name}: length");
-        assert_eq!(layout.squares(), squares, "{name}: squares read one by one");
         assert_eq!(
             layout.tiles().count(),
             usize::from(width) * usize::from(length),
@@ -52,8 +50,7 @@ fn every_shipped_model_parses_to_the_floor_it_describes() {
 }
 
 /// `the_den` has one row of twenty where the other forty-five are sixteen. The reference
-/// implementation cannot read such a row square by square, so the whole row is no floor at all —
-/// and it counts none of it, which is why 46 rows of 16 come to 720 squares rather than 736.
+/// implementation cannot read such a row square by square, so the whole row is no floor at all.
 #[test]
 fn a_row_of_the_wrong_length_is_no_floor_at_all() {
     let layout = parse(shipped::THE_DEN);
@@ -65,12 +62,6 @@ fn a_row_of_the_wrong_length_is_no_floor_at_all() {
         assert_eq!(tile.state(), TileState::Invalid, "the_den ({x}, 23)");
         assert!(!tile.is_walkable());
     }
-
-    assert_eq!(
-        layout.squares(),
-        45 * 16,
-        "the unreadable row counts for nothing"
-    );
 
     // The rows either side are read as written: row 22 is `xxx00xxxxxxxxxxx`, so the door at (3, 22)
     // is floor, and row 24 is floor all the way across. The hole therefore cuts the door's end of
@@ -212,7 +203,7 @@ fn a_separator_after_the_last_row_adds_no_row() {
 
     assert_eq!(plain.length(), 2);
     assert_eq!(trailing.length(), 2);
-    assert_eq!(plain, trailing);
+    assert!(plain.tiles().eq(trailing.tiles()));
 }
 
 /// A door outside the model falls back to the first square that is floor, read row by row.
@@ -276,7 +267,7 @@ fn a_capital_letter_reads_as_the_small_one() {
     let upper = Layout::parse("0B0\r000", 0, 1, 0).expect("a floor");
     let lower = Layout::parse("0b0\r000", 0, 1, 0).expect("a floor");
 
-    assert_eq!(upper, lower);
+    assert!(upper.tiles().eq(lower.tiles()));
     assert_eq!(
         upper
             .tile(Position::new(1, 0))

@@ -6,9 +6,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 
-use crate::{CatchUp, Room, RoomId, Tick, schedule};
+use crate::{CatchUp, Next, Room, RoomId, Tick, schedule};
 
 /// The largest number of workers a pool will start.
 pub const MAX_WORKERS: usize = 64;
@@ -301,11 +301,10 @@ fn apply_message<R: Room>(rooms: &mut HashMap<RoomId, Hosted<R>>, message: Messa
             rooms.remove(&id);
         }
         Message::Command(id, command) => {
-            if let Some(hosted) = rooms.get_mut(&id) {
-                let id_for_log = id;
-                if guard(id_for_log, "command", || hosted.room.apply(command)).is_err() {
-                    rooms.remove(&id);
-                }
+            if let Some(hosted) = rooms.get_mut(&id)
+                && guard(id, "command", || hosted.room.apply(command)).is_err()
+            {
+                rooms.remove(&id);
             }
         }
         // Handled by the loop, which stops rather than calling this.
@@ -330,25 +329,30 @@ fn run_due_cycles<R: Room>(
     }
 
     let mut failed = Vec::new();
+    let mut closed = Vec::new();
     for (id, hosted) in rooms.iter_mut() {
         let started = Instant::now();
-        let mut broke = false;
+        let mut outcome = Ok(Next::Run);
 
         for cycle in 0..plan.cycles {
             let tick = Tick {
                 count: hosted.cycles,
                 skipped: if cycle == 0 { plan.skipped } else { 0 },
             };
-            if guard(*id, "cycle", || hosted.room.tick(tick)).is_err() {
-                broke = true;
+            outcome = guard(*id, "cycle", || hosted.room.tick(tick));
+            if outcome != Ok(Next::Run) {
                 break;
             }
             hosted.cycles = hosted.cycles.saturating_add(1);
         }
 
-        if broke {
-            failed.push(*id);
-            continue;
+        match outcome {
+            Ok(Next::Run) => {}
+            Ok(Next::Close) => closed.push(*id),
+            Err(Panicked) => {
+                failed.push(*id);
+                continue;
+            }
         }
 
         let took = started.elapsed();
@@ -361,6 +365,10 @@ fn run_due_cycles<R: Room>(
     // the reference implementation's choice to keep cycling it is not one worth reproducing.
     for id in failed {
         error!(worker, room = %id, "room dropped after it panicked");
+        rooms.remove(&id);
+    }
+    for id in closed {
+        debug!(worker, room = %id, "room closed");
         rooms.remove(&id);
     }
 
@@ -379,12 +387,17 @@ fn should_report<R>(hosted: &mut Hosted<R>, now: Instant, interval: Duration) ->
     true
 }
 
+/// A room panicked. What it panicked with has been logged by then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Panicked;
+
 /// Runs `body`, containing a panic instead of letting it reach the worker loop.
 ///
 /// This is the counterpart of the reference implementation's `catch (Throwable)` around a room
 /// cycle: one room must not be able to stop the rooms beside it, let alone the hotel.
-fn guard<F: FnOnce()>(room: RoomId, what: &str, body: F) -> Result<(), ()> {
+fn guard<T>(room: RoomId, what: &str, body: impl FnOnce() -> T) -> Result<T, Panicked> {
     catch_unwind(AssertUnwindSafe(body)).map_err(|_| {
         error!(room = %room, what, "room panicked");
+        Panicked
     })
 }

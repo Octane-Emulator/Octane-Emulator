@@ -69,10 +69,10 @@ Each crate may only depend on the ones above it.
 | Crate | Holds | Status |
 |---|---|---|
 | `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
-| `runtime` | shard workers, room ownership, tick loop | **done**, 19 tests; session actors still to come |
+| `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests; session actors still to come |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 45 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests; resolving a ticket waits for `persistence` |
-| `game` | rooms, units, items, wired | after `net` |
+| `game` | rooms, units, items, wired | floor, walking and running rooms **done**, 112 tests; items next |
 | `persistence` | MariaDB access, migrations | alongside `game` |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
@@ -321,7 +321,39 @@ where the emulator walks a hash map whose order changes from run to run, and sto
 its path, where the emulator keeps the old squares and could walk them after a roller moved it.
 
 `unit.rs` covers a floor with no furniture. Sitting, lying down, standing on furniture and gates wait
-for items; riding waits for pets; leaving by the door waits for the room itself.
+for items; riding waits for pets.
+
+## A running room
+
+`Room` is the floor, the people on it and the rules, and the first thing here that a shard can run. It
+is driven by commands (`Enter`, `Leave`, `Walk`, `Look`) and by its own cycle, and answers by sending
+packets to the `Client` of everybody in it. `Client` is a trait, so the room knows nothing of sockets,
+and its tests read what each client heard.
+
+**What the clients are told is the emulator's, byte for byte.** Every packet a room sends is compared
+with whole frames written by the emulator's own composers.
+
+**A visit has a number of its own.** Commands name the visit and not the user, so a request still on
+its way from a connection that has been replaced, its goodbye above all, cannot touch the user's new
+visit.
+
+**A visit ends in one place.** Whatever the reason, the square is freed, the others are told and the
+client hears why. If the room itself goes, because it was closed or because it panicked, the client is
+dropped, and the drop is what the session has to listen for.
+
+Where this differs from the emulator, on purpose:
+
+| Thing | The emulator | Here |
+|---|---|---|
+| Order of turns in a cycle | a hash map's | the order people came in |
+| Clicks over the limit of fifteen a second | the last is kept and answered in place of the next one, so the unit goes to the older of the two | the last is kept and answered at the next cycle |
+| Being asleep | a flag, and also a number of cycles that ignores the room's own setting | one flag, which is what the clients were told |
+| Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
+| A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
+
+An empty room asks its shard to close it after half a minute. Not here yet: who may come in at all
+(passwords, bans, doorbells, full rooms), bots, pets, teleporters, dances and signs, and the reading
+of the client's own packets, which comes with joining this to `net` and `session`.
 
 ## One decision that needs a second opinion
 

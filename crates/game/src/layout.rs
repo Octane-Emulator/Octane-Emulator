@@ -52,7 +52,7 @@ pub struct Layout {
     door: Position,
     door_height: u8,
     door_direction: Direction,
-    squares: u32,
+    map: String,
 }
 
 impl Layout {
@@ -82,7 +82,6 @@ impl Layout {
         }
 
         let mut tiles = Vec::with_capacity(width * length);
-        let mut squares: u32 = 0;
 
         for (y, row) in rows.iter().enumerate() {
             // A row of the wrong length cannot be read square by square, so the whole row is
@@ -101,7 +100,6 @@ impl Layout {
 
                 let square = row.chars().nth(x).unwrap_or(' ');
                 let (state, model_height) = read_square(square);
-                squares = squares.saturating_add(1);
                 tiles.push(Tile::new(position, model_height, state));
             }
         }
@@ -113,7 +111,8 @@ impl Layout {
             door: Position::new(0, 0),
             door_height: 0,
             door_direction: Direction::from_rotation(door_direction),
-            squares,
+            // The model as the client is given it, which it reads for itself.
+            map: model.replace("\r\n", "\r"),
         };
 
         layout.settle_door(door_x, door_y)?;
@@ -181,10 +180,10 @@ impl Layout {
         self.length
     }
 
-    /// How many squares were read one by one, which leaves out every row of the wrong length.
+    /// The model as the client reads it: a character a square, rows ending in a carriage return.
     #[must_use]
-    pub const fn squares(&self) -> u32 {
-        self.squares
+    pub fn map(&self) -> &str {
+        &self.map
     }
 
     /// Where a unit entering the room arrives.

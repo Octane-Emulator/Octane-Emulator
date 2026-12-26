@@ -13,9 +13,10 @@ trap 'rm -rf "$classes"' EXIT
 
 find "$here" -name '*.java' -print0 | xargs -0 javac -encoding UTF-8 -d "$classes"
 
-run() { java -cp "$classes" "$1" > "$root/$2"; }
+run() { java -Dstdout.encoding=UTF-8 -cp "$classes" "$1" > "$root/$2"; }
 
 run Oracle crates/protocol/tests/golden/java-oracle.txt
 run HeightOracle crates/game/tests/golden/height-oracle.txt
 run UnitOracle crates/game/tests/golden/unit-oracle.txt
 run polaris.hotel.rooms.pathfinding.impl.PathOracle crates/game/tests/golden/path-oracle.txt
+run polaris.hotel.rooms.RoomOracle crates/game/tests/golden/room-oracle.txt

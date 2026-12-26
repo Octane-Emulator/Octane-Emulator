@@ -9,6 +9,6 @@ diff in a golden file is then the behaviour change, stated.
 
 Two things next to this directory are ours, not the emulator's:
 
-- `../stubs/` stands in for `Item`, `RoomUnit` and `RoomLayout`, which `RoomTile` names but no oracle uses.
-- `../oracles/` holds the oracle that has to live in the emulator's package to reach a
-  package-private class.
+- `../stubs/` stands in for what these classes name and an oracle has no use for, or fills in itself.
+- `../oracles/` holds the oracles that have to live in the emulator's packages to reach
+  package-private classes.

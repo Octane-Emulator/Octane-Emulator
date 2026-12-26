@@ -8,8 +8,8 @@ byte for byte, and read the same schema. Nothing here is a redesign of the game 
 hotel with a different engine underneath.
 
 > **Status: early.** A client can connect, its packets are decoded, rate limited and delivered, the
-> server can write back, the rules that decide who may log in are in place, and units walk about a
-> room's floor. The layers are not joined up yet, and items and wired are missing. This does not run
+> server can write back, the rules that decide who may log in are in place, and a room runs with people
+> walking about in it. The layers are not joined up yet, and items and wired are missing. This does not run
 > a hotel yet.
 
 ## What is here
@@ -17,11 +17,11 @@ hotel with a different engine underneath.
 | Crate | What it does | State |
 |---|---|---|
 | [`polaris-protocol`](crates/protocol) | Frame codec, packet body reader and writer, headers | Complete — 45 tests, byte-exact against the Java |
-| [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 19 tests; session actors still to come |
+| [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 20 tests; session actors still to come |
 | [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 45 tests, 14 against real sockets; TLS not yet |
 | [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests; resolving a ticket waits for the database |
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 39 tests, 7 against a real MariaDB in CI |
-| [`polaris-game`](crates/game) | The room: its floor, and who walks on it | Floor, pathfinding and walking units complete, paths and height codes held to the emulator's own classes; furniture, riding and wired not yet |
+| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking and running rooms complete — 112 tests, held to the emulator's own classes; furniture, pets and wired not yet |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite

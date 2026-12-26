@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use polaris_runtime::{
-    CatchUp, MAX_WORKERS, Room, RoomId, ShardConfig, ShardConfigError, ShardPool, Tick,
+    CatchUp, MAX_WORKERS, Next, Room, RoomId, ShardConfig, ShardConfigError, ShardPool, Tick,
 };
 
 /// What a test room reports it was asked to do.
@@ -34,6 +34,8 @@ struct Recorder {
     id: RoomId,
     log: Log,
     panic_on_tick: bool,
+    /// The cycle after which the room asks to be closed.
+    close_after: Option<u64>,
 }
 
 impl Recorder {
@@ -42,12 +44,20 @@ impl Recorder {
             id: RoomId::new(id),
             log: Arc::clone(log),
             panic_on_tick: false,
+            close_after: None,
         }
     }
 
     fn panicking(id: i32, log: &Log) -> Self {
         Self {
             panic_on_tick: true,
+            ..Self::new(id, log)
+        }
+    }
+
+    fn closing_after(cycles: u64, id: i32, log: &Log) -> Self {
+        Self {
+            close_after: Some(cycles),
             ..Self::new(id, log)
         }
     }
@@ -71,10 +81,14 @@ impl Room for Recorder {
         self.record(Event::Applied(self.id.get(), command));
     }
 
-    fn tick(&mut self, tick: Tick) {
+    fn tick(&mut self, tick: Tick) -> Next {
         // Recorded before panicking, so the lock is never held across the unwind.
         self.record(Event::Ticked(self.id.get(), tick.count));
         assert!(!self.panic_on_tick, "this room panics on purpose");
+        match self.close_after {
+            Some(last) if tick.count >= last => Next::Close,
+            _ => Next::Run,
+        }
     }
 }
 
@@ -241,6 +255,33 @@ fn a_removed_room_stops_cycling() {
         after_removal,
         "a removed room kept cycling"
     );
+    assert_eq!(pool.shutdown(), 0);
+}
+
+/// A room says for itself when it is done. The room beside it, on the same worker, keeps going, and
+/// the shard hands the closed one nothing more.
+#[test]
+fn a_room_that_asks_to_close_is_dropped() {
+    let log = log();
+    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    pool.insert(Recorder::closing_after(1, 1, &log)).unwrap();
+    pool.insert(Recorder::new(2, &log)).unwrap();
+
+    wait_until(&log, "the other room to keep going", |seen| {
+        ticks_of(seen, 2) >= 4
+    });
+    pool.send(RoomId::new(1), "too late".to_owned()).unwrap();
+    pool.send(RoomId::new(2), "still here".to_owned()).unwrap();
+    let seen = wait_until(&log, "the command", |seen| {
+        seen.iter().any(|event| matches!(event, Event::Applied(..)))
+    });
+
+    assert_eq!(
+        ticks_of(&seen, 1),
+        2,
+        "it ran the cycle it closed in and no more"
+    );
+    assert!(!seen.contains(&Event::Applied(1, "too late".to_owned())));
     assert_eq!(pool.shutdown(), 0);
 }
 

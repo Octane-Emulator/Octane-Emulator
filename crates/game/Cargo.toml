@@ -10,4 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
+polaris-protocol = { workspace = true }
+polaris-runtime = { workspace = true }
 thiserror = { workspace = true }
+tracing = { workspace = true }

@@ -420,7 +420,11 @@ fn who_stands_where_is_remembered_square_by_square() {
     assert!(!occupied.contains(at(4, 3)), "and not the other way round");
     assert!(!occupied.contains(at(99, 99)), "nor off the floor");
 
-    occupied.clear();
+    // A second person on the square, and then one of them gone.
+    occupied.insert(at(3, 4));
+    occupied.remove(at(3, 4));
+    assert!(occupied.contains(at(3, 4)), "the other is still there");
+    occupied.remove(at(3, 4));
     assert!(!occupied.contains(at(3, 4)));
 }
 

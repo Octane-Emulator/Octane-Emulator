@@ -17,10 +17,11 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-repository = "https://github.com/duckietm/polaris-rs"
+repository = "https://github.com/SimoLeoLife/polaris-rs"
 
 [workspace.dependencies]
 polaris-protocol = { path = "crates/protocol" }
+polaris-runtime = { path = "crates/runtime" }
 thiserror = "2"
 tracing = "0.1"
 tokio = { version = "1", default-features = false }

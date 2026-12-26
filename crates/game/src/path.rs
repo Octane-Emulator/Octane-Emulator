@@ -152,54 +152,53 @@ impl Grid for Layout {
     }
 }
 
-/// Which squares somebody stands on, as one bit a square.
+/// How many people stand on each square.
+///
+/// A count and not a flag, because several can share a square: at the door, and anywhere in a room
+/// that lets people walk through each other. One of them leaving does not make it free.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Occupied {
     width: u16,
     length: u16,
-    bits: Vec<u64>,
+    counts: Vec<u16>,
 }
 
 impl Occupied {
     /// A floor of this size with nobody on it.
     #[must_use]
     pub fn for_floor(width: u16, length: u16) -> Self {
-        let squares = usize::from(width) * usize::from(length);
         Self {
             width,
             length,
-            bits: vec![0; squares.div_ceil(64)],
+            counts: vec![0; usize::from(width) * usize::from(length)],
         }
     }
 
-    /// Forgets everybody.
-    pub fn clear(&mut self) {
-        self.bits.fill(0);
-    }
-
-    /// Says somebody stands here. A position off the floor is ignored.
+    /// Says somebody came to stand here. A position off the floor is ignored.
     pub fn insert(&mut self, position: Position) {
-        let Some((word, bit)) = self.place(position) else {
-            return;
-        };
-        if let Some(word) = self.bits.get_mut(word) {
-            *word |= bit;
+        if let Some(count) = self.count_mut(position) {
+            *count = count.saturating_add(1);
         }
     }
 
-    /// Whether somebody stands here.
+    /// Says somebody who stood here does no longer.
+    pub fn remove(&mut self, position: Position) {
+        if let Some(count) = self.count_mut(position) {
+            *count = count.saturating_sub(1);
+        }
+    }
+
+    /// Whether anybody stands here.
     #[must_use]
     pub fn contains(&self, position: Position) -> bool {
-        self.place(position)
-            .and_then(|(word, bit)| self.bits.get(word).map(|word| word & bit != 0))
-            .unwrap_or(false)
+        node_of(position, self.width, self.length)
+            .and_then(|node| self.counts.get(node))
+            .is_some_and(|&count| count > 0)
     }
 
-    /// Which word a position is in, and its bit in that word.
-    fn place(&self, position: Position) -> Option<(usize, u64)> {
+    fn count_mut(&mut self, position: Position) -> Option<&mut u16> {
         let node = node_of(position, self.width, self.length)?;
-        // Sixty-four squares a word: the top bits name the word, the low six the bit in it.
-        Some((node >> 6, 1 << (node & 63)))
+        self.counts.get_mut(node)
     }
 }
 
