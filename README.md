@@ -22,6 +22,7 @@ hotel with a different engine underneath.
 | [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests |
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
 | [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms and plain furniture complete — 126 tests, held to the emulator's own classes; pets and wired not yet |
+| [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java; not joined to the hotel yet |
 | [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, walking and furniture complete — 94 tests, 40 over real connections and 16 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
@@ -71,7 +72,7 @@ running on: on starting it marks everybody as offline.
 The port is tested against what the emulator's own code answered, not only against what somebody
 read in it. Each crate's `tests/golden/` holds those answers: packets byte for byte, height codes,
 unit statuses, the paths found across 616 rooms, and what became of furnished rooms that people moved
-things about in. The emulator they are
+things about in, and badges pixel by pixel. The emulator they are
 held to is the one on the `dev` branch. The tests named `fidelity` have to reproduce
 them. The Java that wrote them is not kept here; [how they were made](docs/ARCHITECTURE.md#fidelity-discipline)
 says where to find it.
@@ -90,6 +91,7 @@ crates/
     walking/     units, and the way they find
     furniture/   what things are, where they may stand, and what stands where
     room/        a running room, its visitors, and what their clients are told
+  badge/         what a guild badge's code means, and the picture of it
   server/
     hotel/       who is in and where, and what comes of what they ask
     session/     one client: what it asks, and where it stands
@@ -98,7 +100,6 @@ crates/
     furniture/   the catalogue, and what somebody has
     store/       what is asked of the database, and who goes and asks
 docs/            the design, and the contracts read out of the Java
-attic/           finished work that is not part of the core yet, out of the build
 ```
 
 Every crate keeps its sources in `src/` and its tests in `tests/`, with the emulator's answers in

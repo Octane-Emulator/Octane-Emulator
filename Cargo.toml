@@ -6,12 +6,10 @@ members = [
     "crates/net",
     "crates/session",
     "crates/persistence",
+    "crates/badge",
     "crates/game",
     "crates/server",
 ]
-# attic/ holds work that is not part of the core yet and is deliberately out of the build:
-#   attic/badge-core — guild badge drawing, ported and documented, no tests yet.
-exclude = ["attic"]
 
 [workspace.package]
 version = "0.1.0"

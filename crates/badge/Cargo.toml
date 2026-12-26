@@ -1,6 +1,6 @@
 [package]
-name = "badge-core"
-description = "Pure domain logic for Habbo-style guild badges: code parsing, anchoring, recolouring, composition."
+name = "polaris-badge"
+description = "Guild badges: what their codes mean, and the pictures they stand for."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,5 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-image = { workspace = true }
 thiserror = { workspace = true }
+
+[lints]
+workspace = true

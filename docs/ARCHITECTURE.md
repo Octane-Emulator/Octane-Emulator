@@ -74,6 +74,7 @@ Each crate may only depend on the ones above it.
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
 | `game` | rooms, units, items, wired | floor, walking, running rooms and plain furniture **done**, 126 tests; chat next |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
+| `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
 | `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking and furniture **done**, 94 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
@@ -126,7 +127,8 @@ git worktree add ../polaris-rs-oracle 6122213
 What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, came the same way from
 `dev` at `3b10d6a`: the composers were the emulator's own and only what they ask was made up. Its
 opening comment says what every field is, which is all it takes to ask the same again. So did
-`inventory.txt` beside it and, in `game`, `furnished_rooms.txt` and `furniture_kinds.txt`.
+`inventory.txt` beside it, `furnished_rooms.txt` and `furniture_kinds.txt` in `game`, and `badges.txt` in
+`badge`.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
@@ -454,6 +456,24 @@ Where this differs from the emulator, on purpose:
 Not here yet: dimmers, vending machines, teleporters, gifts, games, stickies, the height people build at,
 and the countdown of what is rented.
 
+## Guild badges
+
+A guild's badge is stored as a code and not as a picture, so a change to how one is drawn repaints the
+whole hotel. `badge` turns a code into its pixels. It knows no files, no database and no other crate: the
+hotel's elements and the pictures of their layers are handed to it.
+
+**What is drawn is the emulator's, pixel for pixel.** The golden file has what its own imager drew from
+made-up layers, many of them half transparent, and what it makes of every shade in every other. The
+elements are the 480 its database ships with, in `tests/shipped/`; the pictures that come with them stay
+in its repository, under `Assets/badgeparts/`, and 4000 badges drawn from those came out the same.
+
+Three things are kept because every badge in the hotel depends on them: the colours of symbols are looked
+up among those of bases, a colour that cannot be read is white, and a layer that is tinted can no longer
+be seen through anywhere, not even where it was half transparent.
+
+Not here yet, and wanted once there are guilds: reading the pictures from the hotel's folder, refusing
+codes with parts the hotel does not have, and writing the badges out for the client.
+
 ## One decision that needs a second opinion
 
 The reference implementation schedules room cycles with Java's `scheduleAtFixedRate`, which never
@@ -471,11 +491,3 @@ on the original grid, so a shard that runs late does not drift further late with
 
 This is a game-visible choice rather than an implementation detail, so it is called out here rather
 than left in a doc comment.
-
-## Not in the build yet
-
-`attic/badge-core` is a finished, documented port of the guild badge imager (code parsing,
-anchoring, the multiply recolour, composition), with the hotel's own 480 `guilds_elements`
-definitions alongside it. It has no tests, so it stays out of the workspace until it earns its
-place; it is not part of the core and was written before the scope changed. See
-[`attic/README.md`](../attic/README.md).
