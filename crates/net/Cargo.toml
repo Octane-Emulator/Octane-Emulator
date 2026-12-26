@@ -1,0 +1,15 @@
+[package]
+name = "polaris-net"
+description = "The connection layer: policy probe, packet rate limiting and keepalive."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+polaris-protocol = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/protocol", "crates/runtime"]
+members = ["crates/protocol", "crates/runtime", "crates/net"]
 # attic/ holds work that is not part of the core yet and is deliberately out of the build:
 #   attic/badge-core — guild badge drawing, ported and documented, no tests yet.
 exclude = ["attic"]
@@ -13,6 +13,7 @@ license = "MIT"
 repository = "https://github.com/duckietm/polaris-rs"
 
 [workspace.dependencies]
+polaris-protocol = { path = "crates/protocol" }
 thiserror = "2"
 tracing = "0.1"
 

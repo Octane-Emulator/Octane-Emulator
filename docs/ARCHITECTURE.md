@@ -70,12 +70,33 @@ Each crate may only depend on the ones above it.
 |---|---|---|
 | `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
 | `runtime` | shard workers, room ownership, tick loop | **done**, 19 tests; session actors still to come |
-| `net` | listener, TLS/WebSocket upgrade, per-connection plumbing | next |
+| `net` | policy probe, rate limiting, keepalive, then the socket plumbing | **rules done**, 24 tests; listener and WebSocket upgrade next |
 | `game` | rooms, units, items, wired | after `net` |
 | `persistence` | MariaDB access, migrations | alongside `game` |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
-exhaustively, and a packet bug can be reproduced without starting a server.
+exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
+same way round: its rules — which connections are policy requests, which packets are dropped, when a
+quiet connection is hung up on — are pure decisions over a clock and a counter, written and tested
+before any socket exists. These are the rules a hostile client probes, and a rule that can only be
+exercised by opening a connection is a rule that will not be tested properly.
+
+What the connection layer has to honour, read out of the Java pipeline:
+
+| Thing | Value | Where |
+|---|---|---|
+| Transport | WebSocket, binary frames, aggregated | `WebSocketChannelInitializer` |
+| Max WebSocket payload | 500 000 bytes, above the 417 792 game frame ceiling | `MAX_FRAME_SIZE` |
+| Policy probe | first byte `<` answers the Flash cross-domain policy and closes | `GamePolicyDecoder` |
+| Keepalive | ping every 30 s, close after more than 60 s of silence | `IdleTimeoutHandler(30, 60)` |
+| Per-kind limit | 11 of a kind pass per window, the twelfth is dropped | `GameMessageRateLimit` |
+| Global limit | 51 pass per window; the four room-entry packets are exempt | `GameMessageRateLimit` |
+| Drop ceiling | more than 200 drops in one second closes the connection | `packet.rate.limit.disconnect_after` |
+
+The room-entry exemption is the one to keep in mind when touching any of this: it was added because
+the global limit swallowed a room-load request and the player got a black screen until they left the
+room. Three of those rules have an off-by-one or a window wider than it looks, and all three are
+reproduced and documented at the field they affect rather than tidied.
 
 ## Fidelity discipline
 
