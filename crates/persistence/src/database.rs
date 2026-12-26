@@ -15,8 +15,11 @@
 
 use std::time::Duration;
 
-use mysql::consts::CapabilityFlags;
-use mysql::{Conn, OptsBuilder, Pool, PoolConstraints, PoolOpts, PooledConn};
+use mysql::prelude::{AsStatement, FromRow, Queryable};
+use mysql::{
+    Binary, Conn, OptsBuilder, Params, Pool, PoolConstraints, PoolOpts, PooledConn, QueryResult,
+    Transaction, TxOpts,
+};
 
 /// How many connections the pool holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,18 +145,17 @@ impl Database {
         })
     }
 
-    /// Opens one connection for running migrations, able to send a whole migration file at once.
+    /// Opens one connection for running migrations, outside the pool.
     ///
-    /// Separate from the pool on purpose, and the reason is worth stating. A migration file holds
-    /// many statements, and splitting SQL on semicolons is a trap: one inside a string literal, or
-    /// a `DELIMITER` block around a trigger, and the file is cut in the wrong place. Sending the
-    /// file whole avoids writing that parser at all, which needs the server's permission to accept
-    /// several statements in one request.
+    /// A migration file holds many statements and is sent whole, because splitting SQL on
+    /// semicolons is a trap: one inside a string literal, or a `DELIMITER` block around a trigger,
+    /// and the file is cut in the wrong place. Sending it whole needs the server's permission to
+    /// accept several statements in one request, which this driver asks for on every connection it
+    /// makes and offers no way to decline — see [`Prepared`] for what follows from that.
     ///
-    /// That permission is exactly what turns a single SQL injection anywhere in the hotel from one
-    /// statement into a script, so the pool the game reads through does not have it. Only this
-    /// connection does, it exists for the length of a migration run, and nothing a client sends
-    /// reaches it.
+    /// This connection is separate from the pool for the ordinary reasons rather than that one: a
+    /// migration may run for minutes, where a query the game makes must not, and it has no business
+    /// holding one of the connections the hotel is serving players through.
     ///
     /// # Errors
     ///
@@ -168,8 +170,7 @@ impl Database {
             .tcp_connect_timeout(Some(config.connect_timeout))
             // A migration may legitimately take far longer than a query the game makes.
             .read_timeout(None)
-            .write_timeout(None)
-            .additional_capabilities(CapabilityFlags::CLIENT_MULTI_STATEMENTS);
+            .write_timeout(None);
 
         Ok(Conn::new(opts)?)
     }
@@ -182,7 +183,186 @@ impl Database {
     /// # Errors
     ///
     /// [`DatabaseError::Driver`] if no connection could be had.
-    pub fn conn(&self) -> Result<PooledConn, DatabaseError> {
-        Ok(self.pool.get_conn()?)
+    pub fn conn(&self) -> Result<Prepared<PooledConn>, DatabaseError> {
+        Ok(Prepared(self.pool.get_conn()?))
+    }
+}
+
+/// A connection that can only run one statement at a time, with its values sent apart from its
+/// text.
+///
+/// # Why this type exists
+///
+/// Every connection this driver makes asks the server for permission to accept several statements
+/// in one request, and there is no way to decline: the flag is set unconditionally when the
+/// connection is made, and the one method that takes extra capabilities lists it among those it
+/// refuses to touch. So the hotel cannot be protected by withholding that permission, and a
+/// comment claiming the game's pool withholds it would be false. A test against a real server said
+/// so before this type existed.
+///
+/// What does hold, and what this type makes structural, is the other half. A statement sent with
+/// its values apart from its text is prepared first, and the prepare step accepts exactly one
+/// statement whatever the connection is allowed to do. So a value that arrives from a player cannot
+/// become a second statement, because it never reaches the text the server parses.
+///
+/// This wrapper therefore offers the parameterised calls and nothing else. Writing a query by
+/// pasting a value into its text is not a thing a caller can forget not to do here; it is a thing
+/// the type does not let them write. Migrations, which must send whole files, use
+/// [`Database::migration_conn`] instead, and nothing a client sends reaches it.
+#[derive(Debug)]
+pub struct Prepared<C>(C);
+
+impl<C: Queryable> Prepared<C> {
+    /// Runs a statement and reads its rows.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the database says.
+    pub fn exec<T, S, P>(&mut self, statement: S, params: P) -> Result<Vec<T>, mysql::Error>
+    where
+        T: FromRow,
+        S: AsStatement,
+        P: Into<Params>,
+    {
+        self.0.exec(statement, params)
+    }
+
+    /// Runs a statement and reads its first row, if it has one.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the database says.
+    pub fn exec_first<T, S, P>(
+        &mut self,
+        statement: S,
+        params: P,
+    ) -> Result<Option<T>, mysql::Error>
+    where
+        T: FromRow,
+        S: AsStatement,
+        P: Into<Params>,
+    {
+        self.0.exec_first(statement, params)
+    }
+
+    /// Runs a statement and throws its rows away.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the database says.
+    pub fn exec_drop<S, P>(&mut self, statement: S, params: P) -> Result<(), mysql::Error>
+    where
+        S: AsStatement,
+        P: Into<Params>,
+    {
+        self.0.exec_drop(statement, params)
+    }
+
+    /// Runs one statement once per set of values, preparing it once.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the database says.
+    pub fn exec_batch<S, P, I>(&mut self, statement: S, params: I) -> Result<(), mysql::Error>
+    where
+        S: AsStatement,
+        P: Into<Params>,
+        I: IntoIterator<Item = P>,
+    {
+        self.0.exec_batch(statement, params)
+    }
+
+    /// Runs a statement and turns each row into something else.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the database says.
+    pub fn exec_map<T, S, P, F, U>(
+        &mut self,
+        statement: S,
+        params: P,
+        f: F,
+    ) -> Result<Vec<U>, mysql::Error>
+    where
+        T: FromRow,
+        S: AsStatement,
+        P: Into<Params>,
+        F: FnMut(T) -> U,
+    {
+        self.0.exec_map(statement, params, f)
+    }
+
+    /// Runs a statement and folds its rows, without holding them all at once.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the database says.
+    pub fn exec_fold<T, S, P, U, F>(
+        &mut self,
+        statement: S,
+        params: P,
+        init: U,
+        f: F,
+    ) -> Result<U, mysql::Error>
+    where
+        T: FromRow,
+        S: AsStatement,
+        P: Into<Params>,
+        F: FnMut(U, T) -> U,
+    {
+        self.0.exec_fold(statement, params, init, f)
+    }
+
+    /// Runs a statement and hands back its rows to be read as they come.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the database says.
+    pub fn exec_iter<S, P>(
+        &mut self,
+        statement: S,
+        params: P,
+    ) -> Result<QueryResult<'_, '_, '_, Binary>, mysql::Error>
+    where
+        S: AsStatement,
+        P: Into<Params>,
+    {
+        self.0.exec_iter(statement, params)
+    }
+}
+
+impl Prepared<PooledConn> {
+    /// Begins a transaction, which carries the same restriction.
+    ///
+    /// # Errors
+    ///
+    /// [`DatabaseError::Driver`] if the transaction cannot be begun.
+    pub fn transaction(
+        &mut self,
+        options: TxOpts,
+    ) -> Result<Prepared<Transaction<'_>>, DatabaseError> {
+        Ok(Prepared(self.0.start_transaction(options)?))
+    }
+}
+
+impl Prepared<Transaction<'_>> {
+    /// Keeps what the transaction did.
+    ///
+    /// # Errors
+    ///
+    /// [`DatabaseError::Driver`] if the commit fails.
+    pub fn commit(self) -> Result<(), DatabaseError> {
+        Ok(self.0.commit()?)
+    }
+
+    /// Undoes what the transaction did.
+    ///
+    /// Dropping a transaction without committing undoes it too; this says so on purpose.
+    ///
+    /// # Errors
+    ///
+    /// [`DatabaseError::Driver`] if the rollback fails.
+    pub fn rollback(self) -> Result<(), DatabaseError> {
+        Ok(self.0.rollback()?)
     }
 }

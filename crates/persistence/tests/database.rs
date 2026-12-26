@@ -330,27 +330,57 @@ fn a_migration_edited_after_it_ran_is_caught_on_the_next_startup() {
     );
 }
 
-/// The security property behind the separate migration connection: the pool the game reads through
-/// must not accept several statements in one request, so one SQL injection stays one statement.
+/// The security property the game's pool rests on.
+///
+/// This driver asks for permission to send several statements per request on every connection it
+/// makes, and gives no way to decline — an earlier version of this file asserted the pool refused
+/// them, and a real server said otherwise. What does hold is that a statement sent with its values
+/// apart from its text is prepared first, and a prepare accepts exactly one statement whatever the
+/// connection is allowed to do. That is why the pool hands out a connection that can do nothing
+/// else.
 #[test]
-fn the_pool_the_game_uses_refuses_several_statements_at_once() {
+fn a_statement_with_its_values_apart_cannot_carry_a_second_one() {
     let fixture = fixture!();
     let pool = Database::connect(&fixture.config).expect("a pool");
     let mut conn = pool.conn().expect("a connection");
 
-    conn.query_drop("SELECT 1").expect("one statement is fine");
+    conn.exec_drop("SELECT 1", ())
+        .expect("one statement is fine");
 
-    let several = conn.query_drop("SELECT 1; SELECT 2");
+    let several = conn.exec_drop("SELECT 1; SELECT 2", ());
 
     assert!(
         several.is_err(),
-        "the game's pool accepted two statements in one request"
+        "a prepared statement carried two statements, so the pool's guarantee does not hold"
     );
 }
 
-/// And the migration connection does accept them, which is why migrations use it.
+/// And the thing that guarantee protects: a value that came from a player is never part of the text
+/// the server parses, so a semicolon in it is just a character.
 #[test]
-fn the_migration_connection_accepts_several_statements_at_once() {
+fn a_value_that_looks_like_sql_stays_a_value() {
+    let fixture = fixture!();
+    let mut setup = fixture.conn();
+    setup
+        .query_drop("CREATE TABLE mottos (id INT PRIMARY KEY, motto VARCHAR(100) NOT NULL)")
+        .expect("a table");
+
+    let pool = Database::connect(&fixture.config).expect("a pool");
+    let mut conn = pool.conn().expect("a connection");
+
+    let hostile = "x'); DROP TABLE mottos; -- ";
+    conn.exec_drop("INSERT INTO mottos (id, motto) VALUES (?, ?)", (1, hostile))
+        .expect("the value is stored, not run");
+
+    let stored: Option<String> = conn
+        .exec_first("SELECT motto FROM mottos WHERE id = ?", (1,))
+        .expect("read it back");
+    assert_eq!(stored.as_deref(), Some(hostile));
+}
+
+/// Migrations send whole files, which is the one place that permission is used.
+#[test]
+fn the_migration_connection_takes_a_whole_file() {
     let fixture = fixture!();
     let mut conn = fixture.conn();
 

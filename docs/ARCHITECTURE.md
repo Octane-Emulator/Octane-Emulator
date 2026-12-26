@@ -225,10 +225,25 @@ a test against a real server that proves the no-rollback claim rather than assum
 
 **A migration file is sent whole, not split on semicolons.** Splitting SQL is a trap — a semicolon
 inside a string literal, or a `DELIMITER` block around a trigger, and the file is cut in the wrong
-place. Sending it whole needs the server's permission to accept several statements per request, and
-that permission is exactly what turns one SQL injection anywhere in the hotel into a script. So the
-pool the game reads through does not have it: only a separate connection, open for the length of a
-migration run and reachable by nothing a client sends, does. Two tests hold both halves of that.
+place. Sending it whole needs the server's permission to accept several statements per request.
+
+That permission is what turns one SQL injection anywhere in the hotel into a script, so the first
+version of this crate withheld it from the pool the game reads through, and said so in a comment.
+The test written to prove it failed against a real server: **this driver asks for that permission on
+every connection it makes and offers no way to decline it.** It is set unconditionally when the
+connection is made, and the one method that takes extra capabilities lists it among those it refuses
+to touch. The comment was false, and only a real server was going to say so.
+
+What does hold is the other half. A statement sent with its values apart from its text is prepared
+first, and a prepare accepts exactly one statement whatever the connection is allowed to do — so a
+value that arrives from a player cannot become a second statement, because it never reaches the text
+the server parses. That is made structural rather than conventional: the pool hands out a connection
+type that offers the parameterised calls **and nothing else**, so writing a query by pasting a value
+into its text is not something a caller can forget not to do, it is something the type does not let
+them write. Migrations use a separate connection that can send whole files, and nothing a client
+sends reaches it. Three tests hold this: that a prepared statement refuses a second statement, that
+a value shaped like `x'); DROP TABLE mottos; --` is stored rather than run, and that the migration
+connection does take a whole file.
 
 **Out-of-order migrations are refused**, matching the reference implementation, which leaves
 Flyway's `outOfOrder` unset. With timestamped versions this does happen — two branches, the older
