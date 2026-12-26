@@ -107,10 +107,22 @@ so a "cleaner" rule silently changes the live hotel. The rule for this rewrite i
 deviates it is called out in the API docs, and only ever to refuse something the reference
 implementation would have put on the wire corrupted — never to change a value a client can see.
 
-Fidelity is checked, not asserted. `tools/java-oracle/Oracle.java` builds packets with Java's own
-`DataOutput`, the interface Netty's `ByteBufOutputStream` implements, and its output is committed as
-a golden file that `crates/protocol/tests/fidelity.rs` must reproduce byte for byte. A case in the
-golden file with no Rust counterpart fails the suite, so coverage cannot quietly lapse.
+Fidelity is checked, not asserted. While a module is being ported, the emulator's own classes are
+compiled unmodified and run over made-up input, and what they answer is written to a golden file under
+that crate's `tests/golden/`. The tests named `fidelity` hold the Rust to those files. A golden file is
+never edited by hand: that would hold the port to nothing.
+
+The Java is a scaffold and leaves the repository when its module is finished; the answers stay. The
+last commit that has it is `6122213`, where CI also ran it and got every golden file back unchanged.
+The classes came from Polaris at `59b821d`. To ask the emulator something new, or to see whether a
+later version of it answers differently, take `tools/java-oracle/` from there:
+
+```bash
+git worktree add ../polaris-rs-oracle 6122213
+```
+
+The golden files have since been renamed after what is in them, and their opening comments shortened;
+the answers are the same.
 
 ## Quality gates
 
@@ -279,9 +291,8 @@ against an attack — a model is hotel data — but against a typo: nothing real
 row length with an extra digit would otherwise ask for an allocation measured in gigabytes.
 
 **The stacking height a tile sends to the client is held to the emulator's own code.**
-`tools/java-oracle/HeightOracle.java` compiles the emulator's `StackHeightCode.java` vendored
-unmodified — it has no imports, which is what makes that possible — and CI regenerates its golden
-file and fails on any difference. That oracle settled one decision outright: heights are kept in
+`tests/golden/heights.txt` is what its `StackHeightCode` answered, and it settled one decision
+outright: heights are kept in
 floating point, as the reference implementation keeps them, rather than counted in the 256ths the
 wire format uses. Counting in 256ths would be exact and would make comparisons exact; it was
 rejected because furniture heights arrive as decimals and are added up as decimals, so three items of
@@ -291,10 +302,10 @@ its builder put it.
 
 ## Walking
 
-Two halves: `path.rs` finds the way, `unit.rs` takes it one step a cycle.
+Two halves: `walking/search.rs` finds the way, `walking/unit.rs` takes it one step a cycle.
 
-**The paths are the emulator's, square for square.** `PathOracle.java` runs the emulator's own
-`GridSearch`, vendored unmodified, across 616 rooms made up at random: walls, seats, steps, people
+**The paths are the emulator's, square for square.** The golden file has what the emulator's own
+`GridSearch` found across 616 rooms made up at random: walls, seats, steps, people
 standing about, squares the walker may override, and every combination of the room's settings. The
 Rust has to find the same path in each. Three things in there are worth knowing:
 
@@ -320,7 +331,7 @@ details of the emulator's packet are settled rather than copied: statuses come i
 where the emulator walks a hash map whose order changes from run to run, and stopping a unit drops
 its path, where the emulator keeps the old squares and could walk them after a roller moved it.
 
-`unit.rs` covers a floor with no furniture. Sitting, lying down, standing on furniture and gates wait
+`walking/unit.rs` covers a floor with no furniture. Sitting, lying down, standing on furniture and gates wait
 for items; riding waits for pets.
 
 ## A running room

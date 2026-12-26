@@ -32,26 +32,6 @@ jobs:
       - name: Documentation builds
         run: cargo doc --no-deps --document-private-items
 
-  oracle:
-    name: golden files match the Java oracles
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-      # The golden files are the reference implementation's own output. Regenerating them here means
-      # a hand-edited golden file — which would let a fidelity test pass against nothing — fails.
-      # The classes under tools/java-oracle/polaris are the emulator's own, vendored unmodified, so
-      # what is compared is the port against them rather than against a reading of them.
-      - name: Regenerate the golden files
-        run: tools/java-oracle/regenerate.sh
-      - name: Nothing changed
-        run: |
-          git add --all
-          git diff --cached --exit-code
-
   database:
     name: migrations against a real MariaDB
     runs-on: ubuntu-latest

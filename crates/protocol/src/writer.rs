@@ -96,7 +96,7 @@ impl PacketWriter {
     /// The bits are written as they are, which is what Netty's `writeDouble` does
     /// (`Double.doubleToRawLongBits`). Java's `DataOutputStream` would collapse every NaN to one
     /// canonical pattern instead; no packet carries a NaN, but the difference is worth knowing if
-    /// this is ever checked against a `DataOutputStream` oracle.
+    /// this is ever compared with what a `DataOutputStream` writes.
     pub fn write_f64(&mut self, value: f64) {
         self.buffer.extend_from_slice(&value.to_be_bytes());
     }

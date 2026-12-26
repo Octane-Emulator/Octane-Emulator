@@ -1,0 +1,31 @@
+# Written by the emulator's own StackHeightCode -- do not edit by hand.
+# Each line, tab separated: case name; the height asked for, as the raw bits of the
+# double in hex, so a value that cannot be written as digits is still exact; whether it
+# was asked to be blocked; the code it encodes to; the height that code decodes back to;
+# and whether that code reads as blocked. The input is in the file so the port is read
+# from it rather than listed again beside it.
+floor_0	0000000000000000	false	0	0.00000000	false
+floor_0_blocked	0000000000000000	true	-32768	0.00000000	true
+floor_1	3ff0000000000000	false	256	1.00000000	false
+floor_1_blocked	3ff0000000000000	true	-32512	1.00000000	true
+floor_2	4000000000000000	false	512	2.00000000	false
+floor_2_blocked	4000000000000000	true	-32256	2.00000000	true
+floor_3	4008000000000000	false	768	3.00000000	false
+floor_3_blocked	4008000000000000	true	-32000	3.00000000	true
+one_256th	3f70000000000000	false	1	0.00390625	false
+half_a_256th	3f60000000000000	false	0	0.00000000	false
+furni_0_3	3fd3333333333333	false	76	0.29687500	false
+furni_0_3_thrice	3feccccccccccccc	false	230	0.89843750	false
+furni_1_5	3ff8000000000000	false	384	1.50000000	false
+step_height	3ff8000000000000	true	-32384	1.50000000	true
+top_of_the_mask	405fffc000000000	false	32767	127.99609375	false
+top_of_the_mask_blocked	405fffc000000000	true	-2	127.99218750	true
+over_the_top	408f400000000000	false	32767	127.99609375	false
+over_the_top_blocked	408f400000000000	true	-2	127.99218750	true
+below_zero	bff0000000000000	false	0	0.00000000	false
+below_zero_blocked	bff0000000000000	true	-32768	0.00000000	true
+not_a_number	7ff8000000000000	false	0	0.00000000	false
+infinity	7ff0000000000000	true	-2	127.99218750	true
+minus_infinity	fff0000000000000	false	0	0.00000000	false
+tallest_stack_the_client_allows	4054000000000000	false	20480	80.00000000	false
+no_tile	-	-	-1	-1.00000000	false

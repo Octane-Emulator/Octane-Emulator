@@ -50,33 +50,31 @@ width mistakes.
 
 ## Checking fidelity against the Java
 
-The writer is not merely tested against bytes written by hand; it is tested against bytes produced
-by Java. `tools/java-oracle/Oracle.java` builds the same packets through `java.io.DataOutput` — the
-interface Netty's `ByteBufOutputStream` implements, whose contract fixes the layout of every
-primitive the emulator writes — and its output is committed as a golden file.
-
-Paths, height codes, unit statuses and rotations go further: `tools/java-oracle/polaris/` holds the
-emulator's own classes, copied unmodified, and the oracles run them.
-
-Regenerate every golden file with JDK 21 or newer:
-
-```bash
-tools/java-oracle/regenerate.sh
-```
-
-`crates/protocol/tests/fidelity.rs` then rebuilds every case with `PacketWriter` and compares.
-A case in the golden file that the test does not know how to rebuild fails the suite, so the
-coverage cannot quietly lapse.
+The port is tested against what the emulator's own code answered, not only against what somebody
+read in it. Each crate's `tests/golden/` holds those answers: packets byte for byte, height codes,
+unit statuses, and the paths found across 616 rooms. The tests named `fidelity` have to reproduce
+them. The Java that wrote them is not kept here; [how they were made](docs/ARCHITECTURE.md#fidelity-discipline)
+says where to find it.
 
 ## Layout
 
 ```
-crates/protocol/     the wire protocol: no sockets, no state, no runtime
-  tests/golden/      bytes produced by the Java reference implementation
-tools/java-oracle/   the program that produces them
-docs/ARCHITECTURE.md the design, and the contracts read out of the Java
-attic/               finished work that is not part of the core yet, out of the build
+crates/
+  protocol/      the wire format: frames, reader, writer
+  runtime/       shard workers and the room cycle
+  net/           WebSocket transport and its limits
+  session/       who may connect
+  persistence/   the MariaDB pool and the migrations
+  game/
+    floor/       squares, heights, and the models rooms are read from
+    walking/     units, and the way they find
+    room/        a running room, its visitors, and what their clients are told
+docs/            the design, and the contracts read out of the Java
+attic/           finished work that is not part of the core yet, out of the build
 ```
+
+Every crate keeps its sources in `src/` and its tests in `tests/`, with the emulator's answers in
+`tests/golden/`.
 
 ## Licence
 

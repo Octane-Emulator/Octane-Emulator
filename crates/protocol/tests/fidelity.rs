@@ -1,15 +1,9 @@
 //! Byte-for-byte fidelity against the reference implementation.
 //!
-//! `tests/golden/java-oracle.txt` is produced by `tools/java-oracle/Oracle.java`, which builds the
-//! same packets with Java's `DataOutput` — the interface Netty's `ByteBufOutputStream` implements,
-//! and whose contract fixes the layout of every primitive the emulator writes. Each case below is
-//! rebuilt with [`PacketWriter`] and must come out identical.
-//!
-//! Regenerate the golden file with:
-//!
-//! ```sh
-//! java tools/java-oracle/Oracle.java > crates/protocol/tests/golden/java-oracle.txt
-//! ```
+//! `tests/golden/frames.txt` holds packets written by Java's `DataOutput`, the interface Netty's
+//! `ByteBufOutputStream` implements, and whose contract fixes the layout of every primitive the
+//! emulator writes. Each is rebuilt here with [`PacketWriter`] and must come out identical. How the
+//! file was made is in `docs/ARCHITECTURE.md`, under "Fidelity discipline".
 
 #![allow(
     clippy::unwrap_used,
@@ -20,7 +14,7 @@
 
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
 
-const GOLDEN: &str = include_str!("golden/java-oracle.txt");
+const GOLDEN: &str = include_str!("golden/frames.txt");
 
 /// Rebuilds a case from the golden file, or `None` when this test does not know it.
 fn build(name: &str) -> Option<Vec<u8>> {
@@ -115,7 +109,7 @@ fn the_golden_file_has_cases() {
     );
 }
 
-/// Every case the oracle produced must be rebuilt here; a case this test does not know would
+/// Every case in the file must be rebuilt here; a case this test does not know would
 /// otherwise pass by being skipped.
 #[test]
 fn every_golden_case_is_covered() {
