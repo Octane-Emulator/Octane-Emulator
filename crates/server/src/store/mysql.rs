@@ -2,11 +2,14 @@
 
 use std::collections::HashMap;
 
+use polaris_game::Item;
+use polaris_game::furniture::Record;
 use polaris_persistence::Database;
 use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, table as accounts};
+use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::room::{RoomRecord, Standing, table as rooms};
 
 /// Answers from the hotel's database.
@@ -122,5 +125,25 @@ impl Store for MySqlStore {
         };
         let standing = rooms::standing(&mut conn, &room, user, now)?;
         Ok(Some((room, standing)))
+    }
+
+    fn catalogue(&self) -> Result<Vec<Article>, StoreError> {
+        furniture::catalogue(&mut self.database.conn()?)
+    }
+
+    fn furniture_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError> {
+        furniture::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn furniture_of(&self, user: i32) -> Result<Vec<StoredItem>, StoreError> {
+        furniture::of_user(&mut self.database.conn()?, user)
+    }
+
+    fn put(&self, room: i32, record: &Record) -> Result<(), StoreError> {
+        furniture::put(&mut self.database.conn()?, room, record)
+    }
+
+    fn put_away(&self, item: &Item) -> Result<(), StoreError> {
+        furniture::put_away(&mut self.database.conn()?, item)
     }
 }

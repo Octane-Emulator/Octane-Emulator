@@ -11,6 +11,7 @@
 )]
 
 mod floor;
+mod furniture;
 mod room;
 mod shipped;
 mod walking;

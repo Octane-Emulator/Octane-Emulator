@@ -8,6 +8,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use polaris_game::IdleRules;
+use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
@@ -88,7 +89,7 @@ pub struct House {
     /// How many respects a day somebody may give.
     pub daily_respects: i32,
     /// How much furniture fits in a room.
-    pub max_furniture: i32,
+    pub furniture: FurnitureLimits,
     /// Where the hotel is, for the time of day.
     pub timezone: String,
     /// How long people may do nothing in a room.
@@ -137,7 +138,12 @@ impl House {
             trading_is_earned: settings.flag("hotel.talenttrack.enabled", false)
                 && settings.flag("hotel.trading.requires.perk", false),
             daily_respects: settings.number("hotel.daily.respect", 0),
-            max_furniture: settings.number("hotel.room.furni.max", 8000),
+            furniture: FurnitureLimits {
+                total: settings.number("hotel.room.furni.max", 8000),
+                floor: settings.number("hotel.room.floorfurni.max", 4000),
+                walls: settings.number("hotel.room.wallfurni.max", 4000),
+                under_people: settings.flag("wired.place.under", false),
+            },
             timezone: settings.text("hotel.timezone", "UTC"),
             idling: IdleRules {
                 sleep_after: settings.number("hotel.roomuser.idle.cycles", 240),
@@ -191,7 +197,7 @@ mod tests {
             ("hotel.room.furni.max", "many"),
             ("login.sso.max_failures", "-1"),
         ]);
-        assert_eq!(house.max_furniture, 8000);
+        assert_eq!(house.furniture.total, 8000);
         assert_eq!(house.limits.max_failures, 10);
     }
 

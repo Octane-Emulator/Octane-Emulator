@@ -1,0 +1,57 @@
+//! One piece of furniture in the catalogue, of which people own copies.
+
+use super::kind::Kind;
+
+/// Where a piece of furniture goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mount {
+    /// On the floor.
+    Floor,
+    /// On a wall.
+    Wall,
+}
+
+/// One piece of furniture in the catalogue.
+#[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says one thing the piece allows, and they come in every combination"
+)]
+pub struct Definition {
+    /// Its number in the catalogue.
+    pub id: i32,
+    /// Its number in the client's own data, by which it finds the drawing.
+    pub sprite: i32,
+    /// What it is called, which is never shown.
+    pub name: String,
+    /// Where it goes.
+    pub mount: Mount,
+    /// How many squares it takes across, unless it is turned.
+    pub width: u16,
+    /// How many squares it takes down, unless it is turned.
+    pub length: u16,
+    /// How high it is.
+    pub height: f64,
+    /// How high it is in each of its states, for a piece whose kind has several heights.
+    pub heights: Vec<f64>,
+    /// Whether something may be put on top of it.
+    pub allows_stacking: bool,
+    /// Whether it may be walked on.
+    pub allows_walking: bool,
+    /// Whether it may be sat on.
+    pub allows_sitting: bool,
+    /// Whether it may be lain on.
+    pub allows_lying: bool,
+    /// How many states it has.
+    pub states: i32,
+    /// How it behaves.
+    pub kind: Kind,
+}
+
+impl Definition {
+    /// Whether people can be on top of it in some way.
+    #[must_use]
+    pub const fn holds_people(&self) -> bool {
+        self.allows_walking || self.allows_sitting || self.allows_lying
+    }
+}

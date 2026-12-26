@@ -9,10 +9,11 @@ use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
+use crate::furniture::Catalogue;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
 use crate::session::{ENTRY_BURST, PONG, packet};
-use crate::store::Store;
+use crate::store::{Store, StoreError};
 
 /// Why the hotel closed, when nobody asked it to.
 #[derive(Debug, thiserror::Error)]
@@ -20,6 +21,9 @@ pub enum RunError {
     /// It never opened.
     #[error(transparent)]
     Open(#[from] OpenError),
+    /// Nobody knows what furniture there is.
+    #[error("the furniture could not be looked up: {0}")]
+    Catalogue(#[from] StoreError),
     /// There is nothing to ping its clients with.
     #[error("the ping could not be written: {0}")]
     Ping(#[from] WriteError),
@@ -51,8 +55,16 @@ pub async fn run(
         ..ServerConfig::default()
     };
 
+    let asked = Arc::clone(&store);
+    let catalogue: Catalogue = tokio::task::spawn_blocking(move || asked.catalogue())
+        .await
+        .map_err(|_| StoreError::Panicked)??
+        .into_iter()
+        .collect();
+    tracing::info!(pieces = catalogue.len(), "the furniture is known");
+
     let (inbox, messages) = channel();
-    let hotel = Hotel::open(house, &store, inbox.clone())?;
+    let hotel = Hotel::open(house, catalogue, &store, inbox.clone())?;
     let (closed, mut has_closed) = oneshot::channel::<()>();
     let thread = Builder::new()
         .name("hotel".to_owned())

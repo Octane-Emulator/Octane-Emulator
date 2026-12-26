@@ -226,7 +226,7 @@ pub struct Occasion<'a> {
     /// The time, in milliseconds since 1970.
     pub now: i64,
     /// How much furniture fits in a room.
-    pub max_furniture: i32,
+    pub max_furniture: usize,
 }
 
 /// Everything the client shows of a room, in the navigator and in its settings.
@@ -292,6 +292,6 @@ pub fn room_data(room: &RoomRecord, occasion: &Occasion<'_>) -> Result<Packet, W
     packet.write_i32(room.chat.protection);
     packet.write_string(occasion.timezone)?;
     packet.write_string(&occasion.now.to_string())?;
-    packet.write_i32(occasion.max_furniture);
+    packet.write_i32(i32::try_from(occasion.max_furniture).unwrap_or(i32::MAX));
     Packet::seal(packet)
 }

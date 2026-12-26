@@ -10,6 +10,8 @@
     clippy::indexing_slicing
 )]
 
+mod inventory;
+
 use std::collections::HashMap;
 use std::str::FromStr;
 
@@ -25,7 +27,7 @@ use polaris_server::room::{
 use polaris_server::session::packet::{self as session_packet, Dismissal};
 use polaris_server::{House, sample};
 
-const GOLDEN: &str = include_str!("golden/packets.txt");
+const GOLDEN: &str = include_str!("../golden/packets.txt");
 
 /// The fields of one line, taken in order.
 struct Fields(std::str::Split<'static, char>);
@@ -48,9 +50,13 @@ impl Fields {
     }
 }
 
-/// Every line that starts with this word.
+/// Every line of [`GOLDEN`] that starts with this word.
 fn lines(kind: &str) -> impl Iterator<Item = Fields> {
-    let lines: Vec<Fields> = GOLDEN
+    lines_of(GOLDEN, kind)
+}
+
+fn lines_of(golden: &'static str, kind: &str) -> impl Iterator<Item = Fields> {
+    let lines: Vec<Fields> = golden
         .lines()
         .filter_map(|line| line.split_once('\t'))
         .filter(|(word, _)| *word == kind)

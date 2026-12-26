@@ -13,12 +13,15 @@ mod mysql;
 
 use std::net::IpAddr;
 
+use polaris_game::Item;
+use polaris_game::furniture::Record;
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::Columns;
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban};
+use crate::furniture::{Article, StoredItem};
 use crate::room::{RoomRecord, Standing};
 
 /// Where somebody is calling from.
@@ -114,4 +117,39 @@ pub trait Store: Send + Sync + 'static {
         user: i32,
         now: i64,
     ) -> Result<Option<(RoomRecord, Standing)>, StoreError>;
+
+    /// Every piece of furniture there is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn catalogue(&self) -> Result<Vec<Article>, StoreError>;
+
+    /// The furniture in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn furniture_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// The furniture a user has that is in no room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn furniture_of(&self, user: i32) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// Notes where in a room a copy is, and its state.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put(&self, room: i32, record: &Record) -> Result<(), StoreError>;
+
+    /// Notes that a copy is in no room, and its state.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_away(&self, item: &Item) -> Result<(), StoreError>;
 }

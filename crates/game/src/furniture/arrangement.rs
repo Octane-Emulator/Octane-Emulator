@@ -1,0 +1,411 @@
+//! Everything that stands in a room and hangs on its walls.
+
+use std::collections::{BTreeMap, HashMap};
+
+use super::item::{FloorItem, ItemId, WallItem};
+use super::kind::Helper;
+use crate::floor::{Layout, Position, Tile, TileState};
+use crate::walking::{Cover, Rest, Seat, Surface};
+
+/// How much room there has to be under something for people to walk there.
+const HEADROOM: f64 = 1.5;
+
+/// Everything that stands in a room and hangs on its walls.
+///
+/// # What is on top
+///
+/// Most questions about a square come down to which piece on it is the highest. Where two reach
+/// equally high, the one with the higher number counts. The reference implementation takes whichever
+/// comes last out of a hash set, and so may answer differently each time the room is opened.
+#[derive(Debug, Clone, Default)]
+pub struct Arrangement {
+    floor: BTreeMap<ItemId, FloorItem>,
+    walls: BTreeMap<ItemId, WallItem>,
+    /// What covers each square, in the order of its numbers.
+    squares: HashMap<Position, Vec<ItemId>>,
+    /// Whether people may walk under everything in the room that is high enough.
+    allows_underpass: bool,
+}
+
+impl Arrangement {
+    /// A room with these things in it.
+    #[must_use]
+    pub fn new(
+        floor: impl IntoIterator<Item = FloorItem>,
+        walls: impl IntoIterator<Item = WallItem>,
+        allows_underpass: bool,
+    ) -> Self {
+        let mut arrangement = Self {
+            allows_underpass,
+            ..Self::default()
+        };
+        for item in floor {
+            arrangement.put(item);
+        }
+        for wall in walls {
+            arrangement.hang(wall);
+        }
+        arrangement
+    }
+
+    /// What stands on the floor, in the order of its numbers.
+    pub fn floor_items(&self) -> impl ExactSizeIterator<Item = &FloorItem> + Clone {
+        self.floor.values()
+    }
+
+    /// What hangs on the walls, in the order of its numbers.
+    pub fn wall_items(&self) -> impl ExactSizeIterator<Item = &WallItem> + Clone {
+        self.walls.values()
+    }
+
+    /// Something that stands on the floor.
+    #[must_use]
+    pub fn floor_item(&self, id: ItemId) -> Option<&FloorItem> {
+        self.floor.get(&id)
+    }
+
+    /// Something that hangs on a wall.
+    #[must_use]
+    pub fn wall_item(&self, id: ItemId) -> Option<&WallItem> {
+        self.walls.get(&id)
+    }
+
+    /// Puts something on the floor. If it stood somewhere else, it does no longer.
+    pub fn put(&mut self, item: FloorItem) {
+        self.take(item.item.id);
+        for position in item.footprint() {
+            let square = self.squares.entry(position).or_default();
+            let place = square.partition_point(|&other| other < item.item.id);
+            square.insert(place, item.item.id);
+        }
+        self.floor.insert(item.item.id, item);
+    }
+
+    /// Takes something off the floor.
+    pub fn take(&mut self, id: ItemId) -> Option<FloorItem> {
+        let item = self.floor.remove(&id)?;
+        for position in item.footprint() {
+            if let Some(square) = self.squares.get_mut(&position) {
+                square.retain(|&other| other != id);
+                if square.is_empty() {
+                    self.squares.remove(&position);
+                }
+            }
+        }
+        Some(item)
+    }
+
+    /// Hangs something on a wall, or somewhere else on it.
+    pub fn hang(&mut self, item: WallItem) {
+        self.walls.insert(item.item.id, item);
+    }
+
+    /// Takes something off a wall.
+    pub fn unhang(&mut self, id: ItemId) -> Option<WallItem> {
+        self.walls.remove(&id)
+    }
+
+    /// Changes the state of something that stands on the floor.
+    pub(crate) fn set_state(&mut self, id: ItemId, state: String) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.state = state;
+        }
+    }
+
+    /// The squares something covers.
+    pub fn covered(&self) -> impl Iterator<Item = Position> {
+        self.squares.keys().copied()
+    }
+
+    /// What is on a square, in the order of its numbers.
+    pub fn at(&self, position: Position) -> impl Iterator<Item = &FloorItem> {
+        self.squares
+            .get(&position)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.floor.get(id))
+    }
+
+    /// What reaches highest on a square, leaving one piece out of account.
+    #[must_use]
+    pub fn top(&self, position: Position, except: Option<ItemId>) -> Option<&FloorItem> {
+        highest(
+            self.at(position)
+                .filter(|item| Some(item.item.id) != except),
+        )
+    }
+
+    /// The tile a builder has laid on a square to set the height of things, if there is one.
+    pub(super) fn helper(&self, position: Position, except: Option<ItemId>) -> Option<&FloorItem> {
+        self.at(position)
+            .find(|item| item.item.definition.kind.helper.is_some() && Some(item.item.id) != except)
+    }
+
+    /// How high something put on a square would stand, leaving one piece out of account, or nothing
+    /// where what is there takes nothing on top of it.
+    #[must_use]
+    pub fn stack_height(&self, tile: &Tile, except: Option<ItemId>) -> Option<f64> {
+        let position = tile.position();
+        let helped = self
+            .at(position)
+            .filter(|item| item.item.definition.kind.helper.is_some())
+            .filter(|item| Some(item.item.id) != except)
+            .map(|item| item.z)
+            .reduce(f64::max);
+        if helped.is_some() {
+            return helped;
+        }
+
+        let Some(top) = self.top(position, except) else {
+            return Some(f64::from(tile.model_height()));
+        };
+        if !top.item.definition.allows_stacking {
+            return None;
+        }
+        // What stands on something one can walk under does not raise the floor below it.
+        if self.may_pass_under(top) && !top.item.holds_people() {
+            let (floor, _) = self.walking_surface(tile, except);
+            if top.z - floor >= HEADROOM {
+                return Some(floor);
+            }
+        }
+        Some(if top.item.definition.allows_sitting {
+            top.z
+        } else {
+            top.top()
+        })
+    }
+
+    /// Works out what a square has become with what is on it now.
+    pub fn settle(&self, tile: &mut Tile) {
+        match self.stack_height(tile, None) {
+            Some(height) => tile.set_stack_height(height),
+            None => tile.refuse_stacking(),
+        }
+        if tile.state() != TileState::Invalid {
+            tile.set_state(self.state(tile));
+        }
+    }
+
+    /// Works out what every square has become that has something on it, and the door.
+    pub fn settle_all(&self, layout: &mut Layout) {
+        for position in self.covered().chain([layout.door()]) {
+            if let Some(tile) = layout.tile_mut(position) {
+                self.settle(tile);
+            }
+        }
+    }
+
+    fn state(&self, tile: &Tile) -> TileState {
+        let position = tile.position();
+        if self
+            .at(position)
+            .any(|item| item.item.definition.allows_lying)
+        {
+            return TileState::Lay;
+        }
+        let Some(top) = self.top(position, None) else {
+            return TileState::Open;
+        };
+        let carries_people = self.at(position).any(|item| {
+            let helper = item.item.definition.kind.helper;
+            helper.is_some_and(Helper::carries_people)
+        });
+        if carries_people {
+            return TileState::Open;
+        }
+        if top.item.definition.allows_sitting {
+            return TileState::Sit;
+        }
+        if top.item.is_walkable() {
+            return TileState::Open;
+        }
+        let is_passable =
+            self.may_pass_under(top) && top.z - self.walking_surface(tile, None).0 >= HEADROOM;
+        if is_passable {
+            TileState::Open
+        } else {
+            TileState::Blocked
+        }
+    }
+
+    /// Whether people may walk under something that is high enough.
+    fn may_pass_under(&self, item: &FloorItem) -> bool {
+        self.allows_underpass || item.item.allows_underpass
+    }
+
+    /// The highest thing on a square that people can be on, and how high its top is; the floor, where
+    /// there is none above it.
+    fn walking_surface(&self, tile: &Tile, except: Option<ItemId>) -> (f64, Option<&FloorItem>) {
+        self.at(tile.position())
+            .filter(|item| Some(item.item.id) != except && item.item.holds_people())
+            .fold(
+                (f64::from(tile.model_height()), None),
+                |(height, below), item| {
+                    if item.top() > height {
+                        (item.top(), Some(item))
+                    } else {
+                        (height, below)
+                    }
+                },
+            )
+    }
+
+    /// What a square offers somebody who steps on it.
+    #[must_use]
+    pub fn surface(&self, tile: &Tile) -> Surface {
+        let position = tile.position();
+        let floor = f64::from(tile.model_height());
+        let Some(top) = self.top(position, None) else {
+            return Surface::bare(floor);
+        };
+
+        let stands_highest = self
+            .at(position)
+            .reduce(|best, item| if item.z > best.z { item } else { best });
+        let cover = if stands_highest.is_some_and(|item| item.item.definition.allows_lying) {
+            Cover::Bed
+        } else if top.item.definition.allows_sitting {
+            Cover::Seat
+        } else {
+            Cover::Other
+        };
+
+        let mut under_foot = Some(top);
+        if self.may_pass_under(top) && !top.item.holds_people() {
+            let (height, item) = self.walking_surface(tile, None);
+            if top.z - height >= HEADROOM {
+                under_foot = item;
+            }
+        }
+        let height = under_foot.map_or(floor, |item| {
+            if item.item.definition.allows_sitting || item.item.definition.allows_lying {
+                item.z
+            } else {
+                item.top()
+            }
+        });
+        let carried = self.at(position).find(|item| {
+            let helper = item.item.definition.kind.helper;
+            helper.is_some_and(Helper::carries_people)
+        });
+
+        Surface {
+            cover,
+            foot: under_foot.map(|item| item.z),
+            height: carried.map_or(height, |item| item.z),
+        }
+    }
+
+    /// What there is to sit on for somebody standing on a square.
+    #[must_use]
+    pub fn seat(&self, tile: &Tile) -> Seat {
+        let seats = self
+            .at(tile.position())
+            .filter(|item| item.item.definition.allows_sitting);
+        match highest(seats) {
+            None => Seat::None,
+            Some(seat) if tile.state() == TileState::Sit => Seat::Free(rest(seat, tile.position())),
+            Some(_) => Seat::OutOfReach,
+        }
+    }
+
+    /// The seat on top of everything on a square, if there is one.
+    pub(crate) fn seat_on_top(&self, position: Position) -> Option<Rest> {
+        self.top(position, None)
+            .filter(|top| top.item.definition.allows_sitting)
+            .map(|seat| rest(seat, position))
+    }
+
+    /// Where somebody who comes to a bed on some square lies down in it, if the bed is on top.
+    ///
+    /// That is at its head, in the lane the square is in. If `is_taken` says somebody else is there,
+    /// it is the nearest lane where nobody is, and nothing if there is none.
+    #[must_use]
+    pub fn free_pillow(
+        &self,
+        position: Position,
+        is_taken: impl Fn(Position) -> bool,
+    ) -> Option<Option<Rest>> {
+        let bed = self.bed_at(position)?;
+        let wanted = pillow(bed, position);
+        let is_free = |pillow: Position| self.is_bed(pillow) && !is_taken(pillow);
+        if is_free(wanted) {
+            return Some(Some(lying(bed, wanted)));
+        }
+
+        let nearest = (0..bed.item.definition.width.max(1))
+            .map(|lane| lane_of(bed, lane))
+            .filter(|&pillow| pillow != wanted && is_free(pillow))
+            .min_by_key(|pillow| pillow.x.abs_diff(wanted.x) + pillow.y.abs_diff(wanted.y));
+        Some(nearest.map(|pillow| lying(bed, pillow)))
+    }
+
+    /// Where somebody standing on a square lies down, if there is a bed on top of what is there. If
+    /// every lane is taken they share the one they are in.
+    #[must_use]
+    pub fn bed(&self, position: Position, is_taken: impl Fn(Position) -> bool) -> Option<Rest> {
+        let free = self.free_pillow(position, is_taken)?;
+        free.or_else(|| {
+            self.bed_at(position)
+                .map(|bed| lying(bed, pillow(bed, position)))
+        })
+    }
+
+    fn bed_at(&self, position: Position) -> Option<&FloorItem> {
+        self.top(position, None)
+            .filter(|top| top.item.definition.allows_lying)
+    }
+
+    /// Whether one could lie on a square: what stands highest there is a bed, or nothing is there.
+    fn is_bed(&self, position: Position) -> bool {
+        self.at(position)
+            .reduce(|best, item| if item.z > best.z { item } else { best })
+            .is_none_or(|item| item.item.definition.allows_lying)
+    }
+}
+
+/// Whichever reaches highest, and the last of those that reach equally high.
+fn highest<'a>(items: impl Iterator<Item = &'a FloorItem>) -> Option<&'a FloorItem> {
+    items.reduce(|best, item| if best.top() > item.top() { best } else { item })
+}
+
+/// Whether a bed's lanes lie side by side from left to right.
+const fn lies_lengthwise(bed: &FloorItem) -> bool {
+    matches!(bed.rotation.rotation(), 0 | 4)
+}
+
+/// The head of the lane of a bed that a square is in.
+const fn pillow(bed: &FloorItem, position: Position) -> Position {
+    if lies_lengthwise(bed) {
+        Position::new(position.x, bed.position.y)
+    } else {
+        Position::new(bed.position.x, position.y)
+    }
+}
+
+/// The head of one of a bed's lanes.
+const fn lane_of(bed: &FloorItem, lane: u16) -> Position {
+    if lies_lengthwise(bed) {
+        Position::new(bed.position.x.saturating_add(lane), bed.position.y)
+    } else {
+        Position::new(bed.position.x, bed.position.y.saturating_add(lane))
+    }
+}
+
+fn rest(seat: &FloorItem, position: Position) -> Rest {
+    Rest {
+        position,
+        z: seat.z,
+        height: seat.item.height(),
+        facing: seat.rotation,
+    }
+}
+
+/// Lying in a bed, one faces one of only two ways: the client draws the other two the same.
+fn lying(bed: &FloorItem, pillow: Position) -> Rest {
+    Rest {
+        facing: crate::floor::Direction::from_rotation(i32::from(bed.rotation.rotation() % 4)),
+        ..rest(bed, pillow)
+    }
+}

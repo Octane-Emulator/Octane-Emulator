@@ -1,5 +1,6 @@
 //! The floor as somebody walking sees it: its squares, and who is in the way.
 
+use super::surface::{Rest, Seat, Surface};
 use crate::floor::{Layout, Position, Tile};
 
 /// What walking needs to know about a room, for one unit in it. Never written to.
@@ -19,6 +20,22 @@ pub trait Grid {
     /// Whether the walker may enter a square whatever its state: a teleporter it is using, a gate
     /// it may open.
     fn may_override(&self, position: Position) -> bool;
+
+    /// What a square offers somebody who steps on it. Bare floor, unless the grid knows better.
+    fn surface(&self, position: Position) -> Surface {
+        let floor = self.tile(position).map(|tile| tile.model_height());
+        Surface::bare(floor.map_or(0.0, f64::from))
+    }
+
+    /// What there is to sit on for somebody standing on a square.
+    fn seat(&self, _position: Position) -> Seat {
+        Seat::None
+    }
+
+    /// Where somebody standing on a square lies down, if there is a bed under them.
+    fn bed(&self, _position: Position) -> Option<Rest> {
+        None
+    }
 }
 
 /// An empty room: every square as its model describes it, and nobody in it.
@@ -91,43 +108,6 @@ impl Occupied {
     fn count_mut(&mut self, position: Position) -> Option<&mut u16> {
         let node = node_of(position, self.width, self.length)?;
         self.counts.get_mut(node)
-    }
-}
-
-/// A room's floor with people standing on it.
-#[derive(Debug, Clone, Copy)]
-pub struct Floor<'a> {
-    layout: &'a Layout,
-    occupied: &'a Occupied,
-}
-
-impl<'a> Floor<'a> {
-    /// A floor and who is standing on it.
-    #[must_use]
-    pub const fn new(layout: &'a Layout, occupied: &'a Occupied) -> Self {
-        Self { layout, occupied }
-    }
-}
-
-impl Grid for Floor<'_> {
-    fn width(&self) -> u16 {
-        self.layout.width()
-    }
-
-    fn length(&self) -> u16 {
-        self.layout.length()
-    }
-
-    fn tile(&self, position: Position) -> Option<&Tile> {
-        self.layout.tile(position)
-    }
-
-    fn is_occupied(&self, position: Position) -> bool {
-        self.occupied.contains(position)
-    }
-
-    fn may_override(&self, _position: Position) -> bool {
-        false
     }
 }
 

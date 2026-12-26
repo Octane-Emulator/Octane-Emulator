@@ -2,14 +2,15 @@
 //!
 //! A unit is sent somewhere with [`Unit::send_to`], takes one step each room cycle with
 //! [`Unit::tick`], and is told to the clients with [`Unit::announce`]. The rules are the reference
-//! implementation's `RoomUnit`, for a floor with no furniture on it.
+//! implementation's `RoomUnit`.
+//!
+//! A unit that comes to a stop on a seat or a bed sits or lies down on it at the next cycle. One
+//! that something is done to while it stands there, such as a chair being pulled away, is told with
+//! [`Unit::settle`].
 //!
 //! # What waits for the layers it needs
 //!
-//! Sitting and lying down, walking on and off furniture, standing on top of it and being turned
-//! away by a gate need items; riding needs pets. Until items exist nothing makes a square a seat, so
-//! a step onto one is refused, as the reference implementation refuses a seat square with no chair
-//! on it.
+//! Being turned away by a gate needs groups and clubs, and riding needs pets.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -17,7 +18,8 @@ use super::grid::Grid;
 use super::rules::Rules;
 use super::search::Search;
 use super::status::Status;
-use crate::floor::{Direction, Position, height};
+use super::surface::{Cover, Rest, Seat};
+use crate::floor::{Direction, Position, TileState, height};
 
 /// How much ground a unit covers in one cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -46,6 +48,9 @@ pub struct Unit {
     pace: Pace,
     may_walk: bool,
     announcement_due: bool,
+    /// Whether it sits down anew at the next cycle, though it may be sitting already: it has just
+    /// arrived, or its seat has changed height under it.
+    sits_anew: bool,
     steps_walked: u32,
 }
 
@@ -84,6 +89,7 @@ impl Unit {
             pace: Pace::Walk,
             may_walk: true,
             announcement_due: false,
+            sits_anew: false,
             steps_walked: 0,
         }
     }
@@ -204,8 +210,11 @@ impl Unit {
         rules: &Rules,
         goal: Position,
     ) -> bool {
-        let may_stand_there =
-            grid.tile(goal).is_some_and(|tile| tile.is_walkable()) || grid.may_override(goal);
+        let may_rest_there =
+            matches!(grid.surface(goal).cover, Cover::Seat | Cover::Bed) && !grid.is_occupied(goal);
+        let may_stand_there = grid.tile(goal).is_some_and(|tile| tile.is_walkable())
+            || may_rest_there
+            || grid.may_override(goal);
         let path = if may_stand_there {
             search.route(grid, rules, self.position, goal)
         } else {
@@ -255,8 +264,9 @@ impl Unit {
         self.announcement_due = true;
     }
 
-    /// One room cycle: the next step of its path, if it is walking. Says whether the clients have to
-    /// be told, which is then done with [`announce`](Self::announce).
+    /// One room cycle: the next step of its path, if it is walking, and otherwise sitting or lying
+    /// down where it has come to a stop. Says whether the clients have to be told, which is then
+    /// done with [`announce`](Self::announce).
     pub fn tick(&mut self, grid: &impl Grid, rules: &Rules) -> bool {
         if self.is_walking()
             && let Some(next) = self.path.pop_front()
@@ -266,8 +276,81 @@ impl Unit {
         }
 
         // The cycle after the last step, the unit has arrived.
-        self.clear_status(Status::Move);
-        std::mem::take(&mut self.announcement_due)
+        let mut changed = self.statuses.remove(&Status::Move).is_some();
+        if !self.is_walking() {
+            match grid.seat(self.position) {
+                Seat::Free(seat) if self.sits_anew || self.status(Status::Sit).is_none() => {
+                    self.sits_anew = false;
+                    self.sit(seat);
+                    // Whatever else there is to tell is told with this, and once more next cycle.
+                    return true;
+                }
+                Seat::None => changed |= self.statuses.remove(&Status::Sit).is_some(),
+                Seat::Free(_) | Seat::OutOfReach => {}
+            }
+            match grid.bed(self.position) {
+                Some(bed) if self.status(Status::Lay).is_none() => {
+                    self.lie(bed);
+                    changed = true;
+                }
+                Some(_) => {}
+                None => changed |= self.statuses.remove(&Status::Lay).is_some(),
+            }
+        }
+        std::mem::take(&mut self.announcement_due) || changed
+    }
+
+    /// Puts the unit right after something has changed where it stands: it sits or lies down on what
+    /// is there now, or stands on it at the height the square has come to.
+    ///
+    /// A unit on its way somewhere is put right as well, and walks on from there.
+    pub fn settle(&mut self, seat: Option<Rest>, bed: Option<Rest>, standing: f64) {
+        if let Some(seat) = seat {
+            self.sit(seat);
+            self.announced_height = self.height;
+        } else if self.status(Status::Sit).is_some() {
+            self.clear_status(Status::Sit);
+            self.stand_at(standing);
+        } else if let Some(bed) = bed {
+            self.lie(bed);
+        } else {
+            self.clear_status(Status::Lay);
+            self.stand_at(standing);
+        }
+        self.announcement_due = true;
+    }
+
+    /// Has the unit sit down anew at the next cycle, for a seat that has changed height.
+    pub const fn sit_anew(&mut self) {
+        self.sits_anew = true;
+        self.announcement_due = true;
+    }
+
+    /// Lifts or lowers the unit where it stands.
+    pub const fn stand_at(&mut self, height: f64) {
+        self.height = height;
+        self.announced_height = height;
+        self.announcement_due = true;
+    }
+
+    fn sit(&mut self, seat: Rest) {
+        self.statuses.insert(Status::Sit, height::text(seat.height));
+        self.height = seat.z;
+        self.face(seat.facing);
+    }
+
+    fn lie(&mut self, bed: Rest) {
+        self.position = bed.position;
+        self.announced_position = bed.position;
+        self.stand_here();
+        self.stand_at(bed.z);
+        self.face(bed.facing);
+        self.set_status(Status::Lay, height::text(bed.height));
+    }
+
+    const fn face(&mut self, direction: Direction) {
+        self.body = direction;
+        self.head = direction;
     }
 
     /// What to tell the clients, once.
@@ -297,9 +380,27 @@ impl Unit {
         record
     }
 
+    /// Whether the unit is somewhere else than the clients were last told.
+    #[must_use]
+    pub fn is_ahead_of_clients(&self) -> bool {
+        self.announced_position != self.position
+            || (self.announced_height - self.height).abs() > 0.01
+    }
+
+    /// What to tell the clients of a unit that is somewhere else than they were last told: where it
+    /// is now, as if it had been there all along.
+    pub fn catch_up(&mut self) -> StatusRecord {
+        self.announced_position = self.position;
+        self.announced_height = self.height;
+        self.announce()
+    }
+
     /// Takes a step, or ends the walk where something is in the way.
     fn step(&mut self, grid: &impl Grid, rules: &Rules, next: Position) {
+        let had = self.statuses.len();
         self.statuses.retain(|status, _| !status.ends_on_step());
+        // Told now, and once more when the unit has come to a stop.
+        self.announcement_due |= self.statuses.len() < had;
 
         // Going fast, whether the unit may override a square is still asked of the one it skips, as
         // the reference implementation asks it.
@@ -313,26 +414,48 @@ impl Unit {
             self.path.clear();
             return;
         };
-        // The path was found some cycles ago; the room may have changed since. Unlike the search,
-        // this makes no exception for somebody standing by the door.
+        // The path was found some cycles ago, and the room may have changed since. Unlike the
+        // search, this makes no exception for somebody standing by the door.
         let is_taken = grid.is_occupied(next) && !rules.allow_walkthrough;
+        let surface = grid.surface(next);
+        let is_last = self.path.is_empty();
+        if is_last {
+            self.sits_anew = true;
+            if is_taken && !may_override {
+                return;
+            }
+        }
+
+        // On bare floor nothing that has changed stops a unit until its last step: it walks through
+        // whoever has come to stand in its way. On furniture it stops in front of them. That is what
+        // the reference implementation does, whatever it meant to.
+        let may_rest = match surface.cover {
+            Cover::Bare | Cover::Bed => true,
+            Cover::Seat => !grid.is_occupied(next),
+            Cover::Other => false,
+        };
         let may_enter = to.is_walkable() && !is_taken && rules.allow_rise(from, to);
-        if !may_enter && !may_override {
+        if !may_enter && !may_rest && !may_override {
             self.path.clear();
+            return;
+        }
+        let is_rest = matches!(to.state(), TileState::Sit | TileState::Lay);
+        let is_in_reach = surface
+            .foot
+            .is_some_and(|foot| foot - self.height <= rules.max_step_height);
+        if next == self.goal && is_rest && !may_override && !is_in_reach {
             return;
         }
 
         if let Some(direction) = Direction::towards(self.position, next) {
-            self.body = direction;
-            self.head = direction;
+            self.face(direction);
         }
         self.steps_walked = self.steps_walked.saturating_add(1);
 
         self.announced_position = self.position;
         self.announced_height = self.height;
         self.position = next;
-        // On bare floor a unit stands on the floor the model gives, whatever may be stacked there.
-        self.height = f64::from(to.model_height());
+        self.height = surface.height;
         self.statuses.insert(
             Status::Move,
             format!("{},{},{}", next.x, next.y, height::text(self.height)),

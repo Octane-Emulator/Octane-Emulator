@@ -1,19 +1,31 @@
 //! What a client may ask.
 
-use polaris_game::Position;
+use std::time::Duration;
+
+use polaris_game::furniture::WallPlace;
+use polaris_game::{Direction, ItemId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+const USE_FLOOR_ITEM: Header = Header::new(99);
 const PONG_ASKED: Header = Header::new(295);
 const LEAVE_ROOM: Header = Header::new(105);
+const MOVE_WALL_ITEM: Header = Header::new(168);
+const USE_WALL_ITEM: Header = Header::new(210);
+const MOVE_ITEM: Header = Header::new(248);
 const USER_DATA: Header = Header::new(357);
+const PLACE_ITEM: Header = Header::new(1258);
 const ROOM_DATA: Header = Header::new(2230);
 const ROOM_FLOOR: Header = Header::new(2300);
 const LOAD_ROOM: Header = Header::new(2312);
 const LOG_IN: Header = Header::new(2419);
 const DISCONNECT: Header = Header::new(2445);
 const MACHINE: Header = Header::new(2490);
+const INVENTORY: Header = Header::new(3150);
 const LOOK: Header = Header::new(3301);
 const WALK: Header = Header::new(3320);
+const PICK_UP: Header = Header::new(3456);
+/// What a client asks for the inventory with when it is in front of the hotel.
+const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
 const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
@@ -27,6 +39,20 @@ pub const ENTRY_BURST: [Header; 4] = [LOAD_ROOM, FIRST_FLOOR, ROOM_FLOOR, ROOM_D
 
 /// How much of a machine's name is kept, which is as much as the client makes up.
 const MACHINE_LENGTH: usize = 64;
+
+/// How soon a client may ask the same thing again. What comes sooner is not heard: a double click
+/// is one click.
+#[must_use]
+pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
+    match header {
+        USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
+        INVENTORY | INVENTORY_FROM_OUTSIDE => Some(Duration::from_millis(500)),
+        _ => None,
+    }
+}
+
+/// A square that is on no floor.
+const NOWHERE: Position = Position::new(u16::MAX, u16::MAX);
 
 /// Something a client asks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +87,18 @@ pub enum Request {
     Walk(Option<Position>),
     /// Somebody clicked a square to look at it.
     Look(Option<Position>),
+    /// It wants to know what furniture somebody has that is in no room.
+    Inventory,
+    /// Somebody puts something from their inventory in the room. `None` is no place at all.
+    Place(ItemId, Option<Placement>),
+    /// Somebody moves something on the floor, or turns it.
+    Move(ItemId, Position, Direction),
+    /// Somebody moves something on a wall. `None` is no place on one.
+    MoveOnWall(ItemId, Option<WallPlace>),
+    /// Somebody takes something out of the room.
+    PickUp(ItemId),
+    /// Somebody uses something.
+    Use(ItemId),
     /// It is going back to the front of the hotel.
     LeaveRoom,
     /// It is going.
@@ -100,6 +138,29 @@ impl Request {
             FIRST_FLOOR | ROOM_FLOOR => Self::EnterRoom,
             WALK => Self::Walk(position(&mut body)?),
             LOOK => Self::Look(position(&mut body)?),
+            INVENTORY | INVENTORY_FROM_OUTSIDE => Self::Inventory,
+            PLACE_ITEM => {
+                let (item, at) = placement(&body.read_string()?);
+                Self::Place(item, at)
+            }
+            // The client has moved it already and has to hear where it still is, so a square that
+            // is on no floor is asked for as well.
+            MOVE_ITEM => Self::Move(
+                ItemId::new(body.read_i32()?),
+                position(&mut body)?.unwrap_or(NOWHERE),
+                Direction::from_rotation(body.read_i32()?),
+            ),
+            MOVE_WALL_ITEM => Self::MoveOnWall(
+                ItemId::new(body.read_i32()?),
+                WallPlace::parse(&body.read_string()?),
+            ),
+            PICK_UP => {
+                // Whether it is on the floor or on a wall, which its number says as well.
+                body.read_i32()?;
+                Self::PickUp(ItemId::new(body.read_i32()?))
+            }
+            // Which state the client expects it to get follows. It gets the one that comes next.
+            USE_FLOOR_ITEM | USE_WALL_ITEM => Self::Use(ItemId::new(body.read_i32()?)),
             LEAVE_ROOM => Self::LeaveRoom,
             DISCONNECT => Self::Disconnect,
             _ => return Ok(None),
@@ -115,10 +176,34 @@ fn position(body: &mut PacketReader<'_>) -> Result<Option<Position>, ReadError> 
         .map(|(x, y)| Position::new(x, y)))
 }
 
+/// What is to be put down, and where: `12 3 4 2` on the floor, `12 :w=3,4 l=12,30 l` on a wall.
+fn placement(text: &str) -> (ItemId, Option<Placement>) {
+    let mut words = text.splitn(2, ' ');
+    // The client has a present's number negated, to know it by.
+    let item = words
+        .next()
+        .and_then(|item| item.parse::<i32>().ok())
+        .map_or(0, |item| item.checked_abs().unwrap_or(0));
+    let place = words.next().unwrap_or_default();
+
+    let mut numbers = place.split(' ');
+    let mut number = || numbers.next()?.parse::<i32>().ok();
+    let on_floor = number()
+        .zip(number())
+        .zip(number())
+        .and_then(|((x, y), rotation)| {
+            let square = Position::new(u16::try_from(x).ok()?, u16::try_from(y).ok()?);
+            Some(Placement::Floor(square, Direction::from_rotation(rotation)))
+        });
+    let at = on_floor.or_else(|| WallPlace::parse(place).map(Placement::Wall));
+    (ItemId::new(item), at)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use polaris_game::Position;
+    use polaris_game::furniture::WallPlace;
+    use polaris_game::{Direction, ItemId, Placement, Position};
     use polaris_protocol::{Header, PacketWriter, frame};
 
     use super::Request;
@@ -195,6 +280,40 @@ mod tests {
         assert_eq!(ask(1, 0), answer(true));
         assert_eq!(ask(0, 0), answer(true));
         assert_eq!(ask(1, 1), answer(true));
+    }
+
+    #[test]
+    fn something_is_put_on_the_floor_or_on_a_wall() {
+        let place = |text: &str| read(1258, |body| body.write_string(text).unwrap());
+        let on_floor = Placement::Floor(Position::new(3, 4), Direction::East);
+        let on_wall = Placement::Wall(WallPlace::parse(":w=3,4 l=12,30 l").unwrap());
+        let placed = |at| Some(Request::Place(ItemId::new(12), at));
+
+        assert_eq!(place("12 3 4 2"), placed(Some(on_floor.clone())));
+        // A present, which is turned further than all the way round.
+        assert_eq!(place("-12 3 4 10"), placed(Some(on_floor)));
+        assert_eq!(place("12 :w=3,4 l=12,30 l"), placed(Some(on_wall)));
+        for nowhere in ["12", "12 3 4", "12 -3 4 2", "12 :w=3,4", "12 "] {
+            assert_eq!(place(nowhere), placed(None), "{nowhere:?}");
+        }
+        assert_eq!(
+            place("something"),
+            Some(Request::Place(ItemId::new(0), None))
+        );
+    }
+
+    #[test]
+    fn something_moved_off_the_floor_is_moved_nowhere() {
+        let request = read(248, |body| {
+            for number in [12, -1, 4, -2] {
+                body.write_i32(number);
+            }
+        });
+        let nowhere = Position::new(u16::MAX, u16::MAX);
+        assert_eq!(
+            request,
+            Some(Request::Move(ItemId::new(12), nowhere, Direction::West))
+        );
     }
 
     #[test]

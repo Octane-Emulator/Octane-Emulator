@@ -8,6 +8,7 @@
 )]
 
 mod entrance;
+mod furniture;
 mod memory;
 mod rooms;
 mod world;

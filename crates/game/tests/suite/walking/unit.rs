@@ -1,7 +1,8 @@
 //! Somebody walking about a room.
 
 use polaris_game::{
-    Direction, Floor, Layout, Occupied, Pace, Position, Rules, Search, Status, Unit,
+    Arrangement, Direction, FurnishedFloor, Layout, Occupied, Pace, Position, Rules, Search,
+    Status, Unit,
 };
 
 fn floor(rows: &[&str]) -> Layout {
@@ -82,14 +83,15 @@ fn a_fast_unit_covers_two_squares_a_cycle_until_the_last_two() {
 }
 
 #[test]
-fn a_unit_stops_in_front_of_somebody_who_stepped_into_its_way() {
-    let layout = floor(&["0000"]);
+fn a_unit_stops_in_front_of_somebody_who_stepped_where_it_is_going() {
+    let layout = floor(&["000"]);
     let rules = Rules::default();
-    let mut unit = sent(&layout, at(3, 0));
+    let mut unit = sent(&layout, at(2, 0));
     unit.tick(&layout, &rules);
 
     let occupied = occupied_by(&layout, &[at(2, 0)]);
-    let blocked = Floor::new(&layout, &occupied);
+    let nothing = Arrangement::default();
+    let blocked = FurnishedFloor::new(&layout, &nothing, &occupied);
 
     assert!(
         unit.tick(&blocked, &rules),
@@ -100,22 +102,39 @@ fn a_unit_stops_in_front_of_somebody_who_stepped_into_its_way() {
     assert_eq!(unit.path().count(), 0);
 
     // They step aside, and it does not walk on by itself.
-    assert!(!unit.tick(&layout, &rules));
+    unit.tick(&layout, &rules);
     assert_eq!(unit.position(), at(1, 0));
+}
+
+#[test]
+fn a_unit_walks_through_somebody_who_stepped_into_its_way() {
+    let layout = floor(&["0000"]);
+    let rules = Rules::default();
+    let mut unit = sent(&layout, at(3, 0));
+
+    let occupied = occupied_by(&layout, &[at(1, 0)]);
+    let nothing = Arrangement::default();
+    let grid = FurnishedFloor::new(&layout, &nothing, &occupied);
+
+    unit.tick(&grid, &rules);
+    assert_eq!(unit.position(), at(1, 0));
+    unit.tick(&grid, &rules);
+    assert_eq!(unit.position(), at(2, 0));
 }
 
 /// The search plans through somebody by the door; the step does not go onto them.
 #[test]
-fn a_unit_does_not_step_onto_somebody_by_the_door() {
+fn a_unit_does_not_end_on_somebody_by_the_door() {
     let layout = floor(&["000"]);
     let rules = Rules {
         door: Some(layout.door()),
         ..Rules::default()
     };
     let occupied = occupied_by(&layout, &[at(1, 0)]);
-    let grid = Floor::new(&layout, &occupied);
+    let nothing = Arrangement::default();
+    let grid = FurnishedFloor::new(&layout, &nothing, &occupied);
     let mut waiting = unit();
-    assert!(waiting.send_to(&mut Search::new(), &grid, &rules, at(2, 0)));
+    assert!(waiting.send_to(&mut Search::new(), &grid, &rules, at(1, 0)));
 
     let mut unlucky = waiting.clone();
     unlucky.tick(&grid, &rules);
@@ -133,7 +152,8 @@ fn units_share_a_square_in_a_walkthrough_room() {
         ..Rules::default()
     };
     let occupied = occupied_by(&layout, &[at(1, 0)]);
-    let grid = Floor::new(&layout, &occupied);
+    let nothing = Arrangement::default();
+    let grid = FurnishedFloor::new(&layout, &nothing, &occupied);
     let mut unit = unit();
 
     assert!(unit.send_to(&mut Search::new(), &grid, &rules, at(1, 0)));

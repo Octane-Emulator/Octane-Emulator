@@ -5,7 +5,8 @@ use polaris_protocol::Packet;
 use super::profile::Profile;
 use super::rights::Rights;
 use super::visitor::VisitId;
-use crate::floor::Position;
+use crate::floor::{Direction, Position};
+use crate::furniture::{Item, ItemId, WallPlace};
 
 /// Somebody about to come in.
 #[derive(Debug)]
@@ -24,6 +25,15 @@ pub struct Arrival<C> {
     pub client: C,
 }
 
+/// Where something new is meant to go in a room.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Placement {
+    /// On the floor, with its corner on a square, facing some way.
+    Floor(Position, Direction),
+    /// On a wall.
+    Wall(WallPlace),
+}
+
 /// What can be asked of a room. One that names a visit that is over is ignored.
 #[derive(Debug)]
 pub enum Command<C> {
@@ -36,4 +46,15 @@ pub enum Command<C> {
     Walk(VisitId, Position),
     /// Somebody clicked a square to look at it.
     Look(VisitId, Position),
+    /// Somebody puts something of theirs in the room. The [`Ledger`](super::Ledger) says what became
+    /// of it, unless the room is gone before it could be put there.
+    Place(VisitId, Box<Item>, Placement),
+    /// Somebody moves something on the floor, or turns it.
+    Move(VisitId, ItemId, Position, Direction),
+    /// Somebody moves something on a wall.
+    MoveOnWall(VisitId, ItemId, WallPlace),
+    /// Somebody picks something up.
+    PickUp(VisitId, ItemId),
+    /// Somebody uses something.
+    Use(VisitId, ItemId),
 }

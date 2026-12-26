@@ -5,6 +5,7 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
+use crate::furniture::Inventory;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Place, Stage};
 use crate::store::{Login, StoreError};
@@ -129,6 +130,7 @@ impl Hotel {
         session.stage = Stage::In(Box::new(Guest {
             account,
             place: Place::Front,
+            inventory: Inventory::default(),
             last_asked: None,
         }));
         self.connections.insert(user, id);
@@ -137,6 +139,7 @@ impl Hotel {
         self.desk.note(key(user), "who came in", move |store| {
             store.came_in(user, &caller, now.seconds())
         });
+        self.read_inventory(id, user, now);
     }
 
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.

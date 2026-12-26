@@ -1,0 +1,311 @@
+//! One copy of a piece of furniture, on its own and with a place in a room.
+
+use std::fmt;
+use std::sync::Arc;
+
+use super::definition::Definition;
+use super::kind::{Footing, Usage};
+use crate::floor::{Direction, Position};
+
+/// The state of a piece that is open, or on.
+const OPEN: &str = "1";
+
+/// Furniture that is moved by other means and never offered to be used, whatever its kind.
+const WITHOUT_USE_BUTTON: [&str; 13] = [
+    "wf_arrowplate",
+    "wf_arrowplate_8dir",
+    "wf_blob",
+    "wf_blob2",
+    "wf_box",
+    "wf_button",
+    "wf_button_red",
+    "wf_button_x",
+    "wf_pressureplate",
+    "wf_pyramid",
+    "wf_ringplate",
+    "wf_tile1",
+    "wf_tile2",
+];
+
+/// The number of one copy of a piece of furniture. No two copies in a hotel have the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ItemId(i32);
+
+impl ItemId {
+    /// The copy with this number.
+    #[must_use]
+    pub const fn new(id: i32) -> Self {
+        Self(id)
+    }
+
+    /// The number.
+    #[must_use]
+    pub const fn get(self) -> i32 {
+        self.0
+    }
+}
+
+impl fmt::Display for ItemId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+/// Whose a copy is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Owner {
+    /// The user.
+    pub id: i32,
+    /// Their name, which the room shows.
+    pub name: Arc<str>,
+}
+
+/// Which copy of a limited edition this is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limited {
+    /// Its number in the edition.
+    pub number: i32,
+    /// How many there are.
+    pub of: i32,
+}
+
+/// One copy of a piece of furniture.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Item {
+    /// Its number.
+    pub id: ItemId,
+    /// What it is a copy of.
+    pub definition: Arc<Definition>,
+    /// Whose it is.
+    pub owner: Owner,
+    /// Its state, in whatever form its kind keeps it. For most it is the number of a look.
+    pub state: String,
+    /// Which copy of a limited edition it is, if it is one.
+    pub limited: Option<Limited>,
+    /// How many seconds it is still rented for, or `-1` if it is not rented.
+    pub rented_for: i32,
+    /// Whether people may walk under it where it is high enough, in a room that does not allow it
+    /// everywhere.
+    pub allows_underpass: bool,
+}
+
+impl Item {
+    /// How high it is in the state it is in.
+    #[must_use]
+    pub fn height(&self) -> f64 {
+        if self.definition.kind.has_heights {
+            let state = if self.state.is_empty() {
+                Some(0)
+            } else {
+                self.state.parse::<usize>().ok()
+            };
+            let height = state
+                .and_then(|state| state.checked_rem(self.definition.heights.len()))
+                .and_then(|state| self.definition.heights.get(state));
+            if let Some(&height) = height {
+                return height;
+            }
+        }
+        self.definition.height
+    }
+
+    /// Whether it can be walked on in the state it is in.
+    #[must_use]
+    pub fn is_walkable(&self) -> bool {
+        match self.definition.kind.footing {
+            Footing::AsDefined => self.definition.allows_walking,
+            Footing::Always => true,
+            Footing::Never => false,
+            Footing::WhenOpen => self.state == OPEN,
+        }
+    }
+
+    /// Whether people can be on it: walking, sitting or lying.
+    #[must_use]
+    pub fn holds_people(&self) -> bool {
+        self.is_walkable() || self.definition.holds_people()
+    }
+
+    /// Whom the client offers to use it: nobody, whoever has rights, or everybody.
+    #[must_use]
+    pub fn usage(&self) -> Usage {
+        let name = self.definition.name.as_str();
+        let has_no_button = WITHOUT_USE_BUTTON
+            .iter()
+            .any(|other| other.eq_ignore_ascii_case(name));
+        match self.definition.kind.usage {
+            _ if has_no_button => Usage::Nobody,
+            Usage::ByStates if self.definition.states > 1 => Usage::Rights,
+            Usage::ByStates => Usage::Nobody,
+            usage => usage,
+        }
+    }
+
+    /// Goes on to the next of a number of states. A state that is no number counts as the first.
+    pub(crate) fn advance(&mut self, states: i32) {
+        let state = self.state.parse::<i32>().unwrap_or(0);
+        if let Some(next) = state.wrapping_add(1).checked_rem(states) {
+            self.state = next.to_string();
+        }
+    }
+}
+
+/// A copy that stands on the floor of a room.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FloorItem {
+    /// The copy.
+    pub item: Item,
+    /// The square its corner is on.
+    pub position: Position,
+    /// Which way it faces.
+    pub rotation: Direction,
+    /// How high it stands.
+    pub z: f64,
+}
+
+impl FloorItem {
+    /// How high its top is.
+    #[must_use]
+    pub fn top(&self) -> f64 {
+        self.z + self.item.height()
+    }
+
+    /// The squares it covers.
+    pub fn footprint(&self) -> impl Iterator<Item = Position> + use<> {
+        footprint(&self.item.definition, self.position, self.rotation)
+    }
+}
+
+/// The squares a piece covers with its corner on one square, facing some way. Some of them may be
+/// off the floor.
+///
+/// Facing east or west it is as wide as it is otherwise long. For the four directions in between the
+/// reference implementation counts all of its squares where it keeps a room's furniture, and only
+/// the corner where it decides what may stand there; here it is always all of them.
+pub(super) fn footprint(
+    definition: &Definition,
+    corner: Position,
+    rotation: Direction,
+) -> impl Iterator<Item = Position> + use<> {
+    let (width, length) = (definition.width.max(1), definition.length.max(1));
+    let (across, down) = match rotation {
+        Direction::East | Direction::West => (length, width),
+        _ => (width, length),
+    };
+    (0..down).flat_map(move |y| {
+        (0..across)
+            .map(move |x| Position::new(corner.x.saturating_add(x), corner.y.saturating_add(y)))
+    })
+}
+
+/// Where on a wall something hangs, as the client writes it: `:w=3,4 l=12,30 l`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WallPlace(String);
+
+impl WallPlace {
+    /// Reads a place on a wall, or nothing where the text is not one.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut parts = text.split(' ');
+        let wall = parts.next()?.strip_prefix(":w=")?;
+        let along = parts.next()?.strip_prefix("l=")?;
+        let side = parts.next()?;
+
+        let is_place = is_pair(wall, 3)
+            && is_pair(along, 4)
+            && matches!(side, "l" | "r")
+            && parts.next().is_none();
+        is_place.then(|| Self(text.to_owned()))
+    }
+
+    /// Takes a place as the database has it, unread: an old one may be written in another way, and
+    /// the client makes of it what it can.
+    #[must_use]
+    pub fn stored(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+
+    /// The place as the client writes it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Whether a text is two whole numbers of so many digits with a comma between them.
+fn is_pair(text: &str, digits: usize) -> bool {
+    let is_number = |text: &str| {
+        let text = text.strip_prefix('-').unwrap_or(text);
+        (1..=digits).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit())
+    };
+    text.split_once(',')
+        .is_some_and(|(x, y)| is_number(x) && is_number(y))
+}
+
+/// A copy that hangs on a wall of a room.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WallItem {
+    /// The copy.
+    pub item: Item,
+    /// Where it hangs.
+    pub place: WallPlace,
+}
+
+/// Where in a room something is, or is meant to go.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Spot {
+    /// On the floor.
+    Floor {
+        /// The square its corner is on.
+        position: Position,
+        /// Which way it faces.
+        rotation: Direction,
+        /// How high it stands. Not looked at when it is only meant to go there.
+        z: f64,
+    },
+    /// On a wall.
+    Wall(WallPlace),
+}
+
+/// What is saved of a copy when something about it changes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Record {
+    /// The copy.
+    pub id: ItemId,
+    /// Whose it is.
+    pub owner: i32,
+    /// Where it is.
+    pub spot: Spot,
+    /// Its state.
+    pub state: String,
+    /// Whether people may walk under it.
+    pub allows_underpass: bool,
+}
+
+impl From<&FloorItem> for Record {
+    fn from(floor: &FloorItem) -> Self {
+        Self {
+            id: floor.item.id,
+            owner: floor.item.owner.id,
+            spot: Spot::Floor {
+                position: floor.position,
+                rotation: floor.rotation,
+                z: floor.z,
+            },
+            state: floor.item.state.clone(),
+            allows_underpass: floor.item.allows_underpass,
+        }
+    }
+}
+
+impl From<&WallItem> for Record {
+    fn from(wall: &WallItem) -> Self {
+        Self {
+            id: wall.item.id,
+            owner: wall.item.owner.id,
+            spot: Spot::Wall(wall.place.clone()),
+            state: wall.item.state.clone(),
+            allows_underpass: wall.item.allows_underpass,
+        }
+    }
+}

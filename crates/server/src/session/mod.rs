@@ -4,17 +4,20 @@ pub mod packet;
 
 mod request;
 
+use std::collections::HashMap;
 use std::net::IpAddr;
 use std::time::Instant;
 
 use polaris_game::VisitId;
 use polaris_net::Outbound;
-use polaris_protocol::{Packet, WriteError};
+use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
 
+use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
 
 use crate::account::Account;
+use crate::furniture::Inventory;
 use crate::room::{RoomRecord, Standing};
 use crate::store::Caller;
 
@@ -31,6 +34,8 @@ pub(crate) struct Session {
     pub(crate) caller: Caller,
     /// How far it has got.
     pub(crate) stage: Stage,
+    /// When it last asked what it may not ask again right away.
+    asked: HashMap<Header, Instant>,
     /// How to write to it, until the hotel is done with it.
     outbound: Option<Outbound>,
 }
@@ -55,6 +60,8 @@ pub(crate) struct Guest {
     pub(crate) account: Account,
     /// Where.
     pub(crate) place: Place,
+    /// The furniture they have that is in no room.
+    pub(crate) inventory: Inventory,
     /// The room they last asked for, and when.
     pub(crate) last_asked: Option<(i32, Instant)>,
 }
@@ -71,6 +78,9 @@ pub(crate) enum Place {
     },
     /// At the door of a room, which their client is putting up.
     AtDoor(Box<(RoomRecord, Standing)>),
+    /// At the door of a room nobody is in, whose furniture is being looked up. Their client has put
+    /// the room up.
+    AtOpening(Box<(RoomRecord, Standing)>),
     /// In a room.
     Inside {
         /// Which room.
@@ -81,7 +91,7 @@ pub(crate) enum Place {
 }
 
 impl Session {
-    pub(crate) const fn new(visitor: Option<Visitor>, address: IpAddr, outbound: Outbound) -> Self {
+    pub(crate) fn new(visitor: Option<Visitor>, address: IpAddr, outbound: Outbound) -> Self {
         Self {
             visitor,
             is_counted: true,
@@ -91,8 +101,24 @@ impl Session {
                 machine: String::new(),
             },
             stage: Stage::Greeting,
+            asked: HashMap::new(),
             outbound: Some(outbound),
         }
+    }
+
+    /// Whether it may ask this now, or has only just done so.
+    pub(crate) fn may_ask(&mut self, what: Header, now: Instant) -> bool {
+        let Some(pause) = pause_after(what) else {
+            return true;
+        };
+        let is_too_soon = self
+            .asked
+            .get(&what)
+            .is_some_and(|&last| now.saturating_duration_since(last) < pause);
+        if !is_too_soon {
+            self.asked.insert(what, now);
+        }
+        !is_too_soon
     }
 
     /// How to write to it, unless the hotel is done with it.

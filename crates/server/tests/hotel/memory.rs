@@ -1,10 +1,13 @@
 //! A database that is not one.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use polaris_game::Item;
+use polaris_game::furniture::{Record, Spot};
 use polaris_server::account::{Account, Ban};
+use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::room::{RoomRecord, Standing};
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_session::Ticket;
@@ -26,6 +29,14 @@ pub(crate) struct Tables {
     pub(crate) standings: HashMap<(i32, i32), Standing>,
     /// Rooms that take this long to find.
     pub(crate) slow: HashMap<i32, Duration>,
+    /// What furniture there is.
+    pub(crate) catalogue: Vec<Article>,
+    /// Everybody's copies, by their numbers.
+    pub(crate) furniture: BTreeMap<i32, StoredItem>,
+    /// Rooms whose furniture takes this long to find.
+    pub(crate) slow_to_furnish: HashMap<i32, Duration>,
+    /// Whether it cannot say what people have.
+    pub(crate) refuses_inventories: bool,
     /// Whether it answers at all.
     pub(crate) is_down: bool,
     /// Whoever came in and went out, in order.
@@ -42,6 +53,12 @@ impl Memory {
             });
         }
         Ok(tables)
+    }
+
+    fn items(&self, which: impl Fn(&StoredItem) -> bool) -> Result<Vec<StoredItem>, StoreError> {
+        let tables = self.tables()?;
+        let items = tables.furniture.values().filter(|item| which(item));
+        Ok(items.cloned().collect())
     }
 }
 
@@ -109,5 +126,53 @@ impl Store for Memory {
             std::thread::sleep(slow);
         }
         Ok(found)
+    }
+
+    fn catalogue(&self) -> Result<Vec<Article>, StoreError> {
+        Ok(self.tables()?.catalogue.clone())
+    }
+
+    fn furniture_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError> {
+        let slow = self.tables()?.slow_to_furnish.get(&room).copied();
+        if let Some(slow) = slow {
+            std::thread::sleep(slow);
+        }
+        self.items(|item| item.place.room == room)
+    }
+
+    fn furniture_of(&self, user: i32) -> Result<Vec<StoredItem>, StoreError> {
+        if self.tables()?.refuses_inventories {
+            return Err(StoreError::Panicked);
+        }
+        self.items(|item| item.owner == user && item.place.room == 0)
+    }
+
+    fn put(&self, room: i32, record: &Record) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let item = tables.furniture.get_mut(&record.id.get()).unwrap();
+        item.state.clone_from(&record.state);
+        item.place.room = room;
+        match &record.spot {
+            Spot::Floor {
+                position,
+                rotation,
+                z,
+            } => {
+                item.place.x = position.x.into();
+                item.place.y = position.y.into();
+                item.place.z = *z;
+                item.place.rotation = rotation.rotation().into();
+            }
+            Spot::Wall(place) => place.as_str().clone_into(&mut item.place.wall),
+        }
+        Ok(())
+    }
+
+    fn put_away(&self, item: &Item) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let stored = tables.furniture.get_mut(&item.id.get()).unwrap();
+        stored.place.room = 0;
+        stored.state.clone_from(&item.state);
+        Ok(())
     }
 }

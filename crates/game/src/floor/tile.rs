@@ -120,9 +120,10 @@ impl Tile {
         self.state = state;
     }
 
-    /// Says a square may take no more.
+    /// Says a square may take no more. Its height is then that of its floor.
     pub fn refuse_stacking(&mut self) {
         self.allows_stacking = false;
+        self.stack_height = f64::from(self.model_height);
     }
 
     /// Sets how high something placed here would sit.

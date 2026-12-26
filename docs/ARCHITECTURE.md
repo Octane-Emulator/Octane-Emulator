@@ -72,9 +72,9 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking and running rooms **done**, 114 tests; items next |
+| `game` | rooms, units, items, wired | floor, walking, running rooms and plain furniture **done**, 126 tests; chat next |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms and walking **done**, 70 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking and furniture **done**, 94 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -125,7 +125,8 @@ git worktree add ../polaris-rs-oracle 6122213
 
 What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, came the same way from
 `dev` at `3b10d6a`: the composers were the emulator's own and only what they ask was made up. Its
-opening comment says what every field is, which is all it takes to ask the same again.
+opening comment says what every field is, which is all it takes to ask the same again. So did
+`inventory.txt` beside it and, in `game`, `furnished_rooms.txt` and `furniture_kinds.txt`.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
@@ -224,7 +225,19 @@ one that is no longer wanted is thrown away.
 clerk. Without that, somebody who logs in twice in a row could be written down as gone after they were
 written down as in.
 
-**The crate is laid out by subject.** An account, a room and a session each keep together what they are,
+**A room opens once its furniture is known.** Whoever comes to a room that is not open waits while a
+clerk reads what is in it, and so does everybody who comes meanwhile. If it cannot be read, nobody gets
+in: a room that opened empty would have people put things where others already are.
+
+**A piece of furniture is always in one place.** It is in somebody's inventory, on its way into a room,
+or in a room, and only the hotel's thread moves it on. A request to put something down takes it out of
+the inventory there and then, so asking twice puts down one; the room answers that it stands or that it
+was refused, and if the room goes before it has answered, everything on its way there goes back.
+
+**Everything about furniture is written by one clerk**, in the order it happened. When the hotel closes,
+the rooms go first and what they still had to say is written after them.
+
+**The crate is laid out by subject.** An account, a room, furniture and a session each keep together what they are,
 what a client is told of them and how they are read from the database. A new subject is a new folder.
 
 **How a connection is closed says whether to come back.** The client reconnects by itself after any close
@@ -377,13 +390,13 @@ details of the emulator's packet are settled rather than copied: statuses come i
 where the emulator walks a hash map whose order changes from run to run, and stopping a unit drops
 its path, where the emulator keeps the old squares and could walk them after a roller moved it.
 
-`walking/unit.rs` covers a floor with no furniture. Sitting, lying down, standing on furniture and gates wait
-for items; riding waits for pets.
+What stands on the floor reaches the walkers through `walking/surface.rs`: how high a square is, and
+whether somebody can walk, sit or lie there. Riding waits for pets.
 
 ## A running room
 
 `Room` is the floor, the people on it and the rules, and the first thing here that a shard can run. It
-is driven by commands (`Enter`, `Leave`, `Walk`, `Look`) and by its own cycle, and answers by sending
+is driven by commands, such as `Enter`, `Walk` and `Place`, and by its own cycle, and answers by sending
 packets to the `Client` of everybody in it. `Client` is a trait, so the room knows nothing of sockets,
 and its tests read what each client heard.
 
@@ -411,6 +424,35 @@ Where this differs from the emulator, on purpose:
 An empty room asks its shard to close it after half a minute. Not here yet: who may come in at all
 (passwords, bans, doorbells, full rooms), bots, pets, teleporters, dances and signs, and the reading
 of the client's own packets, which comes with joining this to `net` and `session`.
+
+## Furniture
+
+`furniture/` in `game` knows what a thing is, where it may stand and what stands where. It says nothing
+to anybody: `room/furnishing.rs` takes the requests, tells the clients, and enters in the room's
+`Ledger` whatever has to outlive the room.
+
+**What becomes of a room is the emulator's.** The golden file has rooms the emulator ran, in which two
+people put down, moved, turned, used and picked up things at random and walked about among them, with
+every packet about furniture and people that either was sent. The Rust is asked the same and has to
+answer the same.
+
+**Some six hundred behaviours come down to a few questions.** The catalogue names one for every piece.
+`Kind` answers, for each, whether it can be walked on, who is offered to use it, what of its state is
+shown and what using it does; the answers are held to the emulator's for every name it knows. Most of the
+names stand for games, wired and other machinery that is not here yet. Such a piece stands where it
+should and can be moved, and does nothing when it is used.
+
+Where this differs from the emulator, on purpose:
+
+| Thing | The emulator | Here |
+|---|---|---|
+| Two pieces on a square that reach equally high | whichever comes last out of a hash set is on top, and that may change when the room is opened again | the one with the higher number |
+| Turning a piece that may not stay | it is turned before that is known, and stays turned | nothing changes |
+| A piece turned to a direction in between | all of its squares count for some rules, its corner for others | always all of them |
+| Picking something up | the heights of its squares are sent twice | once |
+
+Not here yet: dimmers, vending machines, teleporters, gifts, games, stickies, the height people build at,
+and the countdown of what is rented.
 
 ## One decision that needs a second opinion
 

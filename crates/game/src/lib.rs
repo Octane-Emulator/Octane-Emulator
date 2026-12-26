@@ -1,9 +1,10 @@
-//! The room: its floor, who walks on it, and the room itself, running.
+//! The room: its floor, who walks on it, what stands on it, and the room itself, running.
 //!
-//! Each of the three stands on the one before it:
+//! Each of the four stands on the one before it:
 //!
 //! - [`floor`] is the squares, read from the model a hotel stores.
 //! - [`walking`] is units, and the way they find across the floor.
+//! - [`furniture`] is what stands on the squares, and how people sit, lie and walk on it.
 //! - [`room`] puts people on it, runs them a cycle at a time, and tells their clients.
 //!
 //! # What the floor does not carry
@@ -15,12 +16,14 @@
 #![forbid(unsafe_code)]
 
 pub mod floor;
+pub mod furniture;
 pub mod room;
 pub mod walking;
 
 pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
+pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::{
-    Arrival, Client, Command, Departure, IdleChoice, IdleRules, Profile, Rights, Room, Settings,
-    VisitId,
+    Arrival, Client, Command, Departure, Entry, IdleChoice, IdleRules, Ledger, Placement, Profile,
+    Rights, Room, Settings, VisitId,
 };
-pub use walking::{Ending, Floor, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};
+pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

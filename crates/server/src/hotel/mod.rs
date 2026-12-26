@@ -9,6 +9,7 @@
 //! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
 
 mod entrance;
+mod furniture;
 mod rooms;
 
 use std::collections::HashMap;
@@ -16,13 +17,14 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use polaris_game::{Departure, Room, VisitId};
+use polaris_game::{Arrangement, Command, Departure, Entry, Item, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
 use polaris_session::{ConnectionLimits, Visitor};
 
 use crate::account::Ban;
+use crate::furniture::Catalogue;
 use crate::house::House;
 use crate::room::door::PasswordTries;
 use crate::room::occupant::Occupant;
@@ -60,6 +62,27 @@ pub enum Message {
         lookup: Lookup,
         /// The room, and what they are to it.
         found: Found,
+    },
+    /// The furniture of a room that is to open has been looked up.
+    RoomFurnished {
+        /// Which room.
+        room: i32,
+        /// What is in it.
+        arrangement: Result<Box<Arrangement>, StoreError>,
+    },
+    /// Somebody's inventory has been looked up.
+    InventoryRead {
+        /// Which connection.
+        id: ConnectionId,
+        /// What is in it.
+        items: Result<Vec<Item>, StoreError>,
+    },
+    /// Something has become of the furniture in a room.
+    Furniture {
+        /// Which room.
+        room: i32,
+        /// What.
+        entry: Entry,
     },
     /// Somebody is no longer in a room.
     VisitEnded {
@@ -118,6 +141,7 @@ impl Moment {
 #[derive(Debug)]
 pub struct Hotel {
     house: House,
+    catalogue: Arc<Catalogue>,
     desk: Desk,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
@@ -131,19 +155,22 @@ pub struct Hotel {
     /// How many visits each open room has. One without any is forgotten, and opened again from the
     /// database for the next to come in.
     crowds: HashMap<i32, i32>,
+    /// The rooms whose furniture is being looked up, and who waits to be let in.
+    openings: HashMap<i32, Vec<ConnectionId>>,
     tries: PasswordTries,
     next_visit: u64,
     next_lookup: u64,
 }
 
 impl Hotel {
-    /// Opens a hotel that takes in what is sent to `inbox`.
+    /// Opens a hotel with this furniture that takes in what is sent to `inbox`.
     ///
     /// # Errors
     ///
     /// [`OpenError`] when its threads cannot be started.
     pub fn open(
         house: House,
+        catalogue: Catalogue,
         store: &Arc<dyn Store>,
         inbox: Sender<Message>,
     ) -> Result<Self, OpenError> {
@@ -152,11 +179,13 @@ impl Hotel {
             desk: Desk::open(CLERKS, store, inbox.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
             house,
+            catalogue: Arc::new(catalogue),
             inbox,
             sessions: HashMap::new(),
             connections: HashMap::new(),
             visits: HashMap::new(),
             crowds: HashMap::new(),
+            openings: HashMap::new(),
             tries: PasswordTries::default(),
             next_visit: 0,
             next_lookup: 0,
@@ -183,6 +212,12 @@ impl Hotel {
         if panicked > 0 {
             tracing::error!(panicked, "some rooms' workers had panicked");
         }
+        // What was done to their furniture up to the end counts.
+        for message in messages.try_iter() {
+            if let Message::Furniture { room, entry } = message {
+                furniture::write_down(&self.desk, room, &entry);
+            }
+        }
         // The desk goes last, and only when everything it was given has been written down.
     }
 
@@ -192,6 +227,11 @@ impl Hotel {
             Message::TicketChecked { id, login } => self.ticket_checked(id, login, now),
             Message::MachineChecked { id, ban } => self.machine_checked(id, ban, now),
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
+            Message::RoomFurnished { room, arrangement } => {
+                self.room_furnished(room, arrangement, now);
+            }
+            Message::InventoryRead { id, items } => self.inventory_read(id, items),
+            Message::Furniture { room, entry } => self.furniture(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why),
             // Taken before it gets here.
             Message::Close => {}
@@ -234,6 +274,13 @@ impl Hotel {
     }
 
     fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
+        let may_ask = self
+            .sessions
+            .get_mut(&id)
+            .is_some_and(|session| session.may_ask(header, now.instant));
+        if !may_ask {
+            return;
+        }
         let request = match Request::read(header, body) {
             Ok(Some(request)) => request,
             Ok(None) => {
@@ -269,8 +316,20 @@ impl Hotel {
             Request::RoomData { room, entering } => self.describe_room(id, room, entering, now),
             Request::LoadRoom { room, password } => self.load_room(id, room, password, now),
             Request::EnterRoom => self.enter_room(id, now),
-            Request::Walk(to) => self.walk(id, to),
-            Request::Look(at) => self.look(id, at),
+            Request::Walk(Some(to)) => self.act(id, |visit| Command::Walk(visit, to)),
+            Request::Look(Some(at)) => self.act(id, |visit| Command::Look(visit, at)),
+            Request::Inventory => self.list_inventory(id, now),
+            Request::Place(item, at) => self.place(id, item, at),
+            Request::Move(item, to, facing) => {
+                self.act(id, |visit| Command::Move(visit, item, to, facing));
+            }
+            Request::MoveOnWall(item, Some(to)) => {
+                self.act(id, |visit| Command::MoveOnWall(visit, item, to));
+            }
+            Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
+            Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
+            // Nowhere there is.
+            Request::Walk(None) | Request::Look(None) | Request::MoveOnWall(_, None) => {}
             Request::LeaveRoom => self.leave_room(id),
         }
     }

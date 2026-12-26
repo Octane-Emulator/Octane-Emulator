@@ -1,11 +1,14 @@
-//! People and rooms to test with: nothing about them stands out.
+//! People, rooms and furniture to test with: nothing about them stands out.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use polaris_game::IdleChoice;
+use polaris_game::furniture::{Kind, Mount, Owner};
 use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
+use polaris_game::{Definition, IdleChoice, Item, ItemId};
 
 use crate::account::{Account, Preferences, Rank, Respect};
+use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::room::{Access, Chat, Model, Moderation, Papers, RoomRecord};
 
 /// Somebody called `user-<id>`.
@@ -83,7 +86,77 @@ pub fn room(id: i32) -> RoomRecord {
         moderation: Moderation::default(),
         allows_walkthrough: true,
         allows_diagonals: true,
+        allows_underpass: false,
         leaves_by_door: true,
         idling: IdleChoice::default(),
+    }
+}
+
+/// A box for the floor, one square wide and one high, with two states. It takes things on top, and
+/// everything may be done with it.
+#[must_use]
+pub fn article(id: i32) -> Article {
+    Article {
+        definition: Arc::new(Definition {
+            id,
+            sprite: id.saturating_add(1000),
+            name: format!("box-{id}"),
+            mount: Mount::Floor,
+            width: 1,
+            length: 1,
+            height: 1.0,
+            heights: Vec::new(),
+            allows_stacking: true,
+            allows_walking: false,
+            allows_sitting: false,
+            allows_lying: false,
+            states: 2,
+            kind: Kind::named("default"),
+        }),
+        category: Category::Plain,
+        is_tradable: true,
+        is_recyclable: true,
+        is_sellable: true,
+        is_stackable: true,
+    }
+}
+
+/// A copy of [`article`] 1 that belongs to somebody.
+#[must_use]
+pub fn item(id: i32, owner: i32) -> Item {
+    Item {
+        id: ItemId::new(id),
+        definition: article(1).definition,
+        owner: Owner {
+            id: owner,
+            name: format!("user-{owner}").into(),
+        },
+        state: "0".to_owned(),
+        limited: None,
+        rented_for: -1,
+        allows_underpass: false,
+    }
+}
+
+/// [`item`] as it is stored while its owner has it.
+#[must_use]
+pub fn stored(id: i32, owner: i32) -> StoredItem {
+    StoredItem {
+        id,
+        article: 1,
+        owner,
+        owner_name: format!("user-{owner}"),
+        place: Place {
+            room: 0,
+            x: 0,
+            y: 0,
+            z: 0.0,
+            rotation: 0,
+            wall: String::new(),
+        },
+        state: "0".to_owned(),
+        limited: None,
+        rented_until: None,
+        allows_underpass: false,
     }
 }

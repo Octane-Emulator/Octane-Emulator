@@ -7,6 +7,7 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use polaris_net::{Origins, Proxies};
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
+use polaris_server::furniture::StoredItem;
 use polaris_server::{House, RunError, run, sample};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -124,6 +125,23 @@ impl World {
             "too little was written down: {:?}",
             self.change(|tables| tables.book.clone())
         );
+    }
+
+    /// A copy as it is stored, once it is in this room, or, with 0, in none.
+    pub(crate) async fn stored(&self, item: i32, room: i32) -> StoredItem {
+        for _ in 0..500 {
+            let stored = self.change(|tables| tables.furniture[&item].clone());
+            if stored.place.room == room {
+                return stored;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("{item} is not written down as in {room}");
+    }
+
+    /// How the hotel ends that nobody asks to close.
+    pub(crate) async fn outcome(self) -> Result<(), RunError> {
+        timeout(PATIENCE, self.server).await.unwrap().unwrap()
     }
 
     /// Asks the hotel to close, and waits until it has.

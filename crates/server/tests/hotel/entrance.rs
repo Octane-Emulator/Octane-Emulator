@@ -1,7 +1,7 @@
 //! Coming in and going out.
 
 use polaris_server::account::Ban;
-use polaris_server::{House, sample};
+use polaris_server::{House, RunError, sample};
 use polaris_session::Limits;
 
 use crate::world::{World, number};
@@ -271,11 +271,21 @@ async fn a_second_login_on_one_connection_ends_it() {
     assert_eq!(world.book(2).await, ["7 in", "7 out"]);
 }
 
+#[tokio::test]
+async fn a_hotel_that_does_not_know_its_furniture_does_not_open() {
+    let opened = World::with(|tables| tables.is_down = true).await;
+    assert!(matches!(
+        opened.outcome().await,
+        Err(RunError::Catalogue(_))
+    ));
+}
+
 /// The client may try again: it is not the client's fault.
 #[tokio::test]
 async fn a_database_that_does_not_answer_is_no_reason_to_stay_away() {
-    let world = World::with(|tables| tables.is_down = true).await;
+    let world = World::with(|_| {}).await;
     let mut client = world.connect().await;
+    world.change(|tables| tables.is_down = true);
     client.offer("ticket").await;
     assert_eq!(client.farewell().await, (vec![], COME_BACK));
 

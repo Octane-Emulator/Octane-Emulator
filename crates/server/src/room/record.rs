@@ -168,6 +168,8 @@ pub struct RoomRecord {
     pub allows_walkthrough: bool,
     /// Whether they walk diagonally.
     pub allows_diagonals: bool,
+    /// Whether they walk under whatever is high enough.
+    pub allows_underpass: bool,
     /// Whether stepping onto the door leaves.
     pub leaves_by_door: bool,
     /// How long its people may do nothing.

@@ -1,0 +1,191 @@
+//! Every piece of furniture there is, and what is made of a stored copy of one.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use polaris_game::furniture::{FloorItem, Limited, Mount, Owner, WallItem, WallPlace};
+use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
+
+use super::Category;
+
+/// A piece of furniture as a hotel has it: what a room has to know of it, and what may be done with
+/// a copy of it outside one.
+#[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own in the hotel's catalogue"
+)]
+pub struct Article {
+    /// What it is.
+    pub definition: Arc<Definition>,
+    /// What an inventory shows it among.
+    pub category: Category,
+    /// Whether it may be traded.
+    pub is_tradable: bool,
+    /// Whether it may go into the recycler. It has to be tradable as well.
+    pub is_recyclable: bool,
+    /// Whether it may be put up for sale. It has to be tradable as well.
+    pub is_sellable: bool,
+    /// Whether an inventory shows copies of it as one pile.
+    pub is_stackable: bool,
+}
+
+/// Every piece of furniture there is.
+#[derive(Debug, Clone, Default)]
+pub struct Catalogue(HashMap<i32, Article>);
+
+/// Where a stored copy is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Place {
+    /// The room it is in, or 0 when its owner has it.
+    pub room: i32,
+    /// The square its corner is on, across.
+    pub x: i32,
+    /// The square its corner is on, down.
+    pub y: i32,
+    /// How high it stands.
+    pub z: f64,
+    /// Which way it faces.
+    pub rotation: i32,
+    /// Where on a wall it hangs.
+    pub wall: String,
+}
+
+/// A copy of a piece of furniture as it is stored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredItem {
+    /// Its number.
+    pub id: i32,
+    /// Which piece in the catalogue it is a copy of.
+    pub article: i32,
+    /// Whose it is.
+    pub owner: i32,
+    /// What they are called.
+    pub owner_name: String,
+    /// Where it is.
+    pub place: Place,
+    /// Its state.
+    pub state: String,
+    /// Which copy of a limited edition it is, if it is one.
+    pub limited: Option<Limited>,
+    /// Until when it is rented, in seconds since 1970, or nothing when it is its owner's for good.
+    pub rented_until: Option<i64>,
+    /// Whether people may walk under it.
+    pub allows_underpass: bool,
+}
+
+impl FromIterator<Article> for Catalogue {
+    fn from_iter<T: IntoIterator<Item = Article>>(articles: T) -> Self {
+        Self(
+            articles
+                .into_iter()
+                .map(|article| (article.definition.id, article))
+                .collect(),
+        )
+    }
+}
+
+impl Catalogue {
+    /// A piece, by its number.
+    #[must_use]
+    pub fn article(&self, id: i32) -> Option<&Article> {
+        self.0.get(&id)
+    }
+
+    /// How many pieces there are.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether there are none.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The copies somebody has. Those of pieces that are no longer in the catalogue stay in the
+    /// database and are not among them.
+    pub(crate) fn items(&self, stored: Vec<StoredItem>, now: i64) -> Vec<Item> {
+        let mut names = HashMap::new();
+        stored
+            .into_iter()
+            .filter_map(|stored| self.item(stored, &mut names, now))
+            .map(|(item, _)| item)
+            .collect()
+    }
+
+    /// The furniture of a room.
+    pub(crate) fn arrange(
+        &self,
+        stored: Vec<StoredItem>,
+        allows_underpass: bool,
+        now: i64,
+    ) -> Arrangement {
+        let mut names = HashMap::new();
+        let (mut floor, mut walls) = (Vec::new(), Vec::new());
+        for stored in stored {
+            let Some((item, place)) = self.item(stored, &mut names, now) else {
+                continue;
+            };
+            match item.definition.mount {
+                Mount::Wall => walls.push(WallItem {
+                    item,
+                    place: WallPlace::stored(place.wall),
+                }),
+                Mount::Floor => {
+                    let (Ok(x), Ok(y)) = (u16::try_from(place.x), u16::try_from(place.y)) else {
+                        tracing::warn!(item = %item.id, "stands on no square, and is left out");
+                        continue;
+                    };
+                    floor.push(FloorItem {
+                        item,
+                        position: Position::new(x, y),
+                        rotation: Direction::from_rotation(place.rotation),
+                        z: place.z,
+                    });
+                }
+            }
+        }
+        Arrangement::new(floor, walls, allows_underpass)
+    }
+
+    /// A copy, and where it is. A room's worth of them shares the names of their owners.
+    fn item(
+        &self,
+        stored: StoredItem,
+        names: &mut HashMap<i32, Arc<str>>,
+        now: i64,
+    ) -> Option<(Item, Place)> {
+        let Some(article) = self.article(stored.article) else {
+            tracing::debug!(
+                item = stored.id,
+                article = stored.article,
+                "is a copy of nothing"
+            );
+            return None;
+        };
+        let name = names
+            .entry(stored.owner)
+            .or_insert_with(|| stored.owner_name.into());
+        let item = Item {
+            id: ItemId::new(stored.id),
+            definition: Arc::clone(&article.definition),
+            owner: Owner {
+                id: stored.owner,
+                name: Arc::clone(name),
+            },
+            state: if stored.state.is_empty() {
+                "0".to_owned()
+            } else {
+                stored.state
+            },
+            limited: stored.limited,
+            rented_for: stored.rented_until.map_or(-1, |until| {
+                i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)
+            }),
+            allows_underpass: stored.allows_underpass,
+        };
+        Some((item, stored.place))
+    }
+}

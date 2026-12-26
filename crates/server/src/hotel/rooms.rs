@@ -2,19 +2,22 @@
 //!
 //! It takes three steps, because the client puts the room up between the last two. It asks for the
 //! room ([`Hotel::load_room`]), the room is looked up and the door decides ([`Hotel::room_found`]),
-//! and once it has walls to show somebody in, it asks to enter ([`Hotel::enter_room`]).
+//! and once it has walls to show somebody in, it asks to enter ([`Hotel::enter_room`]). Whoever is
+//! the first in has to wait until its furniture has been looked up ([`Hotel::room_furnished`]).
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_game::room::packet::hotel_view;
 use polaris_game::{
-    Arrival, Command, Departure, Layout, LayoutError, Position, Room, Rules, Settings, VisitId,
+    Arrangement, Arrival, Command, Departure, Layout, Room, Rules, Settings, VisitId,
 };
-use polaris_net::{ConnectionId, Outbound};
+use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::RoomId;
 
 use super::entrance::key;
+use super::furniture::{Books, FURNITURE};
 use super::{Hotel, Message, Moment};
 use crate::account::Account;
 use crate::house::House;
@@ -139,7 +142,7 @@ impl Hotel {
                     rights: standing.rights(room, &guest.account.rank),
                     timezone: &self.house.timezone,
                     now: now.millis,
-                    max_furniture: self.house.max_furniture,
+                    max_furniture: self.house.furniture.total,
                 },
             ));
         }
@@ -201,8 +204,84 @@ impl Hotel {
         session.send(packet::no_event());
     }
 
-    /// The client has the walls up, and somebody goes in.
+    /// The client has the walls up. Somebody goes in, once the room is open.
     pub(super) fn enter_room(&mut self, id: ConnectionId, now: Moment) {
+        let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
+            return;
+        };
+        let at = match std::mem::replace(&mut guest.place, Place::Front) {
+            Place::AtDoor(at) => at,
+            elsewhere => {
+                guest.place = elsewhere;
+                return;
+            }
+        };
+        let (room, allows_underpass) = (at.0.id, at.0.allows_underpass);
+        if self.crowds.contains_key(&room) {
+            self.go_in(id, *at, now);
+            return;
+        }
+
+        guest.place = Place::AtOpening(at);
+        let waiting = self.openings.entry(room).or_default();
+        waiting.push(id);
+        if waiting.len() == 1 {
+            let catalogue = Arc::clone(&self.catalogue);
+            self.desk.ask(
+                FURNITURE,
+                move |store| {
+                    let stored = store.furniture_in(room)?;
+                    Ok(Box::new(catalogue.arrange(
+                        stored,
+                        allows_underpass,
+                        now.seconds(),
+                    )))
+                },
+                move |arrangement| Message::RoomFurnished { room, arrangement },
+            );
+        }
+    }
+
+    /// The furniture of a room has been looked up: it opens for whoever is still waiting.
+    pub(super) fn room_furnished(
+        &mut self,
+        room: i32,
+        arrangement: Result<Box<Arrangement>, StoreError>,
+        now: Moment,
+    ) {
+        let mut is_open = false;
+        let mut arrangement = arrangement
+            .inspect_err(|error| tracing::error!(room, %error, "its furniture is not known"))
+            .ok();
+        for id in self.openings.remove(&room).unwrap_or_default() {
+            let Some(session) = self.sessions.get_mut(&id) else {
+                continue;
+            };
+            let Some(guest) = session.guest() else {
+                continue;
+            };
+            // Others have gone somewhere else since, or have been let in: who came back is on the
+            // list twice.
+            let at = match std::mem::replace(&mut guest.place, Place::Front) {
+                Place::AtOpening(at) if at.0.id == room => at,
+                elsewhere => {
+                    guest.place = elsewhere;
+                    continue;
+                }
+            };
+            if let Some(arrangement) = arrangement.take() {
+                is_open = self.open_room(&at.0, *arrangement);
+            }
+            if is_open {
+                self.go_in(id, *at, now);
+            } else if let Some(session) = self.sessions.get(&id) {
+                session.send(hotel_view());
+            }
+        }
+    }
+
+    /// Somebody goes into a room that is open.
+    fn go_in(&mut self, id: ConnectionId, (room, standing): (RoomRecord, Standing), now: Moment) {
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -212,84 +291,53 @@ impl Hotel {
         let Some(guest) = session.guest() else {
             return;
         };
-        let (room, standing) = match std::mem::replace(&mut guest.place, Place::Front) {
-            Place::AtDoor(at) => *at,
-            elsewhere => {
-                guest.place = elsewhere;
-                return;
-            }
-        };
-
-        if let Err(error) = self.open_room(&room) {
-            tracing::error!(room = room.id, %error, "the room's floor plan cannot be used");
-            if let Some(session) = self.sessions.get(&id) {
-                session.send(hotel_view());
-            }
-            return;
-        }
         self.next_visit = self.next_visit.wrapping_add(1);
         let visit = VisitId::new(self.next_visit);
-        self.visits.insert(visit, (id, room.id));
-        let crowd = self.crowds.entry(room.id).or_default();
-        *crowd = crowd.saturating_add(1);
-        let people = *crowd;
-
-        let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
-            return;
-        };
         guest.place = Place::Inside {
             room: room.id,
             visit,
         };
+        self.visits.insert(visit, (id, room.id));
+        let crowd = self.crowds.entry(room.id).or_default();
+        *crowd = crowd.saturating_add(1);
+
         let arrival = Arrival {
             visit,
             profile: guest.account.profile(standing.group_role()),
             rights: standing.rights(&room, &guest.account.rank),
-            welcome: welcome(&room, standing, &guest.account, &self.house, people, now),
-            client: self.occupant(visit, outbound),
+            welcome: welcome(&room, standing, &guest.account, &self.house, *crowd, now),
+            client: Occupant::new(visit, outbound, self.inbox.clone()),
         };
         self.tell_room(room.id, Command::Enter(Box::new(arrival)));
     }
 
-    /// Opens a room, unless somebody is in it already.
-    fn open_room(&self, room: &RoomRecord) -> Result<(), LayoutError> {
-        if self.crowds.contains_key(&room.id) {
-            return Ok(());
-        }
+    /// Opens a room with this furniture in it.
+    fn open_room(&self, room: &RoomRecord, arrangement: Arrangement) -> bool {
         let model = &room.model;
         let layout = Layout::parse(
             &model.squares,
             model.door_x,
             model.door_y,
             model.door_direction,
-        )?;
-        let running = Room::new(RoomId::new(room.id), layout, settings(room, &self.house));
-        if let Err(error) = self.rooms.insert(running) {
-            tracing::error!(room = room.id, %error, "the room cannot be opened");
-        }
-        Ok(())
-    }
-
-    fn occupant(&self, visit: VisitId, outbound: Outbound) -> Occupant {
-        Occupant::new(visit, outbound, self.inbox.clone())
-    }
-
-    /// Somebody clicked a square to walk there.
-    pub(super) fn walk(&mut self, id: ConnectionId, to: Option<Position>) {
-        if let Some((room, visit)) = self.whereabouts(id)
-            && let Some(to) = to
-        {
-            self.tell_room(room, Command::Walk(visit, to));
-        }
-    }
-
-    /// Somebody clicked a square to look at it.
-    pub(super) fn look(&mut self, id: ConnectionId, at: Option<Position>) {
-        if let Some((room, visit)) = self.whereabouts(id)
-            && let Some(at) = at
-        {
-            self.tell_room(room, Command::Look(visit, at));
-        }
+        );
+        let layout = match layout {
+            Ok(layout) => layout,
+            Err(error) => {
+                tracing::error!(room = room.id, %error, "the room's floor plan cannot be used");
+                return false;
+            }
+        };
+        let running = Room::new(
+            RoomId::new(room.id),
+            layout,
+            settings(room, &self.house),
+            arrangement,
+            Books::new(room.id, self.inbox.clone()),
+        );
+        self.rooms
+            .insert(running)
+            .inspect_err(|error| tracing::error!(room = room.id, %error, "it cannot be opened"))
+            .is_ok()
     }
 
     /// A client went back to the front of the hotel, and knows that it did.
@@ -326,6 +374,7 @@ impl Hotel {
         let Some(guest) = session.guest() else {
             return;
         };
+        guest.inventory.keep_all(visit);
         // Otherwise they had left of their own accord, and may be somewhere else by now.
         if !matches!(guest.place, Place::Inside { visit: current, .. } if current == visit) {
             return;
@@ -339,11 +388,13 @@ impl Hotel {
     }
 
     /// The room somebody is in, and as what it knows them.
-    fn whereabouts(&self, id: ConnectionId) -> Option<(i32, VisitId)> {
+    pub(super) fn whereabouts(&self, id: ConnectionId) -> Option<(i32, VisitId)> {
         match &self.sessions.get(&id)?.stage {
             Stage::In(guest) => match guest.place {
                 Place::Inside { room, visit } => Some((room, visit)),
-                Place::Front | Place::OnTheWay { .. } | Place::AtDoor(_) => None,
+                Place::Front | Place::OnTheWay { .. } | Place::AtDoor(_) | Place::AtOpening(_) => {
+                    None
+                }
             },
             Stage::Greeting | Stage::Checking | Stage::Over => None,
         }
@@ -353,7 +404,7 @@ impl Hotel {
         self.crowds.get(&room).copied().unwrap_or(0)
     }
 
-    fn tell_room(&self, room: i32, command: Command<Occupant>) {
+    pub(super) fn tell_room(&self, room: i32, command: Command<Occupant>) {
         // Somebody on their way in is dropped with the command, which ends their visit.
         if let Err(error) = self.rooms.send(RoomId::new(room), command) {
             tracing::error!(%error, "a room cannot be reached");
@@ -392,6 +443,7 @@ fn settings(room: &RoomRecord, house: &House) -> Settings {
         leave_by_door: room.leaves_by_door,
         idling: Some(house.idling.with_choice(room.idling)),
         wall_height: room.wall_height,
+        furniture: house.furniture,
     }
 }
 
@@ -413,7 +465,7 @@ fn welcome(
         rights,
         timezone: &house.timezone,
         now: now.millis,
-        max_furniture: house.max_furniture,
+        max_furniture: house.furniture.total,
     };
     let packets: Result<Vec<Packet>, WriteError> = [
         packet::pane(room, rights),

@@ -139,6 +139,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         },
         allows_walkthrough: row.flag("allow_walkthrough")?,
         allows_diagonals: row.flag("move_diagonally")?,
+        allows_underpass: row.flag("allow_underpass")?,
         leaves_by_door: row.flag("leave_on_door_tile")?,
         idling: IdleChoice {
             sleep_after_seconds: choice(row, "idle_sleep_enabled", "idle_sleep_timeout_seconds")?,

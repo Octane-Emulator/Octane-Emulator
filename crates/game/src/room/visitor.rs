@@ -79,14 +79,15 @@ pub(super) struct Visitor<C> {
 }
 
 impl<C> Visitor<C> {
-    /// Sends them to a square, and says whether they were asleep and are not any more.
-    pub(super) fn walk(&mut self, ground: &mut Ground, to: Position) -> bool {
+    /// Sends them to a square.
+    pub(super) fn walk(&mut self, ground: &mut Ground, to: Position) -> Walked {
         if to == self.unit.position() {
-            return false;
+            return Walked::default();
         }
-        let woke = self.idleness.stir();
-        ground.send(&mut self.unit, to);
-        woke
+        Walked {
+            woke: self.idleness.stir(),
+            set_off: ground.send(&mut self.unit, to),
+        }
     }
 
     /// Turns them towards a square, unless they are asleep or on their way somewhere.
@@ -96,6 +97,15 @@ impl<C> Visitor<C> {
             self.unit.look_at(at);
         }
     }
+}
+
+/// What came of sending somebody to a square.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) struct Walked {
+    /// They were asleep, and are not any more.
+    pub(super) woke: bool,
+    /// The square was a place to go to.
+    pub(super) set_off: bool,
 }
 
 /// How many times somebody may send their unit somewhere in one cycle.

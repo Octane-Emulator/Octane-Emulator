@@ -1,0 +1,179 @@
+//! What a client is told about the furniture somebody has.
+
+use polaris_game::furniture::{Mount, packet as furniture};
+use polaris_game::{Item, ItemId};
+use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+
+use super::{Article, Catalogue, Category};
+
+const ITEM_CHANGED: Header = Header::new(104);
+const ITEM_REMOVED: Header = Header::new(159);
+const ITEMS: Header = Header::new(994);
+const NEW_THINGS: Header = Header::new(2103);
+const OUT_OF_DATE: Header = Header::new(3151);
+
+/// How many items one packet holds.
+const ITEMS_PER_PACKET: usize = 1000;
+
+/// Furniture that stands for money, which nobody sells for money.
+const MONEY_NAMES: [&str; 4] = ["CF_", "CFC_", "PF_", "DF_"];
+
+/// The number of a kind of new thing, of which furniture is the first.
+const FURNITURE: i32 = 1;
+
+/// Everything somebody has. Copies of what is not in the catalogue are left out.
+///
+/// # Errors
+///
+/// [`WriteError`] when a copy's state is too long to send.
+pub fn inventory(items: &[&Item], catalogue: &Catalogue) -> Result<Vec<Packet>, WriteError> {
+    let items: Vec<(&Item, &Article)> = items
+        .iter()
+        .filter_map(|item| Some((*item, catalogue.article(item.definition.id)?)))
+        .collect();
+    if items.is_empty() {
+        let mut packet = PacketWriter::new(ITEMS);
+        packet.write_i32(1);
+        packet.write_i32(-1);
+        packet.write_i32(0);
+        return Ok(vec![Packet::seal(packet)?]);
+    }
+
+    let parts = items.chunks(ITEMS_PER_PACKET);
+    let count = length(parts.len());
+    (0..)
+        .zip(parts)
+        .map(|(number, part)| {
+            let mut packet = PacketWriter::new(ITEMS);
+            packet.write_i32(count);
+            packet.write_i32(number);
+            packet.write_i32(length(part.len()));
+            for (item, article) in part {
+                // Whether it is rented is asked of a list in vain: the answer is always yes, and the
+                // client goes by the time that is left.
+                write_item(&mut packet, item, article, true)?;
+            }
+            Packet::seal(packet)
+        })
+        .collect()
+}
+
+/// Something somebody has is not as it was, or is new.
+///
+/// # Errors
+///
+/// [`WriteError`] when its state is too long to send.
+pub fn item_changed(item: &Item, article: &Article) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(ITEM_CHANGED);
+    write_item(&mut packet, item, article, item.rented_for >= 0)?;
+    // How much of its use is left, in percent.
+    packet.write_i32(100);
+    Packet::seal(packet)
+}
+
+/// Something somebody had is gone.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn item_removed(id: ItemId) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(ITEM_REMOVED);
+    packet.write_i32(id.get());
+    Packet::seal(packet)
+}
+
+/// Somebody has something new, which the client points out.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn item_is_new(id: ItemId) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(NEW_THINGS);
+    packet.write_i32(1);
+    packet.write_i32(FURNITURE);
+    packet.write_i32(1);
+    packet.write_i32(id.get());
+    Packet::seal(packet)
+}
+
+/// What the client knows of somebody's furniture is out of date. It asks again when it needs to know.
+///
+/// # Errors
+///
+/// None that can happen: the packet has no body.
+pub fn out_of_date() -> Result<Packet, WriteError> {
+    Packet::seal(PacketWriter::with_capacity(OUT_OF_DATE, 0))
+}
+
+fn write_item(
+    packet: &mut PacketWriter,
+    item: &Item,
+    article: &Article,
+    is_rented: bool,
+) -> Result<(), WriteError> {
+    let definition = &item.definition;
+    packet.write_i32(item.id.get());
+    packet.write_string(match definition.mount {
+        Mount::Floor => "S",
+        Mount::Wall => "I",
+    })?;
+    packet.write_i32(item.id.get());
+    packet.write_i32(definition.sprite);
+    packet.write_i32(article.category.number());
+    write_state(packet, item, article.category)?;
+
+    let is_money = MONEY_NAMES
+        .iter()
+        .any(|start| definition.name.starts_with(start));
+    packet.write_bool(article.is_recyclable && article.is_tradable);
+    packet.write_bool(article.is_tradable);
+    packet.write_bool(article.is_stackable && item.limited.is_none());
+    packet.write_bool(article.is_sellable && article.is_tradable && !is_money);
+
+    packet.write_i32(item.rented_for);
+    packet.write_bool(is_rented);
+    // The room it is in, which is none.
+    packet.write_i32(-1);
+    if definition.mount == Mount::Floor {
+        packet.write_string("")?;
+        packet.write_i32(match article.category {
+            Category::Song => song(&item.state),
+            _ => 1,
+        });
+    }
+    Ok(())
+}
+
+/// The state of a piece, which an inventory shows of some that a room does not.
+fn write_state(
+    packet: &mut PacketWriter,
+    item: &Item,
+    category: Category,
+) -> Result<(), WriteError> {
+    let text = match category {
+        Category::Wallpaper
+        | Category::FloorPaper
+        | Category::Landscape
+        | Category::Poster
+        | Category::Song => item.state.as_str(),
+        // How many notes there are on it.
+        Category::Note => "1",
+        _ => return furniture::state(packet, item),
+    };
+    packet.write_i32(0);
+    packet.write_string(text)
+}
+
+/// The number of the song on a disc, which is the last line of what is written on it.
+fn song(state: &str) -> i32 {
+    state
+        .rsplit('\n')
+        .next()
+        .and_then(|line| line.trim().parse().ok())
+        .unwrap_or(0)
+}
+
+/// A count as the wire has it. One too large for it is a packet too large to send in any case.
+fn length(count: usize) -> i32 {
+    i32::try_from(count).unwrap_or(i32::MAX)
+}

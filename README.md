@@ -8,8 +8,9 @@ byte for byte, and read the same schema. Nothing here is a redesign of the game 
 hotel with a different engine underneath.
 
 > **Status: early.** The existing client logs in with its ticket, goes to a room of the existing
-> database, and walks about in it with everybody else who is there. The rooms are empty: furniture is
-> next, and pets, chat, wired and the rest of the hotel come after it.
+> database, and walks about in it with everybody else who is there. Rooms have their furniture, and
+> people put theirs down, move it, use it and take it back. Chat, pets, wired and the rest of the hotel
+> come next.
 
 ## What is here
 
@@ -20,8 +21,8 @@ hotel with a different engine underneath.
 | [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 63 tests, 22 against real sockets; TLS not yet |
 | [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests |
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
-| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking and running rooms complete — 114 tests, held to the emulator's own classes; furniture, pets and wired not yet |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms and walking complete — 70 tests, 29 over real connections and 13 against a real MariaDB in CI |
+| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms and plain furniture complete — 126 tests, held to the emulator's own classes; pets and wired not yet |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, walking and furniture complete — 94 tests, 40 over real connections and 16 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
@@ -69,7 +70,8 @@ running on: on starting it marks everybody as offline.
 
 The port is tested against what the emulator's own code answered, not only against what somebody
 read in it. Each crate's `tests/golden/` holds those answers: packets byte for byte, height codes,
-unit statuses, and the paths found across 616 rooms. The emulator they are
+unit statuses, the paths found across 616 rooms, and what became of furnished rooms that people moved
+things about in. The emulator they are
 held to is the one on the `dev` branch. The tests named `fidelity` have to reproduce
 them. The Java that wrote them is not kept here; [how they were made](docs/ARCHITECTURE.md#fidelity-discipline)
 says where to find it.
@@ -86,12 +88,14 @@ crates/
   game/
     floor/       squares, heights, and the models rooms are read from
     walking/     units, and the way they find
+    furniture/   what things are, where they may stand, and what stands where
     room/        a running room, its visitors, and what their clients are told
   server/
     hotel/       who is in and where, and what comes of what they ask
     session/     one client: what it asks, and where it stands
     account/     a user, their rank and their preferences
     room/        a room as the database has it, and who may come in
+    furniture/   the catalogue, and what somebody has
     store/       what is asked of the database, and who goes and asks
 docs/            the design, and the contracts read out of the Java
 attic/           finished work that is not part of the core yet, out of the build

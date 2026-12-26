@@ -1,0 +1,315 @@
+//! What the clients are told about furniture.
+//!
+//! The layouts are the reference implementation's, checked byte for byte against what it sends.
+
+use std::collections::BTreeMap;
+
+use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+
+use super::item::{FloorItem, Item, ItemId, WallItem};
+use super::kind::Shown;
+use super::placing::Refusal;
+use crate::floor::{Tile, height};
+
+const STACK_HEIGHTS: Header = Header::new(558);
+const WALL_ITEMS: Header = Header::new(1369);
+const FLOOR_ITEM_ADDED: Header = Header::new(1534);
+const FLOOR_ITEMS: Header = Header::new(1778);
+const BUBBLE_ALERT: Header = Header::new(1992);
+const WALL_ITEM_CHANGED: Header = Header::new(2009);
+const WALL_ITEM_ADDED: Header = Header::new(2187);
+const ITEM_STATE: Header = Header::new(2376);
+const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
+const WALL_ITEM_REMOVED: Header = Header::new(3208);
+const FLOOR_ITEM_CHANGED: Header = Header::new(3776);
+
+/// How many pieces one packet describes. A room holds more than a packet does.
+const ITEMS_IN_A_PACKET: usize = 250;
+
+/// How many squares one packet tells of: it counts them in a byte.
+const SQUARES_IN_A_PACKET: usize = 127;
+
+/// The flag on a state that says the piece is one of a limited edition.
+const LIMITED_FLAG: i32 = 256;
+
+/// Everything that stands on the floor, in as many packets as it takes. An empty room takes one.
+///
+/// # Errors
+///
+/// [`WriteError`] when a state is too long to send.
+pub fn floor_items<'a>(
+    items: impl ExactSizeIterator<Item = &'a FloorItem>,
+) -> Result<Vec<Packet>, WriteError> {
+    let items: Vec<&FloorItem> = items.collect();
+    if items.is_empty() {
+        return Ok(vec![some_floor_items(&[])?]);
+    }
+    items
+        .chunks(ITEMS_IN_A_PACKET)
+        .map(some_floor_items)
+        .collect()
+}
+
+fn some_floor_items(items: &[&FloorItem]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(FLOOR_ITEMS, 8 + items.len() * 96);
+    owners(&mut packet, items.iter().map(|item| &item.item))?;
+    packet.write_i32(length(items.len()));
+    for item in items {
+        floor_item(&mut packet, item, true)?;
+    }
+    Packet::seal(packet)
+}
+
+/// Everything that hangs on the walls.
+///
+/// # Errors
+///
+/// [`WriteError`] when there is too much of it to send.
+pub fn wall_items<'a>(
+    items: impl ExactSizeIterator<Item = &'a WallItem> + Clone,
+) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(WALL_ITEMS, 8 + items.len() * 96);
+    owners(&mut packet, items.clone().map(|item| &item.item))?;
+    packet.write_i32(length(items.len()));
+    for item in items {
+        wall_item(&mut packet, item)?;
+    }
+    Packet::seal(packet)
+}
+
+/// Whose the pieces that follow are: they themselves carry only a number.
+fn owners<'a>(
+    packet: &mut PacketWriter,
+    items: impl Iterator<Item = &'a Item>,
+) -> Result<(), WriteError> {
+    let owners: BTreeMap<i32, &str> = items
+        .map(|item| (item.owner.id, &*item.owner.name))
+        .collect();
+    packet.write_i32(length(owners.len()));
+    for (id, name) in owners {
+        packet.write_i32(id);
+        packet.write_string(name)?;
+    }
+    Ok(())
+}
+
+/// Something was put on the floor.
+///
+/// # Errors
+///
+/// [`WriteError`] when its state is too long to send.
+pub fn floor_item_added(item: &FloorItem) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(FLOOR_ITEM_ADDED, 128);
+    floor_item(&mut packet, item, true)?;
+    packet.write_string(&item.item.owner.name)?;
+    Packet::seal(packet)
+}
+
+/// Something on the floor has moved, or changed in some other way.
+///
+/// # Errors
+///
+/// [`WriteError`] when its state is too long to send.
+pub fn floor_item_changed(item: &FloorItem) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(FLOOR_ITEM_CHANGED, 128);
+    floor_item(&mut packet, item, false)?;
+    Packet::seal(packet)
+}
+
+/// Something was taken off the floor.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub fn floor_item_removed(item: &FloorItem) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(FLOOR_ITEM_REMOVED, 24);
+    packet.write_string(&item.item.id.to_string())?;
+    // Whether it ran out, as something rented does.
+    packet.write_bool(false);
+    packet.write_i32(item.item.owner.id);
+    // How long the client waits before it takes it away.
+    packet.write_i32(0);
+    packet.write_bool(false);
+    Packet::seal(packet)
+}
+
+/// Something was hung on a wall.
+///
+/// # Errors
+///
+/// [`WriteError`] when its state is too long to send.
+pub fn wall_item_added(item: &WallItem) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(WALL_ITEM_ADDED, 128);
+    wall_item(&mut packet, item)?;
+    packet.write_string(&item.item.owner.name)?;
+    Packet::seal(packet)
+}
+
+/// Something on a wall has moved, or changed in some other way.
+///
+/// # Errors
+///
+/// [`WriteError`] when its state is too long to send.
+pub fn wall_item_changed(item: &WallItem) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(WALL_ITEM_CHANGED, 128);
+    wall_item(&mut packet, item)?;
+    packet.write_string(&item.item.owner.id.to_string())?;
+    Packet::seal(packet)
+}
+
+/// Something was taken off a wall.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub fn wall_item_removed(item: &WallItem) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(WALL_ITEM_REMOVED, 20);
+    packet.write_string(&item.item.id.to_string())?;
+    packet.write_i32(item.item.owner.id);
+    packet.write_bool(false);
+    Packet::seal(packet)
+}
+
+/// Something has another state, and is otherwise as it was. A state that is no number is sent as
+/// zero.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn item_state(id: ItemId, state: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ITEM_STATE, 8);
+    packet.write_i32(id.get());
+    packet.write_i32(state.parse().unwrap_or(0));
+    Packet::seal(packet)
+}
+
+/// How high things stand now on some squares, in as many packets as it takes.
+///
+/// # Errors
+///
+/// None that can happen: the packets are of a few hundred bytes at most.
+pub fn stack_heights(tiles: &[Tile]) -> Result<Vec<Packet>, WriteError> {
+    tiles
+        .chunks(SQUARES_IN_A_PACKET)
+        .map(|tiles| {
+            let mut packet = PacketWriter::with_capacity(STACK_HEIGHTS, 1 + tiles.len() * 4);
+            packet.write_u8(byte(tiles.len()));
+            for tile in tiles {
+                packet.write_u8(byte(tile.position().x));
+                packet.write_u8(byte(tile.position().y));
+                packet.write_i16(tile.height_code());
+            }
+            Packet::seal(packet)
+        })
+        .collect()
+}
+
+/// Something could not be put where somebody wanted it.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub fn refusal(why: Refusal) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(BUBBLE_ALERT, 80);
+    packet.write_string("furni_placement_error")?;
+    packet.write_i32(1);
+    packet.write_string("message")?;
+    packet.write_string(why.text())?;
+    Packet::seal(packet)
+}
+
+fn floor_item(
+    packet: &mut PacketWriter,
+    floor: &FloorItem,
+    is_new: bool,
+) -> Result<(), WriteError> {
+    let item = &floor.item;
+    let definition = &item.definition;
+
+    packet.write_i32(item.id.get());
+    packet.write_i32(definition.sprite);
+    packet.write_i32(i32::from(floor.position.x));
+    packet.write_i32(i32::from(floor.position.y));
+    packet.write_i32(i32::from(floor.rotation.rotation()));
+    packet.write_string(&height::text(floor.z))?;
+    // How high it is, for what the client puts people on.
+    if definition.kind.is_one_high || definition.name == "gnome_box" {
+        packet.write_string("1.0")?;
+    } else if definition.allows_walking || definition.allows_sitting {
+        packet.write_string(&height::text(item.height()))?;
+    } else {
+        packet.write_string("")?;
+    }
+
+    // Most furniture has nothing to say here, and says so with another number once it is known.
+    packet.write_i32(match definition.kind.extra {
+        1 if !is_new => 0,
+        extra => extra,
+    });
+    state(packet, item)?;
+    packet.write_i32(item.rented_for);
+    abilities(packet, item);
+    Ok(())
+}
+
+fn wall_item(packet: &mut PacketWriter, wall: &WallItem) -> Result<(), WriteError> {
+    let item = &wall.item;
+    packet.write_string(&item.id.to_string())?;
+    packet.write_i32(item.definition.sprite);
+    packet.write_string(wall.place.as_str())?;
+    packet.write_string(&item.state)?;
+    packet.write_i32(item.rented_for);
+    abilities(packet, item);
+    Ok(())
+}
+
+/// What can be done with a piece, and by whom.
+fn abilities(packet: &mut PacketWriter, item: &Item) {
+    let definition = &item.definition;
+    packet.write_i32(item.usage().number());
+    packet.write_i32(item.owner.id);
+    packet.write_i32(i32::from(definition.allows_stacking));
+    packet.write_i32(i32::from(definition.allows_sitting));
+    packet.write_i32(i32::from(definition.allows_lying));
+    packet.write_i32(i32::from(definition.allows_walking));
+    packet.write_i32(i32::from(definition.width));
+    packet.write_i32(i32::from(definition.length));
+    // Where a teleporter leads to.
+    packet.write_i32(0);
+}
+
+/// The state of a piece as the client draws it, and its number in a limited edition.
+///
+/// # Errors
+///
+/// [`WriteError`] when the state is too long to send.
+pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
+    let shown = match item.definition.kind.shown {
+        Shown::AsSaved => item.state.as_str(),
+        Shown::Number if item.state.parse::<i32>().is_ok() => item.state.as_str(),
+        Shown::BeforeSemicolon => item.state.split(';').next().unwrap_or_default(),
+        Shown::Nothing | Shown::Number | Shown::Special => "0",
+    };
+    packet.write_i32(if item.limited.is_some() {
+        LIMITED_FLAG
+    } else {
+        0
+    });
+    packet.write_string(shown)?;
+    if let Some(limited) = item.limited {
+        packet.write_i32(limited.number);
+        packet.write_i32(limited.of);
+    }
+    Ok(())
+}
+
+/// A count as the wire has it. One too large for it is a packet too large to send in any case.
+fn length(count: usize) -> i32 {
+    i32::try_from(count).unwrap_or(i32::MAX)
+}
+
+/// A small number as the wire has it. A floor is at most 256 squares a side, and a packet tells of
+/// no more than 127 of them, so nothing is given up.
+fn byte(value: impl TryInto<u8>) -> u8 {
+    value.try_into().unwrap_or(u8::MAX)
+}

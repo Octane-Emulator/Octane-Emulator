@@ -16,12 +16,23 @@ CREATE TABLE `bans` (
   KEY `user_data` (`user_id`,`ip`,`machine_id`,`ban_expire`,`timestamp`,`ban_reason`) USING BTREE,
   KEY `general` (`id`,`type`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `builders_club_items` (
+  `item_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`item_id`),
+  KEY `idx_builders_club_items_user_id` (`user_id`),
+  KEY `idx_builders_club_items_room_id` (`room_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `emulator_settings` (
   `key` varchar(100) NOT NULL,
   `value` varchar(512) NOT NULL,
   `comment` mediumtext DEFAULT '',
   PRIMARY KEY (`key`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `guilds` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL DEFAULT 0,
@@ -45,6 +56,7 @@ CREATE TABLE `guilds` (
   KEY `name` (`name`) USING BTREE,
   KEY `description` (`description`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `guilds_members` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `guild_id` int(11) NOT NULL DEFAULT 0,
@@ -57,6 +69,58 @@ CREATE TABLE `guilds_members` (
   KEY `level_id` (`level_id`) USING BTREE,
   KEY `member_since` (`member_since`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `item_id` int(11) DEFAULT 0,
+  `wall_pos` varchar(20) NOT NULL DEFAULT '',
+  `x` int(11) NOT NULL DEFAULT 0,
+  `y` int(11) NOT NULL DEFAULT 0,
+  `z` double(10,6) NOT NULL DEFAULT 0.000000,
+  `rot` int(11) NOT NULL DEFAULT 0,
+  `extra_data` varchar(1024) NOT NULL DEFAULT '',
+  `wired_data` varchar(10000) NOT NULL DEFAULT '',
+  `limited_data` varchar(10) NOT NULL DEFAULT '0:0',
+  `guild_id` int(11) NOT NULL DEFAULT 0,
+  `expires` int(11) NOT NULL DEFAULT -1,
+  `allow_underpass` tinyint(4) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `room_id` (`user_id`,`room_id`) USING BTREE,
+  KEY `itemsdata` (`room_id`,`item_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `items_base` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `sprite_id` int(11) NOT NULL DEFAULT 0,
+  `public_name` varchar(56) NOT NULL DEFAULT '',
+  `item_name` varchar(70) NOT NULL,
+  `type` varchar(3) NOT NULL DEFAULT 's',
+  `width` int(11) NOT NULL DEFAULT 1,
+  `length` int(11) NOT NULL DEFAULT 1,
+  `stack_height` double(4,2) NOT NULL DEFAULT 0.00,
+  `allow_stack` tinyint(1) NOT NULL DEFAULT 1,
+  `allow_sit` tinyint(1) NOT NULL DEFAULT 0,
+  `allow_lay` tinyint(1) NOT NULL DEFAULT 0,
+  `allow_walk` tinyint(1) NOT NULL DEFAULT 0,
+  `allow_gift` tinyint(1) NOT NULL DEFAULT 1,
+  `allow_trade` tinyint(1) NOT NULL DEFAULT 1,
+  `allow_recycle` tinyint(1) NOT NULL DEFAULT 0,
+  `allow_marketplace_sell` tinyint(1) NOT NULL DEFAULT 0,
+  `allow_inventory_stack` tinyint(1) NOT NULL DEFAULT 1,
+  `interaction_type` varchar(500) NOT NULL DEFAULT 'default',
+  `interaction_modes_count` int(11) NOT NULL DEFAULT 1,
+  `vending_ids` varchar(255) NOT NULL DEFAULT '0',
+  `multiheight` varchar(50) NOT NULL DEFAULT '0',
+  `customparams` varchar(256) NOT NULL DEFAULT '',
+  `effect_id_male` int(11) NOT NULL DEFAULT 0,
+  `effect_id_female` int(11) NOT NULL DEFAULT 0,
+  `clothing_on_walk` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_items_base_sprite_id` (`sprite_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `messenger_friendships` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_one_id` int(11) NOT NULL DEFAULT 0,
@@ -69,6 +133,7 @@ CREATE TABLE `messenger_friendships` (
   KEY `user_two_id` (`user_two_id`) USING BTREE,
   KEY `idx_messenger_friendships_user_category` (`user_one_id`,`category`,`user_two_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `permission_definitions` (
   `permission_key` varchar(64) NOT NULL,
   `max_value` tinyint(3) unsigned NOT NULL DEFAULT 1,
@@ -82,6 +147,7 @@ CREATE TABLE `permission_definitions` (
   `rank_7` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`permission_key`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `permission_ranks` (
   `id` int(11) NOT NULL,
   `rank_name` varchar(25) NOT NULL,
@@ -105,6 +171,7 @@ CREATE TABLE `permission_ranks` (
   `max_favourite_rooms` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_bans` (
   `room_id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
@@ -112,6 +179,7 @@ CREATE TABLE `room_bans` (
   KEY `idx_room_bans_room_user_ends` (`room_id`,`user_id`,`ends`),
   KEY `idx_room_bans_ends` (`ends`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_models` (
   `name` varchar(100) NOT NULL,
   `door_x` int(11) NOT NULL,
@@ -122,6 +190,7 @@ CREATE TABLE `room_models` (
   `club_only` enum('0','1') NOT NULL DEFAULT '0',
   PRIMARY KEY (`name`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_models_custom` (
   `id` int(11) NOT NULL,
   `name` varchar(100) NOT NULL,
@@ -131,18 +200,21 @@ CREATE TABLE `room_models_custom` (
   `heightmap` mediumtext NOT NULL,
   UNIQUE KEY `id` (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_rights` (
   `room_id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
   KEY `idx_room_rights_room_user` (`room_id`,`user_id`),
   KEY `idx_room_rights_user_room` (`user_id`,`room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_votes` (
   `user_id` int(11) NOT NULL,
   `room_id` int(11) NOT NULL,
   KEY `idx_room_votes_user_room` (`user_id`,`room_id`),
   KEY `idx_room_votes_room_id` (`room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `rooms` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `owner_id` int(11) NOT NULL DEFAULT 0,
@@ -212,6 +284,7 @@ CREATE TABLE `rooms` (
   KEY `description` (`description`) USING BTREE,
   KEY `users` (`users`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `user_nick_icons` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -221,6 +294,7 @@ CREATE TABLE `user_nick_icons` (
   UNIQUE KEY `uk_user_icon` (`user_id`,`icon_key`),
   KEY `idx_user_active` (`user_id`,`active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `user_prefixes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -238,11 +312,13 @@ CREATE TABLE `user_prefixes` (
   PRIMARY KEY (`id`),
   KEY `idx_user_active` (`user_id`,`active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `user_visual_settings` (
   `user_id` int(11) NOT NULL,
   `display_order` varchar(50) NOT NULL DEFAULT 'icon-prefix-name',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `username` varchar(25) NOT NULL,
@@ -298,11 +374,13 @@ CREATE TABLE `users` (
   KEY `idx_users_ip_register` (`ip_register`),
   KEY `idx_users_mail` (`mail`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `users_blocked` (
   `user_id` int(11) NOT NULL,
   `target_id` int(11) NOT NULL,
   PRIMARY KEY (`user_id`,`target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `users_settings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL DEFAULT 0 COMMENT 'WARNING: DONT HAVE YOUR CMS INSERT ANYTHING IN HERE. THE EMULATOR DOES THIS FOR YOU!',

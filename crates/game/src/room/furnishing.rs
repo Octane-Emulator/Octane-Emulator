@@ -1,0 +1,347 @@
+//! Putting furniture in a room, moving it about, using it and taking it out again.
+
+use tracing::error;
+
+use super::command::Placement;
+use super::ledger::Entry;
+use super::rights::Rights;
+use super::visitor::{Client, VisitId, Visitor};
+use super::{Room, packet as room_packet};
+use crate::floor::{Direction, Position, TileState};
+use crate::furniture::placing::{Refusal, Site};
+use crate::furniture::{Conduct, FloorItem, Item, ItemId, WallItem, WallPlace, packet};
+use crate::walking::{Occupied, Status};
+
+/// What every poster is called. Its state is which one it is, and using it would make it another.
+const POSTER: &str = "poster";
+
+impl<C: Client> Room<C> {
+    /// Puts something new in the room, or gives it back.
+    pub(super) fn place(&mut self, visit: VisitId, item: &Item, at: Placement) {
+        let placed = match (self.visitor(visit), at) {
+            (None, _) => Err(None),
+            (Some(_), Placement::Floor(position, rotation)) => self
+                .place_on_floor(visit, item, position, rotation)
+                .map_err(Some),
+            (Some(_), Placement::Wall(place)) => {
+                self.place_on_wall(visit, item, place).map_err(Some)
+            }
+        };
+        if let Err(why) = placed {
+            if let Some(why) = why {
+                self.refuse(visit, why);
+            }
+            self.ledger.enter(Entry::Refused(visit, item.id));
+        }
+    }
+
+    fn place_on_floor(
+        &mut self,
+        visit: VisitId,
+        item: &Item,
+        position: Position,
+        rotation: Direction,
+    ) -> Result<(), Refusal> {
+        self.check_total()?;
+        self.check_floor(visit, position)?;
+        let z = self
+            .site(&self.others(visit))
+            .place(item, position, rotation)?;
+
+        let mut item = item.clone();
+        // It is up to whoever puts it down again whether people may walk under it.
+        item.allows_underpass = false;
+        let placed = FloorItem {
+            item,
+            position,
+            rotation,
+            z,
+        };
+        let squares: Vec<Position> = placed.footprint().collect();
+        self.ground.arrangement.put(placed.clone());
+
+        self.tell_heights(&squares);
+        self.tell(packet::floor_item_added(&placed));
+        self.settle_people(&squares);
+        self.ledger.enter(Entry::Placed(visit, (&placed).into()));
+        Ok(())
+    }
+
+    fn place_on_wall(
+        &mut self,
+        visit: VisitId,
+        item: &Item,
+        place: WallPlace,
+    ) -> Result<(), Refusal> {
+        self.check_rights(visit)?;
+        self.check_total()?;
+        if self.ground.arrangement.wall_items().len() >= self.settings.furniture.walls {
+            return Err(Refusal::RoomFull);
+        }
+
+        let placed = WallItem {
+            item: item.clone(),
+            place,
+        };
+        self.tell(packet::wall_item_added(&placed));
+        self.ledger.enter(Entry::Placed(visit, (&placed).into()));
+        self.ground.arrangement.hang(placed);
+        Ok(())
+    }
+
+    /// Moves something on the floor, or turns it.
+    pub(super) fn move_item(
+        &mut self,
+        visit: VisitId,
+        id: ItemId,
+        position: Position,
+        rotation: Direction,
+    ) {
+        let Some(moving) = self.ground.arrangement.floor_item(id).cloned() else {
+            return;
+        };
+        // The client has moved it already. Whoever may not is told, and where it still is.
+        let moved = if self.ground.layout.holds(position) {
+            self.check_floor(visit, position).and_then(|()| {
+                self.site(&self.others(visit))
+                    .shift(&moving, position, rotation)
+            })
+        } else {
+            self.tell_one(visit, packet::floor_item_changed(&moving));
+            return;
+        };
+        let moved = match moved {
+            Ok(moved) => moved,
+            Err(why) => {
+                self.refuse(visit, why);
+                self.tell_one(visit, packet::floor_item_changed(&moving));
+                return;
+            }
+        };
+
+        let mut squares: Vec<Position> = moving.footprint().chain(moved.footprint()).collect();
+        squares.sort_unstable();
+        squares.dedup();
+        self.ground.arrangement.put(moved.clone());
+
+        self.tell(packet::floor_item_changed(&moved));
+        self.tell_heights(&squares);
+        self.settle_people(&squares);
+        self.ledger.enter(Entry::Changed((&moved).into()));
+    }
+
+    /// Hangs something on a wall somewhere else.
+    pub(super) fn move_wall_item(&mut self, visit: VisitId, id: ItemId, place: WallPlace) {
+        if let Err(why) = self.check_rights(visit) {
+            self.refuse(visit, why);
+            return;
+        }
+        let Some(mut item) = self.ground.arrangement.wall_item(id).cloned() else {
+            return;
+        };
+        item.place = place;
+        self.tell(packet::wall_item_changed(&item));
+        self.ledger.enter(Entry::Changed((&item).into()));
+        self.ground.arrangement.hang(item);
+    }
+
+    /// Takes something out of the room, for its owner.
+    ///
+    /// People take what is their own, wherever it is. The owner of the room may take out what is
+    /// anybody's.
+    pub(super) fn pick_up(&mut self, visit: VisitId, id: ItemId) {
+        let arrangement = &self.ground.arrangement;
+        let owner = arrangement
+            .floor_item(id)
+            .map(|item| item.item.owner.id)
+            .or_else(|| arrangement.wall_item(id).map(|item| item.item.owner.id));
+        let may_take = self.visitor(visit).is_some_and(|visitor| {
+            visitor.rights == Rights::Owner || Some(visitor.profile.id) == owner
+        });
+        if !may_take {
+            return;
+        }
+
+        if let Some(taken) = self.ground.arrangement.take(id) {
+            let squares: Vec<Position> = taken.footprint().collect();
+            self.tell(packet::floor_item_removed(&taken));
+            self.tell_heights(&squares);
+            self.settle_people(&squares);
+            self.ledger
+                .enter(Entry::PickedUp(visit, Box::new(taken.item)));
+        } else if let Some(taken) = self.ground.arrangement.unhang(id) {
+            self.tell(packet::wall_item_removed(&taken));
+            self.ledger
+                .enter(Entry::PickedUp(visit, Box::new(taken.item)));
+        }
+    }
+
+    /// Uses something: a lamp goes on, a gate opens.
+    pub(super) fn use_item(&mut self, visit: VisitId, id: ItemId) {
+        if self.check_rights(visit).is_err() {
+            return;
+        }
+        if let Some(used) = self.ground.arrangement.floor_item(id).cloned() {
+            self.use_floor_item(used);
+        } else if let Some(mut used) = self.ground.arrangement.wall_item(id).cloned()
+            && used.item.definition.kind.conduct == Conduct::Switch
+            && !used.item.definition.name.eq_ignore_ascii_case(POSTER)
+        {
+            if used.item.definition.states > 0 {
+                used.item.advance(used.item.definition.states);
+                self.tell(packet::item_state(id, &used.item.state));
+            }
+            self.tell(packet::wall_item_changed(&used));
+            self.ledger.enter(Entry::Changed((&used).into()));
+            self.ground.arrangement.hang(used);
+        }
+    }
+
+    fn use_floor_item(&mut self, mut used: FloorItem) {
+        let squares: Vec<Position> = used.footprint().collect();
+        let conduct = used.item.definition.kind.conduct;
+        let states = match conduct {
+            Conduct::Idle => return,
+            Conduct::Switch => used.item.definition.states,
+            Conduct::Gate => 2,
+            Conduct::Lift => i32::try_from(used.item.definition.heights.len()).unwrap_or(i32::MAX),
+        };
+        if states <= 0 {
+            return;
+        }
+
+        let is_in_use = match conduct {
+            // Closing on somebody would shut them in.
+            Conduct::Gate => squares
+                .iter()
+                .any(|&square| self.ground.occupied.contains(square)),
+            // Whatever stands on it would be left hanging where it was, or be stuck inside it.
+            Conduct::Lift => self
+                .ground
+                .arrangement
+                .top(used.position, None)
+                .is_some_and(|top| top.item.id != used.item.id),
+            Conduct::Idle | Conduct::Switch => false,
+        };
+        if is_in_use {
+            return;
+        }
+
+        used.item.advance(states);
+        self.ground
+            .arrangement
+            .set_state(used.item.id, used.item.state.clone());
+        let is_drawn_anew = conduct == Conduct::Lift || used.item.limited.is_some();
+        if is_drawn_anew {
+            self.tell(packet::floor_item_changed(&used));
+        } else {
+            self.tell(packet::item_state(used.item.id, &used.item.state));
+        }
+        self.tell_heights(&squares);
+        if conduct == Conduct::Lift {
+            self.lift_people(&used, &squares);
+        }
+        self.ledger.enter(Entry::Changed((&used).into()));
+    }
+
+    /// Takes everybody on something that has changed height along with it.
+    fn lift_people(&mut self, lift: &FloorItem, squares: &[Position]) {
+        for visitor in &mut self.visitors {
+            let unit = &mut visitor.unit;
+            let position = unit.position();
+            let is_leaving = unit.status(Status::Move).is_some() && unit.goal() != position;
+            if !squares.contains(&position) || is_leaving {
+                continue;
+            }
+            if lift.item.definition.allows_sitting || unit.status(Status::Sit).is_some() {
+                unit.sit_anew();
+                continue;
+            }
+            let is_on_top = self
+                .ground
+                .arrangement
+                .top(position, None)
+                .is_none_or(|top| top.item.id == lift.item.id);
+            let tile = self.ground.layout.tile(position);
+            unit.stand_at(match tile {
+                Some(tile) if !is_on_top => tile.stack_height(),
+                _ => lift.top(),
+            });
+        }
+    }
+
+    /// Sits people down, lays them down or stands them up where furniture has come or gone.
+    fn settle_people(&mut self, squares: &[Position]) {
+        let mut records = Vec::new();
+        for visitor in &mut self.visitors {
+            if squares.contains(&visitor.unit.position()) {
+                self.ground.settle(&mut visitor.unit);
+                records.push(visitor.unit.announce());
+            }
+        }
+        if !records.is_empty() {
+            self.tell(room_packet::user_status(&records));
+        }
+    }
+
+    /// Works out how high some squares have become, and tells everybody.
+    fn tell_heights(&mut self, squares: &[Position]) {
+        let tiles = self.ground.settle_tiles(squares);
+        match packet::stack_heights(&tiles) {
+            Ok(packets) => packets.iter().for_each(|packet| self.broadcast(packet)),
+            Err(error) => error!(room = %self.id, %error, "a packet could not be written"),
+        }
+    }
+
+    fn refuse(&self, visit: VisitId, why: Refusal) {
+        self.tell_one(visit, packet::refusal(why));
+    }
+
+    fn check_total(&self) -> Result<(), Refusal> {
+        let arrangement = &self.ground.arrangement;
+        let count = arrangement.floor_items().len() + arrangement.wall_items().len();
+        if count >= self.settings.furniture.total {
+            return Err(Refusal::RoomFull);
+        }
+        Ok(())
+    }
+
+    /// Whether a square is floor somebody may put something on.
+    fn check_floor(&self, visit: VisitId, position: Position) -> Result<(), Refusal> {
+        let tile = self.ground.layout.tile(position).ok_or(Refusal::NoSpace)?;
+        if tile.state() == TileState::Invalid {
+            return Err(Refusal::NoSpace);
+        }
+        self.check_rights(visit)
+    }
+
+    fn check_rights(&self, visit: VisitId) -> Result<(), Refusal> {
+        let has_rights = self
+            .visitor(visit)
+            .is_some_and(|visitor| visitor.rights != Rights::None);
+        has_rights.then_some(()).ok_or(Refusal::NoRights)
+    }
+
+    /// Where everybody stands but one.
+    fn others(&self, visit: VisitId) -> Occupied {
+        let mut others = self.ground.occupied.clone();
+        if let Some(visitor) = self.visitor(visit) {
+            others.remove(visitor.unit.position());
+        }
+        others
+    }
+
+    /// The room as somebody finds it who wants to put something in it.
+    const fn site<'a>(&'a self, others: &'a Occupied) -> Site<'a> {
+        Site {
+            layout: &self.ground.layout,
+            arrangement: &self.ground.arrangement,
+            others,
+            limits: self.settings.furniture,
+        }
+    }
+
+    fn visitor(&self, visit: VisitId) -> Option<&Visitor<C>> {
+        self.visitors.iter().find(|visitor| visitor.visit == visit)
+    }
+}

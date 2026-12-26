@@ -1,0 +1,259 @@
+//! What may be put where in a room, and how high it comes to stand.
+//!
+//! The rules are the reference implementation's. Whoever asks changes nothing by asking: a place is
+//! worked out first, and only something that has one is put there. The reference implementation turns
+//! a piece before it knows whether it may stay, and leaves it turned where it may not.
+
+use super::arrangement::Arrangement;
+use super::item::{FloorItem, Item, footprint};
+use super::kind::Helper;
+use crate::floor::{Direction, Layout, Position, Tile, TileState, height};
+use crate::walking::Occupied;
+
+/// How high anything in a room may stand.
+const CEILING: f64 = 80.0;
+
+/// How much furniture a room holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// In all.
+    pub total: usize,
+    /// On the floor.
+    pub floor: usize,
+    /// On the walls.
+    pub walls: usize,
+    /// Whether what people can be on top of may be put down where somebody stands.
+    pub under_people: bool,
+}
+
+impl Default for Limits {
+    /// The reference implementation's own.
+    fn default() -> Self {
+        Self {
+            total: 8000,
+            floor: 4000,
+            walls: 4000,
+            under_people: false,
+        }
+    }
+}
+
+/// Why something was not put where it was meant to go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// Whoever asked may not change anything in this room.
+    NoRights,
+    /// It does not fit there: there is no floor, somebody is in the way, or what is there takes
+    /// nothing on top of it.
+    NoSpace,
+    /// The room holds as much as it can.
+    RoomFull,
+}
+
+impl Refusal {
+    /// The text the client shows for it, by the name it has in the client's texts.
+    #[must_use]
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::NoRights => "${room.error.cant_set_not_owner}",
+            Self::NoSpace => "${room.error.cant_set_item}",
+            Self::RoomFull => "${room.error.max_furniture}",
+        }
+    }
+}
+
+/// A room somebody wants to put something in.
+#[derive(Debug, Clone, Copy)]
+pub struct Site<'a> {
+    /// Its floor.
+    pub layout: &'a Layout,
+    /// What is in it.
+    pub arrangement: &'a Arrangement,
+    /// Where everybody stands but whoever asks. They are in nobody's way themselves.
+    pub others: &'a Occupied,
+    /// How much it holds.
+    pub limits: Limits,
+}
+
+impl Site<'_> {
+    /// How high something new comes to stand on a square.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal`] when it may not be put there.
+    pub fn place(
+        &self,
+        item: &Item,
+        position: Position,
+        rotation: Direction,
+    ) -> Result<f64, Refusal> {
+        if self.arrangement.floor_items().len() >= self.limits.floor {
+            return Err(Refusal::RoomFull);
+        }
+        let tiles = self.tiles(item, position, rotation)?;
+
+        if item.definition.kind.helper.is_none() {
+            for tile in &tiles {
+                self.check_free(item, tile)?;
+                let top = self.arrangement.top(tile.position(), None);
+                if top.is_some_and(|top| !top.item.definition.allows_stacking)
+                    && !tile.allows_stacking()
+                {
+                    return Err(Refusal::NoSpace);
+                }
+            }
+        }
+        Ok(tiles
+            .iter()
+            .map(|tile| tile.stack_height())
+            .fold(0.0, f64::max))
+    }
+
+    /// Something as it comes to stand when it is moved to a square, or turned.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal`] when it may not be moved there.
+    pub fn shift(
+        &self,
+        moving: &FloorItem,
+        position: Position,
+        rotation: Direction,
+    ) -> Result<FloorItem, Refusal> {
+        let item = &moving.item;
+        let tiles = self.tiles(item, position, rotation)?;
+        let helper = self.arrangement.helper(position, Some(item.id));
+        let is_helper = item.definition.kind.helper.is_some();
+
+        if helper.is_none() && !is_helper {
+            for tile in &tiles {
+                // Turned where it stands, only the squares it newly covers have to be free.
+                let was_there = position == moving.position
+                    && moving.footprint().any(|square| square == tile.position());
+                if !was_there {
+                    self.check_room_on(item, tile)?;
+                }
+            }
+        }
+
+        // The highest thing where it goes, if that is not the piece itself. Of two that reach equally
+        // high the other one counts, so that the piece comes to stand on it. The reference
+        // implementation leaves that to the order of a hash set, and at times puts one inside the
+        // other.
+        let on_site = || {
+            tiles
+                .iter()
+                .flat_map(|tile| self.arrangement.at(tile.position()))
+        };
+        let own_top = on_site()
+            .find(|there| there.item.id == item.id)
+            .map(FloorItem::top);
+        let other = on_site()
+            .filter(|there| there.item.id != item.id)
+            .reduce(|best, there| {
+                if best.top() > there.top() {
+                    best
+                } else {
+                    there
+                }
+            })
+            .filter(|other| own_top.is_none_or(|own| other.top() >= own));
+        if rotation != moving.rotation
+            && let Some(other) = other
+        {
+            let takes_nothing = helper.is_none() && !other.item.definition.allows_stacking;
+            if takes_nothing || other.top() + item.height() > CEILING {
+                return Err(Refusal::NoSpace);
+            }
+        }
+
+        let floor = tiles.first().map_or(0, |tile| tile.model_height());
+        let z = if let Some(helper) = helper {
+            helper.z
+        } else if item.definition.kind.helper == Some(Helper::StackAndWalk) {
+            tiles
+                .iter()
+                .map(|tile| f64::from(tile.model_height()))
+                .fold(helper_height(&item.state), f64::max)
+        } else if own_top.is_some() && other.is_none() {
+            // Nothing is above it where it goes, so it stays as high as it is.
+            moving.z
+        } else if let (true, Some(other)) = (is_helper, other) {
+            other.z + other.item.definition.height
+        } else {
+            tiles
+                .iter()
+                .filter_map(|tile| self.arrangement.stack_height(tile, Some(item.id)))
+                .reduce(f64::max)
+                .ok_or(Refusal::NoSpace)?
+        };
+        if z > CEILING || z < f64::from(floor) {
+            return Err(Refusal::NoSpace);
+        }
+
+        let mut moved = FloorItem {
+            position,
+            rotation,
+            z,
+            ..moving.clone()
+        };
+        if matches!(
+            item.definition.kind.helper,
+            Some(Helper::Stack | Helper::Walk)
+        ) {
+            moved.z = f64::from(floor);
+            moved.item.state = height::text(moved.z * 100.0);
+        }
+        Ok(moved)
+    }
+
+    /// The squares something would cover, the one under its corner first, if they are all floor.
+    fn tiles(
+        &self,
+        item: &Item,
+        position: Position,
+        rotation: Direction,
+    ) -> Result<Vec<&Tile>, Refusal> {
+        footprint(&item.definition, position, rotation)
+            .map(|square| {
+                self.layout
+                    .tile(square)
+                    .filter(|tile| tile.state() != TileState::Invalid)
+                    .ok_or(Refusal::NoSpace)
+            })
+            .collect()
+    }
+
+    /// Whether nobody is in the way on a square.
+    fn check_free(&self, item: &Item, tile: &Tile) -> Result<(), Refusal> {
+        let goes_under = self.limits.under_people && item.holds_people();
+        if !goes_under && self.others.contains(tile.position()) {
+            return Err(Refusal::NoSpace);
+        }
+        Ok(())
+    }
+
+    /// Whether something can be moved onto a square: it is free, and takes something on top.
+    fn check_room_on(&self, item: &Item, tile: &Tile) -> Result<(), Refusal> {
+        self.check_free(item, tile)?;
+        let top = self.arrangement.top(tile.position(), None);
+        let takes_nothing = top
+            .filter(|top| top.item.id != item.id)
+            .is_some_and(|top| !tile.allows_stacking() || !top.item.definition.allows_stacking);
+        if takes_nothing {
+            return Err(Refusal::NoSpace);
+        }
+        Ok(())
+    }
+}
+
+/// The height a builder's tile keeps in its state, in hundredths. One that keeps none is on the
+/// floor.
+fn helper_height(state: &str) -> f64 {
+    let state = state.split(';').next().unwrap_or_default();
+    state
+        .parse::<f64>()
+        .ok()
+        .filter(|height| height.is_finite())
+        .map_or(0.0, |hundredths| hundredths / 100.0)
+}

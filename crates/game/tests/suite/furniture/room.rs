@@ -1,0 +1,334 @@
+//! What a room does with furniture that no recording shows: how much of it there may be, what the
+//! hotel is told, and what a newcomer is.
+
+use std::sync::{Arc, Mutex};
+
+use polaris_game::furniture::placing::{Limits, Refusal, Site};
+use polaris_game::furniture::{
+    FloorItem, Kind, Limited, Mount, Owner, Record, Spot, WallPlace, packet,
+};
+use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
+use polaris_game::{
+    Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Entry, Item, ItemId,
+    Layout, Ledger, Occupied, Placement, Position, Profile, Rights, Room, Settings, VisitId,
+};
+use polaris_protocol::{Packet, PacketReader, PacketWriter};
+use polaris_runtime::{Room as _, RoomId};
+
+fn at(x: u16, y: u16) -> Position {
+    Position::new(x, y)
+}
+
+/// A box one high that takes things on top.
+fn crate_() -> Definition {
+    Definition {
+        id: 1,
+        sprite: 10,
+        name: "crate".to_owned(),
+        mount: Mount::Floor,
+        width: 1,
+        length: 1,
+        height: 1.0,
+        heights: Vec::new(),
+        allows_stacking: true,
+        allows_walking: false,
+        allows_sitting: false,
+        allows_lying: false,
+        states: 2,
+        kind: Kind::named("default"),
+    }
+}
+
+fn item(id: i32, owner: i32, definition: Definition) -> Item {
+    Item {
+        id: ItemId::new(id),
+        definition: Arc::new(definition),
+        owner: Owner {
+            id: owner,
+            name: format!("user {owner}").into(),
+        },
+        state: "0".to_owned(),
+        limited: None,
+        rented_for: -1,
+        allows_underpass: false,
+    }
+}
+
+fn standing(item: Item, position: Position, z: f64) -> FloorItem {
+    FloorItem {
+        item,
+        position,
+        rotation: Direction::North,
+        z,
+    }
+}
+
+/// Counts how often it was sent each packet.
+#[derive(Debug, Clone, Default)]
+struct Ear(Arc<Mutex<Vec<u16>>>);
+
+impl Ear {
+    fn take(&self) -> Vec<u16> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+}
+
+impl Client for Ear {
+    fn send(&self, packet: &Packet) {
+        self.0.lock().unwrap().push(packet.header().get());
+    }
+
+    fn left(self, _why: Departure) {}
+}
+
+#[derive(Debug, Clone, Default)]
+struct Pages(Arc<Mutex<Vec<Entry>>>);
+
+impl Pages {
+    fn take(&self) -> Vec<Entry> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+}
+
+impl Ledger for Pages {
+    fn enter(&self, entry: Entry) {
+        self.0.lock().unwrap().push(entry);
+    }
+}
+
+fn room_with(arrangement: Arrangement, furniture: Limits) -> (Room<Ear>, Pages) {
+    let pages = Pages::default();
+    let room = Room::new(
+        RoomId::new(1),
+        Layout::parse("0000\r0000\r0000", 0, 0, 2).unwrap(),
+        Settings {
+            furniture,
+            ..Settings::default()
+        },
+        arrangement,
+        pages.clone(),
+    );
+    (room, pages)
+}
+
+fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
+    let (visit, ear) = (VisitId::new(u64::from(user)), Ear::default());
+    room.apply(Command::Enter(Box::new(Arrival {
+        visit,
+        profile: Profile {
+            id: i32::from(user),
+            name: format!("user {user}"),
+            motto: String::new(),
+            figure: String::new(),
+            gender: Gender::Male,
+            backdrop: Backdrop::default(),
+            pose: Pose::default(),
+            name_style: NameStyle::default(),
+            favourite_group: None,
+            group_role: GroupRole::None,
+            achievement_score: 0,
+            badge_rank: None,
+        },
+        rights,
+        welcome: Vec::new(),
+        client: ear.clone(),
+    })));
+    (visit, ear)
+}
+
+#[test]
+fn what_is_put_down_is_entered_in_the_ledger() {
+    let (mut room, pages) = room_with(Arrangement::default(), Limits::default());
+    let (visit, _) = enter(&mut room, 1, Rights::Owner);
+
+    room.apply(Command::Place(
+        visit,
+        Box::new(item(7, 1, crate_())),
+        Placement::Floor(at(2, 1), Direction::East),
+    ));
+
+    let placed = Record {
+        id: ItemId::new(7),
+        owner: 1,
+        spot: Spot::Floor {
+            position: at(2, 1),
+            rotation: Direction::East,
+            z: 0.0,
+        },
+        state: "0".to_owned(),
+        allows_underpass: false,
+    };
+    assert_eq!(pages.take(), [Entry::Placed(visit, placed)]);
+}
+
+#[test]
+fn what_cannot_be_put_down_goes_back() {
+    let (mut room, pages) = room_with(Arrangement::default(), Limits::default());
+    let (visit, ear) = enter(&mut room, 1, Rights::None);
+    ear.take();
+    let theirs = Box::new(item(7, 1, crate_()));
+
+    room.apply(Command::Place(
+        visit,
+        theirs.clone(),
+        Placement::Floor(at(2, 1), Direction::North),
+    ));
+    assert_eq!(ear.take(), [1992]);
+    assert_eq!(pages.take(), [Entry::Refused(visit, theirs.id)]);
+
+    // Somebody who has left meanwhile gets it back as well, and is told nothing.
+    let gone = VisitId::new(99);
+    room.apply(Command::Place(
+        gone,
+        theirs.clone(),
+        Placement::Floor(at(2, 1), Direction::North),
+    ));
+    assert_eq!(pages.take(), [Entry::Refused(gone, theirs.id)]);
+}
+
+#[test]
+fn a_full_room_takes_no_more() {
+    let there = Arrangement::new([standing(item(1, 1, crate_()), at(1, 1), 0.0)], [], false);
+    let full = Limits {
+        total: 1,
+        ..Limits::default()
+    };
+    let (mut room, pages) = room_with(there, full);
+    let (visit, _) = enter(&mut room, 1, Rights::Owner);
+    let picture = Definition {
+        mount: Mount::Wall,
+        ..crate_()
+    };
+    let wall = WallPlace::parse(":w=1,1 l=1,1 l").unwrap();
+
+    for (id, definition, place) in [
+        (2, crate_(), Placement::Floor(at(2, 1), Direction::North)),
+        (3, picture, Placement::Wall(wall)),
+    ] {
+        let item = item(id, 1, definition);
+        let id = item.id;
+        room.apply(Command::Place(visit, Box::new(item), place));
+        assert_eq!(pages.take(), [Entry::Refused(visit, id)]);
+    }
+
+    // What is there already may still be moved.
+    room.apply(Command::Move(
+        visit,
+        ItemId::new(1),
+        at(2, 1),
+        Direction::North,
+    ));
+    assert!(matches!(pages.take().as_slice(), [Entry::Changed(_)]));
+}
+
+#[test]
+fn people_pick_up_what_is_theirs_and_owners_what_is_anybodys() {
+    let there = Arrangement::new(
+        [1, 2, 3].map(|owner| standing(item(owner, owner, crate_()), at(1, 1), 0.0)),
+        [],
+        false,
+    );
+    let (mut room, pages) = room_with(there, Limits::default());
+    let (owner, _) = enter(&mut room, 1, Rights::Owner);
+    let (guest, _) = enter(&mut room, 2, Rights::Given);
+    let whose = |entries: Vec<Entry>| -> Vec<(VisitId, i32)> {
+        entries
+            .into_iter()
+            .map(|entry| match entry {
+                Entry::PickedUp(by, item) => (by, item.owner.id),
+                other => panic!("nobody did this: {other:?}"),
+            })
+            .collect()
+    };
+
+    room.apply(Command::PickUp(guest, ItemId::new(3)));
+    assert_eq!(whose(pages.take()), []);
+    room.apply(Command::PickUp(guest, ItemId::new(2)));
+    assert_eq!(whose(pages.take()), [(guest, 2)]);
+    room.apply(Command::PickUp(owner, ItemId::new(3)));
+    assert_eq!(whose(pages.take()), [(owner, 3)]);
+
+    // It is gone, and is not picked up twice.
+    room.apply(Command::PickUp(owner, ItemId::new(3)));
+    assert_eq!(whose(pages.take()), []);
+}
+
+#[test]
+fn a_newcomer_to_a_room_full_of_things_is_told_of_them_bit_by_bit() {
+    let there = Arrangement::new(
+        (1..=501).map(|id| standing(item(id, 1, crate_()), at(1, 1), 0.0)),
+        [],
+        false,
+    );
+    let (mut room, _) = room_with(there, Limits::default());
+    let (_, ear) = enter(&mut room, 1, Rights::Owner);
+
+    let told = ear.take();
+    assert_eq!(told.iter().filter(|&&header| header == 1369).count(), 1);
+    assert_eq!(told.iter().filter(|&&header| header == 1778).count(), 3);
+}
+
+#[test]
+fn a_rug_goes_under_people_where_the_hotel_lets_it() {
+    let layout = Layout::parse("000", 0, 0, 2).unwrap();
+    let arrangement = Arrangement::default();
+    let mut others = Occupied::for_floor(3, 1);
+    others.insert(at(1, 0));
+    let rug = Definition {
+        allows_walking: true,
+        ..crate_()
+    };
+    let put = |definition: Definition, under_people: bool| {
+        Site {
+            layout: &layout,
+            arrangement: &arrangement,
+            others: &others,
+            limits: Limits {
+                under_people,
+                ..Limits::default()
+            },
+        }
+        .place(&item(1, 1, definition), at(1, 0), Direction::North)
+    };
+
+    assert_eq!(put(rug.clone(), false), Err(Refusal::NoSpace));
+    assert_eq!(put(rug, true), Ok(0.0));
+    assert_eq!(put(crate_(), true), Err(Refusal::NoSpace));
+}
+
+#[test]
+fn the_state_of_a_limited_piece_says_which_one_it_is() {
+    let mut piece = item(1, 1, crate_());
+    piece.limited = Some(Limited { number: 3, of: 50 });
+
+    let mut packet = PacketWriter::with_capacity(polaris_protocol::Header::new(1), 32);
+    packet::state(&mut packet, &piece).unwrap();
+    let packet = Packet::seal(packet).unwrap();
+    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        .unwrap()
+        .unwrap();
+    let mut body = PacketReader::new(frame.body);
+
+    assert_eq!(body.read_i32().unwrap(), 256);
+    assert_eq!(body.read_string().unwrap(), "0");
+    assert_eq!(body.read_i32().unwrap(), 3);
+    assert_eq!(body.read_i32().unwrap(), 50);
+}
+
+#[test]
+fn a_place_on_a_wall_is_read_strictly() {
+    for good in [":w=3,2 l=9,63 l", ":w=-1,0 l=0,-12 r"] {
+        assert_eq!(WallPlace::parse(good).unwrap().as_str(), good);
+    }
+    for bad in [
+        "",
+        "w=3,2 l=9,63 l",
+        ":w=3,2 l=9,63 x",
+        ":w=3,2 l=9,63",
+        ":w=3000,2 l=9,63 l",
+        ":w=3,2 l=9,63 l ",
+        ":w=3;2 l=9,63 l",
+    ] {
+        assert!(WallPlace::parse(bad).is_none(), "{bad:?}");
+    }
+}

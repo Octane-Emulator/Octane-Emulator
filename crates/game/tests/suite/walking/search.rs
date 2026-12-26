@@ -3,7 +3,9 @@
 use crate::shipped;
 
 use polaris_game::floor::tile::TileState;
-use polaris_game::{Direction, Ending, Floor, Layout, Occupied, Position, Rules, Search};
+use polaris_game::{
+    Arrangement, Direction, Ending, FurnishedFloor, Layout, Occupied, Position, Rules, Search,
+};
 
 /// A floor from rows of a model, with its door out of the way at the top left.
 fn floor(rows: &[&str]) -> Layout {
@@ -229,7 +231,8 @@ fn somebody_standing_in_the_way_is_walked_around() {
     let layout = floor(&["000", "000", "000"]);
     let mut occupied = Occupied::for_floor(layout.width(), layout.length());
     occupied.insert(at(1, 1));
-    let grid = Floor::new(&layout, &occupied);
+    let nothing = Arrangement::default();
+    let grid = FurnishedFloor::new(&layout, &nothing, &occupied);
 
     let path = Search::new().find(
         &grid,
@@ -248,7 +251,8 @@ fn in_a_walkthrough_room_a_unit_passes_straight_through_somebody() {
     let layout = floor(&["000"]);
     let mut occupied = Occupied::for_floor(layout.width(), layout.length());
     occupied.insert(at(1, 0));
-    let grid = Floor::new(&layout, &occupied);
+    let nothing = Arrangement::default();
+    let grid = FurnishedFloor::new(&layout, &nothing, &occupied);
     let rules = Rules {
         allow_walkthrough: true,
         ..Rules::default()
@@ -266,7 +270,8 @@ fn a_path_is_planned_through_somebody_by_the_door() {
     let layout = floor(&["000"]);
     let mut occupied = Occupied::for_floor(layout.width(), layout.length());
     occupied.insert(at(1, 0));
-    let grid = Floor::new(&layout, &occupied);
+    let nothing = Arrangement::default();
+    let grid = FurnishedFloor::new(&layout, &nothing, &occupied);
 
     let away_from_the_door = Rules::default();
     let by_the_door = Rules {
@@ -298,7 +303,8 @@ fn a_unit_sent_to_an_occupied_square_stops_beside_it() {
     let layout = floor(&["00000"]);
     let mut occupied = Occupied::for_floor(layout.width(), layout.length());
     occupied.insert(at(3, 0));
-    let grid = Floor::new(&layout, &occupied);
+    let nothing = Arrangement::default();
+    let grid = FurnishedFloor::new(&layout, &nothing, &occupied);
     let route = |rules| Search::new().route(&grid, &rules, at(0, 0), at(3, 0));
 
     assert_eq!(route(Rules::default()), vec![at(1, 0), at(2, 0)]);

@@ -27,21 +27,28 @@ pub mod packet;
 pub mod profile;
 
 mod command;
+mod furnishing;
 mod ground;
+mod ledger;
 mod rights;
 mod visitor;
+
+use std::fmt;
 
 use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
 
-pub use command::{Arrival, Command};
+pub use command::{Arrival, Command, Placement};
 pub use idle::{IdleChoice, IdleRules};
+pub use ledger::{Entry, Ledger};
 pub use profile::Profile;
 pub use rights::Rights;
 pub use visitor::{Client, Departure, VisitId};
 
 use crate::floor::{Layout, Position};
+use crate::furniture::placing::Limits;
+use crate::furniture::{Arrangement, packet as furniture_packet};
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use ground::Ground;
 use idle::Idleness;
@@ -61,6 +68,8 @@ pub struct Settings {
     pub idling: Option<IdleRules>,
     /// How high the walls are, or `-1` for as high as the floor makes them.
     pub wall_height: i32,
+    /// How much furniture it holds.
+    pub furniture: Limits,
 }
 
 impl Default for Settings {
@@ -70,12 +79,12 @@ impl Default for Settings {
             leave_by_door: true,
             idling: Some(IdleRules::default()),
             wall_height: -1,
+            furniture: Limits::default(),
         }
     }
 }
 
 /// A room with people in it.
-#[derive(Debug)]
 pub struct Room<C> {
     id: RoomId,
     settings: Settings,
@@ -86,16 +95,33 @@ pub struct Room<C> {
     /// cannot take somebody new for somebody who has left.
     next_unit: i32,
     empty_cycles: u32,
+    ledger: Box<dyn Ledger>,
+}
+
+impl<C> fmt::Debug for Room<C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Room")
+            .field("id", &self.id)
+            .field("visitors", &self.visitors.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl<C: Client> Room<C> {
-    /// A room with nobody in it yet.
+    /// A room with nobody in it yet. What happens to its furniture is entered in the ledger.
     #[must_use]
-    pub fn new(id: RoomId, layout: Layout, settings: Settings) -> Self {
+    pub fn new(
+        id: RoomId,
+        layout: Layout,
+        settings: Settings,
+        arrangement: Arrangement,
+        ledger: impl Ledger,
+    ) -> Self {
         Self {
             id,
             settings,
-            ground: Ground::new(layout, settings.walking),
+            ledger: Box::new(ledger),
+            ground: Ground::new(layout, arrangement, settings.walking),
             visitors: Vec::new(),
             next_unit: 0,
             empty_cycles: 0,
@@ -113,15 +139,13 @@ impl<C: Client> Room<C> {
             .layout
             .tile(door)
             .map(|tile| tile.stack_height());
-        let mut unit = Unit::new(
+        let unit = Unit::new(
             self.next_unit,
             door,
             height.unwrap_or_default(),
             self.ground.layout.door_direction(),
-        );
-        if arrival.rights != Rights::None {
-            unit = unit.with_status(Status::FlatControl, arrival.rights.level().to_string());
-        }
+        )
+        .with_status(Status::FlatControl, arrival.rights.level().to_string());
         let mut visitor = Visitor {
             visit: arrival.visit,
             profile: arrival.profile,
@@ -190,15 +214,35 @@ impl<C: Client> Room<C> {
         for packet in welcome {
             newcomer.client.send(packet);
         }
+
+        // The walls before the floor: the client puts up the floor's furniture as it comes in.
+        let arrangement = &self.ground.arrangement;
+        if let Some(walls) = self.sound(furniture_packet::wall_items(arrangement.wall_items())) {
+            newcomer.client.send(&walls);
+        }
+        let floor = self.sound(furniture_packet::floor_items(arrangement.floor_items()));
+        for packet in floor.into_iter().flatten() {
+            newcomer.client.send(&packet);
+        }
     }
 
     fn walk(&mut self, visit: VisitId, to: Position) {
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
-        if visitor.clicks.admit(to) && visitor.walk(&mut self.ground, to) {
-            let unit = visitor.unit.id();
+        if !visitor.clicks.admit(to) {
+            return;
+        }
+        let walked = visitor.walk(&mut self.ground, to);
+        let unit = visitor.unit.id();
+        // A step the clients have not heard the end of is told before the next one begins.
+        let resync =
+            (walked.set_off && visitor.unit.is_ahead_of_clients()).then(|| visitor.unit.catch_up());
+        if walked.woke {
             self.tell_idle(unit, false);
+        }
+        if let Some(record) = resync {
+            self.tell(packet::user_status(&[record]));
         }
     }
 
@@ -223,7 +267,7 @@ impl<C: Client> Room<C> {
                 dozing.push((unit, true));
             }
             if let Some(to) = visitor.clicks.renew()
-                && visitor.walk(&mut self.ground, to)
+                && visitor.walk(&mut self.ground, to).woke
             {
                 dozing.push((unit, false));
             }
@@ -271,6 +315,22 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Tells everybody.
+    fn tell(&self, packet: Result<Packet, WriteError>) {
+        if let Some(packet) = self.sound(packet) {
+            self.broadcast(&packet);
+        }
+    }
+
+    /// Tells one person.
+    fn tell_one(&self, visit: VisitId, packet: Result<Packet, WriteError>) {
+        if let Some(packet) = self.sound(packet)
+            && let Some(visitor) = self.visitors.iter().find(|v| v.visit == visit)
+        {
+            visitor.client.send(&packet);
+        }
+    }
+
     fn broadcast(&self, packet: &Packet) {
         for visitor in &self.visitors {
             visitor.client.send(packet);
@@ -279,7 +339,7 @@ impl<C: Client> Room<C> {
 
     /// A packet, if it could be put together. One that could not is a fault of ours, and is
     /// reported; the room goes on without it.
-    fn sound(&self, packet: Result<Packet, WriteError>) -> Option<Packet> {
+    fn sound<T>(&self, packet: Result<T, WriteError>) -> Option<T> {
         packet
             .inspect_err(|error| error!(room = %self.id, %error, "a packet could not be written"))
             .ok()
@@ -301,6 +361,11 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             }
             Command::Walk(visit, to) => self.walk(visit, to),
             Command::Look(visit, at) => self.look(visit, at),
+            Command::Place(visit, item, at) => self.place(visit, &item, at),
+            Command::Move(visit, item, to, rotation) => self.move_item(visit, item, to, rotation),
+            Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
+            Command::PickUp(visit, item) => self.pick_up(visit, item),
+            Command::Use(visit, item) => self.use_item(visit, item),
         }
     }
 

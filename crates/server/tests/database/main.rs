@@ -14,10 +14,13 @@ mod fixture;
 
 use std::sync::Barrier;
 
-use polaris_game::IdleChoice;
+use polaris_game::furniture::{Kind, Limited, Mount, Record, Spot, WallPlace};
 use polaris_game::room::profile::{Gender, Group};
+use polaris_game::{Direction, IdleChoice, ItemId, Position};
 use polaris_server::account::Grant;
+use polaris_server::furniture::{Catalogue, Place, StoredItem};
 use polaris_server::room::{Access, GroupRank, Standing};
+use polaris_server::sample;
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_session::{Ticket, ticket};
 
@@ -328,12 +331,13 @@ INSERT INTO rooms (id, owner_id, owner_name, name, description, model, override_
         allow_other_pets, allow_hidewall, trade_mode, chat_mode, chat_weight, chat_speed,
         chat_hearing_distance, chat_protection, who_can_mute, who_can_kick, who_can_ban,
         allow_walkthrough, move_diagonally, leave_on_door_tile, idle_sleep_enabled,
-        idle_sleep_timeout_seconds, idle_autokick_enabled, idle_autokick_timeout_seconds)
+        idle_sleep_timeout_seconds, idle_autokick_enabled, idle_autokick_timeout_seconds,
+        allow_underpass)
     VALUES (1, 1, 'Owner', 'Ø', 'About', 'model_a', '1', 'friends_only',
         'Pass', 30, 3, 4, 5, '1.1', '2.2', '3.3',
         -1, 1, 6, 'a;b', '0', '1',
         '1', '1', 2, 1, 2, 3, 14, 0, 1, 2, 3,
-        '0', '0', 0, 1, 60, 0, 90);
+        '0', '0', 0, 1, 60, 0, 90, '1');
 INSERT INTO rooms (id, owner_id, model) VALUES (2, 1, 'model_a'), (3, 1, 'nowhere');
 ";
 
@@ -381,6 +385,7 @@ fn a_room_is_read_whole() {
         [1, 2, 3]
     );
     assert!(!room.allows_walkthrough && !room.allows_diagonals && !room.leaves_by_door);
+    assert!(room.allows_underpass);
     assert_eq!(
         room.idling,
         IdleChoice {
@@ -456,6 +461,142 @@ INSERT INTO guilds_members (guild_id, user_id, level_id)
     assert_eq!(standing(10).group, None, "another group");
     assert_eq!(standing(11).group, Some(GroupRank::Owner));
     assert_eq!(standing(12).group, None, "not in it any more");
+}
+
+const FURNITURE: &str = "
+INSERT INTO items_base (id, sprite_id, public_name, item_name, type, width, length, stack_height,
+        allow_stack, allow_sit, allow_lay, allow_walk, allow_trade, allow_recycle,
+        allow_marketplace_sell, allow_inventory_stack, interaction_type, interaction_modes_count,
+        multiheight)
+    VALUES (1, 70, 'A lift', 'lift', 's', 2, 3, 1.50, 1, 0, 1, 0, 1, 0, 1, 0, 'multiheight', 3,
+            '0.5;1;2'),
+        (2, 71, 'A lamp', 'lamp', 'i', 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 'default', 2, '0');
+INSERT INTO items (id, user_id, room_id, item_id, wall_pos, x, y, z, rot, extra_data, limited_data,
+        expires, allow_underpass)
+    VALUES (10, 7, 1, 1, '', 3, 4, 1.25, 2, '1', '50:3', 5000, 1),
+        (11, 8, 1, 2, ':w=1,2 l=3,4 l', 0, 0, 0, 0, '', '0:0', -1, 0),
+        (12, 7, 0, 1, '', 0, 0, 0, 0, '', '', -1, 0),
+        (13, 7, 0, 1, '', 0, 0, 0, 0, '', '', -1, 0),
+        (14, 7, 2, 1, '', 0, 0, 0, 0, '', '', -1, 0);
+INSERT INTO builders_club_items (item_id, user_id) VALUES (13, 7);
+";
+
+#[test]
+fn the_catalogue_is_read_whole() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(FURNITURE);
+    let catalogue: Catalogue = hotel.store.catalogue().unwrap().into_iter().collect();
+    assert_eq!(catalogue.len(), 2);
+
+    let lift = catalogue.article(1).unwrap();
+    let definition = &lift.definition;
+    assert_eq!((definition.id, definition.sprite), (1, 70));
+    assert_eq!(definition.name, "lift");
+    assert_eq!(definition.mount, Mount::Floor);
+    assert_eq!((definition.width, definition.length), (2, 3));
+    assert!((definition.height - 1.5).abs() < f64::EPSILON);
+    assert_eq!(definition.heights, [0.5, 1.0, 2.0]);
+    assert!(definition.allows_stacking && definition.allows_lying);
+    assert!(!definition.allows_sitting && !definition.allows_walking);
+    assert_eq!(definition.states, 3);
+    assert_eq!(definition.kind, Kind::named("multiheight"));
+    assert!(lift.is_tradable && lift.is_sellable);
+    assert!(!lift.is_recyclable && !lift.is_stackable);
+
+    let lamp = catalogue.article(2).unwrap();
+    let definition = &lamp.definition;
+    assert_eq!(definition.mount, Mount::Wall);
+    assert!(definition.height > 0.0 && definition.height < 0.001);
+    assert_eq!(definition.heights, [0.0; 0]);
+    assert!(!definition.allows_stacking && !definition.allows_lying);
+    assert!(definition.allows_sitting && definition.allows_walking);
+    assert!(!lamp.is_tradable && !lamp.is_sellable);
+    assert!(lamp.is_recyclable && lamp.is_stackable);
+}
+
+#[test]
+fn copies_are_found_where_they_are() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(FURNITURE);
+    let mut in_room = hotel.store.furniture_in(1).unwrap();
+    in_room.sort_by_key(|item| item.id);
+
+    let lift = StoredItem {
+        id: 10,
+        article: 1,
+        owner: 7,
+        owner_name: "Séb".to_owned(),
+        place: Place {
+            room: 1,
+            x: 3,
+            y: 4,
+            z: 1.25,
+            rotation: 2,
+            wall: String::new(),
+        },
+        state: "1".to_owned(),
+        limited: Some(Limited { number: 3, of: 50 }),
+        rented_until: Some(5000),
+        allows_underpass: true,
+    };
+    let lamp = StoredItem {
+        article: 2,
+        // There is no such user any more.
+        owner_name: String::new(),
+        place: Place {
+            room: 1,
+            wall: ":w=1,2 l=3,4 l".to_owned(),
+            ..sample::stored(11, 8).place
+        },
+        state: String::new(),
+        ..sample::stored(11, 8)
+    };
+    assert_eq!(in_room, [lift, lamp]);
+
+    let theirs = hotel.store.furniture_of(7).unwrap();
+    let theirs: Vec<i32> = theirs.iter().map(|item| item.id).collect();
+    assert_eq!(theirs, [12], "the rest is in rooms, or on loan");
+}
+
+#[test]
+fn where_furniture_is_is_written_down() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(FURNITURE);
+    let item = |id: i32| {
+        hotel.ask(&format!(
+            "SELECT CONCAT_WS(' ', user_id, room_id, x, y, z, rot, extra_data, limited_data, \
+                 expires, allow_underpass, wall_pos) FROM items WHERE id = {id}"
+        ))
+    };
+    let record = |id, spot| Record {
+        id: ItemId::new(id),
+        owner: 7,
+        spot,
+        state: "2".to_owned(),
+        allows_underpass: true,
+    };
+
+    let floor = Spot::Floor {
+        position: Position::new(5, 6),
+        rotation: Direction::West,
+        z: 0.1 + 0.2,
+    };
+    hotel.store.put(9, &record(12, floor)).unwrap();
+    assert_eq!(item(12), "7 9 5 6 0.300000 6 2  -1 1 ");
+
+    let wall = Spot::Wall(WallPlace::stored(":w=9,9 l=9,9 r"));
+    hotel.store.put(9, &record(10, wall)).unwrap();
+    assert_eq!(
+        item(10),
+        "7 9 3 4 1.250000 2 2 50:3 5000 1 :w=9,9 l=9,9 r",
+        "what is not said stays"
+    );
+
+    let mut away = sample::item(12, 8);
+    away.state = "1".to_owned();
+    hotel.store.put_away(&away).unwrap();
+    assert_eq!(item(12), "8 0 5 6 0.300000 6 1  -1 1 ");
 }
 
 #[test]

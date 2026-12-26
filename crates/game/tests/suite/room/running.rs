@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use polaris_game::room::packet;
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
-    Arrival, Client, Command, Departure, IdleRules, Layout, Position, Profile, Rights, Room, Rules,
-    Settings, VisitId,
+    Arrangement, Arrival, Client, Command, Departure, Entry, IdleRules, Layout, Ledger, Position,
+    Profile, Rights, Room, Rules, Settings, VisitId,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, ShardConfig, ShardPool, Tick};
@@ -40,6 +40,14 @@ impl Client for Ear {
     }
 }
 
+struct NoLedger;
+
+impl Ledger for NoLedger {
+    fn enter(&self, entry: Entry) {
+        panic!("there is no furniture here: {entry:?}");
+    }
+}
+
 /// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
@@ -50,6 +58,8 @@ fn in_words(packet: &Packet) -> String {
         122 => "hotel view".to_owned(),
         374 => format!("users: {}", body.read_i32().unwrap()),
         1301 => "floor".to_owned(),
+        1369 => "things on the walls".to_owned(),
+        1778 => "things on the floor".to_owned(),
         2753 => "heights".to_owned(),
         2661 => format!("removed {}", body.read_string().unwrap()),
         1797 => {
@@ -64,7 +74,8 @@ fn in_words(packet: &Packet) -> String {
                 body.read_string().unwrap();
                 body.read_i32().unwrap();
                 let facing = body.read_i32().unwrap();
-                let statuses = body.read_string().unwrap();
+                // Everybody has rights of some level, if only none; it is not worth repeating.
+                let statuses = body.read_string().unwrap().replace("flatctrl 0/", "");
                 format!("{unit} at {x},{y} facing {facing} {statuses}")
             })
             .collect::<Vec<_>>()
@@ -81,9 +92,20 @@ fn at(x: u16, y: u16) -> Position {
     Position::new(x, y)
 }
 
+/// A room without furniture, and so with nothing to enter in its ledger.
+fn bare(layout: Layout, settings: Settings) -> Room<Ear> {
+    Room::new(
+        RoomId::new(1),
+        layout,
+        settings,
+        Arrangement::default(),
+        NoLedger,
+    )
+}
+
 fn room_with(settings: Settings) -> Room<Ear> {
     let layout = Layout::parse(MODEL, 0, 1, 2).unwrap();
-    Room::new(RoomId::new(1), layout, settings)
+    bare(layout, settings)
 }
 
 fn room() -> Room<Ear> {
@@ -158,7 +180,9 @@ fn a_newcomer_is_told_of_the_room_and_everybody_else_of_the_newcomer() {
             "heights",
             "floor",
             "users: 2",
-            "0 at 0,1 facing 2 /; 1 at 0,1 facing 2 /"
+            "0 at 0,1 facing 2 /; 1 at 0,1 facing 2 /",
+            "things on the walls",
+            "things on the floor",
         ]
     );
 }
@@ -175,8 +199,7 @@ fn a_newcomer_is_welcomed_once_the_room_has_been_described() {
     })));
 
     let heard = ear.take();
-    assert_eq!(heard.len(), 5);
-    assert_eq!(heard.last().map(String::as_str), Some("hotel view"));
+    assert_eq!(heard.iter().position(|what| what == "hotel view"), Some(4));
     assert!(!resident.take().contains(&"hotel view".to_owned()));
 }
 
@@ -246,7 +269,7 @@ fn everybody_who_moves_is_in_one_packet() {
 /// A corridor, where nobody can step aside.
 fn corridor() -> Room<Ear> {
     let layout = Layout::parse("00000", 0, 0, 2).unwrap();
-    Room::new(RoomId::new(1), layout, Settings::default())
+    bare(layout, Settings::default())
 }
 
 /// The first one's step is seen by the second in the same cycle: the square they leave is free.
@@ -307,15 +330,32 @@ fn whoever_leaves_is_in_nobodys_way() {
 #[test]
 fn a_square_that_is_no_floor_leaves_them_going_where_they_were() {
     let layout = Layout::parse("0000x", 0, 0, 2).unwrap();
-    let mut room = Room::new(RoomId::new(1), layout, Settings::default());
-    let (visit, ear) = enter(&mut room, 1);
+    let mut room = bare(layout, Settings::default());
+    let (one, ear) = enter(&mut room, 1);
 
-    room.apply(Command::Walk(visit, at(3, 0)));
-    room.apply(Command::Walk(visit, at(4, 0)));
-    room.apply(Command::Walk(visit, at(200, 200)));
+    room.apply(Command::Walk(one, at(3, 0)));
+    tick(&mut room);
+    room.apply(Command::Walk(one, at(9, 9)));
+    tick(&mut room);
+    assert_eq!(ear.take().last().unwrap(), "0 at 1,0 facing 2 /mv 2,0,0.0/");
+
+    // A hole in the floor is no place to go to either.
+    room.apply(Command::Walk(one, at(4, 0)));
+    tick(&mut room);
+    assert_eq!(ear.take().last().unwrap(), "0 at 2,0 facing 2 /mv 3,0,0.0/");
+}
+
+#[test]
+fn a_hole_in_the_floor_calls_off_a_walk_that_has_not_begun() {
+    let layout = Layout::parse("0000x", 0, 0, 2).unwrap();
+    let mut room = bare(layout, Settings::default());
+    let (one, ear) = enter(&mut room, 1);
+
+    room.apply(Command::Walk(one, at(3, 0)));
+    room.apply(Command::Walk(one, at(4, 0)));
     tick(&mut room);
 
-    assert_eq!(ear.take(), ["0 at 0,0 facing 2 /mv 1,0,0.0/"]);
+    assert_eq!(ear.take(), Vec::<String>::new());
 }
 
 #[test]
@@ -477,7 +517,7 @@ fn somebody_asleep_is_shown_so_to_a_newcomer() {
     let newcomer = Ear::default();
     room.apply(Command::Enter(Box::new(arrival(2, 2, &newcomer))));
 
-    assert_eq!(newcomer.take().last().unwrap(), "0 sleeps");
+    assert!(newcomer.take().contains(&"0 sleeps".to_owned()));
 }
 
 #[test]
@@ -583,7 +623,7 @@ fn people_may_share_a_square_where_the_room_lets_them() {
         },
         ..Settings::default()
     };
-    let mut room = Room::new(RoomId::new(1), layout, settings);
+    let mut room = bare(layout, settings);
     let (first, _) = enter(&mut room, 1);
     settle(&mut room, first, at(1, 0));
     let (second, ear) = enter(&mut room, 2);

@@ -12,8 +12,9 @@ const FRONT: u16 = 122;
 
 /// The doorbell is off, begin, the floor plan, what is outside, rights, likes, no event.
 const AT_THE_DOOR: [u16; 7] = [3783, 758, 2031, 2454, 780, 482, 1840];
-/// Heights, floor, people, where they are, which room, how thick, all about it.
-const INSIDE: [u16; 7] = [2753, 1301, 374, 1640, 749, 3547, 687];
+/// Heights, floor, people, where they are, which room, how thick, all about it, what is on the walls
+/// and what is on the floor.
+const INSIDE: [u16; 9] = [2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778];
 
 /// Room 1 belongs to user 1.
 fn one_room(change: impl FnOnce(&mut RoomRecord)) -> impl FnOnce(&mut Tables) {
@@ -40,7 +41,7 @@ async fn going_to_a_room_takes_asking_and_then_entering() {
     assert_eq!(client.hear(7).await, AT_THE_DOOR);
 
     client.say(2300, |_| {}).await;
-    assert_eq!(client.hear(7).await, INSIDE);
+    assert_eq!(client.hear(INSIDE.len()).await, INSIDE);
 }
 
 #[tokio::test]
@@ -220,7 +221,7 @@ async fn a_client_that_stutters_is_taken_there_once() {
     assert_eq!(client.hear(7).await, AT_THE_DOOR);
     client.say(2300, |_| {}).await;
     client.say(2300, |_| {}).await;
-    assert_eq!(client.hear(7).await, INSIDE);
+    assert_eq!(client.hear(INSIDE.len()).await, INSIDE);
     assert_eq!(client.so_far().await, [0; 0]);
 }
 

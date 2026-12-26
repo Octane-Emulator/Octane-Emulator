@@ -1,0 +1,24 @@
+//! What stands in a room and hangs on its walls.
+//!
+//! - [`Definition`] is one kind of thing in the catalogue, [`Item`] one copy of it that somebody
+//!   owns, and [`FloorItem`] and [`WallItem`] a copy with a place in a room.
+//! - [`Kind`] is how such a thing behaves, by the name the catalogue gives its behaviour.
+//! - [`Arrangement`] is everything in one room. It answers what is on a square, how high it is and
+//!   whether somebody can walk, sit or lie there.
+//! - [`placing`] holds the rules on what may be put where.
+//! - [`packet`] is how all of it is written down for the clients.
+
+pub mod packet;
+pub mod placing;
+
+mod arrangement;
+mod definition;
+mod furnished;
+mod item;
+mod kind;
+
+pub use arrangement::Arrangement;
+pub use definition::{Definition, Mount};
+pub use furnished::FurnishedFloor;
+pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, WallItem, WallPlace};
+pub use kind::{Conduct, Footing, Helper, Kind, Shown, Usage};
