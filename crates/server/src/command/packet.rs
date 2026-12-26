@@ -1,0 +1,112 @@
+//! What a client is told by those who run the hotel.
+
+use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
+
+const FORWARD: Header = Header::new(160);
+const ROOM_ALERT: Header = Header::new(934);
+const CLOSING: Header = Header::new(1050);
+const STAFF_CHAT: Header = Header::new(1587);
+const ERROR: Header = Header::new(1600);
+const HOTEL_ALERT: Header = Header::new(2030);
+const NOTES: Header = Header::new(2035);
+const ALERT: Header = Header::new(3801);
+
+/// The error that says somebody has been shown out of a room.
+const KICKED: i32 = 4008;
+/// Whom the messenger shows a line from that is for all the staff.
+const ALL_STAFF: i32 = -1;
+
+/// A text in a window of its own.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn alert(text: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(ALERT);
+    packet.write_string(text)?;
+    Packet::seal(packet)
+}
+
+/// A text from the hotel, with somewhere to go on reading, or nothing.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn hotel_alert(text: &str, link: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(HOTEL_ALERT);
+    packet.write_string(text)?;
+    packet.write_string(link)?;
+    Packet::seal(packet)
+}
+
+/// A text from whoever runs the room.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn room_alert(text: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(ROOM_ALERT);
+    packet.write_i32(0);
+    packet.write_string(text)?;
+    Packet::seal(packet)
+}
+
+/// A long text, to scroll through.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn note(text: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(NOTES);
+    packet.write_i32(1);
+    packet.write_string(text)?;
+    Packet::seal(packet)
+}
+
+/// Has the client go to a room.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn forward(room: i32) -> Result<Packet, WriteError> {
+    number(FORWARD, room)
+}
+
+/// The hotel closes in so many minutes.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn closing(minutes: u16) -> Result<Packet, WriteError> {
+    number(CLOSING, minutes.into())
+}
+
+/// They are being shown out of the room.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn kicked() -> Result<Packet, WriteError> {
+    number(ERROR, KICKED)
+}
+
+/// A line for all the staff to read in their messenger, from this user.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn staff_chat(text: &str, user: i32, name: &str, figure: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(STAFF_CHAT);
+    packet.write_i32(ALL_STAFF);
+    packet.write_string(text)?;
+    // How many seconds ago it was written.
+    packet.write_i32(0);
+    packet.write_string(&format!("{name}/{figure}/{user}"))?;
+    Packet::seal(packet)
+}
+
+fn number(header: Header, number: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(header, 4);
+    packet.write_i32(number);
+    Packet::seal(packet)
+}

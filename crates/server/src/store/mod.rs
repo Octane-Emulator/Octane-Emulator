@@ -21,8 +21,9 @@ use polaris_session::Ticket;
 pub(crate) use self::columns::Columns;
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
-use crate::account::{Account, Ban};
+use crate::account::{Account, Ban, Ranks};
 use crate::chat::{Bubble, Entry, Word};
+use crate::command;
 use crate::furniture::{Article, StoredItem};
 use crate::room::{RoomRecord, Standing};
 
@@ -222,4 +223,39 @@ pub trait Store: Send + Sync + 'static {
         bubble: i32,
         text_size: Option<i32>,
     ) -> Result<(), StoreError>;
+
+    /// Every rank there is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn ranks(&self) -> Result<Ranks, StoreError>;
+
+    /// Notes what somebody had the hotel do.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn log_command(&self, entry: &command::Entry) -> Result<(), StoreError>;
+
+    /// Notes whether somebody wants to be told what the hotel tells everybody.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError>;
+
+    /// Notes how many people fit in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_max_users(&self, room: i32, max_users: i32) -> Result<(), StoreError>;
+
+    /// Notes whether people walk diagonally in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError>;
 }

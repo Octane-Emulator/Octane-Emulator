@@ -1,14 +1,14 @@
 //! What people say, and whom they do not want to hear.
 
 use polaris_game::room::packet::{Ignoring, ignoring};
-use polaris_game::{Command, Line, Voice};
+use polaris_game::{Command, Emotion, Line, Rights, Voice};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};
 use crate::chat::{self, Entry, Ignored, Said, Tone, Verdict, packet};
-use crate::room::occupant::Occupant;
-use crate::session::{Guest, Place, Session};
+use crate::command::Typed;
+use crate::session::Session;
 use crate::store::Desk;
 
 /// Whoever holds this is never muted.
@@ -22,7 +22,8 @@ impl Hotel {
     /// Somebody says something in the room they are in.
     ///
     /// It is written down as they wrote it, whatever becomes of it then: a line is most worth having
-    /// when nobody was to read it.
+    /// when nobody was to read it. Only a [command](crate::command) is not, which is nothing they
+    /// say.
     pub(super) fn say(&mut self, id: ConnectionId, said: Said, now: Moment) {
         let Some((room, _)) = self.whereabouts(id) else {
             return;
@@ -53,21 +54,36 @@ impl Hotel {
         let wording = self
             .editor
             .word(&said.text, said.bubble, account, now.seconds());
-        let etiquette = &self.house.chat;
-        if etiquette.keeps_log {
-            let entry = Entry {
-                room,
-                from: account.id,
-                to,
-                text: wording.written,
-                at: now.seconds(),
-            };
-            self.desk
-                .note(key(room), "what was said", move |store| store.log(&entry));
-        }
-        if wording.is_reported && mute(session, &self.desk, etiquette.mute_for_reported, now) {
+        let entry = Entry {
+            room,
+            from: account.id,
+            to,
+            text: wording.written,
+            at: now.seconds(),
+        };
+        let mute_for = self.house.chat.mute_for_reported;
+        if wording.is_reported && mute(session, &self.desk, mute_for, now) {
+            self.write_down_said(entry);
             return;
         }
+        if self.is_hushed(id) {
+            self.write_down_said(entry);
+            self.act(id, Command::SayNothing);
+            return;
+        }
+
+        let verdict = self.pace(id, wording.text.is_empty(), now);
+        if verdict == Some(Verdict::Said)
+            && !matches!(voice, Voice::Whisper(_))
+            && let Some(typed) = Typed::read(&entry.text)
+            && let Some(instruction) = self.vocabulary.meaning(typed.word())
+        {
+            self.act(id, Command::SayNothing);
+            if self.carry_out(id, instruction, &typed, now) {
+                return;
+            }
+        }
+        self.write_down_said(entry);
 
         let line = Line {
             voice,
@@ -76,58 +92,85 @@ impl Hotel {
             bubble: wording.bubble,
             colour: said.colour,
         };
-        if let Some(command) = self.pace(id, line, now) {
-            self.tell_room(room, command);
+        match verdict {
+            Some(Verdict::Said) => self.act(id, |visit| Command::Say(visit, Box::new(line))),
+            Some(Verdict::Dropped | Verdict::Muted(_)) => self.act(id, Command::SayNothing),
+            None => {}
         }
     }
 
-    /// What the room is told of a line: that it is said or, when it is too much, that its speaker is
-    /// done with it. `None` when they have not even waited, and the room is to take no notice.
-    fn pace(&mut self, id: ConnectionId, line: Line, now: Moment) -> Option<Command<Occupant>> {
+    /// Has it written down what somebody has said, if the hotel keeps that.
+    pub(super) fn write_down_said(&self, entry: Entry) {
+        if self.house.chat.keeps_log {
+            self.desk
+                .note(key(entry.room), "what was said", move |store| {
+                    store.log(&entry)
+                });
+        }
+    }
+
+    /// Whether somebody is in a room where only those with rights may say something, and is not one
+    /// of them.
+    fn is_hushed(&self, id: ConnectionId) -> bool {
+        self.guest(id).is_some_and(|guest| {
+            guest.stay().is_some_and(|stay| {
+                stay.rights == Rights::None
+                    && self.open.get(&stay.room).is_some_and(|open| open.is_muted)
+            }) && !guest.account.rank.holds(NEVER_MUTED)
+        })
+    }
+
+    /// A line as somebody says it who has not written it themselves, in the bubble they have chosen.
+    pub(super) fn line_of(
+        &self,
+        id: ConnectionId,
+        voice: Voice,
+        text: String,
+        now: Moment,
+    ) -> Line {
+        let bubble = self.guest(id).map_or(0, |guest| {
+            let account = &guest.account;
+            let chosen = account.preferences.chat_bubble;
+            self.editor.bubbles.shown(chosen, account, now.seconds())
+        });
+        Line {
+            voice,
+            emotion: Emotion::of(&text),
+            text,
+            bubble,
+            colour: String::new(),
+        }
+    }
+
+    /// What becomes of a line, given how much somebody has been saying. They are muted for it if it
+    /// is too much. `None` when they have not even waited, and the room is to take no notice.
+    fn pace(&mut self, id: ConnectionId, is_empty: bool, now: Moment) -> Option<Verdict> {
         let session = self.sessions.get_mut(&id)?;
         let guest = session.guest()?;
         let rules = &self.house.chat.flood;
         if !guest.pace.has_paused(rules, now.instant) {
             return None;
         }
-        let Guest {
-            account,
-            place:
-                Place::Inside {
-                    visit,
-                    rights,
-                    protection,
-                    ..
-                },
-            pace,
-            ..
-        } = guest
-        else {
-            return None;
-        };
-        let visit = *visit;
-        let verdict = if line.text.is_empty() {
+        let stay = *guest.stay()?;
+        let verdict = if is_empty {
             Verdict::Dropped
-        } else if account.rank.holds(NEVER_FLOODS) {
+        } else if guest.account.rank.holds(NEVER_FLOODS) {
             Verdict::Said
         } else {
-            pace.count(rules, *protection, *rights, now.instant, now.millis)
+            guest
+                .pace
+                .count(rules, stay.protection, stay.rights, now.instant, now.millis)
         };
         if let Verdict::Muted(seconds) = verdict {
             mute(session, &self.desk, seconds, now);
         }
-        Some(match verdict {
-            Verdict::Said => Command::Say(visit, Box::new(line)),
-            Verdict::Dropped | Verdict::Muted(_) => Command::SayNothing(visit),
-        })
+        Some(verdict)
     }
 
     /// Whoever in a room is called this, however it is written.
-    fn somebody_in(&mut self, room: i32, name: &str) -> Option<i32> {
-        let id = *self.names.get(&name.to_lowercase())?;
-        let (whereabouts, _) = self.whereabouts(id)?;
-        let guest = self.sessions.get_mut(&id)?.guest()?;
-        (whereabouts == room).then_some(guest.account.id)
+    fn somebody_in(&self, room: i32, name: &str) -> Option<i32> {
+        let guest = self.guest(self.person_in(room, name)?)?;
+        Some(guest.account.id)
     }
 
     /// A client wants to know whom its user ignores.
@@ -255,7 +298,7 @@ impl Hotel {
 }
 
 /// Mutes somebody for so many seconds more, unless they never are. Says whether it did.
-fn mute(session: &mut Session, desk: &Desk, seconds: i32, now: Moment) -> bool {
+pub(super) fn mute(session: &mut Session, desk: &Desk, seconds: i32, now: Moment) -> bool {
     let Some(guest) = session.guest() else {
         return false;
     };

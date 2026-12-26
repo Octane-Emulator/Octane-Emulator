@@ -4,6 +4,7 @@
 pub mod packet;
 
 mod rank;
+mod ranks;
 pub(crate) mod table;
 
 use polaris_game::Profile;
@@ -11,6 +12,7 @@ use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle,
 
 use crate::chat::ChatRecord;
 pub use rank::{Grant, Rank};
+pub use ranks::Ranks;
 
 /// An account, as it is when its user comes in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +80,10 @@ pub struct Respect {
 
 /// How somebody likes their client.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own in the database"
+)]
 pub struct Preferences {
     /// How loud things are, in percent.
     pub volumes: Volumes,
@@ -105,6 +111,8 @@ pub struct Preferences {
     pub online_notices: i32,
     /// How they left the wired menu; the client's own text.
     pub wired_menu: String,
+    /// Whether they do not want to be told what the hotel tells everybody.
+    pub blocks_alerts: bool,
 }
 
 /// How loud things are, in percent.

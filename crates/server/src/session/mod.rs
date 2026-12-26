@@ -2,6 +2,7 @@
 
 pub mod packet;
 
+mod latency;
 mod request;
 
 use std::collections::HashMap;
@@ -13,6 +14,7 @@ use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
 
+pub use latency::Latency;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
 
@@ -35,6 +37,8 @@ pub(crate) struct Session {
     pub(crate) caller: Caller,
     /// How far it has got.
     pub(crate) stage: Stage,
+    /// How long it takes to answer, once it has.
+    pub(crate) latency: Option<Latency>,
     /// When it last asked what it may not ask again right away.
     asked: HashMap<Header, Instant>,
     /// How to write to it, until the hotel is done with it.
@@ -67,6 +71,53 @@ pub(crate) struct Guest {
     pub(crate) last_asked: Option<(i32, Instant)>,
     /// How much they have been saying.
     pub(crate) pace: Pace,
+    /// The effect they have put on, which they wear from room to room. Zero is none.
+    pub(crate) effect: i32,
+    /// Whether they walk fast, wherever they may.
+    pub(crate) walks_fast: bool,
+    /// Where they are asked to come.
+    pub(crate) invitation: Option<Invitation>,
+}
+
+impl Guest {
+    /// Somebody who has just come in.
+    pub(crate) fn new(account: Account) -> Self {
+        Self {
+            account,
+            place: Place::Front,
+            inventory: Inventory::default(),
+            last_asked: None,
+            pace: Pace::default(),
+            effect: 0,
+            walks_fast: false,
+            invitation: None,
+        }
+    }
+
+    /// Where in a room they are, if they are in one.
+    pub(crate) const fn stay(&self) -> Option<&Stay> {
+        match &self.place {
+            Place::Inside(stay) => Some(stay),
+            _ => None,
+        }
+    }
+
+    /// Where in a room they are, to change something about it.
+    pub(crate) const fn stay_mut(&mut self) -> Option<&mut Stay> {
+        match &mut self.place {
+            Place::Inside(stay) => Some(stay),
+            _ => None,
+        }
+    }
+}
+
+/// A room somebody has been told to come to, whose door does not keep them out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Invitation {
+    /// Which room.
+    pub(crate) room: i32,
+    /// Until when. A client that is told to go there does so at once.
+    pub(crate) until: Instant,
 }
 
 /// Where in the hotel somebody is.
@@ -85,16 +136,24 @@ pub(crate) enum Place {
     /// the room up.
     AtOpening(Box<(RoomRecord, Standing)>),
     /// In a room.
-    Inside {
-        /// Which room.
-        room: i32,
-        /// As what the room knows them.
-        visit: VisitId,
-        /// What they may do there.
-        rights: Rights,
-        /// How strictly the room stops a flood of chat.
-        protection: i32,
-    },
+    Inside(Stay),
+}
+
+/// Somebody's stay in a room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Stay {
+    /// Which room.
+    pub(crate) room: i32,
+    /// As what the room knows them.
+    pub(crate) visit: VisitId,
+    /// What they may do there.
+    pub(crate) rights: Rights,
+    /// How strictly the room stops a flood of chat.
+    pub(crate) protection: i32,
+    /// Whether somebody has had them stay where they are.
+    pub(crate) is_frozen: bool,
+    /// Whether they leap to where they click.
+    pub(crate) leaps: bool,
 }
 
 impl Session {
@@ -108,6 +167,7 @@ impl Session {
                 machine: String::new(),
             },
             stage: Stage::Greeting,
+            latency: None,
             asked: HashMap::new(),
             outbound: Some(outbound),
         }
@@ -159,6 +219,14 @@ impl Session {
     pub(crate) fn drop_line(&mut self) {
         self.stage = Stage::Over;
         self.outbound = None;
+    }
+
+    /// Whoever is in, to look at.
+    pub(crate) fn who(&self) -> Option<&Guest> {
+        match &self.stage {
+            Stage::In(guest) => Some(guest),
+            _ => None,
+        }
     }
 
     /// Whoever is in, if somebody is.

@@ -8,8 +8,10 @@
 )]
 
 mod chat;
+mod commands;
 mod entrance;
 mod furniture;
 mod memory;
+mod people;
 mod rooms;
 mod world;

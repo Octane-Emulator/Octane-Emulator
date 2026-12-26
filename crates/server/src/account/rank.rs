@@ -9,7 +9,7 @@ pub enum Grant {
     Denied,
     /// Everywhere.
     Held,
-    /// In rooms of their own.
+    /// In rooms they hold rights in.
     InOwnRooms,
 }
 
@@ -28,6 +28,8 @@ pub struct Rank {
     pub prefix: String,
     /// The colour of that.
     pub prefix_colour: String,
+    /// Whether what somebody of it types with a colon in front is written down.
+    pub logs_commands: bool,
     /// Every permission the hotel has, by its key, with what this rank has of it.
     pub permissions: BTreeMap<String, Grant>,
 }
@@ -37,6 +39,16 @@ impl Rank {
     #[must_use]
     pub fn holds(&self, permission: &str) -> bool {
         self.permissions.get(permission) == Some(&Grant::Held)
+    }
+
+    /// Whether the rank holds a permission in a room, given whether whoever has it holds rights there.
+    #[must_use]
+    pub fn holds_in_room(&self, permission: &str, with_rights: bool) -> bool {
+        match self.permissions.get(permission) {
+            Some(Grant::Held) => true,
+            Some(Grant::InOwnRooms) => with_rights,
+            Some(Grant::Denied) | None => false,
+        }
     }
 
     /// As [`holds`](Self::holds), with an answer for a permission the hotel does not have.
@@ -68,6 +80,10 @@ mod tests {
         assert!(!rank.holds("own"));
         assert!(!rank.holds("denied"));
         assert!(!rank.holds("unheard of"));
+        assert!(rank.holds_in_room("own", true));
+        assert!(!rank.holds_in_room("own", false));
+        assert!(rank.holds_in_room("held", false));
+        assert!(!rank.holds_in_room("denied", true));
         assert!(rank.holds_or("unheard of", true));
         assert!(!rank.holds_or("denied", true), "denied is an answer");
     }

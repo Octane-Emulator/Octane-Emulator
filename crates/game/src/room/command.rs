@@ -3,11 +3,14 @@
 use polaris_protocol::Packet;
 
 use super::chat::{Ears, Line, Presence};
+use super::order::{Order, Shove};
 use super::profile::Profile;
 use super::rights::Rights;
+use super::survey::Question;
 use super::visitor::VisitId;
 use crate::floor::{Direction, Position};
 use crate::furniture::{Item, ItemId, WallPlace};
+use crate::walking::Pace;
 
 /// Somebody about to come in.
 #[derive(Debug)]
@@ -23,6 +26,10 @@ pub struct Arrival<C> {
     pub presence: Presence,
     /// What they hear of what the others say.
     pub ears: Ears,
+    /// The effect they wear, by the client's number. Zero is none.
+    pub effect: i32,
+    /// How fast they walk.
+    pub pace: Pace,
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,
@@ -73,4 +80,17 @@ pub enum Command<C> {
     PickUp(VisitId, ItemId),
     /// Somebody uses something.
     Use(VisitId, ItemId),
+    /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
+    /// otherwise only what they own themselves. Notes on the wall stay.
+    PickAll(VisitId),
+    /// Somebody clears the room of what is not their own, if it is their room or their group's.
+    EjectAll(VisitId),
+    /// Somebody is made to do something.
+    Order(VisitId, Order),
+    /// Somebody makes somebody else go somewhere: the first the second.
+    Shove(VisitId, VisitId, Box<Shove>),
+    /// Somebody wants to know what a square is like.
+    Survey(VisitId, Question),
+    /// Whether people may walk diagonally from now on.
+    AllowDiagonals(bool),
 }

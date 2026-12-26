@@ -1,0 +1,123 @@
+//! What the others see somebody do besides standing and walking: dancing, wearing an effect, holding
+//! something.
+
+use polaris_protocol::{Packet, WriteError};
+
+use super::packet;
+
+/// What somebody dances, wears and holds, each by the client's number for it. Zero is none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) struct Bearing {
+    dance: i32,
+    effect: i32,
+    item: i32,
+    /// For how many cycles they have held it.
+    held_for: u32,
+}
+
+/// The effects of somebody swimming: the two ways to swim, and the ring.
+const SWIMMING: [i32; 3] = [29, 30, 185];
+
+impl Bearing {
+    /// Somebody who comes in wearing an effect.
+    pub(super) fn wearing(effect: i32) -> Self {
+        Self {
+            effect,
+            ..Self::default()
+        }
+    }
+
+    pub(super) const fn is_dancing(self) -> bool {
+        self.dance != 0
+    }
+
+    pub(super) fn is_swimming(self) -> bool {
+        SWIMMING.contains(&self.effect)
+    }
+
+    pub(super) const fn effect(self) -> i32 {
+        self.effect
+    }
+
+    /// Has them dance, and gives back what the room is told.
+    pub(super) fn dance(&mut self, unit: i32, dance: i32) -> Result<Packet, WriteError> {
+        self.dance = dance;
+        packet::dance(unit, dance)
+    }
+
+    /// Has them stop dancing. There is nothing to tell if they were not.
+    pub(super) fn stop_dancing(&mut self, unit: i32) -> Option<Result<Packet, WriteError>> {
+        self.is_dancing().then(|| self.dance(unit, 0))
+    }
+
+    /// Has them wear an effect.
+    pub(super) fn wear(&mut self, unit: i32, effect: i32) -> Result<Packet, WriteError> {
+        self.effect = effect;
+        packet::effect(unit, effect)
+    }
+
+    /// Puts something in their hand.
+    pub(super) fn hold(&mut self, unit: i32, item: i32) -> Result<Packet, WriteError> {
+        self.item = item;
+        self.held_for = 0;
+        packet::hand_item(unit, item)
+    }
+
+    /// Lets some cycles go by. What they hold is gone once they have held it for longer than people
+    /// do in this hotel, if there is an end to it.
+    pub(super) fn pass(
+        &mut self,
+        unit: i32,
+        cycles: u32,
+        hold_for: Option<u32>,
+    ) -> Option<Result<Packet, WriteError>> {
+        if self.item <= 0 {
+            return None;
+        }
+        self.held_for = self.held_for.saturating_add(cycles);
+        (self.held_for > hold_for?).then(|| self.hold(unit, 0))
+    }
+
+    /// What somebody who comes in later has to be told.
+    pub(super) fn describe(self, unit: i32) -> impl Iterator<Item = Result<Packet, WriteError>> {
+        let told = |number: i32, tell: fn(i32, i32) -> Result<Packet, WriteError>| {
+            (number > 0).then(|| tell(unit, number))
+        };
+        [
+            told(self.dance, packet::dance),
+            told(self.item, packet::hand_item),
+            told(self.effect, packet::effect),
+        ]
+        .into_iter()
+        .flatten()
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::Bearing;
+
+    #[test]
+    fn what_is_held_is_held_for_a_while() {
+        let mut bearing = Bearing::default();
+        assert!(bearing.pass(1, 100, Some(4)).is_none(), "nothing to lose");
+
+        bearing.hold(1, 5).unwrap();
+        assert!(bearing.pass(1, 4, Some(4)).is_none());
+        assert!(bearing.pass(1, 1, Some(4)).is_some());
+        assert!(bearing.pass(1, 100, Some(4)).is_none(), "it is gone once");
+
+        bearing.hold(1, 5).unwrap();
+        assert!(bearing.pass(1, u32::MAX, None).is_none(), "or for good");
+    }
+
+    #[test]
+    fn taking_something_else_starts_the_time_again() {
+        let mut bearing = Bearing::default();
+        bearing.hold(1, 5).unwrap();
+        bearing.pass(1, 4, Some(4));
+        bearing.hold(1, 6).unwrap();
+        assert!(bearing.pass(1, 4, Some(4)).is_none());
+    }
+}

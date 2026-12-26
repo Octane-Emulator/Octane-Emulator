@@ -23,4 +23,6 @@ pub enum Entry {
     Changed(Record),
     /// It was taken out of the room by whom, and is back with its owner.
     PickedUp(VisitId, Box<Item>),
+    /// These were taken out all at once, and are back with their owner: they all have the same.
+    Cleared(Vec<Item>),
 }

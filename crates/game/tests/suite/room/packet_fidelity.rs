@@ -1,7 +1,7 @@
 //! What a room tells its clients, held to the reference implementation byte for byte.
 //!
-//! `tests/golden/packets.txt` holds whole frames written by the emulator's own composers, over
-//! made-up floors, users and units.
+//! `tests/golden/packets.txt` and `orders.txt` hold whole frames written by the emulator's own
+//! composers, over made-up floors, users and units.
 
 use polaris_game::floor::height;
 use polaris_game::room::packet;
@@ -10,6 +10,7 @@ use polaris_game::{Direction, Layout, Position, Profile, Status, StatusRecord, U
 use polaris_protocol::Packet;
 
 const GOLDEN: &str = include_str!("../../golden/packets.txt");
+const ORDERS: &str = include_str!("../../golden/orders.txt");
 
 /// The fields of one line, taken in order.
 struct Fields(std::vec::IntoIter<&'static str>);
@@ -37,7 +38,11 @@ impl Fields {
 
 /// Every line, by the word it starts with.
 fn lines() -> impl Iterator<Item = (&'static str, Fields)> {
-    GOLDEN
+    lines_of(GOLDEN)
+}
+
+fn lines_of(golden: &'static str) -> impl Iterator<Item = (&'static str, Fields)> {
+    golden
         .lines()
         .filter(|line| !line.starts_with('#'))
         .map(|line| {
@@ -231,4 +236,26 @@ fn the_small_packets_are_the_emulators() {
         compared += 1;
     }
     assert_eq!(compared, 10);
+}
+
+#[test]
+fn what_somebody_does_is_told_as_the_emulator_tells_it() {
+    let mut compared = 0;
+    for (kind, mut line) in lines_of(ORDERS) {
+        let unit = line.read();
+        let ours = match kind {
+            "dance" => packet::dance(unit, line.read()),
+            "effect" => packet::effect(unit, line.read()),
+            "held" => packet::hand_item(unit, line.read()),
+            "action" => packet::action(unit, line.read()),
+            "leapt" => {
+                let from = (line.position(), line.read());
+                packet::leapt(unit, from, (line.position(), line.read()))
+            }
+            other => panic!("no such line: {other}"),
+        };
+        assert_eq!(hex(&ours.unwrap()), line.text(), "{kind} {unit}");
+        compared += 1;
+    }
+    assert!(compared > 40, "{compared}");
 }

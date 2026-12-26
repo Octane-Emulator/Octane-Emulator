@@ -11,6 +11,7 @@
 )]
 
 mod chat;
+mod commands;
 mod inventory;
 
 use std::collections::HashMap;
@@ -43,6 +44,11 @@ impl Fields {
         field
             .parse()
             .unwrap_or_else(|_| panic!("a field that cannot be read: {field:?}"))
+    }
+
+    /// Whether every field has been taken.
+    fn is_over(&mut self) -> bool {
+        self.0.next().is_none()
     }
 
     /// Holds a packet of ours to the next field, which is theirs.
@@ -179,6 +185,7 @@ fn account(line: &mut Fields) -> (Account, House) {
                 (key.to_owned(), grant)
             })
             .collect(),
+        ..Rank::default()
     };
     let preferences = preferences(line);
     let account = Account {

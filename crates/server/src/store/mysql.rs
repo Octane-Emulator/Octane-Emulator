@@ -8,8 +8,9 @@ use polaris_persistence::Database;
 use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
-use crate::account::{Ban, table as accounts};
+use crate::account::{Ban, Ranks, table as accounts};
 use crate::chat::{Bubble, Entry, Word, table as chat};
+use crate::command::{self, table as commands};
 use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::room::{RoomRecord, Standing, table as rooms};
 
@@ -191,5 +192,25 @@ impl Store for MySqlStore {
         text_size: Option<i32>,
     ) -> Result<(), StoreError> {
         chat::choose_bubble(&mut self.database.conn()?, user, bubble, text_size)
+    }
+
+    fn ranks(&self) -> Result<Ranks, StoreError> {
+        accounts::ranks(&mut self.database.conn()?)
+    }
+
+    fn log_command(&self, entry: &command::Entry) -> Result<(), StoreError> {
+        commands::log(&mut self.database.conn()?, entry)
+    }
+
+    fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError> {
+        accounts::block_alerts(&mut self.database.conn()?, user, are_blocked)
+    }
+
+    fn set_max_users(&self, room: i32, max_users: i32) -> Result<(), StoreError> {
+        rooms::set_max_users(&mut self.database.conn()?, room, max_users)
+    }
+
+    fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
+        rooms::allow_diagonals(&mut self.database.conn()?, room, are_allowed)
     }
 }

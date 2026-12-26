@@ -5,10 +5,8 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
-use crate::chat::Pace;
-use crate::furniture::Inventory;
 use crate::session::packet::{self, Dismissal};
-use crate::session::{Guest, Place, Stage};
+use crate::session::{Guest, Stage};
 use crate::store::{Login, StoreError};
 
 /// A user, as a key at the desk. What is asked for a connection has keys of its own, and the two may
@@ -129,13 +127,7 @@ impl Hotel {
             session.send(packet);
         }
         tracing::info!(user, name = account.name, "in");
-        session.stage = Stage::In(Box::new(Guest {
-            account,
-            place: Place::Front,
-            inventory: Inventory::default(),
-            last_asked: None,
-            pace: Pace::default(),
-        }));
+        session.stage = Stage::In(Box::new(Guest::new(account)));
         self.connections.insert(user, id);
         self.names.insert(name, id);
 

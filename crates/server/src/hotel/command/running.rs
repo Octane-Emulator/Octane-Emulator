@@ -1,0 +1,272 @@
+//! What those who run a room, or the hotel, change about it.
+
+use std::time::Duration;
+
+use polaris_game::{Command, Rights};
+use polaris_net::ConnectionId;
+
+use super::{Hotel, Moment, Outcome, Typist, key, number};
+use crate::account::packet::permissions;
+use crate::command::{Closing, Typed, Vocabulary, packet};
+use crate::hotel::Message;
+use crate::knowledge::{Lesson, Subject};
+use crate::store::StoreError;
+
+/// Whoever holds this may close any room.
+const CLOSES_ROOMS: &str = "acc_unload_any_room";
+/// How long a room stays open at least once it has been closed and opened again.
+const BETWEEN_RELOADS: Duration = Duration::from_secs(30);
+/// How many people can be let into a room.
+const MAX_USERS: std::ops::RangeInclusive<i32> = 1..=9998;
+/// The rank of those whose own is no longer there.
+const FIRST_RANK: i32 = 1;
+
+impl Hotel {
+    /// Says how many people fit in the room.
+    pub(super) fn set_max(&mut self, by: &Typist, typed: &Typed) {
+        if typed.arguments() == 0 {
+            self.answer(
+                by,
+                "commands.error.cmd_setmax.forgot_number",
+                "No number specified. Dork.",
+            );
+            return;
+        }
+        if by.rights != Rights::Owner {
+            self.refuse_here(by);
+            return;
+        }
+        let max = number(typed.argument(0)).filter(|max| MAX_USERS.contains(max));
+        let Some(max) = max else {
+            self.answer(
+                by,
+                "commands.error.cmd_setmax.invalid_number",
+                "Invalid number. Specify a number between 0 and 9999",
+            );
+            return;
+        };
+        let room = by.room;
+        if let Some(open) = self.open.get_mut(&room) {
+            open.max_users = max;
+        }
+        self.desk
+            .note(key(room), "how many people fit in a room", move |store| {
+                store.set_max_users(room, max)
+            });
+        self.answer_about(
+            by,
+            "commands.success.cmd_setmax",
+            "Success! Maximum users in this room changed to %value%.",
+            ("%value%", &max.to_string()),
+        );
+    }
+
+    /// Has people walk diagonally in the room, or not any more.
+    pub(super) fn toggle_diagonals(&mut self, by: &Typist) -> Outcome {
+        if by.rights == Rights::None {
+            return Outcome::Said;
+        }
+        let Some(open) = self.open.get_mut(&by.room) else {
+            return Outcome::Done;
+        };
+        open.allows_diagonals = !open.allows_diagonals;
+        let (room, are_allowed) = (by.room, open.allows_diagonals);
+        self.tell_room(room, Command::AllowDiagonals(are_allowed));
+        self.desk
+            .note(key(room), "how people walk in a room", move |store| {
+                store.allow_diagonals(room, are_allowed)
+            });
+        if are_allowed {
+            self.answer(
+                by,
+                "commands.succes.cmd_diagonal.enabled",
+                "You can now walk diagonally!",
+            );
+        } else {
+            self.answer(
+                by,
+                "commands.succes.cmd_diagonal.disabled",
+                "You can no longer walk diagonally!",
+            );
+        }
+        Outcome::Done
+    }
+
+    /// Closes the room and opens it again, with everybody in it. That is for its owner, and not to
+    /// be done over and over.
+    pub(super) fn reload_room(&mut self, by: &Typist, now: Moment) {
+        let is_recent =
+            |at: std::time::Instant| now.instant.saturating_duration_since(at) < BETWEEN_RELOADS;
+        self.reloads.retain(|_, at| is_recent(*at));
+        if by.rights != Rights::Owner || self.reloads.contains_key(&by.room) {
+            self.refuse_here(by);
+            return;
+        }
+        self.reloads.insert(by.room, now.instant);
+        self.close_room(by.room, true);
+    }
+
+    /// Closes the room, whoever is in it.
+    pub(super) fn unload_room(&mut self, by: &Typist) {
+        let is_theirs = self
+            .open
+            .get(&by.room)
+            .is_some_and(|open| open.owner == by.user);
+        let closes_any = self
+            .guest(by.id)
+            .is_some_and(|guest| guest.account.rank.holds(CLOSES_ROOMS));
+        if is_theirs || closes_any {
+            self.close_room(by.room, false);
+        } else {
+            self.refuse_here(by);
+        }
+    }
+
+    /// Has something read again that the hotel goes by. They are told once it has been.
+    pub(super) fn learn(&self, by: &Typist, subject: Subject) {
+        let id = by.id;
+        self.desk.ask(
+            key(by.user),
+            move |store| subject.learn(store),
+            move |lesson| Message::Learnt {
+                id,
+                subject,
+                lesson,
+            },
+        );
+    }
+
+    /// Something has been read again, as somebody wanted.
+    pub(in crate::hotel) fn learnt(
+        &mut self,
+        id: ConnectionId,
+        subject: Subject,
+        lesson: Result<Lesson, StoreError>,
+        now: Moment,
+    ) {
+        let lesson = match lesson {
+            Ok(lesson) => lesson,
+            Err(error) => {
+                tracing::error!(?subject, %error, "it could not be read again");
+                let (text, otherwise) = match subject {
+                    Subject::Texts => (
+                        "commands.error.cmd_update_texts.failed",
+                        "Failed to update texts!",
+                    ),
+                    _ => (
+                        "commands.error.generic",
+                        "Something went wrong running that command.",
+                    ),
+                };
+                self.notify(id, self.texts.say(text, otherwise));
+                return;
+            }
+        };
+        let answer = match lesson {
+            Lesson::Words(words) => {
+                self.editor.learn_words(words);
+                self.texts.say(
+                    "commands.succes.cmd_update_wordfilter",
+                    "Wordfilter reloaded!",
+                )
+            }
+            Lesson::Bubbles(bubbles) => {
+                self.editor.learn_bubbles(bubbles);
+                self.texts.say(
+                    "commands.success.cmd_update_chat_bubbles",
+                    "Successfully updated chat bubbles",
+                )
+            }
+            Lesson::Texts(texts) => {
+                self.vocabulary = Vocabulary::new(&texts);
+                self.texts = texts;
+                self.texts
+                    .say("commands.succes.cmd_update_texts", "Updated texts!")
+            }
+            Lesson::Ranks(ranks) => {
+                let changes = ranks.changes_since(&self.ranks);
+                self.ranks = ranks;
+                let refreshed = self.hand_out_ranks(now);
+                let done = self.texts.say(
+                    "commands.succes.cmd_update_permissions",
+                    "Permissions have been refreshed!",
+                );
+                format!("{done} ({refreshed} online refreshed, {changes} permission changes)")
+            }
+        };
+        self.notify(id, answer);
+    }
+
+    /// Has everybody in the hotel hold what their rank does now, and gives back how many they are.
+    fn hand_out_ranks(&mut self, now: Moment) -> usize {
+        let people = self.everybody();
+        for id in &people {
+            let Some(session) = self.sessions.get_mut(id) else {
+                continue;
+            };
+            let Some(guest) = session.guest() else {
+                continue;
+            };
+            let rank = self
+                .ranks
+                .find(guest.account.rank.id)
+                .or_else(|| self.ranks.find(FIRST_RANK));
+            if let Some(rank) = rank {
+                guest.account.rank = rank.clone();
+            }
+            let packet = permissions(&guest.account, now.seconds());
+            session.send(packet);
+        }
+        people.len()
+    }
+
+    /// Has the hotel close at a time everybody is told of, or stay open after all.
+    pub(super) fn announce_closing(&mut self, by: &Typist, typed: &Typed, now: Moment) {
+        let (minutes, reason) = match Closing::read(typed) {
+            Closing::In { minutes, reason } => (minutes, reason),
+            Closing::Cancel => {
+                match self.closes_at.take() {
+                    Some(_) => self.answer(
+                        by,
+                        "commands.succes.cmd_shutdown.cancelled",
+                        "The pending shutdown has been cancelled.",
+                    ),
+                    None => self.answer(
+                        by,
+                        "commands.error.cmd_shutdown.none_pending",
+                        "There is no pending shutdown to cancel.",
+                    ),
+                }
+                return;
+            }
+            Closing::Unclear => {
+                self.answer(
+                    by,
+                    "commands.error.cmd_shutdown.usage",
+                    "Usage: :shutdown <minutes 1-1440> [reason], :shutdown now [reason] or \
+                     :shutdown cancel",
+                );
+                return;
+            }
+        };
+        let announcement = match reason {
+            None => packet::closing(minutes),
+            Some(reason) => packet::alert(&format!(
+                "<b>{}</b> \r\n{}\r\n{}: <b>{reason}</b>\r\r- {}",
+                self.texts.say("generic.warning", "WARNING!"),
+                self.say_about(
+                    "generic.shutdown",
+                    "The server is shutting down. All changes made from now on may not get saved!",
+                    ("%minutes%", &minutes.to_string()),
+                ),
+                self.texts
+                    .say("generic.reason.specified", "Reason specified"),
+                by.name,
+            )),
+        };
+        tracing::info!(user = by.user, minutes, "the hotel is told to close");
+        self.tell_each(self.everybody(), &announcement);
+        let wait = Duration::from_secs(u64::from(minutes).saturating_mul(60));
+        self.closes_at = now.instant.checked_add(wait);
+    }
+}

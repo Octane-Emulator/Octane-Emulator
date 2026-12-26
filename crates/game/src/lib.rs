@@ -23,7 +23,8 @@ pub mod walking;
 pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
 pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::{
-    Arrival, ChatRules, Client, Command, Departure, Ears, Emotion, Entry, IdleChoice, IdleRules,
-    Ledger, Line, Placement, Presence, Profile, Rights, Room, Settings, VisitId, Voice,
+    Answer, Arrival, ChatRules, Client, Command, Departure, Ears, Emotion, Entry, Force,
+    IdleChoice, IdleRules, Ledger, Line, Order, Placement, Presence, Profile, Question, Rights,
+    Room, Settings, Shove, Survey, VisitId, Voice,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

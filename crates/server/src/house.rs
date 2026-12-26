@@ -112,6 +112,12 @@ pub struct House {
     pub allows_tight_corners: bool,
     /// Whether somebody sent to a square that is taken walks up to it.
     pub approaches_the_taken: bool,
+    /// For how many seconds people hold what they were given, or 0 for as long as they stay.
+    pub hold_for: u32,
+    /// The lowest rank that counts as staff.
+    pub staff_from: i32,
+    /// Whether people may know how the hotel is doing.
+    pub shows_statistics: bool,
     /// What holds for chat.
     pub chat: Etiquette,
 }
@@ -165,6 +171,9 @@ impl House {
             allows_falling: settings.flag("pathfinder.step.allow.falling", true),
             allows_tight_corners: settings.flag("pathfinder.retro-style.diagonals", false),
             approaches_the_taken: settings.flag("pathfinder.occupied_goal.walk_adjacent", true),
+            hold_for: settings.number("hotel.rooms.handitem.time", 10),
+            staff_from: settings.number("commands.cmd_staffonline.min_rank", 2),
+            shows_statistics: settings.flag("info.shown", true),
             chat: etiquette(settings),
         }
     }

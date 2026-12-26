@@ -25,6 +25,11 @@ const FORWARDED: &str = "X-Forwarded-For";
 /// Longer than anything here takes, and short enough to wait for when it does not come.
 const PATIENCE: Duration = Duration::from_secs(5);
 
+/// How many lines a client gets through at once.
+const LINES_AT_ONCE: usize = 11;
+/// How long it is after that before it gets others through.
+const BREATH: Duration = Duration::from_millis(2100);
+
 /// A hotel on a port the operating system chose, over a database in memory.
 pub(crate) struct World {
     address: SocketAddr,
@@ -86,6 +91,7 @@ impl World {
         let mut client = Client {
             socket,
             unread: Vec::new(),
+            lines: 0,
         };
         client
             .say(4000, |body| body.write_string("TEST").unwrap())
@@ -163,6 +169,8 @@ pub(crate) type Told = (u16, Vec<u8>);
 pub(crate) struct Client {
     socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
     unread: Vec<Told>,
+    /// How many lines it has sent since it last took a breath.
+    lines: usize,
 }
 
 impl Client {
@@ -174,6 +182,16 @@ impl Client {
             .send(Message::Binary(bytes.into()))
             .await
             .unwrap();
+    }
+
+    /// Before it sends another line: waits when it has sent as many as anybody may at once, for they
+    /// would not all get through.
+    pub(crate) async fn breathe(&mut self) {
+        if self.lines == LINES_AT_ONCE {
+            tokio::time::sleep(BREATH).await;
+            self.lines = 0;
+        }
+        self.lines += 1;
     }
 
     /// Offers a ticket.

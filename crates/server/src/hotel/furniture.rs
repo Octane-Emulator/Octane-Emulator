@@ -168,6 +168,7 @@ impl Hotel {
             }
             Entry::Changed(_) => {}
             Entry::PickedUp(visit, item) => self.picked_up(visit, *item),
+            Entry::Cleared(items) => self.given_back(items),
         }
     }
 
@@ -181,7 +182,7 @@ impl Hotel {
             return;
         };
 
-        session.send(packet::item_is_new(item.id));
+        session.send(packet::items_are_new([item.id].into_iter()));
         session.send(match catalogue.article(item.definition.id) {
             Some(article) if took_it_themselves => packet::item_changed(&item, article),
             _ => packet::out_of_date(),
@@ -191,7 +192,24 @@ impl Hotel {
         }
     }
 
-    fn session_of(&mut self, user: i32) -> Option<&mut Session> {
+    /// Everything somebody had in a room is out of it, and back with them.
+    fn given_back(&mut self, items: Vec<Item>) {
+        let Some(owner) = items.first().map(|item| item.owner.id) else {
+            return;
+        };
+        let Some(session) = self.session_of(owner) else {
+            return;
+        };
+        session.send(packet::items_are_new(items.iter().map(|item| item.id)));
+        session.send(packet::out_of_date());
+        if let Some(guest) = session.guest() {
+            for item in items {
+                guest.inventory.add(item);
+            }
+        }
+    }
+
+    pub(super) fn session_of(&mut self, user: i32) -> Option<&mut Session> {
         let id = self.connections.get(&user)?;
         self.sessions.get_mut(id)
     }
@@ -210,6 +228,12 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
             let item = item.clone();
             desk.note(FURNITURE, "whose furniture is", move |store| {
                 store.put_away(&item)
+            });
+        }
+        Entry::Cleared(items) => {
+            let items = items.clone();
+            desk.note(FURNITURE, "whose furniture is", move |store| {
+                items.iter().try_for_each(|item| store.put_away(item))
             });
         }
         Entry::Refused(..) => {}

@@ -5,12 +5,12 @@ use std::sync::{Arc, Mutex};
 
 use polaris_game::furniture::placing::{Limits, Refusal, Site};
 use polaris_game::furniture::{
-    FloorItem, Kind, Limited, Mount, Owner, Record, Spot, WallPlace, packet,
+    FloorItem, Kind, Limited, Mount, Owner, Record, Spot, WallItem, WallPlace, packet,
 };
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
-    ItemId, Layout, Ledger, Occupied, Placement, Position, Presence, Profile, Rights, Room,
+    ItemId, Layout, Ledger, Occupied, Pace, Placement, Position, Presence, Profile, Rights, Room,
     Settings, VisitId,
 };
 use polaris_protocol::{Packet, PacketReader, PacketWriter};
@@ -133,6 +133,8 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         rights,
         presence: Presence::default(),
         ears: Ears::default(),
+        effect: 0,
+        pace: Pace::Walk,
         welcome: Vec::new(),
         client: ear.clone(),
     })));
@@ -254,6 +256,84 @@ fn people_pick_up_what_is_theirs_and_owners_what_is_anybodys() {
     // It is gone, and is not picked up twice.
     room.apply(Command::PickUp(owner, ItemId::new(3)));
     assert_eq!(whose(pages.take()), []);
+}
+
+/// A room of things on the floor and on a wall, some of them user 1's and some of them user 2's, and
+/// a note of either.
+fn cluttered() -> Arrangement {
+    let on_wall = |kind| Definition {
+        mount: Mount::Wall,
+        kind: Kind::named(kind),
+        ..crate_()
+    };
+    let hanging = |id, owner, kind| WallItem {
+        item: item(id, owner, on_wall(kind)),
+        place: WallPlace::parse(":w=1,1 l=1,1 l").unwrap(),
+    };
+    Arrangement::new(
+        [
+            standing(item(1, 1, crate_()), at(1, 1), 0.0),
+            standing(item(2, 2, crate_()), at(1, 1), 1.0),
+            standing(item(3, 2, crate_()), at(2, 1), 0.0),
+        ],
+        [
+            hanging(4, 1, "default"),
+            hanging(5, 2, "default"),
+            hanging(6, 1, "postit"),
+            hanging(7, 2, "postit"),
+        ],
+        false,
+    )
+}
+
+/// What was taken out in one go, by its owner and numbers.
+fn cleared(pages: &Pages) -> Vec<(i32, Vec<i32>)> {
+    let taken = |entry| match entry {
+        Entry::Cleared(items) => {
+            let owner = items[0].owner.id;
+            assert!(items.iter().all(|item| item.owner.id == owner));
+            (owner, items.iter().map(|item| item.id.get()).collect())
+        }
+        other => panic!("not what was asked: {other:?}"),
+    };
+    pages.take().into_iter().map(taken).collect()
+}
+
+#[test]
+fn clearing_ones_own_room_sends_everything_home_but_the_notes() {
+    let (mut room, pages) = room_with(cluttered(), Limits::default());
+    let (visit, ear) = enter(&mut room, 1, Rights::Owner);
+    ear.take();
+
+    room.apply(Command::PickAll(visit));
+    assert_eq!(cleared(&pages), [(1, vec![1, 4]), (2, vec![2, 3, 5])]);
+    // One packet for each owner's things on the floor and one for those on the walls, and the floor
+    // that is free now once.
+    assert_eq!(ear.take(), [1451, 2204, 1451, 2204, 558]);
+
+    room.apply(Command::PickAll(visit));
+    assert_eq!(cleared(&pages), []);
+    assert_eq!(ear.take(), [0; 0], "there is nothing left to say");
+}
+
+#[test]
+fn a_guest_clears_out_only_what_is_theirs() {
+    let (mut room, pages) = room_with(cluttered(), Limits::default());
+    let (visit, _) = enter(&mut room, 2, Rights::Given);
+    room.apply(Command::EjectAll(visit));
+    assert_eq!(cleared(&pages), [], "it is not their room");
+    room.apply(Command::PickAll(visit));
+    assert_eq!(cleared(&pages), [(2, vec![2, 3, 5])]);
+}
+
+#[test]
+fn owners_and_group_admins_send_home_what_is_not_their_own() {
+    for rights in [Rights::Owner, Rights::GroupAdmin] {
+        let (mut room, pages) = room_with(cluttered(), Limits::default());
+        let (visit, _) = enter(&mut room, 1, rights);
+        room.apply(Command::EjectAll(visit));
+        assert_eq!(cleared(&pages), [(2, vec![2, 3, 5])]);
+    }
 }
 
 #[test]

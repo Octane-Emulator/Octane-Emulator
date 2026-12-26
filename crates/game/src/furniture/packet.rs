@@ -13,11 +13,13 @@ use crate::floor::{Tile, height};
 
 const STACK_HEIGHTS: Header = Header::new(558);
 const WALL_ITEMS: Header = Header::new(1369);
+const FLOOR_ITEMS_REMOVED: Header = Header::new(1451);
 const FLOOR_ITEM_ADDED: Header = Header::new(1534);
 const FLOOR_ITEMS: Header = Header::new(1778);
 const BUBBLE_ALERT: Header = Header::new(1992);
 const WALL_ITEM_CHANGED: Header = Header::new(2009);
 const WALL_ITEM_ADDED: Header = Header::new(2187);
+const WALL_ITEMS_REMOVED: Header = Header::new(2204);
 const ITEM_STATE: Header = Header::new(2376);
 const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
 const WALL_ITEM_REMOVED: Header = Header::new(3208);
@@ -129,6 +131,37 @@ pub fn floor_item_removed(item: &FloorItem) -> Result<Packet, WriteError> {
     packet.write_i32(item.item.owner.id);
     // How long the client waits before it takes it away.
     packet.write_i32(0);
+    packet.write_bool(false);
+    Packet::seal(packet)
+}
+
+/// These are gone from the floor, all at once.
+///
+/// # Errors
+///
+/// [`WriteError`] when there are more of them than a packet holds.
+pub fn floor_items_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
+    items_removed(FLOOR_ITEMS_REMOVED, items)
+}
+
+/// These are gone from the walls, all at once.
+///
+/// # Errors
+///
+/// [`WriteError`] when there are more of them than a packet holds.
+pub fn wall_items_removed(items: &[ItemId]) -> Result<Packet, WriteError> {
+    items_removed(WALL_ITEMS_REMOVED, items)
+}
+
+fn items_removed(header: Header, items: &[ItemId]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(header, items.len() * 4 + 9);
+    packet.write_i32(length(items.len()));
+    for item in items {
+        packet.write_i32(item.get());
+    }
+    // Who took them, which is nobody in particular: they have all gone back to their owner.
+    packet.write_i32(0);
+    // Whether it was done through the list of furniture nobody can see.
     packet.write_bool(false);
     Packet::seal(packet)
 }

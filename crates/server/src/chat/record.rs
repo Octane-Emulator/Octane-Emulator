@@ -47,6 +47,11 @@ impl ChatRecord {
             .min(i64::from(i32::MAX));
     }
 
+    /// Lets them speak again.
+    pub const fn unmute(&mut self) {
+        self.muted_until = 0;
+    }
+
     /// Ignores somebody.
     pub fn ignore(&mut self, user: i32) -> Ignored {
         if self.ignored.contains(&user) {

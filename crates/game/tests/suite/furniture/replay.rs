@@ -13,8 +13,8 @@ use polaris_game::furniture::{Kind, Mount, Owner, WallPlace};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
-    ItemId, Layout, Ledger, Placement, Position, Presence, Profile, Rights, Room, Rules, Settings,
-    VisitId,
+    ItemId, Layout, Ledger, Pace, Placement, Position, Presence, Profile, Rights, Room, Rules,
+    Settings, VisitId,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Room as _, RoomId, Tick};
@@ -182,6 +182,8 @@ impl Stage {
                 rights,
                 presence: Presence::default(),
                 ears: Ears::default(),
+                effect: 0,
+                pace: Pace::Walk,
                 welcome: Vec::new(),
                 client: ear.clone(),
             })));

@@ -50,6 +50,18 @@ CREATE TABLE `chatlogs_room` (
   KEY `room_id` (`room_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `commandlogs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  `command` varchar(256) NOT NULL DEFAULT '',
+  `params` varchar(256) NOT NULL DEFAULT '',
+  `succes` enum('no','yes') NOT NULL DEFAULT 'yes',
+  PRIMARY KEY (`id`),
+  KEY `user_data` (`user_id`,`timestamp`) USING BTREE,
+  KEY `command` (`command`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `emulator_settings` (
   `key` varchar(100) NOT NULL,
   `value` varchar(512) NOT NULL,
@@ -319,6 +331,12 @@ CREATE TABLE `rooms` (
   KEY `state` (`state`) USING BTREE,
   KEY `description` (`description`) USING BTREE,
   KEY `users` (`users`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `special_enables` (
+  `effect_id` int(11) NOT NULL,
+  `min_rank` int(11) NOT NULL,
+  UNIQUE KEY `effect_id` (`effect_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `user_nick_icons` (

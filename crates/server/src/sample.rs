@@ -28,6 +28,7 @@ pub fn account(id: i32) -> Account {
             badge: String::new(),
             prefix: String::new(),
             prefix_colour: String::new(),
+            logs_commands: false,
             permissions: BTreeMap::new(),
         },
         home_room: 0,

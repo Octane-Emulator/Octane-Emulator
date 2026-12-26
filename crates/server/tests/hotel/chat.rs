@@ -1,102 +1,18 @@
 //! Saying something, and not wanting to hear it.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use polaris_protocol::PacketReader;
-use polaris_server::account::{Account, Grant};
 use polaris_server::chat::{Bubble, Entry, Word};
-use polaris_server::{House, sample};
 
 use crate::memory::Tables;
+use crate::people::*;
 use crate::world::{Client, World, number};
 
 const IGNORED: u16 = 126;
 const IGNORING: u16 = 207;
 const SILENCED: u16 = 566;
-const SHOUT: u16 = 1036;
-const TALK: u16 = 1446;
 const TYPING: u16 = 1717;
 const MUTED: u16 = 826;
 const NAMED: u16 = 2182;
-const WHISPER: u16 = 2704;
-
-/// The bubble the hotel tells somebody something in.
-const NOTICE: i32 = 1;
-
-/// Room 1 belongs to user 1, and room 2 to nobody who is here. Both take three lines in a row.
-fn rooms(tables: &mut Tables) {
-    for (id, owner) in [(1, 1), (2, 9)] {
-        let mut room = sample::room(id);
-        room.owner_id = owner;
-        room.chat.distance = 50;
-        tables.rooms.insert(id, room);
-    }
-}
-
-/// A user with something about them.
-fn with(tables: &mut Tables, user: i32, change: impl FnOnce(&mut Account)) {
-    let mut account = sample::account(user);
-    change(&mut account);
-    tables
-        .tickets
-        .insert(format!("a-ticket-for-{user}"), account);
-}
-
-fn grant(account: &mut Account, permission: &str) {
-    account
-        .rank
-        .permissions
-        .insert(permission.to_owned(), Grant::Held);
-}
-
-/// A hotel that writes down what is said, and filters it.
-fn careful() -> House {
-    let mut house = House {
-        releases: "TEST".to_owned(),
-        ..House::default()
-    };
-    house.chat.keeps_log = true;
-    house.chat.filters_rooms = true;
-    house.chat.mute_for_reported = 600;
-    house
-}
-
-fn now() -> i64 {
-    let since_1970 = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    since_1970.as_secs().try_into().unwrap()
-}
-
-async fn say(client: &mut Client, how: u16, text: &str, bubble: i32) {
-    client
-        .say(how, |body| {
-            body.write_string(text).unwrap();
-            body.write_i32(bubble);
-            body.write_string("").unwrap();
-        })
-        .await;
-}
-
-async fn talk(client: &mut Client, text: &str) {
-    say(client, 1314, text, 0).await;
-}
-
-async fn whisper(client: &mut Client, text: &str) {
-    say(client, 1543, text, 0).await;
-}
-
-/// The next line somebody hears that is said this way: its words, and the bubble.
-async fn line(client: &mut Client, how: u16) -> (String, i32) {
-    let line = client.until(how).await;
-    let mut body = PacketReader::new(&line);
-    body.read_i32().unwrap();
-    let text = body.read_string().unwrap().into_owned();
-    body.read_i32().unwrap();
-    (text, body.read_i32().unwrap())
-}
-
-async fn heard(client: &mut Client) -> String {
-    line(client, TALK).await.0
-}
 
 async fn ask_about(client: &mut Client, header: u16, user: i32) {
     client.say(header, |body| body.write_i32(user)).await;
@@ -108,15 +24,6 @@ async fn ignoring(client: &mut Client) -> (i32, i32) {
     let mut body = PacketReader::new(&told);
     let result = body.read_i32().unwrap();
     (body.read_i32().unwrap(), result)
-}
-
-/// Users 1 and 2 in room 1.
-async fn together(world: &World) -> [Client; 2] {
-    let mut one = world.log_in(1).await;
-    one.go_to(1).await;
-    let mut two = world.log_in(2).await;
-    two.go_to(1).await;
-    [one, two]
 }
 
 #[tokio::test]

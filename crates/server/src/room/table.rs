@@ -36,6 +36,26 @@ pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, Sto
         .map(Option::flatten)
 }
 
+/// Writes down how many people fit in a room.
+pub(crate) fn set_max_users(conn: &mut Conn, room: i32, max_users: i32) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE rooms SET users_max = ? WHERE id = ?",
+        (max_users, room),
+    )?)
+}
+
+/// Writes down whether people walk diagonally in a room.
+pub(crate) fn allow_diagonals(
+    conn: &mut Conn,
+    room: i32,
+    are_allowed: bool,
+) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE rooms SET move_diagonally = ? WHERE id = ?",
+        (if are_allowed { "1" } else { "0" }, room),
+    )?)
+}
+
 /// What a user is to a room.
 pub(crate) fn standing(
     conn: &mut Conn,

@@ -2,6 +2,7 @@
 
 use polaris_protocol::Packet;
 
+use super::bearing::Bearing;
 use super::chat::{Ears, Glance, Presence};
 use super::ground::Ground;
 use super::idle::Idleness;
@@ -50,6 +51,8 @@ pub enum Departure {
     Door,
     /// They did nothing for too long.
     Idle,
+    /// They were told to leave.
+    Kicked,
     /// The same user came in again.
     Replaced,
     /// They could not be shown to the others, and so did not come in.
@@ -61,7 +64,7 @@ impl Departure {
     /// then has to be shown the hotel view.
     #[must_use]
     pub const fn shows_hotel_view(self) -> bool {
-        matches!(self, Self::Door | Self::Idle)
+        matches!(self, Self::Door | Self::Idle | Self::Kicked)
     }
 }
 
@@ -75,23 +78,56 @@ pub(super) struct Visitor<C> {
     pub(super) ears: Ears,
     pub(super) client: C,
     pub(super) unit: Unit,
+    pub(super) bearing: Bearing,
     pub(super) idleness: Idleness,
     pub(super) clicks: Clicks,
     /// Whom they are looking at for having said something.
     pub(super) glance: Option<Glance>,
+    /// They leap to where they click, and do not walk there.
+    pub(super) leaps: bool,
+    /// How many cycles they have left to walk out of the door, having been told to leave.
+    pub(super) cycles_to_go: Option<u32>,
     /// They have stepped onto the door, and are gone at the next cycle.
     pub(super) is_leaving: bool,
 }
 
 impl<C> Visitor<C> {
-    /// Sends them to a square.
+    /// Sends them to a square they clicked.
     pub(super) fn walk(&mut self, ground: &mut Ground, to: Position) -> Walked {
+        let is_free = self.unit.may_walk() && self.cycles_to_go.is_none();
+        if !is_free {
+            return Walked::default();
+        }
+        if self.leaps {
+            let from = (self.unit.position(), self.unit.height());
+            let landed = ground.leap(&mut self.unit, to);
+            return Walked {
+                leapt: landed.map(|height| Leap {
+                    from,
+                    to: (to, height),
+                }),
+                ..Walked::default()
+            };
+        }
         if to == self.unit.position() {
             return Walked::default();
         }
         Walked {
             woke: self.idleness.stir(),
             set_off: ground.send(&mut self.unit, to),
+            leapt: None,
+        }
+    }
+
+    /// Whether they sit, be it on a chair or on the floor.
+    pub(super) fn is_seated(&self) -> bool {
+        self.unit.status(Status::Sit).is_some()
+    }
+
+    /// Lets some cycles go by for somebody who was told to leave.
+    pub(super) fn hurry(&mut self, cycles: u32) {
+        if let Some(left) = &mut self.cycles_to_go {
+            *left = left.saturating_sub(cycles);
         }
     }
 
@@ -105,12 +141,21 @@ impl<C> Visitor<C> {
 }
 
 /// What came of sending somebody to a square.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Walked {
     /// They were asleep, and are not any more.
     pub(super) woke: bool,
     /// The square was a place to go to.
     pub(super) set_off: bool,
+    /// They are there already, and did not walk.
+    pub(super) leapt: Option<Leap>,
+}
+
+/// From where to where somebody has leapt: the squares, and how high they stand on them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Leap {
+    pub(super) from: (Position, f64),
+    pub(super) to: (Position, f64),
 }
 
 /// How many times somebody may send their unit somewhere in one cycle.

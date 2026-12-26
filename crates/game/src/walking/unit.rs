@@ -8,6 +8,10 @@
 //! that something is done to while it stands there, such as a chair being pulled away, is told with
 //! [`Unit::settle`].
 //!
+//! It may also be told to sit or lie down on the floor, wherever it is. It then stays that way until
+//! it sets off again. In the reference implementation somebody who has once lain down like this can
+//! neither turn nor lie down on a bed for as long as they are in the room.
+//!
 //! # What waits for the layers it needs
 //!
 //! Being turned away by a gate needs groups and clubs, and riding needs pets.
@@ -21,6 +25,12 @@ use super::status::Status;
 use super::surface::{Cover, Rest, Seat};
 use crate::floor::{Direction, Position, TileState, height};
 
+/// What the client is told of somebody who sits on the floor: how high they sit, and that they may
+/// get up again, for which it then has a button.
+const SITTING_ON_THE_FLOOR: &str = "0.55 1";
+/// What it is told of somebody who lies there.
+const LYING_ON_THE_FLOOR: &str = "0.5";
+
 /// How much ground a unit covers in one cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Pace {
@@ -33,6 +43,10 @@ pub enum Pace {
 
 /// Somebody in the room.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each goes on and off by itself, whatever the others are"
+)]
 pub struct Unit {
     id: i32,
     position: Position,
@@ -51,6 +65,9 @@ pub struct Unit {
     /// Whether it sits down anew at the next cycle, though it may be sitting already: it has just
     /// arrived, or its seat has changed height under it.
     sits_anew: bool,
+    /// Whether it sits or lies where it is because it was told to, and not on something to sit or lie
+    /// on. What it is on then has no say in it until it sets off again.
+    rests_by_choice: bool,
     steps_walked: u32,
 }
 
@@ -90,6 +107,7 @@ impl Unit {
             may_walk: true,
             announcement_due: false,
             sits_anew: false,
+            rests_by_choice: false,
             steps_walked: 0,
         }
     }
@@ -139,6 +157,12 @@ impl Unit {
     #[must_use]
     pub const fn steps_walked(&self) -> u32 {
         self.steps_walked
+    }
+
+    /// Whether it is free to go anywhere.
+    #[must_use]
+    pub const fn may_walk(&self) -> bool {
+        self.may_walk
     }
 
     /// Whether it has somewhere to be and is free to go there.
@@ -199,6 +223,43 @@ impl Unit {
         self.announcement_due = true;
     }
 
+    /// Puts the unit on a square it has leapt to. It gets up for that.
+    pub fn leap(&mut self, position: Position, height: f64) {
+        self.rests_by_choice = false;
+        self.place(position, height);
+    }
+
+    /// Has the unit sit down on the floor, facing along the room's walls.
+    pub fn sit_down(&mut self) {
+        self.rest(Status::Sit, SITTING_ON_THE_FLOOR);
+    }
+
+    /// Has the unit lie down on the floor, facing along the room's walls.
+    pub fn lie_down(&mut self) {
+        self.rest(Status::Lay, LYING_ON_THE_FLOOR);
+    }
+
+    /// Has the unit get up. One that stands on a seat or a bed is back in it at the next cycle.
+    pub fn get_up(&mut self) {
+        self.statuses.remove(&Status::Sit);
+        self.statuses.remove(&Status::Lay);
+        self.rests_by_choice = false;
+        self.face_the_walls();
+        self.announcement_due = true;
+    }
+
+    fn rest(&mut self, how: Status, value: &str) {
+        self.get_up();
+        self.rests_by_choice = true;
+        self.set_status(how, value);
+    }
+
+    /// Turns the body to the nearest of the four ways a room's walls run, leaving the head.
+    fn face_the_walls(&mut self) {
+        let rotation = self.body.rotation();
+        self.body = Direction::from_rotation(i32::from(rotation & !1));
+    }
+
     /// Sends the unit to a square, and says whether there is a way there.
     ///
     /// When there is none, a unit already walking carries on to where it was going, as in Habbo, and
@@ -234,6 +295,7 @@ impl Unit {
         }
         self.goal = goal;
         self.path = path.into();
+        self.rests_by_choice = false;
         true
     }
 
@@ -302,7 +364,7 @@ impl Unit {
 
         // The cycle after the last step, the unit has arrived.
         let mut changed = self.statuses.remove(&Status::Move).is_some();
-        if !self.is_walking() {
+        if !self.is_walking() && !self.rests_by_choice {
             match grid.seat(self.position) {
                 Seat::Free(seat) if self.sits_anew || self.status(Status::Sit).is_none() => {
                     self.sits_anew = false;
@@ -331,8 +393,11 @@ impl Unit {
     /// A unit on its way somewhere is put right as well, and walks on from there.
     pub fn settle(&mut self, seat: Option<Rest>, bed: Option<Rest>, standing: f64) {
         if let Some(seat) = seat {
+            self.rests_by_choice = false;
             self.sit(seat);
             self.announced_height = self.height;
+        } else if self.rests_by_choice {
+            self.stand_at(standing);
         } else if self.status(Status::Sit).is_some() {
             self.clear_status(Status::Sit);
             self.stand_at(standing);
@@ -422,6 +487,7 @@ impl Unit {
 
     /// Takes a step, or ends the walk where something is in the way.
     fn step(&mut self, grid: &impl Grid, rules: &Rules, next: Position) {
+        self.rests_by_choice = false;
         let had = self.statuses.len();
         self.statuses.retain(|status, _| !status.ends_on_step());
         // Told now, and once more when the unit has come to a stop.

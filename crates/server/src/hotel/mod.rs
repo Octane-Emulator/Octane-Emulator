@@ -9,13 +9,14 @@
 //! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
 
 mod chat;
+mod command;
 mod entrance;
 mod furniture;
 mod rooms;
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use polaris_game::{Command, Departure, Entry, Item, Room, VisitId};
@@ -24,15 +25,17 @@ use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
 use polaris_session::{ConnectionLimits, Visitor};
 
-use crate::account::Ban;
+use crate::account::{Ban, Ranks};
 use crate::chat::Editor;
+use crate::command::Vocabulary;
 use crate::furniture::Catalogue;
 use crate::house::House;
-use crate::knowledge::{Knowledge, Texts};
+use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::room::door::PasswordTries;
 use crate::room::occupant::Occupant;
-use crate::session::{Request, Session, packet};
+use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::store::{Desk, Login, Store, StoreError};
+use rooms::OpenRoom;
 pub use rooms::{Found, Interior, Lookup};
 
 /// How many threads ask the database. What waits there waits for the network, not for a processor.
@@ -94,6 +97,15 @@ pub enum Message {
         /// Why, or `None` when the room could not say.
         why: Option<Departure>,
     },
+    /// Something the hotel knows has been read again.
+    Learnt {
+        /// The connection of whoever asked for it.
+        id: ConnectionId,
+        /// What.
+        subject: Subject,
+        /// What it says now.
+        lesson: Result<Lesson, StoreError>,
+    },
     /// The hotel is to close.
     Close,
 }
@@ -147,6 +159,9 @@ pub struct Hotel {
     catalogue: Arc<Catalogue>,
     editor: Editor,
     texts: Texts,
+    /// By which words people type what.
+    vocabulary: Vocabulary,
+    ranks: Ranks,
     desk: Desk,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
@@ -159,14 +174,19 @@ pub struct Hotel {
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, (ConnectionId, i32)>,
-    /// How many visits each open room has. One without any is forgotten, and opened again from the
+    /// The rooms that are open. One without any visits is forgotten, and opened again from the
     /// database for the next to come in.
-    crowds: HashMap<i32, i32>,
+    open: HashMap<i32, OpenRoom>,
     /// The rooms whose furniture is being looked up, and who waits to be let in.
     openings: HashMap<i32, Vec<ConnectionId>>,
+    /// When rooms were last closed and opened again because somebody wanted that.
+    reloads: HashMap<i32, Instant>,
     tries: PasswordTries,
     next_visit: u64,
     next_lookup: u64,
+    opened_at: Instant,
+    /// When it closes by itself, if somebody has said that it is to.
+    closes_at: Option<Instant>,
 }
 
 impl Hotel {
@@ -186,7 +206,9 @@ impl Hotel {
             desk: Desk::open(CLERKS, store, inbox.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
             editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
+            vocabulary: Vocabulary::new(&knowledge.texts),
             texts: knowledge.texts,
+            ranks: knowledge.ranks,
             catalogue: Arc::new(knowledge.catalogue),
             house,
             inbox,
@@ -194,21 +216,21 @@ impl Hotel {
             connections: HashMap::new(),
             names: HashMap::new(),
             visits: HashMap::new(),
-            crowds: HashMap::new(),
+            open: HashMap::new(),
             openings: HashMap::new(),
+            reloads: HashMap::new(),
             tries: PasswordTries::default(),
             next_visit: 0,
             next_lookup: 0,
+            opened_at: Instant::now(),
+            closes_at: None,
         })
     }
 
-    /// Runs the hotel until it is told to close, and closes it: everybody is written down as gone,
+    /// Runs the hotel until it is told to close or the time for it has come, and closes it: everybody is written down as gone,
     /// the rooms stop, and the clients are left to try again.
     pub fn run(mut self, messages: &Receiver<Message>) {
-        while let Ok(message) = messages.recv() {
-            if matches!(message, Message::Close) {
-                break;
-            }
+        while let Some(message) = self.next(messages) {
             self.handle(message, Moment::now());
         }
 
@@ -231,6 +253,25 @@ impl Hotel {
         // The desk goes last, and only when everything it was given has been written down.
     }
 
+    /// The next message to handle, or `None` when the hotel is to close.
+    fn next(&self, messages: &Receiver<Message>) -> Option<Message> {
+        let message = match self.closes_at {
+            None => messages.recv().ok(),
+            Some(at) => {
+                let left = at.checked_duration_since(Instant::now());
+                match left.map(|left| messages.recv_timeout(left)) {
+                    Some(Ok(message)) => Some(message),
+                    None | Some(Err(RecvTimeoutError::Timeout)) => {
+                        tracing::info!("the hotel closes, as was announced");
+                        None
+                    }
+                    Some(Err(RecvTimeoutError::Disconnected)) => None,
+                }
+            }
+        };
+        message.filter(|message| !matches!(message, Message::Close))
+    }
+
     fn handle(&mut self, message: Message, now: Moment) {
         match message {
             Message::Connection(event) => self.connection(event, now),
@@ -240,7 +281,12 @@ impl Hotel {
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::InventoryRead { id, items } => self.inventory_read(id, items),
             Message::Furniture { room, entry } => self.furniture(room, entry),
-            Message::VisitEnded { visit, why } => self.visit_ended(visit, why),
+            Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
+            Message::Learnt {
+                id,
+                subject,
+                lesson,
+            } => self.learnt(id, subject, lesson, now),
             // Taken before it gets here.
             Message::Close => {}
         }
@@ -254,8 +300,11 @@ impl Hotel {
                 outbound,
             } => self.opened(id, source, outbound),
             ConnectionEvent::Packet { id, header, body } => self.packet(id, header, &body, now),
-            // Nobody asks yet.
-            ConnectionEvent::Latency { .. } => {}
+            ConnectionEvent::Latency { id, round_trip } => {
+                if let Some(session) = self.sessions.get_mut(&id) {
+                    session.latency = Some(Latency::after(session.latency, round_trip));
+                }
+            }
             ConnectionEvent::Closed { id, reason } => {
                 tracing::debug!(connection = id.get(), ?reason, "closed");
                 self.check_out(id, now);
@@ -266,6 +315,16 @@ impl Hotel {
                 }
             }
         }
+    }
+
+    /// Whoever is on a connection, if somebody is.
+    fn guest(&self, id: ConnectionId) -> Option<&Guest> {
+        self.sessions.get(&id)?.who()
+    }
+
+    /// Whoever is on a connection, to change something about them.
+    fn guest_mut(&mut self, id: ConnectionId) -> Option<&mut Guest> {
+        self.sessions.get_mut(&id)?.guest()
     }
 
     fn opened(&mut self, id: ConnectionId, source: Source, outbound: Outbound) {

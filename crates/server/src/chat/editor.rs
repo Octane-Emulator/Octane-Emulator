@@ -47,6 +47,33 @@ impl Editor {
         }
     }
 
+    /// Goes by these words from now on.
+    pub fn learn_words(&mut self, words: Vec<Word>) {
+        self.filter = self.filter.as_ref().map(|filter| filter.with_words(words));
+    }
+
+    /// Knows these bubbles from now on.
+    pub fn learn_bubbles(&mut self, bubbles: Vec<Bubble>) {
+        self.bubbles = self.bubbles.with_listed(bubbles);
+    }
+
+    /// What is left of a text that somebody writes for somebody else to say, or `None` when it may
+    /// not be said.
+    #[must_use]
+    pub fn quote(&self, text: &str, author: &Account) -> Option<String> {
+        match self.judge(text, author) {
+            Judgement::Shown(text) => Some(text),
+            Judgement::Hidden | Judgement::Reported => None,
+        }
+    }
+
+    fn judge(&self, text: &str, author: &Account) -> Judgement {
+        match &self.filter {
+            Some(filter) if !author.rank.holds(UNFILTERED) => filter.judge(text),
+            _ => Judgement::Shown(text.to_owned()),
+        }
+    }
+
     /// How a text is said that somebody has written and asks to be shown in this bubble.
     #[must_use]
     pub fn word(&self, text: &str, bubble: i32, account: &Account, now: i64) -> Wording {
@@ -56,15 +83,10 @@ impl Editor {
         } else {
             without_colours(written)
         };
-        let filter = self
-            .filter
-            .as_ref()
-            .filter(|_| !account.rank.holds(UNFILTERED));
-        let (text, is_reported) = match filter.map(|filter| filter.judge(&text)) {
-            None => (text, false),
-            Some(Judgement::Shown(text)) => (text, false),
-            Some(Judgement::Hidden) => (String::new(), false),
-            Some(Judgement::Reported) => (String::new(), true),
+        let (text, is_reported) = match self.judge(&text, account) {
+            Judgement::Shown(text) => (text, false),
+            Judgement::Hidden => (String::new(), false),
+            Judgement::Reported => (String::new(), true),
         };
         Wording {
             text,

@@ -93,9 +93,32 @@ impl Helper {
     }
 }
 
+/// What a piece of furniture is, where that makes a difference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Nature {
+    /// Nothing out of the ordinary.
+    Ordinary,
+    /// Water, in which nobody can sit or lie down.
+    Water,
+    /// A note that somebody has left. It stays when a room is cleared of everything else.
+    Note,
+}
+
+impl Nature {
+    fn of(behaviour: &str) -> Self {
+        match behaviour {
+            "water" | "water_item" => Self::Water,
+            "postit" => Self::Note,
+            _ => Self::Ordinary,
+        }
+    }
+}
+
 /// How a piece of furniture behaves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Kind {
+    /// What it is.
+    pub nature: Nature,
     /// Whether it can be walked on.
     pub footing: Footing,
     /// Whom the client offers to use it.
@@ -117,6 +140,7 @@ pub struct Kind {
 
 /// What most furniture is: walked on when its definition allows it, and used to change its look.
 const PLAIN: Kind = Kind {
+    nature: Nature::Ordinary,
     footing: Footing::AsDefined,
     usage: Usage::ByStates,
     shown: Shown::AsSaved,
@@ -267,12 +291,16 @@ impl Kind {
         if WIRED_NAMES.iter().any(|start| behaviour.starts_with(start)) {
             return WIRED;
         }
-        building(behaviour)
+        let kind = building(behaviour)
             .or_else(|| controls(behaviour))
             .or_else(|| games(behaviour))
             .or_else(|| special_formats(behaviour))
             .or_else(|| idle(behaviour))
-            .unwrap_or(PLAIN)
+            .unwrap_or(PLAIN);
+        Self {
+            nature: Nature::of(behaviour),
+            ..kind
+        }
     }
 }
 

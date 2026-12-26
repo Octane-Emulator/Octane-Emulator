@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
-    Position, Presence, Profile, Rights, Room, Settings, VisitId, Voice,
+    Pace, Position, Presence, Profile, Rights, Room, Settings, VisitId, Voice,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, Tick};
@@ -105,6 +105,23 @@ fn in_words(packet: &Packet) -> String {
             let unit = body.read_i32().unwrap();
             format!("{unit} {manner} {}", body.read_string().unwrap())
         }
+        header @ (1167 | 1474 | 1631 | 2233) => {
+            let what = match header {
+                1167 => "wears",
+                1474 => "holds",
+                1631 => "does",
+                _ => "dances",
+            };
+            let unit = body.read_i32().unwrap();
+            format!("{unit} {what} {}", body.read_i32().unwrap())
+        }
+        3207 => {
+            let [from_x, from_y, x, y, _, _, _, unit] =
+                std::array::from_fn(|_| body.read_i32().unwrap());
+            let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
+            format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
+        }
+        3801 => format!("told {}", body.read_string().unwrap()),
         other => panic!("a packet the tests do not know: {other}"),
     }
 }
@@ -161,6 +178,8 @@ pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
         rights: Rights::None,
         presence: Presence::default(),
         ears: Ears::default(),
+        effect: 0,
+        pace: Pace::Walk,
         welcome: Vec::new(),
         client: client.clone(),
     }

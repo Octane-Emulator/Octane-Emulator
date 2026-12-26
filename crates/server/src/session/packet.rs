@@ -15,6 +15,8 @@ const BANNED: Header = Header::new(9471);
 /// Why somebody is shown out of the hotel. The client says so, and does not try to come back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dismissal {
+    /// Staff have shown them out.
+    LoggedOut,
     /// The hotel is closed for maintenance.
     Maintenance,
     /// The same user came in somewhere else.
@@ -24,6 +26,7 @@ pub enum Dismissal {
 impl Dismissal {
     const fn number(self) -> i32 {
         match self {
+            Self::LoggedOut => 0,
             Self::Maintenance => -2,
             Self::LoggedInElsewhere => 2,
         }

@@ -19,6 +19,7 @@ use polaris_game::room::profile::{Gender, Group};
 use polaris_game::{Direction, IdleChoice, ItemId, Position};
 use polaris_server::account::Grant;
 use polaris_server::chat::{Bubble, ChatRecord, Entry, Word};
+use polaris_server::command;
 use polaris_server::furniture::{Catalogue, Place, StoredItem};
 use polaris_server::room::{Access, GroupRank, Standing};
 use polaris_server::sample;
@@ -31,8 +32,8 @@ const NOW: i64 = 1_000;
 
 /// A user 7 with everything set to something, in a hotel with two ranks.
 const PEOPLE: &str = "
-INSERT INTO permission_ranks (id, rank_name, level, badge, prefix, prefix_color)
-    VALUES (1, 'User', 1, '', '', ''), (2, 'Staff', 5, 'ADM', 'STF', '#ff0000');
+INSERT INTO permission_ranks (id, rank_name, level, badge, prefix, prefix_color, log_commands)
+    VALUES (1, 'User', 1, '', '', '', '0'), (2, 'Staff', 5, 'ADM', 'STF', '#ff0000', '1');
 INSERT INTO permission_definitions (permission_key, max_value, comment, rank_1, rank_2)
     VALUES ('acc_one', 1, '', 0, 1), ('acc_own', 2, '', 2, 2), ('acc_none', 1, '', 0, 0);
 INSERT INTO guilds (id, user_id, name, room_id, rights, badge, date_created)
@@ -46,8 +47,8 @@ INSERT INTO users (id, username, password, account_created, ip_register, ip_curr
 INSERT INTO users_settings (user_id, achievement_score, respects_received, daily_respect_points,
         daily_pet_respect_points, daily_respect_replenishes, can_trade, perk_trade, nux,
         guild_id, club_expire_timestamp, volume_system, volume_wired, hide_online, chat_color,
-        chat_font_size)
-    VALUES (7, 90, 11, 2, 3, 1, '1', '0', '1', 3, 9999, 55, 66, '1', 23, 4);
+        chat_font_size, block_alerts)
+    VALUES (7, 90, 11, 2, 3, 1, '1', '0', '1', 3, 9999, 55, 66, '1', 23, 4, '1');
 INSERT INTO users_subscriptions (user_id, subscription_type, timestamp_start, duration, active)
     VALUES (7, 'HABBO_CLUB', 500, 700, 1), (7, 'HABBO_CLUB', 500, 1500, 1),
         (7, 'HABBO_CLUB', 500, 5000, 0), (7, 'BUILDERS_CLUB', 500, 6000, 1),
@@ -148,8 +149,11 @@ fn an_account_is_read_whole() {
     assert_eq!(account.preferences.chat_bubble, 23);
     assert_eq!(account.preferences.chat_text_size, Some(4));
 
+    assert!(account.preferences.blocks_alerts);
+
     let rank = &account.rank;
     assert_eq!((rank.id, rank.level), (2, 5));
+    assert!(rank.logs_commands);
     assert_eq!(
         [&rank.name, &rank.badge, &rank.prefix, &rank.prefix_colour],
         ["Staff", "ADM", "STF", "#ff0000"]
@@ -730,6 +734,77 @@ fn words_bubbles_and_texts_are_read() {
         texts.get("hello").map(String::as_str),
         Some("Hello, %name%!")
     );
+}
+
+#[test]
+fn the_ranks_are_read_with_what_they_may() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run("INSERT INTO special_enables (effect_id, min_rank) VALUES (102, 2);");
+    let ranks = hotel.store.ranks().unwrap();
+
+    let [user, staff] = [1, 2].map(|id| ranks.find(id).unwrap());
+    assert_eq!((user.name.as_str(), user.logs_commands), ("User", false));
+    assert_eq!((staff.name.as_str(), staff.logs_commands), ("Staff", true));
+    assert_eq!(user.permissions.get("acc_one"), Some(&Grant::Denied));
+    assert_eq!(staff.permissions.get("acc_one"), Some(&Grant::Held));
+    assert_eq!(user.permissions.get("acc_own"), Some(&Grant::InOwnRooms));
+    assert!(ranks.find(3).is_none());
+
+    assert!(!ranks.may_wear(102, 1) && ranks.may_wear(102, 2));
+    assert!(ranks.may_wear(101, 1));
+}
+
+#[test]
+fn what_is_typed_is_written_down() {
+    let Some(hotel) = Fixture::new() else { return };
+    let mut entry = command::Entry {
+        user: 7,
+        command: "SitCommand",
+        line: "sit 😀".to_owned(),
+        is_done: true,
+        at: 1234,
+    };
+    let last = || {
+        hotel.ask(
+            "SELECT CONCAT_WS(' ', user_id, timestamp, command, succes, params) \
+             FROM commandlogs ORDER BY id DESC LIMIT 1",
+        )
+    };
+    hotel.store.log_command(&entry).unwrap();
+    assert_eq!(last(), "7 1234 SitCommand yes sit 😀");
+
+    entry.is_done = false;
+    entry.line = "é".repeat(300);
+    hotel.store.log_command(&entry).unwrap();
+    let cut = "é".repeat(256);
+    assert_eq!(last(), format!("7 1234 SitCommand no {cut}"));
+}
+
+#[test]
+fn what_commands_change_is_written_down() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run("INSERT INTO rooms (id, name) VALUES (50, 'a'), (51, 'b');");
+
+    let blocks = || hotel.ask("SELECT block_alerts FROM users_settings WHERE user_id = 7");
+    hotel.store.block_alerts(7, false).unwrap();
+    assert_eq!(blocks(), "0");
+    hotel.store.block_alerts(7, true).unwrap();
+    assert_eq!(blocks(), "1");
+
+    let rooms = || {
+        hotel.ask(
+            "SELECT GROUP_CONCAT(users_max, ':', move_diagonally ORDER BY id) \
+             FROM rooms WHERE id IN (50, 51)",
+        )
+    };
+    assert_eq!(rooms(), "25:1,25:1");
+    hotel.store.set_max_users(50, 40).unwrap();
+    hotel.store.allow_diagonals(51, false).unwrap();
+    assert_eq!(rooms(), "40:1,25:0");
+    hotel.store.allow_diagonals(51, true).unwrap();
+    assert_eq!(rooms(), "40:1,25:1");
 }
 
 #[test]

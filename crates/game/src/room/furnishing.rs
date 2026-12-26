@@ -1,5 +1,7 @@
 //! Putting furniture in a room, moving it about, using it and taking it out again.
 
+use std::collections::BTreeMap;
+
 use tracing::error;
 
 use super::command::Placement;
@@ -9,7 +11,7 @@ use super::visitor::{Client, VisitId};
 use super::{Room, packet as room_packet};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::{Refusal, Site};
-use crate::furniture::{Conduct, FloorItem, Item, ItemId, WallItem, WallPlace, packet};
+use crate::furniture::{Conduct, FloorItem, Item, ItemId, Nature, WallItem, WallPlace, packet};
 use crate::walking::{Occupied, Status};
 
 /// What every poster is called. Its state is which one it is, and using it would make it another.
@@ -176,6 +178,66 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Clears the room of everything, if it is theirs, and otherwise of what is.
+    pub(super) fn pick_all(&mut self, visit: VisitId) {
+        let Some(visitor) = self.visitor(visit) else {
+            return;
+        };
+        let (user, is_theirs) = (visitor.profile.id, visitor.rights == Rights::Owner);
+        self.clear(|item| is_theirs || item.owner.id == user);
+    }
+
+    /// Clears the room of what belongs to others, if they may.
+    pub(super) fn eject_all(&mut self, visit: VisitId) {
+        if let Some(visitor) = self.visitor(visit)
+            && visitor.rights >= Rights::GroupAdmin
+        {
+            let user = visitor.profile.id;
+            self.clear(|item| item.owner.id != user);
+        }
+    }
+
+    /// Takes everything out that `whether` is true of, but for the notes on the walls. It goes back
+    /// to its owners, one after the other.
+    fn clear(&mut self, whether: impl Fn(&Item) -> bool) {
+        let arrangement = &self.ground.arrangement;
+        let floor = arrangement.floor_items().map(|item| &item.item);
+        let walls = arrangement.wall_items().map(|item| &item.item);
+        let mut leaving: BTreeMap<i32, Vec<ItemId>> = BTreeMap::new();
+        for item in floor.chain(walls) {
+            if item.definition.kind.nature != Nature::Note && whether(item) {
+                leaving.entry(item.owner.id).or_default().push(item.id);
+            }
+        }
+
+        let mut squares = Vec::new();
+        for items in leaving.into_values() {
+            let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
+            for id in items {
+                if let Some(item) = self.ground.arrangement.take(id) {
+                    squares.extend(item.footprint());
+                    from_floor.push(id);
+                    taken.push(item.item);
+                } else if let Some(item) = self.ground.arrangement.unhang(id) {
+                    from_walls.push(id);
+                    taken.push(item.item);
+                }
+            }
+            if !from_floor.is_empty() {
+                self.tell(packet::floor_items_removed(&from_floor));
+            }
+            if !from_walls.is_empty() {
+                self.tell(packet::wall_items_removed(&from_walls));
+            }
+            self.ledger.enter(Entry::Cleared(taken));
+        }
+
+        squares.sort_unstable();
+        squares.dedup();
+        self.tell_heights(&squares);
+        self.settle_people(&squares);
+    }
+
     /// Uses something: a lamp goes on, a gate opens.
     pub(super) fn use_item(&mut self, visit: VisitId, id: ItemId) {
         if self.check_rights(visit).is_err() {
@@ -273,11 +335,19 @@ impl<C: Client> Room<C> {
     /// Sits people down, lays them down or stands them up where furniture has come or gone.
     fn settle_people(&mut self, squares: &[Position]) {
         let mut records = Vec::new();
+        let mut stopped = Vec::new();
         for visitor in &mut self.visitors {
             if squares.contains(&visitor.unit.position()) {
+                let was_seated = visitor.is_seated();
                 self.ground.settle(&mut visitor.unit);
                 records.push(visitor.unit.announce());
+                if visitor.is_seated() && !was_seated {
+                    stopped.extend(visitor.bearing.stop_dancing(visitor.unit.id()));
+                }
             }
+        }
+        for packet in stopped {
+            self.tell(packet);
         }
         if !records.is_empty() {
             self.tell(room_packet::user_status(&records));

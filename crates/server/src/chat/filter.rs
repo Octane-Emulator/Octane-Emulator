@@ -63,6 +63,12 @@ impl WordFilter {
         }
     }
 
+    /// The same filter for other words.
+    #[must_use]
+    pub fn with_words(&self, words: impl IntoIterator<Item = Word>) -> Self {
+        Self::new(words, self.sees_through)
+    }
+
     /// What becomes of a text.
     #[must_use]
     pub fn judge(&self, text: &str) -> Judgement {

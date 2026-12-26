@@ -71,10 +71,11 @@ pub(super) struct Idleness {
 }
 
 impl Idleness {
-    /// Lets some cycles go by, and says whether they fell asleep in them.
-    pub(super) const fn pass(&mut self, cycles: u32, rules: IdleRules) -> bool {
+    /// Lets some cycles go by, and says whether they fell asleep in them. Somebody who is `busy` does
+    /// not, though they are doing nothing.
+    pub(super) const fn pass(&mut self, cycles: u32, rules: IdleRules, busy: bool) -> bool {
         self.cycles = self.cycles.saturating_add(cycles);
-        let falls_asleep = !self.asleep && self.cycles > rules.sleep_after;
+        let falls_asleep = !self.asleep && !busy && self.cycles > rules.sleep_after;
         if falls_asleep {
             self.asleep = true;
         }
@@ -84,6 +85,11 @@ impl Idleness {
     /// Whether it has been long enough to send them out.
     pub(super) const fn has_outstayed(self, rules: IdleRules) -> bool {
         self.cycles >= rules.leave_after
+    }
+
+    /// They fall asleep now, however little time has gone by.
+    pub(super) const fn doze(&mut self) {
+        self.asleep = true;
     }
 
     pub(super) const fn is_asleep(self) -> bool {
@@ -111,7 +117,7 @@ mod tests {
     #[test]
     fn they_fall_asleep_once_and_leave_later() {
         let mut idleness = Idleness::default();
-        let slept: Vec<bool> = (0..6).map(|_| idleness.pass(1, RULES)).collect();
+        let slept: Vec<bool> = (0..6).map(|_| idleness.pass(1, RULES, false)).collect();
 
         assert_eq!(slept, [false, false, false, true, false, false]);
         assert!(idleness.is_asleep());
@@ -121,9 +127,9 @@ mod tests {
     #[test]
     fn they_are_sent_out_in_the_very_cycle_the_time_is_up() {
         let mut idleness = Idleness::default();
-        idleness.pass(4, RULES);
+        idleness.pass(4, RULES, false);
         assert!(!idleness.has_outstayed(RULES));
-        idleness.pass(1, RULES);
+        idleness.pass(1, RULES, false);
         assert!(idleness.has_outstayed(RULES));
     }
 
@@ -131,19 +137,37 @@ mod tests {
     #[test]
     fn dropped_cycles_count() {
         let mut idleness = Idleness::default();
-        assert!(idleness.pass(100, RULES));
-        assert!(!idleness.pass(100, RULES));
+        assert!(idleness.pass(100, RULES, false));
+        assert!(!idleness.pass(100, RULES, false));
     }
 
     #[test]
     fn stirring_starts_the_count_again() {
         let mut idleness = Idleness::default();
-        idleness.pass(3, RULES);
+        idleness.pass(3, RULES, false);
         assert!(!idleness.stir(), "they were still awake");
-        assert!(!idleness.pass(3, RULES));
-        assert!(idleness.pass(1, RULES));
+        assert!(!idleness.pass(3, RULES, false));
+        assert!(idleness.pass(1, RULES, false));
         assert!(idleness.stir());
         assert!(!idleness.is_asleep());
+    }
+
+    /// The reference implementation asks only in the one cycle the time is up, so that somebody who
+    /// is dancing then does not fall asleep afterwards either.
+    #[test]
+    fn somebody_who_is_busy_falls_asleep_when_they_are_no_longer() {
+        let mut idleness = Idleness::default();
+        assert!(!idleness.pass(4, RULES, true));
+        assert!(idleness.pass(1, RULES, false));
+    }
+
+    #[test]
+    fn falling_asleep_early_does_not_bring_the_leaving_nearer() {
+        let mut idleness = Idleness::default();
+        idleness.doze();
+        assert!(idleness.is_asleep());
+        assert!(!idleness.pass(4, RULES, false), "they were asleep already");
+        assert!(!idleness.has_outstayed(RULES));
     }
 
     #[test]

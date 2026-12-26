@@ -7,22 +7,27 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::chat::{Line, Voice};
 use super::profile::{Gender, GroupRole, NameStyle, Profile};
-use crate::floor::{Layout, height};
+use crate::floor::{Layout, Position, height};
 use crate::walking::{StatusRecord, Unit};
 
 const HOTEL_VIEW: Header = Header::new(122);
 const IGNORING: Header = Header::new(207);
 const USERS: Header = Header::new(374);
 const SHOUT: Header = Header::new(1036);
+const EFFECT: Header = Header::new(1167);
 const FLOOR_MODEL: Header = Header::new(1301);
 const TALK: Header = Header::new(1446);
+const HAND_ITEM: Header = Header::new(1474);
+const ACTION: Header = Header::new(1631);
 const USER_STATUS: Header = Header::new(1640);
 const TYPING: Header = Header::new(1717);
 const USER_IDLE: Header = Header::new(1797);
 const NAMED: Header = Header::new(2182);
+const DANCE: Header = Header::new(2233);
 const USER_REMOVED: Header = Header::new(2661);
 const WHISPER: Header = Header::new(2704);
 const HEIGHT_MAP: Header = Header::new(2753);
+const LEAPT: Header = Header::new(3207);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
@@ -204,6 +209,81 @@ pub fn user_idle(unit: i32, asleep: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(USER_IDLE, 5);
     packet.write_i32(unit);
     packet.write_bool(asleep);
+    Packet::seal(packet)
+}
+
+/// A unit dances, or stops: zero is no dance.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn dance(unit: i32, dance: i32) -> Result<Packet, WriteError> {
+    numbers(DANCE, &[unit, dance])
+}
+
+/// A unit wears an effect, or none if it is zero.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn effect(unit: i32, effect: i32) -> Result<Packet, WriteError> {
+    // How long the client waits before it shows it.
+    let delay = 0;
+    numbers(EFFECT, &[unit, effect, delay])
+}
+
+/// A unit has something in its hand, or nothing if it is zero.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn hand_item(unit: i32, item: i32) -> Result<Packet, WriteError> {
+    numbers(HAND_ITEM, &[unit, item])
+}
+
+/// A unit does something once, such as laugh or wave.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn action(unit: i32, action: i32) -> Result<Packet, WriteError> {
+    numbers(ACTION, &[unit, action])
+}
+
+/// A unit is on another square without having walked there. The client is told the way it is told of
+/// a roller that has carried somebody along, and without one, as here, puts them there at once.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub fn leapt(
+    unit: i32,
+    (from, from_height): (Position, f64),
+    (to, to_height): (Position, f64),
+) -> Result<Packet, WriteError> {
+    /// How the unit gets there: it slides, as opposed to walking or not moving at all.
+    const SLIDES: i32 = 2;
+
+    let mut packet = PacketWriter::with_capacity(LEAPT, 48);
+    for coordinate in [from.x, from.y, to.x, to.y] {
+        packet.write_i32(i32::from(coordinate));
+    }
+    // No furniture comes along, and there is no roller.
+    packet.write_i32(0);
+    packet.write_i32(0);
+    packet.write_i32(SLIDES);
+    packet.write_i32(unit);
+    packet.write_string(&height::text(from_height))?;
+    packet.write_string(&height::text(to_height))?;
+    Packet::seal(packet)
+}
+
+/// A packet of nothing but numbers.
+fn numbers(header: Header, numbers: &[i32]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(header, numbers.len() * 4);
+    for &number in numbers {
+        packet.write_i32(number);
+    }
     Packet::seal(packet)
 }
 

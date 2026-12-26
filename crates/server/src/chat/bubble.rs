@@ -25,6 +25,49 @@ const FOR_THE_CLUB: [i32; 18] = [
 /// The bubble of ambassadors.
 const FOR_AMBASSADORS: i32 = 37;
 
+/// What the client's own bubbles are called, from the plain one on.
+const NAMES: [&str; 39] = [
+    "normal",
+    "alert",
+    "bot",
+    "red",
+    "blue",
+    "yellow",
+    "green",
+    "black",
+    "fortune teller",
+    "zombie arm",
+    "skeleton",
+    "light blue",
+    "pink",
+    "purple",
+    "dark yellow",
+    "dark blue",
+    "hearts",
+    "roses",
+    "unused",
+    "pig",
+    "dog",
+    "blaze it",
+    "dragon",
+    "staff",
+    "bats",
+    "messenger",
+    "steampunk",
+    "thunder",
+    "parrot",
+    "pirate",
+    "bot guide",
+    "bot rentable",
+    "scary thing",
+    "frank",
+    "wired",
+    "goat",
+    "santa",
+    "ambassador",
+    "radio",
+];
+
 const AMBASSADOR: &str = "acc_ambassador";
 const ANY_BUBBLE: &str = "acc_anychatcolor";
 
@@ -57,6 +100,20 @@ impl Bubbles {
                 .collect(),
             banned,
         }
+    }
+
+    /// The same, but for the hotel having listed these.
+    #[must_use]
+    pub fn with_listed(&self, listed: impl IntoIterator<Item = Bubble>) -> Self {
+        Self::new(listed, self.banned.clone())
+    }
+
+    /// What people call a bubble. The hotel's own are only known by their numbers.
+    #[must_use]
+    pub fn name(&self, bubble: i32) -> String {
+        let known = self.known(bubble);
+        let named = usize::try_from(known).ok().and_then(|at| NAMES.get(at));
+        named.map_or_else(|| known.to_string(), |name| (*name).to_owned())
     }
 
     /// Whether somebody may choose a bubble to talk in.

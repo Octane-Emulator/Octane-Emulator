@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use crate::account::Ranks;
 use crate::chat::{Bubble, Word};
 use crate::furniture::Catalogue;
 use crate::store::{Store, StoreError};
@@ -17,6 +18,8 @@ pub struct Knowledge {
     pub bubbles: Vec<Bubble>,
     /// What it says.
     pub texts: Texts,
+    /// The ranks people have in it.
+    pub ranks: Ranks,
 }
 
 impl Knowledge {
@@ -31,6 +34,49 @@ impl Knowledge {
             words: store.words()?,
             bubbles: store.bubbles()?,
             texts: Texts(store.texts()?),
+            ranks: store.ranks()?,
+        })
+    }
+}
+
+/// Something the hotel can read again while it is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Subject {
+    /// The words it does not want to read.
+    Words,
+    /// The speech bubbles it has listed.
+    Bubbles,
+    /// What it says.
+    Texts,
+    /// The ranks people have in it.
+    Ranks,
+}
+
+/// What came of reading it again.
+#[derive(Debug, Clone)]
+pub enum Lesson {
+    /// The words it does not want to read.
+    Words(Vec<Word>),
+    /// The speech bubbles it has listed.
+    Bubbles(Vec<Bubble>),
+    /// What it says.
+    Texts(Texts),
+    /// The ranks people have in it.
+    Ranks(Ranks),
+}
+
+impl Subject {
+    /// Reads it, which takes as long as the database does.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    pub fn learn(self, store: &dyn Store) -> Result<Lesson, StoreError> {
+        Ok(match self {
+            Self::Words => Lesson::Words(store.words()?),
+            Self::Bubbles => Lesson::Bubbles(store.bubbles()?),
+            Self::Texts => Lesson::Texts(Texts(store.texts()?)),
+            Self::Ranks => Lesson::Ranks(store.ranks()?),
         })
     }
 }
@@ -40,6 +86,12 @@ impl Knowledge {
 pub struct Texts(HashMap<String, String>);
 
 impl Texts {
+    /// These texts, by their names.
+    #[must_use]
+    pub const fn new(texts: HashMap<String, String>) -> Self {
+        Self(texts)
+    }
+
     /// The text of this name, or, in a hotel that does not have it, this one.
     #[must_use]
     pub fn say(&self, name: &str, otherwise: &str) -> String {

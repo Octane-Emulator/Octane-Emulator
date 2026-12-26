@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use polaris_game::Item;
 use polaris_game::furniture::{Record, Spot};
-use polaris_server::account::{Account, Ban};
+use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::chat::{Bubble, Entry, Word};
+use polaris_server::command;
 use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::room::{RoomRecord, Standing};
 use polaris_server::store::{Caller, Login, Store, StoreError};
@@ -44,6 +45,10 @@ pub(crate) struct Tables {
     pub(crate) bubbles: Vec<Bubble>,
     /// The words rooms do not allow.
     pub(crate) banned_words: HashMap<i32, Vec<String>>,
+    /// The ranks there are.
+    pub(crate) ranks: Ranks,
+    /// What was typed.
+    pub(crate) commands: Vec<command::Entry>,
     /// What was said.
     pub(crate) chatlog: Vec<Entry>,
     /// Whether it cannot say what people have.
@@ -235,6 +240,32 @@ impl Store for Memory {
     ) -> Result<(), StoreError> {
         let entry = format!("{user} talks in {bubble} at {text_size:?}");
         self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn ranks(&self) -> Result<Ranks, StoreError> {
+        Ok(self.tables()?.ranks.clone())
+    }
+
+    fn log_command(&self, entry: &command::Entry) -> Result<(), StoreError> {
+        self.tables()?.commands.push(entry.clone());
+        Ok(())
+    }
+
+    fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError> {
+        let entry = format!("{user} blocks alerts: {are_blocked}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn set_max_users(&self, room: i32, max_users: i32) -> Result<(), StoreError> {
+        self.tables()?.rooms.get_mut(&room).unwrap().max_users = max_users;
+        Ok(())
+    }
+
+    fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.get_mut(&room).unwrap().allows_diagonals = are_allowed;
         Ok(())
     }
 }

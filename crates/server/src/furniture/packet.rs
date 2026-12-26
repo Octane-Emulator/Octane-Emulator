@@ -86,13 +86,15 @@ pub fn item_removed(id: ItemId) -> Result<Packet, WriteError> {
 ///
 /// # Errors
 ///
-/// None that can happen: the packet is a few bytes long.
-pub fn item_is_new(id: ItemId) -> Result<Packet, WriteError> {
+/// [`WriteError`] when it is more than fits in a packet, which is more than fits in a room.
+pub fn items_are_new(items: impl ExactSizeIterator<Item = ItemId>) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(NEW_THINGS);
     packet.write_i32(1);
     packet.write_i32(FURNITURE);
-    packet.write_i32(1);
-    packet.write_i32(id.get());
+    packet.write_i32(length(items.len()));
+    for id in items {
+        packet.write_i32(id.get());
+    }
     Packet::seal(packet)
 }
 

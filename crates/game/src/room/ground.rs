@@ -1,7 +1,7 @@
 //! The floor of a running room, with everything on it and everybody.
 
 use crate::floor::{Layout, Position, Tile};
-use crate::furniture::{Arrangement, FurnishedFloor};
+use crate::furniture::{Arrangement, FurnishedFloor, Nature};
 use crate::walking::{Cover, Occupied, Rules, Search, Status, Unit};
 
 /// How many squares in front of somebody lying down are their own bed, and no place to walk to.
@@ -74,6 +74,36 @@ impl Ground {
             unit.send_to(&mut self.search, &floor, &self.rules, goal);
         }
         is_goal
+    }
+
+    /// Has a unit set off for a square it did not choose itself, by whatever way there is.
+    pub(super) fn drive(&mut self, unit: &mut Unit, to: Position) {
+        self.occupied.remove(unit.position());
+        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied);
+        unit.send_to(&mut self.search, &floor, &self.rules, to);
+        self.occupied.insert(unit.position());
+    }
+
+    /// Puts a unit on a square without walking there, whatever is on it. Says how high it has come to
+    /// stand, if the floor has such a square.
+    pub(super) fn leap(&mut self, unit: &mut Unit, to: Position) -> Option<f64> {
+        let height = self.layout.tile(to)?.stack_height();
+        self.occupied.remove(unit.position());
+        unit.leap(to, height);
+        self.occupied.insert(to);
+        Some(height)
+    }
+
+    /// Whether a square is dry: one does not sit down in water.
+    pub(super) fn is_dry(&self, position: Position) -> bool {
+        self.arrangement
+            .top(position, None)
+            .is_none_or(|top| top.item.definition.kind.nature != Nature::Water)
+    }
+
+    /// Whether people may walk diagonally from now on.
+    pub(super) const fn allow_diagonals(&mut self, allowed: bool) {
+        self.rules.diagonals = allowed;
     }
 
     /// One cycle of a unit. Says whether the clients have to be told of it.

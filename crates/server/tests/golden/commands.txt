@@ -1,0 +1,384 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# Tab separated; in a text, \t, \r, \n and \\ stand for a tab, the ends of a line and a backslash.
+# typed, a line of chat, whether it is read as the command "probe", and if so every word of it;
+# mute, what was typed for how long, - for nothing, and the seconds that is, -1 for none;
+# closing, what was typed about closing the hotel, what that asks for, in how many minutes and why;
+# entry, a command's word, its description, its help, and what the list of commands says of it;
+# alert, room_alert and note, a text, the frame that shows it; hotel_alert, likewise, with a link;
+# staff_chat, a text, who wrote it: id, name and figure, the frame;
+# minutes, when the hotel closes, the frame; forward, a room, the frame; kicked, the frame.
+typed	 :probe \t 	no
+typed	Probe a 😀	no
+typed	: probe	no
+typed	:PROBE :x  a.b :x	yes	PROBE	:x	a.b	:x
+typed	::probes -1a.b:x a.b	no
+typed	 :probe	no
+typed	:probes Bob	no
+typed	:Probe Bob a:x:x	yes	Probe	Bob	a:x	:x
+typed	probe :x 日本 a \\	no
+typed	:probe :x	yes	probe	:x
+typed	Probe a.b -1 Bob Bob	no
+typed	::PROBE :x\r:x 😀	no
+typed	 :\nprobes\n日本 Bob a	no
+typed	 :probes \\	no
+typed	::probes	no
+typed	:Probe a a	yes	Probe	a	a
+typed	:probes é \\ a.b a \t 	no
+typed	: probe	no
+typed	:\rprobe é😀\ra.b	yes	probe	é😀	a.b
+typed	 :PROBEa \\	no
+typed	\tprobe :x a :x	no
+typed	:probes Bob	no
+typed	PROBE 	no
+typed	:probes\r:x 😀\ra \\	no
+typed	::probes	no
+typed	:probe 日本 é :x\n😀 	yes	probe	日本	é	:x	😀 
+typed	::probe \\ a:x	no
+typed	:Probe 😀 Bob 😀 :x  	yes	Probe	😀	Bob	😀	:x
+typed	 :probes\n-1 😀	no
+typed	:PROBE \\\t\\ 😀 -1	yes	PROBE	\\	\\	😀	-1
+typed	:probe	yes	probe
+typed	Probe \\ :x Bob 😀	no
+typed	:probes a	no
+typed	:probes é :x  é é	no
+typed	:probe -1 	yes	probe	-1
+typed	:Probe\n	yes	Probe
+typed	 :Probe	no
+typed	:Probe\r-1 é	yes	Probe	-1	é
+typed	:probes 😀 -1 é\\	no
+typed	:probe é	yes	probe	é
+typed	:probe\t日本 😀 Bob	yes	probe	日本	😀	Bob
+typed	:probe 😀Bob	yes	probe	😀	Bob
+typed	:PROBE a.b	yes	PROBE	a.b
+typed	 : probes 日本 -1a.b :x\r	no
+typed	:Probe é :x :x\\	yes	Probe	é	:x	:x	\\
+typed	:probes é -1	no
+typed	 :  probe 😀\na  	no
+typed	:Probea.b	no
+typed	:probes \\ é	no
+typed	 :probe \\	no
+typed	:probeBob BobBob\n	yes	probe	Bob	BobBob
+typed	:PROBE  \\ -1 a.b 日本	yes	PROBE	\\	-1	a.b	日本
+typed	:Probe	yes	Probe
+typed	probes-1 :x a -1	no
+typed	:probe -1 a.b é	yes	probe	-1	a.b	é
+typed	probes 😀 😀 \\	no
+typed	:PROBE	yes	PROBE
+typed	:probes 日本\\ :x	no
+typed	::\tprobe	no
+typed	:\tPROBE	yes	PROBE
+typed	::probe é	no
+typed	:PROBE :x Bob a.b	yes	PROBE	:x	Bob	a.b
+typed	 :Probe a.b \\ Bob \\	no
+typed	:PROBE Bob 日本 :x é	yes	PROBE	Bob	日本	:x	é
+typed	:  probea.b a\naa.b	no
+typed	: Probe	yes	Probe
+typed	:Probe 😀	yes	Probe	😀
+typed	:probe a.b :x😀 日本 	yes	probe	a.b	:x	😀	日本 
+typed	\rProbe Bob aa -1	no
+typed	:probes	no
+typed	:probe 😀	yes	probe	😀
+typed	:Probe 😀 日本 a Bob	yes	Probe	😀	日本	a	Bob
+typed	::Probe 日本 Bob é 😀 	no
+typed	:PROBE a Bob	yes	PROBE	a	Bob
+typed	 :PROBE a日本 😀 日本	no
+typed	probe a.b é Bob	no
+typed	:probeé 😀\né a  	yes	probe	é	😀	é	a
+typed	:probes Bob	no
+typed	: probe -1 Bob\n😀 	no
+typed	:probe	yes	probe
+typed	:probe a	yes	probe	a
+typed	:probes  a.b	no
+typed	:PROBE Bob	yes	PROBE	Bob
+typed	:Probe😀	yes	Probe	😀
+typed	:probes日本日本 a 😀\n	no
+typed	:probe é \\:x	yes	probe	é	\\	:x
+typed	:PROBE -1\t日本	yes	PROBE	-1	日本
+typed	::\tProbe\r	no
+typed	 :probe 😀 a.b  a	no
+typed	:PROBE a a.b  :x	yes	PROBE	a	a.b	:x
+typed	:probes \\\r😀 a.b	no
+typed	:probe\ré é	yes	probe	é	é
+typed	:probe日本	yes	probe	日本
+typed	:probe:x	no
+typed	:probes	no
+typed	:\nProbe	yes	Probe
+typed	:probe-1	yes	probe	-1
+typed	:probe 😀a.b a.ba	yes	probe	😀a.b	a.ba
+typed	:Probe :x 日本	yes	Probe	:x	日本
+typed	:Probe 日本 a.b	yes	Probe	日本	a.b
+typed	::Probe\t	no
+typed	:  probes :x a.b	no
+typed	 :probe :x	no
+typed	:probes😀	no
+typed	:Probe \\	yes	Probe	\\
+typed	:probes\n	no
+typed	:probes	no
+typed	::Probe :x -1 :x a.b	no
+typed	::probes\\	no
+typed	:PROBE é  	yes	PROBE	é
+typed	:probe :x	yes	probe	:x
+typed	:Probe	yes	Probe
+typed	:Probe a é	no
+typed	PROBE 日本Bob é \t 	no
+typed	:probe	yes	probe
+typed	::probes	no
+typed	::probe\n日本 é 😀  	no
+typed	:probes -1:x	no
+typed	::Probe a.b	no
+typed	 :probe a.b a.b	no
+typed	:probe -1	yes	probe	-1
+typed	 :PROBEa	no
+typed	 :probe a.b 😀:x 😀  	no
+typed	:probe \t :x 😀	yes	probe	:x	😀
+typed	:  probes	no
+typed	PROBE\tBob	no
+typed	:PROBE -1 -1	yes	PROBE	-1	-1
+typed	: \t PROBE\ta.b	yes	PROBE	a.b
+typed	:Probe\r-1 Bob -1 a	yes	Probe	-1	Bob	-1	a
+typed	:PROBE a \\	yes	PROBE	a	\\
+typed	:probes😀	no
+typed	:PROBE Bob a.b a.b	yes	PROBE	Bob	a.b	a.b
+typed	:probes 😀 😀 a.bé	no
+typed	::PROBE Bob\t-1 é  :x	no
+typed	::Probe 😀  a a.b\t	no
+typed	: Probe\\ 😀 é 日本	no
+typed	:Probe\n-1 Bob -1 日本	yes	Probe	-1 Bob	-1	日本
+typed	:probeBob 日本é Bob	yes	probe	Bob	日本é	Bob
+typed	:probe -1 :x a	yes	probe	-1	:x	a
+typed	:Probe \\ 😀\t\\ 😀	yes	Probe	\\	😀	\\	😀
+typed	:probesé	no
+typed	 probes 😀 :x	no
+typed	:PROBE	yes	PROBE
+typed	:probes\r😀 😀\ra	no
+typed	\nprobe \\ a.b	no
+typed	:probesBob a 😀	no
+typed	:probe	yes	probe
+typed	: probe a	yes	probe	a
+typed	:PROBE 日本 é \\ é	yes	PROBE	日本	é	\\	é
+typed	probe\r日本 -1a😀	no
+typed	:probe a\ta	yes	probe	a	a
+typed	::PROBE	no
+typed	Probe \t 😀 é \\ 日本	no
+typed	:probe é :x a.b	yes	probe	é	:x	a.b
+typed	:probe	yes	probe
+typed	:\tprobea.b	yes	probe	a.b
+typed	:probe a.b \\ a.b	yes	probe	a.b	\\	a.b
+typed	:probes é	no
+typed	probe 😀 a.b\\ :x	no
+typed	::probe a.b a.b Bob	no
+typed	:probe :x 	yes	probe	:x 
+typed	:probe\\ a:x 日本	yes	probe	\\	a:x	日本
+typed	:probe\tBob	yes	probe	Bob
+typed	:probes 😀 Bob\n	no
+typed	:probe a.b a 日本\n	yes	probe	a.b	a	日本
+typed	:probes\r:x é a.b -1	no
+typed	::probe a.b a.b日本	no
+typed	:probe a é\r\\ é 	yes	probe	a	é	\\	é 
+typed	:probe a :x 😀 a.b	yes	probe	a	:x	😀	a.b
+typed	:probesé:x\r😀 😀 \t 	no
+typed	:probe é :x Bob a	no
+typed	:Probeé Bob -1 日本	no
+typed	:probes	no
+typed	probes 😀 日本 \t \\	no
+typed	::\nprobe  -1\r-1\t	no
+typed	:PROBE a.b :x :x	yes	PROBE	a.b	:x	:x
+typed	:probe a.b 日本 日本 \\	yes	probe	a.b	日本	日本 \\
+typed	: probe 😀	no
+typed	:probes :x	no
+typed	:Probe a\r	yes	Probe	a
+typed	:probe é\té\ra é	yes	probe	é	é	a	é
+typed	:probe Bob \\ \\ é	yes	probe	Bob	\\	\\	é
+typed	probes a\r😀 é	no
+typed	:Probe :x é Bob Bob	yes	Probe	:x	é	Bob	Bob
+typed	 :probeBob :x a.b Bob	no
+typed	:probe	yes	probe
+typed	::PROBE 日本\\ é \t 	no
+typed	:Probe Bob\t	yes	Probe	Bob
+typed	:probe \\😀 -1	yes	probe	\\	😀	-1
+typed	:probes -1 é 	no
+typed	: Probe \\ \t 	yes	Probe	\\
+typed	:Probe \\ :x\n-1	yes	Probe	\\	:x	-1
+typed	:probes 😀 a\né-1 \t 	no
+typed	:probe Bob 	yes	probe	Bob
+typed	:\rProbe	yes	Probe
+typed	 :Probe é Bob  :x	no
+typed	:probe a Bob -1 日本	yes	probe	a	Bob	-1	日本
+typed	 :PROBE \\\n:x \\ -1	no
+typed	:PROBE 日本  Bob 😀\n-1 	yes	PROBE	日本	Bob	😀	-1 
+typed	:PROBE a -1	yes	PROBE	a	-1
+typed	: \t probes a	no
+typed	:probes a Bob	no
+typed	:probes :x a.b :x	no
+typed	::probesé 😀 a	no
+typed	:probe \t \\ a.b \\	yes	probe	\\ a.b	\\
+typed	:Probe :x a :x	yes	Probe	:x	a	:x
+typed	 :Probe :x Bob a.b Bob	no
+typed	:\rprobe😀 日本\n:x\n	yes	probe	😀 日本	:x
+typed	: probes -1é😀	no
+typed	:probe -1 :x \\	yes	probe	-1	:x	\\
+typed	::probe 日本	no
+typed	:probe	yes	probe
+typed	:PROBE 日本  😀\r	yes	PROBE	日本	😀
+typed	:probes :x	no
+typed	:probe a.b 	yes	probe	a.b 
+typed	::probe a	no
+typed	:probesa.b 日本 -1	no
+typed	:  probes	no
+typed	 :Probe -1\r	no
+typed	:probe\t-1 Bob\\ \\\r	yes	probe	-1	Bob\\	\\
+typed	PROBE -1 é Bob é	no
+typed	:probes a a.b	no
+typed	:probe é \t :x 😀 a.b	yes	probe	é	:x	😀	a.b
+typed	:PROBE \\ Bob -1 \\ 	yes	PROBE	\\	Bob	-1	\\ 
+typed	:PROBE \t a :x 日本 \\	yes	PROBE	a	:x	日本	\\
+typed	:probe Bob a\n\\\r	yes	probe	Bob	a	\\
+typed	 :probe :x	no
+typed	:PROBE	yes	PROBE
+typed	::PROBE 😀 日本 a	no
+typed	: \t probe	yes	probe
+typed	:Probe	yes	Probe
+typed	Probe a	no
+typed	:probes-1 a.b \t 😀 日本	no
+typed	:probe -1 é	yes	probe	-1	é
+typed	:\nprobe:x \t \\ a -1	yes	probe	:x	\\ a	-1
+typed	:PROBEBob😀 Bob \\	yes	PROBE	Bob	😀	Bob	\\
+typed	: \t probeBob -1Bob -1	yes	probe	Bob	-1	Bob	-1
+typed	::  probe 日本	no
+typed	:PROBE\ra.b日本\ta.b	yes	PROBE	a.b日本	a.b
+typed	:probes 日本 \\ é:x	no
+typed	:probe :x 日本 \t a -1	yes	probe	:x	日本	a	-1
+typed	:probes  日本	no
+typed	: PROBE:x 日本	no
+typed	:Probe :x	yes	Probe	:x
+typed	:PROBE \\Bob	no
+typed	: probes \t -1  é 	no
+typed	:\tProbe \\	yes	Probe	\\
+typed	:probes	no
+typed	:PROBE	yes	PROBE
+typed	:PROBE 😀	yes	PROBE	😀
+mute	-	31536000
+mute	0	-1
+mute	1	1
+mute	60	60
+mute	007	7
+mute	31536000	31536000
+mute	315360000	315360000
+mute	315360001	315360000
+mute	999999999999999999	315360000
+mute	1000000000000000000	-1
+mute	-1	-1
+mute	+5	-1
+mute	1.5	-1
+mute		-1
+mute	x	-1
+mute	1e3	-1
+mute	٣	-1
+mute	５	-1
+closing	now	NOW	0	-
+closing	now maintenance	NOW	0	maintenance
+closing	now new  floors and\twalls 	NOW	0	new floors and walls
+closing	NOW	NOW	0	-
+closing	NOW maintenance	NOW	0	maintenance
+closing	NOW new  floors and\twalls 	NOW	0	new floors and walls
+closing	Now	NOW	0	-
+closing	Now maintenance	NOW	0	maintenance
+closing	Now new  floors and\twalls 	NOW	0	new floors and walls
+closing	cancel	CANCEL	0	-
+closing	cancel maintenance	CANCEL	0	-
+closing	cancel new  floors and\twalls 	CANCEL	0	-
+closing	CANCEL	CANCEL	0	-
+closing	CANCEL maintenance	CANCEL	0	-
+closing	CANCEL new  floors and\twalls 	CANCEL	0	-
+closing	0	USAGE	0	-
+closing	0 maintenance	USAGE	0	maintenance
+closing	0 new  floors and\twalls 	USAGE	0	new floors and walls
+closing	1	SCHEDULE	1	-
+closing	1 maintenance	SCHEDULE	1	maintenance
+closing	1 new  floors and\twalls 	SCHEDULE	1	new floors and walls
+closing	5	SCHEDULE	5	-
+closing	5 maintenance	SCHEDULE	5	maintenance
+closing	5 new  floors and\twalls 	SCHEDULE	5	new floors and walls
+closing	1440	SCHEDULE	1440	-
+closing	1440 maintenance	SCHEDULE	1440	maintenance
+closing	1440 new  floors and\twalls 	SCHEDULE	1440	new floors and walls
+closing	1441	USAGE	0	-
+closing	1441 maintenance	USAGE	0	maintenance
+closing	1441 new  floors and\twalls 	USAGE	0	new floors and walls
+closing	01440	SCHEDULE	1440	-
+closing	01440 maintenance	SCHEDULE	1440	maintenance
+closing	01440 new  floors and\twalls 	SCHEDULE	1440	new floors and walls
+closing	00005	SCHEDULE	5	-
+closing	00005 maintenance	SCHEDULE	5	maintenance
+closing	00005 new  floors and\twalls 	SCHEDULE	5	new floors and walls
+closing	000005	USAGE	0	-
+closing	000005 maintenance	USAGE	0	maintenance
+closing	000005 new  floors and\twalls 	USAGE	0	new floors and walls
+closing	99999	USAGE	0	-
+closing	99999 maintenance	USAGE	0	maintenance
+closing	99999 new  floors and\twalls 	USAGE	0	new floors and walls
+closing	-1	USAGE	0	-
+closing	-1 maintenance	USAGE	0	maintenance
+closing	-1 new  floors and\twalls 	USAGE	0	new floors and walls
+closing	+1	USAGE	0	+1
+closing	+1 maintenance	USAGE	0	+1 maintenance
+closing	+1 new  floors and\twalls 	USAGE	0	+1 new floors and walls
+closing	x	USAGE	0	x
+closing	x maintenance	USAGE	0	x maintenance
+closing	x new  floors and\twalls 	USAGE	0	x new floors and walls
+closing	1.5	USAGE	0	1.5
+closing	1.5 maintenance	USAGE	0	1.5 maintenance
+closing	1.5 new  floors and\twalls 	USAGE	0	1.5 new floors and walls
+closing	nowx	USAGE	0	nowx
+closing	nowx maintenance	USAGE	0	nowx maintenance
+closing	nowx new  floors and\twalls 	USAGE	0	nowx new floors and walls
+closing	５	USAGE	0	５
+closing	５ maintenance	USAGE	0	５ maintenance
+closing	５ new  floors and\twalls 	USAGE	0	５ new floors and walls
+entry	sit			:sit\r
+entry	sit		Sits down.	:sit\rSits down.\r
+entry	sit		:sit	:sit\r:sit\r
+entry	sit	Down.		:sit\rDown.\r
+entry	sit	Down.	Sits down.	:sit\rDown.\r
+entry	sit	Down.	:sit	:sit\rDown.\r
+entry	sit	:sit		:sit\r
+entry	sit	:sit	Sits down.	:sit\rSits down.\r
+entry	sit	:sit	:sit	:sit\r:sit\r
+entry	sit	:sit <where>		:sit <where>\r
+entry	sit	:sit <where>	Sits down.	:sit <where>\rSits down.\r
+entry	sit	:sit <where>	:sit	:sit <where>\r:sit\r
+entry	sit	 :sit		:sit\r :sit\r
+entry	sit	 :sit	Sits down.	:sit\r :sit\r
+entry	sit	 :sit	:sit	:sit\r :sit\r
+alert		000000040ed90000
+room_alert		0000000803a6000000000000
+note		0000000807f3000000010000
+hotel_alert		https://example.org	0000001907ee0000001368747470733a2f2f6578616d706c652e6f7267
+hotel_alert			0000000607ee00000000
+staff_chat		2	Prova	hr-115-42.hd-195-19.ch-3030-82.lg-275-1408.fa-1201.ca-1804-64	000000530633ffffffff000000000000004550726f76612f68722d3131352d34322e68642d3139352d31392e63682d333033302d38322e6c672d3237352d313430382e66612d313230312e63612d313830342d36342f32
+alert	hello	000000090ed9000568656c6c6f
+room_alert	hello	0000000d03a600000000000568656c6c6f
+note	hello	0000000d07f300000001000568656c6c6f
+hotel_alert	hello	https://example.org	0000001e07ee000568656c6c6f001368747470733a2f2f6578616d706c652e6f7267
+hotel_alert	hello		0000000b07ee000568656c6c6f0000
+staff_chat	hello	2	Prova	hr-115-42.hd-195-19.ch-3030-82.lg-275-1408.fa-1201.ca-1804-64	000000580633ffffffff000568656c6c6f00000000004550726f76612f68722d3131352d34322e68642d3139352d31392e63682d333033302d38322e6c672d3237352d313430382e66612d313230312e63612d313830342d36342f32
+alert	<b>Ciao</b>\r\nà 日本 😀	0000001f0ed9001b3c623e4369616f3c2f623e0d0ac3a020e697a5e69cac20f09f9880
+room_alert	<b>Ciao</b>\r\nà 日本 😀	0000002303a600000000001b3c623e4369616f3c2f623e0d0ac3a020e697a5e69cac20f09f9880
+note	<b>Ciao</b>\r\nà 日本 😀	0000002307f300000001001b3c623e4369616f3c2f623e0d0ac3a020e697a5e69cac20f09f9880
+hotel_alert	<b>Ciao</b>\r\nà 日本 😀	https://example.org	0000003407ee001b3c623e4369616f3c2f623e0d0ac3a020e697a5e69cac20f09f9880001368747470733a2f2f6578616d706c652e6f7267
+hotel_alert	<b>Ciao</b>\r\nà 日本 😀		0000002107ee001b3c623e4369616f3c2f623e0d0ac3a020e697a5e69cac20f09f98800000
+staff_chat	<b>Ciao</b>\r\nà 日本 😀	2	Prova	hr-115-42.hd-195-19.ch-3030-82.lg-275-1408.fa-1201.ca-1804-64	0000006e0633ffffffff001b3c623e4369616f3c2f623e0d0ac3a020e697a5e69cac20f09f988000000000004550726f76612f68722d3131352d34322e68642d3139352d31392e63682d333033302d38322e6c672d3237352d313430382e66612d313230312e63612d313830342d36342f32
+alert	a \r\n-Prova	0000000e0ed9000a61200d0a2d50726f7661
+room_alert	a \r\n-Prova	0000001203a600000000000a61200d0a2d50726f7661
+note	a \r\n-Prova	0000001207f300000001000a61200d0a2d50726f7661
+hotel_alert	a \r\n-Prova	https://example.org	0000002307ee000a61200d0a2d50726f7661001368747470733a2f2f6578616d706c652e6f7267
+hotel_alert	a \r\n-Prova		0000001007ee000a61200d0a2d50726f76610000
+staff_chat	a \r\n-Prova	2	Prova	hr-115-42.hd-195-19.ch-3030-82.lg-275-1408.fa-1201.ca-1804-64	0000005d0633ffffffff000a61200d0a2d50726f766100000000004550726f76612f68722d3131352d34322e68642d3139352d31392e63682d333033302d38322e6c672d3237352d313430382e66612d313230312e63612d313830342d36342f32
+minutes	0	00000006041a00000000
+minutes	1	00000006041a00000001
+minutes	5	00000006041a00000005
+minutes	1440	00000006041a000005a0
+forward	1	0000000600a000000001
+forward	50	0000000600a000000032
+forward	123456	0000000600a00001e240
+kicked	00000006064000000fa8

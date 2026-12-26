@@ -1,0 +1,328 @@
+/// What somebody can have the hotel do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[expect(missing_docs, reason = "each is named after what is typed for it")]
+pub enum Verb {
+    About,
+    Afk,
+    Alert,
+    BlockAlerts,
+    ChatColour,
+    Commands,
+    Coordinates,
+    Dance,
+    Diagonal,
+    Disconnect,
+    EjectAll,
+    Enable,
+    FastWalk,
+    Freeze,
+    HandItem,
+    HotelAlert,
+    HotelAlertLink,
+    Lie,
+    Moonwalk,
+    Mute,
+    PickAll,
+    Ping,
+    Pull,
+    Push,
+    ReloadRoom,
+    RoomAlert,
+    RoomDance,
+    RoomEffect,
+    RoomItem,
+    RoomKick,
+    RoomMute,
+    SayAll,
+    Say,
+    SetMax,
+    ShoutAll,
+    Shout,
+    Shutdown,
+    Sit,
+    SitDown,
+    SoftKick,
+    StaffAlert,
+    StaffOnline,
+    Stalk,
+    Stand,
+    Summon,
+    SummonRank,
+    SuperPull,
+    Teleport,
+    UnloadRoom,
+    Unmute,
+    UpdateBubbles,
+    UpdatePermissions,
+    UpdateTexts,
+    UpdateWordFilter,
+}
+
+/// Something that can be typed, and who may.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Instruction {
+    /// What it does.
+    pub verb: Verb,
+    /// The permission it takes, or `None` when it is for everybody.
+    pub permission: Option<&'static str>,
+    /// The name of the text that has the words for it, with a `;` between each and the next. `None`
+    /// when a hotel cannot choose them.
+    pub words_text: Option<&'static str>,
+    /// The words for it in a hotel that has not chosen any.
+    pub words: &'static str,
+    /// What the log calls it, which is what housekeeping looks for.
+    pub logged_as: &'static str,
+}
+
+const fn anybody(
+    verb: Verb,
+    words_text: Option<&'static str>,
+    words: &'static str,
+    logged_as: &'static str,
+) -> Instruction {
+    Instruction {
+        verb,
+        permission: None,
+        words_text,
+        words,
+        logged_as,
+    }
+}
+
+/// An instruction that takes a permission. The text with the words for it is named after that.
+macro_rules! permitted {
+    ($verb:ident, $permission:literal, $words:literal, $logged_as:literal) => {
+        Instruction {
+            verb: Verb::$verb,
+            permission: Some($permission),
+            words_text: Some(concat!("commands.keys.", $permission)),
+            words: $words,
+            logged_as: $logged_as,
+        }
+    };
+}
+
+/// Every instruction there is. Where a hotel uses a word twice, the later one has it.
+pub(super) static ALL: [Instruction; 54] = [
+    anybody(
+        Verb::About,
+        None,
+        "about;info;online;server",
+        "AboutCommand",
+    ),
+    anybody(
+        Verb::Afk,
+        Some("commands.keys.cmd_afk"),
+        "afk;absent;away",
+        "AfkCommand",
+    ),
+    permitted!(Alert, "cmd_alert", "alert;warning", "AlertCommand"),
+    permitted!(
+        BlockAlerts,
+        "cmd_blockalert",
+        "blockalerts;blockalert;ignorealerts;ignore_alerts",
+        "BlockAlertCommand"
+    ),
+    permitted!(
+        ChatColour,
+        "cmd_chatcolor",
+        "chat;chatcolor",
+        "ChatTypeCommand"
+    ),
+    permitted!(Commands, "cmd_commands", "commands;cmds", "CommandsCommand"),
+    permitted!(
+        Coordinates,
+        "cmd_coords",
+        "coords;cordinates;coordinates;position",
+        "CoordsCommand"
+    ),
+    permitted!(Dance, "cmd_dance", "dance", "DanceCommand"),
+    permitted!(
+        Diagonal,
+        "cmd_diagonal",
+        "diagonal;disablediagonal;diagonally",
+        "DiagonalCommand"
+    ),
+    permitted!(
+        Disconnect,
+        "cmd_disconnect",
+        "dc;disconnect;kill",
+        "DisconnectCommand"
+    ),
+    permitted!(
+        EjectAll,
+        "cmd_ejectall",
+        "ejectall;ejectfurni",
+        "EjectAllCommand"
+    ),
+    permitted!(Enable, "cmd_enable", "enable;effect", "EnableCommand"),
+    permitted!(
+        FastWalk,
+        "cmd_fastwalk",
+        "fastwalk;supersonic",
+        "FastwalkCommand"
+    ),
+    permitted!(Freeze, "cmd_freeze", "freeze", "FreezeCommand"),
+    permitted!(
+        HandItem,
+        "cmd_hand_item",
+        "handitem;item;hand",
+        "HandItemCommand"
+    ),
+    permitted!(HotelAlert, "cmd_ha", "hotelalert;ha", "HotelAlertCommand"),
+    permitted!(
+        HotelAlertLink,
+        "cmd_hal",
+        "hal;halink",
+        "HotelAlertLinkCommand"
+    ),
+    anybody(
+        Verb::Lie,
+        Some("commands.keys.cmd_lay"),
+        "lay",
+        "LayCommand",
+    ),
+    permitted!(
+        Moonwalk,
+        "cmd_moonwalk",
+        "moonwalk;mj;moon_walk",
+        "MoonwalkCommand"
+    ),
+    permitted!(Mute, "cmd_mute", "mute;shutup", "MuteCommand"),
+    permitted!(
+        PickAll,
+        "cmd_pickall",
+        "pickall;pickupall",
+        "PickallCommand"
+    ),
+    permitted!(Ping, "cmd_ping", "ping", "PingCommand"),
+    permitted!(Pull, "cmd_pull", "pull", "PullCommand"),
+    permitted!(Push, "cmd_push", "push", "PushCommand"),
+    permitted!(
+        ReloadRoom,
+        "cmd_reload_room",
+        "reload_room;reload;reloadroom",
+        "ReloadRoomCommand"
+    ),
+    permitted!(
+        RoomAlert,
+        "cmd_roomalert",
+        "roomalert;room_alert;ra",
+        "RoomAlertCommand"
+    ),
+    permitted!(
+        RoomDance,
+        "cmd_danceall",
+        "danceall;room_dance;roomdance",
+        "RoomDanceCommand"
+    ),
+    permitted!(
+        RoomEffect,
+        "cmd_roomeffect",
+        "roomeffect;room_effect",
+        "RoomEffectCommand"
+    ),
+    permitted!(
+        RoomItem,
+        "cmd_roomitem",
+        "roomitem;room_item",
+        "RoomItemCommand"
+    ),
+    permitted!(
+        RoomKick,
+        "cmd_kickall",
+        "room_kick;kickall;roomkick;kick_all",
+        "RoomKickCommand"
+    ),
+    permitted!(
+        RoomMute,
+        "cmd_roommute",
+        "roommute;room_mute",
+        "RoomMuteCommand"
+    ),
+    permitted!(SayAll, "cmd_say_all", "sayall;say_all", "SayAllCommand"),
+    permitted!(Say, "cmd_say", "say;makesay", "SayCommand"),
+    permitted!(SetMax, "cmd_setmax", "setmax;set_max", "SetMaxCommand"),
+    permitted!(
+        ShoutAll,
+        "cmd_shout_all",
+        "shoutall;shout_all;roomshout;room_shout",
+        "ShoutAllCommand"
+    ),
+    permitted!(Shout, "cmd_shout", "makeshout", "ShoutCommand"),
+    permitted!(Shutdown, "cmd_shutdown", "stop;shutdown", "ShutdownCommand"),
+    anybody(
+        Verb::Sit,
+        Some("commands.keys.cmd_sit"),
+        "sit",
+        "SitCommand",
+    ),
+    anybody(
+        Verb::Stand,
+        Some("commands.keys.cmd_stand"),
+        "stand",
+        "StandCommand",
+    ),
+    permitted!(SitDown, "cmd_sitdown", "sitall;sitdown", "SitDownCommand"),
+    permitted!(
+        StaffAlert,
+        "cmd_staffalert",
+        "sa;staffalert",
+        "StaffAlertCommand"
+    ),
+    permitted!(
+        StaffOnline,
+        "cmd_staffonline",
+        "staffonline;staffs",
+        "StaffOnlineCommand"
+    ),
+    permitted!(Stalk, "cmd_stalk", "stalk;follow", "StalkCommand"),
+    permitted!(Summon, "cmd_summon", "summon", "SummonCommand"),
+    permitted!(
+        SummonRank,
+        "cmd_summonrank",
+        "summonrank;summonall",
+        "SummonRankCommand"
+    ),
+    permitted!(
+        SuperPull,
+        "cmd_superpull",
+        "spull;superpull",
+        "SuperPullCommand"
+    ),
+    permitted!(Teleport, "cmd_teleport", "tele;teleport", "TeleportCommand"),
+    permitted!(
+        UnloadRoom,
+        "cmd_unload",
+        "crash;unload",
+        "UnloadRoomCommand"
+    ),
+    permitted!(Unmute, "cmd_unmute", "unmute", "UnmuteCommand"),
+    permitted!(
+        UpdatePermissions,
+        "cmd_update_permissions",
+        "update_permissions;update_perms",
+        "UpdatePermissionsCommand"
+    ),
+    permitted!(
+        UpdateTexts,
+        "cmd_update_texts",
+        "update_texts;reload_texts",
+        "UpdateTextsCommand"
+    ),
+    Instruction {
+        verb: Verb::UpdateWordFilter,
+        permission: Some("cmd_update_wordfilter"),
+        // The one text that is not named after its permission.
+        words_text: Some("commands.keys.update_wordfilter"),
+        words: "update_wordfilter;update_filter;update_word_filter",
+        logged_as: "UpdateWordFilterCommand",
+    },
+    permitted!(SoftKick, "cmd_softkick", "softkick", "SoftKickCommand"),
+    permitted!(
+        UpdateBubbles,
+        "cmd_update_chat_bubbles",
+        "update_chat_bubbles",
+        "UpdateChatBubblesCommand"
+    ),
+];

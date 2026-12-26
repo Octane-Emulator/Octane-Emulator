@@ -89,7 +89,7 @@ fn what_is_said_of_any_piece_is_the_same() {
         let name = line.text();
         let ours = match name.as_str() {
             "empty" => packet::inventory(&[], &Catalogue::default()).map(|mut list| list.remove(0)),
-            "added" => packet::item_is_new(id),
+            "added" => packet::items_are_new([id].into_iter()),
             "removed" => packet::item_removed(id),
             "stale" => packet::out_of_date(),
             other => panic!("nothing is known of {other}"),

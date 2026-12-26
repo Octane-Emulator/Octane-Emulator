@@ -11,7 +11,7 @@
 //! 2. Everybody is taken in turn, in the order they came in: they grow idle, and take a step. The
 //!    others move out of the way or into it as it happens, so somebody may step where the one before
 //!    them has just left.
-//! 3. Whoever has been idle for too long leaves.
+//! 3. Whoever has been idle for too long leaves, and whoever was told to and has not found the door.
 //! 4. Everybody hears, in one packet, of all who moved.
 //!
 //! The order in the second step is where this is stricter than the reference implementation, which
@@ -27,11 +27,14 @@ pub mod idle;
 pub mod packet;
 pub mod profile;
 
+mod bearing;
 mod command;
 mod furnishing;
 mod ground;
 mod ledger;
+mod order;
 mod rights;
+mod survey;
 mod visitor;
 
 use std::fmt;
@@ -44,20 +47,26 @@ pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use command::{Arrival, Command, Placement};
 pub use idle::{IdleChoice, IdleRules};
 pub use ledger::{Entry, Ledger};
+pub use order::{Force, Order, Shove};
 pub use profile::Profile;
 pub use rights::Rights;
+pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 
 use crate::floor::{Layout, Position};
 use crate::furniture::placing::Limits;
 use crate::furniture::{Arrangement, packet as furniture_packet};
 use crate::walking::{Rules, Status, StatusRecord, Unit};
+use bearing::Bearing;
 use ground::Ground;
 use idle::Idleness;
 use visitor::{Clicks, Visitor};
 
 /// How many cycles a room stays open with nobody in it: half a minute.
 const EMPTY_CYCLES: u32 = 60;
+
+/// How many cycles people hold something, in a hotel that does not say: ten seconds.
+const HOLD_FOR: u32 = 20;
 
 /// How a room is set up.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,6 +77,10 @@ pub struct Settings {
     pub leave_by_door: bool,
     /// How long people may do nothing, or `None` to let them.
     pub idling: Option<IdleRules>,
+    /// For how many cycles people hold what they were given, or `None` for as long as they stay.
+    pub hold_for: Option<u32>,
+    /// Whether it is one of the hotel's own rooms. Whoever is told to leave one is gone at once.
+    pub is_public: bool,
     /// How high the walls are, or `-1` for as high as the floor makes them.
     pub wall_height: i32,
     /// How much furniture it holds.
@@ -82,6 +95,8 @@ impl Default for Settings {
             walking: Rules::default(),
             leave_by_door: true,
             idling: Some(IdleRules::default()),
+            hold_for: Some(HOLD_FOR),
+            is_public: false,
             wall_height: -1,
             furniture: Limits::default(),
             chat: ChatRules::default(),
@@ -144,13 +159,14 @@ impl<C: Client> Room<C> {
             .layout
             .tile(door)
             .map(|tile| tile.stack_height());
-        let unit = Unit::new(
+        let mut unit = Unit::new(
             self.next_unit,
             door,
             height.unwrap_or_default(),
             self.ground.layout.door_direction(),
         )
         .with_status(Status::FlatControl, arrival.rights.level().to_string());
+        unit.set_pace(arrival.pace);
         let mut visitor = Visitor {
             visit: arrival.visit,
             profile: arrival.profile,
@@ -159,9 +175,12 @@ impl<C: Client> Room<C> {
             ears: arrival.ears,
             client: arrival.client,
             unit,
+            bearing: Bearing::wearing(arrival.effect),
             idleness: Idleness::default(),
             clicks: Clicks::default(),
             glance: None,
+            leaps: false,
+            cycles_to_go: None,
             is_leaving: false,
         };
 
@@ -177,6 +196,9 @@ impl<C: Client> Room<C> {
         self.broadcast(&introduction);
         if let Some(status) = status {
             self.broadcast(&status);
+        }
+        for packet in visitor.bearing.describe(visitor.unit.id()) {
+            self.tell(packet);
         }
 
         self.next_unit = self.next_unit.wrapping_add(1);
@@ -204,12 +226,14 @@ impl<C: Client> Room<C> {
             .map(|visitor| visitor.unit.announce())
             .collect();
         packets.push(packet::user_status(&records));
-        packets.extend(
-            self.visitors
-                .iter()
-                .filter(|visitor| visitor.idleness.is_asleep())
-                .map(|visitor| packet::user_idle(visitor.unit.id(), true)),
-        );
+        packets.extend(self.visitors.iter().flat_map(|visitor| {
+            let unit = visitor.unit.id();
+            let is_asleep = visitor.idleness.is_asleep();
+            visitor
+                .bearing
+                .describe(unit)
+                .chain(is_asleep.then(|| packet::user_idle(unit, true)))
+        }));
 
         let Some(newcomer) = self.visitors.last() else {
             return;
@@ -250,6 +274,9 @@ impl<C: Client> Room<C> {
         if walked.woke {
             self.tell_idle(unit, false);
         }
+        if let Some(leap) = walked.leapt {
+            self.tell(packet::leapt(unit, leap.from, leap.to));
+        }
         if let Some(record) = resync {
             self.tell(packet::user_status(&[record]));
         }
@@ -265,40 +292,49 @@ impl<C: Client> Room<C> {
 
     /// Everybody's turn: they grow idle, then take a step. Gives back what the clients have to hear.
     fn take_turns(&mut self, cycles: u32) -> Vec<StatusRecord> {
-        let mut dozing = Vec::new();
+        let mut news = Vec::new();
         let mut records = Vec::new();
 
         for visitor in &mut self.visitors {
             let unit = visitor.unit.id();
             if let Some(rules) = self.settings.idling
-                && visitor.idleness.pass(cycles, rules)
+                && visitor
+                    .idleness
+                    .pass(cycles, rules, visitor.bearing.is_dancing())
             {
-                dozing.push((unit, true));
+                news.push(packet::user_idle(unit, true));
             }
-            if let Some(to) = visitor.clicks.renew()
-                && visitor.walk(&mut self.ground, to).woke
-            {
-                dozing.push((unit, false));
+            news.extend(visitor.bearing.pass(unit, cycles, self.settings.hold_for));
+            if let Some(to) = visitor.clicks.renew() {
+                let walked = visitor.walk(&mut self.ground, to);
+                news.extend(walked.woke.then(|| packet::user_idle(unit, false)));
+                let leap = walked.leapt;
+                news.extend(leap.map(|leap| packet::leapt(unit, leap.from, leap.to)));
             }
 
+            visitor.hurry(cycles);
             visitor.pass_glance(cycles);
 
             let from = visitor.unit.position();
+            let was_seated = visitor.is_seated();
             if self.ground.step(&mut visitor.unit) {
                 records.push(visitor.unit.announce());
+            }
+            if visitor.is_seated() && !was_seated {
+                news.extend(visitor.bearing.stop_dancing(unit));
             }
             let now_at = visitor.unit.position();
             if now_at != from {
                 if visitor.idleness.stir() {
-                    dozing.push((unit, false));
+                    news.push(packet::user_idle(unit, false));
                 }
                 visitor.is_leaving |=
                     self.settings.leave_by_door && now_at == self.ground.layout.door();
             }
         }
 
-        for (unit, asleep) in dozing {
-            self.tell_idle(unit, asleep);
+        for packet in news {
+            self.tell(packet);
         }
         records
     }
@@ -386,6 +422,12 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
             Command::PickUp(visit, item) => self.pick_up(visit, item),
             Command::Use(visit, item) => self.use_item(visit, item),
+            Command::PickAll(visit) => self.pick_all(visit),
+            Command::EjectAll(visit) => self.eject_all(visit),
+            Command::Order(visit, order) => self.order(visit, order),
+            Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
+            Command::Survey(visit, question) => self.survey(visit, question),
+            Command::AllowDiagonals(allowed) => self.ground.allow_diagonals(allowed),
         }
     }
 
@@ -401,6 +443,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
                 visitor.rights != Rights::Owner && visitor.idleness.has_outstayed(rules)
             });
         }
+        self.show_out(Departure::Kicked, |visitor| {
+            visitor.cycles_to_go == Some(0) && !visitor.is_leaving
+        });
         if !records.is_empty()
             && let Some(packet) = self.sound(packet::user_status(&records))
         {

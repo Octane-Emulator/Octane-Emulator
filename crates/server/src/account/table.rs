@@ -1,15 +1,22 @@
 //! Accounts, their tickets and the bans on them.
 
+use std::collections::BTreeMap;
+
 use mysql::{PooledConn, Row};
 use polaris_game::room::profile::{Backdrop, Gender, Group, NameStyle, Pose};
 use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
-use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Respect, Volumes};
+use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
 use crate::store::{Caller, Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
+
+/// The columns of a rank `r`, under names no other table uses.
+const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
+     r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
+     r.log_commands AS rank_logs_commands";
 
 /// Finds whose ticket this is, and spends it unless it is to be kept.
 ///
@@ -98,13 +105,13 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
 /// The settings have a column for the end of the club as well, which nothing writes any more.
 fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
     Ok(conn.exec_first(
-        "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, \
+        format!(
+            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, \
              u.background_id, u.background_stand_id, u.background_overlay_id, \
              u.background_card_id, u.background_border_id, \
              u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
              s.*, \
-             r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
-             r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
+             {RANK}, \
              g.id AS group_id, g.name AS group_name, \
              i.icon_key, v.display_order, \
              (SELECT MAX(c.timestamp_start + c.duration) FROM users_subscriptions c \
@@ -119,17 +126,15 @@ fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
          LEFT JOIN user_nick_icons i ON i.user_id = u.id AND i.active = 1 \
          LEFT JOIN user_prefixes p ON p.user_id = u.id AND p.active = 1 \
          LEFT JOIN user_visual_settings v ON v.user_id = u.id \
-         WHERE u.id = ? LIMIT 1",
+         WHERE u.id = ? LIMIT 1"
+        ),
         (user,),
     )?)
 }
 
-/// The rank in a user's row, with every permission there is. Each rank is a column of its own there.
+/// The rank in a row, with every permission there is.
 fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
     let id: i32 = row.get("rank_id")?;
-    // A number read from the database as one, so there is nothing in it but digits.
-    let question = format!("SELECT permission_key, `rank_{id}` FROM permission_definitions");
-    let permissions: Vec<(String, u8)> = conn.exec(question, ())?;
     Ok(Rank {
         id,
         name: row.get("rank_name")?,
@@ -137,18 +142,52 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         badge: row.get("rank_badge")?,
         prefix: row.get("rank_prefix")?,
         prefix_colour: row.get("rank_prefix_colour")?,
-        permissions: permissions
-            .into_iter()
-            .map(|(key, value)| {
-                let grant = match value {
-                    1 => Grant::Held,
-                    2 => Grant::InOwnRooms,
-                    _ => Grant::Denied,
-                };
-                (key, grant)
-            })
-            .collect(),
+        logs_commands: row.flag("rank_logs_commands")?,
+        permissions: permissions(conn, id)?,
     })
+}
+
+/// What a rank has of each permission. Each rank is a column of its own there.
+fn permissions(conn: &mut Conn, rank: i32) -> Result<BTreeMap<String, Grant>, StoreError> {
+    // A number read from the database as one, so there is nothing in it but digits.
+    let question = format!("SELECT permission_key, `rank_{rank}` FROM permission_definitions");
+    let permissions: Vec<(String, u8)> = conn.exec(question, ())?;
+    let granted = |(key, value)| {
+        let grant = match value {
+            1 => Grant::Held,
+            2 => Grant::InOwnRooms,
+            _ => Grant::Denied,
+        };
+        (key, grant)
+    };
+    Ok(permissions.into_iter().map(granted).collect())
+}
+
+/// Every rank there is, and which effects are not for all of them.
+pub(crate) fn ranks(conn: &mut Conn) -> Result<Ranks, StoreError> {
+    let rows: Vec<Row> = conn.exec(
+        format!("SELECT {RANK} FROM permission_ranks r ORDER BY r.id"),
+        (),
+    )?;
+    let ranks: Vec<Rank> = rows
+        .into_iter()
+        .map(|row| rank(conn, &mut Columns(row)))
+        .collect::<Result<_, _>>()?;
+    let effects: Vec<(i32, i32)> =
+        conn.exec("SELECT effect_id, min_rank FROM special_enables", ())?;
+    Ok(Ranks::new(ranks, effects.into_iter().collect()))
+}
+
+/// Writes down whether somebody wants to be told what the hotel tells everybody.
+pub(crate) fn block_alerts(
+    conn: &mut Conn,
+    user: i32,
+    are_blocked: bool,
+) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET block_alerts = ? WHERE user_id = ?",
+        (if are_blocked { "1" } else { "0" }, user),
+    )?)
 }
 
 fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, StoreError> {
@@ -247,6 +286,7 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
         chat_text_size: Some(row.get("chat_font_size")?).filter(|size| (0..=4).contains(size)),
         online_notices: row.get("online_indicator_preference")?,
         wired_menu: row.get("wired_menu_preferences")?,
+        blocks_alerts: row.flag("block_alerts")?,
     })
 }
 
