@@ -20,6 +20,7 @@ hotel with a different engine underneath.
 | [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 19 tests; session actors still to come |
 | [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 45 tests, 14 against real sockets; TLS not yet |
 | [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests; resolving a ticket waits for the database |
+| [`polaris-persistence`](crates/persistence) | Migration identity, fingerprints, and what to run | Decisions complete — 32 tests; the driver itself next |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite

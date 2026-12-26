@@ -188,6 +188,39 @@ having one — ranks, permissions, resuming a session, turning away a second log
 account. All of it needs a database, so an abstraction for it written now would be a guess at a
 shape. It waits for `persistence`, where the real thing can inform it.
 
+## The database of a hotel that already exists
+
+A hotel moved to this server arrives with its data, a schema built by 278 Flyway migrations, and a
+`flyway_schema_history` table recording them. That history is the only record of what has been done
+to it, so how it is read is the decision with the most at stake in the project: get it wrong in one
+direction and migrations re-run against live data, in the other and a healthy hotel refuses to
+start.
+
+Versions are timestamps, `V20261224160000__description.sql`, as the reference implementation's are.
+Sequential numbering is the obvious scheme and the wrong one for a project with branches — two
+people both write migration 279, both are right, and one has to rename theirs and everything that
+referred to it.
+
+**Flyway's fingerprints are not reinterpreted.** This crate's are its own, and it cannot reproduce
+Flyway's for the migrations Flyway applied. Reimplementing that algorithm from documentation was
+rejected: it could not be verified against a real Flyway-migrated database from here, and a wrong
+guess means either re-running migrations on a live hotel or refusing to start a healthy one. An
+existing history is instead *adopted* — its versions are taken as applied, with no fingerprint
+recorded, because recording one that was never checked would be a lie shaped like a guarantee.
+Migrations applied from here on carry one.
+
+**What the fingerprint normalises is decided by what a checkout does, not by taste.** Carriage
+returns are dropped, because the same file is `\r\n` on a Windows checkout and `\n` on a build
+machine, and without this, moving between them invalidates every migration at once — whose obvious
+remedy, switching the checking off, is the worst available outcome. Trailing blank space is
+ignored, because editors add and remove a final newline freely. Nothing else: whitespace inside the
+file may be inside a string literal that reaches the database.
+
+**Out-of-order migrations are refused**, matching the reference implementation, which leaves
+Flyway's `outOfOrder` unset. With timestamped versions this does happen — two branches, the older
+merging second — and the migration has to be renamed. That is a nuisance; running it after a later
+one has already run means running it in an order no database will ever see again.
+
 ## One decision that needs a second opinion
 
 The reference implementation schedules room cycles with Java's `scheduleAtFixedRate`, which never
