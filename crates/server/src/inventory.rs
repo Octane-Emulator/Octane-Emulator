@@ -1,26 +1,52 @@
-//! The furniture somebody has that is in no room.
+//! What somebody has that is in no room.
 
 use std::collections::{BTreeMap, HashMap};
+use std::hash::Hash;
 
-use polaris_game::{Item, ItemId, VisitId};
+use polaris_game::{Bot, BotId, Item, ItemId, VisitId};
 
-/// The furniture somebody has that is in no room, for as long as they are in the hotel.
+/// Something that is in one place at a time: in a room, or with whom it belongs to.
+pub(crate) trait Belonging: Clone {
+    /// What it is known by.
+    type Id: Copy + Ord + Hash;
+
+    /// Which one it is.
+    fn id(&self) -> Self::Id;
+}
+
+impl Belonging for Item {
+    type Id = ItemId;
+
+    fn id(&self) -> ItemId {
+        self.id
+    }
+}
+
+impl Belonging for Bot {
+    type Id = BotId;
+
+    fn id(&self) -> BotId {
+        self.id
+    }
+}
+
+/// Everything of one kind that somebody has and is in no room, for as long as they are in the hotel.
 ///
 /// It is read from the database once, when they come in. Until it has been, whatever is picked up or
 /// put down is kept aside: what the database says may be from before or from after it.
 #[derive(Debug)]
-pub(crate) enum Inventory {
+pub(crate) enum Inventory<T: Belonging> {
     /// What is in it is not known yet.
-    Unread(Changes),
+    Unread(Changes<T>),
     /// This is in it.
-    Read(BTreeMap<ItemId, Held>),
+    Read(BTreeMap<T::Id, Held<T>>),
 }
 
 /// What happened to an inventory nobody has read yet.
-#[derive(Debug, Default)]
-pub(crate) struct Changes {
-    /// What came back, or, without an item, what has gone. The last word on each stands.
-    items: HashMap<ItemId, Option<Item>>,
+#[derive(Debug)]
+pub(crate) struct Changes<T: Belonging> {
+    /// What came back, or, with nothing beside it, what has gone. The last word on each stands.
+    things: HashMap<T::Id, Option<T>>,
     /// Whether the client has asked for the list.
     is_awaited: bool,
     /// Whether the database was asked in vain.
@@ -29,39 +55,49 @@ pub(crate) struct Changes {
 
 /// Something in an inventory.
 #[derive(Debug)]
-pub(crate) struct Held {
-    item: Item,
+pub(crate) struct Held<T> {
+    thing: T,
     /// The visit it is being put down on. It stays here until the room says that it has it, so that
     /// nothing is lost with a room that never answers.
     going: Option<VisitId>,
 }
 
-impl Held {
-    const fn resting(item: Item) -> Self {
-        Self { item, going: None }
+impl<T> Held<T> {
+    const fn resting(thing: T) -> Self {
+        Self { thing, going: None }
     }
 }
 
-impl Default for Inventory {
+impl<T: Belonging> Default for Changes<T> {
+    fn default() -> Self {
+        Self {
+            things: HashMap::new(),
+            is_awaited: false,
+            is_lost: false,
+        }
+    }
+}
+
+impl<T: Belonging> Default for Inventory<T> {
     fn default() -> Self {
         Self::Unread(Changes::default())
     }
 }
 
-impl Inventory {
+impl<T: Belonging> Inventory<T> {
     /// Fills it with what the database has. Says whether the client is waiting for the list.
-    pub(crate) fn fill(&mut self, items: Vec<Item>) -> bool {
+    pub(crate) fn fill(&mut self, things: Vec<T>) -> bool {
         let Self::Unread(changes) = self else {
             return false;
         };
         let changes = std::mem::take(changes);
-        let mut held: BTreeMap<ItemId, Held> = items
+        let mut held: BTreeMap<T::Id, Held<T>> = things
             .into_iter()
-            .map(|item| (item.id, Held::resting(item)))
+            .map(|thing| (thing.id(), Held::resting(thing)))
             .collect();
-        for (id, change) in changes.items {
+        for (id, change) in changes.things {
             match change {
-                Some(item) => held.insert(id, Held::resting(item)),
+                Some(thing) => held.insert(id, Held::resting(thing)),
                 None => held.remove(&id),
             };
         }
@@ -86,18 +122,26 @@ impl Inventory {
 
     /// Everything in it, for a client that asks. Without an answer the client is to have it as soon
     /// as it has been read.
-    pub(crate) fn list(&mut self) -> Option<Vec<&Item>> {
+    pub(crate) fn list(&mut self) -> Option<Vec<&T>> {
         match self {
             Self::Unread(changes) => {
                 changes.is_awaited = true;
                 None
             }
-            Self::Read(held) => Some(held.values().map(|held| &held.item).collect()),
+            Self::Read(held) => Some(held.values().map(|held| &held.thing).collect()),
         }
     }
 
-    /// A copy to be put down in a room, unless it is on its way to one already.
-    pub(crate) fn send(&mut self, id: ItemId, visit: VisitId) -> Option<Item> {
+    /// How much is in it, as far as is known.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Unread(changes) => changes.things.values().flatten().count(),
+            Self::Read(held) => held.len(),
+        }
+    }
+
+    /// Something to be put down in a room, unless it is on its way to one already.
+    pub(crate) fn send(&mut self, id: T::Id, visit: VisitId) -> Option<T> {
         match self {
             Self::Unread(_) => None,
             Self::Read(held) => held
@@ -105,13 +149,13 @@ impl Inventory {
                 .filter(|held| held.going.is_none())
                 .map(|held| {
                     held.going = Some(visit);
-                    held.item.clone()
+                    held.thing.clone()
                 }),
         }
     }
 
-    /// The room did not take a copy.
-    pub(crate) fn keep(&mut self, id: ItemId) {
+    /// The room did not take something.
+    pub(crate) fn keep(&mut self, id: T::Id) {
         if let Self::Read(held) = self
             && let Some(held) = held.get_mut(&id)
         {
@@ -128,11 +172,11 @@ impl Inventory {
         }
     }
 
-    /// A room has a copy now.
-    pub(crate) fn remove(&mut self, id: ItemId) {
+    /// A room has something now.
+    pub(crate) fn remove(&mut self, id: T::Id) {
         match self {
             Self::Unread(changes) => {
-                changes.items.insert(id, None);
+                changes.things.insert(id, None);
             }
             Self::Read(held) => {
                 held.remove(&id);
@@ -140,30 +184,42 @@ impl Inventory {
         }
     }
 
-    /// A copy has come back from a room.
-    pub(crate) fn add(&mut self, item: Item) {
+    /// Something has come back from a room.
+    pub(crate) fn add(&mut self, thing: T) {
         match self {
             Self::Unread(changes) => {
-                changes.items.insert(item.id, Some(item));
+                changes.things.insert(thing.id(), Some(thing));
             }
             Self::Read(held) => {
-                held.insert(item.id, Held::resting(item));
+                held.insert(thing.id(), Held::resting(thing));
             }
         }
+    }
+
+    /// Empties it, and says what was in it, but for what is on its way to a room. `None` when that is
+    /// not known yet.
+    pub(crate) fn clear(&mut self) -> Option<Vec<T::Id>> {
+        let Self::Read(held) = self else {
+            return None;
+        };
+        let resting = held.iter().filter(|(_, held)| held.going.is_none());
+        let gone: Vec<T::Id> = resting.map(|(&id, _)| id).collect();
+        held.retain(|_, held| held.going.is_some());
+        Some(gone)
     }
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use polaris_game::{ItemId, VisitId};
+    use polaris_game::{Item, ItemId, VisitId};
 
     use super::Inventory;
     use crate::sample;
 
     const VISIT: VisitId = VisitId::new(1);
 
-    fn ids(inventory: &mut Inventory) -> Vec<i32> {
+    fn ids(inventory: &mut Inventory<Item>) -> Vec<i32> {
         let items = inventory.list().unwrap();
         items.iter().map(|item| item.id.get()).collect()
     }
@@ -202,5 +258,19 @@ mod tests {
 
         inventory.remove(id);
         assert_eq!(ids(&mut inventory), [0; 0]);
+    }
+
+    #[test]
+    fn what_is_on_its_way_to_a_room_is_not_cleared_away() {
+        let mut inventory = Inventory::default();
+        inventory.add(sample::item(1, 7));
+        inventory.remove(ItemId::new(2));
+        assert_eq!((inventory.len(), inventory.clear()), (1, None));
+        inventory.fill([1, 2, 3].map(|id| sample::item(id, 7)).into());
+        assert_eq!(inventory.len(), 2);
+
+        inventory.send(ItemId::new(3), VISIT);
+        assert_eq!(inventory.clear(), Some(vec![ItemId::new(1)]));
+        assert_eq!(ids(&mut inventory), [3]);
     }
 }

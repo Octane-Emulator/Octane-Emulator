@@ -6,6 +6,7 @@
 //!
 //! - [`Editor`] makes what somebody writes fit to be said: [`WordFilter`] takes out what nobody
 //!   should read, and [`Bubbles`] says who may wear which speech bubble.
+//! - [`settle`] and [`without_markup`] leave of a text what is not meant for a browser.
 //! - [`Pace`] notices when somebody says too much.
 //! - [`ChatRecord`] is what stays with an account: whom they ignore, and until when they are muted.
 
@@ -14,13 +15,16 @@ pub mod packet;
 mod bubble;
 mod editor;
 mod filter;
+mod markup;
 mod pace;
 mod record;
 pub(crate) mod table;
 
 pub use bubble::{Bubble, Bubbles};
+pub(crate) use editor::shorten;
 pub use editor::{Editor, Wording};
 pub use filter::{Judgement, Word, WordFilter, plain};
+pub use markup::{settle, without_markup};
 pub use pace::{FloodRules, OnFlood, Pace, Verdict};
 pub use record::{ChatRecord, Ignored};
 
@@ -124,6 +128,7 @@ pub fn ears(account: &Account) -> Ears {
         masked: record.masked_words.clone(),
         hears_whispers: account.rank.holds("acc_see_whispers"),
         draws_old_chat: account.preferences.old_chat,
+        ignores_bots: account.preferences.ignores_bots,
     }
 }
 

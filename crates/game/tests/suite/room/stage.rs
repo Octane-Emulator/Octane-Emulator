@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use polaris_game::room::bot::BotEntry;
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
@@ -39,11 +40,31 @@ impl Client for Ear {
     }
 }
 
+/// A ledger that keeps what is entered about bots.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Pages(Arc<Mutex<Vec<BotEntry>>>);
+
+impl Pages {
+    /// What was entered since last asked.
+    pub(super) fn take(&self) -> Vec<BotEntry> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+}
+
+impl Ledger for Pages {
+    fn enter(&self, entry: Entry) {
+        match entry {
+            Entry::Bot(entry) => self.0.lock().unwrap().push(entry),
+            other => panic!("there is no furniture here: {other:?}"),
+        }
+    }
+}
+
 struct NoLedger;
 
 impl Ledger for NoLedger {
     fn enter(&self, entry: Entry) {
-        panic!("there is no furniture here: {entry:?}");
+        panic!("there is nothing here: {entry:?}");
     }
 }
 
@@ -55,7 +76,22 @@ fn in_words(packet: &Packet) -> String {
     let mut body = PacketReader::new(frame.body);
     match packet.header().get() {
         122 => "hotel view".to_owned(),
-        374 => format!("users: {}", body.read_i32().unwrap()),
+        69 => format!("menu of {}", body.read_i32().unwrap()),
+        296 => format!("opens {}", body.read_i32().unwrap()),
+        374 => {
+            let count = body.read_i32().unwrap();
+            if body.read_i32().unwrap() >= 0 {
+                return format!("users: {count}");
+            }
+            let [name, motto] = std::array::from_fn(|_| body.read_string().unwrap());
+            format!("bots: {count}, first {name}: {motto}")
+        }
+        639 => format!("bot refused: {}", body.read_i32().unwrap()),
+        1618 => {
+            body.read_bytes(8).unwrap();
+            format!("set to {}", body.read_string().unwrap())
+        }
+        1992 => "refused".to_owned(),
         1301 => "floor".to_owned(),
         1369 => "things on the walls".to_owned(),
         1778 => "things on the floor".to_owned(),
@@ -134,7 +170,7 @@ pub(super) fn at(x: u16, y: u16) -> Position {
     Position::new(x, y)
 }
 
-/// A room without furniture, and so with nothing to enter in its ledger.
+/// A room without furniture or bots, and so with nothing to enter in its ledger.
 pub(super) fn bare(layout: Layout, settings: Settings) -> Room<Ear> {
     Room::new(
         RoomId::new(1),
@@ -148,6 +184,19 @@ pub(super) fn bare(layout: Layout, settings: Settings) -> Room<Ear> {
 pub(super) fn room_with(settings: Settings) -> Room<Ear> {
     let layout = Layout::parse(MODEL, 0, 1, 2).unwrap();
     bare(layout, settings)
+}
+
+/// A room that enters what happens to its bots in a ledger.
+pub(super) fn room_with_ledger(settings: Settings) -> (Room<Ear>, Pages) {
+    let pages = Pages::default();
+    let room = Room::new(
+        RoomId::new(1),
+        Layout::parse(MODEL, 0, 1, 2).unwrap(),
+        settings,
+        Arrangement::default(),
+        pages.clone(),
+    );
+    (room, pages)
 }
 
 pub(super) fn room() -> Room<Ear> {

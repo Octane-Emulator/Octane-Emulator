@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use polaris_game::furniture::WallPlace;
-use polaris_game::{Direction, ItemId, Placement, Position};
+use polaris_game::{BotId, Direction, ItemId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use crate::chat::{Said, Tone};
@@ -21,7 +21,9 @@ const PLACE_ITEM: Header = Header::new(1258);
 const TALK: Header = Header::new(1314);
 const STOP_TYPING: Header = Header::new(1474);
 const WHISPER: Header = Header::new(1543);
+const PLACE_BOT: Header = Header::new(1592);
 const START_TYPING: Header = Header::new(1597);
+const BOT_SETTING: Header = Header::new(1986);
 const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
 const ROOM_DATA: Header = Header::new(2230);
@@ -30,17 +32,21 @@ const LOAD_ROOM: Header = Header::new(2312);
 const LOG_IN: Header = Header::new(2419);
 const DISCONNECT: Header = Header::new(2445);
 const MACHINE: Header = Header::new(2490);
+const TEACH_BOT: Header = Header::new(2624);
 const INVENTORY: Header = Header::new(3150);
 const LOOK: Header = Header::new(3301);
 const IGNORE: Header = Header::new(3314);
 const WALK: Header = Header::new(3320);
+const PICK_UP_BOT: Header = Header::new(3323);
 const PICK_UP: Header = Header::new(3456);
 /// What a client asks for the inventory with when it is in front of the hotel.
 const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
+const BOTS: Header = Header::new(3848);
 const IGNORED_USERS: Header = Header::new(3878);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
 const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
+const MOVE_BOT: Header = Header::new(9498);
 
 /// The packet a client answers a ping with. It is not a request: whoever sent the ping sees to it.
 pub const PONG: Header = Header::new(2596);
@@ -62,6 +68,7 @@ const COLOUR_LENGTH: usize = 32;
 pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
+        TEACH_BOT => Some(Duration::from_millis(200)),
         INVENTORY | INVENTORY_FROM_OUTSIDE => Some(Duration::from_millis(500)),
         _ => None,
     }
@@ -115,6 +122,19 @@ pub enum Request {
     PickUp(ItemId),
     /// Somebody uses something.
     Use(ItemId),
+    /// It wants to know what bots somebody has that are in no room.
+    Bots,
+    /// Somebody puts a bot of theirs in the room. `None` is no square that any floor has.
+    PlaceBot(BotId, Option<Position>),
+    /// Somebody sets a bot down somewhere else, or turns it.
+    MoveBot(BotId, Option<Position>, Direction),
+    /// Somebody takes a bot out of the room.
+    PickUpBot(BotId),
+    /// Somebody is about to change something about a bot, by the client's number for it, and the
+    /// client wants to know how it is.
+    BotSetting(BotId, i32),
+    /// Somebody changes something about a bot, by the client's number for it, to this.
+    TeachBot(BotId, i32, String),
     /// Somebody says something.
     Say(Said),
     /// Somebody starts typing, or stops.
@@ -189,6 +209,20 @@ impl Request {
             }
             // Which state the client expects it to get follows. It gets the one that comes next.
             USE_FLOOR_ITEM | USE_WALL_ITEM => Self::Use(ItemId::new(body.read_i32()?)),
+            BOTS => Self::Bots,
+            PLACE_BOT => Self::PlaceBot(bot(&mut body)?, position(&mut body)?),
+            MOVE_BOT => Self::MoveBot(
+                bot(&mut body)?,
+                position(&mut body)?,
+                Direction::from_rotation(body.read_i32()?),
+            ),
+            PICK_UP_BOT => Self::PickUpBot(bot(&mut body)?),
+            BOT_SETTING => Self::BotSetting(bot(&mut body)?, body.read_i32()?),
+            TEACH_BOT => Self::TeachBot(
+                bot(&mut body)?,
+                body.read_i32()?,
+                body.read_string()?.into_owned(),
+            ),
             TALK => said(&mut body, |text| (Tone::Talk, text))?,
             SHOUT => said(&mut body, |text| (Tone::Shout, text))?,
             // Whom to, and then what: a name has no space in it.
@@ -241,6 +275,11 @@ fn position(body: &mut PacketReader<'_>) -> Result<Option<Position>, ReadError> 
         .map(|(x, y)| Position::new(x, y)))
 }
 
+/// A bot, which a client knows by a number below zero once it is in a room.
+fn bot(body: &mut PacketReader<'_>) -> Result<BotId, ReadError> {
+    Ok(BotId::new(body.read_i32()?.checked_abs().unwrap_or(0)))
+}
+
 /// What is to be put down, and where: `12 3 4 2` on the floor, `12 :w=3,4 l=12,30 l` on a wall.
 fn placement(text: &str) -> (ItemId, Option<Placement>) {
     let mut words = text.splitn(2, ' ');
@@ -268,7 +307,7 @@ fn placement(text: &str) -> (ItemId, Option<Placement>) {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use polaris_game::furniture::WallPlace;
-    use polaris_game::{Direction, ItemId, Placement, Position};
+    use polaris_game::{BotId, Direction, ItemId, Placement, Position};
     use polaris_protocol::{Header, PacketWriter, frame};
 
     use super::Request;
@@ -379,6 +418,35 @@ mod tests {
         assert_eq!(
             request,
             Some(Request::Move(ItemId::new(12), nowhere, Direction::West))
+        );
+    }
+
+    #[test]
+    fn a_bot_is_the_same_in_a_room_and_out_of_it() {
+        let numbers = |header, numbers: &[i32]| {
+            read(header, |body| {
+                for &number in numbers {
+                    body.write_i32(number);
+                }
+            })
+        };
+        let bot = BotId::new(12);
+        let square = Some(Position::new(3, 4));
+        assert_eq!(
+            numbers(1592, &[12, 3, 4]),
+            Some(Request::PlaceBot(bot, square))
+        );
+        assert_eq!(
+            numbers(9498, &[-12, 3, 4, 2]),
+            Some(Request::MoveBot(bot, square, Direction::East))
+        );
+        assert_eq!(numbers(3323, &[-12]), Some(Request::PickUpBot(bot)));
+        assert_eq!(numbers(1986, &[-12, 5]), Some(Request::BotSetting(bot, 5)));
+        let nobody = BotId::new(0);
+        assert_eq!(numbers(3323, &[i32::MIN]), Some(Request::PickUpBot(nobody)));
+        assert_eq!(
+            numbers(1592, &[12, -1, 4]),
+            Some(Request::PlaceBot(bot, None))
         );
     }
 

@@ -1,9 +1,10 @@
 //! Doing what people type with a colon in front.
 //!
 //! Each file has the instructions of one kind: what somebody has themselves or others in their room
-//! [do](doing), what they are [told](telling), how [order] is kept, and what is
-//! [run](running) of the room and the hotel.
+//! [do](doing), what they are [told](telling), how [order] is kept, what becomes of [bots], and what
+//! is [run](running) of the room and the hotel.
 
+mod bots;
 mod doing;
 mod order;
 mod running;
@@ -17,6 +18,7 @@ use super::entrance::key;
 use super::{Hotel, Moment};
 use crate::account::Rank;
 use crate::command::{self, Instruction, Typed, Verb};
+use crate::knowledge::Subject;
 
 /// Whoever holds this has the rights of an owner in a room as far as commands go.
 const DECORATES: &str = "acc_placefurni";
@@ -160,16 +162,22 @@ impl Hotel {
             Verb::Summon => self.summon(by, typed, now),
             Verb::SummonRank => self.summon_rank(by, typed, now),
 
+            Verb::Bots => return self.tell_bots(by),
+            Verb::FreezeBots => self.freeze_bots(by),
+            Verb::MuteBots => self.mute_bots(by),
+            Verb::EmptyBots => return self.empty_bots(by, typed),
+
             Verb::SetMax => self.set_max(by, typed),
             Verb::Diagonal => return self.toggle_diagonals(by),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),
             Verb::ReloadRoom => self.reload_room(by, now),
             Verb::UnloadRoom => self.unload_room(by),
-            Verb::UpdateBubbles => self.learn(by, crate::knowledge::Subject::Bubbles),
-            Verb::UpdatePermissions => self.learn(by, crate::knowledge::Subject::Ranks),
-            Verb::UpdateTexts => self.learn(by, crate::knowledge::Subject::Texts),
-            Verb::UpdateWordFilter => self.learn(by, crate::knowledge::Subject::Words),
+            Verb::UpdateBots => self.learn(by, Subject::Menu),
+            Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
+            Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
+            Verb::UpdateTexts => self.learn(by, Subject::Texts),
+            Verb::UpdateWordFilter => self.learn(by, Subject::Words),
             Verb::Shutdown => self.announce_closing(by, typed, now),
         }
         Outcome::Done

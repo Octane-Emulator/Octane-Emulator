@@ -8,6 +8,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use polaris_game::furniture::Owner;
+use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Layout, Pace, Room, Rules, Settings,
@@ -18,7 +20,7 @@ use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::RoomId;
 
 use super::entrance::key;
-use super::furniture::{Books, FURNITURE};
+use super::ledger::{Books, MOVABLES};
 use super::{Hotel, Message, Moment, command};
 use crate::account::Account;
 use crate::chat::{self, packet as chat_packet};
@@ -29,7 +31,7 @@ use crate::room::occupant::Occupant;
 use crate::room::packet::{self, Occasion, Refusal};
 use crate::room::{RoomRecord, Standing};
 use crate::session::{Invitation, Place, Session, Stage, Stay};
-use crate::store::StoreError;
+use crate::store::{Desk, StoreError};
 
 /// Asking for the same room again this soon is the client stuttering.
 const STUTTER: Duration = Duration::from_secs(1);
@@ -62,8 +64,23 @@ pub type Found = Result<Option<Box<(RoomRecord, Standing)>>, StoreError>;
 pub struct Interior {
     /// The furniture in it.
     pub arrangement: Arrangement,
+    /// The bots in it.
+    pub bots: Vec<Lodger>,
     /// The words it does not allow.
     pub banned_words: Vec<String>,
+}
+
+/// Somebody's visit to a room, for as long as it lasts.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Visit {
+    /// The connection they are on.
+    pub(super) id: ConnectionId,
+    /// Who they are.
+    user: i32,
+    /// Which room.
+    room: i32,
+    /// When they came, in seconds since 1970.
+    since: i64,
 }
 
 /// A room people are in, as far as the hotel has to know of it.
@@ -77,6 +94,8 @@ pub(super) struct OpenRoom {
     pub(super) max_users: i32,
     /// Whether people walk diagonally.
     pub(super) allows_diagonals: bool,
+    /// Whether its bots may walk.
+    pub(super) lets_bots_walk: bool,
     /// Whether only those with rights may say something.
     pub(super) is_muted: bool,
     /// How it is being closed, if it is. Nobody gets in any more.
@@ -287,11 +306,12 @@ impl Hotel {
     fn look_inside(&self, room: i32, allows_underpass: bool, now: Moment) {
         let catalogue = Arc::clone(&self.catalogue);
         self.desk.ask(
-            FURNITURE,
+            MOVABLES,
             move |store| {
                 let stored = store.furniture_in(room)?;
                 Ok(Box::new(Interior {
                     arrangement: catalogue.arrange(stored, allows_underpass, now.seconds()),
+                    bots: store.bots_in(room)?,
                     banned_words: store.banned_words(room)?,
                 }))
             },
@@ -327,7 +347,7 @@ impl Hotel {
                 }
             };
             if let Some(interior) = interior.take() {
-                is_open = self.open_room(&at.0, *interior);
+                is_open = self.open_room(&at.0, *interior, now);
             }
             if is_open {
                 self.go_in(id, *at, now);
@@ -359,7 +379,21 @@ impl Hotel {
             is_frozen: false,
             leaps: false,
         });
-        self.visits.insert(visit, (id, room.id));
+        let (user, came_at) = (guest.account.id, now.seconds());
+        self.visits.insert(
+            visit,
+            Visit {
+                id,
+                user,
+                room: room.id,
+                since: came_at,
+            },
+        );
+        let place = room.id;
+        self.desk
+            .note(key(place), "who came to a room", move |store| {
+                store.entered(place, user, came_at)
+            });
         open.crowd = open.crowd.saturating_add(1);
         // Where they may not hurry they stop doing so, for good.
         guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
@@ -390,7 +424,7 @@ impl Hotel {
     }
 
     /// Opens a room with this in it.
-    fn open_room(&mut self, room: &RoomRecord, interior: Interior) -> bool {
+    fn open_room(&mut self, room: &RoomRecord, interior: Interior, now: Moment) -> bool {
         let model = &room.model;
         let layout = Layout::parse(
             &model.squares,
@@ -408,10 +442,15 @@ impl Hotel {
         let running = Room::new(
             RoomId::new(room.id),
             layout,
-            settings(room, interior.banned_words, &self.house),
+            Settings {
+                bots: self.bot_rules(),
+                seed: seed(room.id, now),
+                ..settings(room, interior.banned_words, &self.house)
+            },
             interior.arrangement,
             Books::new(room.id, self.inbox.clone()),
-        );
+        )
+        .with_bots(interior.bots);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
             return false;
@@ -423,6 +462,7 @@ impl Hotel {
                 owner: room.owner_id,
                 max_users: room.max_users,
                 allows_diagonals: room.allows_diagonals,
+                lets_bots_walk: true,
                 is_muted: false,
                 closing: None,
             },
@@ -510,9 +550,11 @@ impl Hotel {
 
     /// A visit is over, for whatever reason: every one that began ends here, once.
     pub(super) fn visit_ended(&mut self, visit: VisitId, why: Option<Departure>, now: Moment) {
-        let Some((id, room)) = self.visits.remove(&visit) else {
+        let Some(ended) = self.visits.remove(&visit) else {
             return;
         };
+        write_down_exit(&self.desk, ended, now);
+        let Visit { id, room, .. } = ended;
         let was_there = self.see_out(id, visit, why);
         let Some(open) = self.open.get_mut(&room) else {
             return;
@@ -535,7 +577,8 @@ impl Hotel {
         let Some(guest) = session.guest() else {
             return false;
         };
-        guest.inventory.keep_all(visit);
+        guest.furniture.keep_all(visit);
+        guest.bots.keep_all(visit);
         // Otherwise they may be somewhere else by now.
         if guest.stay().is_none_or(|stay| stay.visit != visit) {
             return false;
@@ -582,6 +625,18 @@ fn turn_away(session: &Session, room: &RoomRecord, why: Turned) {
     session.send(hotel_view());
 }
 
+/// Has the database take down that somebody is out of a room.
+pub(super) fn write_down_exit(desk: &Desk, visit: Visit, now: Moment) {
+    desk.note(key(visit.room), "who left a room", move |store| {
+        store.left(visit.room, visit.user, visit.since, now.seconds())
+    });
+}
+
+/// Where the luck of a room starts: somewhere else each time it opens.
+fn seed(room: i32, now: Moment) -> u64 {
+    key(room).rotate_left(32) ^ now.millis.unsigned_abs()
+}
+
 /// How a room runs, by its own settings and the hotel's.
 fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Settings {
     Settings {
@@ -607,6 +662,14 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
         // A room goes through two cycles a second.
         hold_for: (house.hold_for > 0).then(|| house.hold_for.saturating_mul(2)),
         is_public: room.is_public,
+        name: room.name.clone(),
+        owner: Owner {
+            id: room.owner_id,
+            name: room.owner_name.as_str().into(),
+        },
+        // They come with the hotel's, which are no setting of the room.
+        bots: BotRules::default(),
+        seed: 0,
     }
 }
 

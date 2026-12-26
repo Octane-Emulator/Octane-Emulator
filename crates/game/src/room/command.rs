@@ -1,7 +1,10 @@
 //! What can be asked of a room.
 
+use std::sync::Arc;
+
 use polaris_protocol::Packet;
 
+use super::bot::{Bot, BotId, Briefing, Lesson, Licence, Serve};
 use super::chat::{Ears, Line, Presence};
 use super::order::{Order, Shove};
 use super::profile::Profile;
@@ -93,4 +96,21 @@ pub enum Command<C> {
     Survey(VisitId, Question),
     /// Whether people may walk diagonally from now on.
     AllowDiagonals(bool),
+    /// Somebody puts a bot of theirs in the room. The [`Ledger`](super::Ledger) says what became of
+    /// it, as for furniture.
+    PlaceBot(VisitId, Box<Bot>, Position, Licence),
+    /// Somebody sets a bot down somewhere else, or turns it.
+    MoveBot(VisitId, BotId, Position, Direction),
+    /// Somebody takes a bot out of the room.
+    TakeBot(VisitId, BotId, Licence),
+    /// Somebody wants to know how something about a bot is set, by the client's number for it.
+    AskBot(VisitId, BotId, i32),
+    /// Somebody teaches a bot something.
+    Teach(VisitId, BotId, Box<Lesson>),
+    /// The hotel has found out for a doorman who has called.
+    Brief(Box<Briefing>),
+    /// Whether bots may walk from now on.
+    AllowBotsToWalk(bool),
+    /// What barkeepers have from now on.
+    ServeFrom(Arc<[Serve]>),
 }

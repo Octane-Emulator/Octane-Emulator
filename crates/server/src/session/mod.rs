@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::time::Instant;
 
-use polaris_game::{Rights, VisitId};
+use polaris_game::{Bot, Item, Rights, VisitId};
 use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
@@ -20,7 +20,7 @@ pub use request::{ENTRY_BURST, PONG, Request};
 
 use crate::account::Account;
 use crate::chat::Pace;
-use crate::furniture::Inventory;
+use crate::inventory::Inventory;
 use crate::room::{RoomRecord, Standing};
 use crate::store::Caller;
 
@@ -66,7 +66,9 @@ pub(crate) struct Guest {
     /// Where.
     pub(crate) place: Place,
     /// The furniture they have that is in no room.
-    pub(crate) inventory: Inventory,
+    pub(crate) furniture: Inventory<Item>,
+    /// The bots they have that are in no room.
+    pub(crate) bots: Inventory<Bot>,
     /// The room they last asked for, and when.
     pub(crate) last_asked: Option<(i32, Instant)>,
     /// How much they have been saying.
@@ -85,7 +87,8 @@ impl Guest {
         Self {
             account,
             place: Place::Front,
-            inventory: Inventory::default(),
+            furniture: Inventory::default(),
+            bots: Inventory::default(),
             last_asked: None,
             pace: Pace::default(),
             effect: 0,

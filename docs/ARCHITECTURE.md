@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture and chat **done**, 182 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat and bots **done**, 212 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat and the first commands **done**, 183 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots and the first commands **done**, 230 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -127,8 +127,8 @@ git worktree add ../polaris-rs-oracle 6122213
 What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, came the same way from
 `dev` at `3b10d6a`: the composers were the emulator's own and only what they ask was made up. Its
 opening comment says what every field is, which is all it takes to ask the same again. So did
-`inventory.txt`, `chat.txt` and `commands.txt` beside it, `furnished_rooms.txt`, `furniture_kinds.txt`,
-`chat.txt` and `orders.txt` in `game`, and `badges.txt` in `badge`.
+`inventory.txt`, `chat.txt`, `commands.txt` and `bots.txt` beside it, `furnished_rooms.txt`,
+`furniture_kinds.txt`, `chat.txt`, `orders.txt` and `bots.txt` in `game`, and `badges.txt` in `badge`.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
@@ -234,13 +234,14 @@ in: a room that opened empty would have people put things where others already a
 **A piece of furniture is always in one place.** It is in somebody's inventory, on its way into a room,
 or in a room, and only the hotel's thread moves it on. A request to put something down takes it out of
 the inventory there and then, so asking twice puts down one; the room answers that it stands or that it
-was refused, and if the room goes before it has answered, everything on its way there goes back.
+was refused, and if the room goes before it has answered, everything on its way there goes back. The same
+holds for bots.
 
-**Everything about furniture is written by one clerk**, in the order it happened. When the hotel closes,
+**Everything about furniture and bots is written by one clerk**, in the order it happened. When the hotel closes,
 the rooms go first and what they still had to say is written after them.
 
-**The crate is laid out by subject.** An account, a room, furniture, chat and a session each keep together what they are,
-what a client is told of them and how they are read from the database. A new subject is a new folder.
+**The crate is laid out by subject.** An account, a room, furniture, bots, chat and a session each keep
+together what they are, what a client is told of them and how they are read from the database. A new subject is a new folder.
 
 **How a connection is closed says whether to come back.** The client reconnects by itself after any close
 but one with code 1000. That one is for whoever should stay away: a ticket nobody knows, a ban, a login
@@ -424,8 +425,9 @@ Where this differs from the emulator, on purpose:
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
 An empty room asks its shard to close it after half a minute. Not here yet: who may come in at all
-(passwords, bans, doorbells, full rooms), bots, pets, teleporters, dances and signs, and the reading
-of the client's own packets, which comes with joining this to `net` and `session`.
+(passwords, bans, doorbells, full rooms), pets, teleporters, signs, the place people have among those with
+most badges, which their client is told is none, and the reading of the client's own packets, which
+comes with joining this to `net` and `session`.
 
 ## Furniture
 
@@ -486,7 +488,7 @@ Where this differs from the emulator, on purpose:
 | A line cut to length in the middle of an emoji | ends in half of one | ends before it |
 | A copy with somebody's own words taken out | loses the line's colour | keeps it |
 
-Not here yet: mentions; bots, wired and furniture that listen; tents and places that mute; mutes by the
+Not here yet: mentions; wired and furniture that listen; tents and places that mute; mutes by the
 owner of a room, but for the whole room at once; the ticket and the notice to staff
 that a reported word raises; and changing the words of a room or one's own.
 
@@ -496,7 +498,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 54 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 59 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -537,10 +539,51 @@ told the same, but for this:
 | `:lay` where there is no room to lie | is said aloud | does nothing |
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
-Not here yet, and said aloud until then: what gives and takes money, badges and furniture; bots, pets and
+Not here yet, and said aloud until then: what gives and takes money, badges and furniture; pets and
 rollers; bans, `:userinfo`, and what else is the moderators'; `:mimic`, `:transform` and `:control`; what
 has the shop, the navigator and other unwritten parts read anew; and stopping trades before the hotel
 closes, as there are none.
+
+## Bots
+
+A bot is a unit in a room that belongs to somebody who need not be there.
+
+| Where | Holds |
+|---|---|
+| `room/bot/` in `game` | what a bot does: strolling, saying its lines, serving, telling who has called, and being put down, taught and taken back |
+| `bot/` in `server` | whose bots there are, what may be made of one, and how that is written down |
+| `hotel/bots.rs` in `server` | what comes of what people ask of them |
+
+**A trade is all there is to tell one bot from another.** A barkeeper listens for what it has and brings
+it. A doorman tells the owner of the room who has called since they were last in the hotel. The rest have
+none. A bot in the database whose kind nobody knows is left out of its room and stays as it was.
+
+**A room does not know who has called.** It says that its owner has come to a doorman; the hotel looks up
+who has called and hands the room what to say, ready to be said.
+
+**A room has luck of its own.** Where a bot strolls to, what it says and when are drawn from a seed the
+room is given when it opens. A test gives it one and knows what is coming.
+
+`bots.txt` in `game` holds what a room says of its bots, and `bots.txt` in `server` what becomes of seven
+hundred things to say, sent by clients that mean well and by others. Beyond that, two clients did the same
+73 things in both hotels and were told the same, but for this:
+
+| Thing | The emulator | Here |
+|---|---|---|
+| A bot that is to look like its owner | everybody is told twice | told once |
+| A bot that has never had anything to say | has one line with nothing in it | has none, and the client offers to write some |
+| Markup in a motto that is written as something else, such as `&lt;b&gt;` | is markup once it is read | is taken out as well, as it is from a bot's lines |
+| `:update_bots` | answers nothing | says that it is done |
+| `:emptybots` with the name of somebody else, for whoever may not do that | does away with their own bots | is refused |
+| A bot that stays where it is, just put down | walks to whoever it serves until the room is loaded again | hands things over from where it stands |
+| A bot that has been moved | strolls around where it was | strolls around where it is |
+| A barkeeper that cannot get to somebody | goes on holding what they asked for | hands it over if it is near enough, or puts it away |
+| A word to order by, in another script than the Latin | never heard | heard |
+| A "yes" to a doorman with nobody to tell of | is answered with a list of 0 visits | is not answered |
+| Dates by the pattern hotels come with, `yyyy-mm-dd HH:mm` | have the minute in place of the month, by the clock of the machine | have the month, by the clock of the hotel |
+
+Not here yet: Frank, who has a conversation to hold and stands about like any other bot; bots that wired
+has talk, walk or follow somebody; and buying one, as there is no shop.
 
 ## Guild badges
 

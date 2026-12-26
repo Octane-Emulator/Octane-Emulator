@@ -30,10 +30,11 @@ impl<C: Client> Room<C> {
             }
         };
         if let Err(why) = placed {
+            // They may try again as soon as they are told, and have to have it back by then.
+            self.ledger.enter(Entry::Refused(visit, item.id));
             if let Some(why) = why {
                 self.refuse(visit, why);
             }
-            self.ledger.enter(Entry::Refused(visit, item.id));
         }
     }
 
@@ -306,10 +307,11 @@ impl<C: Client> Room<C> {
         self.ledger.enter(Entry::Changed((&used).into()));
     }
 
-    /// Takes everybody on something that has changed height along with it.
+    /// Takes everybody and every bot on something that has changed height along with it.
     fn lift_people(&mut self, lift: &FloorItem, squares: &[Position]) {
-        for visitor in &mut self.visitors {
-            let unit = &mut visitor.unit;
+        let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
+        let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
+        for unit in people.chain(bots) {
             let position = unit.position();
             let is_leaving = unit.status(Status::Move).is_some() && unit.goal() != position;
             if !squares.contains(&position) || is_leaving {
@@ -332,17 +334,25 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Sits people down, lays them down or stands them up where furniture has come or gone.
+    /// Sits people and bots down, lays them down or stands them up where furniture has come or gone.
     fn settle_people(&mut self, squares: &[Position]) {
         let mut records = Vec::new();
         let mut stopped = Vec::new();
-        for visitor in &mut self.visitors {
-            if squares.contains(&visitor.unit.position()) {
-                let was_seated = visitor.is_seated();
-                self.ground.settle(&mut visitor.unit);
-                records.push(visitor.unit.announce());
-                if visitor.is_seated() && !was_seated {
-                    stopped.extend(visitor.bearing.stop_dancing(visitor.unit.id()));
+        let people = self
+            .visitors
+            .iter_mut()
+            .map(|v| (&mut v.unit, &mut v.bearing));
+        let bots = self
+            .residents
+            .iter_mut()
+            .map(|r| (&mut r.unit, &mut r.bearing));
+        for (unit, bearing) in people.chain(bots) {
+            if squares.contains(&unit.position()) {
+                let was_seated = unit.status(Status::Sit).is_some();
+                self.ground.settle(unit);
+                records.push(unit.announce());
+                if unit.status(Status::Sit).is_some() && !was_seated {
+                    stopped.extend(bearing.stop_dancing(unit.id()));
                 }
             }
         }

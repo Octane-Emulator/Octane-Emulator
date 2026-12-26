@@ -9,10 +9,13 @@ use std::time::Duration;
 
 use polaris_game::IdleRules;
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
+use polaris_game::room::bot::Serving;
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
+use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
+use crate::date::DateFormat;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
 #[derive(Debug, Clone, Default)]
@@ -120,6 +123,8 @@ pub struct House {
     pub shows_statistics: bool,
     /// What holds for chat.
     pub chat: Etiquette,
+    /// What holds for bots.
+    pub bots: BotCare,
 }
 
 impl House {
@@ -175,6 +180,7 @@ impl House {
             staff_from: settings.number("commands.cmd_staffonline.min_rank", 2),
             shows_statistics: settings.flag("info.shown", true),
             chat: etiquette(settings),
+            bots: bot_care(settings),
         }
     }
 }
@@ -207,6 +213,44 @@ fn etiquette(settings: &Settings) -> Etiquette {
         ),
         staff_may_be_ignored: settings.flag("hotel.allow.ignore.staffs", false),
         banned_bubbles: settings.numbers("commands.cmd_chatcolor.banned_numbers", "23;33;34"),
+    }
+}
+
+fn bot_care(settings: &Settings) -> BotCare {
+    /// The most seconds the reference implementation can keep between two lines.
+    const LONGEST_WAIT: u32 = 32_767;
+    let greetings = settings.text(
+        "hotel.bot.placement.messages",
+        "Yo!;Hello I'm a real party animal!;Hello!",
+    );
+    BotCare {
+        per_room: settings.number("hotel.max.bots.room", 10),
+        per_person: settings.number("hotel.bots.max.inventory", 25),
+        name_length: settings.number("hotel.bot.max.namelength", 15),
+        motto_length: settings.number("motto.max_length", 38),
+        patter: PatterLimits {
+            length: settings.number("hotel.bot.max.chatlength", 120),
+            least_wait: settings.number("hotel.bot.chat.minimum.interval", 5),
+            longest_wait: settings
+                .number("hotel.bot.max.chatdelay", 604_800)
+                .min(LONGEST_WAIT),
+        },
+        stroll: settings
+            .flag("hotel.bot.limit.walking.distance", true)
+            .then(|| settings.number("hotel.bot.limit.walking.distance.radius", 5)),
+        reopens_menu: settings.flag("hotel.bots.menu.reopen_after_action", true),
+        greetings: greetings
+            .split(';')
+            .filter(|greeting| !greeting.is_empty())
+            .map(str::to_owned)
+            .collect(),
+        serving: Serving {
+            hears: settings.number("hotel.bot.butler.commanddistance", 5),
+            hands_over: settings.number("hotel.bot.butler.servedistance", 8),
+            reaches: settings.number("hotel.bot.butler.reachdistance", 3),
+            ..Serving::default()
+        },
+        dates: DateFormat::new(settings.text("bots.visitor.dateformat", "yyyy-MM-dd HH:mm")),
     }
 }
 
@@ -260,6 +304,26 @@ mod tests {
         let banned = |list| house(&[("commands.cmd_chatcolor.banned_numbers", list)]).chat;
         assert_eq!(banned("1; 2;;three;4").banned_bubbles, [1, 2, 4]);
         assert_eq!(banned("").banned_bubbles, [0; 0]);
+    }
+
+    #[test]
+    fn bots_say_hello_in_as_many_ways_as_there_are() {
+        let greetings = |list| {
+            house(&[("hotel.bot.placement.messages", list)])
+                .bots
+                .greetings
+        };
+        assert_eq!(greetings("Yo!;; Hi"), ["Yo!", " Hi"]);
+        assert_eq!(greetings(""), [""; 0]);
+    }
+
+    #[test]
+    fn bots_stroll_anywhere_unless_they_are_kept_near() {
+        let near = ("hotel.bot.limit.walking.distance", "1");
+        let radius = ("hotel.bot.limit.walking.distance.radius", "3");
+        assert_eq!(house(&[near, radius]).bots.stroll, Some(3));
+        let anywhere = ("hotel.bot.limit.walking.distance", "0");
+        assert_eq!(house(&[anywhere, radius]).bots.stroll, None);
     }
 
     #[test]

@@ -22,6 +22,7 @@ pub mod walking;
 
 pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
 pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
+pub use room::bot::{Bot, BotId};
 pub use room::{
     Answer, Arrival, ChatRules, Client, Command, Departure, Ears, Emotion, Entry, Force,
     IdleChoice, IdleRules, Ledger, Line, Order, Placement, Presence, Profile, Question, Rights,

@@ -10,8 +10,8 @@ hotel with a different engine underneath.
 > **Status: early.** The existing client logs in with its ticket, goes to a room of the existing
 > database, and walks about in it with everybody else who is there. Rooms have their furniture, and
 > people put theirs down, move it, use it and take it back. They talk, shout and whisper to each other,
-> and 54 of the `:commands` do what they do in the existing hotel. Pets, wired and the rest of the hotel
-> come next.
+> and 59 of the `:commands` do what they do in the existing hotel. Bots stroll about, serve drinks and tell
+> who has called. Pets, wired and the rest of the hotel come next.
 
 ## What is here
 
@@ -22,9 +22,9 @@ hotel with a different engine underneath.
 | [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 63 tests, 22 against real sockets; TLS not yet |
 | [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests |
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
-| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture and chat complete — 182 tests, held to the emulator's own classes; pets and wired not yet |
+| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat and bots complete — 212 tests, held to the emulator's own classes; pets and wired not yet |
 | [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java; not joined to the hotel yet |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, walking, furniture, chat and the first commands complete — 183 tests, 80 over real connections and 23 against a real MariaDB in CI |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, walking, furniture, chat, bots and the first commands complete — 230 tests, 100 over real connections and 30 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
@@ -73,7 +73,7 @@ running on: on starting it marks everybody as offline.
 The port is tested against what the emulator's own code answered, not only against what somebody
 read in it. Each crate's `tests/golden/` holds those answers: packets byte for byte, height codes,
 unit statuses, the paths found across 616 rooms, and what became of furnished rooms that people moved
-things about in, lines filtered and heard, commands taken apart, and badges pixel by pixel. The emulator they are
+things about in, lines filtered and heard, commands taken apart, bots taught to talk, and badges pixel by pixel. The emulator they are
 held to is the one on the `dev` branch. The tests named `fidelity` have to reproduce
 them. The Java that wrote them is not kept here; [how they were made](docs/ARCHITECTURE.md#fidelity-discipline)
 says where to find it.
@@ -98,7 +98,8 @@ crates/
     session/     one client: what it asks, and where it stands
     account/     a user, their rank and their preferences
     room/        a room as the database has it, and who may come in
-    furniture/   the catalogue, and what somebody has
+    furniture/   the catalogue, and what of it somebody has
+    bot/         whose bots there are, and what may be made of them
     chat/        what may be said, how much of it, and in which bubble
     command/     what can be typed with a colon in front, and how it is read
     store/       what is asked of the database, and who goes and asks

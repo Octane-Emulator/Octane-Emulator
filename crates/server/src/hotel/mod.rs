@@ -8,10 +8,13 @@
 //! Between asking and being answered, anything may have happened. Whoever asked may be gone, or have
 //! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
 
+mod belongings;
+mod bots;
 mod chat;
 mod command;
 mod entrance;
 mod furniture;
+mod ledger;
 mod rooms;
 
 use std::collections::HashMap;
@@ -19,13 +22,15 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use polaris_game::{Command, Departure, Entry, Item, Room, VisitId};
+use polaris_game::room::bot::Serve;
+use polaris_game::{Command, Departure, Entry, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
 use polaris_session::{ConnectionLimits, Visitor};
 
 use crate::account::{Ban, Ranks};
+use crate::bot::Visitor as Caller;
 use crate::chat::Editor;
 use crate::command::Vocabulary;
 use crate::furniture::Catalogue;
@@ -35,8 +40,9 @@ use crate::room::door::PasswordTries;
 use crate::room::occupant::Occupant;
 use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::store::{Desk, Login, Store, StoreError};
-use rooms::OpenRoom;
+pub use belongings::Belongings;
 pub use rooms::{Found, Interior, Lookup};
+use rooms::{OpenRoom, Visit};
 
 /// How many threads ask the database. What waits there waits for the network, not for a processor.
 const CLERKS: usize = 8;
@@ -76,15 +82,22 @@ pub enum Message {
         /// What is in it.
         interior: Result<Box<Interior>, StoreError>,
     },
-    /// Somebody's inventory has been looked up.
-    InventoryRead {
+    /// What somebody has that is in no room has been looked up.
+    BelongingsRead {
         /// Which connection.
         id: ConnectionId,
-        /// What is in it.
-        items: Result<Vec<Item>, StoreError>,
+        /// What they have.
+        belongings: Result<Belongings, StoreError>,
     },
-    /// Something has become of the furniture in a room.
-    Furniture {
+    /// Who has called while the owner of a room was away has been looked up, for its doormen.
+    CallersFound {
+        /// Which room.
+        room: i32,
+        /// Who.
+        callers: Result<Vec<Caller>, StoreError>,
+    },
+    /// Something has become of the furniture in a room, or of its bots.
+    Entered {
         /// Which room.
         room: i32,
         /// What.
@@ -162,6 +175,8 @@ pub struct Hotel {
     /// By which words people type what.
     vocabulary: Vocabulary,
     ranks: Ranks,
+    /// What barkeepers have.
+    menu: Arc<[Serve]>,
     desk: Desk,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
@@ -173,7 +188,7 @@ pub struct Hotel {
     names: HashMap<String, ConnectionId>,
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
-    visits: HashMap<VisitId, (ConnectionId, i32)>,
+    visits: HashMap<VisitId, Visit>,
     /// The rooms that are open. One without any visits is forgotten, and opened again from the
     /// database for the next to come in.
     open: HashMap<i32, OpenRoom>,
@@ -209,6 +224,7 @@ impl Hotel {
             vocabulary: Vocabulary::new(&knowledge.texts),
             texts: knowledge.texts,
             ranks: knowledge.ranks,
+            menu: knowledge.menu,
             catalogue: Arc::new(knowledge.catalogue),
             house,
             inbox,
@@ -244,10 +260,16 @@ impl Hotel {
         if panicked > 0 {
             tracing::error!(panicked, "some rooms' workers had panicked");
         }
-        // What was done to their furniture up to the end counts.
+        // What was done in them up to the end counts.
         for message in messages.try_iter() {
-            if let Message::Furniture { room, entry } = message {
-                furniture::write_down(&self.desk, room, &entry);
+            match message {
+                Message::Entered { room, entry } => ledger::write_down(&self.desk, room, &entry),
+                Message::VisitEnded { visit, .. } => {
+                    if let Some(visit) = self.visits.remove(&visit) {
+                        rooms::write_down_exit(&self.desk, visit, Moment::now());
+                    }
+                }
+                _ => {}
             }
         }
         // The desk goes last, and only when everything it was given has been written down.
@@ -279,8 +301,9 @@ impl Hotel {
             Message::MachineChecked { id, ban } => self.machine_checked(id, ban, now),
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
-            Message::InventoryRead { id, items } => self.inventory_read(id, items),
-            Message::Furniture { room, entry } => self.furniture(room, entry),
+            Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
+            Message::CallersFound { room, callers } => self.callers_found(room, callers),
+            Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
                 id,
@@ -385,7 +408,7 @@ impl Hotel {
             Request::EnterRoom => self.enter_room(id, now),
             Request::Walk(Some(to)) => self.act(id, |visit| Command::Walk(visit, to)),
             Request::Look(Some(at)) => self.act(id, |visit| Command::Look(visit, at)),
-            Request::Inventory => self.list_inventory(id, now),
+            Request::Inventory => self.list_furniture(id, now),
             Request::Place(item, at) => self.place(id, item, at),
             Request::Move(item, to, facing) => {
                 self.act(id, |visit| Command::Move(visit, item, to, facing));
@@ -396,7 +419,21 @@ impl Hotel {
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
             Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
             // Nowhere there is.
-            Request::Walk(None) | Request::Look(None) | Request::MoveOnWall(_, None) => {}
+            Request::Walk(None)
+            | Request::Look(None)
+            | Request::MoveOnWall(_, None)
+            | Request::PlaceBot(_, None)
+            | Request::MoveBot(_, None, _) => {}
+            Request::Bots => self.list_bots(id, now),
+            Request::PlaceBot(bot, Some(at)) => self.place_bot(id, bot, at),
+            Request::MoveBot(bot, Some(to), facing) => {
+                self.act(id, |visit| Command::MoveBot(visit, bot, to, facing));
+            }
+            Request::PickUpBot(bot) => self.pick_up_bot(id, bot),
+            Request::BotSetting(bot, skill) => {
+                self.act(id, |visit| Command::AskBot(visit, bot, skill));
+            }
+            Request::TeachBot(bot, skill, text) => self.teach_bot(id, bot, skill, &text),
             Request::Say(said) => self.say(id, said, now),
             Request::Type(is_typing) => self.act(id, |visit| Command::Type(visit, is_typing)),
             Request::IgnoredUsers => self.list_ignored(id),

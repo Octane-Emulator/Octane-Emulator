@@ -64,18 +64,6 @@ fn staff(permissions: &'static [&'static str]) -> impl FnOnce(&mut Tables) {
     }
 }
 
-/// Everything the hotel tells somebody in their ear, up to one that has this in it.
-async fn told(client: &mut Client, what: &str) {
-    let (text, bubble) = line(client, WHISPER).await;
-    assert_eq!((text.as_str(), bubble), (what, NOTICE));
-}
-
-/// The first text in the next packet of this kind.
-async fn text(client: &mut Client, header: u16) -> String {
-    let body = client.until(header).await;
-    PacketReader::new(&body).read_string().unwrap().into_owned()
-}
-
 /// Two numbers, of which the first is mostly whom it is about.
 async fn numbers(client: &mut Client, header: u16) -> (i32, i32) {
     let body = client.until(header).await;

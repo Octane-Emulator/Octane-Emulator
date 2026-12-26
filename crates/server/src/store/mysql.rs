@@ -4,11 +4,13 @@ use std::collections::HashMap;
 
 use polaris_game::Item;
 use polaris_game::furniture::Record;
+use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_persistence::Database;
 use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};
+use crate::bot::{Visitor, table as bots};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::command::{self, table as commands};
 use crate::furniture::{Article, StoredItem, table as furniture};
@@ -149,6 +151,30 @@ impl Store for MySqlStore {
         furniture::put_away(&mut self.database.conn()?, item)
     }
 
+    fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {
+        bots::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn bots_of(&self, user: i32) -> Result<Vec<Bot>, StoreError> {
+        bots::of_user(&mut self.database.conn()?, user)
+    }
+
+    fn put_bot(&self, room: i32, lodger: &Lodger) -> Result<(), StoreError> {
+        bots::put(&mut self.database.conn()?, room, lodger)
+    }
+
+    fn put_bot_away(&self, bot: &Bot) -> Result<(), StoreError> {
+        bots::put_away(&mut self.database.conn()?, bot)
+    }
+
+    fn delete_bots(&self, bots: &[BotId]) -> Result<(), StoreError> {
+        bots::delete(&mut self.database.conn()?, bots)
+    }
+
+    fn serves(&self) -> Result<Vec<Serve>, StoreError> {
+        bots::serves(&mut self.database.conn()?)
+    }
+
     fn texts(&self) -> Result<HashMap<String, String>, StoreError> {
         let rows: Vec<(String, String)> = self
             .database
@@ -204,6 +230,22 @@ impl Store for MySqlStore {
 
     fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError> {
         accounts::block_alerts(&mut self.database.conn()?, user, are_blocked)
+    }
+
+    fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
+        accounts::ignore_bots(&mut self.database.conn()?, user, are_ignored)
+    }
+
+    fn entered(&self, room: i32, user: i32, at: i64) -> Result<(), StoreError> {
+        rooms::entered(&mut self.database.conn()?, room, user, at)
+    }
+
+    fn left(&self, room: i32, user: i32, came_at: i64, now: i64) -> Result<(), StoreError> {
+        rooms::left(&mut self.database.conn()?, room, user, came_at, now)
+    }
+
+    fn visitors(&self, room: i32, except: i32, since: i64) -> Result<Vec<Visitor>, StoreError> {
+        rooms::visitors(&mut self.database.conn()?, room, except, since)
     }
 
     fn set_max_users(&self, room: i32, max_users: i32) -> Result<(), StoreError> {

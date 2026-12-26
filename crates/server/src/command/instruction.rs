@@ -6,6 +6,7 @@ pub enum Verb {
     Afk,
     Alert,
     BlockAlerts,
+    Bots,
     ChatColour,
     Commands,
     Coordinates,
@@ -13,15 +14,18 @@ pub enum Verb {
     Diagonal,
     Disconnect,
     EjectAll,
+    EmptyBots,
     Enable,
     FastWalk,
     Freeze,
+    FreezeBots,
     HandItem,
     HotelAlert,
     HotelAlertLink,
     Lie,
     Moonwalk,
     Mute,
+    MuteBots,
     PickAll,
     Ping,
     Pull,
@@ -52,6 +56,7 @@ pub enum Verb {
     Teleport,
     UnloadRoom,
     Unmute,
+    UpdateBots,
     UpdateBubbles,
     UpdatePermissions,
     UpdateTexts,
@@ -103,7 +108,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 54] = [
+pub(super) static ALL: [Instruction; 59] = [
     anybody(
         Verb::About,
         None,
@@ -123,6 +128,7 @@ pub(super) static ALL: [Instruction; 54] = [
         "blockalerts;blockalert;ignorealerts;ignore_alerts",
         "BlockAlertCommand"
     ),
+    permitted!(Bots, "cmd_bots", "bots", "BotsCommand"),
     permitted!(
         ChatColour,
         "cmd_chatcolor",
@@ -155,6 +161,12 @@ pub(super) static ALL: [Instruction; 54] = [
         "ejectall;ejectfurni",
         "EjectAllCommand"
     ),
+    permitted!(
+        EmptyBots,
+        "cmd_empty_bots",
+        "emptybots;empty_bots;deletebots",
+        "EmptyBotsInventoryCommand"
+    ),
     permitted!(Enable, "cmd_enable", "enable;effect", "EnableCommand"),
     permitted!(
         FastWalk,
@@ -163,6 +175,12 @@ pub(super) static ALL: [Instruction; 54] = [
         "FastwalkCommand"
     ),
     permitted!(Freeze, "cmd_freeze", "freeze", "FreezeCommand"),
+    permitted!(
+        FreezeBots,
+        "cmd_freeze_bots",
+        "freeze_bot;freezebot;freezebots;freeze_bots",
+        "FreezeBotsCommand"
+    ),
     permitted!(
         HandItem,
         "cmd_hand_item",
@@ -189,6 +207,12 @@ pub(super) static ALL: [Instruction; 54] = [
         "MoonwalkCommand"
     ),
     permitted!(Mute, "cmd_mute", "mute;shutup", "MuteCommand"),
+    anybody(
+        Verb::MuteBots,
+        Some("commands.keys.cmd_mute_bots"),
+        "mutebots;ignorebots;mute_bots;ignore_bots",
+        "MuteBotsCommand",
+    ),
     permitted!(
         PickAll,
         "cmd_pickall",
@@ -298,6 +322,12 @@ pub(super) static ALL: [Instruction; 54] = [
         "UnloadRoomCommand"
     ),
     permitted!(Unmute, "cmd_unmute", "unmute", "UnmuteCommand"),
+    permitted!(
+        UpdateBots,
+        "cmd_update_bots",
+        "update_bots;updatebots",
+        "UpdateBotsCommand"
+    ),
     permitted!(
         UpdatePermissions,
         "cmd_update_permissions",

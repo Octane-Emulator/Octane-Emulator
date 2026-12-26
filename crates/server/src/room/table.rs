@@ -5,12 +5,16 @@ use polaris_game::IdleChoice;
 use polaris_persistence::Prepared;
 
 use super::{Access, Chat, GroupRank, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing};
+use crate::bot::Visitor;
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
 
 /// A paper that is none.
 const NO_PAPER: &str = "0.0";
+
+/// How many visits a doorman remembers.
+const VISITS_TOLD: i32 = 10;
 
 /// A room as it stands. `None` when there is none, or none with a floor plan.
 pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, StoreError> {
@@ -107,6 +111,51 @@ pub(crate) fn standing(
         is_friend: row.flag("is_friend")?,
         has_voted: row.flag("has_voted")?,
     })
+}
+
+/// Writes down that somebody has come to a room.
+pub(crate) fn entered(conn: &mut Conn, room: i32, user: i32, at: i64) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "INSERT INTO room_enter_log (room_id, user_id, timestamp) VALUES (?, ?, ?)",
+        (room, user, at),
+    )?)
+}
+
+/// Writes down that somebody is out of a room, who came to it at this time.
+pub(crate) fn left(
+    conn: &mut Conn,
+    room: i32,
+    user: i32,
+    came_at: i64,
+    now: i64,
+) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE room_enter_log SET exit_timestamp = ? \
+         WHERE room_id = ? AND user_id = ? AND timestamp = ? AND exit_timestamp = 0 \
+         ORDER BY id LIMIT 1",
+        (now, room, user, came_at),
+    )?)
+}
+
+/// Who has come to a room since a time, but for one user: of the last few visits, the last of each.
+pub(crate) fn visitors(
+    conn: &mut Conn,
+    room: i32,
+    except: i32,
+    since: i64,
+) -> Result<Vec<Visitor>, StoreError> {
+    let visitors: Vec<(String, i64)> = conn.exec(
+        "SELECT u.username, MAX(v.timestamp) AS at \
+         FROM (SELECT user_id, timestamp FROM room_enter_log \
+             WHERE room_id = ? AND user_id <> ? AND timestamp >= ? \
+             ORDER BY timestamp DESC, id DESC LIMIT ?) v \
+         JOIN users u ON u.id = v.user_id \
+         GROUP BY u.id, u.username \
+         ORDER BY at DESC, u.id",
+        (room, except, since, VISITS_TOLD),
+    )?;
+    let visitors = visitors.into_iter();
+    Ok(visitors.map(|(name, at)| Visitor { name, at }).collect())
 }
 
 fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {

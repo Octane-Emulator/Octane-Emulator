@@ -94,6 +94,57 @@ impl WordFilter {
         }
         Judgement::Shown(if found { filtered } else { text.to_owned() })
     }
+
+    /// What is left of a text once every word has its replacement, whatever else is to be done about
+    /// it. The rest keeps its capitals.
+    #[must_use]
+    pub fn replace(&self, text: &str) -> String {
+        let mut replaced = if self.sees_through {
+            plain(text)
+        } else {
+            text.to_owned()
+        };
+        let mut found = false;
+        for word in &self.words {
+            if let Some(without) = replace_ignoring_case(&replaced, word) {
+                replaced = without;
+                found = true;
+            }
+        }
+        if found { replaced } else { text.to_owned() }
+    }
+}
+
+/// A text with a word replaced wherever it is in it, or `None` when it is nowhere.
+fn replace_ignoring_case(text: &str, word: &Word) -> Option<String> {
+    let mut replaced = String::with_capacity(text.len());
+    let mut found = false;
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if let Some(after) = after_word(rest, &word.text) {
+            replaced.push_str(&word.replacement);
+            rest = after;
+            found = true;
+        } else {
+            replaced.push(c);
+            rest = rest.strip_prefix(c).unwrap_or_default();
+        }
+    }
+    found.then_some(replaced)
+}
+
+/// What follows a word in small letters that a text begins with, in whichever.
+fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
+    let mut wanted = word.chars();
+    let mut letters = text.chars();
+    while !wanted.as_str().is_empty() {
+        for letter in letters.next()?.to_lowercase() {
+            if wanted.next() != Some(letter) {
+                return None;
+            }
+        }
+    }
+    Some(letters.as_str())
 }
 
 /// A text with everything that may stand for a letter written as that letter: accents and curls are
@@ -142,5 +193,36 @@ const fn without_stroke(c: char) -> char {
         'ʉ' | 'Ʉ' => 'u',
         'ᵾ' => 'U',
         _ => c,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Word, WordFilter};
+
+    fn filter(sees_through: bool) -> WordFilter {
+        let word = |text: &str, replacement: &str| Word {
+            text: text.to_owned(),
+            replacement: replacement.to_owned(),
+            hides: true,
+            is_reported: true,
+        };
+        WordFilter::new([word("Damn", "darn"), word("élan", "")], sees_through)
+    }
+
+    #[test]
+    fn words_are_replaced_and_the_rest_is_left_as_it_is() {
+        let filter = filter(false);
+        assert_eq!(filter.replace("DAMN It, dAmN!"), "darn It, darn!");
+        assert_eq!(filter.replace("Mon ÉLAN"), "Mon ");
+        assert_eq!(filter.replace("Dam nation, 1st"), "Dam nation, 1st");
+        assert_eq!(filter.replace("dam"), "dam");
+    }
+
+    #[test]
+    fn a_text_is_only_read_another_way_when_there_is_a_word_in_it() {
+        let filter = filter(true);
+        assert_eq!(filter.replace("D4MN 1"), "darn i");
+        assert_eq!(filter.replace("D4M 1"), "D4M 1");
     }
 }

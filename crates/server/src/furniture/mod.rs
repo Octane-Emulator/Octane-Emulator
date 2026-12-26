@@ -8,9 +8,7 @@ pub mod packet;
 
 mod catalogue;
 mod category;
-mod inventory;
 pub(crate) mod table;
 
 pub use catalogue::{Article, Catalogue, Place, StoredItem};
 pub use category::Category;
-pub(crate) use inventory::Inventory;

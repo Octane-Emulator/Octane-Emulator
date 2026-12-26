@@ -7,6 +7,7 @@
     clippy::indexing_slicing
 )]
 
+mod bots;
 mod chat;
 mod commands;
 mod entrance;

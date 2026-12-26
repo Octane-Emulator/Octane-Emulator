@@ -7,9 +7,11 @@
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
+    clippy::indexing_slicing,
     clippy::print_stderr
 )]
 
+mod bots;
 mod fixture;
 
 use std::sync::Barrier;
@@ -41,14 +43,14 @@ INSERT INTO guilds (id, user_id, name, room_id, rights, badge, date_created)
 INSERT INTO users (id, username, password, account_created, ip_register, ip_current, motto, look,
         gender, `rank`, home_room, auth_ticket, background_id, background_stand_id,
         background_overlay_id, background_card_id, background_border_id,
-        profile_avatar_direction, profile_avatar_offset_x, profile_avatar_offset_y)
+        profile_avatar_direction, profile_avatar_offset_x, profile_avatar_offset_y, last_online)
     VALUES (7, 'Séb', '', 0, '', '', 'héllo', 'hd-1', 'F', 2, 50, 'Ticket-7',
-        1, 2, 3, 4, 5, 4, -6, 7);
+        1, 2, 3, 4, 5, 4, -6, 7, 900);
 INSERT INTO users_settings (user_id, achievement_score, respects_received, daily_respect_points,
         daily_pet_respect_points, daily_respect_replenishes, can_trade, perk_trade, nux,
         guild_id, club_expire_timestamp, volume_system, volume_wired, hide_online, chat_color,
-        chat_font_size, block_alerts)
-    VALUES (7, 90, 11, 2, 3, 1, '1', '0', '1', 3, 9999, 55, 66, '1', 23, 4, '1');
+        chat_font_size, block_alerts, ignore_bots)
+    VALUES (7, 90, 11, 2, 3, 1, '1', '0', '1', 3, 9999, 55, 66, '1', 23, 4, '1', '1');
 INSERT INTO users_subscriptions (user_id, subscription_type, timestamp_start, duration, active)
     VALUES (7, 'HABBO_CLUB', 500, 700, 1), (7, 'HABBO_CLUB', 500, 1500, 1),
         (7, 'HABBO_CLUB', 500, 5000, 0), (7, 'BUILDERS_CLUB', 500, 6000, 1),
@@ -89,6 +91,7 @@ fn an_account_is_read_whole() {
     assert_eq!(account.gender, Gender::Female);
     assert_eq!(account.home_room, 50);
     assert!(account.has_seen_the_tour);
+    assert_eq!(account.last_here, 900);
     let backdrop = account.backdrop;
     assert_eq!(
         [
@@ -150,6 +153,7 @@ fn an_account_is_read_whole() {
     assert_eq!(account.preferences.chat_text_size, Some(4));
 
     assert!(account.preferences.blocks_alerts);
+    assert!(account.preferences.ignores_bots);
 
     let rank = &account.rank;
     assert_eq!((rank.id, rank.level), (2, 5));
@@ -308,7 +312,7 @@ fn coming_and_going_is_written_down() {
         )
     };
     hotel.store.came_in(7, &caller(), 100).unwrap();
-    assert_eq!(user(), "1 100 0 203.0.113.7 a-machine");
+    assert_eq!(user(), "1 100 900 203.0.113.7 a-machine");
 
     let unknown = Caller {
         machine: String::new(),
@@ -317,7 +321,7 @@ fn coming_and_going_is_written_down() {
     hotel.store.came_in(7, &unknown, 200).unwrap();
     assert_eq!(
         user(),
-        "1 200 0 203.0.113.7 a-machine",
+        "1 200 900 203.0.113.7 a-machine",
         "it is not forgotten"
     );
     hotel.store.is_on_machine(7, "another").unwrap();
@@ -792,6 +796,12 @@ fn what_commands_change_is_written_down() {
     assert_eq!(blocks(), "0");
     hotel.store.block_alerts(7, true).unwrap();
     assert_eq!(blocks(), "1");
+
+    let ignores = || hotel.ask("SELECT ignore_bots FROM users_settings WHERE user_id = 7");
+    hotel.store.ignore_bots(7, false).unwrap();
+    assert_eq!(ignores(), "0");
+    hotel.store.ignore_bots(7, true).unwrap();
+    assert_eq!(ignores(), "1");
 
     let rooms = || {
         hotel.ask(

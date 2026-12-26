@@ -5,19 +5,24 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::bot::{Bot, BotId};
 use super::chat::{Line, Voice};
 use super::profile::{Gender, GroupRole, NameStyle, Profile};
 use crate::floor::{Layout, Position, height};
 use crate::walking::{StatusRecord, Unit};
 
+const BOT_SKILLS: Header = Header::new(69);
 const HOTEL_VIEW: Header = Header::new(122);
 const IGNORING: Header = Header::new(207);
+const BOT_MENU: Header = Header::new(296);
 const USERS: Header = Header::new(374);
+const BOT_REFUSED: Header = Header::new(639);
 const SHOUT: Header = Header::new(1036);
 const EFFECT: Header = Header::new(1167);
 const FLOOR_MODEL: Header = Header::new(1301);
 const TALK: Header = Header::new(1446);
 const HAND_ITEM: Header = Header::new(1474);
+const BOT_SETTING: Header = Header::new(1618);
 const ACTION: Header = Header::new(1631);
 const USER_STATUS: Header = Header::new(1640);
 const TYPING: Header = Header::new(1717);
@@ -31,6 +36,16 @@ const LEAPT: Header = Header::new(3207);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
+
+/// The kind of unit a record describes: a bot.
+const KIND_BOT: i32 = 4;
+
+/// What a bot can be taught or asked, by the client's numbers, in the order its menu gets them.
+const BOT_SKILLS_OFFERED: [i16; 11] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11];
+
+/// Those of them that take something to go with them, which the client makes buttons of. There is
+/// nothing to go with them here, so the buttons would be empty.
+const BOT_SKILLS_WITH_DATA: [i16; 2] = [7, 8];
 
 /// Sends the client back to the hotel view.
 ///
@@ -168,6 +183,62 @@ fn user(packet: &mut PacketWriter, profile: &Profile, unit: &Unit) -> Result<(),
     packet.write_string("door")?;
     packet.write_i32(0);
     packet.write_i32(profile.backdrop.border);
+    Ok(())
+}
+
+/// Which bots are in the room, or what one of them has come to look like. They are told of like people
+/// are, but by themselves.
+///
+/// # Errors
+///
+/// [`WriteError`] when a bot has a text too long to send, or there are too many of them.
+pub fn bots<'a, Bots>(bots: Bots) -> Result<Packet, WriteError>
+where
+    Bots: IntoIterator<Item = (&'a Bot, &'a Unit)>,
+    Bots::IntoIter: ExactSizeIterator,
+{
+    let bots = bots.into_iter();
+    let mut packet = PacketWriter::with_capacity(USERS, 4 + bots.len() * 192);
+    packet.write_i32(length(bots.len()));
+    for (bot, unit) in bots {
+        bot_record(&mut packet, bot, unit)?;
+    }
+    Packet::seal(packet)
+}
+
+/// One bot's record.
+fn bot_record(packet: &mut PacketWriter, bot: &Bot, unit: &Unit) -> Result<(), WriteError> {
+    packet.write_i32(bot.id.in_room());
+    packet.write_string(&bot.name)?;
+    packet.write_string(&bot.motto)?;
+    // Where people have a background, a stand, an overlay and a card.
+    for _ in 0..4 {
+        packet.write_i32(0);
+    }
+    packet.write_string(&bot.figure)?;
+
+    packet.write_i32(unit.id());
+    packet.write_i32(i32::from(unit.position().x));
+    packet.write_i32(i32::from(unit.position().y));
+    packet.write_string(&height::text(unit.height()))?;
+    packet.write_i32(i32::from(unit.body().rotation()));
+
+    packet.write_i32(KIND_BOT);
+    packet.write_string(match bot.gender {
+        Gender::Male => "M",
+        Gender::Female => "F",
+    })?;
+    packet.write_i32(bot.owner.id);
+    packet.write_string(&bot.owner.name)?;
+    packet.write_i32(length(BOT_SKILLS_OFFERED.len()));
+    for skill in BOT_SKILLS_OFFERED {
+        packet.write_i16(skill);
+    }
+
+    // How it came in, by which teleporter, and its border.
+    packet.write_string("unknown")?;
+    packet.write_i32(0);
+    packet.write_i32(0);
     Ok(())
 }
 
@@ -353,6 +424,95 @@ pub fn named(user: i32, unit: i32, name: &str) -> Result<Packet, WriteError> {
     packet.write_i32(unit);
     packet.write_string(name)?;
     Packet::seal(packet)
+}
+
+/// Why something could not be done with a bot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BotRefusal {
+    /// There are as many in the room as it holds.
+    TooMany,
+    /// Something or somebody is on the square already.
+    SquareTaken,
+    /// It may not go by that name.
+    BadName,
+}
+
+/// Something could not be done with a bot.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn bot_refused(why: BotRefusal) -> Result<Packet, WriteError> {
+    let number = match why {
+        BotRefusal::TooMany => 2,
+        BotRefusal::SquareTaken => 3,
+        BotRefusal::BadName => 4,
+    };
+    numbers(BOT_REFUSED, &[number])
+}
+
+/// How something about a bot is set, for whoever is about to change it.
+///
+/// # Errors
+///
+/// [`WriteError`] when its lines are too long to send.
+pub fn bot_setting(bot: &Bot, skill: i32) -> Result<Packet, WriteError> {
+    /// What it says.
+    const PATTER: i32 = 2;
+    const NAME: i32 = 5;
+    const MOTTO: i32 = 9;
+    /// What the client shows in place of lines, in its own language.
+    const NO_LINES: &str = "${bot.skill.chatter.configuration.text.placeholder}";
+
+    let setting = match skill {
+        PATTER => {
+            let patter = &bot.patter;
+            let mut lines: String = patter.lines.iter().flat_map(|l| [l, "\r"]).collect();
+            if patter.lines.is_empty() {
+                lines.push_str(NO_LINES);
+            }
+            format!(
+                "{lines};#;{};#;{};#;{}",
+                patter.is_spoken, patter.every, patter.is_shuffled
+            )
+        }
+        NAME => bot.name.clone(),
+        MOTTO => bot.motto.clone(),
+        _ => String::new(),
+    };
+    let mut packet = PacketWriter::with_capacity(BOT_SETTING, setting.len() + 10);
+    packet.write_i32(bot.id.in_room());
+    packet.write_i32(skill);
+    packet.write_string(&setting)?;
+    Packet::seal(packet)
+}
+
+/// What a bot's menu has in it.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn bot_skills(bot: BotId) -> Result<Packet, WriteError> {
+    let skills = BOT_SKILLS_OFFERED
+        .into_iter()
+        .filter(|skill| !BOT_SKILLS_WITH_DATA.contains(skill));
+    let mut packet = PacketWriter::with_capacity(BOT_SKILLS, 64);
+    packet.write_i32(bot.in_room());
+    packet.write_i32(length(skills.clone().count()));
+    for skill in skills {
+        packet.write_i32(i32::from(skill));
+        packet.write_string("")?;
+    }
+    Packet::seal(packet)
+}
+
+/// Opens the menu of a bot again, which the client closes on a click.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn bot_menu(bot: BotId) -> Result<Packet, WriteError> {
+    numbers(BOT_MENU, &[bot.in_room()])
 }
 
 /// What has become of somebody's ignoring somebody else.

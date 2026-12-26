@@ -16,12 +16,14 @@ use std::net::IpAddr;
 
 use polaris_game::Item;
 use polaris_game::furniture::Record;
+use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::Columns;
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
+use crate::bot::Visitor;
 use crate::chat::{Bubble, Entry, Word};
 use crate::command;
 use crate::furniture::{Article, StoredItem};
@@ -156,6 +158,48 @@ pub trait Store: Send + Sync + 'static {
     /// [`StoreError`] when the database does not take it.
     fn put_away(&self, item: &Item) -> Result<(), StoreError>;
 
+    /// The bots in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError>;
+
+    /// The bots a user has that are in no room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn bots_of(&self, user: i32) -> Result<Vec<Bot>, StoreError>;
+
+    /// Notes where in a room a bot is, and what has been made of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_bot(&self, room: i32, lodger: &Lodger) -> Result<(), StoreError>;
+
+    /// Notes that a bot is in no room, and what has been made of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_bot_away(&self, bot: &Bot) -> Result<(), StoreError>;
+
+    /// Does away with bots that are in no room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn delete_bots(&self, bots: &[BotId]) -> Result<(), StoreError>;
+
+    /// What barkeepers have.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn serves(&self) -> Result<Vec<Serve>, StoreError>;
+
     /// What the hotel says, by the names of the texts.
     ///
     /// # Errors
@@ -244,6 +288,35 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError>;
+
+    /// Notes whether somebody wants to hear nothing of what bots say.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError>;
+
+    /// Notes that somebody has come to a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn entered(&self, room: i32, user: i32, at: i64) -> Result<(), StoreError>;
+
+    /// Notes that somebody is out of a room, who came to it at this time.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn left(&self, room: i32, user: i32, came_at: i64, now: i64) -> Result<(), StoreError>;
+
+    /// The last few who have come to a room since a time, but for one of them: the latest first, and
+    /// each once.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn visitors(&self, room: i32, except: i32, since: i64) -> Result<Vec<Visitor>, StoreError>;
 
     /// Notes how many people fit in a room.
     ///

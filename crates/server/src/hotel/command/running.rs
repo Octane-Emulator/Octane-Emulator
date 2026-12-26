@@ -183,6 +183,14 @@ impl Hotel {
                 self.texts
                     .say("commands.succes.cmd_update_texts", "Updated texts!")
             }
+            Lesson::Menu(menu) => {
+                for &room in self.open.keys() {
+                    self.tell_room(room, Command::ServeFrom(menu.clone()));
+                }
+                self.menu = menu;
+                self.texts
+                    .say("commands.succes.cmd_update_bots", "Updated bots!")
+            }
             Lesson::Ranks(ranks) => {
                 let changes = ranks.changes_since(&self.ranks);
                 self.ranks = ranks;

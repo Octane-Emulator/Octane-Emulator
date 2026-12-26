@@ -92,6 +92,18 @@ pub(crate) async fn heard(client: &mut Client) -> String {
     line(client, TALK).await.0
 }
 
+/// Everything the hotel tells somebody in their ear, up to one that has this in it.
+pub(crate) async fn told(client: &mut Client, what: &str) {
+    let (text, bubble) = line(client, WHISPER).await;
+    assert_eq!((text.as_str(), bubble), (what, NOTICE));
+}
+
+/// The first text in the next packet of this kind.
+pub(crate) async fn text(client: &mut Client, header: u16) -> String {
+    let body = client.until(header).await;
+    PacketReader::new(&body).read_string().unwrap().into_owned()
+}
+
 /// Users 1 and 2 in room 1.
 pub(crate) async fn together(world: &World) -> [Client; 2] {
     let mut one = world.log_in(1).await;

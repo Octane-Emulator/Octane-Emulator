@@ -31,6 +31,20 @@ impl Bearing {
         self.dance != 0
     }
 
+    /// What they dance. Zero is nothing.
+    pub(super) const fn dancing(self) -> i32 {
+        self.dance
+    }
+
+    /// Has them dance from the start, which is no news to anybody.
+    pub(super) const fn set_dance(&mut self, dance: i32) {
+        self.dance = dance;
+    }
+
+    pub(super) const fn is_holding(self) -> bool {
+        self.item != 0
+    }
+
     pub(super) fn is_swimming(self) -> bool {
         SWIMMING.contains(&self.effect)
     }

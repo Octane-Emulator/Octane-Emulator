@@ -305,6 +305,12 @@ impl Unit {
         self.stand_here();
     }
 
+    /// Has the unit face a way, head and all.
+    pub const fn turn_to(&mut self, direction: Direction) {
+        self.face(direction);
+        self.announcement_due = true;
+    }
+
     /// Turns the unit towards a square: the body unless it is sitting, and the head as far as it
     /// goes, which is an eighth turn from the body. One lying down does not turn.
     pub fn look_at(&mut self, position: Position) {

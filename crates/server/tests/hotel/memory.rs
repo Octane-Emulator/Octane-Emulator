@@ -4,9 +4,11 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use polaris_game::Item;
 use polaris_game::furniture::{Record, Spot};
+use polaris_game::room::bot::{Lodger, Serve};
+use polaris_game::{Bot, BotId, Direction, Item, Position};
 use polaris_server::account::{Account, Ban, Ranks};
+use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::command;
 use polaris_server::furniture::{Article, StoredItem};
@@ -37,6 +39,12 @@ pub(crate) struct Tables {
     pub(crate) furniture: BTreeMap<i32, StoredItem>,
     /// Rooms whose furniture takes this long to find.
     pub(crate) slow_to_furnish: HashMap<i32, Duration>,
+    /// Everybody's bots, by their numbers, and the room each is in, or 0.
+    pub(crate) bots: BTreeMap<BotId, (i32, Lodger)>,
+    /// What barkeepers have.
+    pub(crate) serves: Vec<Serve>,
+    /// Who has been where.
+    pub(crate) visits: Vec<Visit>,
     /// What the hotel says.
     pub(crate) texts: HashMap<String, String>,
     /// The words it does not want to read.
@@ -57,6 +65,29 @@ pub(crate) struct Tables {
     pub(crate) is_down: bool,
     /// Whoever came in and went out, in order.
     pub(crate) book: Vec<String>,
+}
+
+/// Somebody's visit to a room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Visit {
+    pub(crate) room: i32,
+    pub(crate) user: i32,
+    pub(crate) came_at: i64,
+    /// When they left, or 0 while they are there.
+    pub(crate) left_at: i64,
+}
+
+impl Tables {
+    /// Puts a bot on a square of a room, or, with 0, in none.
+    pub(crate) fn lodge(&mut self, bot: Bot, room: i32, x: u16, y: u16) {
+        let lodger = Lodger {
+            bot,
+            position: Position::new(x, y),
+            height: 0.0,
+            facing: Direction::South,
+        };
+        self.bots.insert(lodger.bot.id, (room, lodger));
+    }
 }
 
 impl Memory {
@@ -192,6 +223,44 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {
+        let tables = self.tables()?;
+        let bots = tables.bots.values().filter(|(at, _)| *at == room);
+        Ok(bots.map(|(_, lodger)| lodger.clone()).collect())
+    }
+
+    fn bots_of(&self, user: i32) -> Result<Vec<Bot>, StoreError> {
+        if self.tables()?.refuses_inventories {
+            return Err(StoreError::Panicked);
+        }
+        let mut bots: Vec<Bot> = self.bots_in(0)?.into_iter().map(|l| l.bot).collect();
+        bots.retain(|bot| bot.owner.id == user);
+        Ok(bots)
+    }
+
+    fn put_bot(&self, room: i32, lodger: &Lodger) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        *tables.bots.get_mut(&lodger.bot.id).unwrap() = (room, lodger.clone());
+        Ok(())
+    }
+
+    fn put_bot_away(&self, bot: &Bot) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        assert!(tables.bots.contains_key(&bot.id));
+        tables.lodge(bot.clone(), 0, 0, 0);
+        Ok(())
+    }
+
+    fn delete_bots(&self, bots: &[BotId]) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.bots.retain(|id, _| !bots.contains(id));
+        Ok(())
+    }
+
+    fn serves(&self) -> Result<Vec<Serve>, StoreError> {
+        Ok(self.tables()?.serves.clone())
+    }
+
     fn texts(&self) -> Result<HashMap<String, String>, StoreError> {
         Ok(self.tables()?.texts.clone())
     }
@@ -256,6 +325,47 @@ impl Store for Memory {
         let entry = format!("{user} blocks alerts: {are_blocked}");
         self.tables()?.book.push(entry);
         Ok(())
+    }
+
+    fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
+        let entry = format!("{user} ignores bots: {are_ignored}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn entered(&self, room: i32, user: i32, at: i64) -> Result<(), StoreError> {
+        self.tables()?.visits.push(Visit {
+            room,
+            user,
+            came_at: at,
+            left_at: 0,
+        });
+        Ok(())
+    }
+
+    fn left(&self, room: i32, user: i32, came_at: i64, now: i64) -> Result<(), StoreError> {
+        let visit = Visit {
+            room,
+            user,
+            came_at,
+            left_at: 0,
+        };
+        let mut tables = self.tables()?;
+        let visit = tables.visits.iter_mut().find(|v| **v == visit);
+        visit.unwrap().left_at = now;
+        Ok(())
+    }
+
+    fn visitors(&self, room: i32, except: i32, since: i64) -> Result<Vec<Visitor>, StoreError> {
+        let tables = self.tables()?;
+        let visits = tables.visits.iter().rev();
+        let visits = visits.filter(|v| v.room == room && v.user != except && v.came_at >= since);
+        Ok(visits
+            .map(|visit| Visitor {
+                name: format!("user-{}", visit.user),
+                at: visit.came_at,
+            })
+            .collect())
     }
 
     fn set_max_users(&self, room: i32, max_users: i32) -> Result<(), StoreError> {

@@ -106,7 +106,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
 fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
     Ok(conn.exec_first(
         format!(
-            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, \
+            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, u.last_online, \
              u.background_id, u.background_stand_id, u.background_overlay_id, \
              u.background_card_id, u.background_border_id, \
              u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
@@ -190,6 +190,14 @@ pub(crate) fn block_alerts(
     )?)
 }
 
+/// Writes down whether somebody wants to hear nothing of what bots say.
+pub(crate) fn ignore_bots(conn: &mut Conn, user: i32, are_ignored: bool) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET ignore_bots = ? WHERE user_id = ?",
+        (if are_ignored { "1" } else { "0" }, user),
+    )?)
+}
+
 fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
@@ -228,6 +236,7 @@ fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, S
             for_pets: row.get("daily_pet_respect_points")?,
             replenishes_left: row.get("daily_respect_replenishes")?,
         },
+        last_here: row.get("last_online")?,
         club_until: row.get_or("club_until", 0)?,
         may_change_name: row.flag("allow_name_change")?,
         may_trade: row.flag("can_trade")?,
@@ -287,6 +296,7 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
         online_notices: row.get("online_indicator_preference")?,
         wired_menu: row.get("wired_menu_preferences")?,
         blocks_alerts: row.flag("block_alerts")?,
+        ignores_bots: row.flag("ignore_bots")?,
     })
 }
 

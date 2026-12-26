@@ -135,7 +135,7 @@ impl Hotel {
         self.desk.note(key(user), "who came in", move |store| {
             store.came_in(user, &caller, now.seconds())
         });
-        self.read_inventory(id, user, now);
+        self.read_belongings(id, user, now);
     }
 
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.

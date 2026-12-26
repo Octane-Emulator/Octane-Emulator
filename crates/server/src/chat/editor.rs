@@ -13,8 +13,9 @@ const COLOUR_TAGS: [&str; 5] = ["@red@", "@cyan@", "@blue@", "@green@", "@purple
 #[derive(Debug, Clone)]
 pub struct Editor {
     max_length: usize,
-    /// The filter, where the hotel looks at what is said in rooms.
-    filter: Option<WordFilter>,
+    filter: WordFilter,
+    /// Whether the hotel looks at what is said in rooms.
+    filters_rooms: bool,
     /// The bubbles there are.
     pub bubbles: Bubbles,
 }
@@ -40,16 +41,15 @@ impl Editor {
     pub fn new(etiquette: &Etiquette, words: Vec<Word>, bubbles: Vec<Bubble>) -> Self {
         Self {
             max_length: etiquette.max_length,
-            filter: etiquette
-                .filters_rooms
-                .then(|| WordFilter::new(words, etiquette.sees_through)),
+            filter: WordFilter::new(words, etiquette.sees_through),
+            filters_rooms: etiquette.filters_rooms,
             bubbles: Bubbles::new(bubbles, etiquette.banned_bubbles.clone()),
         }
     }
 
     /// Goes by these words from now on.
     pub fn learn_words(&mut self, words: Vec<Word>) {
-        self.filter = self.filter.as_ref().map(|filter| filter.with_words(words));
+        self.filter = self.filter.with_words(words);
     }
 
     /// Knows these bubbles from now on.
@@ -68,9 +68,27 @@ impl Editor {
     }
 
     fn judge(&self, text: &str, author: &Account) -> Judgement {
-        match &self.filter {
-            Some(filter) if !author.rank.holds(UNFILTERED) => filter.judge(text),
-            _ => Judgement::Shown(text.to_owned()),
+        if self.filters_rooms && !author.rank.holds(UNFILTERED) {
+            self.filter.judge(text)
+        } else {
+            Judgement::Shown(text.to_owned())
+        }
+    }
+
+    /// A text that is there to stay, such as a name, with every word taken out that the hotel does
+    /// not want to read. That is so whoever has written it, and wherever else the hotel looks.
+    #[must_use]
+    pub fn censor(&self, text: &str) -> String {
+        self.filter.replace(text)
+    }
+
+    /// The same for what is written by somebody who may be allowed any word.
+    #[must_use]
+    pub fn censor_for(&self, text: &str, author: &Account) -> String {
+        if author.rank.holds(UNFILTERED) {
+            text.to_owned()
+        } else {
+            self.censor(text)
         }
     }
 
@@ -108,7 +126,7 @@ fn without_colours(text: &str) -> String {
 
 /// The beginning of a text, as much as there may be of it. A sign the client counts as two is not
 /// cut in half, as the reference implementation does.
-fn shorten(text: &str, max_length: usize) -> &str {
+pub(crate) fn shorten(text: &str, max_length: usize) -> &str {
     let mut length = 0;
     let end = text.char_indices().find_map(|(index, c)| {
         length += c.len_utf16();

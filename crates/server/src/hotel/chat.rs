@@ -260,7 +260,7 @@ impl Hotel {
     }
 
     /// Tells the room somebody is in what they hear from now on.
-    fn prick_ears(&mut self, id: ConnectionId) {
+    pub(super) fn prick_ears(&mut self, id: ConnectionId) {
         if let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) {
             let ears = Box::new(chat::ears(&guest.account));
             self.act(id, |visit| Command::Hear(visit, ears));

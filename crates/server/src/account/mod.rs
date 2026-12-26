@@ -49,6 +49,8 @@ pub struct Account {
     pub achievement_score: i32,
     /// Their respects.
     pub respect: Respect,
+    /// When they were last here before now, in seconds since 1970, or 0 when they never were.
+    pub last_here: i64,
     /// When their club membership ends, in seconds since 1970.
     pub club_until: i64,
     /// Whether they may change their name.
@@ -113,6 +115,8 @@ pub struct Preferences {
     pub wired_menu: String,
     /// Whether they do not want to be told what the hotel tells everybody.
     pub blocks_alerts: bool,
+    /// Whether they want to hear nothing of what bots say.
+    pub ignores_bots: bool,
 }
 
 /// How loud things are, in percent.

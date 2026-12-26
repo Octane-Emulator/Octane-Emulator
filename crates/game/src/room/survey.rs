@@ -1,15 +1,16 @@
-//! Looking up what a square is like, for whoever builds a room.
+//! Looking up what a square is like, and which bots there are, for whoever builds a room.
 
 use std::fmt;
 
 use polaris_protocol::{Packet, WriteError};
 
 use super::Room;
+use super::bot::BotId;
 use super::visitor::{Client, VisitId};
 use crate::floor::{Direction, Position, Tile};
 use crate::walking::Status;
 
-/// What there is to know about a square, and about whoever asks.
+/// What there is to know about a square, about whoever asks, and about the bots of the room.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Survey {
     /// The square, if the floor has it.
@@ -22,6 +23,8 @@ pub struct Survey {
     pub head: Direction,
     /// Which way their body faces.
     pub body: Direction,
+    /// The bots in the room, and what they are called, in the order they came in.
+    pub bots: Vec<(BotId, String)>,
 }
 
 /// What somebody is told who has asked.
@@ -78,6 +81,11 @@ impl<C: Client> Room<C> {
             sitting: unit.status(Status::Sit).map(str::to_owned),
             head: unit.head(),
             body: unit.body(),
+            bots: self
+                .residents
+                .iter()
+                .map(|resident| (resident.bot.id, resident.bot.name.clone()))
+                .collect(),
         };
         match (question.report)(&survey) {
             Answer::Packet(packet) => self.tell_one(visit, packet),

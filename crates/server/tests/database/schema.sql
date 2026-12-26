@@ -17,6 +17,40 @@ CREATE TABLE `bans` (
   KEY `general` (`id`,`type`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `bot_serves` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `keys` varchar(128) NOT NULL,
+  `item` int(11) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `bots` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `name` varchar(25) NOT NULL DEFAULT '',
+  `motto` varchar(100) NOT NULL DEFAULT '',
+  `figure` varchar(500) NOT NULL DEFAULT '',
+  `gender` enum('M','F') NOT NULL DEFAULT 'M',
+  `x` int(11) NOT NULL DEFAULT 0,
+  `y` int(11) NOT NULL DEFAULT 0,
+  `z` double(10,6) NOT NULL DEFAULT 0.000000,
+  `rot` int(11) NOT NULL DEFAULT 0,
+  `chat_lines` varchar(5112) NOT NULL DEFAULT '',
+  `chat_auto` enum('0','1') NOT NULL DEFAULT '1',
+  `chat_random` enum('0','1') NOT NULL DEFAULT '1',
+  `chat_delay` int(11) NOT NULL DEFAULT 5,
+  `dance` int(11) NOT NULL DEFAULT 0,
+  `freeroam` enum('0','1') NOT NULL DEFAULT '0',
+  `type` varchar(32) NOT NULL DEFAULT 'generic',
+  `effect` int(11) NOT NULL DEFAULT 0,
+  `bubble_id` int(11) DEFAULT 31,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `general_data` (`id`,`user_id`,`room_id`,`name`,`motto`,`gender`) USING BTREE,
+  KEY `idx_bots_room_id` (`room_id`),
+  KEY `idx_bots_user_room` (`user_id`,`room_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `builders_club_items` (
   `item_id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
@@ -220,6 +254,19 @@ CREATE TABLE `room_bans` (
   `ends` int(11) NOT NULL,
   KEY `idx_room_bans_room_user_ends` (`room_id`,`user_id`,`ends`),
   KEY `idx_room_bans_ends` (`ends`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `room_enter_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `room_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  `exit_timestamp` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `room_enter_log_room_id` (`room_id`) USING BTREE,
+  KEY `room_enter_log_user_entry` (`user_id`,`timestamp`) USING BTREE,
+  KEY `exit_timestamp` (`exit_timestamp`) USING BTREE,
+  KEY `timestamps` (`timestamp`,`exit_timestamp`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `room_models` (

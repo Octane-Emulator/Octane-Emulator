@@ -4,8 +4,7 @@
 //! sent out of it, so that a room is not kept busy by people who have left their computer. Time here
 //! is counted in cycles, which is how the hotel's settings give it.
 
-/// How many cycles a room runs in a second. The room settings give seconds.
-const CYCLES_PER_SECOND: u32 = 2;
+use super::clock::seconds;
 
 /// How long somebody may do nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,13 +43,11 @@ impl IdleRules {
     /// long to fall asleep would send them out before they did.
     #[must_use]
     pub fn with_choice(self, choice: IdleChoice) -> Self {
-        let cycles = |seconds: u32| seconds.saturating_mul(CYCLES_PER_SECOND);
-
-        let sleep_after = choice.sleep_after_seconds.map_or(self.sleep_after, cycles);
+        let sleep_after = choice.sleep_after_seconds.map_or(self.sleep_after, seconds);
         let asleep_for = self.leave_after.saturating_sub(self.sleep_after);
         let leave_after = choice.leave_after_seconds.map_or_else(
             || self.leave_after.max(sleep_after.saturating_add(asleep_for)),
-            cycles,
+            seconds,
         );
         Self {
             sleep_after,

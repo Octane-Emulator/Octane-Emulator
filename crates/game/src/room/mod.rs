@@ -8,8 +8,8 @@
 //!
 //! 1. Whoever stepped onto the door in the last cycle leaves. That is the half second the client
 //!    needs to draw the step.
-//! 2. Everybody is taken in turn, in the order they came in: they grow idle, and take a step. The
-//!    others move out of the way or into it as it happens, so somebody may step where the one before
+//! 2. Everybody is taken in turn, in the order they came in, and the [bots](bot) after them: they
+//!    grow idle, which bots do not, and take a step. The others move out of the way or into it as it happens, so somebody may step where the one before
 //!    them has just left.
 //! 3. Whoever has been idle for too long leaves, and whoever was told to and has not found the door.
 //! 4. Everybody hears, in one packet, of all who moved.
@@ -22,12 +22,15 @@
 //! Who may come in, and what may be said. Passwords, bans, full rooms and doorbells are settled before
 //! [`Command::Enter`] is sent, and mutes, floods and the hotel's own filter before [`Command::Say`].
 
+pub mod bot;
 pub mod chat;
 pub mod idle;
 pub mod packet;
 pub mod profile;
 
 mod bearing;
+mod chance;
+mod clock;
 mod command;
 mod furnishing;
 mod ground;
@@ -55,9 +58,11 @@ pub use visitor::{Client, Departure, VisitId};
 
 use crate::floor::{Layout, Position};
 use crate::furniture::placing::Limits;
-use crate::furniture::{Arrangement, packet as furniture_packet};
+use crate::furniture::{Arrangement, Owner, packet as furniture_packet};
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
+use bot::{BotRules, Resident};
+use chance::Chance;
 use ground::Ground;
 use idle::Idleness;
 use visitor::{Clicks, Visitor};
@@ -71,6 +76,10 @@ const HOLD_FOR: u32 = 20;
 /// How a room is set up.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
+    /// What the room is called.
+    pub name: String,
+    /// Whose it is.
+    pub owner: Owner,
     /// How its people may walk. The room fills in where the door is.
     pub walking: Rules,
     /// Whether stepping onto the door leaves the room.
@@ -87,11 +96,20 @@ pub struct Settings {
     pub furniture: Limits,
     /// What holds for its chat.
     pub chat: ChatRules,
+    /// What holds for its bots.
+    pub bots: BotRules,
+    /// What chance starts from in this room. Two rooms with the same have their bots do the same.
+    pub seed: u64,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            name: String::new(),
+            owner: Owner {
+                id: 0,
+                name: "".into(),
+            },
             walking: Rules::default(),
             leave_by_door: true,
             idling: Some(IdleRules::default()),
@@ -100,6 +118,8 @@ impl Default for Settings {
             wall_height: -1,
             furniture: Limits::default(),
             chat: ChatRules::default(),
+            bots: BotRules::default(),
+            seed: 0,
         }
     }
 }
@@ -111,11 +131,14 @@ pub struct Room<C> {
     ground: Ground,
     /// In the order they came in.
     visitors: Vec<Visitor<C>>,
+    /// The bots, in the order they came in.
+    residents: Vec<Resident>,
     /// The number the next unit gets. Never given out twice while the room is open, so that a client
     /// cannot take somebody new for somebody who has left.
     next_unit: i32,
     empty_cycles: u32,
     ledger: Box<dyn Ledger>,
+    chance: Chance,
 }
 
 impl<C> fmt::Debug for Room<C> {
@@ -123,12 +146,14 @@ impl<C> fmt::Debug for Room<C> {
         f.debug_struct("Room")
             .field("id", &self.id)
             .field("visitors", &self.visitors.len())
+            .field("residents", &self.residents.len())
             .finish_non_exhaustive()
     }
 }
 
 impl<C: Client> Room<C> {
-    /// A room with nobody in it yet. What happens to its furniture is entered in the ledger.
+    /// A room with nobody in it yet. What happens to its furniture and its bots is entered in the
+    /// ledger.
     #[must_use]
     pub fn new(
         id: RoomId,
@@ -141,8 +166,10 @@ impl<C: Client> Room<C> {
             id,
             ledger: Box::new(ledger),
             ground: Ground::new(layout, arrangement, settings.walking),
+            chance: Chance::from_seed(settings.seed),
             settings,
             visitors: Vec::new(),
+            residents: Vec::new(),
             next_unit: 0,
             empty_cycles: 0,
         }
@@ -206,6 +233,7 @@ impl<C: Client> Room<C> {
         self.visitors.push(visitor);
         self.empty_cycles = 0;
         self.describe_to_newcomer(&arrival.welcome);
+        self.meet_owner(arrival.visit);
     }
 
     /// Tells the last to come in what the room looks like and who is in it, themselves included, and
@@ -215,17 +243,27 @@ impl<C: Client> Room<C> {
         let mut packets = vec![
             packet::height_map(layout),
             packet::floor_model(layout, self.settings.wall_height),
-            packet::users(self.visitors.iter().map(|v| (&v.profile, &v.unit))),
         ];
+        if !self.residents.is_empty() {
+            packets.push(packet::bots(
+                self.residents.iter().map(|r| (&r.bot, &r.unit)),
+            ));
+        }
+        packets.push(packet::users(
+            self.visitors.iter().map(|v| (&v.profile, &v.unit)),
+        ));
 
         // Between cycles nobody is on their way from one square to the next, so telling one client
         // about a unit takes nothing away from what the others hear of it at the next cycle.
-        let records: Vec<StatusRecord> = self
-            .visitors
-            .iter_mut()
-            .map(|visitor| visitor.unit.announce())
-            .collect();
+        let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
+        let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
+        let records: Vec<StatusRecord> = bots.chain(people).map(Unit::announce).collect();
         packets.push(packet::user_status(&records));
+        packets.extend(
+            self.residents
+                .iter()
+                .flat_map(|resident| resident.bearing.describe(resident.unit.id())),
+        );
         packets.extend(self.visitors.iter().flat_map(|visitor| {
             let unit = visitor.unit.id();
             let is_asleep = visitor.idleness.is_asleep();
@@ -336,6 +374,7 @@ impl<C: Client> Room<C> {
         for packet in news {
             self.tell(packet);
         }
+        self.run_bots(cycles, &mut records);
         records
     }
 
@@ -428,6 +467,14 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
             Command::Survey(visit, question) => self.survey(visit, question),
             Command::AllowDiagonals(allowed) => self.ground.allow_diagonals(allowed),
+            Command::PlaceBot(visit, bot, at, licence) => self.place_bot(visit, *bot, at, licence),
+            Command::MoveBot(visit, bot, to, facing) => self.move_bot(visit, bot, to, facing),
+            Command::TakeBot(visit, bot, licence) => self.take_bot(visit, bot, licence),
+            Command::AskBot(visit, bot, skill) => self.show_bot_setting(visit, bot, skill),
+            Command::Teach(visit, bot, lesson) => self.teach(visit, bot, *lesson),
+            Command::Brief(briefing) => self.brief(*briefing),
+            Command::AllowBotsToWalk(allowed) => self.settings.bots.may_walk = allowed,
+            Command::ServeFrom(menu) => self.settings.bots.serving.menu = menu,
         }
     }
 

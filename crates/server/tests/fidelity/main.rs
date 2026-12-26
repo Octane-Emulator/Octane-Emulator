@@ -10,6 +10,7 @@
     clippy::indexing_slicing
 )]
 
+mod bots;
 mod chat;
 mod commands;
 mod inventory;
@@ -44,6 +45,26 @@ impl Fields {
         field
             .parse()
             .unwrap_or_else(|_| panic!("a field that cannot be read: {field:?}"))
+    }
+
+    /// The next field as it was before it was written on one line.
+    fn unescaped(&mut self) -> String {
+        let field = self.text();
+        let mut signs = field.chars();
+        let mut text = String::new();
+        while let Some(sign) = signs.next() {
+            text.push(match sign {
+                '\\' => match signs.next() {
+                    Some('t') => '\t',
+                    Some('r') => '\r',
+                    Some('n') => '\n',
+                    Some('\\') => '\\',
+                    other => panic!("no such sign: {other:?}"),
+                },
+                sign => sign,
+            });
+        }
+        text
     }
 
     /// Whether every field has been taken.

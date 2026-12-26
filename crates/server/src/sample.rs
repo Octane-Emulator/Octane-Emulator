@@ -1,9 +1,10 @@
-//! People, rooms and furniture to test with: nothing about them stands out.
+//! People, rooms, furniture and bots to test with: nothing about them stands out.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use polaris_game::furniture::{Kind, Mount, Owner};
+use polaris_game::room::bot::{Bot, BotId, Patter, Trade};
 use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
 use polaris_game::{Definition, IdleChoice, Item, ItemId};
 
@@ -39,6 +40,7 @@ pub fn account(id: i32) -> Account {
         favourite_group: None,
         achievement_score: 0,
         respect: Respect::default(),
+        last_here: 0,
         club_until: 0,
         may_change_name: false,
         may_trade: true,
@@ -161,5 +163,27 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
         limited: None,
         rented_until: None,
         allows_underpass: false,
+    }
+}
+
+/// A bot called `bot-<id>` that belongs to somebody and has nothing to say.
+#[must_use]
+pub fn bot(id: i32, owner: i32) -> Bot {
+    Bot {
+        id: BotId::new(id),
+        name: format!("bot-{id}"),
+        motto: String::new(),
+        figure: "hd-180-1".to_owned(),
+        gender: Gender::Male,
+        owner: Owner {
+            id: owner,
+            name: format!("user-{owner}").into(),
+        },
+        trade: Trade::None,
+        dance: 0,
+        effect: 0,
+        bubble: 31,
+        roams: false,
+        patter: Patter::default(),
     }
 }

@@ -5,6 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use polaris_game::BotId;
+use polaris_game::room::bot::Lodger;
 use polaris_net::{Origins, Proxies};
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
 use polaris_server::furniture::StoredItem;
@@ -143,6 +145,23 @@ impl World {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         panic!("{item} is not written down as in {room}");
+    }
+
+    /// A bot as it is stored, once it is in this room, or, with 0, in none, and is as it should be.
+    pub(crate) async fn lodged(
+        &self,
+        bot: i32,
+        room: i32,
+        is_right: impl Fn(&Lodger) -> bool,
+    ) -> Lodger {
+        for _ in 0..500 {
+            let (at, lodger) = self.change(|tables| tables.bots[&BotId::new(bot)].clone());
+            if at == room && is_right(&lodger) {
+                return lodger;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("bot {bot} is not written down as it should be in {room}");
     }
 
     /// How the hotel ends that nobody asks to close.

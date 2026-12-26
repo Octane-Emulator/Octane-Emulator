@@ -25,7 +25,7 @@ pub(in crate::room) struct Glance {
 impl<C> Visitor<C> {
     /// Has them look at whoever says something, if they are free to and can see them from where they
     /// stand.
-    fn glance_at(&mut self, speaker: Position) {
+    pub(in crate::room) fn glance_at(&mut self, speaker: Position) {
         let is_busy = self.unit.is_walking()
             || [Status::Move, Status::Sit, Status::Lay]
                 .into_iter()
@@ -78,6 +78,8 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        // Bots are asked for things in words the room may not like.
+        let said = line.text.clone();
         let rules = &self.settings.chat;
         if !speaker.presence.is_unfiltered {
             line.text = mask::censor(&line.text, &rules.banned_words).into_owned();
@@ -112,6 +114,7 @@ impl<C: Client> Room<C> {
                 hearer.glance_at(from);
             }
         }
+        self.overhear(visit, &said);
     }
 
     /// Somebody has done with a line, whether it was said or not: they are awake, and not typing.

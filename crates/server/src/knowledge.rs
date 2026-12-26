@@ -1,6 +1,9 @@
 //! What the hotel reads from its database before it opens, and keeps.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+
+use polaris_game::room::bot::Serve;
 
 use crate::account::Ranks;
 use crate::chat::{Bubble, Word};
@@ -20,6 +23,8 @@ pub struct Knowledge {
     pub texts: Texts,
     /// The ranks people have in it.
     pub ranks: Ranks,
+    /// What barkeepers have.
+    pub menu: Arc<[Serve]>,
 }
 
 impl Knowledge {
@@ -35,6 +40,7 @@ impl Knowledge {
             bubbles: store.bubbles()?,
             texts: Texts(store.texts()?),
             ranks: store.ranks()?,
+            menu: store.serves()?.into(),
         })
     }
 }
@@ -50,6 +56,8 @@ pub enum Subject {
     Texts,
     /// The ranks people have in it.
     Ranks,
+    /// What barkeepers have.
+    Menu,
 }
 
 /// What came of reading it again.
@@ -63,6 +71,8 @@ pub enum Lesson {
     Texts(Texts),
     /// The ranks people have in it.
     Ranks(Ranks),
+    /// What barkeepers have.
+    Menu(Arc<[Serve]>),
 }
 
 impl Subject {
@@ -77,6 +87,7 @@ impl Subject {
             Self::Bubbles => Lesson::Bubbles(store.bubbles()?),
             Self::Texts => Lesson::Texts(Texts(store.texts()?)),
             Self::Ranks => Lesson::Ranks(store.ranks()?),
+            Self::Menu => Lesson::Menu(store.serves()?.into()),
         })
     }
 }

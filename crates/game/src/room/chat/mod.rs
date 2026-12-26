@@ -11,7 +11,8 @@
 //! the room by those with rights in it. Something shouted is heard by everybody, and something
 //! whispered by the two it is between. Nobody hears somebody they ignore or have blocked.
 //!
-//! Whoever hears somebody else say something aloud looks their way for a moment.
+//! Whoever hears somebody else say something aloud looks their way for a moment. So does everybody
+//! when a [bot](super::bot) speaks, which is heard all over the room, but for those who ignore bots.
 
 mod delivery;
 mod emotion;
@@ -61,6 +62,8 @@ pub struct Ears {
     pub hears_whispers: bool,
     /// Whether their client draws the chat the old way, which has no place for a rank before a name.
     pub draws_old_chat: bool,
+    /// Whether they want to hear nothing of what bots say.
+    pub ignores_bots: bool,
 }
 
 impl Ears {
