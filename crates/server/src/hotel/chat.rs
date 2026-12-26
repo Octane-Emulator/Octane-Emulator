@@ -1,0 +1,273 @@
+//! What people say, and whom they do not want to hear.
+
+use polaris_game::room::packet::{Ignoring, ignoring};
+use polaris_game::{Command, Line, Voice};
+use polaris_net::ConnectionId;
+
+use super::entrance::key;
+use super::{Hotel, Moment};
+use crate::chat::{self, Entry, Ignored, Said, Tone, Verdict, packet};
+use crate::room::occupant::Occupant;
+use crate::session::{Guest, Place, Session};
+use crate::store::Desk;
+
+/// Whoever holds this is never muted.
+const NEVER_MUTED: &str = "acc_nomute";
+/// Whoever holds this may say as much as they like at once.
+const NEVER_FLOODS: &str = "acc_chat_no_flood";
+/// Whoever holds this is not ignored, unless the hotel lets its staff be.
+const NOT_IGNORED: &str = "acc_unignorable";
+
+impl Hotel {
+    /// Somebody says something in the room they are in.
+    ///
+    /// It is written down as they wrote it, whatever becomes of it then: a line is most worth having
+    /// when nobody was to read it.
+    pub(super) fn say(&mut self, id: ConnectionId, said: Said, now: Moment) {
+        let Some((room, _)) = self.whereabouts(id) else {
+            return;
+        };
+        let to = match &said.tone {
+            Tone::Whisper(name) => self.somebody_in(room, name),
+            Tone::Talk | Tone::Shout => None,
+        };
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(guest) = session.guest() else {
+            return;
+        };
+        let mute_left = guest.account.chat.mute_left(now.seconds());
+        if mute_left > 0 {
+            session.send(packet::muted(mute_left));
+            return;
+        }
+        let voice = match (said.tone, to) {
+            (Tone::Talk, _) => Voice::Talk,
+            (Tone::Shout, _) => Voice::Shout,
+            (Tone::Whisper(_), Some(to)) => Voice::Whisper(to),
+            (Tone::Whisper(_), None) => return,
+        };
+
+        let account = &guest.account;
+        let wording = self
+            .editor
+            .word(&said.text, said.bubble, account, now.seconds());
+        let etiquette = &self.house.chat;
+        if etiquette.keeps_log {
+            let entry = Entry {
+                room,
+                from: account.id,
+                to,
+                text: wording.written,
+                at: now.seconds(),
+            };
+            self.desk
+                .note(key(room), "what was said", move |store| store.log(&entry));
+        }
+        if wording.is_reported && mute(session, &self.desk, etiquette.mute_for_reported, now) {
+            return;
+        }
+
+        let line = Line {
+            voice,
+            text: wording.text,
+            emotion: wording.emotion,
+            bubble: wording.bubble,
+            colour: said.colour,
+        };
+        if let Some(command) = self.pace(id, line, now) {
+            self.tell_room(room, command);
+        }
+    }
+
+    /// What the room is told of a line: that it is said or, when it is too much, that its speaker is
+    /// done with it. `None` when they have not even waited, and the room is to take no notice.
+    fn pace(&mut self, id: ConnectionId, line: Line, now: Moment) -> Option<Command<Occupant>> {
+        let session = self.sessions.get_mut(&id)?;
+        let guest = session.guest()?;
+        let rules = &self.house.chat.flood;
+        if !guest.pace.has_paused(rules, now.instant) {
+            return None;
+        }
+        let Guest {
+            account,
+            place:
+                Place::Inside {
+                    visit,
+                    rights,
+                    protection,
+                    ..
+                },
+            pace,
+            ..
+        } = guest
+        else {
+            return None;
+        };
+        let visit = *visit;
+        let verdict = if line.text.is_empty() {
+            Verdict::Dropped
+        } else if account.rank.holds(NEVER_FLOODS) {
+            Verdict::Said
+        } else {
+            pace.count(rules, *protection, *rights, now.instant, now.millis)
+        };
+        if let Verdict::Muted(seconds) = verdict {
+            mute(session, &self.desk, seconds, now);
+        }
+        Some(match verdict {
+            Verdict::Said => Command::Say(visit, Box::new(line)),
+            Verdict::Dropped | Verdict::Muted(_) => Command::SayNothing(visit),
+        })
+    }
+
+    /// Whoever in a room is called this, however it is written.
+    fn somebody_in(&mut self, room: i32, name: &str) -> Option<i32> {
+        let id = *self.names.get(&name.to_lowercase())?;
+        let (whereabouts, _) = self.whereabouts(id)?;
+        let guest = self.sessions.get_mut(&id)?.guest()?;
+        (whereabouts == room).then_some(guest.account.id)
+    }
+
+    /// A client wants to know whom its user ignores.
+    pub(super) fn list_ignored(&mut self, id: ConnectionId) {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        if let Some(guest) = session.guest() {
+            let packet = packet::ignored(&guest.account.chat.ignored);
+            session.send(packet);
+        }
+    }
+
+    /// Somebody wants to hear nothing more of a user, who need not be in the hotel.
+    pub(super) fn ignore(&mut self, id: ConnectionId, other: i32) {
+        let Some(user) = self
+            .sessions
+            .get_mut(&id)
+            .and_then(Session::guest)
+            .map(|g| g.account.id)
+        else {
+            return;
+        };
+        if other <= 0 || other == user {
+            return;
+        }
+        if !self.may_be_ignored(other) {
+            let refusal = self.texts.say(
+                "generic.error.ignore_higher_rank",
+                "You can't ignore this user.",
+            );
+            self.act(id, |visit| Command::Notify(visit, refusal));
+            return;
+        }
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(guest) = session.guest() else {
+            return;
+        };
+        let (told, no_longer) = match guest.account.chat.ignore(other) {
+            Ignored::Already => {
+                session.send(ignoring(other, Ignoring::Begun));
+                return;
+            }
+            Ignored::Newly => (Ignoring::Begun, None),
+            Ignored::InPlaceOf(first) => (Ignoring::BegunInPlaceOfAnother, Some(first)),
+        };
+        session.send(ignoring(other, told));
+        self.desk.note(key(user), "whom they ignore", move |store| {
+            store.ignore(user, other, no_longer)
+        });
+        self.prick_ears(id);
+    }
+
+    /// Whether somebody may be ignored. Of those who are not in the hotel nothing is known, so they may.
+    fn may_be_ignored(&mut self, user: i32) -> bool {
+        let guest = self
+            .connections
+            .get(&user)
+            .and_then(|id| self.sessions.get_mut(id))
+            .and_then(Session::guest);
+        self.house.chat.staff_may_be_ignored
+            || !guest.is_some_and(|guest| guest.account.rank.holds(NOT_IGNORED))
+    }
+
+    /// Somebody wants to hear a user again.
+    pub(super) fn stop_ignoring(&mut self, id: ConnectionId, other: i32) {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(guest) = session.guest() else {
+            return;
+        };
+        if other <= 0 {
+            return;
+        }
+        let user = guest.account.id;
+        let was_ignored = guest.account.chat.stop_ignoring(other);
+        session.send(ignoring(other, Ignoring::Ended));
+        if was_ignored {
+            self.desk.note(key(user), "whom they ignore", move |store| {
+                store.stop_ignoring(user, other)
+            });
+            self.prick_ears(id);
+        }
+    }
+
+    /// Tells the room somebody is in what they hear from now on.
+    fn prick_ears(&mut self, id: ConnectionId) {
+        if let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) {
+            let ears = Box::new(chat::ears(&guest.account));
+            self.act(id, |visit| Command::Hear(visit, ears));
+        }
+    }
+
+    /// Somebody chooses how their chat looks: to others in which bubble, to themselves how large.
+    pub(super) fn choose_bubble(
+        &mut self,
+        id: ConnectionId,
+        bubble: i32,
+        text_size: Option<i32>,
+        now: Moment,
+    ) {
+        let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
+            return;
+        };
+        let account = &mut guest.account;
+        if self
+            .editor
+            .bubbles
+            .may_choose(bubble, account, now.seconds())
+        {
+            account.preferences.chat_bubble = self.editor.bubbles.known(bubble);
+        }
+        if text_size.is_some() {
+            account.preferences.chat_text_size = text_size;
+        }
+        let (user, bubble) = (account.id, account.preferences.chat_bubble);
+        self.desk
+            .note(key(user), "how their chat looks", move |store| {
+                store.choose_bubble(user, bubble, text_size)
+            });
+    }
+}
+
+/// Mutes somebody for so many seconds more, unless they never are. Says whether it did.
+fn mute(session: &mut Session, desk: &Desk, seconds: i32, now: Moment) -> bool {
+    let Some(guest) = session.guest() else {
+        return false;
+    };
+    let account = &mut guest.account;
+    if seconds <= 0 || account.rank.holds(NEVER_MUTED) {
+        return false;
+    }
+    account.chat.mute(seconds, now.seconds());
+    let (user, until) = (account.id, account.chat.muted_until);
+    let left = account.chat.mute_left(now.seconds());
+    session.send(packet::silenced(left));
+    session.send(packet::muted(left));
+    desk.note(key(user), "a mute", move |store| store.mute(user, until));
+    true
+}

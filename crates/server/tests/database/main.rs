@@ -18,6 +18,7 @@ use polaris_game::furniture::{Kind, Limited, Mount, Record, Spot, WallPlace};
 use polaris_game::room::profile::{Gender, Group};
 use polaris_game::{Direction, IdleChoice, ItemId, Position};
 use polaris_server::account::Grant;
+use polaris_server::chat::{Bubble, ChatRecord, Entry, Word};
 use polaris_server::furniture::{Catalogue, Place, StoredItem};
 use polaris_server::room::{Access, GroupRank, Standing};
 use polaris_server::sample;
@@ -46,7 +47,11 @@ INSERT INTO users_settings (user_id, achievement_score, respects_received, daily
         daily_pet_respect_points, daily_respect_replenishes, can_trade, perk_trade, nux,
         guild_id, club_expire_timestamp, volume_system, volume_wired, hide_online, chat_color,
         chat_font_size)
-    VALUES (7, 90, 11, 2, 3, 1, '1', '0', '1', 3, 2000, 55, 66, '1', 23, 4);
+    VALUES (7, 90, 11, 2, 3, 1, '1', '0', '1', 3, 9999, 55, 66, '1', 23, 4);
+INSERT INTO users_subscriptions (user_id, subscription_type, timestamp_start, duration, active)
+    VALUES (7, 'HABBO_CLUB', 500, 700, 1), (7, 'HABBO_CLUB', 500, 1500, 1),
+        (7, 'HABBO_CLUB', 500, 5000, 0), (7, 'BUILDERS_CLUB', 500, 6000, 1),
+        (8, 'HABBO_CLUB', 500, 7000, 1);
 INSERT INTO user_prefixes (user_id, text, color, icon, effect, font, active)
     VALUES (7, 'OLD', '', '', '', '', 0), (7, 'NEW', '#fff', 'star', 'glow', 'bold', 1);
 INSERT INTO user_nick_icons (user_id, icon_key, active) VALUES (7, 'heart', 1);
@@ -135,7 +140,7 @@ fn an_account_is_read_whole() {
         ],
         [11, 2, 3, 1]
     );
-    assert!(account.is_in_club(1999) && !account.is_in_club(2000));
+    assert_eq!(account.club_until, 2000, "the longest that still runs");
     assert!(account.may_trade && !account.has_earned_trading);
     assert_eq!(account.preferences.volumes.system, 55);
     assert_eq!(account.preferences.volumes.wired, 66);
@@ -597,6 +602,134 @@ fn where_furniture_is_is_written_down() {
     away.state = "1".to_owned();
     hotel.store.put_away(&away).unwrap();
     assert_eq!(item(12), "8 0 5 6 0.300000 6 1  -1 1 ");
+}
+
+#[test]
+fn how_somebody_takes_part_in_chat_is_read_with_them() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(
+        "INSERT INTO users_ignored (user_id, target_id) VALUES (7, 9), (7, 3), (8, 4);
+         INSERT INTO users_blocked (user_id, target_id) VALUES (7, 5), (6, 7);
+         INSERT INTO users_wordfilter (user_id, word) VALUES (7, ' WÖRD '), (7, ' '), (8, 'no');
+         INSERT INTO users_chat_styles (user_id, style_id) VALUES (7, 1028), (8, 2);
+         UPDATE users_settings SET mute_end_timestamp = 1234 WHERE user_id = 7;\n",
+    );
+    let login = hotel.store.redeem(&ticket("Ticket-7"), &caller(), NOW);
+    let Ok(Login::Known(account)) = login else {
+        panic!("they are not known: {login:?}");
+    };
+    let mut chat = account.chat;
+    // The table has no order of its own.
+    chat.ignored.sort_unstable();
+    assert_eq!(
+        chat,
+        ChatRecord {
+            muted_until: 1234,
+            ignored: vec![3, 9],
+            blocked: [5].into(),
+            masked_words: vec!["wörd".to_owned()],
+            owned_bubbles: [1028].into(),
+        }
+    );
+}
+
+#[test]
+fn what_somebody_changes_of_their_chat_is_written_down() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    let settings = || {
+        hotel.ask(
+            "SELECT CONCAT_WS(' ', mute_end_timestamp, chat_color, chat_font_size) \
+             FROM users_settings WHERE user_id = 7",
+        )
+    };
+    hotel.store.mute(7, 5000).unwrap();
+    hotel.store.choose_bubble(7, 9, Some(2)).unwrap();
+    assert_eq!(settings(), "5000 9 2");
+    hotel.store.choose_bubble(7, 10, None).unwrap();
+    assert_eq!(settings(), "5000 10 2", "the size is as it was");
+
+    let ignored = || {
+        hotel.ask(
+            "SELECT COALESCE(GROUP_CONCAT(user_id, ':', target_id ORDER BY user_id, target_id), '') \
+             FROM users_ignored",
+        )
+    };
+    for (user, other) in [(7, 1), (7, 2), (8, 1)] {
+        hotel.store.ignore(user, other, None).unwrap();
+    }
+    hotel.store.ignore(7, 3, Some(1)).unwrap();
+    assert_eq!(ignored(), "7:2,7:3,8:1");
+    hotel.store.stop_ignoring(7, 2).unwrap();
+    assert_eq!(ignored(), "7:3,8:1");
+}
+
+#[test]
+fn what_is_said_is_written_down() {
+    let Some(hotel) = Fixture::new() else { return };
+    let mut entry = Entry {
+        room: 50,
+        from: 7,
+        to: None,
+        text: "ciao 😀".to_owned(),
+        at: 1234,
+    };
+    let last = || {
+        hotel.ask(
+            "SELECT CONCAT_WS(' ', room_id, user_from_id, user_to_id, timestamp, message) \
+             FROM chatlogs_room ORDER BY id DESC LIMIT 1",
+        )
+    };
+    hotel.store.log(&entry).unwrap();
+    assert_eq!(last(), "50 7 0 1234 ciao 😀");
+
+    entry.to = Some(8);
+    entry.text = "é".repeat(300);
+    hotel.store.log(&entry).unwrap();
+    assert_eq!(last(), format!("50 7 8 1234 {}", "é".repeat(255)));
+}
+
+#[test]
+fn words_bubbles_and_texts_are_read() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO wordfilter (`key`, replacement, hide, report, prefix_only)
+             VALUES ('a', 'b', '1', '0', '0'), ('c', 'd', '0', '1', '0'), ('e', 'f', '0', '0', '1');
+         INSERT INTO chat_bubbles (type, name, permission, catalog_item_id)
+             VALUES (200, 'RED', '', 0), (1028, 'GOLD', 'acc_gold', 20569);
+         INSERT INTO room_wordfilter (room_id, word) VALUES (50, 'cheese'), (51, 'wine');
+         INSERT INTO emulator_texts (`key`, value) VALUES ('hello', 'Hello, %name%!');\n",
+    );
+    let word = |text: &str, replacement: &str, hides| Word {
+        text: text.to_owned(),
+        replacement: replacement.to_owned(),
+        hides,
+        is_reported: !hides,
+    };
+    let mut words = hotel.store.words().unwrap();
+    words.sort_by(|a, b| a.text.cmp(&b.text));
+    assert_eq!(words, [word("a", "b", true), word("c", "d", false)]);
+
+    let bubble = |number, permission: &str, is_sold| Bubble {
+        number,
+        permission: permission.to_owned(),
+        is_sold,
+    };
+    let mut bubbles = hotel.store.bubbles().unwrap();
+    bubbles.sort_by_key(|bubble| bubble.number);
+    assert_eq!(
+        bubbles,
+        [bubble(200, "", false), bubble(1028, "acc_gold", true)]
+    );
+
+    assert_eq!(hotel.store.banned_words(50).unwrap(), ["cheese"]);
+    assert_eq!(hotel.store.banned_words(52).unwrap(), [""; 0]);
+    let texts = hotel.store.texts().unwrap();
+    assert_eq!(
+        texts.get("hello").map(String::as_str),
+        Some("Hello, %name%!")
+    );
 }
 
 #[test]

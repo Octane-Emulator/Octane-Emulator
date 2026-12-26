@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::time::Instant;
 
-use polaris_game::VisitId;
+use polaris_game::{Rights, VisitId};
 use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
@@ -17,6 +17,7 @@ use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
 
 use crate::account::Account;
+use crate::chat::Pace;
 use crate::furniture::Inventory;
 use crate::room::{RoomRecord, Standing};
 use crate::store::Caller;
@@ -64,6 +65,8 @@ pub(crate) struct Guest {
     pub(crate) inventory: Inventory,
     /// The room they last asked for, and when.
     pub(crate) last_asked: Option<(i32, Instant)>,
+    /// How much they have been saying.
+    pub(crate) pace: Pace,
 }
 
 /// Where in the hotel somebody is.
@@ -87,6 +90,10 @@ pub(crate) enum Place {
         room: i32,
         /// As what the room knows them.
         visit: VisitId,
+        /// What they may do there.
+        rights: Rights,
+        /// How strictly the room stops a flood of chat.
+        protection: i32,
     },
 }
 

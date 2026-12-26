@@ -12,6 +12,8 @@ use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
+use crate::chat::{Etiquette, FloodRules, OnFlood};
+
 /// The settings, by their names. One that is missing or cannot be read has its default.
 #[derive(Debug, Clone, Default)]
 pub struct Settings(HashMap<String, String>);
@@ -46,6 +48,14 @@ impl Settings {
                 _ => None,
             }
         })
+    }
+
+    /// Numbers with a `;` between each and the next. What is no number is left out.
+    fn numbers(&self, name: &str, default: &str) -> Vec<i32> {
+        self.text(name, default)
+            .split(';')
+            .filter_map(|number| number.trim().parse().ok())
+            .collect()
     }
 
     fn read<T>(&self, name: &str, default: T, read: impl Fn(&str) -> Option<T>) -> T {
@@ -102,6 +112,8 @@ pub struct House {
     pub allows_tight_corners: bool,
     /// Whether somebody sent to a square that is taken walks up to it.
     pub approaches_the_taken: bool,
+    /// What holds for chat.
+    pub chat: Etiquette,
 }
 
 impl House {
@@ -153,7 +165,39 @@ impl House {
             allows_falling: settings.flag("pathfinder.step.allow.falling", true),
             allows_tight_corners: settings.flag("pathfinder.retro-style.diagonals", false),
             approaches_the_taken: settings.flag("pathfinder.occupied_goal.walk_adjacent", true),
+            chat: etiquette(settings),
         }
+    }
+}
+
+fn etiquette(settings: &Settings) -> Etiquette {
+    let drops_floods = settings
+        .text("hotel.chat.flood.mode", "mute")
+        .trim()
+        .eq_ignore_ascii_case("budget");
+    Etiquette {
+        max_length: settings.number("hotel.chat.max.length", 100).max(1),
+        keeps_log: settings.flag("save.room.chats", false),
+        flood: FloodRules {
+            asks_for_a_pause: settings.flag("room.chat.delay", false),
+            on_flood: if drops_floods {
+                OnFlood::Drop
+            } else {
+                OnFlood::Mute(settings.number("hotel.flood.mute.time", 30))
+            },
+            counts_with_rights: settings.flag("flood.with.rights", false),
+        },
+        filters_rooms: settings.flag("hotel.wordfilter.enabled", false)
+            && settings.flag("hotel.wordfilter.rooms", false),
+        sees_through: settings.flag("hotel.wordfilter.normalise", false),
+        mute_for_reported: settings.number("hotel.wordfilter.automute", 0),
+        mask: settings.text("hotel.wordfilter.replacement", "bobba"),
+        rank_format: settings.text(
+            "room.chat.prefix.format",
+            "[<font color=\"%color%\">%prefix%</font>] ",
+        ),
+        staff_may_be_ignored: settings.flag("hotel.allow.ignore.staffs", false),
+        banned_bubbles: settings.numbers("commands.cmd_chatcolor.banned_numbers", "23;33;34"),
     }
 }
 
@@ -166,6 +210,7 @@ impl Default for House {
 #[cfg(test)]
 mod tests {
     use super::{House, Settings};
+    use crate::chat::OnFlood;
 
     fn house(settings: &[(&str, &str)]) -> House {
         let settings = settings
@@ -199,6 +244,21 @@ mod tests {
         ]);
         assert_eq!(house.furniture.total, 8000);
         assert_eq!(house.limits.max_failures, 10);
+    }
+
+    #[test]
+    fn a_list_leaves_out_what_is_no_number() {
+        let banned = |list| house(&[("commands.cmd_chatcolor.banned_numbers", list)]).chat;
+        assert_eq!(banned("1; 2;;three;4").banned_bubbles, [1, 2, 4]);
+        assert_eq!(banned("").banned_bubbles, [0; 0]);
+    }
+
+    #[test]
+    fn a_flood_is_muted_unless_lines_are_given_out() {
+        let time = ("hotel.flood.mute.time", "5");
+        assert_eq!(house(&[time]).chat.flood.on_flood, OnFlood::Mute(5));
+        let budget = ("hotel.chat.flood.mode", " Budget ");
+        assert_eq!(house(&[time, budget]).chat.flood.on_flood, OnFlood::Drop);
     }
 
     #[test]

@@ -10,6 +10,7 @@
     clippy::indexing_slicing
 )]
 
+mod chat;
 mod inventory;
 
 use std::collections::HashMap;

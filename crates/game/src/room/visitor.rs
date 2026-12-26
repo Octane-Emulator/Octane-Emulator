@@ -2,6 +2,7 @@
 
 use polaris_protocol::Packet;
 
+use super::chat::{Ears, Glance, Presence};
 use super::ground::Ground;
 use super::idle::Idleness;
 use super::profile::Profile;
@@ -70,10 +71,14 @@ pub(super) struct Visitor<C> {
     pub(super) visit: VisitId,
     pub(super) profile: Profile,
     pub(super) rights: Rights,
+    pub(super) presence: Presence,
+    pub(super) ears: Ears,
     pub(super) client: C,
     pub(super) unit: Unit,
     pub(super) idleness: Idleness,
     pub(super) clicks: Clicks,
+    /// Whom they are looking at for having said something.
+    pub(super) glance: Option<Glance>,
     /// They have stepped onto the door, and are gone at the next cycle.
     pub(super) is_leaving: bool,
 }

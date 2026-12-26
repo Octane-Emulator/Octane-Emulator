@@ -264,6 +264,31 @@ impl Unit {
         self.announcement_due = true;
     }
 
+    /// Turns only the head towards a square, as one does towards somebody who says something: an
+    /// eighth turn from the body, for what lies within two of them. What lies further behind is out
+    /// of its sight, and its own square is no direction. Says whether it could see the square.
+    pub fn glance_at(&mut self, position: Position) -> bool {
+        let Some(direction) = Direction::towards(self.position, position) else {
+            return false;
+        };
+        let [left, right] =
+            [-1, 1].map(|turn| Direction::from_rotation(i32::from(self.body.rotation()) + turn));
+        self.head = match direction.eighths_from(self.body) {
+            0 => self.body,
+            1 | 2 if direction.eighths_from(left) < direction.eighths_from(right) => left,
+            1 | 2 => right,
+            _ => return false,
+        };
+        self.announcement_due = true;
+        true
+    }
+
+    /// Turns the head back to where the body faces.
+    pub const fn look_ahead(&mut self) {
+        self.head = self.body;
+        self.announcement_due = true;
+    }
+
     /// One room cycle: the next step of its path, if it is walking, and otherwise sitting or lying
     /// down where it has come to a stop. Says whether the clients have to be told, which is then
     /// done with [`announce`](Self::announce).

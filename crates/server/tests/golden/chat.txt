@@ -1,0 +1,1822 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# Tab separated; in a text, \t, \r, \n and \\ stand for a tab, the ends of a line and a backslash.
+# letter, what the word filter reads, the code points in hex that it reads as that: every one there is
+#   from 80 on that it reads as anything;
+# plain, a text, what the filter reads in it, given in small letters;
+# seen and said, a line somebody sends to a room, where the filter sees through other signs than
+#   letters and where it does not: whether they hold acc_anychatcolor, acc_ambassador and
+#   acc_chat_no_filter and whether they are in the club, the text, the bubble they ask for, what is
+#   written down, what is said, the emotion, the bubble, and whether it gets them muted;
+#   the filter has com for bobba, idiot for angel, secret to be hidden and scam to be reported;
+# budget, the times of lines in milliseconds, and whether each may be said where lines are given out;
+# flood and muted, a number of seconds, the frame that says so;
+# ignored, the users somebody ignores, the frame that says so.
+letter	 	1fef ff3e ff40
+letter	!	fe15 fe57 ff01
+letter	!!	203c
+letter	!?	2049
+letter	#	fe5f ff03
+letter	%	fe6a ff05
+letter	&	fe60 ff06
+letter	(	207d 208d fe35 fe59 ff08
+letter	()	3200 3201 3202 3203 3204 3205 3206 3207 3208 3209 320a 320b 320c 320d 320e 320f 3210 3211 3212 3213 3214 3215 3216 3217 3218 3219 321a 321b 321c 321d 321e 3220 3221 3222 3223 3224 3225 3226 3227 3228 3229 322a 322b 322c 322d 322e 322f 3230 3231 3232 3233 3234 3235 3236 3237 3238 3239 323a 323b 323c 323d 323e 323f 3240 3241 3242 3243
+letter	(6)	2479
+letter	(7)	247a
+letter	(9)	247c
+letter	(A)	1f110
+letter	(B)	1f111
+letter	(C)	1f112
+letter	(D)	1f113
+letter	(E)	1f114
+letter	(F)	1f115
+letter	(G)	1f116
+letter	(H)	1f117
+letter	(J)	1f119
+letter	(K)	1f11a
+letter	(L)	1f11b
+letter	(M)	1f11c
+letter	(N)	1f11d
+letter	(O)	1f11e
+letter	(P)	1f11f
+letter	(Q)	1f120
+letter	(R)	1f121
+letter	(S)	1f122
+letter	(T)	1f123
+letter	(U)	1f124
+letter	(V)	1f125
+letter	(W)	1f126
+letter	(X)	1f127
+letter	(Y)	1f128
+letter	(Z)	1f129
+letter	(a)	2477 249c
+letter	(b)	247b 249d
+letter	(c)	249e
+letter	(d)	249f
+letter	(e)	2476 24a0
+letter	(f)	24a1
+letter	(g)	24a2
+letter	(h)	24a3
+letter	(i)	2474 24a4
+letter	(i6)	2483
+letter	(i7)	2484
+letter	(i9)	2486
+letter	(ia)	2481
+letter	(ib)	2485
+letter	(ie)	2480
+letter	(ii)	247e
+letter	(io)	247d
+letter	(is)	2482
+letter	(iz)	247f
+letter	(j)	24a5
+letter	(k)	24a6
+letter	(l)	24a7 1f118
+letter	(m)	24a8
+letter	(n)	24a9
+letter	(o)	24aa
+letter	(p)	24ab
+letter	(q)	24ac
+letter	(r)	24ad
+letter	(s)	2478 24ae
+letter	(t)	24af
+letter	(u)	24b0
+letter	(v)	24b1
+letter	(w)	24b2
+letter	(x)	24b3
+letter	(y)	24b4
+letter	(z)	2475 24b5
+letter	(zo)	2487
+letter	)	207e 208e fe36 fe5a ff09
+letter	*	fe61 ff0a
+letter	+	207a 208a fb29 fe62 ff0b
+letter	-	fe63 ff0d
+letter	/	ff0f
+letter	6	2076 2086 2465 248d 32c5 335e 33e5 ff16 1ccf6 1d7d4 1d7de 1d7e8 1d7f2 1d7fc 1f107 1fbf6
+letter	7	2077 2087 2466 248e 32c6 335f 33e6 ff17 1ccf7 1d7d5 1d7df 1d7e9 1d7f3 1d7fd 1f108 1fbf7
+letter	7b	215e
+letter	9	2079 2089 2468 2490 32c8 3361 33e8 ff19 1ccf9 1d7d7 1d7e1 1d7eb 1d7f5 1d7ff 1f10a 1fbf9
+letter	<	226e fe64 ff1c
+letter	=	207c 208c 2260 2a74 fe66 ff1d
+letter	==	2a75
+letter	===	2a76
+letter	>	226f fe65 ff1e
+letter	?	fe16 fe56 ff1f
+letter	?!	2048
+letter	??	2047
+letter	@	fe6b ff20
+letter	A	1d2c 3382 1ccd6 1d400 1d434 1d468 1d49c 1d4d0 1d504 1d538 1d56c 1d5a0 1d5d4 1d608 1d63c 1d670 1f130
+letter	AU	3373
+letter	Am	33df
+letter	B	1d2e 212c 1ccd7 1d401 1d435 1d469 1d4d1 1d505 1d539 1d56d 1d5a1 1d5d5 1d609 1d63d 1d671 1f131
+letter	Bq	33c3
+letter	C	2102 2103 212d a7f2 1ccd8 1d402 1d436 1d46a 1d49e 1d4d2 1d56e 1d5a2 1d5d6 1d60a 1d63e 1d672 1f12b 1f132
+letter	CD	1f12d
+letter	Ckg	33c6
+letter	Co	33c7
+letter	D	1d30 2145 1ccd9 1d403 1d437 1d46b 1d49f 1d4d3 1d507 1d53b 1d56f 1d5a3 1d5d7 1d60b 1d63f 1d673 1f133
+letter	DJ	1f190
+letter	E	1d31 2130 1ccda 1d404 1d438 1d46c 1d4d4 1d508 1d53c 1d570 1d5a4 1d5d8 1d60c 1d640 1d674 1f134
+letter	F	2109 2131 338c a7f3 1ccdb 1d405 1d439 1d46d 1d4d5 1d509 1d53d 1d571 1d5a5 1d5d9 1d60d 1d641 1d675 1f135
+letter	FAX	213b
+letter	G	1d33 1ccdc 1d406 1d43a 1d46e 1d4a2 1d4d6 1d50a 1d53e 1d572 1d5a6 1d5da 1d60e 1d642 1d676 1f136
+letter	GB	3387
+letter	GHz	3393
+letter	GPa	33ac
+letter	Gy	33c9
+letter	H	1d34 210b 210c 210d 1ccdd 1d407 1d43b 1d46f 1d4d7 1d573 1d5a7 1d5db 1d60f 1d643 1d677 1f137
+letter	HP	33cb
+letter	HV	1f14a
+letter	Hg	32cc
+letter	Hz	3390
+letter	J	1d36 1ccdf 1d409 1d43d 1d471 1d4a5 1d4d9 1d50d 1d541 1d575 1d5a9 1d5dd 1d611 1d645 1d679 1f139
+letter	K	1d37 1cce0 1d40a 1d43e 1d472 1d4a6 1d4da 1d50e 1d542 1d576 1d5aa 1d5de 1d612 1d646 1d67a 1f13a
+letter	KB	3385
+letter	KK	33cd
+letter	KM	33ce
+letter	L	1d38 2112 1cce1 1d40b 1d43f 1d473 1d4db 1d50f 1d543 1d577 1d5ab 1d5df 1d613 1d647 1d67b 1f13b
+letter	LTD	32cf
+letter	M	1d39 2133 33c1 1cce2 1d40c 1d440 1d474 1d4dc 1d510 1d544 1d578 1d5ac 1d5e0 1d614 1d648 1d67c 1f13c
+letter	MB	3386
+letter	MC	1f16a
+letter	MD	1f16b
+letter	MHz	3392
+letter	MPa	33ab
+letter	MR	1f16c
+letter	MV	33b9 1f14b
+letter	MW	33bf
+letter	N	1d3a 2115 1cce3 1d40d 1d441 1d475 1d4a9 1d4dd 1d511 1d579 1d5ad 1d5e1 1d615 1d649 1d67d 1f13d
+letter	No	2116
+letter	O	1d3c 1cce4 1d40e 1d442 1d476 1d4aa 1d4de 1d512 1d546 1d57a 1d5ae 1d5e2 1d616 1d64a 1d67e 1f13e
+letter	P	1d3e 2119 1cce5 1d40f 1d443 1d477 1d4ab 1d4df 1d513 1d57b 1d5af 1d5e3 1d617 1d64b 1d67f 1f13f
+letter	PH	33d7
+letter	PPM	33d9
+letter	PPV	1f14e
+letter	PR	33da
+letter	PTE	3250
+letter	Pa	33a9
+letter	Q	211a a7f4 1cce6 1d410 1d444 1d478 1d4ac 1d4e0 1d514 1d57c 1d5b0 1d5e4 1d618 1d64c 1d680 1f140
+letter	R	1d3f 211b 211c 211d 1cce7 1d411 1d445 1d479 1d4e1 1d57d 1d5b1 1d5e5 1d619 1d64d 1d681 1f12c 1f141
+letter	Rs	20a8
+letter	S	1cce8 1d412 1d446 1d47a 1d4ae 1d4e2 1d516 1d54a 1d57e 1d5b2 1d5e6 1d61a 1d64e 1d682 1f12a 1f142
+letter	SD	1f14c
+letter	SM	2120
+letter	SS	1f14d
+letter	Sv	33dc
+letter	T	1d40 1cce9 1d413 1d447 1d47b 1d4af 1d4e3 1d517 1d54b 1d57f 1d5b3 1d5e7 1d61b 1d64f 1d683 1f143
+letter	TEL	2121
+letter	THz	3394
+letter	TM	2122
+letter	U	1d41 1d7e 1ccea 1d414 1d448 1d47c 1d4b0 1d4e4 1d518 1d54c 1d580 1d5b4 1d5e8 1d61c 1d650 1d684 1f144
+letter	V	2c7d 33b6 1cceb 1d415 1d449 1d47d 1d4b1 1d4e5 1d519 1d54d 1d581 1d5b5 1d5e9 1d61d 1d651 1d685 1f145
+letter	Vm	33de
+letter	W	1d42 33bc 1ccec 1d416 1d44a 1d47e 1d4b2 1d4e6 1d51a 1d54e 1d582 1d5b6 1d5ea 1d61e 1d652 1d686 1f146
+letter	WC	1f14f
+letter	WZ	1f12e
+letter	Wb	33dd
+letter	X	1cced 1d417 1d44b 1d47f 1d4b3 1d4e7 1d51b 1d54f 1d583 1d5b7 1d5eb 1d61f 1d653 1d687 1f147
+letter	Y	1ccee 1d418 1d44c 1d480 1d4b4 1d4e8 1d51c 1d550 1d584 1d5b8 1d5ec 1d620 1d654 1d688 1f148
+letter	Z	2124 2128 1ccef 1d419 1d44d 1d481 1d4b5 1d4e9 1d585 1d5b9 1d5ed 1d621 1d655 1d689 1f149
+letter	[	fe47 ff3b
+letter	\\	fe68 ff3c
+letter	]	fe48 ff3d
+letter	_	fe33 fe34 fe4d fe4e fe4f ff3f
+letter	a	aa c0 c1 c2 c3 c4 c5 e0 e1 e2 e3 e4 e5 100 101 102 103 104 105 1cd 1ce 1de 1df 1e0 1e1 1fa 1fb 200 201 202 203 226 227 1d43 1e00 1e01 1e9a 1ea0 1ea1 1ea2 1ea3 1ea4 1ea5 1ea6 1ea7 1ea8 1ea9 1eaa 1eab 1eac 1ead 1eae 1eaf 1eb0 1eb1 1eb2 1eb3 1eb4 1eb5 1eb6 1eb7 2074 2084 2090 212b 2463 248b 24b6 24d0 32c3 335c 33e3 ff14 ff21 ff41 1ccf4 1d41a 1d44e 1d482 1d4b6 1d4ea 1d51e 1d552 1d586 1d5ba 1d5ee 1d622 1d656 1d68a 1d7d2 1d7dc 1d7e6 1d7f0 1d7fa 1f105 1fbf4
+letter	a m	33c2
+letter	a/c	2100
+letter	a/s	2101
+letter	a6	32bb
+letter	a7	32bc
+letter	a9	32be
+letter	aa	32b9
+letter	ab	32bd
+letter	ae	32b8
+letter	ai	32b6
+letter	ao	32b5
+letter	as	2158 32ba
+letter	az	32b7
+letter	b	1d47 1e02 1e03 1e04 1e05 1e06 1e07 2078 2088 2467 248f 24b7 24d1 32c7 3360 33e7 ff18 ff22 ff42 1ccf8 1d41b 1d44f 1d483 1d4b7 1d4eb 1d51f 1d553 1d587 1d5bb 1d5ef 1d623 1d657 1d68b 1d7d6 1d7e0 1d7ea 1d7f4 1d7fe 1f109 1fbf8
+letter	bar	3374
+letter	c	c7 e7 106 107 108 109 10a 10b 10c 10d 1d9c 1e08 1e09 216d 217d 24b8 24d2 ff23 ff43 1d41c 1d450 1d484 1d4b8 1d4ec 1d520 1d554 1d588 1d5bc 1d5f0 1d624 1d658 1d68c
+letter	c/o	2105
+letter	c/u	2106
+letter	cal	3388
+letter	cc	33c4
+letter	cd	33c5
+letter	cm	339d
+letter	cme	33a4
+letter	cmz	33a0
+letter	d	10e 10f 110 111 1d48 1e0a 1e0b 1e0c 1e0d 1e0e 1e0f 1e10 1e11 1e12 1e13 2146 216e 217e 24b9 24d3 ff24 ff44 1d41d 1d451 1d485 1d4b9 1d4ed 1d521 1d555 1d589 1d5bd 1d5f1 1d625 1d659 1d68d
+letter	dB	33c8
+letter	da	3372
+letter	dl	3397
+letter	dm	3377
+letter	dme	3379
+letter	dmz	3378
+letter	dz	1c4 1c5 1c6 1f1 1f2 1f3
+letter	e	b3 c8 c9 ca cb e8 e9 ea eb 112 113 114 115 116 117 118 119 11a 11b 204 205 206 207 228 229 1d49 1e14 1e15 1e16 1e17 1e18 1e19 1e1a 1e1b 1e1c 1e1d 1eb8 1eb9 1eba 1ebb 1ebc 1ebd 1ebe 1ebf 1ec0 1ec1 1ec2 1ec3 1ec4 1ec5 1ec6 1ec7 2083 2091 212f 2147 2462 248a 24ba 24d4 32c2 335b 33e2 ff13 ff25 ff45 1ccf3 1d41e 1d452 1d486 1d4ee 1d522 1d556 1d58a 1d5be 1d5f2 1d626 1d65a 1d68e 1d7d1 1d7db 1d7e5 1d7ef 1d7f9 1f104 1fbf3
+letter	e6	32b1
+letter	e7	32b2
+letter	e9	32b4
+letter	eV	32ce
+letter	ea	be 325e
+letter	eb	215c 32b3
+letter	ee	325d
+letter	ei	325b 33fe
+letter	eo	325a 33fd
+letter	erg	32cd
+letter	es	2157 325f
+letter	ez	325c
+letter	f	1da0 1e1e 1e1f 24bb 24d5 ff26 ff46 1d41f 1d453 1d487 1d4bb 1d4ef 1d523 1d557 1d58b 1d5bf 1d5f3 1d627 1d65b 1d68f
+letter	ff	fb00
+letter	ffi	fb03
+letter	ffl	fb04
+letter	fi	fb01
+letter	fl	fb02
+letter	fm	3399
+letter	g	11c 11d 11e 11f 120 121 122 123 1e6 1e7 1f4 1f5 1d4d 1e20 1e21 210a 24bc 24d6 338d ff27 ff47 1d420 1d454 1d488 1d4f0 1d524 1d558 1d58c 1d5c0 1d5f4 1d628 1d65c 1d690
+letter	gal	33ff
+letter	h	124 125 21e 21f 2b0 1e22 1e23 1e24 1e25 1e26 1e27 1e28 1e29 1e2a 1e2b 1e96 2095 210e 24bd 24d7 ff28 ff48 1d421 1d489 1d4bd 1d4f1 1d525 1d559 1d58d 1d5c1 1d5f5 1d629 1d65d 1d691
+letter	hPa	3371
+letter	ha	33ca
+letter	i	b9 cc cd ce cf ec ed ee ef 128 129 12a 12b 12c 12d 12e 12f 130 197 1cf 1d0 208 209 20a 20b 268 1d62 1da4 1e2c 1e2d 1e2e 1e2f 1ec8 1ec9 1eca 1ecb 2071 2081 2139 2148 215f 2160 2170 2460 2488 24be 24d8 32c0 3359 33e0 ff11 ff29 ff49 ff5c 1ccf1 1d422 1d456 1d48a 1d4be 1d4f2 1d526 1d55a 1d58e 1d5c2 1d5f6 1d62a 1d65e 1d692 1d7cf 1d7d9 1d7e3 1d7ed 1d7f7 1f102 1fbf1
+letter	i6	2159 246f 2497 3368 33ef
+letter	i7	2150 2470 2498 3369 33f0
+letter	i9	2151 2472 249a 336b 33f2
+letter	ia	bc 246d 2495 3366 33ed
+letter	ib	215b 2471 2499 336a 33f1
+letter	ie	2153 246c 2494 3365 33ec
+letter	ii	2161 2171 246a 2492 32ca 3363 33ea
+letter	iii	2162 2172
+letter	iio	2152
+letter	ij	132 133
+letter	in	33cc
+letter	io	2469 2491 32c9 3362 33e9
+letter	is	2155 246e 2496 3367 33ee
+letter	iv	2163 2173
+letter	ix	2168 2178
+letter	iz	bd 246b 2493 32cb 3364 33eb
+letter	j	134 135 1f0 2b2 2149 24bf 24d9 2c7c ff2a ff4a 1d423 1d457 1d48b 1d4bf 1d4f3 1d527 1d55b 1d58f 1d5c3 1d5f7 1d62b 1d65f 1d693
+letter	k	136 137 1e8 1e9 1d4f 1e30 1e31 1e32 1e33 1e34 1e35 2096 212a 24c0 24da 33c0 ff2b ff4b 1d424 1d458 1d48c 1d4c0 1d4f4 1d528 1d55c 1d590 1d5c4 1d5f8 1d62c 1d660 1d694
+letter	kA	3384
+letter	kHz	3391
+letter	kPa	33aa
+letter	kV	33b8
+letter	kW	33be
+letter	kcal	3389
+letter	kg	338f
+letter	kl	3398
+letter	km	339e
+letter	kme	33a6
+letter	kmz	33a2
+letter	kt	33cf
+letter	l	139 13a 13b 13c 13d 13e 13f 140 141 142 2e1 1d35 1d7b 1da7 1e36 1e37 1e38 1e39 1e3a 1e3b 1e3c 1e3d 2097 2110 2111 2113 216c 217c 24c1 24db 3395 ff2c ff4c 1ccde 1d408 1d425 1d43c 1d459 1d470 1d48d 1d4c1 1d4d8 1d4f5 1d529 1d540 1d55d 1d574 1d591 1d5a8 1d5c5 1d5dc 1d5f9 1d610 1d62d 1d644 1d661 1d678 1d695 1f138
+letter	lU	337a
+letter	lj	1c7 1c8 1c9
+letter	lm	33d0
+letter	ln	33d1
+letter	log	33d2
+letter	lx	33d3
+letter	m	1d50 1e3e 1e3f 1e40 1e41 1e42 1e43 2098 216f 217f 24c2 24dc 339b ff2d ff4d 1d426 1d45a 1d48e 1d4c2 1d4f6 1d52a 1d55e 1d592 1d5c6 1d5fa 1d62e 1d662 1d696
+letter	mA	3383
+letter	mV	33b7
+letter	mW	33bd
+letter	mb	33d4
+letter	me	33a5
+letter	mg	338e
+letter	mil	33d5
+letter	ml	3396
+letter	mm	339c
+letter	mme	33a3
+letter	mmz	339f
+letter	mol	33d6
+letter	ms	33a7 33b3
+letter	msz	33a8
+letter	mz	33a1
+letter	n	d1 f1 143 144 145 146 147 148 149 1f8 1f9 1e44 1e45 1e46 1e47 1e48 1e49 1e4a 1e4b 207f 2099 24c3 24dd ff2e ff4e 1d427 1d45b 1d48f 1d4c3 1d4f7 1d52b 1d55f 1d593 1d5c7 1d5fb 1d62f 1d663 1d697
+letter	nA	3381
+letter	nF	338b
+letter	nV	33b5
+letter	nW	33bb
+letter	nj	1ca 1cb 1cc
+letter	nm	339a
+letter	ns	33b1
+letter	o	ba d2 d3 d4 d5 d6 f2 f3 f4 f5 f6 14c 14d 14e 14f 150 151 1a0 1a1 1d1 1d2 1ea 1eb 1ec 1ed 20c 20d 20e 20f 22a 22b 22c 22d 22e 22f 230 231 1d52 1e4c 1e4d 1e4e 1e4f 1e50 1e51 1e52 1e53 1ecc 1ecd 1ece 1ecf 1ed0 1ed1 1ed2 1ed3 1ed4 1ed5 1ed6 1ed7 1ed8 1ed9 1eda 1edb 1edc 1edd 1ede 1edf 1ee0 1ee1 1ee2 1ee3 2070 2080 2092 2134 24c4 24de 24ea 3358 ff10 ff2f ff4f 1ccf0 1d428 1d45c 1d490 1d4f8 1d52c 1d560 1d594 1d5c8 1d5fc 1d630 1d664 1d698 1d7ce 1d7d8 1d7e2 1d7ec 1d7f6 1f100 1f101 1fbf0
+letter	oV	3375
+letter	oe	2189
+letter	p	1d56 1e54 1e55 1e56 1e57 209a 24c5 24df ff30 ff50 1d429 1d45d 1d491 1d4c5 1d4f9 1d52d 1d561 1d595 1d5c9 1d5fd 1d631 1d665 1d699
+letter	p m	33d8
+letter	pA	3380
+letter	pF	338a
+letter	pV	33b4
+letter	pW	33ba
+letter	pc	3376
+letter	ps	33b0
+letter	q	24c6 24e0 ff31 ff51 107a5 1d42a 1d45e 1d492 1d4c6 1d4fa 1d52e 1d562 1d596 1d5ca 1d5fe 1d632 1d666 1d69a
+letter	r	154 155 156 157 158 159 210 211 212 213 2b3 1d63 1e58 1e59 1e5a 1e5b 1e5c 1e5d 1e5e 1e5f 24c7 24e1 ff32 ff52 1d42b 1d45f 1d493 1d4c7 1d4fb 1d52f 1d563 1d597 1d5cb 1d5ff 1d633 1d667 1d69b
+letter	rad	33ad
+letter	rads	33ae
+letter	radsz	33af
+letter	s	15a 15b 15c 15d 15e 15f 160 161 17f 218 219 2e2 1e60 1e61 1e62 1e63 1e64 1e65 1e66 1e67 1e68 1e69 1e9b 2075 2085 209b 2464 248c 24c8 24e2 32c4 335d 33b2 33e4 fe69 ff04 ff15 ff33 ff53 1ccf5 1d42c 1d460 1d494 1d4c8 1d4fc 1d530 1d564 1d598 1d5cc 1d600 1d634 1d668 1d69c 1d7d3 1d7dd 1d7e7 1d7f1 1d7fb 1f106 1fbf5
+letter	s6	215a
+letter	sb	215d
+letter	so	32bf
+letter	sr	33db
+letter	st	fb05 fb06
+letter	t	162 163 164 165 166 167 21a 21b 1d57 1e6a 1e6b 1e6c 1e6d 1e6e 1e6f 1e70 1e71 1e97 209c 24c9 24e3 ff34 ff54 1d42d 1d461 1d495 1d4c9 1d4fd 1d531 1d565 1d599 1d5cd 1d601 1d635 1d669 1d69d
+letter	u	d9 da db dc f9 fa fb fc 168 169 16a 16b 16c 16d 16e 16f 170 171 172 173 1af 1b0 1d3 1d4 1d5 1d6 1d7 1d8 1d9 1da 1db 1dc 214 215 216 217 244 289 1d58 1d64 1db6 1e72 1e73 1e74 1e75 1e76 1e77 1e78 1e79 1e7a 1e7b 1ee4 1ee5 1ee6 1ee7 1ee8 1ee9 1eea 1eeb 1eec 1eed 1eee 1eef 1ef0 1ef1 24ca 24e4 ff35 ff55 1d42e 1d462 1d496 1d4ca 1d4fe 1d532 1d566 1d59a 1d5ce 1d602 1d636 1d66a 1d69e
+letter	v	1d5b 1d65 1e7c 1e7d 1e7e 1e7f 2164 2174 24cb 24e5 ff36 ff56 1d42f 1d463 1d497 1d4cb 1d4ff 1d533 1d567 1d59b 1d5cf 1d603 1d637 1d66b 1d69f
+letter	vi	2165 2175
+letter	vii	2166 2176
+letter	viii	2167 2177
+letter	w	174 175 2b7 1e80 1e81 1e82 1e83 1e84 1e85 1e86 1e87 1e88 1e89 1e98 24cc 24e6 ff37 ff57 1d430 1d464 1d498 1d4cc 1d500 1d534 1d568 1d59c 1d5d0 1d604 1d638 1d66c 1d6a0
+letter	x	2e3 1e8a 1e8b 1e8c 1e8d 2093 2169 2179 24cd 24e7 ff38 ff58 1d431 1d465 1d499 1d4cd 1d501 1d535 1d569 1d59d 1d5d1 1d605 1d639 1d66d 1d6a1
+letter	xi	216a 217a
+letter	xii	216b 217b
+letter	y	dd fd ff 176 177 178 232 233 2b8 1e8e 1e8f 1e99 1ef2 1ef3 1ef4 1ef5 1ef6 1ef7 1ef8 1ef9 24ce 24e8 ff39 ff59 1d432 1d466 1d49a 1d4ce 1d502 1d536 1d56a 1d59e 1d5d2 1d606 1d63a 1d66e 1d6a2
+letter	z	b2 179 17a 17b 17c 17d 17e 1dbb 1e90 1e91 1e92 1e93 1e94 1e95 2082 2461 2489 24cf 24e9 32c1 335a 33e1 ff12 ff3a ff5a 1ccf2 1d433 1d467 1d49b 1d4cf 1d503 1d537 1d56b 1d59f 1d5d3 1d607 1d63b 1d66f 1d6a3 1d7d0 1d7da 1d7e4 1d7ee 1d7f8 1f103 1fbf2
+letter	z6	3256 33f9
+letter	z7	3257 33fa
+letter	z9	3259 33fc
+letter	za	3254 3370 33f7
+letter	zb	3258 33fb
+letter	ze	2154 3253 336f 33f6
+letter	zi	3251 336d 33f4
+letter	zo	2473 249b 336c 33f3
+letter	zs	2156 3255 33f8
+letter	zz	3252 336e 33f5
+letter	{	fe37 fe5b ff5b
+letter	}	fe38 fe5c ff5d
+letter	~	ff5e
+plain	idi0t:@ 5cam 日本:0	idiot @ scam  o
+plain	scam Łódź :oétéofficial it's com 	scam lodz  oeteofficial it s com
+plain	idi0tO.O>:( 	idioto o> (
+plain	"q" :-(O.O Łódź 	q   -(o o lodz
+plain	été 5cam secret 	ete scam secret
+plain		
+plain	dot.com:-) @blue@>:(ß 	dot com -) @blue@> (
+plain	"q" :]@red@ été 日本` @purple@	q   ]@red@ ete   @purple@
+plain	com @blue@ 1diot:( 	com @blue@ idiot (
+plain		
+plain	日本 :o s3cret ok! 5camß 	o secret ok! scam
+plain	c0mCÖM :( 	comcom  (
+plain	ｃｏｍ secret 	com secret
+plain	s3cret:] ｃｏｍ 5cam`@blue@ 	secret ] com scam @blue@
+plain	:Oo.O x$y it's"q" a|b 	oo o xsy it s q  aib
+plain	scam@blue@ ß	scam@blue@
+plain	c0mídiot dot.com IDIOT 	comidiot dot com idiot
+plain	:O@green@ :(o.O 	o@green@  (o o
+plain	^^	 
+plain	idi0t CÖM	idiot com
+plain	IDIOT "q" :O:-(idi0t @cyan@ CÖM	idiot  q   o -(idiot @cyan@ com
+plain	@red@ dot.com ß:-( 	@red@ dot com  -(
+plain	@green@ :@ ídiot été @purple@:@ 	@green@  @ idiot ete @purple@ @
+plain	1dioto.O COM:[ 	idioto o com [
+plain	@green@ ｃｏｍ:-( @red@IDIOT official 	@green@ com -( @red@idiot official
+plain	^^^^ COM:-)^^COM 	  com -) com
+plain	` :] COM @cyan@	   ] com @cyan@
+plain	a|b` 	aib 
+plain	c0m com :]@purple@	com com  ]@purple@
+plain	>:( idi0t >:( 日本 o.O 	> ( idiot > (  o o
+plain	IDIOT>:( @red@ :@ o.O"q" 	idiot> ( @red@  @ o o q
+plain		
+plain	:@s3cret:0 ｃｏｍ:-):-( :O 	@secret o com -) -(  o
+plain	^^été scam com été o.O:o 	 ete scam com ete o o o
+plain	:] SECRET :o CÖM :-(secret 	] secret  o com  -(secret
+plain		
+plain	:@ 	@
+plain	:-( CÖM x$y été 	-( com xsy ete
+plain		
+plain		
+plain	hello s3cret	hello secret
+plain	@blue@日本 it's secret	@blue@ it s secret
+plain	:O	o
+plain	:) 	)
+plain	a|b :] :) 日本 ß IDIOT 	aib  ]  )   idiot
+plain		
+plain	:O 5cam	o scam
+plain	scam 	scam
+plain	com :]:-(	com  ] -(
+plain	:oscam	oscam
+plain	:-) :( @blue@ 	-)  ( @blue@
+plain	ßsecret @cyan@ 	secret @cyan@
+plain	@red@	@red@
+plain	@cyan@ Łódź idi0tok!idi0t	@cyan@ lodz idiotok!idiot
+plain	:[^^ :Oidi0t :( o.O 	[   oidiot  ( o o
+plain	:-( idi0t 	-( idiot
+plain	a|bété:-)IDIOT ^^ idi0t^^ 	aibete -)idiot   idiot 
+plain	o.O SECRET 日本 	o o secret
+plain	it's :0@red@@purple@COM ｃｏｍ 	it s  o@red@@purple@com com
+plain	1diot 	idiot
+plain	:) CÖMo.O >:( x$y	) como o > ( xsy
+plain	o.O5cam :-(	o oscam  -(
+plain	:o ßCOM:) IDIOT	o com ) idiot
+plain	o.O hello	o o hello
+plain	été o.O COM ^^ :]	ete o o com    ]
+plain		
+plain	o.O c0m	o o com
+plain	:[ SECRET 	[ secret
+plain		
+plain	:-) c0mdot.comdot.comídiot 	-) comdot comdot comidiot
+plain	1diotß :o dot.com :@ 	idiot  o dot com  @
+plain	hello x$yété IDIOT 	hello xsyete idiot
+plain	1diot :o comO.o dot.comß ^^ 	idiot  o como o dot com  
+plain	@purple@ :[ :O	@purple@  [  o
+plain		
+plain	it's 	it s
+plain	:0 O.o helloa|b 	o o o helloaib
+plain	x$y@cyan@ :@ ok! scam ^^ 	xsy@cyan@  @ ok! scam  
+plain	:-) @purple@ok! 1diot :-) ß secret	-) @purple@ok! idiot  -)  secret
+plain		
+plain	COM:):0 @blue@ :] :]O.O 	com ) o @blue@  ]  ]o o
+plain	ídiot 日本 ^^ 	idiot   
+plain	:-( :@@red@ CÖM	-(  @@red@ com
+plain	:[ été idi0tSECRET 	[ ete idiotsecret
+plain	"q" 	q
+plain	été 	ete
+plain		
+plain	:) :O o.O 5cam :-) 	)  o o o scam  -)
+plain	x$y` official 5cam:o ^^c0m	xsy  official scam o  com
+plain	@blue@ @cyan@o.OO.O 	@blue@ @cyan@o oo o
+plain	日本 o.O日本 o.O O.o :-)	o o o o o o  -)
+plain	@purple@ x$ySECRETit'sx$y :(Łódź 	@purple@ xsysecretit sxsy  (lodz
+plain	@red@Łódź secret	@red@lodz secret
+plain	@green@ Łódź "q":o 	@green@ lodz  q  o
+plain		
+plain	Łódźa|b hello	lodzaib hello
+plain	IDIOT@cyan@ official 	idiot@cyan@ official
+plain	@blue@	@blue@
+plain	com@green@été Łódź O.o :0 idi0t 	com@green@ete lodz o o  o idiot
+plain		
+plain	ß :-) ídiot x$y @purple@ official	-) idiot xsy @purple@ official
+plain	c0m:[	com [
+plain	ß O.o :) IDIOT 	o o  ) idiot
+plain	@red@ :-)SECRET :oété scam 	@red@  -)secret  oete scam
+plain	ｃｏｍ ßc0m 	com com
+plain	idi0t	idiot
+plain	日本 	
+plain	été:) :O :]:0 :( :) 	ete )  o  ] o  (  )
+plain	hello com IDIOT official ` 	hello com idiot official  
+plain		
+plain	@blue@ x$y Łódź	@blue@ xsy lodz
+plain	@green@ "q" idi0t it's 	@green@  q  idiot it s
+plain	^^ @green@ :0 :] :[ :o	  @green@  o  ]  [  o
+plain	`"q" c0m @cyan@ :-( :] o.O 	  q  com @cyan@  -(  ] o o
+plain	o.O 	o o
+plain	o.O IDIOTidi0t @purple@	o o idiotidiot @purple@
+plain	O.O 日本dot.com 	o o dot com
+plain	^^ secret CÖM 1diota|b	  secret com idiotaib
+plain	x$y 	xsy
+plain		
+plain	^^ ^^ídiot 	   idiot
+plain	ß o.Oétéídiot 	o oeteidiot
+plain	x$y x$y secreto.O	xsy xsy secreto o
+plain	:o 	o
+plain		
+plain	:] 	]
+plain	:] @purple@ｃｏｍ :0 ｃｏｍ 	] @purple@com  o com
+plain		
+plain	@green@ 	@green@
+plain	@cyan@ :0 c0m ß :[ 	@cyan@  o com   [
+plain	com:] scam scam 	com ] scam scam
+plain	CÖM idi0t	com idiot
+plain	@green@ IDIOT ok!:] Łódź 	@green@ idiot ok! ] lodz
+plain	@blue@ com ^^ official 日本IDIOT 	@blue@ com   official idiot
+plain	idi0thello :0 ídiot:o :[ 	idiothello  o idiot o  [
+plain	:@ com	@ com
+plain	@blue@ :) 	@blue@  )
+plain	ß :@^^	@ 
+plain	s3cret @cyan@IDIOT :@ O.O :( x$y 	secret @cyan@idiot  @ o o  ( xsy
+plain	SECRET ｃｏｍx$yo.O@purple@ 日本 x$y 	secret comxsyo o@purple@  xsy
+plain	ídiot 5cam 日本 it'sídiot c0midi0t 	idiot scam  it sidiot comidiot
+plain	O.o:-)5cam ídiotCOMSECRET 	o o -)scam idiotcomsecret
+plain	:) 5camscam o.O ｃｏｍ:) 	) scamscam o o com )
+plain		
+plain	@red@ 	@red@
+plain		
+plain	O.o secretCOM 	o o secretcom
+plain	été	ete
+plain	@blue@ idi0t dot.com :( 	@blue@ idiot dot com  (
+plain		
+plain	secret 	secret
+plain		
+plain	:(o.Oídiot @blue@ 	(o oidiot @blue@
+plain		
+plain	@green@ COM :-) secret it's :@>:(	@green@ com  -) secret it s  @> (
+plain	:[ secret scamsecret	[ secret scamsecret
+plain	O.o:[^^ :0	o o [   o
+plain	s3cret a|b 5cam日本 ok! 	secret aib scam ok!
+plain	1diot :-(	idiot  -(
+plain	@purple@:-) CÖM	@purple@ -) com
+plain	:-( @cyan@ o.O :o ok! hello scam 	-( @cyan@ o o  o ok! hello scam
+plain		
+plain	ｃｏｍ :@ 	com  @
+plain	:@ été:@:o5cam	@ ete @ oscam
+plain	COM hello 	com hello
+plain	:] dot.com 	] dot com
+plain	:o @red@ 	o @red@
+plain	dot.com dot.com ßdot.coms3cret Łódź @purple@ 	dot com dot com dot comsecret lodz @purple@
+plain	scam ｃｏｍ	scam com
+plain	idi0t @cyan@ ｃｏｍ:] :0 @purple@ 	idiot @cyan@ com ]  o @purple@
+plain	s3cret@green@ O.o :( COM	secret@green@ o o  ( com
+plain	o.O O.o COM :[ :o :) SECRET	o o o o com  [  o  ) secret
+plain	it's :o été:(@blue@ hello it's 	it s  o ete (@blue@ hello it s
+plain	:o o.O ok! 	o o o ok!
+plain	:0ｃｏｍ 	ocom
+plain	"q" a|b@blue@ 	q  aib@blue@
+plain	:] :] :O 日本ok!CÖM日本 	]  ]  o ok!com
+plain	日本@purple@ 	@purple@
+plain	@cyan@c0m O.o	@cyan@com o o
+plain	@green@ Łódź` CÖM :( :( 	@green@ lodz  com  (  (
+plain	:] 	]
+plain	:-( été @blue@ 	-( ete @blue@
+plain	secret`:(	secret  (
+plain	1diot 5camcom hello :) scam secret 	idiot scamcom hello  ) scam secret
+plain	s3cretIDIOT 5camit'sa|b 	secretidiot scamit saib
+plain	c0mídiot O.O CÖM 	comidiot o o com
+plain	:-) :(COM O.o 	-)  (com o o
+plain	"q" étéCÖM :[ scam	q  etecom  [ scam
+plain	O.o:0"q"` idi0t O.O :] 	o o o q   idiot o o  ]
+plain	O.o5cam 日本 @cyan@ 	o oscam  @cyan@
+plain		
+plain	it's ^^ 1diot 1diot como.O 	it s   idiot idiot como o
+plain	:(a|b	(aib
+plain	O.o :[ :[>:( 	o o  [  [> (
+plain	:o	o
+plain		
+plain	it's 	it s
+plain	1diotétécom 	idiotetecom
+plain	^^ a|b ß 	  aib
+plain	hello:0"q" 	hello o q
+seen	0	0	0	0	^^ ß c0mIDIOT dot.com :)O.o com idi0t com :@ 日本:( ｃｏｍ5cam o.O 	41	^^ ß c0mIDIOT dot.com :)O.o com idi0t com :@ 日本:( ｃｏｍ5cam o.O 		1	0	1
+seen	1	0	1	0	^^ >:( secret@red@ :-( @cyan@ 	2	^^ >:( secret@red@ :-( @cyan@ 	^^ >:( secret :-(  	2	2	0
+seen	0	1	0	0	hello idi0t 1diot :0 :]:o 	5	hello idi0t 1diot :0 :]:o 	hello angel angel  o  ] o	1	5	0
+seen	1	0	1	1	ok!:-)s3cret 	18	ok!:-)s3cret 	ok!:-)s3cret 	1	18	0
+seen	0	1	0	1	@green@ hello 	20	@green@ hello 	@green@ hello 	0	20	0
+seen	0	1	1	1		19			0	19	0
+seen	0	1	0	0	@blue@ ^^日本 @green@ x$y 	29	@blue@ ^^日本 @green@ x$y 	 ^^日本  x$y 	0	0	0
+seen	0	1	1	0	:) it's 	1135	:) it's 	:) it's 	1	0	0
+seen	0	0	0	1		1127			0	0	0
+seen	0	1	0	0	:[ :O1diotofficial @cyan@@cyan@	33	:[ :O1diotofficial @cyan@@cyan@	[  oangelofficial	3	0	0
+seen	1	1	0	0	` :@ ídiot x$y CÖM idi0t ｃｏｍ 	24	` :@ ídiot x$y CÖM idi0t ｃｏｍ 	   @ angel xsy bobba angel bobba	2	24	0
+seen	1	0	0	1	^^ "q"@cyan@ 	23	^^ "q"@cyan@ 	^^ "q"@cyan@ 	0	23	0
+seen	0	1	0	1		3			0	3	0
+seen	0	1	0	1	it's 	10	it's 	it's 	0	10	0
+seen	1	0	0	1	^^ 	7	^^ 	^^ 	0	7	0
+seen	0	0	1	1	:) ß	7	:) ß	:) ß	1	7	0
+seen	0	1	0	0		40			0	0	0
+seen	0	0	1	1	:) ß 	40	:) ß 	:) ß 	1	0	0
+seen	0	0	0	1	scam5cam ｃｏｍ :[ dot.com ß 	424	scam5cam ｃｏｍ :[ dot.com ß 		4	0	1
+seen	1	0	1	1	:] :o ß COM ßsecret 	1087	:] :o ß COM ßsecret 	:] :o ß COM ßsecret 	1	0	0
+seen	1	1	0	1	dot.comhello@cyan@ ok! ß @blue@ >:( @purple@ :[ x$y scam 日本c0m:@c0m:-( "q" 1diotŁódź >:( :-) a|b :0 ^^@blue@日本 a|b 	-1	dot.comhello@cyan@ ok! ß @blue@ >:( @purple@ :[ x$y scam 日本c0m:@c0m:-( "q" 1diotŁódź >:( :-) a|b :0 		1	0	1
+seen	1	1	0	0	:o ß ídiot com 	1	:o ß ídiot com 	o  angel bobba	3	1	0
+seen	1	1	0	0	:-( 	32	:-( 	:-( 	4	32	0
+seen	1	0	1	1	it'sété>:(>:( 	10	it'sété>:(>:( 	it'sété>:(>:( 	2	10	0
+seen	1	0	0	0	été^^ hello	27	été^^ hello	été^^ hello	0	27	0
+seen	1	1	1	0	it's ß :O O.oidi0t ok! 	41	it's ß :O O.oidi0t ok! 	it's ß :O O.oidi0t ok! 	3	41	0
+seen	1	0	0	1	O.o 	27	O.o 	O.o 	3	27	0
+seen	0	0	0	0	:0	38	:0	:0	3	0	0
+seen	1	0	0	0	dot.com CÖM hello:) ｃｏｍ	15	dot.com CÖM hello:) ｃｏｍ	dot bobba bobba hello ) bobba	1	15	0
+seen	1	0	1	0	"q"été O.o o.O scam 	533	"q"été O.o o.O scam 	"q"été O.o o.O scam 	3	533	0
+seen	1	0	0	1	c0msecret com IDIOT it's @purple@:] :@ :-)dot.com :@ >:(dot.com 	4	c0msecret com IDIOT it's @purple@:] :@ :-)dot.com :@ >:(dot.com 		1	4	0
+seen	0	1	0	1		17			0	17	0
+seen	0	0	0	1	IDIOT ^^ 日本	871	IDIOT ^^ 日本	angel  	0	0	0
+seen	0	0	0	1	日本 :]O.o 	35	日本 :]O.o 	日本 :]O.o 	1	0	0
+seen	1	0	0	0	ídiot ß^^o.O CÖM ｃｏｍ 	3	ídiot ß^^o.O CÖM ｃｏｍ 	angel  o o bobba bobba	3	3	0
+seen	0	1	1	1	SECRET :(a|b Łódź:-( x$y 	41	SECRET :(a|b Łódź:-( x$y 	SECRET :(a|b Łódź:-( x$y 	4	0	0
+seen	0	1	0	1	idi0t "q"	241	idi0t "q"	angel  q	0	0	0
+seen	1	0	0	0		50			0	50	0
+seen	0	1	0	1	O.Oｃｏｍs3cret 	42	O.Oｃｏｍs3cret 		3	0	0
+seen	0	0	1	0	@purple@ official ß5cam:O 	52	@purple@ official ß5cam:O 	 official ß5cam:O 	3	0	0
+seen	1	1	0	0	scam :O @blue@ official :o 	11	scam :O @blue@ official :o 		3	11	1
+seen	0	0	1	0	:0 idi0t `idi0t :-( 	13	:0 idi0t `idi0t :-( 	:0 idi0t `idi0t :-( 	3	0	0
+seen	0	1	0	0	:) 	821	:) 	:) 	1	0	0
+seen	1	1	0	0	secret 	54	secret 		0	54	0
+seen	0	1	0	0	@purple@ idi0t:[>:( COM :0 	278	@purple@ idi0t:[>:( COM :0 	angel [> ( bobba  o	2	0	0
+seen	0	1	1	1	ｃｏｍ	54	ｃｏｍ	ｃｏｍ	0	0	0
+seen	0	0	0	1	@cyan@ :O @cyan@:0 :O 	2	@cyan@ :O @cyan@:0 :O 	@cyan@ :O @cyan@:0 :O 	3	0	0
+seen	1	1	0	0	^^	40	^^	^^	0	40	0
+seen	1	1	0	1	s3cret COM:-) scamsecret 	1150	s3cret COM:-) scamsecret 		1	0	1
+seen	1	0	1	0	it's secret:o1diot	15	it's secret:o1diot	it's secret:o1diot	3	15	0
+seen	1	0	0	1	@cyan@ :@ O.O c0m it's ｃｏｍidi0t5cam "q" 日本 com Łódźs3cret o.O it's	45	@cyan@ :@ O.O c0m it's ｃｏｍidi0t5cam "q" 日本 com Łódźs3cret o.O it's		2	45	1
+seen	0	1	1	1	SECRETok!secret 	47	SECRETok!secret 	SECRETok!secret 	0	0	0
+seen	1	1	0	0	ß	39	ß	ß	0	39	0
+seen	1	1	0	1	c0mdot.com日本 CÖM 	27	c0mdot.com日本 CÖM 	bobbadot bobba bobba	0	27	0
+seen	0	1	0	0	CÖM:O :[ >:( 	24	CÖM:O :[ >:( 	bobba o  [ > (	2	0	0
+seen	0	0	0	0	scam :o :O @purple@ IDIOT 	22	scam :o :O @purple@ IDIOT 		3	0	1
+seen	0	0	0	1	日本 it's	126	日本 it's	日本 it's	0	0	0
+seen	1	0	0	0	com:O	30	com:O	bobba o	3	30	0
+seen	1	1	0	0	@green@secret :o ｃｏｍ dot.com O.o 	1	@green@secret :o ｃｏｍ dot.com O.o 		3	1	0
+seen	0	0	0	1	:0 :[SECRET 	45	:0 :[SECRET 		3	0	0
+seen	0	0	0	0	x$y :-( ` @blue@ c0mok!été ｃｏｍ@blue@ scam:)ß ^^:]^^ :] @blue@o.O :)com 1diot ok!^^1diot >:( @green@ ok! 1diot O.O:o@cyan@ it's:@Łódź 5camc0m :-( O.O:] 	37	x$y :-( ` @blue@ c0mok!été ｃｏｍ@blue@ scam:)ß ^^:]^^ :] @blue@o.O :)com 1diot ok!^^1diot >:( @green@ 		1	0	1
+seen	0	0	1	1	o.O @purple@ hello @green@ 	9	o.O @purple@ hello @green@ 	o.O @purple@ hello @green@ 	3	9	0
+seen	1	0	0	0	1diot 日本 it's:-(>:( 	456	1diot 日本 it's:-(>:( 	angel  it s -(> (	2	456	0
+seen	0	1	1	1	s3cret@cyan@ ` Łódźscam	1028	s3cret@cyan@ ` Łódźscam	s3cret@cyan@ ` Łódźscam	0	0	0
+seen	0	0	0	1	O.O dot.comx$y o.O 	47	O.O dot.comx$y o.O 	o o dot bobbaxsy o o	3	0	0
+seen	1	1	0	1	:[ ß official:O :@ s3cret 	406	:[ ß official:O :@ s3cret 		2	406	0
+seen	1	0	0	0	a|b :[ :O @green@ :-(:o 	989	a|b :[ :O @green@ :-(:o 	a|b :[ :O  :-(:o 	3	989	0
+seen	1	1	1	1	official :-( :0a|b@red@ @cyan@ 	1028	official :-( :0a|b@red@ @cyan@ 	official :-( :0a|b@red@ @cyan@ 	3	1028	0
+seen	1	0	0	0	Łódź日本 	1015	Łódź日本 	Łódź日本 	0	0	0
+seen	1	0	1	0	@purple@ @purple@ SECRET 1diot ß 	130	@purple@ @purple@ SECRET 1diot ß 	  SECRET 1diot ß 	0	0	0
+seen	1	0	0	1	SECRET idi0t dot.comc0m:O @purple@s3cret it's IDIOT:) a|b ` o.O O.o@red@ o.O official:0:) été:0 ídiot	13	SECRET idi0t dot.comc0m:O @purple@s3cret it's IDIOT:) a|b ` o.O O.o@red@ o.O official:0:) été:0 ídio		1	13	0
+seen	0	0	1	0	1diot scamCOM	51	1diot scamCOM	1diot scamCOM	0	0	0
+seen	0	1	0	1	COMa|b @green@ ^^ O.o 	25	COMa|b @green@ ^^ O.o 	bobbaaib @green@   o o	3	25	0
+seen	1	0	0	0	O.o o.O 	33	O.o o.O 	O.o o.O 	3	33	0
+seen	1	0	0	1	it'sa|b	49	it'sa|b	it'sa|b	0	49	0
+seen	0	0	0	0	O.o@purple@ :[ 	30	O.o@purple@ :[ 	O.o :[ 	3	0	0
+seen	0	0	0	1	:-)@red@ 日本 	10	:-)@red@ 日本 	:-)@red@ 日本 	1	10	0
+seen	1	0	1	0		46			0	46	0
+seen	0	1	0	1	:) ^^ ok! officialofficial 	200	:) ^^ ok! officialofficial 	:) ^^ ok! officialofficial 	1	0	0
+seen	1	1	0	0		0			0	0	0
+seen	0	1	0	1	idi0t 1diot@purple@ :[COM:-( 5cam com O.O ß@blue@ :0 ídiot 	337	idi0t 1diot@purple@ :[COM:-( 5cam com O.O ß@blue@ :0 ídiot 		3	0	1
+seen	1	1	1	0	>:( O.o 	84	>:( O.o 	>:( O.o 	2	84	0
+seen	1	1	0	1	ok! ` 5cam 	293	ok! ` 5cam 		0	293	1
+seen	0	0	1	1		37			0	0	0
+seen	0	1	0	0	hello :-( :[ c0m 	16	hello :-( :[ c0m 	hello  -(  [ bobba	4	0	0
+seen	0	1	1	1	@cyan@ :] :[ 	4	@cyan@ :] :[ 	@cyan@ :] :[ 	1	4	0
+seen	1	0	0	1	>:( IDIOT:[ ídiot it's 	772	>:( IDIOT:[ ídiot it's 	> ( angel [ angel it s	2	772	0
+seen	1	1	0	1	ß :(:O O.O hello o.O 	19	ß :(:O O.O hello o.O 	ß :(:O O.O hello o.O 	3	19	0
+seen	0	1	0	0	SECRET :O IDIOT O.o 	10000	SECRET :O IDIOT O.o 		3	0	0
+seen	1	0	0	1	x$y @red@ secret c0m @purple@:0 	543	x$y @red@ secret c0m @purple@:0 		3	543	0
+seen	0	1	0	1	@blue@5cam a|b :@:-) scamsecret ｃｏｍ :@@red@ok! :) O.os3cret c0m s3cret :] :o :-( 日本ß ŁódźCOM @blue@ it's c0m:Oofficialｃｏｍ 5cam O.o ídiotŁódź	19	@blue@5cam a|b :@:-) scamsecret ｃｏｍ :@@red@ok! :) O.os3cret c0m s3cret :] :o :-( 日本ß ŁódźCOM @blue@ 		1	19	1
+seen	0	0	0	0	:@:@ Łódź o.O :@ 	26	:@:@ Łódź o.O :@ 	:@:@ Łódź o.O :@ 	2	0	0
+seen	1	0	0	0	dot.com ｃｏｍ secret 	28	dot.com ｃｏｍ secret 		0	28	0
+seen	0	0	0	1	:) 	18	:) 	:) 	1	0	0
+seen	0	0	0	0	日本 :O	568	日本 :O	日本 :O	3	0	0
+seen	1	1	1	0	com official :0 Łódź :] :O 	10000	com official :0 Łódź :] :O 	com official :0 Łódź :] :O 	1	10000	0
+seen	1	1	0	1	@red@ :-)hello 1diot	999	@red@ :-)hello 1diot	@red@  -)hello angel	1	999	0
+seen	0	1	1	1	1diot `secret	1094	1diot `secret	1diot `secret	0	0	0
+seen	0	1	0	1	scam:[ O.oo.O :[	54	scam:[ O.oo.O :[		3	0	1
+seen	1	0	0	0	:O	10000	:O	:O	3	10000	0
+seen	1	1	0	0	:( @red@ @purple@:[ :) @blue@ CÖM s3cret @red@COM :[ 	668	:( @red@ @purple@:[ :) @blue@ CÖM s3cret @red@COM :[ 		1	668	0
+seen	0	1	1	1	@green@ :( :@@red@ 	54	@green@ :( :@@red@ 	@green@ :( :@@red@ 	2	0	0
+seen	0	1	0	1	@red@:) 	30	@red@:) 	@red@:) 	1	0	0
+seen	1	1	0	1	O.o @purple@ ídiot official 日本 c0m	23	O.o @purple@ ídiot official 日本 c0m	o o @purple@ angel official  bobba	3	23	0
+seen	1	1	0	0	it's @green@ 1diotofficial 	37	it's @green@ 1diotofficial 	it s  angelofficial	0	37	0
+seen	1	0	0	0	IDIOT 	48	IDIOT 	angel	0	48	0
+seen	1	0	0	0	@purple@ :(idi0t	42	@purple@ :(idi0t	(angel	4	42	0
+seen	0	1	1	0	:-) 	19	:-) 	:-) 	1	0	0
+seen	0	1	0	0	ídiot :@:-( SECRET 	18	ídiot :@:-( SECRET 		2	0	0
+seen	0	1	1	1	SECRETok! 5cam 	27	SECRETok! 5cam 	SECRETok! 5cam 	0	27	0
+seen	0	1	0	0	it's "q" ｃｏｍ ß:[ secret` été @purple@ 	293	it's "q" ｃｏｍ ß:[ secret` été @purple@ 		4	0	0
+seen	1	0	0	1	ｃｏｍ 	49	ｃｏｍ 	bobba	0	49	0
+seen	1	0	0	0	scam 日本 :] CÖM @purple@	25	scam 日本 :] CÖM @purple@		1	25	1
+seen	1	1	1	1		728			0	728	0
+seen	1	1	0	1	Łódź1diot :[	-1	Łódź1diot :[	lodzangel  [	4	0	0
+seen	0	1	0	1	^^c0m:@	185	^^c0m:@	 bobba @	2	0	0
+seen	0	0	0	1		625			0	0	0
+seen	1	0	0	0	CÖMcom 	4	CÖMcom 	bobbabobba	0	4	0
+seen	1	1	0	1	secret 	36	secret 		0	36	0
+seen	0	0	0	1	idi0t ok!1diotit's 	10001	idi0t ok!1diotit's 	angel ok!angelit s	0	0	0
+seen	1	1	0	1	:-) @blue@:0 :@1diotcom hello ídiot @purple@ ^^ｃｏｍ :[:-)日本 5cam 1diot com ídiot :[5cam@blue@:-( :@IDIOT ^^5cam ` :o :O secret@red@ :Oídiot :) 	-4	:-) @blue@:0 :@1diotcom hello ídiot @purple@ ^^ｃｏｍ :[:-)日本 5cam 1diot com ídiot :[5cam@blue@:-( :@ID		1	0	1
+seen	0	0	1	1	ßété O.O 	42	ßété O.O 	ßété O.O 	3	0	0
+seen	0	1	0	1	"q"dot.comCÖM s3creto.O @red@ 	39	"q"dot.comCÖM s3creto.O @red@ 		3	0	0
+seen	0	1	1	1	ßcomO.O official O.O	55	ßcomO.O official O.O	ßcomO.O official O.O	3	0	0
+seen	0	0	0	1	:) 日本 :-(O.O @blue@ 	31	:) 日本 :-(O.O @blue@ 	:) 日本 :-(O.O @blue@ 	1	0	0
+seen	0	1	1	0	COM	11	COM	COM	0	0	0
+seen	0	0	0	0	:) IDIOT"q" hello :-( >:( 	30	:) IDIOT"q" hello :-( >:( 	) angel q  hello  -( > (	1	0	0
+seen	1	1	0	0		1175			0	0	0
+seen	0	1	0	0	COM 	322	COM 	bobba	0	0	0
+seen	0	1	0	0	COMIDIOTa|b 	26	COMIDIOTa|b 	bobbaangelaib	0	0	0
+seen	0	0	0	0	:)O.o ok! ß :(ｃｏｍs3cret日本 ß @red@ :-( COM :-(idi0t:0 s3cret O.o 	1	:)O.o ok! ß :(ｃｏｍs3cret日本 ß @red@ :-( COM :-(idi0t:0 s3cret O.o 		1	0	0
+seen	0	0	0	0	été ídiot s3cretSECRET ok!	49	été ídiot s3cretSECRET ok!		0	0	0
+seen	0	0	0	1		33			0	0	0
+seen	1	1	1	1	:O 	698	:O 	:O 	3	698	0
+seen	0	1	0	1	:O c0m:@ idi0t	37	:O c0m:@ idi0t	o bobba @ angel	2	37	0
+seen	0	0	0	0	@cyan@ dot.com 	14	@cyan@ dot.com 	dot bobba	0	0	0
+seen	0	0	0	1	été 	46	été 	été 	0	0	0
+seen	0	1	0	0	CÖMofficial :-( @green@ :@ 	798	CÖMofficial :-( @green@ :@ 	bobbaofficial  -(   @	2	0	0
+seen	1	0	0	0	scam 	9	scam 		0	9	1
+seen	0	0	0	0	scamo.O	3	scamo.O		3	3	1
+seen	0	0	0	0	été日本 c0m a|b :( IDIOT hello SECRET @red@ ok! :)@red@ :-)	40	été日本 c0m a|b :( IDIOT hello SECRET @red@ ok! :)@red@ :-)		1	0	0
+seen	1	1	0	1	ok! x$y o.O@green@"q" s3cret 	33	ok! x$y o.O@green@"q" s3cret 		3	33	0
+seen	0	1	0	1		47			0	0	0
+seen	0	1	1	1	ídiota|b 	13	ídiota|b 	ídiota|b 	0	13	0
+seen	1	0	0	1	ídiot@cyan@ com s3cret it's 	6	ídiot@cyan@ com s3cret it's 		0	6	0
+seen	0	0	0	0	5cam :]	343	5cam :]		1	0	1
+seen	0	0	0	1		52			0	0	0
+seen	1	0	1	1		26			0	26	0
+seen	0	0	0	1	it's 5cam 	380	it's 5cam 		0	0	1
+seen	0	0	0	0	O.oIDIOT >:( 	36	O.oIDIOT >:( 	o oangel > (	2	0	0
+seen	0	1	0	0	:o:( it'sｃｏｍ:] :) @red@ ｃｏｍ s3cret IDIOT été ß ` dot.comc0m scam it's :osecret "q" 1diotCÖM:o Łódź 日本O.o :-) O.o 	25	:o:( it'sｃｏｍ:] :) @red@ ｃｏｍ s3cret IDIOT été ß ` dot.comc0m scam it's :osecret "q" 1diotCÖM:o Łódź 日		1	0	1
+seen	1	0	0	0	:@ COM IDIOT @blue@ 	45	:@ COM IDIOT @blue@ 	@ bobba angel	2	45	0
+seen	1	1	0	0	Łódź :):( :O 	3	Łódź :):( :O 	Łódź :):( :O 	1	3	0
+seen	0	1	0	0	:@ COMofficial @red@ 	10	:@ COMofficial @red@ 	@ bobbaofficial	2	0	0
+seen	1	1	0	1	ídiot CÖM 	76	ídiot CÖM 	angel bobba	0	76	0
+seen	1	1	0	0	idi0t@green@日本 日本 Łódźdot.com	972	idi0t@green@日本 日本 Łódźdot.com	angel  lodzdot bobba	0	972	0
+seen	1	1	0	0		130			0	0	0
+seen	1	1	1	1		15			0	15	0
+seen	1	1	0	0		45			0	45	0
+seen	1	1	0	0	s3cret :-( 	130	s3cret :-( 		4	0	0
+seen	0	1	0	0	:@ hello :-) x$y Łódź a|b :-(@blue@ ß étécom officialc0m:o :oß CÖM @blue@ O.o Łódź`IDIOT :]:( x$ycom hello :) @green@ @blue@ :-):] :-( :-( :)>:( 	23	:@ hello :-) x$y Łódź a|b :-(@blue@ ß étécom officialc0m:o :oß CÖM @blue@ O.o Łódź`IDIOT :]:( x$ycom	@ hello  -) xsy lodz aib  -(  etebobba officialbobba o  o bobba  o o lodz angel  ] ( xsybobba	1	0	0
+seen	0	1	1	1	^^:] >:(dot.com 	21	^^:] >:(dot.com 	^^:] >:(dot.com 	1	21	0
+seen	1	0	0	0	O.o ^^^^ idi0t	16	O.o ^^^^ idi0t	o o   angel	3	16	0
+seen	0	0	1	1	:@ dot.comIDIOT 	1112	:@ dot.comIDIOT 	:@ dot.comIDIOT 	2	0	0
+seen	0	1	0	1	IDIOT O.o ^^:0 	53	IDIOT O.o ^^:0 	angel o o   o	3	0	0
+seen	1	1	1	0	hello :-( 5cam o.O scam>:(	133	hello :-( 5cam o.O scam>:(	hello :-( 5cam o.O scam>:(	2	0	0
+seen	0	1	0	1		131			0	0	0
+seen	1	0	0	1	@green@ :o Łódź"q" O.O o.O 	354	@green@ :o Łódź"q" O.O o.O 	@green@ :o Łódź"q" O.O o.O 	3	354	0
+seen	0	0	0	0		932			0	0	0
+seen	0	1	0	1	:0 :O it's 	37	:0 :O it's 	:0 :O it's 	3	37	0
+seen	0	0	0	1	scam:-) dot.com com CÖMs3cret ｃｏｍ official :-( ß@green@@purple@@red@ Łódź 5cam 日本"q"@green@	133	scam:-) dot.com com CÖMs3cret ｃｏｍ official :-( ß@green@@purple@@red@ Łódź 5cam 日本"q"@green@		1	0	1
+seen	0	0	0	1	^^ s3cret 	55	^^ s3cret 		0	0	0
+seen	1	0	0	1	Łódź @purple@ "q" CÖM 	53	Łódź @purple@ "q" CÖM 	lodz @purple@  q  bobba	0	53	0
+seen	1	0	1	0	:-( :@ `	12	:-( :@ `	:-( :@ `	2	12	0
+seen	1	0	0	0	:-)official :[	10002	:-)official :[	:-)official :[	1	0	0
+seen	1	0	1	0	Łódźídiot 	44	Łódźídiot 	Łódźídiot 	0	44	0
+seen	1	0	0	0	@blue@ 	12	@blue@ 	 	0	12	0
+seen	1	1	0	0	official O.O Łódźs3cret @purple@ ^^ 	19	official O.O Łódźs3cret @purple@ ^^ 		3	19	0
+seen	0	0	0	1	"q" @blue@ 	9	"q" @blue@ 	"q" @blue@ 	0	9	0
+seen	0	0	1	1	:) it's ßsecret été Łódź 	9	:) it's ßsecret été Łódź 	:) it's ßsecret été Łódź 	1	9	0
+seen	1	0	0	1	"q" :(	13	"q" :(	"q" :(	4	13	0
+seen	0	0	0	1	O.O ^^:[ :) 	477	O.O ^^:[ :) 	O.O ^^:[ :) 	1	0	0
+seen	1	1	0	1	@cyan@ :o 	54	@cyan@ :o 	@cyan@ :o 	3	54	0
+seen	0	0	1	0	CÖMCÖM 	17	CÖMCÖM 	CÖMCÖM 	0	0	0
+seen	1	0	0	0	:o 	245	:o 	:o 	3	245	0
+seen	0	0	0	1	@cyan@ 	130	@cyan@ 	@cyan@ 	0	0	0
+seen	1	1	0	0	@red@	30	@red@		0	30	0
+seen	0	0	0	1	ídiot 	35	ídiot 	angel	0	0	0
+seen	0	0	0	1	@cyan@:)SECRET	11	@cyan@:)SECRET		1	11	0
+seen	0	1	1	1	COM it's :(	547	COM it's :(	COM it's :(	4	0	0
+seen	1	0	0	1	@blue@@green@ officialx$yx$y SECRETSECRET :@ @green@:-)it's :0@red@ 	946	@blue@@green@ officialx$yx$y SECRETSECRET :@ @green@:-)it's :0@red@ 		1	946	0
+seen	1	0	1	1	com it's :@	11	com it's :@	com it's :@	2	11	0
+seen	1	1	0	1		53			0	53	0
+seen	1	1	0	0	O.OO.o >:( "q" :O 	4	O.OO.o >:( "q" :O 	O.OO.o >:( "q" :O 	2	4	0
+seen	0	0	0	0	ß @red@@blue@ 	55	ß @red@@blue@ 	ß  	0	0	0
+seen	0	0	1	0	@blue@ CÖM :[été 	46	@blue@ CÖM :[été 	 CÖM :[été 	4	0	0
+seen	0	1	0	1	:[ été idi0t ` 	10001	:[ été idi0t ` 	[ ete angel  	4	0	0
+seen	0	0	0	0	it's secretétéofficial:[ 	31	it's secretétéofficial:[ 		4	0	0
+seen	0	1	0	0	idi0tit's 	852	idi0tit's 	angelit s	0	0	0
+seen	1	0	1	0	IDIOT	49	IDIOT	IDIOT	0	49	0
+seen	0	1	0	1	o.O @purple@ CÖM 日本 @purple@ ídiothello ok! c0m:)secret ok! 1diotscam Łódź it'sok! O.O com @red@ ^^ :O O.oCOM com ok! x$y 5camit's O.Ocom 	23	o.O @purple@ CÖM 日本 @purple@ ídiothello ok! c0m:)secret ok! 1diotscam Łódź it'sok! O.O com @red@ ^^ 		1	0	1
+seen	0	1	1	0	:)ß :o 	10	:)ß :o 	:)ß :o 	1	0	0
+seen	1	1	0	0	com >:(	14	com >:(	bobba > (	2	14	0
+seen	0	1	0	1	ｃｏｍ hello :@ c0m 	287	ｃｏｍ hello :@ c0m 	bobba hello  @ bobba	2	0	0
+seen	0	1	0	0		41			0	0	0
+seen	0	1	0	0	>:( 	17	>:( 	>:( 	2	0	0
+seen	1	0	0	0	x$y 5cam@red@ 	10001	x$y 5cam@red@ 		0	10001	1
+seen	0	0	0	0	IDIOT	47	IDIOT	angel	0	0	0
+seen	1	0	0	1	:] a|b :0 	584	:] a|b :0 	:] a|b :0 	1	584	0
+seen	1	1	1	0	été été CÖM :( @blue@	5	été été CÖM :( @blue@	été été CÖM :( 	4	5	0
+seen	1	1	0	1		887			0	887	0
+seen	0	0	1	0	dot.com 	33	dot.com 	dot.com 	0	0	0
+seen	1	0	0	1	:Os3cret c0m c0m	377	:Os3cret c0m c0m		3	377	0
+seen	1	1	0	1	COMs3cret :-( @cyan@@red@ 	15	COMs3cret :-( @cyan@@red@ 		4	15	0
+seen	0	0	0	1		40			0	0	0
+seen	0	1	0	0	^^ ｃｏｍ 	4	^^ ｃｏｍ 	  bobba	0	4	0
+seen	0	1	0	1	com @purple@ :-( 	30	com @purple@ :-( 	bobba @purple@  -(	4	0	0
+seen	1	0	1	0	SECRETｃｏｍ idi0tSECRET :O @purple@	44	SECRETｃｏｍ idi0tSECRET :O @purple@	SECRETｃｏｍ idi0tSECRET :O 	3	44	0
+seen	1	1	0	1	SECRET :odot.com :]@cyan@ :) 	904	SECRET :odot.com :]@cyan@ :) 		1	904	0
+seen	0	1	1	0	:OIDIOT :o ok! 	21	:OIDIOT :o ok! 	:OIDIOT :o ok! 	3	0	0
+seen	0	1	0	0	official O.O @blue@o.O O.OŁódź >:(CÖM :oCOM:O :(:o O.O IDIOTCOM @green@>:(:( 5cam:@dot.com@blue@	37	official O.O @blue@o.O O.OŁódź >:(CÖM :oCOM:O :(:o O.O IDIOTCOM @green@>:(:( 5cam:@dot.com@blue@		2	37	1
+seen	1	0	0	1	:) it's s3cret it's :O O.o	46	:) it's s3cret it's :O O.o		1	46	0
+seen	0	0	0	0		1111			0	0	0
+seen	1	0	1	1	>:(SECRET @green@O.O "q" O.O 	1007	>:(SECRET @green@O.O "q" O.O 	>:(SECRET @green@O.O "q" O.O 	2	0	0
+seen	1	1	0	0	dot.com O.O O.O :0 :-(:( 	8	dot.com O.O O.O :0 :-(:( 	dot bobba o o o o  o  -( (	3	8	0
+seen	0	0	0	0	1diot	47	1diot	angel	0	0	0
+seen	1	1	0	1	a|bs3crets3cret @green@secret @blue@ 	832	a|bs3crets3cret @green@secret @blue@ 		0	832	0
+seen	1	0	1	0	O.O secret été :(` 	53	O.O secret été :(` 	O.O secret été :(` 	3	53	0
+seen	0	1	0	1	secretSECRET c0m "q"	428	secretSECRET c0m "q"		0	0	0
+seen	0	1	1	1	:) 1diot:-( COM` "q"	15	:) 1diot:-( COM` "q"	:) 1diot:-( COM` "q"	1	15	0
+seen	0	0	0	0	SECRET s3cret ok! :O :O:0 c0m @purple@IDIOT x$yß Łódź dot.com@purple@ O.O@cyan@ 日本 :@c0m1diot été @green@:-) ^^ ` :) CÖM @red@:[dot.com :@ Łódź s3cret @cyan@ 	40	SECRET s3cret ok! :O :O:0 c0m @purple@IDIOT x$yß Łódź dot.com@purple@ O.O@cyan@ 日本 :@c0m1diot été @g		2	0	0
+seen	1	1	1	0		5			0	5	0
+seen	0	0	0	1		130			0	0	0
+seen	0	1	0	0	o.O 	39	o.O 	o.O 	3	0	0
+seen	0	1	0	1	:o @green@Łódź ｃｏｍ ok!com 	19	:o @green@Łódź ｃｏｍ ok!com 	o @green@lodz bobba ok!bobba	3	19	0
+seen	1	1	1	0	:oCOM 	144	:oCOM 	:oCOM 	3	144	0
+seen	0	1	0	0	:[ ßhello secret it's 	26	:[ ßhello secret it's 		4	0	0
+seen	1	0	1	1	:( :)	32	:( :)	:( :)	1	32	0
+seen	1	0	0	0		253			0	253	0
+seen	0	0	1	1	>:( :) idi0t 	46	>:( :) idi0t 	>:( :) idi0t 	1	0	0
+seen	1	1	0	0	scam ß :0 ｃｏｍ @purple@ Łódź:O CÖMcom it's 5cam @green@Łódźß idi0t:o @cyan@ ｃｏｍ 1diotétéo.O@red@SECRET 1diotß ｃｏｍhello:]hello :( `	23	scam ß :0 ｃｏｍ @purple@ Łódź:O CÖMcom it's 5cam @green@Łódźß idi0t:o @cyan@ ｃｏｍ 1diotétéo.O@red@SECRE		3	23	1
+seen	0	1	0	0	a|b	214	a|b	a|b	0	0	0
+seen	0	0	0	1	hello ok! 	78	hello ok! 	hello ok! 	0	0	0
+seen	1	1	0	1	:0 Łódź 5cam @purple@ídiot Łódź 	34	:0 Łódź 5cam @purple@ídiot Łódź 		3	34	1
+seen	1	0	0	1	O.O 	46	O.O 	O.O 	3	46	0
+seen	1	0	1	1	ｃｏｍ idi0t:-( secret x$y 	34	ｃｏｍ idi0t:-( secret x$y 	ｃｏｍ idi0t:-( secret x$y 	4	34	0
+seen	0	1	0	1	ß scamsecretcomŁódźscam 	10002	ß scamsecretcomŁódźscam 		0	0	1
+seen	0	1	1	0	secretdot.com CÖM @blue@:o 	10000	secretdot.com CÖM @blue@:o 	secretdot.com CÖM :o 	3	0	0
+seen	1	1	0	1	@cyan@ 	51	@cyan@ 	@cyan@ 	0	51	0
+seen	1	1	1	0	idi0t O.O1diot	0	idi0t O.O1diot	idi0t O.O1diot	3	0	0
+seen	0	1	0	0	SECRET :0 idi0t ídiot O.O hello O.O été	43	SECRET :0 idi0t ídiot O.O hello O.O été		3	0	0
+seen	1	1	1	1	>:( IDIOTｃｏｍ	610	>:( IDIOTｃｏｍ	>:( IDIOTｃｏｍ	2	610	0
+seen	0	0	0	1	Łódź ok! CÖM:o com été 	445	Łódź ok! CÖM:o com été 	lodz ok! bobba o bobba ete	3	0	0
+seen	0	1	0	0	O.o `dot.com ok!@green@	253	O.o `dot.com ok!@green@	o o  dot bobba ok!	3	0	0
+seen	1	1	0	1	@green@ 	32	@green@ 	@green@ 	0	32	0
+seen	1	0	1	1		-1			0	0	0
+seen	0	1	0	1	secret 	794	secret 		0	0	0
+seen	1	1	0	1		941			0	941	0
+seen	0	1	0	0	@purple@ :-)1diot 5cam ok! 	46	@purple@ :-)1diot 5cam ok! 		1	0	1
+seen	1	1	0	0	official :0 >:( O.o	41	official :0 >:( O.o	official :0 >:( O.o	2	41	0
+seen	0	1	0	0	dot.com@purple@ :-( 日本 :-) @red@ a|b"q" :]ok! scam :[IDIOT :)SECRET	253	dot.com@purple@ :-( 日本 :-) @red@ a|b"q" :]ok! scam :[IDIOT :)SECRET		1	0	1
+seen	1	1	1	1	:-) @red@ 	731	:-) @red@ 	:-) @red@ 	1	731	0
+seen	0	0	0	0	:O@purple@ß ^^ 	27	:O@purple@ß ^^ 	:Oß ^^ 	3	0	0
+seen	0	1	1	0	:@ 	1028	:@ 	:@ 	2	0	0
+seen	1	0	0	0	@purple@ :-)	5	@purple@ :-)	 :-)	1	5	0
+seen	1	0	0	0	CÖM 	52	CÖM 	bobba	0	52	0
+seen	1	1	0	0		22			0	22	0
+seen	0	1	1	0	official >:(:@ 	-1	official >:(:@ 	official >:(:@ 	2	0	0
+seen	0	1	0	1	@cyan@ a|b ídiot :-(@purple@ o.O 	25	@cyan@ a|b ídiot :-(@purple@ o.O 	@cyan@ aib angel  -(@purple@ o o	3	25	0
+seen	0	1	1	0	it's x$y :-)scam :] 	491	it's x$y :-)scam :] 	it's x$y :-)scam :] 	1	0	0
+seen	1	0	0	1	` :o"q" @cyan@ @green@ secret:-)@red@ @cyan@ 日本 :@ :) >:( O.o@green@ @green@ été	10001	` :o"q" @cyan@ @green@ secret:-)@red@ @cyan@ 日本 :@ :) >:( O.o@green@ @green@ été		1	10001	0
+seen	0	0	1	0	O.O O.Oc0m o.O 	11	O.O O.Oc0m o.O 	O.O O.Oc0m o.O 	3	0	0
+seen	1	1	0	0		19			0	19	0
+seen	1	1	1	1	:o	19	:o	:o	3	19	0
+seen	1	0	0	1	:[ com:-) :(	126	:[ com:-) :(	[ bobba -)  (	1	126	0
+seen	0	1	0	0	5cam dot.comCOMO.O :@ 	54	5cam dot.comCOMO.O :@ 		2	0	1
+seen	1	0	0	1	@green@ SECRET COMSECRET @red@	133	@green@ SECRET COMSECRET @red@		0	0	0
+seen	1	1	0	0	:O @purple@CÖM:] official :]	4	:O @purple@CÖM:] official :]	o bobba ] official  ]	1	4	0
+seen	1	0	0	1		1159			0	0	0
+seen	1	1	0	1	:] :@ :)	4	:] :@ :)	:] :@ :)	1	4	0
+seen	0	1	0	1	dot.comc0m5cam @red@1diot été CÖM ^^ COMa|b@purple@ official @red@ok! it'scom:(:] 1diot o.O x$y étéc0m :)5cam@green@ ｃｏｍ helloété :o @green@ >:(@red@@cyan@ 5camofficial 	50	dot.comc0m5cam @red@1diot été CÖM ^^ COMa|b@purple@ official @red@ok! it'scom:(:] 1diot o.O x$y étéc		1	0	1
+seen	1	0	1	0	SECRETCÖM 	27	SECRETCÖM 	SECRETCÖM 	0	27	0
+seen	1	1	0	1	:[@purple@été"q"SECRET5cam 	48	:[@purple@été"q"SECRET5cam 		4	48	1
+seen	0	0	1	0	ｃｏｍ:-( idi0t	9	ｃｏｍ:-( idi0t	ｃｏｍ:-( idi0t	4	0	0
+seen	1	0	0	1		293			0	293	0
+seen	1	1	0	0	:O c0m ｃｏｍ com 	130	:O c0m ｃｏｍ com 	o bobba bobba bobba	3	0	0
+seen	1	0	0	1	com "q" 	200	com "q" 	bobba  q	0	200	0
+seen	0	1	0	0	:-( @green@ 1diot 	50	:-( @green@ 1diot 	-(  angel	4	0	0
+seen	1	0	0	1	@cyan@ :[ 日本 :0 :[ Łódź 	7	@cyan@ :[ 日本 :0 :[ Łódź 	@cyan@ :[ 日本 :0 :[ Łódź 	3	7	0
+seen	0	1	0	1	^^@red@ :o 	49	^^@red@ :o 	^^@red@ :o 	3	0	0
+seen	0	1	0	1	ｃｏｍ @cyan@ídiot it'sídiot:) :o :o O.o :-) dot.comscam @cyan@ c0mété :[ x$yｃｏｍ >:( s3cret@blue@ :( 日本 :o CÖM@purple@ idi0t@green@ été :) helloCÖM secret COM @red@` ` ß hello 	16	ｃｏｍ @cyan@ídiot it'sídiot:) :o :o O.o :-) dot.comscam @cyan@ c0mété :[ x$yｃｏｍ >:( s3cret@blue@ :( 日本		1	16	1
+seen	0	1	0	0	a|b:-( O.O 	28	a|b:-( O.O 	a|b:-( O.O 	3	0	0
+seen	0	1	0	1	com hello :o 日本ß scam 	39	com hello :o 日本ß scam 		3	0	1
+seen	1	1	0	1	1diot official ß c0m	1151	1diot official ß c0m	angel official  bobba	0	0	0
+seen	0	1	0	0	:-)	204	:-)	:-)	1	0	0
+seen	1	0	1	0	:01diot "q"	24	:01diot "q"	:01diot "q"	3	24	0
+seen	0	0	0	0	ｃｏｍ s3cret x$y secret	29	ｃｏｍ s3cret x$y secret		0	0	0
+seen	1	0	0	0	x$y :0 SECRET 	-1	x$y :0 SECRET 		3	0	0
+seen	1	0	0	0	:( 	28	:( 	:( 	4	28	0
+seen	0	0	0	0	@green@it's CÖM 	131	@green@it's CÖM 	it s bobba	0	0	0
+seen	1	1	0	0		10			0	10	0
+seen	1	1	0	1	COMCÖM ok! @purple@ :[ ^^	743	COMCÖM ok! @purple@ :[ ^^	bobbabobba ok! @purple@  [  	4	743	0
+seen	1	0	0	1	étéídiotIDIOT 	26	étéídiotIDIOT 	eteangelangel	0	26	0
+seen	1	1	0	0	1diotŁódź com	32	1diotŁódź com	angellodz bobba	0	32	0
+seen	1	1	0	1		52			0	52	0
+seen	1	0	0	0		43			0	43	0
+seen	1	1	0	1	com SECRET @purple@ scam :0 	3	com SECRET @purple@ scam :0 		3	3	1
+seen	1	1	1	0	>:( été @cyan@idi0t 	1028	>:( été @cyan@idi0t 	>:( été idi0t 	2	1028	0
+seen	0	1	0	1	COM:O com ｃｏｍ hello 	15	COM:O com ｃｏｍ hello 	bobba o bobba bobba hello	3	15	0
+seen	0	1	0	1	O.o	623	O.o	O.o	3	0	0
+seen	1	1	0	1	:( :0:0@blue@ :o hello :o ^^ O.o 5cam idi0t :0O.O@purple@ s3cret Łódź it's SECRET @cyan@@red@ :-) :o 5cam scam ^^>:( :0 hello 日本 com été a|b COM:o SECRET IDIOT :]	1028	:( :0:0@blue@ :o hello :o ^^ O.o 5cam idi0t :0O.O@purple@ s3cret Łódź it's SECRET @cyan@@red@ :-) :o		1	1028	1
+seen	1	0	0	1	@purple@ dot.com:-) com :) ok! 	9	@purple@ dot.com:-) com :) ok! 	@purple@ dot bobba -) bobba  ) ok!	1	9	0
+seen	0	0	0	0		745			0	0	0
+seen	0	0	1	0	ok! it's @red@ >:( 	3	ok! it's @red@ >:( 	ok! it's  >:( 	2	3	0
+seen	1	1	0	1	x$y:[o.O @purple@:[ 	46	x$y:[o.O @purple@:[ 	x$y:[o.O @purple@:[ 	3	46	0
+seen	0	1	1	1	:] c0m SECRET O.O 	130	:] c0m SECRET O.O 	:] c0m SECRET O.O 	1	0	0
+seen	0	0	0	0	^^CÖM 	415	^^CÖM 	 bobba	0	0	0
+seen	1	1	0	0	日本 O.O COM @blue@ 	268	日本 O.O COM @blue@ 	o o bobba	3	268	0
+seen	1	0	0	0	:) :@ x$y scam	24	:) :@ x$y scam		1	24	1
+seen	1	0	1	0	@red@it's scam 	15	@red@it's scam 	it's scam 	0	15	0
+seen	1	0	0	1	:[ com@purple@ ß IDIOT :@ COM O.o@cyan@ O.Oßídiota|b @red@ :) ídiot COM :0ídiotO.ocom 	10002	:[ com@purple@ ß IDIOT :@ COM O.o@cyan@ O.Oßídiota|b @red@ :) ídiot COM :0ídiotO.ocom 	[ bobba@purple@  angel  @ bobba o o@cyan@ o oangelaib @red@  ) angel bobba  oangelo obobba	1	0	0
+seen	1	0	0	1	o.Ohello SECRET	34	o.Ohello SECRET		3	34	0
+seen	1	1	0	1	:0 Łódź	42	:0 Łódź	:0 Łódź	3	42	0
+seen	1	0	0	0		53			0	53	0
+seen	0	0	0	0	:O 5cam:o"q":@:O 	3	:O 5cam:o"q":@:O 		2	3	1
+seen	0	1	0	0	secret>:( 	591	secret>:( 		2	0	0
+seen	0	1	0	0	ｃｏｍ CÖMO.O O.Oídiot1diot 	22	ｃｏｍ CÖMO.O O.Oídiot1diot 	bobba bobbao o o oangelangel	3	0	0
+seen	0	1	1	1	` 1diotx$y5cam 	18	` 1diotx$y5cam 	` 1diotx$y5cam 	0	0	0
+seen	1	0	0	0	s3cret`^^ ß :-) 	41	s3cret`^^ ß :-) 		1	41	0
+seen	0	0	1	1	1diot 	6	1diot 	1diot 	0	6	0
+seen	0	1	0	1		471			0	0	0
+seen	1	0	1	0	été@cyan@ @blue@ ^^ :] 	8	été@cyan@ @blue@ ^^ :] 	été  ^^ :] 	1	8	0
+seen	1	1	0	1	SECRET ｃｏｍ SECRET "q" :O 	44	SECRET ｃｏｍ SECRET "q" :O 		3	44	0
+seen	1	1	1	0	s3cret	226	s3cret	s3cret	0	226	0
+seen	1	0	0	1	@purple@O.O :0 :0 idi0t scam	51	@purple@O.O :0 :0 idi0t scam		3	51	1
+seen	1	1	1	0	1diot @red@ "q" 	253	1diot @red@ "q" 	1diot  "q" 	0	253	0
+seen	0	1	0	1	O.o SECRET SECRET 5cam 	25	O.o SECRET SECRET 5cam 		3	25	1
+seen	1	1	1	0	comx$y 	131	comx$y 	comx$y 	0	0	0
+seen	0	1	0	1	:-(:o :0 ｃｏｍ 	1111	:-(:o :0 ｃｏｍ 	-( o  o bobba	3	0	0
+seen	1	0	0	1	a|b Łódź hello日本	36	a|b Łódź hello日本	a|b Łódź hello日本	0	36	0
+seen	0	0	0	1	>:( Łódźsecret @cyan@ ok!5cam com ` ß:@O.o:( ^^ :]ß 	43	>:( Łódźsecret @cyan@ ok!5cam com ` ß:@O.o:( ^^ :]ß 		1	0	1
+seen	0	0	0	1	O.o :[@purple@com 	4	O.o :[@purple@com 	o o  [@purple@bobba	3	4	0
+seen	0	0	0	0	s3cret :Oídiot :-) ß 	747	s3cret :Oídiot :-) ß 		1	0	0
+seen	0	1	0	1	scam@blue@ :@日本 >:( 	48	scam@blue@ :@日本 >:( 		2	0	1
+seen	1	1	0	1	:-) x$y:)com	185	:-) x$y:)com	-) xsy )bobba	1	185	0
+seen	1	1	1	0	1diot:@ a|b :-(	110	1diot:@ a|b :-(	1diot:@ a|b :-(	2	110	0
+seen	0	0	0	1	IDIOT o.O5cam:) ^^ :-) 	26	IDIOT o.O5cam:) ^^ :-) 		1	26	1
+seen	1	0	0	1		10001			0	10001	0
+seen	0	0	0	0	it's 	10000	it's 	it's 	0	0	0
+seen	1	0	1	0	été 	51	été 	été 	0	51	0
+seen	1	1	0	1	@purple@:( 	30	@purple@:( 	@purple@:( 	4	30	0
+seen	0	0	0	0	CÖM secret ` O.O Łódź 	697	CÖM secret ` O.O Łódź 		3	0	0
+seen	0	0	0	0	@blue@	40	@blue@		0	0	0
+seen	1	0	1	0	o.O 日本 COM 	3	o.O 日本 COM 	o.O 日本 COM 	3	3	0
+seen	1	1	0	0	com :[ 	42	com :[ 	bobba  [	4	42	0
+seen	0	1	1	1	dot.com Łódź :( 	52	dot.com Łódź :( 	dot.com Łódź :( 	4	0	0
+seen	1	1	0	1	:O @blue@ @red@	38	:O @blue@ @red@	:O @blue@ @red@	3	38	0
+seen	1	0	0	0	日本 O.O helloc0mx$y 	34	日本 O.O helloc0mx$y 	o o hellobobbaxsy	3	34	0
+seen	1	1	0	1	1diotidi0t :0 x$y ` 	742	1diotidi0t :0 x$y ` 	angelangel  o xsy  	3	742	0
+seen	0	0	0	1	idi0t o.OCOM 	7	idi0t o.OCOM 	angel o obobba	3	7	0
+seen	1	1	0	0	SECRET été @red@ hello ok! @green@ :o1diot :0 :-) official IDIOT >:(ｃｏｍ O.o IDIOT ß 	12	SECRET été @red@ hello ok! @green@ :o1diot :0 :-) official IDIOT >:(ｃｏｍ O.o IDIOT ß 		1	12	0
+seen	0	1	0	1	@red@ :) :@ 	380	@red@ :) :@ 	@red@ :) :@ 	1	0	0
+seen	0	1	0	0	official x$y o.O o.O 	503	official x$y o.O o.O 	official x$y o.O o.O 	3	0	0
+seen	0	1	1	0	5cam 	16	5cam 	5cam 	0	0	0
+seen	1	1	0	1		635			0	635	0
+seen	0	0	1	0	s3cretídiot 	7	s3cretídiot 	s3cretídiot 	0	7	0
+seen	0	0	0	1		-1			0	0	0
+seen	0	1	0	1	:] hello :] @cyan@ 	25	:] hello :] @cyan@ 	:] hello :] @cyan@ 	1	25	0
+seen	1	0	0	0	:] >:(:-)日本 	10000	:] >:(:-)日本 	:] >:(:-)日本 	1	10000	0
+seen	0	1	0	1	>:(O.O :] O.o 	24	>:(O.O :] O.o 	>:(O.O :] O.o 	1	24	0
+seen	1	1	0	0	ｃｏｍ Łódź s3cretｃｏｍ日本 ídiot @blue@ été :) o.O 1diot officialIDIOTŁódźsecret @cyan@ officialc0m COM CÖM @red@ a|b :(x$y1diot 5cam 	31	ｃｏｍ Łódź s3cretｃｏｍ日本 ídiot @blue@ été :) o.O 1diot officialIDIOTŁódźsecret @cyan@ officialc0m COM CÖ		1	31	0
+seen	0	1	1	1	hello c0m ß 	53	hello c0m ß 	hello c0m ß 	0	0	0
+seen	1	0	0	1	SECRET:-) @red@ 	27	SECRET:-) @red@ 		1	27	0
+seen	1	1	0	0	x$ys3cret >:( c0m secretß 	808	x$ys3cret >:( c0m secretß 		2	808	0
+seen	1	0	0	1	@green@日本 dot.com ｃｏｍ ß:[	863	@green@日本 dot.com ｃｏｍ ß:[	@green@ dot bobba bobba  [	4	863	0
+seen	1	0	1	1	ß :-):] 	33	ß :-):] 	ß :-):] 	1	33	0
+seen	0	0	0	1	:]"q" 日本 O.O	48	:]"q" 日本 O.O	:]"q" 日本 O.O	1	0	0
+seen	1	1	0	0	it's:-(:(été a|b 	21	it's:-(:(été a|b 	it's:-(:(été a|b 	4	21	0
+seen	1	0	0	0	secret ß :0 	13	secret ß :0 		3	13	0
+seen	0	1	1	1	:)hello s3cretit's 	21	:)hello s3cretit's 	:)hello s3cretit's 	1	21	0
+seen	1	0	0	1	CÖM c0mit's :)>:( 	38	CÖM c0mit's :)>:( 	bobba bobbait s  )> (	1	38	0
+seen	0	1	0	0	@red@日本	28	@red@日本	日本	0	0	0
+seen	0	0	0	0		-1			0	0	0
+seen	1	1	1	0	été :@ hello 	24	été :@ hello 	été :@ hello 	2	24	0
+seen	1	1	0	1	x$y 1diotcom :@ com official 	1091	x$y 1diotcom :@ com official 	xsy angelbobba  @ bobba official	2	0	0
+seen	0	1	1	0	COM :@ O.o 1diot Łódź:0	6	COM :@ O.o 1diot Łódź:0	COM :@ O.o 1diot Łódź:0	2	6	0
+seen	0	0	0	1	a|bidi0t 	981	a|bidi0t 	aibangel	0	0	0
+seen	0	0	0	0	hellook! a|b @blue@ c0m :] 	6	hellook! a|b @blue@ c0m :] 	hellook! aib  bobba  ]	1	6	0
+seen	0	0	0	1	"q"日本 :] 	37	"q"日本 :] 	"q"日本 :] 	1	0	0
+seen	0	1	0	0	idi0t	54	idi0t	angel	0	0	0
+seen	0	0	0	1	@cyan@ été x$yété@green@ @purple@ :O :o>:( ^^ :@ SECRETdot.com official @green@ @green@ :[ com :[:)official1diot :]1diot :]:o idi0t >:( :]@green@ CÖM @green@ c0mok! >:( 5cam ｃｏｍ @green@ :-) 	20	@cyan@ été x$yété@green@ @purple@ :O :o>:( ^^ :@ SECRETdot.com official @green@ @green@ :[ com :[:)o		1	20	0
+seen	1	0	1	0	c0mo.O hello :o@purple@ CÖM 	10002	c0mo.O hello :o@purple@ CÖM 	c0mo.O hello :o CÖM 	3	0	0
+seen	1	1	0	1	日本 :@ 	130	日本 :@ 	日本 :@ 	2	0	0
+seen	1	1	1	0		11			0	11	0
+seen	1	0	0	0		878			0	878	0
+seen	0	0	0	1	:( >:( :[ @blue@ 	35	:( >:( :[ @blue@ 	:( >:( :[ @blue@ 	2	0	0
+seen	1	1	0	0	official 	7	official 	official 	0	7	0
+seen	1	1	0	1		557			0	557	0
+seen	1	1	0	1	Łódź:) ß	10	Łódź:) ß	Łódź:) ß	1	10	0
+seen	0	1	1	0	O.O hello:@ secret@cyan@	10001	O.O hello:@ secret@cyan@	O.O hello:@ secret	2	0	0
+seen	0	1	0	0	s3cret @purple@dot.com 5camCÖM Łódź @blue@ com CÖM O.ook! ídiot x$y@red@it'sSECRET IDIOT ｃｏｍ5cam 	130	s3cret @purple@dot.com 5camCÖM Łódź @blue@ com CÖM O.ook! ídiot x$y@red@it'sSECRET IDIOT ｃｏｍ5cam 		3	0	1
+seen	0	1	0	1	s3cret@green@ :o	26	s3cret@green@ :o		3	26	0
+seen	1	0	0	1	:@ 	52	:@ 	:@ 	2	52	0
+seen	1	1	1	0	:( dot.comß :( @blue@ 	133	:( dot.comß :( @blue@ 	:( dot.comß :(  	4	0	0
+seen	1	1	0	1	x$y ` com	10000	x$y ` com	xsy   bobba	0	10000	0
+seen	1	0	0	1		253			0	253	0
+seen	1	0	0	0		10001			0	10001	0
+seen	0	0	0	0	:O it'sit's official 	394	:O it'sit's official 	:O it'sit's official 	3	0	0
+seen	0	1	0	0	:( CÖM1diot	9	:( CÖM1diot	( bobbaangel	4	0	0
+seen	1	0	0	0		72			0	72	0
+seen	1	1	0	1	été dot.com @blue@5cam:-(@blue@ x$y@purple@ @cyan@ ^^ it's 日本 hello ok! ｃｏｍ:o :] >:( :[ IDIOTété	246	été dot.com @blue@5cam:-(@blue@ x$y@purple@ @cyan@ ^^ it's 日本 hello ok! ｃｏｍ:o :] >:( :[ IDIOTété		1	246	1
+seen	0	1	1	0	SECRET @blue@	34	SECRET @blue@	SECRET 	0	0	0
+seen	1	1	0	0	official com 	54	official com 	official bobba	0	54	0
+seen	0	1	0	1	>:( :O idi0t :@:0 @blue@	37	>:( :O idi0t :@:0 @blue@	> (  o angel  @ o @blue@	2	37	0
+seen	0	1	0	0	^^ @blue@comO.O :O it's 	18	^^ @blue@comO.O :O it's 	  bobbao o  o it s	3	0	0
+seen	0	1	0	0		704			0	0	0
+seen	1	1	0	1	:0 O.O5cam :O 	12	:0 O.O5cam :O 		3	12	1
+seen	0	1	1	1	@green@ 	27	@green@ 	@green@ 	0	27	0
+seen	1	1	0	0	c0m5cam @blue@ :-) 	1028	c0m5cam @blue@ :-) 		1	1028	1
+seen	0	1	0	0	x$y secret :-( Łódź	38	x$y secret :-( Łódź		4	0	0
+seen	0	0	0	0	5cam ok! été 日本 :] :@ @cyan@ :-) COMs3cret :-)com ^^5camo.O :@ hello :O:O "q" ^^ 日本 o.O @green@ SECRET o.O:@ idi0t :o o.O :( été 5cam @green@a|bdot.com @blue@ 	20	5cam ok! été 日本 :] :@ @cyan@ :-) COMs3cret :-)com ^^5camo.O :@ hello :O:O "q" ^^ 日本 o.O @green@ SECR		1	0	1
+seen	0	0	1	1	dot.com :( O.o	36	dot.com :( O.o	dot.com :( O.o	3	0	0
+seen	1	1	0	0	:-(	941	:-(	:-(	4	941	0
+seen	1	1	1	1	ß a|b :o O.o :@ :o	15	ß a|b :o O.o :@ :o	ß a|b :o O.o :@ :o	2	15	0
+seen	0	1	0	0		39			0	0	0
+seen	1	1	1	0	o.O 	22	o.O 	o.O 	3	22	0
+seen	0	1	0	0	été 	229	été 	été 	0	0	0
+seen	1	0	0	1	@green@ s3cret @red@ 	1145	@green@ s3cret @red@ 		0	0	0
+seen	0	0	0	0	^^ 	130	^^ 	^^ 	0	0	0
+seen	0	1	1	0		48			0	0	0
+seen	0	0	0	0	:] :0 :@ßCÖM x$y idi0t :-( @red@ 5cam>:(@purple@ s3cretO.o official >:( :-) CÖM 日本 :] :-( x$y "q"s3cret s3creto.O 1diot secret@purple@ idi0t CÖM :@	133	:] :0 :@ßCÖM x$y idi0t :-( @red@ 5cam>:(@purple@ s3cretO.o official >:( :-) CÖM 日本 :] :-( x$y "q"s3c		1	0	1
+seen	0	1	1	0	:-( @green@ ` idi0t it's c0m 	31	:-( @green@ ` idi0t it's c0m 	:-(  ` idi0t it's c0m 	4	0	0
+seen	1	0	0	1		53			0	53	0
+seen	1	0	0	0	:] 	43	:] 	:] 	1	43	0
+seen	1	0	0	0	été ídiot	14	été ídiot	ete angel	0	14	0
+seen	0	1	0	1	:[ :(scam @cyan@ 1diot@blue@	1177	:[ :(scam @cyan@ 1diot@blue@		4	0	1
+seen	1	0	0	0		1			0	1	0
+seen	0	0	0	0	:-) 	25	:-) 	:-) 	1	0	0
+seen	0	0	0	1	O.o:( hello hello	1	O.o:( hello hello	O.o:( hello hello	3	0	0
+seen	1	1	0	0	ídiot :-)>:( 5cam 	1173	ídiot :-)>:( 5cam 		1	0	1
+seen	0	0	0	0		1028			0	0	0
+seen	1	1	1	1	it's	22	it's	it's	0	22	0
+seen	1	1	0	0	:-)COM ^^ 	38	:-)COM ^^ 	-)bobba  	1	38	0
+seen	0	1	0	1	@purple@ 日本 :]o.O @green@ :@ 	27	@purple@ 日本 :]o.O @green@ :@ 	@purple@ 日本 :]o.O @green@ :@ 	1	27	0
+seen	0	0	0	0	scam	39	scam		0	0	1
+seen	1	1	0	1	日本	19	日本	日本	0	19	0
+seen	1	1	0	0	:[ :oｃｏｍ ok! :] x$y 	10002	:[ :oｃｏｍ ok! :] x$y 	[  obobba ok!  ] xsy	1	0	0
+seen	0	1	1	0	secret @cyan@:( 日本 COM	12	secret @cyan@:( 日本 COM	secret :( 日本 COM	4	0	0
+seen	0	0	0	1		33			0	0	0
+seen	0	0	1	0	:] @green@ :Oｃｏｍ :] >:( 	1049	:] @green@ :Oｃｏｍ :] >:( 	:]  :Oｃｏｍ :] >:( 	1	0	0
+seen	0	1	0	0	1diot ｃｏｍ O.O com :( dot.com :] 日本 @blue@s3cret @blue@ official @red@ x$ya|b c0m@blue@ a|b @red@ O.o @purple@ :-) dot.com o.Ox$y:[ 	986	1diot ｃｏｍ O.O com :( dot.com :] 日本 @blue@s3cret @blue@ official @red@ x$ya|b c0m@blue@ a|b @red@ O.o		1	0	0
+seen	1	1	1	1		0			0	0	0
+seen	0	1	0	0	scam :o com 	46	scam :o com 		3	0	1
+seen	0	1	1	1	@green@@cyan@ hellosecret:-( Łódź	39	@green@@cyan@ hellosecret:-( Łódź	@green@@cyan@ hellosecret:-( Łódź	4	0	0
+seen	0	0	0	0	s3cret :ocom ^^dot.com official	33	s3cret :ocom ^^dot.com official		3	0	0
+seen	0	0	1	1	O.O 5camŁódź	31	O.O 5camŁódź	O.O 5camŁódź	3	0	0
+seen	1	1	0	0		55			0	55	0
+seen	0	0	1	0	O.o 	1	O.o 	O.o 	3	0	0
+seen	1	1	0	0	:O dot.com secret	510	:O dot.com secret		3	510	0
+seen	1	1	1	1	5cam o.O :[ :( com s3cret	85	5cam o.O :[ :( com s3cret	5cam o.O :[ :( com s3cret	3	85	0
+seen	0	0	0	0	SECRETídiot c0m@cyan@ :o ídiot ok! s3cret :o 5cam CÖMcom ok! >:( @red@ com hello ｃｏｍ :oŁódź secret 日本 ok! scam @red@` O.O a|b >:( com ídiot IDIOT:(x$y hello x$y hello ß :] 	14	SECRETídiot c0m@cyan@ :o ídiot ok! s3cret :o 5cam CÖMcom ok! >:( @red@ com hello ｃｏｍ :oŁódź secret 日		2	0	1
+seen	1	0	1	1	:0@purple@ a|b:[:(@blue@ 	10002	:0@purple@ a|b:[:(@blue@ 	:0@purple@ a|b:[:(@blue@ 	3	0	0
+seen	1	0	0	1	ídiot o.O com ß ok!	133	ídiot o.O com ß ok!	angel o o bobba  ok!	3	0	0
+seen	1	1	1	0	secretscam	23	secretscam	secretscam	0	23	0
+seen	1	1	0	1	:[ 	47	:[ 	:[ 	4	47	0
+seen	1	1	0	1	@green@	327	@green@	@green@	0	327	0
+seen	1	0	0	0	scam 5cam	999	scam 5cam		0	999	1
+seen	1	0	1	0	:0@cyan@ o.O	32	:0@cyan@ o.O	:0 o.O	3	32	0
+seen	0	1	0	1		39			0	0	0
+seen	1	0	1	1		4			0	4	0
+seen	1	0	0	0	@blue@ COMdot.comofficial:-) "q" com IDIOT"q" Łódź@purple@>:(dot.com :):[ 5cam a|b ídiot 	875	@blue@ COMdot.comofficial:-) "q" com IDIOT"q" Łódź@purple@>:(dot.com :):[ 5cam a|b ídiot 		1	875	1
+seen	0	0	0	1	it's :("q">:( 1diot 	39	it's :("q">:( 1diot 	it s  ( q > ( angel	2	0	0
+seen	1	1	0	0	:o O.O scam 5cam it's	52	:o O.O scam 5cam it's		3	52	1
+seen	1	0	1	1	Łódźa|b:) @purple@ ß 	54	Łódźa|b:) @purple@ ß 	Łódźa|b:) @purple@ ß 	1	54	0
+seen	0	0	0	0	^^ :@ IDIOTit's 	133	^^ :@ IDIOTit's 	   @ angelit s	2	0	0
+seen	1	0	0	0	it's idi0t :[ 	50	it's idi0t :[ 	it s angel  [	4	50	0
+seen	0	0	0	1	:]日本 été	38	:]日本 été	:]日本 été	1	0	0
+seen	1	1	0	1	^^	8	^^	^^	0	8	0
+seen	1	0	0	1	:o COM dot.comdot.com 	9	:o COM dot.comdot.com 	o bobba dot bobbadot bobba	3	9	0
+seen	0	1	1	1		54			0	0	0
+seen	0	1	0	0	:O @blue@ :] >:(:0 @cyan@ étéO.o :(5cam >:( >:( :O @green@ｃｏｍ ` a|b:-) 日本 :( a|b:@ 	8	:O @blue@ :] >:(:0 @cyan@ étéO.o :(5cam >:( >:( :O @green@ｃｏｍ ` a|b:-) 日本 :( a|b:@ 		1	0	1
+seen	0	1	1	1		22			0	22	0
+seen	0	0	0	1	ok! ^^ été 	253	ok! ^^ été 	ok! ^^ été 	0	0	0
+seen	1	0	1	1	O.Ook! 	35	O.Ook! 	O.Ook! 	3	35	0
+seen	1	1	0	1		2			0	2	0
+seen	1	0	1	1	ok! official	19	ok! official	ok! official	0	19	0
+seen	1	1	0	1	@red@ :@:-) ß 	1028	@red@ :@:-) ß 	@red@ :@:-) ß 	1	1028	0
+seen	1	1	0	1	it'sSECRET s3cret 	1023	it'sSECRET s3cret 		0	0	0
+seen	0	0	0	0	:] ｃｏｍ :0 	22	:] ｃｏｍ :0 	] bobba  o	1	0	0
+seen	1	0	1	0	` 	17	` 	` 	0	17	0
+seen	0	0	0	0	scam :-( SECRET @green@ Łódź o.Oétédot.com@purple@ @blue@ secretc0m `O.o Łódźídiot:-(@purple@ :[ :-) ｃｏｍ O.OO.o 5cam :o it's 5camｃｏｍ @cyan@ :o:) Łódź 	41	scam :-( SECRET @green@ Łódź o.Oétédot.com@purple@ @blue@ secretc0m `O.o Łódźídiot:-(@purple@ :[ :-)		1	0	1
+seen	1	0	1	1	5cam:-) CÖM	756	5cam:-) CÖM	5cam:-) CÖM	1	756	0
+seen	0	0	0	1	1diot com `o.O`official 	18	1diot com `o.O`official 	angel bobba  o o official	3	0	0
+seen	0	0	0	1	"q":-) été^^ 	21	"q":-) été^^ 	"q":-) été^^ 	1	21	0
+seen	0	1	0	0	>:(	277	>:(	>:(	2	0	0
+seen	1	0	0	0	helloSECRET	75	helloSECRET		0	75	0
+seen	1	0	0	1	:( 	23	:( 	:( 	4	23	0
+seen	0	0	0	1	CÖMßCOM	38	CÖMßCOM	bobbabobba	0	0	0
+seen	1	0	0	1	:@ 	-1	:@ 	:@ 	2	0	0
+seen	1	0	1	1	@blue@:):@ ｃｏｍ 	908	@blue@:):@ ｃｏｍ 	@blue@:):@ ｃｏｍ 	1	908	0
+seen	1	0	0	1	ok! secret @blue@s3cret official official ｃｏｍCÖM :-) :@ 日本O.O @purple@IDIOT scam scam CÖM :01diot ` idi0t :@	41	ok! secret @blue@s3cret official official ｃｏｍCÖM :-) :@ 日本O.O @purple@IDIOT scam scam CÖM :01diot ` 		1	41	1
+seen	0	0	1	1	日本:-)@green@:-( "q"ß 	12	日本:-)@green@:-( "q"ß 	日本:-)@green@:-( "q"ß 	1	12	0
+seen	0	0	0	0	ß 	130	ß 	ß 	0	0	0
+seen	0	1	1	0	ídiotok! ^^a|b secretété 	10001	ídiotok! ^^a|b secretété 	ídiotok! ^^a|b secretété 	0	0	0
+seen	0	1	0	0	dot.com it's :( 	24	dot.com it's :( 	dot bobba it s  (	4	0	0
+seen	0	1	1	1	^^@blue@ :) :] 	22	^^@blue@ :) :] 	^^@blue@ :) :] 	1	22	0
+seen	1	1	0	1	:@ :] Łódź	53	:@ :] Łódź	:@ :] Łódź	1	53	0
+seen	0	1	0	1		929			0	0	0
+seen	1	0	0	0	ß:-) 5cam :-(@purple@ 	3	ß:-) 5cam :-(@purple@ 		1	3	1
+seen	1	0	0	1		294			0	294	0
+seen	0	1	0	0	@cyan@ :O x$y:-(x$y ^^^^ IDIOT :O a|b :0 scam :( @cyan@idi0t:O:[ :[ 5cam:@IDIOT 	12	@cyan@ :O x$y:-(x$y ^^^^ IDIOT :O a|b :0 scam :( @cyan@idi0t:O:[ :[ 5cam:@IDIOT 		2	0	1
+seen	0	0	0	0	O.O :[ c0mCOM @green@ s3cret 	11	O.O :[ c0mCOM @green@ s3cret 		3	0	0
+seen	1	0	0	0	O.O scam:0>:(	32	O.O scam:0>:(		2	32	1
+seen	1	0	0	0		200			0	200	0
+seen	1	0	0	0	SECRET x$yok!:-) :( 	467	SECRET x$yok!:-) :( 		1	467	0
+seen	1	1	0	0	secret`ídiot ídiot ｃｏｍ SECRET 	1	secret`ídiot ídiot ｃｏｍ SECRET 		0	1	0
+seen	1	1	0	0		1000			0	1000	0
+seen	1	0	1	1	SECRET :)officialsecreta|b	5	SECRET :)officialsecreta|b	SECRET :)officialsecreta|b	1	5	0
+seen	1	0	0	0	:-) @red@ o.O` 5cam	459	:-) @red@ o.O` 5cam		1	459	1
+seen	0	1	0	0	5cam	10000	5cam		0	0	1
+seen	1	1	0	0	ｃｏｍ@blue@:( 	49	ｃｏｍ@blue@:( 	bobba (	4	49	0
+seen	1	0	0	1	IDIOT hello:]@cyan@ 	25	IDIOT hello:]@cyan@ 	angel hello ]@cyan@	1	25	0
+seen	1	0	0	0	ok! comscam secret :0 ß 	35	ok! comscam secret :0 ß 		3	35	1
+seen	1	1	0	0	^^ SECRET ｃｏｍ :0 o.O	14	^^ SECRET ｃｏｍ :0 o.O		3	14	0
+seen	0	1	0	1	@cyan@ 	36	@cyan@ 	@cyan@ 	0	0	0
+seen	1	0	1	0		45			0	45	0
+seen	1	0	0	1	5cam dot.com it's >:( 	12	5cam dot.com it's >:( 		2	12	1
+seen	0	1	1	0	@purple@>:(ok! @cyan@1diot a|b 	33	@purple@>:(ok! @cyan@1diot a|b 	>:(ok! 1diot a|b 	2	0	0
+seen	1	1	0	1	O.o >:( official ídiot ` :@	253	O.o >:( official ídiot ` :@	o o > ( official angel    @	2	253	0
+seen	1	0	1	0	:@ :) 	547	:@ :) 	:@ :) 	1	547	0
+seen	0	1	0	0	c0m :) 日本 été ß :)^^ dot.com scam @cyan@ :-(5cam SECRET "q"hello:) @red@ :OCOM o.O @purple@@cyan@ étéok! @purple@IDIOT IDIOT"q" 	3	c0m :) 日本 été ß :)^^ dot.com scam @cyan@ :-(5cam SECRET "q"hello:) @red@ :OCOM o.O @purple@@cyan@ ét		1	3	1
+seen	1	0	0	0		211			0	211	0
+seen	1	0	0	0	CÖMidi0t x$y 	173	CÖMidi0t x$y 	bobbaangel xsy	0	173	0
+seen	0	0	1	0	:[ :@:) 	1	:[ :@:) 	:[ :@:) 	1	0	0
+seen	0	0	0	1		49			0	0	0
+seen	0	1	0	0	ｃｏｍofficial :]@red@ :0 	35	ｃｏｍofficial :]@red@ :0 	bobbaofficial  ]  o	1	0	0
+seen	1	0	0	1	:[ @blue@ s3cret 	833	:[ @blue@ s3cret 		4	833	0
+seen	1	0	1	0	:[ :0 ｃｏｍ :os3cretc0m 	41	:[ :0 ｃｏｍ :os3cretc0m 	:[ :0 ｃｏｍ :os3cretc0m 	3	41	0
+seen	1	1	0	0	:O @cyan@ 	16	:O @cyan@ 	:O  	3	16	0
+seen	0	0	1	0	`	30	`	`	0	0	0
+seen	1	0	0	1	O.o CÖM it'sété s3cret `日本 @purple@日本@green@ ídiot été c0m "q" :o x$ys3cret ^^ secret :@ >:( :-) ｃｏｍ scamo.O 	-1	O.o CÖM it'sété s3cret `日本 @purple@日本@green@ ídiot été c0m "q" :o x$ys3cret ^^ secret :@ >:( :-) ｃｏｍ		1	0	0
+seen	1	1	0	1		704			0	704	0
+seen	1	1	0	0	@cyan@it's idi0t ídiot été dot.com 	50	@cyan@it's idi0t ídiot été dot.com 	it s angel angel ete dot bobba	0	50	0
+seen	1	1	1	0	CÖM :) c0m @purple@ :o	46	CÖM :) c0m @purple@ :o	CÖM :) c0m  :o	1	46	0
+seen	0	0	0	0	:-) @green@ c0m 	10002	:-) @green@ c0m 	-)  bobba	1	0	0
+seen	0	0	1	1		39			0	0	0
+seen	0	1	0	1	@green@ ok! :0:0 :-) 	-1	@green@ ok! :0:0 :-) 	@green@ ok! :0:0 :-) 	1	0	0
+seen	0	1	0	0	:@ o.Oscam ídiot dot.com >:(	600	:@ o.Oscam ídiot dot.com >:(		2	0	1
+seen	1	0	0	0	été :-(a|b COM	972	été :-(a|b COM	ete  -(aib bobba	4	972	0
+seen	1	0	1	1	@cyan@ ok!:0@red@@blue@ 	10000	@cyan@ ok!:0@red@@blue@ 	@cyan@ ok!:0@red@@blue@ 	3	10000	0
+seen	1	1	0	0	@green@ s3cret:]ß @red@@cyan@ com @red@ scam ídiotŁódź 	362	@green@ s3cret:]ß @red@@cyan@ com @red@ scam ídiotŁódź 		1	362	1
+seen	0	1	1	0	`O.o1diot:) ß	253	`O.o1diot:) ß	`O.o1diot:) ß	1	0	0
+seen	1	0	0	0	idi0t@red@ @green@	511	idi0t@red@ @green@	angel	0	511	0
+seen	0	0	1	1	idi0tsecret :0 x$y @red@ 	133	idi0tsecret :0 x$y @red@ 	idi0tsecret :0 x$y @red@ 	3	0	0
+seen	0	1	0	1	:-( :-( :[ O.o 1diot	54	:-( :-( :[ O.o 1diot	-(  -(  [ o o angel	3	0	0
+seen	1	0	1	0	CÖM ß @green@ SECRET	545	CÖM ß @green@ SECRET	CÖM ß  SECRET	0	545	0
+seen	1	0	0	1	a|b:O official s3cret a|b1diot 	20	a|b:O official s3cret a|b1diot 		3	20	0
+seen	0	0	1	0	O.oO.oO.o :]@red@ :O 	9	O.oO.oO.o :]@red@ :O 	O.oO.oO.o :] :O 	1	0	0
+seen	0	0	0	1	:( 	29	:( 	:( 	4	29	0
+seen	1	0	1	0	:O été :) ß	10000	:O été :) ß	:O été :) ß	1	10000	0
+seen	0	1	0	1	日本` it's :)O.O :0@cyan@ it'sO.O o.Oit's@red@ O.o :-(	1103	日本` it's :)O.O :0@cyan@ it'sO.O o.Oit's@red@ O.o :-(	日本` it's :)O.O :0@cyan@ it'sO.O o.Oit's@red@ O.o :-(	1	0	0
+seen	0	1	0	0	x$y CÖM 	49	x$y CÖM 	xsy bobba	0	0	0
+seen	1	0	0	1	:[ it's secret 	643	:[ it's secret 		4	643	0
+seen	1	1	1	0	a|b :-):-( 	196	a|b :-):-( 	a|b :-):-( 	1	196	0
+seen	1	1	0	0	a|b x$y	138	a|b x$y	a|b x$y	0	138	0
+seen	0	1	0	1		540			0	0	0
+seen	1	0	0	0	ｃｏｍ 	46	ｃｏｍ 	bobba	0	46	0
+seen	1	0	1	0	@cyan@日本 @purple@ ß ok! a|b	47	@cyan@日本 @purple@ ß ok! a|b	日本  ß ok! a|b	0	47	0
+seen	1	1	0	0	:] :( >:( @green@ it's1diot 	925	:] :( >:( @green@ it's1diot 	]  ( > (  it sangel	1	925	0
+seen	1	1	0	1	:O@purple@ "q" 	34	:O@purple@ "q" 	:O@purple@ "q" 	3	34	0
+seen	1	1	0	1	`scam 日本 it's5cam @cyan@:( COMo.O :[:-(a|b "q"hello SECRETété:@ßc0m :-) c0m ídiotO.oß 	10	`scam 日本 it's5cam @cyan@:( COMo.O :[:-(a|b "q"hello SECRETété:@ßc0m :-) c0m ídiotO.oß 		1	10	1
+seen	1	1	1	1		21			0	21	0
+seen	0	0	0	0		26			0	0	0
+seen	1	0	0	1	été:-) idi0t	25	été:-) idi0t	ete -) angel	1	25	0
+seen	0	0	0	1	Łódź :[hello 	10001	Łódź :[hello 	Łódź :[hello 	4	0	0
+seen	0	0	0	0	ｃｏｍit's 	43	ｃｏｍit's 	bobbait s	0	0	0
+seen	0	1	0	0	:-(:O	10000	:-(:O	:-(:O	3	0	0
+seen	1	0	1	0	it's:@>:( 	54	it's:@>:( 	it's:@>:( 	2	54	0
+seen	0	0	0	0	^^ a|b @red@O.O @cyan@ hello 	253	^^ a|b @red@O.O @cyan@ hello 	^^ a|b O.O  hello 	3	0	0
+seen	1	0	1	0	ídiot 	-9	ídiot 	ídiot 	0	0	0
+seen	0	0	0	0	Łódź 5cama|b Łódźcom Łódź:(@blue@c0m O.o"q" ^^ O.O1diot @green@ｃｏｍ:o ßｃｏｍ	1094	Łódź 5cama|b Łódźcom Łódź:(@blue@c0m O.o"q" ^^ O.O1diot @green@ｃｏｍ:o ßｃｏｍ		3	0	1
+seen	1	1	0	0	^^O.O ß^^ CÖM	15	^^O.O ß^^ CÖM	 o o   bobba	3	15	0
+seen	1	0	0	0	:0	41	:0	:0	3	41	0
+seen	1	1	1	0		1028			0	1028	0
+seen	1	1	0	0	IDIOT scam été 	27	IDIOT scam été 		0	27	1
+seen	0	0	1	1	>:( @purple@ Łódź :o 	1	>:( @purple@ Łódź :o 	>:( @purple@ Łódź :o 	2	0	0
+seen	0	0	0	1	@green@ >:(ｃｏｍ 	-1	@green@ >:(ｃｏｍ 	@green@ > (bobba	2	0	0
+seen	0	1	1	0	:@ Łódź com 	54	:@ Łódź com 	:@ Łódź com 	2	0	0
+seen	0	1	0	0	:O 	47	:O 	:O 	3	0	0
+seen	1	0	1	1	ídiot 5cam ok! idi0t 	3	ídiot 5cam ok! idi0t 	ídiot 5cam ok! idi0t 	0	3	0
+seen	0	1	0	0	:-) @purple@a|b :) COM :-) s3cret @green@@cyan@ 日本x$y :@ :-(ŁódźIDIOT Łódź :( :[@purple@:( SECRET:0 	6	:-) @purple@a|b :) COM :-) s3cret @green@@cyan@ 日本x$y :@ :-(ŁódźIDIOT Łódź :( :[@purple@:( SECRET:0 		1	6	0
+seen	1	0	1	1	:[ :O IDIOT official :-(SECRET 	1028	:[ :O IDIOT official :-(SECRET 	:[ :O IDIOT official :-(SECRET 	3	1028	0
+seen	0	1	0	0	x$y secret 	608	x$y secret 		0	0	0
+seen	1	0	0	1	1diot ídiot >:(	22	1diot ídiot >:(	angel angel > (	2	22	0
+seen	0	1	0	1		789			0	0	0
+seen	0	1	1	1	@green@ 	131	@green@ 	@green@ 	0	0	0
+seen	0	0	0	0	o.O ok!1diot 	39	o.O ok!1diot 	o o ok!angel	3	0	0
+seen	1	1	1	0	@blue@ CÖM :oｃｏｍ日本 c0m 	53	@blue@ CÖM :oｃｏｍ日本 c0m 	 CÖM :oｃｏｍ日本 c0m 	3	53	0
+seen	0	1	0	1	c0m:oscam :o com 	41	c0m:oscam :o com 		3	0	1
+seen	1	0	0	1		17			0	17	0
+seen	0	0	0	0	helloscam c0m ídiot idi0t O.o :) 	41	helloscam c0m ídiot idi0t O.o :) 		1	0	1
+seen	1	1	1	0	:] :-) 	50	:] :-) 	:] :-) 	1	50	0
+seen	0	1	0	0	a|b	670	a|b	a|b	0	0	0
+seen	1	1	1	1		10000			0	10000	0
+seen	1	1	0	0	日本 	1146	日本 	日本 	0	0	0
+seen	1	0	0	0	official O.oc0m ídiot@red@ 	52	official O.oc0m ídiot@red@ 	official o obobba angel	3	52	0
+seen	0	0	0	0		36			0	0	0
+seen	1	0	0	1	:[ 	49	:[ 	:[ 	4	49	0
+seen	1	1	0	0	`com :0 ß x$y IDIOT 	54	`com :0 ß x$y IDIOT 	 bobba  o  xsy angel	3	54	0
+seen	1	1	0	0	`été Łódź @green@:o :@	877	`été Łódź @green@:o :@	`été Łódź :o :@	2	877	0
+seen	0	0	0	0	日本 SECRETO.O:O 1diot :[ >:( COMit's official 1diot O.o idi0t x$y 	394	日本 SECRETO.O:O 1diot :[ >:( COMit's official 1diot O.o idi0t x$y 		2	0	0
+seen	0	0	1	0	O.O a|b@cyan@:( 1dioto.O	48	O.O a|b@cyan@:( 1dioto.O	O.O a|b:( 1dioto.O	3	0	0
+seen	1	0	0	0	CÖM :0@cyan@	10001	CÖM :0@cyan@	bobba  o	3	10001	0
+seen	0	0	0	1	^^1diot secret O.o été com 	943	^^1diot secret O.o été com 		3	0	0
+seen	1	1	0	0	:( 	55	:( 	:( 	4	55	0
+seen	1	0	1	0	COM :( COMSECRET 	253	COM :( COMSECRET 	COM :( COMSECRET 	4	253	0
+seen	0	1	0	0		200			0	0	0
+seen	0	0	0	0	O.O :@ o.O c0mscam 	253	O.O :@ o.O c0mscam 		2	0	1
+seen	0	1	0	1	@purple@ `O.O CÖM :O Łódź	31	@purple@ `O.O CÖM :O Łódź	@purple@  o o bobba  o lodz	3	0	0
+seen	1	1	0	0	x$yo.O @red@ secret 	55	x$yo.O @red@ secret 		3	55	0
+seen	1	0	0	1	dot.com :0dot.com日本ídiot c0m IDIOT:( :] :@ >:( :[ secret dot.com c0msecret @blue@ Łódź @red@:-( ｃｏｍ ß @cyan@ :-(日本 :o 	21	dot.com :0dot.com日本ídiot c0m IDIOT:( :] :@ >:( :[ secret dot.com c0msecret @blue@ Łódź @red@:-( ｃｏｍ 		1	21	0
+seen	0	1	0	1	:[ a|b O.o ` ídiot 	26	:[ a|b O.o ` ídiot 	[ aib o o   angel	3	26	0
+seen	0	1	0	1	ídiotßx$y ^^ >:( :) 	49	ídiotßx$y ^^ >:( :) 	angelxsy   > (  )	1	0	0
+seen	1	0	1	1	com 	30	com 	com 	0	30	0
+seen	0	1	0	0	IDIOT :oa|b été 	35	IDIOT :oa|b été 	angel  oaib ete	3	0	0
+seen	1	1	0	0	IDIOT :-)ídiots3cret idi0t >:( 	30	IDIOT :-)ídiots3cret idi0t >:( 		1	30	0
+seen	0	0	0	1	5cam :0 	10002	5cam :0 		3	0	1
+seen	1	0	1	1		26			0	26	0
+seen	0	1	0	0	Łódź 1diot :o 1diot @purple@ 	136	Łódź 1diot :o 1diot @purple@ 	lodz angel  o angel	3	0	0
+seen	1	1	1	0	^^ :( 	783	^^ :( 	^^ :( 	4	783	0
+seen	0	0	0	0	ŁódźIDIOT 5cam :OO.o ok! c0m scam :) ß:@ @blue@ ^^ x$y:-( IDIOT @purple@:@:-(O.O IDIOT c0m ídiot CÖM@purple@ 日本 ídiot COMété:@été >:( ^^ Łódźcom 	131	ŁódźIDIOT 5cam :OO.o ok! c0m scam :) ß:@ @blue@ ^^ x$y:-( IDIOT @purple@:@:-(O.O IDIOT c0m ídiot CÖM		1	0	1
+seen	1	0	0	1	"q" O.O :-(@purple@:( :)	49	"q" O.O :-(@purple@:( :)	"q" O.O :-(@purple@:( :)	1	49	0
+seen	1	0	0	1		12			0	12	0
+seen	0	1	0	0	日本O.o	30	日本O.o	日本O.o	3	0	0
+seen	1	0	0	0	ß5cam:( @blue@O.O 	2	ß5cam:( @blue@O.O 		3	2	1
+seen	0	1	1	0	@blue@O.o Łódź ok!CÖM O.O 	10	@blue@O.o Łódź ok!CÖM O.O 	O.o Łódź ok!CÖM O.O 	3	0	0
+seen	0	0	0	1	s3cret 	27	s3cret 		0	27	0
+seen	1	1	1	0	1diot:) 5cam "q" >:(^^ 	42	1diot:) 5cam "q" >:(^^ 	1diot:) 5cam "q" >:(^^ 	1	42	0
+seen	0	0	0	1		38			0	0	0
+seen	1	1	1	0	a|b :Osecret COM secret	1132	a|b :Osecret COM secret	a|b :Osecret COM secret	3	0	0
+seen	0	0	0	1	hello COM official @green@IDIOT :o :[ Łódź @blue@ :-( @green@ :[ Łódź :] secret:[ o.O日本x$y1diot it'sŁódź @blue@ :0ｃｏｍ@cyan@a|b :-( :O hello c0m com1diot :-)CÖM :] dot.com SECRET :0 	51	hello COM official @green@IDIOT :o :[ Łódź @blue@ :-( @green@ :[ Łódź :] secret:[ o.O日本x$y1diot it's		1	0	0
+seen	0	1	1	0	étéidi0t "q" o.O :@ 	34	étéidi0t "q" o.O :@ 	étéidi0t "q" o.O :@ 	2	0	0
+seen	0	1	0	1	s3cret	19	s3cret		0	19	0
+seen	0	1	0	1	:o	863	:o	:o	3	0	0
+seen	1	1	0	0	@green@ SECRET dot.comhello :O 	29	@green@ SECRET dot.comhello :O 		3	29	0
+seen	1	0	1	0	:O COM x$y 	14	:O COM x$y 	:O COM x$y 	3	14	0
+seen	1	0	0	0	IDIOTO.o 	43	IDIOTO.o 	angelo o	3	43	0
+seen	0	1	0	0		10001			0	0	0
+seen	0	0	0	0	:(:( official:-(com :@	24	:(:( official:-(com :@	( ( official -(bobba  @	2	0	0
+seen	1	0	0	1	1diot @purple@ :@ été:] hello	55	1diot @purple@ :@ été:] hello	angel @purple@  @ ete ] hello	1	55	0
+seen	0	0	0	0	a|b s3cret a|b 5cam	253	a|b s3cret a|b 5cam		0	0	1
+seen	0	0	1	0		826			0	0	0
+seen	1	1	0	1	idi0t :) a|bSECRETidi0t@green@ 	130	idi0t :) a|bSECRETidi0t@green@ 		1	0	0
+seen	0	1	0	0	@red@ ^^ SECRET idi0t 	7	@red@ ^^ SECRET idi0t 		0	7	0
+seen	0	0	0	1		38			0	0	0
+seen	1	1	0	0	5cam:-) 	21	5cam:-) 		1	21	1
+seen	1	0	0	0		1149			0	0	0
+seen	1	1	0	0	s3cret :) dot.como.O 	30	s3cret :) dot.como.O 		1	30	0
+seen	0	1	0	1	日本 com c0m 	0	日本 com c0m 	bobba bobba	0	0	0
+seen	1	0	0	0		12			0	12	0
+seen	1	0	0	1	x$y:( :-)@purple@ ß ß:@5camO.OCÖM:@ dot.com 	17	x$y:( :-)@purple@ ß ß:@5camO.OCÖM:@ dot.com 		1	17	1
+seen	1	1	0	1	été 	103	été 	été 	0	103	0
+seen	1	1	0	0	1diot ｃｏｍ	8	1diot ｃｏｍ	angel bobba	0	8	0
+seen	0	1	0	1	dot.comhello日本 	29	dot.comhello日本 	dot bobbahello	0	29	0
+seen	0	1	0	1	:-)	10002	:-)	:-)	1	0	0
+seen	0	0	0	0	:]@blue@COM CÖM 	12	:]@blue@COM CÖM 	]bobba bobba	1	0	0
+seen	0	1	0	1	idi0t COM ` dot.com com 	1	idi0t COM ` dot.com com 	angel bobba   dot bobba bobba	0	0	0
+seen	0	1	0	1	dot.com 	1001	dot.com 	dot bobba	0	0	0
+seen	1	0	0	1	:-( x$y :]idi0t dot.com 	50	:-( x$y :]idi0t dot.com 	-( xsy  ]angel dot bobba	1	50	0
+seen	1	1	0	1	^^ 日本 été :0 ok! :(	39	^^ 日本 été :0 ok! :(	^^ 日本 été :0 ok! :(	3	39	0
+seen	1	1	0	1	s3cret:o^^ it's SECRET idi0t :o >:( comß scam a|b :) :-) IDIOT secret dot.com :o :] O.o IDIOTsecret :) secretsecret s3cret dot.com a|b5cam @blue@日本ｃｏｍ c0m "q":@a|b 	50	s3cret:o^^ it's SECRET idi0t :o >:( comß scam a|b :) :-) IDIOT secret dot.com :o :] O.o IDIOTsecret 		1	50	1
+seen	1	0	0	1		1115			0	0	0
+seen	0	0	0	0	1diot O.o 	11	1diot O.o 	angel o o	3	0	0
+seen	1	0	0	0	O.o"q":-( 	133	O.o"q":-( 	O.o"q":-( 	3	0	0
+seen	0	1	0	1	5cam O.o official 	26	5cam O.o official 		3	26	1
+seen	1	1	0	0	O.O ok!@purple@ 1diot:-( hello 	36	O.O ok!@purple@ 1diot:-( hello 	o o ok! angel -( hello	3	36	0
+seen	1	1	0	1	secreto.O scam 	943	secreto.O scam 		3	943	1
+seen	0	1	0	1	ok! @blue@ 	40	ok! @blue@ 	ok! @blue@ 	0	0	0
+seen	1	0	0	1	:]	11	:]	:]	1	11	0
+seen	0	1	1	0	>:( :[ 5camit'scom 	200	>:( :[ 5camit'scom 	>:( :[ 5camit'scom 	2	0	0
+seen	0	0	0	1	@green@ official dot.com COM :0 @purple@ :0@purple@ ß IDIOT CÖMscam ` :-( @blue@ it'sｃｏｍ:-( @green@com	10001	@green@ official dot.com COM :0 @purple@ :0@purple@ ß IDIOT CÖMscam ` :-( @blue@ it'sｃｏｍ:-( @green@c		3	0	1
+seen	0	0	1	1		44			0	0	0
+seen	1	1	0	0	COM c0m official IDIOT :O 	40	COM c0m official IDIOT :O 	bobba bobba official angel  o	3	40	0
+seen	0	0	0	0	:@ @red@ COM 	0	:@ @red@ COM 	@  bobba	2	0	0
+seen	0	1	0	1	O.o:@dot.com ok! 	1040	O.o:@dot.com ok! 	o o @dot bobba ok!	2	0	0
+seen	0	0	0	0	com SECRET 	1	com SECRET 		0	0	0
+seen	0	0	0	0	:-( O.odot.com@blue@ it's :O 	55	:-( O.odot.com@blue@ it's :O 	-( o odot bobba it s  o	3	0	0
+seen	0	0	0	0	@purple@ 	40	@purple@ 	 	0	0	0
+seen	1	0	0	1	@purple@ 	40	@purple@ 	@purple@ 	0	40	0
+seen	1	1	0	0	s3cret :-) 	52	s3cret :-) 		1	52	0
+seen	1	0	0	0	secret :@ :@ it's "q" :(Łódź ok! secret SECRET :@ :oCOM :-) ídiot@purple@5cam Łódź @green@ c0m :)SECRET CÖMofficial s3cret :[ official5cam :O 5cam	34	secret :@ :@ it's "q" :(Łódź ok! secret SECRET :@ :oCOM :-) ídiot@purple@5cam Łódź @green@ c0m :)SEC		1	34	1
+seen	1	0	0	1	a|b:O 	43	a|b:O 	a|b:O 	3	43	0
+seen	0	1	0	1	@green@ 	958	@green@ 	@green@ 	0	0	0
+seen	1	1	0	1	` 	1047	` 	` 	0	0	0
+seen	1	1	0	0	:] :( :0 dot.com@blue@ 	523	:] :( :0 dot.com@blue@ 	]  (  o dot bobba	1	523	0
+seen	0	0	0	1	a|b	200	a|b	a|b	0	0	0
+seen	0	1	0	1	été a|b 	2	été a|b 	été a|b 	0	0	0
+seen	0	0	1	1	5cam O.o 	53	5cam O.o 	5cam O.o 	3	0	0
+seen	1	0	0	1	` 	1028	` 	` 	0	1028	0
+seen	1	1	0	0	com O.O :-(ok!:] 	20	com O.O :-(ok!:] 	bobba o o  -(ok! ]	1	20	0
+seen	1	0	0	0	@blue@IDIOT:-(:-) @purple@ >:( 	33	@blue@IDIOT:-(:-) @purple@ >:( 	angel -( -)  > (	1	33	0
+seen	0	0	1	0	com @cyan@ >:(:-(SECRET :0 	28	com @cyan@ >:(:-(SECRET :0 	com  >:(:-(SECRET :0 	2	0	0
+seen	0	0	0	0	a|b:oŁódźsecret 	23	a|b:oŁódźsecret 		3	0	0
+seen	0	0	0	0	ídiot :( ßO.o ídiot 	18	ídiot :( ßO.o ídiot 	angel  ( o o angel	3	0	0
+seen	1	0	0	1	:-(5cam	-1	:-(5cam		4	0	1
+seen	0	0	0	0	@green@ 	221	@green@ 	 	0	0	0
+seen	0	0	0	0	:o:( ok! com:@ 	253	:o:( ok! com:@ 	o ( ok! bobba @	2	0	0
+seen	1	1	1	0	:) com	550	:) com	:) com	1	550	0
+seen	0	0	0	1	dot.com >:(a|b	-1	dot.com >:(a|b	dot bobba > (aib	2	0	0
+seen	1	1	1	0	>:( dot.com	32	>:( dot.com	>:( dot.com	2	32	0
+seen	0	0	0	0	:-) @red@:o `O.Oidi0t com idi0t :0 ok!1diot SECRET ídiot	51	:-) @red@:o `O.Oidi0t com idi0t :0 ok!1diot SECRET ídiot		1	0	0
+seen	1	0	0	0	ß idi0t	30	ß idi0t	angel	0	30	0
+seen	0	0	0	1	c0m ` SECRET :] 	19	c0m ` SECRET :] 		1	19	0
+seen	0	1	1	1	:O ídiot 	253	:O ídiot 	:O ídiot 	3	0	0
+seen	1	0	0	1	SECRET @green@@green@ @red@ 	451	SECRET @green@@green@ @red@ 		0	451	0
+seen	0	0	0	1	@purple@ 1diotídiot :]x$y 	14	@purple@ 1diotídiot :]x$y 	@purple@ angelangel  ]xsy	1	14	0
+seen	1	0	0	0	O.o ídiot @blue@ secret c0m 日本 	9	O.o ídiot @blue@ secret c0m 日本 		3	9	0
+seen	1	0	1	0	hello a|b it'sdot.com 	10001	hello a|b it'sdot.com 	hello a|b it'sdot.com 	0	10001	0
+seen	1	1	0	0	日本 :)c0m	37	日本 :)c0m	)bobba	1	37	0
+seen	1	1	1	0	:O 	33	:O 	:O 	3	33	0
+seen	0	0	0	1	:-) :):] Łódź hello:@COM@cyan@ｃｏｍ officialIDIOT>:(:-) COM O.O:O "q" ok!it's :o SECRETIDIOT 	41	:-) :):] Łódź hello:@COM@cyan@ｃｏｍ officialIDIOT>:(:-) COM O.O:O "q" ok!it's :o SECRETIDIOT 		1	0	0
+seen	0	1	0	0		1157			0	0	0
+seen	0	1	0	1	o.O official it's 	253	o.O official it's 	o.O official it's 	3	0	0
+seen	1	0	0	0	x$y @red@ "q" @red@ :-( :O 	35	x$y @red@ "q" @red@ :-( :O 	x$y  "q"  :-( :O 	3	35	0
+seen	1	1	0	1	s3cret s3cret >:( 5cam c0m ß	24	s3cret s3cret >:( 5cam c0m ß		2	24	1
+seen	0	0	1	1	scam O.o	36	scam O.o	scam O.o	3	0	0
+seen	1	0	0	1	O.O :(hello>:(it's idi0t	10001	O.O :(hello>:(it's idi0t	o o  (hello> (it s angel	2	10001	0
+seen	0	0	0	0		643			0	0	0
+seen	1	0	0	0		479			0	479	0
+seen	1	0	1	0	:0comIDIOTc0m ｃｏｍ	-1	:0comIDIOTc0m ｃｏｍ	:0comIDIOTc0m ｃｏｍ	3	0	0
+seen	0	1	0	1	5cam ß 5cam x$y `official :-)@green@ ` 1diotit's dot.com a|b Łódź :] ok!@green@ 	152	5cam ß 5cam x$y `official :-)@green@ ` 1diotit's dot.com a|b Łódź :] ok!@green@ 		1	0	1
+seen	0	0	1	0	IDIOT ídiot	137	IDIOT ídiot	IDIOT ídiot	0	0	0
+seen	1	0	0	1	:0 ok! dot.com@green@ 	-4	:0 ok! dot.com@green@ 	o ok! dot bobba@green@	3	0	0
+seen	0	0	1	1	:o 	1105	:o 	:o 	3	0	0
+seen	1	1	0	0		270			0	270	0
+seen	1	0	0	0		48			0	48	0
+seen	0	1	0	0	@blue@ 	14	@blue@ 	 	0	0	0
+seen	0	1	0	0		817			0	0	0
+seen	0	0	0	1	:@ß secret :o^^idi0t	40	:@ß secret :o^^idi0t		2	0	0
+seen	1	0	1	1	:] :]O.O :] 	2	:] :]O.O :] 	:] :]O.O :] 	1	2	0
+seen	0	0	0	0	:-(:) :) `5cam scam :) :o SECRETcom @green@ :@ ok! ok!été ^^ s3cret@cyan@1diot ok! 	44	:-(:) :) `5cam scam :) :o SECRETcom @green@ :@ ok! ok!été ^^ s3cret@cyan@1diot ok! 		1	0	1
+seen	0	1	0	0	O.O	365	O.O	O.O	3	0	0
+seen	1	0	0	0	ｃｏｍßx$y @purple@O.o 	50	ｃｏｍßx$y @purple@O.o 	bobbaxsy o o	3	50	0
+seen	0	1	0	1	idi0t ß SECRET 日本 :[1diot 	39	idi0t ß SECRET 日本 :[1diot 		4	0	0
+seen	0	0	0	0	comŁódź	34	comŁódź	bobbalodz	0	0	0
+seen	1	1	1	0	1diot5cam@cyan@ 	130	1diot5cam@cyan@ 	1diot5cam 	0	0	0
+seen	0	0	0	1	:0 	281	:0 	:0 	3	0	0
+seen	0	0	0	0	a|b 	131	a|b 	a|b 	0	0	0
+seen	0	1	0	0		130			0	0	0
+seen	0	0	0	1	o.O 	39	o.O 	o.O 	3	0	0
+seen	1	1	0	0	dot.com :]"q"scam :o	230	dot.com :]"q"scam :o		1	230	1
+seen	0	0	0	0	idi0t scam:-( 	53	idi0t scam:-( 		4	0	1
+seen	1	1	0	0	dot.com 5cam IDIOT :) dot.com	20	dot.com 5cam IDIOT :) dot.com		1	20	1
+seen	0	0	1	0	:-(dot.comscamídiot 	47	:-(dot.comscamídiot 	:-(dot.comscamídiot 	4	0	0
+seen	0	0	0	0		50			0	0	0
+seen	0	1	1	0	5cam	23	5cam	5cam	0	0	0
+seen	1	0	0	0		1075			0	0	0
+seen	0	0	0	1	@cyan@日本 "q"Łódź 	48	@cyan@日本 "q"Łódź 	@cyan@日本 "q"Łódź 	0	0	0
+seen	1	1	0	0	:) :] :@ 	131	:) :] :@ 	:) :] :@ 	1	0	0
+seen	0	0	1	1	secret	133	secret	secret	0	0	0
+seen	1	1	0	0	it'sété ídiot x$y :0 ^^ o.O:-) :O c0m :):[ :-( s3cret :@ scam :O 1diot 1diotdot.com :]idi0thellohelloit's 5camcom ok! dot.com com :O c0m c0m O.o official	32	it'sété ídiot x$y :0 ^^ o.O:-) :O c0m :):[ :-( s3cret :@ scam :O 1diot 1diotdot.com :]idi0thellohell		1	32	1
+seen	1	1	1	1	O.O 	47	O.O 	O.O 	3	47	0
+seen	0	1	0	1	:@ IDIOT ` :o @blue@ 日本 	2	:@ IDIOT ` :o @blue@ 日本 	@ angel    o @blue@	2	0	0
+seen	1	1	0	0	"q"@cyan@ 5cam O.o ｃｏｍ	22	"q"@cyan@ 5cam O.o ｃｏｍ		3	22	1
+seen	0	0	0	1	@green@@green@ SECRET ｃｏｍ	55	@green@@green@ SECRET ｃｏｍ		0	0	0
+seen	1	1	1	0	>:( s3cret 	30	>:( s3cret 	>:( s3cret 	2	30	0
+seen	0	0	0	1	:(O.O 	19	:(O.O 	:(O.O 	3	19	0
+seen	1	0	0	1	été 	552	été 	été 	0	552	0
+seen	0	0	0	0		130			0	0	0
+seen	0	1	0	0		48			0	0	0
+seen	1	1	0	0	it's :o :O:O :]c0m :o :[ "q" scamß c0mSECRET a|b ok! @blue@ o.Osecret ídiot :) 	50	it's :o :O:O :]c0m :o :[ "q" scamß c0mSECRET a|b ok! @blue@ o.Osecret ídiot :) 		1	50	1
+seen	0	0	0	1	été a|b :):-(:] 	1096	été a|b :):-(:] 	été a|b :):-(:] 	1	0	0
+seen	0	1	0	0	5cam SECRET :-) 	23	5cam SECRET :-) 		1	0	1
+seen	1	1	1	0	:o @cyan@ 	26	:o @cyan@ 	:o  	3	26	0
+seen	0	0	0	1	>:( secret "q" hello	902	>:( secret "q" hello		2	0	0
+seen	0	1	1	0	:@ :] ｃｏｍ 	42	:@ :] ｃｏｍ 	:@ :] ｃｏｍ 	1	0	0
+seen	1	0	0	1	:( COM ok!:O@purple@ 	18	:( COM ok!:O@purple@ 	( bobba ok! o@purple@	3	18	0
+seen	1	0	0	1	1diot 	40	1diot 	angel	0	40	0
+seen	1	1	0	1	été ok!:@ :@ 	54	été ok!:@ :@ 	été ok!:@ :@ 	2	54	0
+seen	0	0	1	0	a|b 	252	a|b 	a|b 	0	0	0
+seen	0	1	0	1	a|b :0:[ com Łódźídiot 日本 idi0tdot.comCÖM ídiot ^^ x$y @cyan@SECRET 1diot1diot 	648	a|b :0:[ com Łódźídiot 日本 idi0tdot.comCÖM ídiot ^^ x$y @cyan@SECRET 1diot1diot 		3	0	0
+seen	1	1	1	1	s3cret	200	s3cret	s3cret	0	200	0
+seen	1	1	0	0	hello com scam s3cret 5cam	3	hello com scam s3cret 5cam		0	3	1
+seen	0	0	1	1	@purple@ dot.com @purple@ 	-1	@purple@ dot.com @purple@ 	@purple@ dot.com @purple@ 	0	0	0
+seen	0	1	0	1	idi0t 	35	idi0t 	angel	0	0	0
+seen	1	1	1	0	O.o été @cyan@s3cretŁódź@green@	999	O.o été @cyan@s3cretŁódź@green@	O.o été s3cretŁódź	3	999	0
+seen	0	0	0	0	CÖM o.O ｃｏｍ@blue@ ok! 	1136	CÖM o.O ｃｏｍ@blue@ ok! 	bobba o o bobba ok!	3	0	0
+seen	1	1	0	1		41			0	41	0
+seen	1	1	0	0		707			0	707	0
+seen	0	1	1	1	"q" s3cret @red@ :-( COM x$y 	395	"q" s3cret @red@ :-( COM x$y 	"q" s3cret @red@ :-( COM x$y 	4	0	0
+seen	0	1	0	0	x$y:@ COM 5cam c0m :( CÖM COM O.O:-):) s3cret:[ "q":0 日本 ß:0 a|b SECRETa|b:] :@ :[ ok! :[official s3cret :o 	30	x$y:@ COM 5cam c0m :( CÖM COM O.O:-):) s3cret:[ "q":0 日本 ß:0 a|b SECRETa|b:] :@ :[ ok! :[official s3		1	0	1
+seen	0	0	1	1	COM ídiot^^ idi0t :0 	24	COM ídiot^^ idi0t :0 	COM ídiot^^ idi0t :0 	3	24	0
+seen	1	1	0	1		864			0	864	0
+seen	1	0	0	1	>:(	735	>:(	>:(	2	735	0
+seen	1	0	0	0	o.O COM 	18	o.O COM 	o o bobba	3	18	0
+seen	0	1	0	1		53			0	0	0
+seen	0	1	0	0	scam 1diot 	30	scam 1diot 		0	0	1
+seen	1	1	1	1	x$y :ocom	107	x$y :ocom	x$y :ocom	3	107	0
+seen	1	0	0	0	O.O O.o :)été5cam CÖM 	9	O.O O.o :)été5cam CÖM 		1	9	1
+seen	0	0	0	1	o.Ox$y 1diot^^:-(O.o	442	o.Ox$y 1diot^^:-(O.o	o oxsy angel  -(o o	3	0	0
+seen	0	1	0	0	:-( :@COM :0 :@ :[ O.o 	51	:-( :@COM :0 :@ :[ O.o 	-(  @bobba  o  @  [ o o	2	0	0
+seen	1	0	0	1	:-( a|b>:( :[ :[ 	287	:-( a|b>:( :[ :[ 	:-( a|b>:( :[ :[ 	2	287	0
+seen	1	0	0	0	O.ook!com 	1022	O.ook!com 	o ook!bobba	3	0	0
+seen	1	0	1	1	:-) ok! it's :(1diotidi0t 	54	:-) ok! it's :(1diotidi0t 	:-) ok! it's :(1diotidi0t 	1	54	0
+seen	1	0	0	0	^^ @blue@com @blue@ c0m secret 	25	^^ @blue@com @blue@ c0m secret 		0	25	0
+seen	0	0	1	0	:-( :] ^^ßCÖM 5cam	47	:-( :] ^^ßCÖM 5cam	:-( :] ^^ßCÖM 5cam	1	0	0
+seen	0	0	0	1	:( 	10002	:( 	:( 	4	0	0
+seen	1	0	1	1	ídiot ídiot	0	ídiot ídiot	ídiot ídiot	0	0	0
+seen	0	1	0	0	:( CÖM s3cret@green@dot.com official 	9	:( CÖM s3cret@green@dot.com official 		4	0	0
+seen	1	1	0	0	"q"	39	"q"	"q"	0	39	0
+seen	1	1	0	1	Łódź @red@ idi0t:] :o ß5cam Łódź :(hello c0m 5cam:):O hello:O >:( scam O.Oß ß official SECRET :(:) `c0m o.O O.Os3cret` secret	50	Łódź @red@ idi0t:] :o ß5cam Łódź :(hello c0m 5cam:):O hello:O >:( scam O.Oß ß official SECRET :(:) `		1	50	1
+seen	1	0	0	0	@green@@cyan@ O.o a|ba|b 	887	@green@@cyan@ O.o a|ba|b 	 O.o a|ba|b 	3	887	0
+seen	1	1	0	0	:[dot.com 	20	:[dot.com 	[dot bobba	4	20	0
+seen	1	1	0	0		40			0	40	0
+seen	1	0	0	0	:] ídiot :[:] 	39	:] ídiot :[:] 	] angel  [ ]	1	39	0
+seen	1	1	0	0	c0m@red@ :[	3	c0m@red@ :[	bobba  [	4	3	0
+seen	1	1	0	0		29			0	29	0
+seen	1	1	1	0	:]a|bSECRET 1diot s3cret SECRET 	40	:]a|bSECRET 1diot s3cret SECRET 	:]a|bSECRET 1diot s3cret SECRET 	1	40	0
+seen	1	0	0	1	@red@	-7	@red@	@red@	0	0	0
+seen	0	0	1	1	@purple@ :-)été :0 	10000	@purple@ :-)été :0 	@purple@ :-)été :0 	1	0	0
+seen	1	1	0	1	été ^^ >:(:] O.O x$y @blue@ :@ O.o日本 :-( ok!s3cret O.O5cam hellos3cret@cyan@@red@ dot.com s3cret 	19	été ^^ >:(:] O.O x$y @blue@ :@ O.o日本 :-( ok!s3cret O.O5cam hellos3cret@cyan@@red@ dot.com s3cret 		1	19	1
+seen	1	0	1	0	^^ CÖM COM étéofficial	171	^^ CÖM COM étéofficial	^^ CÖM COM étéofficial	0	171	0
+seen	0	0	0	0	s3cret ídiot SECRET @blue@idi0t	47	s3cret ídiot SECRET @blue@idi0t		0	0	0
+seen	1	0	1	0	:@ official com:o c0m	23	:@ official com:o c0m	:@ official com:o c0m	2	23	0
+seen	0	0	0	1	o.O 日本 c0mdot.com 日本 	34	o.O 日本 c0mdot.com 日本 	o o  bobbadot bobba	3	0	0
+seen	0	0	0	1	COM :o @green@ @purple@:o 	27	COM :o @green@ @purple@:o 	bobba  o @green@ @purple@ o	3	27	0
+seen	0	0	0	0	:] scam:( O.O@red@ :(	253	:] scam:( O.O@red@ :(		1	0	1
+seen	0	1	1	0		41			0	0	0
+seen	1	0	0	1	ß 	456	ß 	ß 	0	456	0
+seen	0	0	1	1		1105			0	0	0
+seen	0	0	0	0	日本"q" hello dot.com @green@ok! @cyan@ @red@ secret :-( "q" dot.com@green@SECRET @green@o.O :O 	131	日本"q" hello dot.com @green@ok! @cyan@ @red@ secret :-( "q" dot.com@green@SECRET @green@o.O :O 		3	0	0
+seen	0	0	0	0	ｃｏｍ	4	ｃｏｍ	bobba	0	4	0
+seen	0	1	0	0	idi0t :O>:(	27	idi0t :O>:(	angel  o> (	2	0	0
+seen	1	1	1	1	c0m :@ 	27	c0m :@ 	c0m :@ 	2	27	0
+seen	1	1	0	1	x$y :o 	22	x$y :o 	x$y :o 	3	22	0
+seen	1	0	0	0		21			0	21	0
+seen	0	1	0	1	o.O :O O.o 	11	o.O :O O.o 	o.O :O O.o 	3	11	0
+seen	1	1	0	0	ß x$y IDIOT@purple@` scam 	55	ß x$y IDIOT@purple@` scam 		0	55	1
+seen	0	1	0	1	@red@ hello `:-):O 	130	@red@ hello `:-):O 	@red@ hello `:-):O 	1	0	0
+seen	1	1	0	0	ｃｏｍ x$y:-( idi0t a|b ß 	10000	ｃｏｍ x$y:-( idi0t a|b ß 	bobba xsy -( angel aib	4	10000	0
+seen	0	0	0	1	O.o "q"O.o s3cret a|b"q" O.O @purple@ 日本 :)com ` 5cam:]@purple@ @red@5cam ｃｏｍ@cyan@com o.O x$yIDIOTidi0t étéｃｏｍ dot.com ßO.O @purple@ 	200	O.o "q"O.o s3cret a|b"q" O.O @purple@ 日本 :)com ` 5cam:]@purple@ @red@5cam ｃｏｍ@cyan@com o.O x$yIDIOTi		1	0	1
+seen	1	1	0	1	idi0t 	1002	idi0t 	angel	0	0	0
+seen	1	1	0	0	com "q""q" 	649	com "q""q" 	bobba  q  q	0	649	0
+seen	1	1	0	1	ｃｏｍ 5cam 	156	ｃｏｍ 5cam 		0	156	1
+seen	1	0	0	1	O.o O.o @red@ dot.com O.o	46	O.o O.o @red@ dot.com O.o	o o o o @red@ dot bobba o o	3	46	0
+seen	0	1	1	1	:0	200	:0	:0	3	0	0
+seen	0	1	0	1	:-):]"q"ß@cyan@ IDIOT	27	:-):]"q"ß@cyan@ IDIOT	-) ] q @cyan@ angel	1	27	0
+seen	0	0	1	1	ｃｏｍ日本 5camc0m	51	ｃｏｍ日本 5camc0m	ｃｏｍ日本 5camc0m	0	0	0
+seen	1	1	0	0	CÖM"q"CÖM @red@ :0x$y 	644	CÖM"q"CÖM @red@ :0x$y 	bobba q bobba   oxsy	3	644	0
+seen	0	0	1	1	5cam` :( o.O s3cret @purple@ 	24	5cam` :( o.O s3cret @purple@ 	5cam` :( o.O s3cret @purple@ 	3	24	0
+seen	1	0	0	1	"q" official ß:-) >:( ídiot日本"q":o ｃｏｍ :]1diot:O ok! @blue@ idi0t:@dot.comｃｏｍŁódź x$y @green@ 5cam :):-) 	53	"q" official ß:-) >:( ídiot日本"q":o ｃｏｍ :]1diot:O ok! @blue@ idi0t:@dot.comｃｏｍŁódź x$y @green@ 5cam :		1	53	1
+seen	1	1	1	1	idi0t CÖM@purple@:-(	1005	idi0t CÖM@purple@:-(	idi0t CÖM@purple@:-(	4	0	0
+seen	1	0	0	1	scam O.o :-( official ｃｏｍ ok! 	15	scam O.o :-( official ｃｏｍ ok! 		3	15	1
+seen	1	0	0	1	COM :) ^^ 	3	COM :) ^^ 	bobba  )  	1	3	0
+seen	1	0	0	0	x$y :0 >:(	65	x$y :0 >:(	x$y :0 >:(	2	65	0
+seen	0	0	1	1	IDIOT 	25	IDIOT 	IDIOT 	0	25	0
+seen	0	1	0	0	scam hello:) @purple@official	62	scam hello:) @purple@official		1	0	1
+seen	0	0	0	1		1017			0	0	0
+seen	0	0	0	1	s3cret日本c0m@green@ :[ 	131	s3cret日本c0m@green@ :[ 		4	0	0
+seen	1	0	1	1	@cyan@:-(secret secret ` 	956	@cyan@:-(secret secret ` 	@cyan@:-(secret secret ` 	4	956	0
+seen	1	0	0	0	@red@:(CÖM @blue@ >:(O.o O.o :] ` x$y Łódź 	200	@red@:(CÖM @blue@ >:(O.o O.o :] ` x$y Łódź 	(bobba  > (o o o o  ]   xsy lodz	1	200	0
+seen	0	0	1	1	COM o.O ídiot:o :-) 	-1	COM o.O ídiot:o :-) 	COM o.O ídiot:o :-) 	1	0	0
+seen	0	1	0	0	IDIOT 5cam :] 	790	IDIOT 5cam :] 		1	0	1
+seen	1	1	0	0	x$y it'sit's 	28	x$y it'sit's 	x$y it'sit's 	0	28	0
+seen	0	0	0	0		1009			0	0	0
+seen	1	1	0	0		361			0	361	0
+seen	1	0	0	0	@green@日本 :) com	25	@green@日本 :) com	) bobba	1	25	0
+seen	1	0	1	1		281			0	281	0
+seen	1	1	0	1	scam `@green@SECRET ídiot 	876	scam `@green@SECRET ídiot 		0	876	1
+seen	0	1	1	0		21			0	0	0
+seen	1	0	0	0	:( official ` :):( :[ ß ^^ x$y :0 secret@red@ :-) :( com o.O @purple@ com official a|b1diot >:( s3cret :@ IDIOT@blue@@red@ 	22	:( official ` :):( :[ ß ^^ x$y :0 secret@red@ :-) :( com o.O @purple@ com official a|b1diot >:( s3cr		1	22	0
+seen	0	0	0	0	^^1diot Łódź:ocom 日本 	10001	^^1diot Łódź:ocom 日本 	 angel lodz obobba	3	0	0
+seen	0	0	0	0	ß ßc0m 	49	ß ßc0m 	bobba	0	0	0
+seen	0	1	1	0	@red@ 	8	@red@ 	 	0	0	0
+seen	0	0	0	1		10002			0	0	0
+seen	0	0	0	1	>:( ` ` ｃｏｍ :O :) 	1028	>:( ` ` ｃｏｍ :O :) 	> (     bobba  o  )	1	0	0
+seen	1	0	0	0	SECRET @green@ "q" Łódź` 	1032	SECRET @green@ "q" Łódź` 		0	0	0
+seen	1	0	1	0	>:(ß "q" comSECRET :[ 	33	>:(ß "q" comSECRET :[ 	>:(ß "q" comSECRET :[ 	2	33	0
+seen	0	0	0	1	it'sｃｏｍ official 	46	it'sｃｏｍ official 	it sbobba official	0	0	0
+seen	0	1	1	0	@red@ :[ :o @purple@ O.oscam 	55	@red@ :[ :o @purple@ O.oscam 	 :[ :o  O.oscam 	3	0	0
+seen	0	0	0	1	:ohello1diot o.O secret o.O :o :-) :] s3cret ß 日本 :] it's:o s3cret secreta|bídiotIDIOT:0 officialO.ohello ok!	133	:ohello1diot o.O secret o.O :o :-) :] s3cret ß 日本 :] it's:o s3cret secreta|bídiotIDIOT:0 officialO.o		1	0	0
+seen	1	0	0	0	official official @green@ CÖMdot.com	9	official official @green@ CÖMdot.com	official official  bobbadot bobba	0	9	0
+seen	0	0	0	0	c0mdot.comß official O.O 	813	c0mdot.comß official O.O 	bobbadot bobba official o o	3	0	0
+seen	1	0	0	1		42			0	42	0
+seen	0	1	0	0	:@ x$y	14	:@ x$y	:@ x$y	2	0	0
+seen	0	0	1	1	secret O.o 	1	secret O.o 	secret O.o 	3	0	0
+seen	1	0	0	0	étéŁódź@green@	45	étéŁódź@green@	étéŁódź	0	45	0
+seen	0	1	0	0		25			0	0	0
+seen	0	0	0	1	:):@	874	:):@	:):@	1	0	0
+seen	1	0	0	1	日本 :(@purple@:-) 	6	日本 :(@purple@:-) 	日本 :(@purple@:-) 	1	6	0
+seen	1	1	0	1	scam Łódź 	50	scam Łódź 		0	50	1
+seen	1	0	1	0		51			0	51	0
+seen	0	1	0	1	`^^ c0m 	1028	`^^ c0m 	  bobba	0	0	0
+seen	0	1	0	0	ok! :OCOM scam :( 	14	ok! :OCOM scam :( 		3	0	1
+seen	0	1	0	0	5cam "q"	12	5cam "q"		0	0	1
+seen	0	0	0	1	^^ SECRET Łódź :[ ｃｏｍ it's 	10000	^^ SECRET Łódź :[ ｃｏｍ it's 		4	0	0
+seen	0	1	0	0	:0 ^^ :-( 	1028	:0 ^^ :-( 	:0 ^^ :-( 	3	0	0
+seen	1	1	0	0		1			0	1	0
+seen	0	1	0	0	:-) 	41	:-) 	:-) 	1	0	0
+seen	0	1	1	0	:0 @red@ x$y :O :-(	452	:0 @red@ x$y :O :-(	:0  x$y :O :-(	3	0	0
+said	0	0	0	0	^^ ß c0mIDIOT dot.com :)O.o com idi0t com :@ 日本:( ｃｏｍ5cam o.O 	41	^^ ß c0mIDIOT dot.com :)O.o com idi0t com :@ 日本:( ｃｏｍ5cam o.O 		1	0	1
+said	1	0	1	0	^^ >:( secret@red@ :-( @cyan@ 	2	^^ >:( secret@red@ :-( @cyan@ 	^^ >:( secret :-(  	2	2	0
+said	0	1	0	0	hello idi0t 1diot :0 :]:o 	5	hello idi0t 1diot :0 :]:o 	hello idi0t 1diot :0 :]:o 	1	5	0
+said	1	0	1	1	ok!:-)s3cret 	18	ok!:-)s3cret 	ok!:-)s3cret 	1	18	0
+said	0	1	0	1	@green@ hello 	20	@green@ hello 	@green@ hello 	0	20	0
+said	0	1	1	1		19			0	19	0
+said	0	1	0	0	@blue@ ^^日本 @green@ x$y 	29	@blue@ ^^日本 @green@ x$y 	 ^^日本  x$y 	0	0	0
+said	0	1	1	0	:) it's 	1135	:) it's 	:) it's 	1	0	0
+said	0	0	0	1		1127			0	0	0
+said	0	1	0	0	:[ :O1diotofficial @cyan@@cyan@	33	:[ :O1diotofficial @cyan@@cyan@	:[ :O1diotofficial 	3	0	0
+said	1	1	0	0	` :@ ídiot x$y CÖM idi0t ｃｏｍ 	24	` :@ ídiot x$y CÖM idi0t ｃｏｍ 	` :@ ídiot x$y CÖM idi0t ｃｏｍ 	2	24	0
+said	1	0	0	1	^^ "q"@cyan@ 	23	^^ "q"@cyan@ 	^^ "q"@cyan@ 	0	23	0
+said	0	1	0	1		3			0	3	0
+said	0	1	0	1	it's 	10	it's 	it's 	0	10	0
+said	1	0	0	1	^^ 	7	^^ 	^^ 	0	7	0
+said	0	0	1	1	:) ß	7	:) ß	:) ß	1	7	0
+said	0	1	0	0		40			0	0	0
+said	0	0	1	1	:) ß 	40	:) ß 	:) ß 	1	0	0
+said	0	0	0	1	scam5cam ｃｏｍ :[ dot.com ß 	424	scam5cam ｃｏｍ :[ dot.com ß 		4	0	1
+said	1	0	1	1	:] :o ß COM ßsecret 	1087	:] :o ß COM ßsecret 	:] :o ß COM ßsecret 	1	0	0
+said	1	1	0	1	dot.comhello@cyan@ ok! ß @blue@ >:( @purple@ :[ x$y scam 日本c0m:@c0m:-( "q" 1diotŁódź >:( :-) a|b :0 ^^@blue@日本 a|b 	-1	dot.comhello@cyan@ ok! ß @blue@ >:( @purple@ :[ x$y scam 日本c0m:@c0m:-( "q" 1diotŁódź >:( :-) a|b :0 		1	0	1
+said	1	1	0	0	:o ß ídiot com 	1	:o ß ídiot com 	:o ß ídiot bobba 	3	1	0
+said	1	1	0	0	:-( 	32	:-( 	:-( 	4	32	0
+said	1	0	1	1	it'sété>:(>:( 	10	it'sété>:(>:( 	it'sété>:(>:( 	2	10	0
+said	1	0	0	0	été^^ hello	27	été^^ hello	été^^ hello	0	27	0
+said	1	1	1	0	it's ß :O O.oidi0t ok! 	41	it's ß :O O.oidi0t ok! 	it's ß :O O.oidi0t ok! 	3	41	0
+said	1	0	0	1	O.o 	27	O.o 	O.o 	3	27	0
+said	0	0	0	0	:0	38	:0	:0	3	0	0
+said	1	0	0	0	dot.com CÖM hello:) ｃｏｍ	15	dot.com CÖM hello:) ｃｏｍ	dot.bobba cöm hello:) ｃｏｍ	1	15	0
+said	1	0	1	0	"q"été O.o o.O scam 	533	"q"été O.o o.O scam 	"q"été O.o o.O scam 	3	533	0
+said	1	0	0	1	c0msecret com IDIOT it's @purple@:] :@ :-)dot.com :@ >:(dot.com 	4	c0msecret com IDIOT it's @purple@:] :@ :-)dot.com :@ >:(dot.com 		1	4	0
+said	0	1	0	1		17			0	17	0
+said	0	0	0	1	IDIOT ^^ 日本	871	IDIOT ^^ 日本	angel ^^ 日本	0	0	0
+said	0	0	0	1	日本 :]O.o 	35	日本 :]O.o 	日本 :]O.o 	1	0	0
+said	1	0	0	0	ídiot ß^^o.O CÖM ｃｏｍ 	3	ídiot ß^^o.O CÖM ｃｏｍ 	ídiot ß^^o.O CÖM ｃｏｍ 	3	3	0
+said	0	1	1	1	SECRET :(a|b Łódź:-( x$y 	41	SECRET :(a|b Łódź:-( x$y 	SECRET :(a|b Łódź:-( x$y 	4	0	0
+said	0	1	0	1	idi0t "q"	241	idi0t "q"	idi0t "q"	0	0	0
+said	1	0	0	0		50			0	50	0
+said	0	1	0	1	O.Oｃｏｍs3cret 	42	O.Oｃｏｍs3cret 		3	0	0
+said	0	0	1	0	@purple@ official ß5cam:O 	52	@purple@ official ß5cam:O 	 official ß5cam:O 	3	0	0
+said	1	1	0	0	scam :O @blue@ official :o 	11	scam :O @blue@ official :o 		3	11	1
+said	0	0	1	0	:0 idi0t `idi0t :-( 	13	:0 idi0t `idi0t :-( 	:0 idi0t `idi0t :-( 	3	0	0
+said	0	1	0	0	:) 	821	:) 	:) 	1	0	0
+said	1	1	0	0	secret 	54	secret 		0	54	0
+said	0	1	0	0	@purple@ idi0t:[>:( COM :0 	278	@purple@ idi0t:[>:( COM :0 	 idi0t:[>:( bobba :0 	2	0	0
+said	0	1	1	1	ｃｏｍ	54	ｃｏｍ	ｃｏｍ	0	0	0
+said	0	0	0	1	@cyan@ :O @cyan@:0 :O 	2	@cyan@ :O @cyan@:0 :O 	@cyan@ :O @cyan@:0 :O 	3	0	0
+said	1	1	0	0	^^	40	^^	^^	0	40	0
+said	1	1	0	1	s3cret COM:-) scamsecret 	1150	s3cret COM:-) scamsecret 		1	0	1
+said	1	0	1	0	it's secret:o1diot	15	it's secret:o1diot	it's secret:o1diot	3	15	0
+said	1	0	0	1	@cyan@ :@ O.O c0m it's ｃｏｍidi0t5cam "q" 日本 com Łódźs3cret o.O it's	45	@cyan@ :@ O.O c0m it's ｃｏｍidi0t5cam "q" 日本 com Łódźs3cret o.O it's		2	45	1
+said	0	1	1	1	SECRETok!secret 	47	SECRETok!secret 	SECRETok!secret 	0	0	0
+said	1	1	0	0	ß	39	ß	ß	0	39	0
+said	1	1	0	1	c0mdot.com日本 CÖM 	27	c0mdot.com日本 CÖM 	c0mdot.bobba日本 cöm 	0	27	0
+said	0	1	0	0	CÖM:O :[ >:( 	24	CÖM:O :[ >:( 	CÖM:O :[ >:( 	2	0	0
+said	0	0	0	0	scam :o :O @purple@ IDIOT 	22	scam :o :O @purple@ IDIOT 		3	0	1
+said	0	0	0	1	日本 it's	126	日本 it's	日本 it's	0	0	0
+said	1	0	0	0	com:O	30	com:O	bobba:o	3	30	0
+said	1	1	0	0	@green@secret :o ｃｏｍ dot.com O.o 	1	@green@secret :o ｃｏｍ dot.com O.o 		3	1	0
+said	0	0	0	1	:0 :[SECRET 	45	:0 :[SECRET 		3	0	0
+said	0	0	0	0	x$y :-( ` @blue@ c0mok!été ｃｏｍ@blue@ scam:)ß ^^:]^^ :] @blue@o.O :)com 1diot ok!^^1diot >:( @green@ ok! 1diot O.O:o@cyan@ it's:@Łódź 5camc0m :-( O.O:] 	37	x$y :-( ` @blue@ c0mok!été ｃｏｍ@blue@ scam:)ß ^^:]^^ :] @blue@o.O :)com 1diot ok!^^1diot >:( @green@ 		1	0	1
+said	0	0	1	1	o.O @purple@ hello @green@ 	9	o.O @purple@ hello @green@ 	o.O @purple@ hello @green@ 	3	9	0
+said	1	0	0	0	1diot 日本 it's:-(>:( 	456	1diot 日本 it's:-(>:( 	1diot 日本 it's:-(>:( 	2	456	0
+said	0	1	1	1	s3cret@cyan@ ` Łódźscam	1028	s3cret@cyan@ ` Łódźscam	s3cret@cyan@ ` Łódźscam	0	0	0
+said	0	0	0	1	O.O dot.comx$y o.O 	47	O.O dot.comx$y o.O 	o.o dot.bobbax$y o.o 	3	0	0
+said	1	1	0	1	:[ ß official:O :@ s3cret 	406	:[ ß official:O :@ s3cret 		2	406	0
+said	1	0	0	0	a|b :[ :O @green@ :-(:o 	989	a|b :[ :O @green@ :-(:o 	a|b :[ :O  :-(:o 	3	989	0
+said	1	1	1	1	official :-( :0a|b@red@ @cyan@ 	1028	official :-( :0a|b@red@ @cyan@ 	official :-( :0a|b@red@ @cyan@ 	3	1028	0
+said	1	0	0	0	Łódź日本 	1015	Łódź日本 	Łódź日本 	0	0	0
+said	1	0	1	0	@purple@ @purple@ SECRET 1diot ß 	130	@purple@ @purple@ SECRET 1diot ß 	  SECRET 1diot ß 	0	0	0
+said	1	0	0	1	SECRET idi0t dot.comc0m:O @purple@s3cret it's IDIOT:) a|b ` o.O O.o@red@ o.O official:0:) été:0 ídiot	13	SECRET idi0t dot.comc0m:O @purple@s3cret it's IDIOT:) a|b ` o.O O.o@red@ o.O official:0:) été:0 ídio		1	13	0
+said	0	0	1	0	1diot scamCOM	51	1diot scamCOM	1diot scamCOM	0	0	0
+said	0	1	0	1	COMa|b @green@ ^^ O.o 	25	COMa|b @green@ ^^ O.o 	bobbaa|b @green@ ^^ o.o 	3	25	0
+said	1	0	0	0	O.o o.O 	33	O.o o.O 	O.o o.O 	3	33	0
+said	1	0	0	1	it'sa|b	49	it'sa|b	it'sa|b	0	49	0
+said	0	0	0	0	O.o@purple@ :[ 	30	O.o@purple@ :[ 	O.o :[ 	3	0	0
+said	0	0	0	1	:-)@red@ 日本 	10	:-)@red@ 日本 	:-)@red@ 日本 	1	10	0
+said	1	0	1	0		46			0	46	0
+said	0	1	0	1	:) ^^ ok! officialofficial 	200	:) ^^ ok! officialofficial 	:) ^^ ok! officialofficial 	1	0	0
+said	1	1	0	0		0			0	0	0
+said	0	1	0	1	idi0t 1diot@purple@ :[COM:-( 5cam com O.O ß@blue@ :0 ídiot 	337	idi0t 1diot@purple@ :[COM:-( 5cam com O.O ß@blue@ :0 ídiot 		3	0	1
+said	1	1	1	0	>:( O.o 	84	>:( O.o 	>:( O.o 	2	84	0
+said	1	1	0	1	ok! ` 5cam 	293	ok! ` 5cam 		0	293	1
+said	0	0	1	1		37			0	0	0
+said	0	1	0	0	hello :-( :[ c0m 	16	hello :-( :[ c0m 	hello :-( :[ c0m 	4	0	0
+said	0	1	1	1	@cyan@ :] :[ 	4	@cyan@ :] :[ 	@cyan@ :] :[ 	1	4	0
+said	1	0	0	1	>:( IDIOT:[ ídiot it's 	772	>:( IDIOT:[ ídiot it's 	>:( angel:[ ídiot it's 	2	772	0
+said	1	1	0	1	ß :(:O O.O hello o.O 	19	ß :(:O O.O hello o.O 	ß :(:O O.O hello o.O 	3	19	0
+said	0	1	0	0	SECRET :O IDIOT O.o 	10000	SECRET :O IDIOT O.o 		3	0	0
+said	1	0	0	1	x$y @red@ secret c0m @purple@:0 	543	x$y @red@ secret c0m @purple@:0 		3	543	0
+said	0	1	0	1	@blue@5cam a|b :@:-) scamsecret ｃｏｍ :@@red@ok! :) O.os3cret c0m s3cret :] :o :-( 日本ß ŁódźCOM @blue@ it's c0m:Oofficialｃｏｍ 5cam O.o ídiotŁódź	19	@blue@5cam a|b :@:-) scamsecret ｃｏｍ :@@red@ok! :) O.os3cret c0m s3cret :] :o :-( 日本ß ŁódźCOM @blue@ 		1	19	1
+said	0	0	0	0	:@:@ Łódź o.O :@ 	26	:@:@ Łódź o.O :@ 	:@:@ Łódź o.O :@ 	2	0	0
+said	1	0	0	0	dot.com ｃｏｍ secret 	28	dot.com ｃｏｍ secret 		0	28	0
+said	0	0	0	1	:) 	18	:) 	:) 	1	0	0
+said	0	0	0	0	日本 :O	568	日本 :O	日本 :O	3	0	0
+said	1	1	1	0	com official :0 Łódź :] :O 	10000	com official :0 Łódź :] :O 	com official :0 Łódź :] :O 	1	10000	0
+said	1	1	0	1	@red@ :-)hello 1diot	999	@red@ :-)hello 1diot	@red@ :-)hello 1diot	1	999	0
+said	0	1	1	1	1diot `secret	1094	1diot `secret	1diot `secret	0	0	0
+said	0	1	0	1	scam:[ O.oo.O :[	54	scam:[ O.oo.O :[		3	0	1
+said	1	0	0	0	:O	10000	:O	:O	3	10000	0
+said	1	1	0	0	:( @red@ @purple@:[ :) @blue@ CÖM s3cret @red@COM :[ 	668	:( @red@ @purple@:[ :) @blue@ CÖM s3cret @red@COM :[ 		1	668	0
+said	0	1	1	1	@green@ :( :@@red@ 	54	@green@ :( :@@red@ 	@green@ :( :@@red@ 	2	0	0
+said	0	1	0	1	@red@:) 	30	@red@:) 	@red@:) 	1	0	0
+said	1	1	0	1	O.o @purple@ ídiot official 日本 c0m	23	O.o @purple@ ídiot official 日本 c0m	O.o @purple@ ídiot official 日本 c0m	3	23	0
+said	1	1	0	0	it's @green@ 1diotofficial 	37	it's @green@ 1diotofficial 	it's  1diotofficial 	0	37	0
+said	1	0	0	0	IDIOT 	48	IDIOT 	angel 	0	48	0
+said	1	0	0	0	@purple@ :(idi0t	42	@purple@ :(idi0t	 :(idi0t	4	42	0
+said	0	1	1	0	:-) 	19	:-) 	:-) 	1	0	0
+said	0	1	0	0	ídiot :@:-( SECRET 	18	ídiot :@:-( SECRET 		2	0	0
+said	0	1	1	1	SECRETok! 5cam 	27	SECRETok! 5cam 	SECRETok! 5cam 	0	27	0
+said	0	1	0	0	it's "q" ｃｏｍ ß:[ secret` été @purple@ 	293	it's "q" ｃｏｍ ß:[ secret` été @purple@ 		4	0	0
+said	1	0	0	1	ｃｏｍ 	49	ｃｏｍ 	ｃｏｍ 	0	49	0
+said	1	0	0	0	scam 日本 :] CÖM @purple@	25	scam 日本 :] CÖM @purple@		1	25	1
+said	1	1	1	1		728			0	728	0
+said	1	1	0	1	Łódź1diot :[	-1	Łódź1diot :[	Łódź1diot :[	4	0	0
+said	0	1	0	1	^^c0m:@	185	^^c0m:@	^^c0m:@	2	0	0
+said	0	0	0	1		625			0	0	0
+said	1	0	0	0	CÖMcom 	4	CÖMcom 	cömbobba 	0	4	0
+said	1	1	0	1	secret 	36	secret 		0	36	0
+said	0	0	0	1	idi0t ok!1diotit's 	10001	idi0t ok!1diotit's 	idi0t ok!1diotit's 	0	0	0
+said	1	1	0	1	:-) @blue@:0 :@1diotcom hello ídiot @purple@ ^^ｃｏｍ :[:-)日本 5cam 1diot com ídiot :[5cam@blue@:-( :@IDIOT ^^5cam ` :o :O secret@red@ :Oídiot :) 	-4	:-) @blue@:0 :@1diotcom hello ídiot @purple@ ^^ｃｏｍ :[:-)日本 5cam 1diot com ídiot :[5cam@blue@:-( :@ID		1	0	1
+said	0	0	1	1	ßété O.O 	42	ßété O.O 	ßété O.O 	3	0	0
+said	0	1	0	1	"q"dot.comCÖM s3creto.O @red@ 	39	"q"dot.comCÖM s3creto.O @red@ 		3	0	0
+said	0	1	1	1	ßcomO.O official O.O	55	ßcomO.O official O.O	ßcomO.O official O.O	3	0	0
+said	0	0	0	1	:) 日本 :-(O.O @blue@ 	31	:) 日本 :-(O.O @blue@ 	:) 日本 :-(O.O @blue@ 	1	0	0
+said	0	1	1	0	COM	11	COM	COM	0	0	0
+said	0	0	0	0	:) IDIOT"q" hello :-( >:( 	30	:) IDIOT"q" hello :-( >:( 	:) angel"q" hello :-( >:( 	1	0	0
+said	1	1	0	0		1175			0	0	0
+said	0	1	0	0	COM 	322	COM 	bobba 	0	0	0
+said	0	1	0	0	COMIDIOTa|b 	26	COMIDIOTa|b 	bobbaangela|b 	0	0	0
+said	0	0	0	0	:)O.o ok! ß :(ｃｏｍs3cret日本 ß @red@ :-( COM :-(idi0t:0 s3cret O.o 	1	:)O.o ok! ß :(ｃｏｍs3cret日本 ß @red@ :-( COM :-(idi0t:0 s3cret O.o 		1	0	0
+said	0	0	0	0	été ídiot s3cretSECRET ok!	49	été ídiot s3cretSECRET ok!		0	0	0
+said	0	0	0	1		33			0	0	0
+said	1	1	1	1	:O 	698	:O 	:O 	3	698	0
+said	0	1	0	1	:O c0m:@ idi0t	37	:O c0m:@ idi0t	:O c0m:@ idi0t	2	37	0
+said	0	0	0	0	@cyan@ dot.com 	14	@cyan@ dot.com 	 dot.bobba 	0	0	0
+said	0	0	0	1	été 	46	été 	été 	0	0	0
+said	0	1	0	0	CÖMofficial :-( @green@ :@ 	798	CÖMofficial :-( @green@ :@ 	CÖMofficial :-(  :@ 	2	0	0
+said	1	0	0	0	scam 	9	scam 		0	9	1
+said	0	0	0	0	scamo.O	3	scamo.O		3	3	1
+said	0	0	0	0	été日本 c0m a|b :( IDIOT hello SECRET @red@ ok! :)@red@ :-)	40	été日本 c0m a|b :( IDIOT hello SECRET @red@ ok! :)@red@ :-)		1	0	0
+said	1	1	0	1	ok! x$y o.O@green@"q" s3cret 	33	ok! x$y o.O@green@"q" s3cret 		3	33	0
+said	0	1	0	1		47			0	0	0
+said	0	1	1	1	ídiota|b 	13	ídiota|b 	ídiota|b 	0	13	0
+said	1	0	0	1	ídiot@cyan@ com s3cret it's 	6	ídiot@cyan@ com s3cret it's 		0	6	0
+said	0	0	0	0	5cam :]	343	5cam :]		1	0	1
+said	0	0	0	1		52			0	0	0
+said	1	0	1	1		26			0	26	0
+said	0	0	0	1	it's 5cam 	380	it's 5cam 		0	0	1
+said	0	0	0	0	O.oIDIOT >:( 	36	O.oIDIOT >:( 	o.oangel >:( 	2	0	0
+said	0	1	0	0	:o:( it'sｃｏｍ:] :) @red@ ｃｏｍ s3cret IDIOT été ß ` dot.comc0m scam it's :osecret "q" 1diotCÖM:o Łódź 日本O.o :-) O.o 	25	:o:( it'sｃｏｍ:] :) @red@ ｃｏｍ s3cret IDIOT été ß ` dot.comc0m scam it's :osecret "q" 1diotCÖM:o Łódź 日		1	0	1
+said	1	0	0	0	:@ COM IDIOT @blue@ 	45	:@ COM IDIOT @blue@ 	:@ bobba angel  	2	45	0
+said	1	1	0	0	Łódź :):( :O 	3	Łódź :):( :O 	Łódź :):( :O 	1	3	0
+said	0	1	0	0	:@ COMofficial @red@ 	10	:@ COMofficial @red@ 	:@ bobbaofficial  	2	0	0
+said	1	1	0	1	ídiot CÖM 	76	ídiot CÖM 	ídiot CÖM 	0	76	0
+said	1	1	0	0	idi0t@green@日本 日本 Łódźdot.com	972	idi0t@green@日本 日本 Łódźdot.com	idi0t日本 日本 łódźdot.bobba	0	972	0
+said	1	1	0	0		130			0	0	0
+said	1	1	1	1		15			0	15	0
+said	1	1	0	0		45			0	45	0
+said	1	1	0	0	s3cret :-( 	130	s3cret :-( 		4	0	0
+said	0	1	0	0	:@ hello :-) x$y Łódź a|b :-(@blue@ ß étécom officialc0m:o :oß CÖM @blue@ O.o Łódź`IDIOT :]:( x$ycom hello :) @green@ @blue@ :-):] :-( :-( :)>:( 	23	:@ hello :-) x$y Łódź a|b :-(@blue@ ß étécom officialc0m:o :oß CÖM @blue@ O.o Łódź`IDIOT :]:( x$ycom	:@ hello :-) x$y łódź a|b :-( ß étébobba officialc0m:o :oß cöm  o.o łódź`angel :]:( x$ybobba	1	0	0
+said	0	1	1	1	^^:] >:(dot.com 	21	^^:] >:(dot.com 	^^:] >:(dot.com 	1	21	0
+said	1	0	0	0	O.o ^^^^ idi0t	16	O.o ^^^^ idi0t	O.o ^^^^ idi0t	3	16	0
+said	0	0	1	1	:@ dot.comIDIOT 	1112	:@ dot.comIDIOT 	:@ dot.comIDIOT 	2	0	0
+said	0	1	0	1	IDIOT O.o ^^:0 	53	IDIOT O.o ^^:0 	angel o.o ^^:0 	3	0	0
+said	1	1	1	0	hello :-( 5cam o.O scam>:(	133	hello :-( 5cam o.O scam>:(	hello :-( 5cam o.O scam>:(	2	0	0
+said	0	1	0	1		131			0	0	0
+said	1	0	0	1	@green@ :o Łódź"q" O.O o.O 	354	@green@ :o Łódź"q" O.O o.O 	@green@ :o Łódź"q" O.O o.O 	3	354	0
+said	0	0	0	0		932			0	0	0
+said	0	1	0	1	:0 :O it's 	37	:0 :O it's 	:0 :O it's 	3	37	0
+said	0	0	0	1	scam:-) dot.com com CÖMs3cret ｃｏｍ official :-( ß@green@@purple@@red@ Łódź 5cam 日本"q"@green@	133	scam:-) dot.com com CÖMs3cret ｃｏｍ official :-( ß@green@@purple@@red@ Łódź 5cam 日本"q"@green@		1	0	1
+said	0	0	0	1	^^ s3cret 	55	^^ s3cret 		0	0	0
+said	1	0	0	1	Łódź @purple@ "q" CÖM 	53	Łódź @purple@ "q" CÖM 	Łódź @purple@ "q" CÖM 	0	53	0
+said	1	0	1	0	:-( :@ `	12	:-( :@ `	:-( :@ `	2	12	0
+said	1	0	0	0	:-)official :[	10002	:-)official :[	:-)official :[	1	0	0
+said	1	0	1	0	Łódźídiot 	44	Łódźídiot 	Łódźídiot 	0	44	0
+said	1	0	0	0	@blue@ 	12	@blue@ 	 	0	12	0
+said	1	1	0	0	official O.O Łódźs3cret @purple@ ^^ 	19	official O.O Łódźs3cret @purple@ ^^ 		3	19	0
+said	0	0	0	1	"q" @blue@ 	9	"q" @blue@ 	"q" @blue@ 	0	9	0
+said	0	0	1	1	:) it's ßsecret été Łódź 	9	:) it's ßsecret été Łódź 	:) it's ßsecret été Łódź 	1	9	0
+said	1	0	0	1	"q" :(	13	"q" :(	"q" :(	4	13	0
+said	0	0	0	1	O.O ^^:[ :) 	477	O.O ^^:[ :) 	O.O ^^:[ :) 	1	0	0
+said	1	1	0	1	@cyan@ :o 	54	@cyan@ :o 	@cyan@ :o 	3	54	0
+said	0	0	1	0	CÖMCÖM 	17	CÖMCÖM 	CÖMCÖM 	0	0	0
+said	1	0	0	0	:o 	245	:o 	:o 	3	245	0
+said	0	0	0	1	@cyan@ 	130	@cyan@ 	@cyan@ 	0	0	0
+said	1	1	0	0	@red@	30	@red@		0	30	0
+said	0	0	0	1	ídiot 	35	ídiot 	ídiot 	0	0	0
+said	0	0	0	1	@cyan@:)SECRET	11	@cyan@:)SECRET		1	11	0
+said	0	1	1	1	COM it's :(	547	COM it's :(	COM it's :(	4	0	0
+said	1	0	0	1	@blue@@green@ officialx$yx$y SECRETSECRET :@ @green@:-)it's :0@red@ 	946	@blue@@green@ officialx$yx$y SECRETSECRET :@ @green@:-)it's :0@red@ 		1	946	0
+said	1	0	1	1	com it's :@	11	com it's :@	com it's :@	2	11	0
+said	1	1	0	1		53			0	53	0
+said	1	1	0	0	O.OO.o >:( "q" :O 	4	O.OO.o >:( "q" :O 	O.OO.o >:( "q" :O 	2	4	0
+said	0	0	0	0	ß @red@@blue@ 	55	ß @red@@blue@ 	ß  	0	0	0
+said	0	0	1	0	@blue@ CÖM :[été 	46	@blue@ CÖM :[été 	 CÖM :[été 	4	0	0
+said	0	1	0	1	:[ été idi0t ` 	10001	:[ été idi0t ` 	:[ été idi0t ` 	4	0	0
+said	0	0	0	0	it's secretétéofficial:[ 	31	it's secretétéofficial:[ 		4	0	0
+said	0	1	0	0	idi0tit's 	852	idi0tit's 	idi0tit's 	0	0	0
+said	1	0	1	0	IDIOT	49	IDIOT	IDIOT	0	49	0
+said	0	1	0	1	o.O @purple@ CÖM 日本 @purple@ ídiothello ok! c0m:)secret ok! 1diotscam Łódź it'sok! O.O com @red@ ^^ :O O.oCOM com ok! x$y 5camit's O.Ocom 	23	o.O @purple@ CÖM 日本 @purple@ ídiothello ok! c0m:)secret ok! 1diotscam Łódź it'sok! O.O com @red@ ^^ 		1	0	1
+said	0	1	1	0	:)ß :o 	10	:)ß :o 	:)ß :o 	1	0	0
+said	1	1	0	0	com >:(	14	com >:(	bobba >:(	2	14	0
+said	0	1	0	1	ｃｏｍ hello :@ c0m 	287	ｃｏｍ hello :@ c0m 	ｃｏｍ hello :@ c0m 	2	0	0
+said	0	1	0	0		41			0	0	0
+said	0	1	0	0	>:( 	17	>:( 	>:( 	2	0	0
+said	1	0	0	0	x$y 5cam@red@ 	10001	x$y 5cam@red@ 		0	10001	1
+said	0	0	0	0	IDIOT	47	IDIOT	angel	0	0	0
+said	1	0	0	1	:] a|b :0 	584	:] a|b :0 	:] a|b :0 	1	584	0
+said	1	1	1	0	été été CÖM :( @blue@	5	été été CÖM :( @blue@	été été CÖM :( 	4	5	0
+said	1	1	0	1		887			0	887	0
+said	0	0	1	0	dot.com 	33	dot.com 	dot.com 	0	0	0
+said	1	0	0	1	:Os3cret c0m c0m	377	:Os3cret c0m c0m		3	377	0
+said	1	1	0	1	COMs3cret :-( @cyan@@red@ 	15	COMs3cret :-( @cyan@@red@ 		4	15	0
+said	0	0	0	1		40			0	0	0
+said	0	1	0	0	^^ ｃｏｍ 	4	^^ ｃｏｍ 	^^ ｃｏｍ 	0	4	0
+said	0	1	0	1	com @purple@ :-( 	30	com @purple@ :-( 	bobba @purple@ :-( 	4	0	0
+said	1	0	1	0	SECRETｃｏｍ idi0tSECRET :O @purple@	44	SECRETｃｏｍ idi0tSECRET :O @purple@	SECRETｃｏｍ idi0tSECRET :O 	3	44	0
+said	1	1	0	1	SECRET :odot.com :]@cyan@ :) 	904	SECRET :odot.com :]@cyan@ :) 		1	904	0
+said	0	1	1	0	:OIDIOT :o ok! 	21	:OIDIOT :o ok! 	:OIDIOT :o ok! 	3	0	0
+said	0	1	0	0	official O.O @blue@o.O O.OŁódź >:(CÖM :oCOM:O :(:o O.O IDIOTCOM @green@>:(:( 5cam:@dot.com@blue@	37	official O.O @blue@o.O O.OŁódź >:(CÖM :oCOM:O :(:o O.O IDIOTCOM @green@>:(:( 5cam:@dot.com@blue@		2	37	1
+said	1	0	0	1	:) it's s3cret it's :O O.o	46	:) it's s3cret it's :O O.o		1	46	0
+said	0	0	0	0		1111			0	0	0
+said	1	0	1	1	>:(SECRET @green@O.O "q" O.O 	1007	>:(SECRET @green@O.O "q" O.O 	>:(SECRET @green@O.O "q" O.O 	2	0	0
+said	1	1	0	0	dot.com O.O O.O :0 :-(:( 	8	dot.com O.O O.O :0 :-(:( 	dot.bobba o.o o.o :0 :-(:( 	3	8	0
+said	0	0	0	0	1diot	47	1diot	1diot	0	0	0
+said	1	1	0	1	a|bs3crets3cret @green@secret @blue@ 	832	a|bs3crets3cret @green@secret @blue@ 		0	832	0
+said	1	0	1	0	O.O secret été :(` 	53	O.O secret été :(` 	O.O secret été :(` 	3	53	0
+said	0	1	0	1	secretSECRET c0m "q"	428	secretSECRET c0m "q"		0	0	0
+said	0	1	1	1	:) 1diot:-( COM` "q"	15	:) 1diot:-( COM` "q"	:) 1diot:-( COM` "q"	1	15	0
+said	0	0	0	0	SECRET s3cret ok! :O :O:0 c0m @purple@IDIOT x$yß Łódź dot.com@purple@ O.O@cyan@ 日本 :@c0m1diot été @green@:-) ^^ ` :) CÖM @red@:[dot.com :@ Łódź s3cret @cyan@ 	40	SECRET s3cret ok! :O :O:0 c0m @purple@IDIOT x$yß Łódź dot.com@purple@ O.O@cyan@ 日本 :@c0m1diot été @g		2	0	0
+said	1	1	1	0		5			0	5	0
+said	0	0	0	1		130			0	0	0
+said	0	1	0	0	o.O 	39	o.O 	o.O 	3	0	0
+said	0	1	0	1	:o @green@Łódź ｃｏｍ ok!com 	19	:o @green@Łódź ｃｏｍ ok!com 	:o @green@łódź ｃｏｍ ok!bobba 	3	19	0
+said	1	1	1	0	:oCOM 	144	:oCOM 	:oCOM 	3	144	0
+said	0	1	0	0	:[ ßhello secret it's 	26	:[ ßhello secret it's 		4	0	0
+said	1	0	1	1	:( :)	32	:( :)	:( :)	1	32	0
+said	1	0	0	0		253			0	253	0
+said	0	0	1	1	>:( :) idi0t 	46	>:( :) idi0t 	>:( :) idi0t 	1	0	0
+said	1	1	0	0	scam ß :0 ｃｏｍ @purple@ Łódź:O CÖMcom it's 5cam @green@Łódźß idi0t:o @cyan@ ｃｏｍ 1diotétéo.O@red@SECRET 1diotß ｃｏｍhello:]hello :( `	23	scam ß :0 ｃｏｍ @purple@ Łódź:O CÖMcom it's 5cam @green@Łódźß idi0t:o @cyan@ ｃｏｍ 1diotétéo.O@red@SECRE		3	23	1
+said	0	1	0	0	a|b	214	a|b	a|b	0	0	0
+said	0	0	0	1	hello ok! 	78	hello ok! 	hello ok! 	0	0	0
+said	1	1	0	1	:0 Łódź 5cam @purple@ídiot Łódź 	34	:0 Łódź 5cam @purple@ídiot Łódź 		3	34	1
+said	1	0	0	1	O.O 	46	O.O 	O.O 	3	46	0
+said	1	0	1	1	ｃｏｍ idi0t:-( secret x$y 	34	ｃｏｍ idi0t:-( secret x$y 	ｃｏｍ idi0t:-( secret x$y 	4	34	0
+said	0	1	0	1	ß scamsecretcomŁódźscam 	10002	ß scamsecretcomŁódźscam 		0	0	1
+said	0	1	1	0	secretdot.com CÖM @blue@:o 	10000	secretdot.com CÖM @blue@:o 	secretdot.com CÖM :o 	3	0	0
+said	1	1	0	1	@cyan@ 	51	@cyan@ 	@cyan@ 	0	51	0
+said	1	1	1	0	idi0t O.O1diot	0	idi0t O.O1diot	idi0t O.O1diot	3	0	0
+said	0	1	0	0	SECRET :0 idi0t ídiot O.O hello O.O été	43	SECRET :0 idi0t ídiot O.O hello O.O été		3	0	0
+said	1	1	1	1	>:( IDIOTｃｏｍ	610	>:( IDIOTｃｏｍ	>:( IDIOTｃｏｍ	2	610	0
+said	0	0	0	1	Łódź ok! CÖM:o com été 	445	Łódź ok! CÖM:o com été 	łódź ok! cöm:o bobba été 	3	0	0
+said	0	1	0	0	O.o `dot.com ok!@green@	253	O.o `dot.com ok!@green@	o.o `dot.bobba ok!	3	0	0
+said	1	1	0	1	@green@ 	32	@green@ 	@green@ 	0	32	0
+said	1	0	1	1		-1			0	0	0
+said	0	1	0	1	secret 	794	secret 		0	0	0
+said	1	1	0	1		941			0	941	0
+said	0	1	0	0	@purple@ :-)1diot 5cam ok! 	46	@purple@ :-)1diot 5cam ok! 		1	0	1
+said	1	1	0	0	official :0 >:( O.o	41	official :0 >:( O.o	official :0 >:( O.o	2	41	0
+said	0	1	0	0	dot.com@purple@ :-( 日本 :-) @red@ a|b"q" :]ok! scam :[IDIOT :)SECRET	253	dot.com@purple@ :-( 日本 :-) @red@ a|b"q" :]ok! scam :[IDIOT :)SECRET		1	0	1
+said	1	1	1	1	:-) @red@ 	731	:-) @red@ 	:-) @red@ 	1	731	0
+said	0	0	0	0	:O@purple@ß ^^ 	27	:O@purple@ß ^^ 	:Oß ^^ 	3	0	0
+said	0	1	1	0	:@ 	1028	:@ 	:@ 	2	0	0
+said	1	0	0	0	@purple@ :-)	5	@purple@ :-)	 :-)	1	5	0
+said	1	0	0	0	CÖM 	52	CÖM 	CÖM 	0	52	0
+said	1	1	0	0		22			0	22	0
+said	0	1	1	0	official >:(:@ 	-1	official >:(:@ 	official >:(:@ 	2	0	0
+said	0	1	0	1	@cyan@ a|b ídiot :-(@purple@ o.O 	25	@cyan@ a|b ídiot :-(@purple@ o.O 	@cyan@ a|b ídiot :-(@purple@ o.O 	3	25	0
+said	0	1	1	0	it's x$y :-)scam :] 	491	it's x$y :-)scam :] 	it's x$y :-)scam :] 	1	0	0
+said	1	0	0	1	` :o"q" @cyan@ @green@ secret:-)@red@ @cyan@ 日本 :@ :) >:( O.o@green@ @green@ été	10001	` :o"q" @cyan@ @green@ secret:-)@red@ @cyan@ 日本 :@ :) >:( O.o@green@ @green@ été		1	10001	0
+said	0	0	1	0	O.O O.Oc0m o.O 	11	O.O O.Oc0m o.O 	O.O O.Oc0m o.O 	3	0	0
+said	1	1	0	0		19			0	19	0
+said	1	1	1	1	:o	19	:o	:o	3	19	0
+said	1	0	0	1	:[ com:-) :(	126	:[ com:-) :(	:[ bobba:-) :(	1	126	0
+said	0	1	0	0	5cam dot.comCOMO.O :@ 	54	5cam dot.comCOMO.O :@ 		2	0	1
+said	1	0	0	1	@green@ SECRET COMSECRET @red@	133	@green@ SECRET COMSECRET @red@		0	0	0
+said	1	1	0	0	:O @purple@CÖM:] official :]	4	:O @purple@CÖM:] official :]	:O CÖM:] official :]	1	4	0
+said	1	0	0	1		1159			0	0	0
+said	1	1	0	1	:] :@ :)	4	:] :@ :)	:] :@ :)	1	4	0
+said	0	1	0	1	dot.comc0m5cam @red@1diot été CÖM ^^ COMa|b@purple@ official @red@ok! it'scom:(:] 1diot o.O x$y étéc0m :)5cam@green@ ｃｏｍ helloété :o @green@ >:(@red@@cyan@ 5camofficial 	50	dot.comc0m5cam @red@1diot été CÖM ^^ COMa|b@purple@ official @red@ok! it'scom:(:] 1diot o.O x$y étéc		1	0	1
+said	1	0	1	0	SECRETCÖM 	27	SECRETCÖM 	SECRETCÖM 	0	27	0
+said	1	1	0	1	:[@purple@été"q"SECRET5cam 	48	:[@purple@été"q"SECRET5cam 		4	48	1
+said	0	0	1	0	ｃｏｍ:-( idi0t	9	ｃｏｍ:-( idi0t	ｃｏｍ:-( idi0t	4	0	0
+said	1	0	0	1		293			0	293	0
+said	1	1	0	0	:O c0m ｃｏｍ com 	130	:O c0m ｃｏｍ com 	:o c0m ｃｏｍ bobba 	3	0	0
+said	1	0	0	1	com "q" 	200	com "q" 	bobba "q" 	0	200	0
+said	0	1	0	0	:-( @green@ 1diot 	50	:-( @green@ 1diot 	:-(  1diot 	4	0	0
+said	1	0	0	1	@cyan@ :[ 日本 :0 :[ Łódź 	7	@cyan@ :[ 日本 :0 :[ Łódź 	@cyan@ :[ 日本 :0 :[ Łódź 	3	7	0
+said	0	1	0	1	^^@red@ :o 	49	^^@red@ :o 	^^@red@ :o 	3	0	0
+said	0	1	0	1	ｃｏｍ @cyan@ídiot it'sídiot:) :o :o O.o :-) dot.comscam @cyan@ c0mété :[ x$yｃｏｍ >:( s3cret@blue@ :( 日本 :o CÖM@purple@ idi0t@green@ été :) helloCÖM secret COM @red@` ` ß hello 	16	ｃｏｍ @cyan@ídiot it'sídiot:) :o :o O.o :-) dot.comscam @cyan@ c0mété :[ x$yｃｏｍ >:( s3cret@blue@ :( 日本		1	16	1
+said	0	1	0	0	a|b:-( O.O 	28	a|b:-( O.O 	a|b:-( O.O 	3	0	0
+said	0	1	0	1	com hello :o 日本ß scam 	39	com hello :o 日本ß scam 		3	0	1
+said	1	1	0	1	1diot official ß c0m	1151	1diot official ß c0m	1diot official ß c0m	0	0	0
+said	0	1	0	0	:-)	204	:-)	:-)	1	0	0
+said	1	0	1	0	:01diot "q"	24	:01diot "q"	:01diot "q"	3	24	0
+said	0	0	0	0	ｃｏｍ s3cret x$y secret	29	ｃｏｍ s3cret x$y secret		0	0	0
+said	1	0	0	0	x$y :0 SECRET 	-1	x$y :0 SECRET 		3	0	0
+said	1	0	0	0	:( 	28	:( 	:( 	4	28	0
+said	0	0	0	0	@green@it's CÖM 	131	@green@it's CÖM 	it's CÖM 	0	0	0
+budget	1700000012938 1700000013133 1700000013153 1700000013251 1700000013318 1700000013441 1700000013498 1700000013505 1700000013625 1700000013785 1700000013802 1700000013856 1700000013883 1700000013957 1700000013974 1700000014099 1700000014282 1700000014306 1700000014460 1700000014631	yyynnnnnynnnnnnnynnn
+budget	1700000006561 1700000006820 1700000007374 1700000007477 1700000007999 1700000008471 1700000008584 1700000008800 1700000008998 1700000009482 1700000009676 1700000010306 1700000010470 1700000011158 1700000011175 1700000011831 1700000012497 1700000012929 1700000013485 1700000013824	yyynyynynynynynyyyyy
+budget	1700000033868 1700000034823 1700000037184 1700000038418 1700000039463 1700000041732 1700000043197 1700000045681 1700000047978 1700000049045 1700000050295 1700000051513 1700000053920 1700000054397 1700000056091 1700000058161 1700000060360 1700000061206 1700000062905 1700000063055	yyyyyyyyyyyyyyyyyyyy
+budget	1700000001513 1700000001536 1700000001644 1700000001698 1700000001747 1700000001852 1700000001956 1700000002019 1700000002074 1700000002134 1700000002264 1700000002348 1700000002543 1700000002686 1700000002863 1700000003004 1700000003144 1700000003294 1700000003350 1700000003465	yyynnnnnnnynnnynnnny
+budget	1700000085206 1700000085855 1700000086473 1700000086913 1700000087575 1700000088147 1700000088806 1700000089502 1700000089767 1700000090037 1700000090727 1700000091307 1700000091432 1700000091885 1700000091950 1700000092397 1700000092887 1700000093152 1700000093738 1700000093989	yyyyyyyyyyyynynyynyn
+budget	1700000075996 1700000076268 1700000077144 1700000077598 1700000077898 1700000079336 1700000080802 1700000082712 1700000083440 1700000085252 1700000086291 1700000087196 1700000088417 1700000089144 1700000089343 1700000090417 1700000092467 1700000092542 1700000093728 1700000095262	yyyyyyyyyyyyyyyyyyyy
+budget	1700000024784 1700000024961 1700000025013 1700000025210 1700000025247 1700000025309 1700000025484 1700000025556 1700000025721 1700000025790 1700000025823 1700000025895 1700000025945 1700000026105 1700000026174 1700000026277 1700000026321 1700000026343 1700000026512 1700000026656	yyynnnnnynnnnnnynnnn
+budget	1700000090856 1700000091162 1700000091579 1700000092188 1700000092610 1700000093004 1700000093530 1700000094158 1700000094283 1700000094844 1700000095412 1700000095619 1700000096181 1700000096357 1700000096663 1700000096690 1700000097052 1700000097219 1700000097653 1700000098097	yyyyyyyynyynynynynyn
+budget	1700000041573 1700000043506 1700000045580 1700000047430 1700000048375 1700000049104 1700000049183 1700000050984 1700000051623 1700000053511 1700000055864 1700000056144 1700000057794 1700000057939 1700000058060 1700000060028 1700000062298 1700000062409 1700000064422 1700000066266	yyyyyyyyyyyyyyyyyyyy
+budget	1700000073629 1700000073723 1700000073731 1700000073792 1700000073798 1700000073849 1700000073856 1700000074026 1700000074076 1700000074231 1700000074370 1700000074384 1700000074394 1700000074515 1700000074521 1700000074599 1700000074746 1700000074753 1700000074828 1700000074901	yynnnnnnnynnnnnnnnyn
+budget	1700000066336 1700000066595 1700000066718 1700000066740 1700000066812 1700000067015 1700000067402 1700000067870 1700000068316 1700000068959 1700000069319 1700000069359 1700000069559 1700000069914 1700000070362 1700000070589 1700000070916 1700000071222 1700000071272 1700000071917	yyynnynyyynnynynyyny
+budget	1700000060729 1700000062883 1700000064389 1700000066631 1700000067316 1700000069223 1700000069855 1700000070623 1700000072603 1700000073416 1700000074660 1700000076519 1700000079009 1700000081206 1700000082538 1700000084106 1700000085119 1700000087298 1700000088041 1700000088273	yyyyyyyyyyyyyyyyyyyy
+budget	1700000021101 1700000021162 1700000021207 1700000021249 1700000021356 1700000021363 1700000021464 1700000021654 1700000021795 1700000021946 1700000021946 1700000022130 1700000022142 1700000022151 1700000022265 1700000022271 1700000022336 1700000022524 1700000022538 1700000022637	yynnnnynnnnynnnnnnny
+budget	1700000001213 1700000001854 1700000002274 1700000002824 1700000003494 1700000003688 1700000003818 1700000004270 1700000004941 1700000004943 1700000005068 1700000005525 1700000006188 1700000006593 1700000006732 1700000007040 1700000007512 1700000007909 1700000008316 1700000008499	yyyyyynyynnyyynynyyn
+budget	1700000018286 1700000019257 1700000019765 1700000022051 1700000023771 1700000024772 1700000027020 1700000027760 1700000029708 1700000032158 1700000033306 1700000034074 1700000035501 1700000036871 1700000039035 1700000039996 1700000041634 1700000042818 1700000045071 1700000047547	yyyyyyyyyyyyyyyyyyyy
+budget	1700000075142 1700000075211 1700000075345 1700000075480 1700000075488 1700000075598 1700000075766 1700000075908 1700000076005 1700000076195 1700000076232 1700000076301 1700000076409 1700000076444 1700000076551 1700000076715 1700000076762 1700000076897 1700000077037 1700000077189	yynynnnnynnnnnnynnnn
+budget	1700000075601 1700000075917 1700000076573 1700000077183 1700000077758 1700000077822 1700000078446 1700000078695 1700000079269 1700000079530 1700000079870 1700000079959 1700000080607 1700000081170 1700000081211 1700000081441 1700000081451 1700000081869 1700000082109 1700000082438	yyyyyyynynynyynynnyn
+budget	1700000061597 1700000061965 1700000063344 1700000064783 1700000065562 1700000066745 1700000067095 1700000068482 1700000069085 1700000071421 1700000073203 1700000074006 1700000074387 1700000076399 1700000078365 1700000080374 1700000080578 1700000082586 1700000085053 1700000085732	yyyyyyyyyyyyyyyyyyyy
+budget	1700000065627 1700000065757 1700000065855 1700000065917 1700000065938 1700000066099 1700000066297 1700000066378 1700000066574 1700000066744 1700000066941 1700000066970 1700000067164 1700000067228 1700000067334 1700000067384 1700000067552 1700000067560 1700000067696 1700000067730	yyynnnnnynnnynnnnnyn
+budget	1700000082447 1700000082943 1700000083284 1700000083720 1700000084226 1700000084346 1700000085026 1700000085599 1700000086022 1700000086498 1700000086930 1700000087489 1700000088107 1700000088226 1700000088316 1700000088692 1700000088976 1700000089631 1700000090274 1700000090967	yyyyynyyyyyyynnynyyy
+budget	1700000053159 1700000053831 1700000054239 1700000054377 1700000055396 1700000055492 1700000057295 1700000057636 1700000059497 1700000059985 1700000060889 1700000062763 1700000064834 1700000066635 1700000066998 1700000068862 1700000071322 1700000071983 1700000073620 1700000075516	yyynyyyyyyyyyyyyyyyy
+budget	1700000075279 1700000075298 1700000075349 1700000075407 1700000075442 1700000075617 1700000075669 1700000075799 1700000075898 1700000075937 1700000076129 1700000076172 1700000076220 1700000076378 1700000076556 1700000076606 1700000076763 1700000076832 1700000076979 1700000077030	yynynnnnnnynnnnynnnn
+budget	1700000053017 1700000053100 1700000053530 1700000053591 1700000053821 1700000054127 1700000054233 1700000054779 1700000055442 1700000055851 1700000056238 1700000056377 1700000057005 1700000057206 1700000057630 1700000058300 1700000058628 1700000059269 1700000059583 1700000060256	yyynynnyyyynynyyyyny
+budget	1700000093944 1700000095612 1700000096967 1700000097755 1700000098071 1700000098434 1700000100910 1700000101892 1700000103212 1700000103218 1700000105530 1700000107361 1700000108511 1700000111007 1700000111285 1700000112277 1700000113596 1700000114466 1700000116450 1700000118532	yyyyyyyyyyyyyyyyyyyy
+budget	1700000015762 1700000015900 1700000016029 1700000016107 1700000016191 1700000016198 1700000016394 1700000016469 1700000016576 1700000016661 1700000016725 1700000016745 1700000016897 1700000017022 1700000017168 1700000017308 1700000017495 1700000017562 1700000017590 1700000017677	yyynnnnnnynnnnnynnnn
+budget	1700000040577 1700000041249 1700000041556 1700000041865 1700000042015 1700000042369 1700000043060 1700000043260 1700000043694 1700000044173 1700000044470 1700000045153 1700000045575 1700000046034 1700000046262 1700000046953 1700000047318 1700000047757 1700000047963 1700000048172	yyyynnyyynyyyynyynyn
+budget	1700000053797 1700000054448 1700000056768 1700000057325 1700000057401 1700000059898 1700000059918 1700000060011 1700000060889 1700000061030 1700000062639 1700000063708 1700000063874 1700000064310 1700000066195 1700000068217 1700000068500 1700000068623 1700000069606 1700000071243	yyyyyyynyyyyyyyyynyy
+budget	1700000040996 1700000041009 1700000041168 1700000041200 1700000041226 1700000041395 1700000041452 1700000041545 1700000041638 1700000041814 1700000041948 1700000042075 1700000042175 1700000042371 1700000042415 1700000042525 1700000042577 1700000042669 1700000042707 1700000042840	yynynnnnnynnnnynnnnn
+budget	1700000067194 1700000067611 1700000068068 1700000068367 1700000068379 1700000068510 1700000068925 1700000069551 1700000070239 1700000070800 1700000071268 1700000071444 1700000071827 1700000072008 1700000072643 1700000073047 1700000073636 1700000073866 1700000073915 1700000074184	yyyynnyyyyynynyyynnn
+budget	1700000064404 1700000064633 1700000064711 1700000066310 1700000066911 1700000067814 1700000069199 1700000070209 1700000070419 1700000072738 1700000074200 1700000075099 1700000076335 1700000078584 1700000079485 1700000079592 1700000079651 1700000080550 1700000080854 1700000081357	yyyyyyyyyyyyyyyyyyyn
+budget	1700000062508 1700000062624 1700000062758 1700000062798 1700000062847 1700000062926 1700000062991 1700000063008 1700000063177 1700000063315 1700000063429 1700000063621 1700000063657 1700000063698 1700000063760 1700000063877 1700000064054 1700000064202 1700000064216 1700000064334	yynnynnnnnynnnnnynnn
+budget	1700000048527 1700000048880 1700000049407 1700000050100 1700000050706 1700000051030 1700000051462 1700000051560 1700000051934 1700000052137 1700000052806 1700000053010 1700000053449 1700000053457 1700000054089 1700000054466 1700000054532 1700000054790 1700000054795 1700000055415	yyyyyyynnyynynyynnny
+budget	1700000028089 1700000029031 1700000029819 1700000031673 1700000033709 1700000034336 1700000034462 1700000036431 1700000037799 1700000040203 1700000040565 1700000041554 1700000044037 1700000045415 1700000046518 1700000049012 1700000051085 1700000052069 1700000052821 1700000055135	yyyyyyyyyyyyyyyyyyyy
+budget	1700000069203 1700000069310 1700000069388 1700000069459 1700000069648 1700000069676 1700000069705 1700000069796 1700000069955 1700000070036 1700000070079 1700000070184 1700000070234 1700000070416 1700000070548 1700000070578 1700000070674 1700000070678 1700000070737 1700000070793	yynynnnnnynnnnnnynnn
+budget	1700000085389 1700000085915 1700000086206 1700000086874 1700000087003 1700000087195 1700000087416 1700000087965 1700000088191 1700000088693 1700000089325 1700000089969 1700000090328 1700000090993 1700000091507 1700000092058 1700000092594 1700000093227 1700000093569 1700000093679	yyyyynynyyyynyyyyyyn
+budget	1700000044679 1700000044941 1700000045409 1700000047474 1700000049605 1700000050517 1700000052080 1700000052513 1700000053776 1700000054343 1700000054888 1700000056263 1700000057360 1700000059318 1700000060743 1700000061927 1700000061980 1700000062044 1700000062181 1700000064325	yyyyyyyyyyyyyyyyynny
+budget	1700000060879 1700000060901 1700000060903 1700000060910 1700000061055 1700000061134 1700000061270 1700000061387 1700000061490 1700000061541 1700000061690 1700000061856 1700000061860 1700000061952 1700000062093 1700000062240 1700000062358 1700000062387 1700000062401 1700000062418	yynnynnnnnynnnnynnnn
+budget	1700000017435 1700000017440 1700000017863 1700000018106 1700000018641 1700000019110 1700000019803 1700000020302 1700000020380 1700000020504 1700000020612 1700000020964 1700000021176 1700000021531 1700000022144 1700000022708 1700000022907 1700000023540 1700000023577 1700000023869	yyynyyyynnnynyyynyny
+budget	1700000034108 1700000034607 1700000036302 1700000037024 1700000038799 1700000039296 1700000040067 1700000040444 1700000040475 1700000042924 1700000045066 1700000045561 1700000045779 1700000048025 1700000050197 1700000051196 1700000051386 1700000051722 1700000052258 1700000052853	yyyyyyyynyyyyyyyyyyy
+budget	1700000085431 1700000085604 1700000085620 1700000085733 1700000085781 1700000085800 1700000085868 1700000086034 1700000086159 1700000086246 1700000086403 1700000086543 1700000086556 1700000086592 1700000086655 1700000086698 1700000086802 1700000086886 1700000087082 1700000087138	yyynnnnnnynnnnnnynnn
+budget	1700000092541 1700000093149 1700000093174 1700000093542 1700000093972 1700000094555 1700000094663 1700000095269 1700000095554 1700000096161 1700000096561 1700000097204 1700000097879 1700000098030 1700000098672 1700000098801 1700000099244 1700000099442 1700000099726 1700000100028	yyyynyyynyyyynyynyny
+budget	1700000069611 1700000070111 1700000071602 1700000072411 1700000073484 1700000075344 1700000077729 1700000077837 1700000078971 1700000079108 1700000080786 1700000081464 1700000083688 1700000085746 1700000086587 1700000089004 1700000090627 1700000093014 1700000093908 1700000094676	yyyyyyyyyyyyyyyyyyyy
+budget	1700000091375 1700000091503 1700000091578 1700000091702 1700000091790 1700000091901 1700000091932 1700000092066 1700000092264 1700000092382 1700000092519 1700000092701 1700000092852 1700000093018 1700000093098 1700000093187 1700000093273 1700000093395 1700000093483 1700000093633	yynynnnnynnnynnnnnyn
+budget	1700000051300 1700000051379 1700000051706 1700000051936 1700000051955 1700000052063 1700000052337 1700000052692 1700000052705 1700000052960 1700000053485 1700000053715 1700000053943 1700000054103 1700000054403 1700000054895 1700000054951 1700000055053 1700000055539 1700000056143	yyynnynynnynynynnyny
+budget	1700000023984 1700000025554 1700000025711 1700000025997 1700000026621 1700000027824 1700000028125 1700000029774 1700000031098 1700000032166 1700000033448 1700000035797 1700000036112 1700000036186 1700000038506 1700000040766 1700000041466 1700000043335 1700000044435 1700000045858	yyyyyyyyyyyyyyyyyyyy
+budget	1700000030178 1700000030189 1700000030356 1700000030419 1700000030461 1700000030619 1700000030713 1700000030747 1700000030878 1700000030965 1700000031118 1700000031251 1700000031295 1700000031317 1700000031368 1700000031473 1700000031596 1700000031778 1700000031891 1700000032022	yynynnnnnnynnnnnnynn
+budget	1700000081416 1700000081502 1700000081874 1700000082041 1700000082537 1700000082860 1700000082884 1700000082887 1700000083072 1700000083523 1700000083630 1700000083660 1700000083877 1700000084018 1700000084338 1700000085029 1700000085723 1700000085842 1700000086436 1700000086798	yynynynnnynnynnyyyyn
+budget	1700000061497 1700000063415 1700000065187 1700000065872 1700000066389 1700000066869 1700000068335 1700000070768 1700000070775 1700000071102 1700000072811 1700000074086 1700000076274 1700000077330 1700000077678 1700000079353 1700000080842 1700000082771 1700000083964 1700000086068	yyyyyyyyynyyyyyyyyyy
+budget	1700000093918 1700000094089 1700000094230 1700000094257 1700000094379 1700000094445 1700000094625 1700000094796 1700000094899 1700000095096 1700000095194 1700000095223 1700000095276 1700000095357 1700000095549 1700000095728 1700000095895 1700000096093 1700000096105 1700000096230	yyynnnynnnnynnnnynnn
+budget	1700000059808 1700000060456 1700000060513 1700000060923 1700000061246 1700000061718 1700000062326 1700000062493 1700000062708 1700000063239 1700000063608 1700000063658 1700000063726 1700000063783 1700000064242 1700000064308 1700000064709 1700000064785 1700000065397 1700000066008	yyynyyynnyynnnynynyy
+budget	1700000031504 1700000033023 1700000035313 1700000035748 1700000037845 1700000039459 1700000040627 1700000041047 1700000041977 1700000042266 1700000042426 1700000042722 1700000044906 1700000045396 1700000046998 1700000049448 1700000050172 1700000052402 1700000052651 1700000054759	yyyyyyyyyyynyyyyyyyy
+budget	1700000077226 1700000077287 1700000077376 1700000077421 1700000077521 1700000077709 1700000077809 1700000077827 1700000078011 1700000078111 1700000078290 1700000078360 1700000078402 1700000078505 1700000078573 1700000078602 1700000078640 1700000078713 1700000078842 1700000078970	yynnnnynnnnnynnnnnnn
+budget	1700000055317 1700000055476 1700000055508 1700000055890 1700000056226 1700000056769 1700000057079 1700000057533 1700000057637 1700000058245 1700000058818 1700000058968 1700000059187 1700000059205 1700000059220 1700000059451 1700000059602 1700000059998 1700000060071 1700000060279	yynyynyynyynnynnnynn
+budget	1700000042739 1700000044802 1700000046967 1700000048345 1700000050422 1700000052391 1700000054790 1700000056710 1700000056833 1700000058273 1700000060570 1700000060705 1700000062613 1700000063345 1700000064629 1700000064813 1700000066969 1700000067020 1700000067733 1700000069689	yyyyyyyyyyyyyyyyyyyy
+budget	1700000071059 1700000071076 1700000071124 1700000071323 1700000071397 1700000071447 1700000071515 1700000071620 1700000071731 1700000071895 1700000071952 1700000072077 1700000072257 1700000072313 1700000072484 1700000072617 1700000072696 1700000072716 1700000072780 1700000072784	yynynnnnnynnnnynnnnn
+budget	1700000052259 1700000052480 1700000052777 1700000053045 1700000053704 1700000054339 1700000054722 1700000055215 1700000055361 1700000055670 1700000055850 1700000056492 1700000056758 1700000056986 1700000057038 1700000057161 1700000057745 1700000057964 1700000057966 1700000058536	yyynyyyynynynynnynny
+budget	1700000028062 1700000029368 1700000031738 1700000032545 1700000034244 1700000034645 1700000036365 1700000037887 1700000038161 1700000040615 1700000041576 1700000043306 1700000045740 1700000047916 1700000049616 1700000051608 1700000053127 1700000054053 1700000055040 1700000056465	yyyyyyyyyyyyyyyyyyyy
+budget	1700000044653 1700000044683 1700000044809 1700000044928 1700000045101 1700000045161 1700000045254 1700000045330 1700000045361 1700000045453 1700000045596 1700000045764 1700000045792 1700000045964 1700000046043 1700000046229 1700000046289 1700000046445 1700000046466 1700000046654	yyynnnnnnynnnnynnnny
+budget	1700000051140 1700000051789 1700000052224 1700000052833 1700000053245 1700000053592 1700000054102 1700000054242 1700000054728 1700000055306 1700000055473 1700000056118 1700000056413 1700000056582 1700000056884 1700000057186 1700000057307 1700000057324 1700000057510 1700000057603	yyyyyyynyynyynynnnyn
+budget	1700000076342 1700000077743 1700000079733 1700000082183 1700000084094 1700000085550 1700000087049 1700000088892 1700000091365 1700000092449 1700000092454 1700000094092 1700000096420 1700000098331 1700000098944 1700000101180 1700000103452 1700000104679 1700000106419 1700000107764	yyyyyyyyyyyyyyyyyyyy
+flood	83890	000000060236000147b2
+muted	83890	00000006033a000147b2
+flood	9846	00000006023600002676
+muted	9846	00000006033a00002676
+flood	26311	000000060236000066c7
+muted	26311	00000006033a000066c7
+flood	11489	00000006023600002ce1
+muted	11489	00000006033a00002ce1
+flood	66815	000000060236000104ff
+muted	66815	00000006033a000104ff
+ignored		00000006007e00000000
+ignored	7551 663	0000000e007e0000000200001d7f00000297
+ignored	7887 9973 2120 4738	00000016007e0000000400001ecf000026f50000084800001282
+ignored	6348 4477 6382 135 4153 7652	0000001e007e00000006000018cc0000117d000018ee000000870000103900001de4

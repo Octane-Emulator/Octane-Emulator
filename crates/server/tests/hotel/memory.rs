@@ -7,6 +7,7 @@ use std::time::Duration;
 use polaris_game::Item;
 use polaris_game::furniture::{Record, Spot};
 use polaris_server::account::{Account, Ban};
+use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::room::{RoomRecord, Standing};
 use polaris_server::store::{Caller, Login, Store, StoreError};
@@ -35,6 +36,16 @@ pub(crate) struct Tables {
     pub(crate) furniture: BTreeMap<i32, StoredItem>,
     /// Rooms whose furniture takes this long to find.
     pub(crate) slow_to_furnish: HashMap<i32, Duration>,
+    /// What the hotel says.
+    pub(crate) texts: HashMap<String, String>,
+    /// The words it does not want to read.
+    pub(crate) words: Vec<Word>,
+    /// The bubbles it has listed.
+    pub(crate) bubbles: Vec<Bubble>,
+    /// The words rooms do not allow.
+    pub(crate) banned_words: HashMap<i32, Vec<String>>,
+    /// What was said.
+    pub(crate) chatlog: Vec<Entry>,
     /// Whether it cannot say what people have.
     pub(crate) refuses_inventories: bool,
     /// Whether it answers at all.
@@ -173,6 +184,57 @@ impl Store for Memory {
         let stored = tables.furniture.get_mut(&item.id.get()).unwrap();
         stored.place.room = 0;
         stored.state.clone_from(&item.state);
+        Ok(())
+    }
+
+    fn texts(&self) -> Result<HashMap<String, String>, StoreError> {
+        Ok(self.tables()?.texts.clone())
+    }
+
+    fn words(&self) -> Result<Vec<Word>, StoreError> {
+        Ok(self.tables()?.words.clone())
+    }
+
+    fn bubbles(&self) -> Result<Vec<Bubble>, StoreError> {
+        Ok(self.tables()?.bubbles.clone())
+    }
+
+    fn banned_words(&self, room: i32) -> Result<Vec<String>, StoreError> {
+        let tables = self.tables()?;
+        Ok(tables.banned_words.get(&room).cloned().unwrap_or_default())
+    }
+
+    fn log(&self, entry: &Entry) -> Result<(), StoreError> {
+        self.tables()?.chatlog.push(entry.clone());
+        Ok(())
+    }
+
+    fn mute(&self, user: i32, until: i64) -> Result<(), StoreError> {
+        let entry = format!("{user} muted until {until}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn ignore(&self, user: i32, other: i32, no_longer: Option<i32>) -> Result<(), StoreError> {
+        let entry = format!("{user} ignores {other} for {no_longer:?}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn stop_ignoring(&self, user: i32, other: i32) -> Result<(), StoreError> {
+        let entry = format!("{user} hears {other}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn choose_bubble(
+        &self,
+        user: i32,
+        bubble: i32,
+        text_size: Option<i32>,
+    ) -> Result<(), StoreError> {
+        let entry = format!("{user} talks in {bubble} at {text_size:?}");
+        self.tables()?.book.push(entry);
         Ok(())
     }
 }

@@ -7,6 +7,7 @@
     clippy::indexing_slicing
 )]
 
+mod chat;
 mod entrance;
 mod furniture;
 mod memory;

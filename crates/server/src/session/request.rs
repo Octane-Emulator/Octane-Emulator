@@ -6,6 +6,8 @@ use polaris_game::furniture::WallPlace;
 use polaris_game::{Direction, ItemId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use crate::chat::{Said, Tone};
+
 const USE_FLOOR_ITEM: Header = Header::new(99);
 const PONG_ASKED: Header = Header::new(295);
 const LEAVE_ROOM: Header = Header::new(105);
@@ -13,7 +15,15 @@ const MOVE_WALL_ITEM: Header = Header::new(168);
 const USE_WALL_ITEM: Header = Header::new(210);
 const MOVE_ITEM: Header = Header::new(248);
 const USER_DATA: Header = Header::new(357);
+const CHOOSE_BUBBLE: Header = Header::new(1030);
+const IGNORE_IN_ROOM: Header = Header::new(1117);
 const PLACE_ITEM: Header = Header::new(1258);
+const TALK: Header = Header::new(1314);
+const STOP_TYPING: Header = Header::new(1474);
+const WHISPER: Header = Header::new(1543);
+const START_TYPING: Header = Header::new(1597);
+const STOP_IGNORING: Header = Header::new(2061);
+const SHOUT: Header = Header::new(2085);
 const ROOM_DATA: Header = Header::new(2230);
 const ROOM_FLOOR: Header = Header::new(2300);
 const LOAD_ROOM: Header = Header::new(2312);
@@ -22,10 +32,12 @@ const DISCONNECT: Header = Header::new(2445);
 const MACHINE: Header = Header::new(2490);
 const INVENTORY: Header = Header::new(3150);
 const LOOK: Header = Header::new(3301);
+const IGNORE: Header = Header::new(3314);
 const WALK: Header = Header::new(3320);
 const PICK_UP: Header = Header::new(3456);
 /// What a client asks for the inventory with when it is in front of the hotel.
 const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
+const IGNORED_USERS: Header = Header::new(3878);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
 const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
@@ -39,6 +51,10 @@ pub const ENTRY_BURST: [Header; 4] = [LOAD_ROOM, FIRST_FLOOR, ROOM_FLOOR, ROOM_D
 
 /// How much of a machine's name is kept, which is as much as the client makes up.
 const MACHINE_LENGTH: usize = 64;
+
+/// How much of a colour to write in is kept, which is more than any that means something. Everybody in
+/// the room is sent it.
+const COLOUR_LENGTH: usize = 32;
 
 /// How soon a client may ask the same thing again. What comes sooner is not heard: a double click
 /// is one click.
@@ -99,6 +115,18 @@ pub enum Request {
     PickUp(ItemId),
     /// Somebody uses something.
     Use(ItemId),
+    /// Somebody says something.
+    Say(Said),
+    /// Somebody starts typing, or stops.
+    Type(bool),
+    /// It wants to know whom its user ignores.
+    IgnoredUsers,
+    /// Somebody wants to hear nothing more of this user.
+    Ignore(i32),
+    /// Somebody wants to hear this user again.
+    StopIgnoring(i32),
+    /// Somebody chooses the bubble they talk in, and perhaps how large they read, from 0 to 4.
+    ChooseBubble(i32, Option<i32>),
     /// It is going back to the front of the hotel.
     LeaveRoom,
     /// It is going.
@@ -161,11 +189,48 @@ impl Request {
             }
             // Which state the client expects it to get follows. It gets the one that comes next.
             USE_FLOOR_ITEM | USE_WALL_ITEM => Self::Use(ItemId::new(body.read_i32()?)),
+            TALK => said(&mut body, |text| (Tone::Talk, text))?,
+            SHOUT => said(&mut body, |text| (Tone::Shout, text))?,
+            // Whom to, and then what: a name has no space in it.
+            WHISPER => said(&mut body, |text| match text.split_once(' ') {
+                Some((name, text)) => (Tone::Whisper(name.to_owned()), text),
+                None => (Tone::Whisper(text.to_owned()), ""),
+            })?,
+            START_TYPING => Self::Type(true),
+            STOP_TYPING => Self::Type(false),
+            IGNORED_USERS => Self::IgnoredUsers,
+            IGNORE | IGNORE_IN_ROOM => Self::Ignore(body.read_i32()?),
+            STOP_IGNORING => Self::StopIgnoring(body.read_i32()?),
+            CHOOSE_BUBBLE => {
+                let bubble = body.read_i32()?;
+                let size = body.read_i32().ok().filter(|size| (0..=4).contains(size));
+                Self::ChooseBubble(bubble, size)
+            }
             LEAVE_ROOM => Self::LeaveRoom,
             DISCONNECT => Self::Disconnect,
             _ => return Ok(None),
         }))
     }
+}
+
+/// Something said, of which the words come first, and in them, for some, whom it is said to.
+fn said(
+    body: &mut PacketReader<'_>,
+    tone: impl FnOnce(&str) -> (Tone, &str),
+) -> Result<Request, ReadError> {
+    let text = body.read_string()?;
+    let (tone, text) = tone(&text);
+    Ok(Request::Say(Said {
+        tone,
+        text: text.to_owned(),
+        // Older clients leave out how it is to look.
+        bubble: body.read_i32().unwrap_or(0),
+        colour: body
+            .read_string_clamped()
+            .chars()
+            .take(COLOUR_LENGTH)
+            .collect(),
+    }))
 }
 
 fn position(body: &mut PacketReader<'_>) -> Result<Option<Position>, ReadError> {
@@ -207,6 +272,7 @@ mod tests {
     use polaris_protocol::{Header, PacketWriter, frame};
 
     use super::Request;
+    use crate::chat::{Said, Tone};
 
     /// Reads a packet with this body, as a client would have sent it.
     fn read(header: u16, write: impl Fn(&mut PacketWriter)) -> Option<Request> {
@@ -314,6 +380,68 @@ mod tests {
             request,
             Some(Request::Move(ItemId::new(12), nowhere, Direction::West))
         );
+    }
+
+    #[test]
+    fn a_whisper_begins_with_whom_it_is_to() {
+        let whisper = |text: &str| {
+            read(1543, |body| {
+                body.write_string(text).unwrap();
+                body.write_i32(5);
+                body.write_string("#ff0000").unwrap();
+            })
+        };
+        let to = |name: &str, text: &str| {
+            Some(Request::Say(Said {
+                tone: Tone::Whisper(name.to_owned()),
+                text: text.to_owned(),
+                bubble: 5,
+                colour: "#ff0000".to_owned(),
+            }))
+        };
+        assert_eq!(whisper("Bob see you there"), to("Bob", "see you there"));
+        assert_eq!(whisper("Bob"), to("Bob", ""));
+        assert_eq!(whisper(" hello"), to("", "hello"));
+    }
+
+    #[test]
+    fn something_said_is_plain_when_a_client_does_not_say_how_it_looks() {
+        let talk = |colour: &str| {
+            read(1314, |body| {
+                body.write_string("hello").unwrap();
+                if !colour.is_empty() {
+                    body.write_i32(0);
+                    body.write_string(colour).unwrap();
+                }
+            })
+        };
+        let said = |colour: &str| {
+            Some(Request::Say(Said {
+                tone: Tone::Talk,
+                text: "hello".to_owned(),
+                bubble: 0,
+                colour: colour.to_owned(),
+            }))
+        };
+        assert_eq!(talk(""), said(""));
+        assert_eq!(talk(&"x".repeat(5000)), said(&"x".repeat(32)));
+    }
+
+    #[test]
+    fn a_text_is_as_large_as_a_client_can_draw_it() {
+        let choose = |size| {
+            read(1030, |body| {
+                body.write_i32(7);
+                if let Some(size) = size {
+                    body.write_i32(size);
+                }
+            })
+        };
+        let chosen = |size| Some(Request::ChooseBubble(7, size));
+        assert_eq!(choose(None), chosen(None));
+        assert_eq!(choose(Some(4)), chosen(Some(4)));
+        assert_eq!(choose(Some(5)), chosen(None));
+        assert_eq!(choose(Some(-1)), chosen(None));
     }
 
     #[test]

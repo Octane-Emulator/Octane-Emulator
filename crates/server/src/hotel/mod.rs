@@ -8,6 +8,7 @@
 //! Between asking and being answered, anything may have happened. Whoever asked may be gone, or have
 //! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
 
+mod chat;
 mod entrance;
 mod furniture;
 mod rooms;
@@ -17,20 +18,22 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use polaris_game::{Arrangement, Command, Departure, Entry, Item, Room, VisitId};
+use polaris_game::{Command, Departure, Entry, Item, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
 use polaris_session::{ConnectionLimits, Visitor};
 
 use crate::account::Ban;
+use crate::chat::Editor;
 use crate::furniture::Catalogue;
 use crate::house::House;
+use crate::knowledge::{Knowledge, Texts};
 use crate::room::door::PasswordTries;
 use crate::room::occupant::Occupant;
 use crate::session::{Request, Session, packet};
 use crate::store::{Desk, Login, Store, StoreError};
-pub use rooms::{Found, Lookup};
+pub use rooms::{Found, Interior, Lookup};
 
 /// How many threads ask the database. What waits there waits for the network, not for a processor.
 const CLERKS: usize = 8;
@@ -63,12 +66,12 @@ pub enum Message {
         /// The room, and what they are to it.
         found: Found,
     },
-    /// The furniture of a room that is to open has been looked up.
+    /// What is in a room that is to open has been looked up.
     RoomFurnished {
         /// Which room.
         room: i32,
         /// What is in it.
-        arrangement: Result<Box<Arrangement>, StoreError>,
+        interior: Result<Box<Interior>, StoreError>,
     },
     /// Somebody's inventory has been looked up.
     InventoryRead {
@@ -142,6 +145,8 @@ impl Moment {
 pub struct Hotel {
     house: House,
     catalogue: Arc<Catalogue>,
+    editor: Editor,
+    texts: Texts,
     desk: Desk,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
@@ -149,6 +154,8 @@ pub struct Hotel {
     sessions: HashMap<ConnectionId, Session>,
     /// Which connection a user is on. Nobody is in twice.
     connections: HashMap<i32, ConnectionId>,
+    /// The same by their names, in small letters.
+    names: HashMap<String, ConnectionId>,
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, (ConnectionId, i32)>,
@@ -163,14 +170,14 @@ pub struct Hotel {
 }
 
 impl Hotel {
-    /// Opens a hotel with this furniture that takes in what is sent to `inbox`.
+    /// Opens a hotel that knows this much and takes in what is sent to `inbox`.
     ///
     /// # Errors
     ///
     /// [`OpenError`] when its threads cannot be started.
     pub fn open(
         house: House,
-        catalogue: Catalogue,
+        knowledge: Knowledge,
         store: &Arc<dyn Store>,
         inbox: Sender<Message>,
     ) -> Result<Self, OpenError> {
@@ -178,11 +185,14 @@ impl Hotel {
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
+            editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
+            texts: knowledge.texts,
+            catalogue: Arc::new(knowledge.catalogue),
             house,
-            catalogue: Arc::new(catalogue),
             inbox,
             sessions: HashMap::new(),
             connections: HashMap::new(),
+            names: HashMap::new(),
             visits: HashMap::new(),
             crowds: HashMap::new(),
             openings: HashMap::new(),
@@ -227,9 +237,7 @@ impl Hotel {
             Message::TicketChecked { id, login } => self.ticket_checked(id, login, now),
             Message::MachineChecked { id, ban } => self.machine_checked(id, ban, now),
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
-            Message::RoomFurnished { room, arrangement } => {
-                self.room_furnished(room, arrangement, now);
-            }
+            Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::InventoryRead { id, items } => self.inventory_read(id, items),
             Message::Furniture { room, entry } => self.furniture(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why),
@@ -330,6 +338,12 @@ impl Hotel {
             Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
             // Nowhere there is.
             Request::Walk(None) | Request::Look(None) | Request::MoveOnWall(_, None) => {}
+            Request::Say(said) => self.say(id, said, now),
+            Request::Type(is_typing) => self.act(id, |visit| Command::Type(visit, is_typing)),
+            Request::IgnoredUsers => self.list_ignored(id),
+            Request::Ignore(user) => self.ignore(id, user),
+            Request::StopIgnoring(user) => self.stop_ignoring(id, user),
+            Request::ChooseBubble(bubble, size) => self.choose_bubble(id, bubble, size, now),
             Request::LeaveRoom => self.leave_room(id),
         }
     }

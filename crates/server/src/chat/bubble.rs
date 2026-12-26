@@ -1,0 +1,101 @@
+//! Which speech bubbles there are, and who may wear them.
+//!
+//! The client draws a bubble by its number. It has some of its own, a hotel may sell others and list
+//! them in its database, and those it has added to its client without listing them are let through
+//! up to a number: only the client can know them.
+
+use std::collections::HashMap;
+
+use crate::account::Account;
+
+/// The bubble of somebody who has not chosen one, or may not wear the one they have.
+const PLAIN: i32 = 0;
+
+/// The last bubble that is let through without being listed.
+const LAST_UNLISTED: i32 = 1000;
+/// The bubbles of teams in a game, which only the hotel puts anybody in.
+const TEAMS: std::ops::RangeInclusive<i32> = 130..=133;
+
+/// The bubbles everybody may choose.
+const FOR_EVERYBODY: [i32; 7] = [PLAIN, 3, 4, 5, 6, 7, 23];
+/// The bubbles of the club.
+const FOR_THE_CLUB: [i32; 18] = [
+    9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 29,
+];
+/// The bubble of ambassadors.
+const FOR_AMBASSADORS: i32 = 37;
+
+const AMBASSADOR: &str = "acc_ambassador";
+const ANY_BUBBLE: &str = "acc_anychatcolor";
+
+/// A bubble a hotel has listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bubble {
+    /// Its number.
+    pub number: i32,
+    /// The permission it takes to be seen in it, or nothing.
+    pub permission: String,
+    /// Whether it is sold, and so only for those who have bought it.
+    pub is_sold: bool,
+}
+
+/// Every bubble there is.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Bubbles {
+    listed: HashMap<i32, Bubble>,
+    banned: Vec<i32>,
+}
+
+impl Bubbles {
+    /// The client's own bubbles and these, of which some are banned.
+    #[must_use]
+    pub fn new(listed: impl IntoIterator<Item = Bubble>, banned: Vec<i32>) -> Self {
+        Self {
+            listed: listed
+                .into_iter()
+                .map(|bubble| (bubble.number, bubble))
+                .collect(),
+            banned,
+        }
+    }
+
+    /// Whether somebody may choose a bubble to talk in.
+    #[must_use]
+    pub fn may_choose(&self, bubble: i32, account: &Account, now: i64) -> bool {
+        if account.rank.holds(ANY_BUBBLE) {
+            return true;
+        }
+        if self.banned.contains(&bubble) {
+            return false;
+        }
+        if self.listed.get(&bubble).is_some_and(|b| b.is_sold) {
+            return account.chat.owned_bubbles.contains(&bubble);
+        }
+        FOR_EVERYBODY.contains(&bubble)
+            || FOR_THE_CLUB.contains(&bubble) && account.is_in_club(now)
+            || bubble == FOR_AMBASSADORS && account.rank.holds(AMBASSADOR)
+    }
+
+    /// The bubble somebody is seen in who asks for this one.
+    #[must_use]
+    pub fn shown(&self, asked: i32, account: &Account, now: i64) -> i32 {
+        let bubble = self.known(asked);
+        let takes = match self.listed.get(&bubble) {
+            Some(listed) => listed.permission.as_str(),
+            None if bubble == FOR_AMBASSADORS => AMBASSADOR,
+            None => "",
+        };
+        let may_be_seen = self.may_choose(bubble, account, now)
+            && !TEAMS.contains(&bubble)
+            && (takes.is_empty() || account.rank.holds(takes));
+        if may_be_seen { bubble } else { PLAIN }
+    }
+
+    /// This bubble if there may be one with its number, and otherwise the plain one.
+    #[must_use]
+    pub fn known(&self, bubble: i32) -> i32 {
+        let is_known =
+            (PLAIN..=LAST_UNLISTED).contains(&bubble) || self.listed.contains_key(&bubble);
+        if is_known { bubble } else { PLAIN }
+    }
+}

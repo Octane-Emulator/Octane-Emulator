@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use polaris_game::room::packet::hotel_view;
 use polaris_game::{
-    Arrangement, Arrival, Command, Departure, Layout, Room, Rules, Settings, VisitId,
+    Arrangement, Arrival, ChatRules, Command, Departure, Layout, Room, Rules, Settings, VisitId,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -20,6 +20,7 @@ use super::entrance::key;
 use super::furniture::{Books, FURNITURE};
 use super::{Hotel, Message, Moment};
 use crate::account::Account;
+use crate::chat::{self, packet as chat_packet};
 use crate::house::House;
 use crate::room::door::{self, Turned};
 use crate::room::occupant::Occupant;
@@ -50,6 +51,15 @@ pub enum Lookup {
 
 /// What came of it: the room, and what the one who asked is to it.
 pub type Found = Result<Option<Box<(RoomRecord, Standing)>>, StoreError>;
+
+/// What a room is opened with, besides what is known of it at its door.
+#[derive(Debug)]
+pub struct Interior {
+    /// The furniture in it.
+    pub arrangement: Arrangement,
+    /// The words it does not allow.
+    pub banned_words: Vec<String>,
+}
 
 impl Hotel {
     /// A client wants to hear about a room.
@@ -231,13 +241,12 @@ impl Hotel {
                 FURNITURE,
                 move |store| {
                     let stored = store.furniture_in(room)?;
-                    Ok(Box::new(catalogue.arrange(
-                        stored,
-                        allows_underpass,
-                        now.seconds(),
-                    )))
+                    Ok(Box::new(Interior {
+                        arrangement: catalogue.arrange(stored, allows_underpass, now.seconds()),
+                        banned_words: store.banned_words(room)?,
+                    }))
                 },
-                move |arrangement| Message::RoomFurnished { room, arrangement },
+                move |interior| Message::RoomFurnished { room, interior },
             );
         }
     }
@@ -246,12 +255,12 @@ impl Hotel {
     pub(super) fn room_furnished(
         &mut self,
         room: i32,
-        arrangement: Result<Box<Arrangement>, StoreError>,
+        interior: Result<Box<Interior>, StoreError>,
         now: Moment,
     ) {
         let mut is_open = false;
-        let mut arrangement = arrangement
-            .inspect_err(|error| tracing::error!(room, %error, "its furniture is not known"))
+        let mut interior = interior
+            .inspect_err(|error| tracing::error!(room, %error, "what is in it is not known"))
             .ok();
         for id in self.openings.remove(&room).unwrap_or_default() {
             let Some(session) = self.sessions.get_mut(&id) else {
@@ -269,8 +278,8 @@ impl Hotel {
                     continue;
                 }
             };
-            if let Some(arrangement) = arrangement.take() {
-                is_open = self.open_room(&at.0, *arrangement);
+            if let Some(interior) = interior.take() {
+                is_open = self.open_room(&at.0, *interior);
             }
             if is_open {
                 self.go_in(id, *at, now);
@@ -293,9 +302,12 @@ impl Hotel {
         };
         self.next_visit = self.next_visit.wrapping_add(1);
         let visit = VisitId::new(self.next_visit);
+        let rights = standing.rights(&room, &guest.account.rank);
         guest.place = Place::Inside {
             room: room.id,
             visit,
+            rights,
+            protection: room.chat.protection,
         };
         self.visits.insert(visit, (id, room.id));
         let crowd = self.crowds.entry(room.id).or_default();
@@ -304,15 +316,17 @@ impl Hotel {
         let arrival = Arrival {
             visit,
             profile: guest.account.profile(standing.group_role()),
-            rights: standing.rights(&room, &guest.account.rank),
+            rights,
+            presence: chat::presence(&guest.account, &self.house.chat),
+            ears: chat::ears(&guest.account),
             welcome: welcome(&room, standing, &guest.account, &self.house, *crowd, now),
             client: Occupant::new(visit, outbound, self.inbox.clone()),
         };
         self.tell_room(room.id, Command::Enter(Box::new(arrival)));
     }
 
-    /// Opens a room with this furniture in it.
-    fn open_room(&self, room: &RoomRecord, arrangement: Arrangement) -> bool {
+    /// Opens a room with this in it.
+    fn open_room(&self, room: &RoomRecord, interior: Interior) -> bool {
         let model = &room.model;
         let layout = Layout::parse(
             &model.squares,
@@ -330,8 +344,8 @@ impl Hotel {
         let running = Room::new(
             RoomId::new(room.id),
             layout,
-            settings(room, &self.house),
-            arrangement,
+            settings(room, interior.banned_words, &self.house),
+            interior.arrangement,
             Books::new(room.id, self.inbox.clone()),
         );
         self.rooms
@@ -391,7 +405,7 @@ impl Hotel {
     pub(super) fn whereabouts(&self, id: ConnectionId) -> Option<(i32, VisitId)> {
         match &self.sessions.get(&id)?.stage {
             Stage::In(guest) => match guest.place {
-                Place::Inside { room, visit } => Some((room, visit)),
+                Place::Inside { room, visit, .. } => Some((room, visit)),
                 Place::Front | Place::OnTheWay { .. } | Place::AtDoor(_) | Place::AtOpening(_) => {
                     None
                 }
@@ -428,7 +442,7 @@ fn turn_away(session: &Session, room: &RoomRecord, why: Turned) {
 }
 
 /// How a room runs, by its own settings and the hotel's.
-fn settings(room: &RoomRecord, house: &House) -> Settings {
+fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Settings {
     Settings {
         walking: Rules {
             max_step_height: house.max_step_height,
@@ -444,6 +458,11 @@ fn settings(room: &RoomRecord, house: &House) -> Settings {
         idling: Some(house.idling.with_choice(room.idling)),
         wall_height: room.wall_height,
         furniture: house.furniture,
+        chat: ChatRules {
+            distance: room.chat.distance,
+            banned_words,
+            mask: house.chat.mask.clone(),
+        },
     }
 }
 
@@ -467,13 +486,18 @@ fn welcome(
         now: now.millis,
         max_furniture: house.furniture.total,
     };
-    let packets: Result<Vec<Packet>, WriteError> = [
+    let description = [
         packet::pane(room, rights),
         packet::thickness(room),
         packet::room_data(room, &occasion),
-    ]
-    .into_iter()
-    .collect();
+    ];
+    // Their client forgets that they are muted when it goes from room to room.
+    let mute = Some(account.chat.mute_left(now.seconds())).filter(|&left| left > 0);
+    let muted = mute.map(|left| [chat_packet::silenced(left), chat_packet::muted(left)]);
+    let packets: Result<Vec<Packet>, WriteError> = description
+        .into_iter()
+        .chain(muted.into_iter().flatten())
+        .collect();
     packets.unwrap_or_else(|error| {
         tracing::error!(room = room.id, %error, "a room cannot be described");
         Vec::new()

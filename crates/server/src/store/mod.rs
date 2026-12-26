@@ -11,6 +11,7 @@ mod columns;
 mod desk;
 mod mysql;
 
+use std::collections::HashMap;
 use std::net::IpAddr;
 
 use polaris_game::Item;
@@ -21,6 +22,7 @@ pub(crate) use self::columns::Columns;
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban};
+use crate::chat::{Bubble, Entry, Word};
 use crate::furniture::{Article, StoredItem};
 use crate::room::{RoomRecord, Standing};
 
@@ -152,4 +154,72 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn put_away(&self, item: &Item) -> Result<(), StoreError>;
+
+    /// What the hotel says, by the names of the texts.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn texts(&self) -> Result<HashMap<String, String>, StoreError>;
+
+    /// The words the hotel does not want to read in chat.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn words(&self) -> Result<Vec<Word>, StoreError>;
+
+    /// The speech bubbles the hotel has listed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn bubbles(&self) -> Result<Vec<Bubble>, StoreError>;
+
+    /// The words a room does not allow.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn banned_words(&self, room: i32) -> Result<Vec<String>, StoreError>;
+
+    /// Notes what somebody has said.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn log(&self, entry: &Entry) -> Result<(), StoreError>;
+
+    /// Notes until when somebody is muted.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn mute(&self, user: i32, until: i64) -> Result<(), StoreError>;
+
+    /// Notes that somebody ignores somebody else, and perhaps another no longer.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn ignore(&self, user: i32, other: i32, no_longer: Option<i32>) -> Result<(), StoreError>;
+
+    /// Notes that somebody ignores somebody else no longer.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn stop_ignoring(&self, user: i32, other: i32) -> Result<(), StoreError>;
+
+    /// Notes which bubble somebody talks in, and how large they read if they have chosen that.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn choose_bubble(
+        &self,
+        user: i32,
+        bubble: i32,
+        text_size: Option<i32>,
+    ) -> Result<(), StoreError>;
 }

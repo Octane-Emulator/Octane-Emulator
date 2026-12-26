@@ -6,6 +6,7 @@ use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
 use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Respect, Volumes};
+use crate::chat::{ChatRecord, table as chat};
 use crate::store::{Caller, Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -88,10 +89,13 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     };
     let mut row = Columns(row);
     let rank = rank(conn, &mut row)?;
-    account(&mut row, rank).map(Some)
+    let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
+    account(&mut row, rank, chat).map(Some)
 }
 
 /// One row of it all. The user comes first: a name that their settings use as well is then theirs.
+///
+/// The settings have a column for the end of the club as well, which nothing writes any more.
 fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
     Ok(conn.exec_first(
         "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, \
@@ -103,6 +107,9 @@ fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
              r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
              g.id AS group_id, g.name AS group_name, \
              i.icon_key, v.display_order, \
+             (SELECT MAX(c.timestamp_start + c.duration) FROM users_subscriptions c \
+              WHERE c.user_id = u.id AND c.subscription_type = 'HABBO_CLUB' AND c.active = 1) \
+                 AS club_until, \
              p.text AS prefix_text, p.color AS prefix_colour, p.icon AS prefix_icon, \
              p.effect AS prefix_effect, p.font AS prefix_font \
          FROM users u \
@@ -144,7 +151,7 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
     })
 }
 
-fn account(row: &mut Columns, rank: Rank) -> Result<Account, StoreError> {
+fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
         name: row.get("username")?,
@@ -182,12 +189,13 @@ fn account(row: &mut Columns, rank: Rank) -> Result<Account, StoreError> {
             for_pets: row.get("daily_pet_respect_points")?,
             replenishes_left: row.get("daily_respect_replenishes")?,
         },
-        club_until: row.get("club_expire_timestamp")?,
+        club_until: row.get_or("club_until", 0)?,
         may_change_name: row.flag("allow_name_change")?,
         may_trade: row.flag("can_trade")?,
         has_earned_trading: row.flag("perk_trade")?,
         is_safety_locked: row.flag("safety_locked")?,
         preferences: preferences(row)?,
+        chat,
     })
 }
 

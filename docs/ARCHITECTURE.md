@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms and plain furniture **done**, 126 tests; chat next |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture and chat **done**, 151 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking and furniture **done**, 94 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture and chat **done**, 138 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -127,8 +127,8 @@ git worktree add ../polaris-rs-oracle 6122213
 What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, came the same way from
 `dev` at `3b10d6a`: the composers were the emulator's own and only what they ask was made up. Its
 opening comment says what every field is, which is all it takes to ask the same again. So did
-`inventory.txt` beside it, `furnished_rooms.txt` and `furniture_kinds.txt` in `game`, and `badges.txt` in
-`badge`.
+`inventory.txt` and `chat.txt` beside it, `furnished_rooms.txt`, `furniture_kinds.txt` and `chat.txt` in
+`game`, and `badges.txt` in `badge`.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
@@ -239,7 +239,7 @@ was refused, and if the room goes before it has answered, everything on its way 
 **Everything about furniture is written by one clerk**, in the order it happened. When the hotel closes,
 the rooms go first and what they still had to say is written after them.
 
-**The crate is laid out by subject.** An account, a room, furniture and a session each keep together what they are,
+**The crate is laid out by subject.** An account, a room, furniture, chat and a session each keep together what they are,
 what a client is told of them and how they are read from the database. A new subject is a new folder.
 
 **How a connection is closed says whether to come back.** The client reconnects by itself after any close
@@ -455,6 +455,40 @@ Where this differs from the emulator, on purpose:
 
 Not here yet: dimmers, vending machines, teleporters, gifts, games, stickies, the height people build at,
 and the countdown of what is rented.
+
+## Talking
+
+What somebody says is worked out in two places, by who knows what:
+
+| Where | Decides |
+|---|---|
+| `chat/` in `server` | whether they are muted or say too much, what the filter leaves of it, the smiley in it, and the bubble |
+| `room/chat/` in `game` | who is near enough, who does not want to hear it, whose own words are taken out of their copy, and which way heads turn |
+
+**A line is written down before anything is done to it**, for the log is wanted most for the lines nobody
+got to read. Only whoever is muted is not listened to at all.
+
+**What is heard is the emulator's.** Two golden files hold it. One has rooms in which people of every kind
+talk, shout and whisper at every distance, with every packet each of them was sent. The other has lines
+made up from filtered words, look-alike letters, colours and smileys, with what the emulator let through
+of each, and which letter it takes every sign of Unicode for.
+
+**What there is to know about chat is read once**, when the hotel opens: the words, the bubbles and the
+texts, beside the catalogue. A room's own words come with its furniture, before it opens.
+
+Where this differs from the emulator, on purpose:
+
+| Thing | The emulator | Here |
+|---|---|---|
+| The room in the log | where the speaker is when the log is written, a moment later; none at all if they have left | where it was said |
+| Lines said of late, which flooding is judged by | one is forgotten whenever the room's clock strikes | one is forgotten a second after it was said |
+| A filtered word with capitals in it | never found | found, however it is written |
+| A line cut to length in the middle of an emoji | ends in half of one | ends before it |
+| A copy with somebody's own words taken out | loses the line's colour | keeps it |
+
+Not here yet: commands, so a line that begins with a colon is said aloud; mentions; bots, wired and
+furniture that listen; tents and places that mute; mutes by the owner of a room; the ticket and the notice to staff
+that a reported word raises; and changing the words of a room or one's own.
 
 ## Guild badges
 

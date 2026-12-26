@@ -2,6 +2,7 @@
 
 use polaris_protocol::Packet;
 
+use super::chat::{Ears, Line, Presence};
 use super::profile::Profile;
 use super::rights::Rights;
 use super::visitor::VisitId;
@@ -18,6 +19,10 @@ pub struct Arrival<C> {
     /// What they may do in the room. The others see it, and the owner is never shown out for doing
     /// nothing.
     pub rights: Rights,
+    /// How they come across when they say something.
+    pub presence: Presence,
+    /// What they hear of what the others say.
+    pub ears: Ears,
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,
@@ -46,6 +51,17 @@ pub enum Command<C> {
     Walk(VisitId, Position),
     /// Somebody clicked a square to look at it.
     Look(VisitId, Position),
+    /// Somebody says something they may say. A whisper to somebody who is not there is ignored.
+    Say(VisitId, Box<Line>),
+    /// Somebody tried to say something they may not. The others do not hear it, but they are awake,
+    /// and have stopped typing.
+    SayNothing(VisitId),
+    /// Somebody starts typing, or stops.
+    Type(VisitId, bool),
+    /// Somebody hears differently from now on, having come to ignore someone, for one.
+    Hear(VisitId, Box<Ears>),
+    /// The hotel has something to tell somebody, to be shown to them alone in a bubble of their own.
+    Notify(VisitId, String),
     /// Somebody puts something of theirs in the room. The [`Ledger`](super::Ledger) says what became
     /// of it, unless the room is gone before it could be put there.
     Place(VisitId, Box<Item>, Placement),

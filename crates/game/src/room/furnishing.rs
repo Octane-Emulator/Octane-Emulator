@@ -5,7 +5,7 @@ use tracing::error;
 use super::command::Placement;
 use super::ledger::Entry;
 use super::rights::Rights;
-use super::visitor::{Client, VisitId, Visitor};
+use super::visitor::{Client, VisitId};
 use super::{Room, packet as room_packet};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::{Refusal, Site};
@@ -339,9 +339,5 @@ impl<C: Client> Room<C> {
             others,
             limits: self.settings.furniture,
         }
-    }
-
-    fn visitor(&self, visit: VisitId) -> Option<&Visitor<C>> {
-        self.visitors.iter().find(|visitor| visitor.visit == visit)
     }
 }

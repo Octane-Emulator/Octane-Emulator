@@ -8,6 +8,7 @@ use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
 use polaris_game::{Definition, IdleChoice, Item, ItemId};
 
 use crate::account::{Account, Preferences, Rank, Respect};
+use crate::chat::ChatRecord;
 use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::room::{Access, Chat, Model, Moderation, Papers, RoomRecord};
 
@@ -43,6 +44,7 @@ pub fn account(id: i32) -> Account {
         has_earned_trading: false,
         is_safety_locked: false,
         preferences: Preferences::default(),
+        chat: ChatRecord::default(),
     }
 }
 

@@ -9,6 +9,7 @@ pub(crate) mod table;
 use polaris_game::Profile;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
 
+use crate::chat::ChatRecord;
 pub use rank::{Grant, Rank};
 
 /// An account, as it is when its user comes in.
@@ -58,6 +59,8 @@ pub struct Account {
     pub is_safety_locked: bool,
     /// How they like their client.
     pub preferences: Preferences,
+    /// How they take part in chat.
+    pub chat: ChatRecord,
 }
 
 /// Respects given and received.

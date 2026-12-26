@@ -276,7 +276,7 @@ async fn a_hotel_that_does_not_know_its_furniture_does_not_open() {
     let opened = World::with(|tables| tables.is_down = true).await;
     assert!(matches!(
         opened.outcome().await,
-        Err(RunError::Catalogue(_))
+        Err(RunError::Knowledge(_))
     ));
 }
 

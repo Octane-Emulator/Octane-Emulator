@@ -1,0 +1,265 @@
+//! Who hears what, and what they do about it.
+
+use polaris_protocol::Packet;
+
+use super::{Ears, Emotion, Line, Presence, Voice, mask};
+use crate::floor::{Direction, Position};
+use crate::room::profile::NameStyle;
+use crate::room::visitor::{Client, VisitId, Visitor};
+use crate::room::{Rights, Room, packet};
+use crate::walking::Status;
+
+/// How many cycles somebody looks at whoever has said something: five seconds.
+const GLANCE_CYCLES: u32 = 10;
+
+/// The bubble the hotel's notices are shown in.
+const NOTICE_BUBBLE: i32 = 1;
+
+/// A look at whoever has just said something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::room) struct Glance {
+    head: Direction,
+    cycles_left: u32,
+}
+
+impl<C> Visitor<C> {
+    /// Has them look at whoever says something, if they are free to and can see them from where they
+    /// stand.
+    fn glance_at(&mut self, speaker: Position) {
+        let is_busy = self.unit.is_walking()
+            || [Status::Move, Status::Sit, Status::Lay]
+                .into_iter()
+                .any(|status| self.unit.status(status).is_some());
+        if !is_busy && !self.idleness.is_asleep() && self.unit.glance_at(speaker) {
+            self.glance = Some(Glance {
+                head: self.unit.head(),
+                cycles_left: GLANCE_CYCLES,
+            });
+        }
+    }
+
+    /// Lets some cycles go by for a look. They look ahead again once its time is up, unless they have
+    /// turned their head since, or set off.
+    pub(in crate::room) fn pass_glance(&mut self, cycles: u32) {
+        let Some(glance) = &mut self.glance else {
+            return;
+        };
+        glance.cycles_left = glance.cycles_left.saturating_sub(cycles);
+        if glance.cycles_left > 0 {
+            return;
+        }
+        if self.unit.head() == glance.head && !self.unit.is_walking() {
+            self.unit.look_ahead();
+        }
+        self.glance = None;
+    }
+}
+
+/// A line put into packets: for whoever hears it as it is, and what goes around it.
+struct Spoken {
+    line: Packet,
+    /// The speaker's name with their rank, and without it again.
+    title: Option<(Packet, Packet)>,
+}
+
+impl<C: Client> Room<C> {
+    /// Somebody says something.
+    pub(in crate::room) fn say(&mut self, visit: VisitId, mut line: Line) {
+        if let Voice::Whisper(to) = line.voice
+            && !self.visitors.iter().any(|v| v.profile.id == to)
+        {
+            return;
+        }
+        self.say_nothing(visit);
+        let Some(speaker) = self.visitor(visit) else {
+            return;
+        };
+        if line.text.is_empty() {
+            return;
+        }
+
+        let rules = &self.settings.chat;
+        if !speaker.presence.is_unfiltered {
+            line.text = mask::censor(&line.text, &rules.banned_words).into_owned();
+        }
+        line.text
+            .truncate(line.text.trim_end_matches(is_space).len());
+        if line.text.is_empty() {
+            line.text.push(' ');
+        }
+
+        let Some(spoken) = self.put_into_packets(speaker, &line) else {
+            return;
+        };
+        let mut hearers = Vec::new();
+        for (index, listener) in self.visitors.iter().enumerate() {
+            if self.reaches(speaker, listener, line.voice)
+                && !listener.ears.are_shut_to(speaker.profile.id)
+            {
+                self.deliver(speaker, listener, &line, &spoken);
+                hearers.push(index);
+            }
+        }
+        if let Voice::Whisper(to) = line.voice {
+            self.repeat_whisper(speaker, to, line);
+            return;
+        }
+
+        let from = speaker.unit.position();
+        for index in hearers {
+            // Whoever says it stands on the very square, which nobody looks at from there.
+            if let Some(hearer) = self.visitors.get_mut(index) {
+                hearer.glance_at(from);
+            }
+        }
+    }
+
+    /// Somebody has done with a line, whether it was said or not: they are awake, and not typing.
+    pub(in crate::room) fn say_nothing(&mut self, visit: VisitId) {
+        let Some(speaker) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        let unit = speaker.unit.id();
+        if speaker.idleness.stir() {
+            self.tell_idle(unit, false);
+        }
+        self.tell(packet::typing(unit, false));
+    }
+
+    /// Somebody starts or stops typing.
+    pub(in crate::room) fn type_away(&self, visit: VisitId, is_typing: bool) {
+        if let Some(visitor) = self.visitor(visit) {
+            self.tell(packet::typing(visitor.unit.id(), is_typing));
+        }
+    }
+
+    /// The hotel tells somebody something in a bubble of their own.
+    pub(in crate::room) fn notify(&self, visit: VisitId, text: String) {
+        let Some(visitor) = self.visitor(visit) else {
+            return;
+        };
+        let notice = Line {
+            voice: Voice::Whisper(visitor.profile.id),
+            text,
+            emotion: Emotion::None,
+            bubble: NOTICE_BUBBLE,
+            colour: String::new(),
+        };
+        let packet = packet::line(&notice, visitor.unit.id(), &NameStyle::default());
+        self.tell_one(visit, packet);
+    }
+
+    /// Somebody hears differently from now on.
+    pub(in crate::room) fn hear(&mut self, visit: VisitId, ears: Ears) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.ears = ears;
+        }
+    }
+
+    /// Tells the clients of the last to come in and of everybody else whom of each other they ignore.
+    pub(in crate::room) fn tell_who_ignores_whom(&self) {
+        let Some((newcomer, residents)) = self.visitors.split_last() else {
+            return;
+        };
+        for resident in residents {
+            for (one, other) in [(resident, newcomer), (newcomer, resident)] {
+                if one.ears.ignored.contains(&other.profile.id) {
+                    let packet = packet::ignoring(other.profile.id, packet::Ignoring::Begun);
+                    self.tell_one(one.visit, packet);
+                }
+            }
+        }
+    }
+
+    fn put_into_packets(&self, speaker: &Visitor<C>, line: &Line) -> Option<Spoken> {
+        let unit = speaker.unit.id();
+        let profile = &speaker.profile;
+        let Presence { titled_name, .. } = &speaker.presence;
+        let named = |name: &str| self.sound(packet::named(profile.id, unit, name));
+        Some(Spoken {
+            line: self.sound(packet::line(line, unit, &profile.name_style))?,
+            title: titled_name
+                .as_deref()
+                .and_then(|titled| Some((named(titled)?, named(&profile.name)?))),
+        })
+    }
+
+    /// Whether a line said this way gets as far as somebody.
+    fn reaches(&self, speaker: &Visitor<C>, listener: &Visitor<C>, voice: Voice) -> bool {
+        if listener.visit == speaker.visit {
+            return true;
+        }
+        match voice {
+            Voice::Shout => true,
+            Voice::Whisper(to) => listener.profile.id == to,
+            Voice::Talk => {
+                let (from, to) = (speaker.unit.position(), listener.unit.position());
+                speaker.presence.carries
+                    || listener.rights != Rights::None
+                    || from.distance(to) <= f64::from(self.settings.chat.distance)
+            }
+        }
+    }
+
+    /// Sends somebody a line that has reached them.
+    fn deliver(&self, speaker: &Visitor<C>, listener: &Visitor<C>, line: &Line, spoken: &Spoken) {
+        let is_whispered = matches!(line.voice, Voice::Whisper(_));
+        let title = spoken
+            .title
+            .as_ref()
+            .filter(|_| is_whispered || !listener.ears.draws_old_chat);
+
+        if let Some((titled, _)) = title {
+            listener.client.send(titled);
+        }
+        match self.veiled(speaker, listener, line) {
+            Some(veiled) => listener.client.send(&veiled),
+            None => listener.client.send(&spoken.line),
+        }
+        if let Some((_, plain)) = title {
+            listener.client.send(plain);
+        }
+    }
+
+    /// The line as somebody gets it who does not want to read a word that is in it.
+    fn veiled(&self, speaker: &Visitor<C>, listener: &Visitor<C>, line: &Line) -> Option<Packet> {
+        if listener.visit == speaker.visit || listener.ears.masked.is_empty() {
+            return None;
+        }
+        let text = mask::veil(&line.text, &listener.ears.masked, &self.settings.chat.mask);
+        if text == line.text {
+            return None;
+        }
+        let veiled = Line {
+            text: text.into_owned(),
+            ..line.clone()
+        };
+        let style = &speaker.profile.name_style;
+        self.sound(packet::line(&veiled, speaker.unit.id(), style))
+    }
+
+    /// Shows a whisper to those it is not between who may see it.
+    fn repeat_whisper(&self, speaker: &Visitor<C>, to: i32, mut line: Line) {
+        let mut others = self
+            .visitors
+            .iter()
+            .filter(|v| v.ears.hears_whispers && v.visit != speaker.visit && v.profile.id != to)
+            .peekable();
+        let Some(target) = self.visitors.iter().find(|v| v.profile.id == to) else {
+            return;
+        };
+        if others.peek().is_none() {
+            return;
+        }
+        line.text = format!("To {}: {}", target.profile.name, line.text);
+        let packet = packet::line(&line, speaker.unit.id(), &speaker.profile.name_style);
+        if let Some(packet) = self.sound(packet) {
+            others.for_each(|other| other.client.send(&packet));
+        }
+    }
+}
+
+/// What the reference implementation takes for space at the end of a line.
+const fn is_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c')
+}

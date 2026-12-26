@@ -19,9 +19,10 @@
 //!
 //! # What a room does not decide
 //!
-//! Who may come in. Passwords, bans, full rooms and doorbells are settled before
-//! [`Command::Enter`] is sent.
+//! Who may come in, and what may be said. Passwords, bans, full rooms and doorbells are settled before
+//! [`Command::Enter`] is sent, and mutes, floods and the hotel's own filter before [`Command::Say`].
 
+pub mod chat;
 pub mod idle;
 pub mod packet;
 pub mod profile;
@@ -39,6 +40,7 @@ use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
 
+pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use command::{Arrival, Command, Placement};
 pub use idle::{IdleChoice, IdleRules};
 pub use ledger::{Entry, Ledger};
@@ -58,7 +60,7 @@ use visitor::{Clicks, Visitor};
 const EMPTY_CYCLES: u32 = 60;
 
 /// How a room is set up.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     /// How its people may walk. The room fills in where the door is.
     pub walking: Rules,
@@ -70,6 +72,8 @@ pub struct Settings {
     pub wall_height: i32,
     /// How much furniture it holds.
     pub furniture: Limits,
+    /// What holds for its chat.
+    pub chat: ChatRules,
 }
 
 impl Default for Settings {
@@ -80,6 +84,7 @@ impl Default for Settings {
             idling: Some(IdleRules::default()),
             wall_height: -1,
             furniture: Limits::default(),
+            chat: ChatRules::default(),
         }
     }
 }
@@ -119,9 +124,9 @@ impl<C: Client> Room<C> {
     ) -> Self {
         Self {
             id,
-            settings,
             ledger: Box::new(ledger),
             ground: Ground::new(layout, arrangement, settings.walking),
+            settings,
             visitors: Vec::new(),
             next_unit: 0,
             empty_cycles: 0,
@@ -150,10 +155,13 @@ impl<C: Client> Room<C> {
             visit: arrival.visit,
             profile: arrival.profile,
             rights: arrival.rights,
+            presence: arrival.presence,
+            ears: arrival.ears,
             client: arrival.client,
             unit,
             idleness: Idleness::default(),
             clicks: Clicks::default(),
+            glance: None,
             is_leaving: false,
         };
 
@@ -211,6 +219,7 @@ impl<C: Client> Room<C> {
                 newcomer.client.send(&packet);
             }
         }
+        self.tell_who_ignores_whom();
         for packet in welcome {
             newcomer.client.send(packet);
         }
@@ -272,6 +281,8 @@ impl<C: Client> Room<C> {
                 dozing.push((unit, false));
             }
 
+            visitor.pass_glance(cycles);
+
             let from = visitor.unit.position();
             if self.ground.step(&mut visitor.unit) {
                 records.push(visitor.unit.announce());
@@ -309,6 +320,10 @@ impl<C: Client> Room<C> {
         }
     }
 
+    fn visitor(&self, visit: VisitId) -> Option<&Visitor<C>> {
+        self.visitors.iter().find(|visitor| visitor.visit == visit)
+    }
+
     fn tell_idle(&self, unit: i32, asleep: bool) {
         if let Some(packet) = self.sound(packet::user_idle(unit, asleep)) {
             self.broadcast(&packet);
@@ -325,7 +340,7 @@ impl<C: Client> Room<C> {
     /// Tells one person.
     fn tell_one(&self, visit: VisitId, packet: Result<Packet, WriteError>) {
         if let Some(packet) = self.sound(packet)
-            && let Some(visitor) = self.visitors.iter().find(|v| v.visit == visit)
+            && let Some(visitor) = self.visitor(visit)
         {
             visitor.client.send(&packet);
         }
@@ -361,6 +376,11 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             }
             Command::Walk(visit, to) => self.walk(visit, to),
             Command::Look(visit, at) => self.look(visit, at),
+            Command::Say(visit, line) => self.say(visit, *line),
+            Command::SayNothing(visit) => self.say_nothing(visit),
+            Command::Type(visit, is_typing) => self.type_away(visit, is_typing),
+            Command::Hear(visit, ears) => self.hear(visit, *ears),
+            Command::Notify(visit, text) => self.notify(visit, text),
             Command::Place(visit, item, at) => self.place(visit, &item, at),
             Command::Move(visit, item, to, rotation) => self.move_item(visit, item, to, rotation),
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),

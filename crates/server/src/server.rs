@@ -9,9 +9,9 @@ use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
-use crate::furniture::Catalogue;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
+use crate::knowledge::Knowledge;
 use crate::session::{ENTRY_BURST, PONG, packet};
 use crate::store::{Store, StoreError};
 
@@ -21,9 +21,9 @@ pub enum RunError {
     /// It never opened.
     #[error(transparent)]
     Open(#[from] OpenError),
-    /// Nobody knows what furniture there is.
-    #[error("the furniture could not be looked up: {0}")]
-    Catalogue(#[from] StoreError),
+    /// What it has to know could not be read.
+    #[error("what the hotel has to know could not be looked up: {0}")]
+    Knowledge(#[from] StoreError),
     /// There is nothing to ping its clients with.
     #[error("the ping could not be written: {0}")]
     Ping(#[from] WriteError),
@@ -56,15 +56,17 @@ pub async fn run(
     };
 
     let asked = Arc::clone(&store);
-    let catalogue: Catalogue = tokio::task::spawn_blocking(move || asked.catalogue())
+    let knowledge = tokio::task::spawn_blocking(move || Knowledge::gather(&*asked))
         .await
-        .map_err(|_| StoreError::Panicked)??
-        .into_iter()
-        .collect();
-    tracing::info!(pieces = catalogue.len(), "the furniture is known");
+        .map_err(|_| StoreError::Panicked)??;
+    tracing::info!(
+        furniture = knowledge.catalogue.len(),
+        words = knowledge.words.len(),
+        "the hotel knows what it needs"
+    );
 
     let (inbox, messages) = channel();
-    let hotel = Hotel::open(house, catalogue, &store, inbox.clone())?;
+    let hotel = Hotel::open(house, knowledge, &store, inbox.clone())?;
     let (closed, mut has_closed) = oneshot::channel::<()>();
     let thread = Builder::new()
         .name("hotel".to_owned())

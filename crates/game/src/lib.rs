@@ -5,7 +5,7 @@
 //! - [`floor`] is the squares, read from the model a hotel stores.
 //! - [`walking`] is units, and the way they find across the floor.
 //! - [`furniture`] is what stands on the squares, and how people sit, lie and walk on it.
-//! - [`room`] puts people on it, runs them a cycle at a time, and tells their clients.
+//! - [`room`] puts people on it, runs them a cycle at a time, has them talk, and tells their clients.
 //!
 //! # What the floor does not carry
 //!
@@ -23,7 +23,7 @@ pub mod walking;
 pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
 pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::{
-    Arrival, Client, Command, Departure, Entry, IdleChoice, IdleRules, Ledger, Placement, Profile,
-    Rights, Room, Settings, VisitId,
+    Arrival, ChatRules, Client, Command, Departure, Ears, Emotion, Entry, IdleChoice, IdleRules,
+    Ledger, Line, Placement, Presence, Profile, Rights, Room, Settings, VisitId, Voice,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

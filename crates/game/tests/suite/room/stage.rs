@@ -1,0 +1,205 @@
+//! What the tests of a running room have in common: a small room, and clients that write down what
+//! they hear.
+
+use std::sync::{Arc, Mutex};
+
+use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
+use polaris_game::{
+    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
+    Position, Presence, Profile, Rights, Room, Settings, VisitId, Voice,
+};
+use polaris_protocol::{Packet, PacketReader};
+use polaris_runtime::{Next, Room as _, RoomId, Tick};
+
+/// Something a client was told, in words.
+pub(super) type Heard = Arc<Mutex<Vec<String>>>;
+
+/// A client that writes down what it hears.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Ear(pub(super) Heard);
+
+impl Ear {
+    /// What it heard since last asked.
+    pub(super) fn take(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+
+    fn note(&self, what: String) {
+        self.0.lock().unwrap().push(what);
+    }
+}
+
+impl Client for Ear {
+    fn send(&self, packet: &Packet) {
+        self.note(in_words(packet));
+    }
+
+    fn left(self, why: Departure) {
+        self.note(format!("left: {why:?}"));
+    }
+}
+
+struct NoLedger;
+
+impl Ledger for NoLedger {
+    fn enter(&self, entry: Entry) {
+        panic!("there is no furniture here: {entry:?}");
+    }
+}
+
+/// Reads a packet the way the client does, as far as the tests ask.
+fn in_words(packet: &Packet) -> String {
+    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        .unwrap()
+        .unwrap();
+    let mut body = PacketReader::new(frame.body);
+    match packet.header().get() {
+        122 => "hotel view".to_owned(),
+        374 => format!("users: {}", body.read_i32().unwrap()),
+        1301 => "floor".to_owned(),
+        1369 => "things on the walls".to_owned(),
+        1778 => "things on the floor".to_owned(),
+        2753 => "heights".to_owned(),
+        2661 => format!("removed {}", body.read_string().unwrap()),
+        1797 => {
+            let unit = body.read_i32().unwrap();
+            let asleep = body.read_bool().unwrap();
+            format!("{unit} {}", if asleep { "sleeps" } else { "wakes" })
+        }
+        1640 => (0..body.read_i32().unwrap())
+            .map(|_| {
+                let unit = body.read_i32().unwrap();
+                let (x, y) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+                body.read_string().unwrap();
+                body.read_i32().unwrap();
+                let facing = body.read_i32().unwrap();
+                // Everybody has rights of some level, if only none; it is not worth repeating.
+                let statuses = body.read_string().unwrap().replace("flatctrl 0/", "");
+                format!("{unit} at {x},{y} facing {facing} {statuses}")
+            })
+            .collect::<Vec<_>>()
+            .join("; "),
+        207 => {
+            let state = body.read_i32().unwrap();
+            let user = body.read_i32().unwrap();
+            format!("ignoring {user}: {state}")
+        }
+        1717 => {
+            let unit = body.read_i32().unwrap();
+            let is_typing = body.read_i32().unwrap() == 1;
+            format!(
+                "{unit} {}",
+                if is_typing { "types" } else { "stops typing" }
+            )
+        }
+        2182 => {
+            body.read_bytes(8).unwrap();
+            format!("named {}", body.read_string().unwrap())
+        }
+        header @ (1036 | 1446 | 2704) => {
+            let manner = match header {
+                1036 => "shouts",
+                1446 => "says",
+                _ => "whispers",
+            };
+            let unit = body.read_i32().unwrap();
+            format!("{unit} {manner} {}", body.read_string().unwrap())
+        }
+        other => panic!("a packet the tests do not know: {other}"),
+    }
+}
+
+/// A floor five squares by three, its door in the middle of the left side, facing in.
+const MODEL: &str = "00000\r\n00000\r\n00000";
+pub(super) const DOOR: Position = Position::new(0, 1);
+
+pub(super) fn at(x: u16, y: u16) -> Position {
+    Position::new(x, y)
+}
+
+/// A room without furniture, and so with nothing to enter in its ledger.
+pub(super) fn bare(layout: Layout, settings: Settings) -> Room<Ear> {
+    Room::new(
+        RoomId::new(1),
+        layout,
+        settings,
+        Arrangement::default(),
+        NoLedger,
+    )
+}
+
+pub(super) fn room_with(settings: Settings) -> Room<Ear> {
+    let layout = Layout::parse(MODEL, 0, 1, 2).unwrap();
+    bare(layout, settings)
+}
+
+pub(super) fn room() -> Room<Ear> {
+    room_with(Settings::default())
+}
+
+fn profile(id: i32) -> Profile {
+    Profile {
+        id,
+        name: format!("user {id}"),
+        motto: String::new(),
+        figure: "hd-180-1".to_owned(),
+        gender: Gender::Female,
+        backdrop: Backdrop::default(),
+        pose: Pose::default(),
+        name_style: NameStyle::default(),
+        favourite_group: None,
+        group_role: GroupRole::None,
+        achievement_score: 0,
+        badge_rank: None,
+    }
+}
+
+pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
+    Arrival {
+        visit: VisitId::new(visit),
+        profile: profile(user),
+        rights: Rights::None,
+        presence: Presence::default(),
+        ears: Ears::default(),
+        welcome: Vec::new(),
+        client: client.clone(),
+    }
+}
+
+/// Lets a user in, as a visit with the same number, and forgets the greeting.
+pub(super) fn enter(room: &mut Room<Ear>, user: u8) -> (VisitId, Ear) {
+    let ear = Ear::default();
+    room.apply(Command::Enter(Box::new(arrival(
+        i32::from(user),
+        u64::from(user),
+        &ear,
+    ))));
+    ear.take();
+    (VisitId::new(u64::from(user)), ear)
+}
+
+pub(super) fn tick(room: &mut Room<Ear>) -> Next {
+    room.tick(Tick {
+        count: 0,
+        skipped: 0,
+    })
+}
+
+/// Walks somebody off the door and lets them arrive, so that the next can come in on free ground.
+pub(super) fn settle(room: &mut Room<Ear>, visit: VisitId, to: Position) {
+    room.apply(Command::Walk(visit, to));
+    for _ in 0..8 {
+        tick(room);
+    }
+}
+
+/// A line as somebody says it who does not care how it looks.
+pub(super) fn line(voice: Voice, text: &str) -> Line {
+    Line {
+        voice,
+        text: text.to_owned(),
+        emotion: Emotion::None,
+        bubble: 0,
+        colour: String::new(),
+    }
+}

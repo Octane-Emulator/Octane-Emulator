@@ -9,6 +9,7 @@ use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, table as accounts};
+use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::room::{RoomRecord, Standing, table as rooms};
 
@@ -145,5 +146,50 @@ impl Store for MySqlStore {
 
     fn put_away(&self, item: &Item) -> Result<(), StoreError> {
         furniture::put_away(&mut self.database.conn()?, item)
+    }
+
+    fn texts(&self) -> Result<HashMap<String, String>, StoreError> {
+        let rows: Vec<(String, String)> = self
+            .database
+            .conn()?
+            .exec("SELECT `key`, `value` FROM emulator_texts", ())?;
+        Ok(rows.into_iter().collect())
+    }
+
+    fn words(&self) -> Result<Vec<Word>, StoreError> {
+        chat::words(&mut self.database.conn()?)
+    }
+
+    fn bubbles(&self) -> Result<Vec<Bubble>, StoreError> {
+        chat::bubbles(&mut self.database.conn()?)
+    }
+
+    fn banned_words(&self, room: i32) -> Result<Vec<String>, StoreError> {
+        chat::banned_words(&mut self.database.conn()?, room)
+    }
+
+    fn log(&self, entry: &Entry) -> Result<(), StoreError> {
+        chat::log(&mut self.database.conn()?, entry)
+    }
+
+    fn mute(&self, user: i32, until: i64) -> Result<(), StoreError> {
+        chat::mute(&mut self.database.conn()?, user, until)
+    }
+
+    fn ignore(&self, user: i32, other: i32, no_longer: Option<i32>) -> Result<(), StoreError> {
+        chat::ignore(&mut self.database.conn()?, user, other, no_longer)
+    }
+
+    fn stop_ignoring(&self, user: i32, other: i32) -> Result<(), StoreError> {
+        chat::stop_ignoring(&mut self.database.conn()?, user, other)
+    }
+
+    fn choose_bubble(
+        &self,
+        user: i32,
+        bubble: i32,
+        text_size: Option<i32>,
+    ) -> Result<(), StoreError> {
+        chat::choose_bubble(&mut self.database.conn()?, user, bubble, text_size)
     }
 }

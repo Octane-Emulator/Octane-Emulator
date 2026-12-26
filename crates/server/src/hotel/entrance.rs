@@ -5,6 +5,7 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
+use crate::chat::Pace;
 use crate::furniture::Inventory;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Place, Stage};
@@ -104,6 +105,7 @@ impl Hotel {
     /// Somebody is let in. Were they in already, somewhere else, they are not any more.
     fn check_in(&mut self, id: ConnectionId, account: Account, now: Moment) {
         let user = account.id;
+        let name = account.name.to_lowercase();
         if let Some(&earlier) = self.connections.get(&user) {
             self.check_out(earlier, now);
             if let Some(session) = self.sessions.get_mut(&earlier) {
@@ -132,8 +134,10 @@ impl Hotel {
             place: Place::Front,
             inventory: Inventory::default(),
             last_asked: None,
+            pace: Pace::default(),
         }));
         self.connections.insert(user, id);
+        self.names.insert(name, id);
 
         let caller = session.caller.clone();
         self.desk.note(key(user), "who came in", move |store| {
@@ -152,6 +156,7 @@ impl Hotel {
             return;
         };
         let user = guest.account.id;
+        self.names.remove(&guest.account.name.to_lowercase());
         session.stage = Stage::Over;
         self.connections.remove(&user);
         tracing::info!(user, "out");

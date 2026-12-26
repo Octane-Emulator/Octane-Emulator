@@ -1,0 +1,115 @@
+use polaris_game::Emotion;
+
+use super::{Bubble, Bubbles, Etiquette, Judgement, Word, WordFilter};
+use crate::account::Account;
+
+/// Whoever holds this may use any word.
+const UNFILTERED: &str = "acc_chat_no_filter";
+
+/// What a client writes in the place of a colour, which only those in the club may use.
+const COLOUR_TAGS: [&str; 5] = ["@red@", "@cyan@", "@blue@", "@green@", "@purple@"];
+
+/// Makes what somebody writes fit to be said.
+#[derive(Debug, Clone)]
+pub struct Editor {
+    max_length: usize,
+    /// The filter, where the hotel looks at what is said in rooms.
+    filter: Option<WordFilter>,
+    /// The bubbles there are.
+    pub bubbles: Bubbles,
+}
+
+/// How something is said that somebody has written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wording {
+    /// What they wrote, as much as there may be of it.
+    pub written: String,
+    /// What is said of that, which may be nothing at all.
+    pub text: String,
+    /// The face they make.
+    pub emotion: Emotion,
+    /// The bubble it is shown in.
+    pub bubble: i32,
+    /// Whether they are to answer for it.
+    pub is_reported: bool,
+}
+
+impl Editor {
+    /// An editor who goes by these rules, and knows these words and bubbles.
+    #[must_use]
+    pub fn new(etiquette: &Etiquette, words: Vec<Word>, bubbles: Vec<Bubble>) -> Self {
+        Self {
+            max_length: etiquette.max_length,
+            filter: etiquette
+                .filters_rooms
+                .then(|| WordFilter::new(words, etiquette.sees_through)),
+            bubbles: Bubbles::new(bubbles, etiquette.banned_bubbles.clone()),
+        }
+    }
+
+    /// How a text is said that somebody has written and asks to be shown in this bubble.
+    #[must_use]
+    pub fn word(&self, text: &str, bubble: i32, account: &Account, now: i64) -> Wording {
+        let written = shorten(text, self.max_length);
+        let text = if account.is_in_club(now) {
+            written.to_owned()
+        } else {
+            without_colours(written)
+        };
+        let filter = self
+            .filter
+            .as_ref()
+            .filter(|_| !account.rank.holds(UNFILTERED));
+        let (text, is_reported) = match filter.map(|filter| filter.judge(&text)) {
+            None => (text, false),
+            Some(Judgement::Shown(text)) => (text, false),
+            Some(Judgement::Hidden) => (String::new(), false),
+            Some(Judgement::Reported) => (String::new(), true),
+        };
+        Wording {
+            text,
+            is_reported,
+            // Taken out words do not change the face they were written with.
+            emotion: Emotion::of(written),
+            bubble: self.bubbles.shown(bubble, account, now),
+            written: written.to_owned(),
+        }
+    }
+}
+
+/// A text without the marks that colour it.
+fn without_colours(text: &str) -> String {
+    COLOUR_TAGS
+        .iter()
+        .fold(text.to_owned(), |text, tag| text.replace(tag, ""))
+}
+
+/// The beginning of a text, as much as there may be of it. A sign the client counts as two is not
+/// cut in half, as the reference implementation does.
+fn shorten(text: &str, max_length: usize) -> &str {
+    let mut length = 0;
+    let end = text.char_indices().find_map(|(index, c)| {
+        length += c.len_utf16();
+        (length > max_length).then_some(index)
+    });
+    end.and_then(|end| text.get(..end)).unwrap_or(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{shorten, without_colours};
+
+    #[test]
+    fn a_text_is_cut_where_the_client_would_count_too_much() {
+        assert_eq!(shorten("hello", 5), "hello");
+        assert_eq!(shorten("hello", 4), "hell");
+        assert_eq!(shorten("héllo", 2), "hé");
+        assert_eq!(shorten("a😀b", 3), "a😀");
+        assert_eq!(shorten("a😀b", 2), "a", "not half a smiley");
+    }
+
+    #[test]
+    fn colours_are_taken_out_and_nothing_else() {
+        assert_eq!(without_colours("@red@a@@blue@b @pink@"), "a@b @pink@");
+    }
+}

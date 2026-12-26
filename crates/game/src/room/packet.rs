@@ -5,16 +5,23 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::profile::{Gender, GroupRole, Profile};
+use super::chat::{Line, Voice};
+use super::profile::{Gender, GroupRole, NameStyle, Profile};
 use crate::floor::{Layout, height};
 use crate::walking::{StatusRecord, Unit};
 
 const HOTEL_VIEW: Header = Header::new(122);
+const IGNORING: Header = Header::new(207);
 const USERS: Header = Header::new(374);
+const SHOUT: Header = Header::new(1036);
 const FLOOR_MODEL: Header = Header::new(1301);
+const TALK: Header = Header::new(1446);
 const USER_STATUS: Header = Header::new(1640);
+const TYPING: Header = Header::new(1717);
 const USER_IDLE: Header = Header::new(1797);
+const NAMED: Header = Header::new(2182);
 const USER_REMOVED: Header = Header::new(2661);
+const WHISPER: Header = Header::new(2704);
 const HEIGHT_MAP: Header = Header::new(2753);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
@@ -147,14 +154,9 @@ fn user(packet: &mut PacketWriter, profile: &Profile, unit: &Unit) -> Result<(),
     // Whether they are a moderator. The reference implementation says so of everybody.
     packet.write_bool(true);
 
-    let style = &profile.name_style;
-    packet.write_string(&style.icon)?;
-    packet.write_string(&style.prefix)?;
-    packet.write_string(&style.prefix_colour)?;
-    packet.write_string(&style.prefix_icon)?;
-    packet.write_string(&style.prefix_effect)?;
-    packet.write_string(&style.prefix_font)?;
-    packet.write_string(&style.order)?;
+    packet.write_string(&profile.name_style.icon)?;
+    prefix(packet, &profile.name_style)?;
+    packet.write_string(&profile.name_style.order)?;
     packet.write_i32(profile.badge_rank.unwrap_or(-1));
 
     // How they came in, and by which teleporter. Everybody comes by the door until there are items.
@@ -162,6 +164,15 @@ fn user(packet: &mut PacketWriter, profile: &Profile, unit: &Unit) -> Result<(),
     packet.write_i32(0);
     packet.write_i32(profile.backdrop.border);
     Ok(())
+}
+
+/// The text before a name, and what it is dressed up with.
+fn prefix(packet: &mut PacketWriter, style: &NameStyle) -> Result<(), WriteError> {
+    packet.write_string(&style.prefix)?;
+    packet.write_string(&style.prefix_colour)?;
+    packet.write_string(&style.prefix_icon)?;
+    packet.write_string(&style.prefix_effect)?;
+    packet.write_string(&style.prefix_font)
 }
 
 /// Where units are going and what they are doing.
@@ -204,6 +215,90 @@ pub fn user_idle(unit: i32, asleep: bool) -> Result<Packet, WriteError> {
 pub fn user_removed(unit: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(USER_REMOVED, 13);
     packet.write_string(&unit.to_string())?;
+    Packet::seal(packet)
+}
+
+/// A unit says something. The packet says how, but not to whom.
+///
+/// # Errors
+///
+/// [`WriteError`] when one of the texts is too long to send.
+pub fn line(line: &Line, unit: i32, style: &NameStyle) -> Result<Packet, WriteError> {
+    let header = match line.voice {
+        Voice::Talk => TALK,
+        Voice::Shout => SHOUT,
+        Voice::Whisper(_) => WHISPER,
+    };
+    let mut packet = PacketWriter::with_capacity(header, line.text.len() + 128);
+    packet.write_i32(unit);
+    packet.write_string(&line.text)?;
+    packet.write_i32(line.emotion.number());
+    packet.write_i32(line.bubble);
+    // How many links there are in it. The client finds them by itself.
+    packet.write_i32(0);
+    packet.write_string(&line.colour)?;
+    // The length as the client counts it, which is not in letters.
+    packet.write_i32(length(line.text.encode_utf16().count()));
+    prefix(&mut packet, style)?;
+    packet.write_string(&style.icon)?;
+    packet.write_string(&style.order)?;
+    // A width of its own for the bubble, whether to leave the name out, and a colour for the mark on
+    // it: what wired does to a line, and nobody by talking.
+    packet.write_i32(-1);
+    packet.write_bool(false);
+    packet.write_i32(-1);
+    Packet::seal(packet)
+}
+
+/// A unit starts typing, or stops.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn typing(unit: i32, is_typing: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(TYPING, 8);
+    packet.write_i32(unit);
+    packet.write_bool_as_i32(is_typing);
+    Packet::seal(packet)
+}
+
+/// A unit goes by another name from now on.
+///
+/// # Errors
+///
+/// [`WriteError`] when the name is too long to send.
+pub fn named(user: i32, unit: i32, name: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NAMED, name.len() + 10);
+    packet.write_i32(user);
+    packet.write_i32(unit);
+    packet.write_string(name)?;
+    Packet::seal(packet)
+}
+
+/// What has become of somebody's ignoring somebody else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ignoring {
+    /// They ignore them.
+    Begun,
+    /// They ignore them, and no longer the one they had ignored for longest: there is a limit.
+    BegunInPlaceOfAnother,
+    /// They do not ignore them any more.
+    Ended,
+}
+
+/// Whether the client's user ignores somebody.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn ignoring(user: i32, ignoring: Ignoring) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(IGNORING, 8);
+    packet.write_i32(match ignoring {
+        Ignoring::Begun => 1,
+        Ignoring::BegunInPlaceOfAnother => 2,
+        Ignoring::Ended => 3,
+    });
+    packet.write_i32(user);
     Packet::seal(packet)
 }
 

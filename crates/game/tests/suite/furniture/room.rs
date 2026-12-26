@@ -9,8 +9,9 @@ use polaris_game::furniture::{
 };
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
-    Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Entry, Item, ItemId,
-    Layout, Ledger, Occupied, Placement, Position, Profile, Rights, Room, Settings, VisitId,
+    Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
+    ItemId, Layout, Ledger, Occupied, Placement, Position, Presence, Profile, Rights, Room,
+    Settings, VisitId,
 };
 use polaris_protocol::{Packet, PacketReader, PacketWriter};
 use polaris_runtime::{Room as _, RoomId};
@@ -130,6 +131,8 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
             badge_rank: None,
         },
         rights,
+        presence: Presence::default(),
+        ears: Ears::default(),
         welcome: Vec::new(),
         client: ear.clone(),
     })));

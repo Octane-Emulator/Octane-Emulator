@@ -26,10 +26,40 @@ CREATE TABLE `builders_club_items` (
   KEY `idx_builders_club_items_room_id` (`room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `chat_bubbles` (
+  `type` int(11) NOT NULL AUTO_INCREMENT COMMENT 'Only 46 and higher will work',
+  `name` varchar(255) NOT NULL DEFAULT '',
+  `permission` varchar(255) NOT NULL DEFAULT '',
+  `overridable` tinyint(1) NOT NULL DEFAULT 1,
+  `triggers_talking_furniture` tinyint(1) NOT NULL DEFAULT 0,
+  `catalog_item_id` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `chatlogs_room` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `user_from_id` int(11) NOT NULL,
+  `user_to_id` int(11) NOT NULL DEFAULT 0,
+  `message` varchar(255) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `user_from_id` (`user_from_id`) USING BTREE,
+  KEY `timestamp` (`timestamp`) USING BTREE,
+  KEY `user_to_id` (`user_to_id`) USING BTREE,
+  KEY `room_id` (`room_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `emulator_settings` (
   `key` varchar(100) NOT NULL,
   `value` varchar(512) NOT NULL,
   `comment` mediumtext DEFAULT '',
+  PRIMARY KEY (`key`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `emulator_texts` (
+  `key` varchar(100) NOT NULL,
+  `value` varchar(4096) NOT NULL,
   PRIMARY KEY (`key`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
@@ -215,6 +245,12 @@ CREATE TABLE `room_votes` (
   KEY `idx_room_votes_room_id` (`room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `room_wordfilter` (
+  `room_id` int(11) NOT NULL,
+  `word` varchar(25) NOT NULL,
+  UNIQUE KEY `unique_index` (`room_id`,`word`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `rooms` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `owner_id` int(11) NOT NULL DEFAULT 0,
@@ -381,6 +417,20 @@ CREATE TABLE `users_blocked` (
   PRIMARY KEY (`user_id`,`target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE `users_chat_styles` (
+  `user_id` int(11) NOT NULL,
+  `style_id` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`style_id`),
+  KEY `style_id` (`style_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_ignored` (
+  `user_id` int(11) NOT NULL,
+  `target_id` int(11) NOT NULL,
+  KEY `user_id` (`user_id`,`target_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `users_settings` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL DEFAULT 0 COMMENT 'WARNING: DONT HAVE YOUR CMS INSERT ANYTHING IN HERE. THE EMULATOR DOES THIS FOR YOU!',
@@ -462,4 +512,34 @@ CREATE TABLE `users_settings` (
   KEY `guild_id` (`guild_id`) USING BTREE,
   KEY `can_trade` (`can_trade`) USING BTREE,
   KEY `online_time` (`online_time`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_subscriptions` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned DEFAULT NULL,
+  `subscription_type` varchar(255) DEFAULT NULL,
+  `timestamp_start` int(10) unsigned DEFAULT NULL,
+  `duration` int(10) unsigned DEFAULT NULL,
+  `active` tinyint(1) DEFAULT 1,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `user_id` (`user_id`) USING BTREE,
+  KEY `subscription_type` (`subscription_type`) USING BTREE,
+  KEY `timestamp_start` (`timestamp_start`) USING BTREE,
+  KEY `active` (`active`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_wordfilter` (
+  `user_id` int(11) NOT NULL,
+  `word` varchar(64) NOT NULL,
+  PRIMARY KEY (`user_id`,`word`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `wordfilter` (
+  `key` varchar(256) NOT NULL COMMENT 'The word to filter.',
+  `replacement` varchar(16) NOT NULL COMMENT 'What the word should be replaced with.',
+  `hide` enum('0','1') NOT NULL DEFAULT '0' COMMENT 'Wether the whole message that contains this word should be hidden from being displayed.',
+  `report` enum('0','1') NOT NULL DEFAULT '0' COMMENT 'Wether the message should be reported as auto-report to the moderators.',
+  `mute` int(11) NOT NULL DEFAULT 0 COMMENT 'Time user gets muted for mentioning this word.',
+  `prefix_only` enum('0','1') NOT NULL DEFAULT '0' COMMENT 'When 1, this word only applies to custom prefixes, not to chat/motto/guild.',
+  UNIQUE KEY `key` (`key`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
