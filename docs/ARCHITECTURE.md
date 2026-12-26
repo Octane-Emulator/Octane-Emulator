@@ -71,6 +71,7 @@ Each crate may only depend on the ones above it.
 | `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
 | `runtime` | shard workers, room ownership, tick loop | **done**, 19 tests; session actors still to come |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 45 tests; TLS not yet |
+| `session` | who may connect, and what must hold before a login counts | **done**, 39 tests; resolving a ticket waits for `persistence` |
 | `game` | rooms, units, items, wired | after `net` |
 | `persistence` | MariaDB access, migrations | alongside `game` |
 
@@ -149,6 +150,43 @@ default in the reference implementation), and the HTTP side-services its pipelin
 auth, the CMS API, badge and profile images, stats. Those are a web server's work that happens to
 share a port, not the game transport, and mixing them in would make the transport harder to reason
 about than it needs to be.
+
+## The front door
+
+Everything a client says at the door is attacker-controlled: the address it appears to come from,
+the release it claims to be, the ticket it offers. So `session` is written the same way round as the
+other two — pure decisions, tested exhaustively, no socket and no database behind them.
+
+| Thing | Value | Where |
+|---|---|---|
+| Connections per visitor | 20 | `ws.connections.per_ip` |
+| Failed logins before a block | 10 in 5 minutes, blocked for 10 | `login.sso.*` |
+| Failure table size | 100 000 visitors | `GameConnectionLimits.MAX_ENTRIES` |
+| Ticket length | 128 characters (a 512 guard is checked first and never bites) | `SecureLoginEvent` |
+| Client release | `NITRO-3-6-0` by default, shape-checked before comparison | `ClientReleaseGuard` |
+| Login checks, in order | encryption, release, ticket, already-logged-in, block | `SecureLoginEvent` |
+
+Three things in here are worth knowing before changing any of it.
+
+**An IPv6 client is counted as a whole /64.** An IPv6 line comes with one, and moving within it is
+free, so counting per address would let any such client reset its counters at will. Rust lets this be
+said properly: a visitor is built from an `IpAddr`, so the reference implementation's "the string
+itself when unparsable" case cannot arise, and an IPv4-mapped address is unwrapped so the same
+person is not counted twice depending on how the server listens.
+
+**The failure table is bounded, and eviction prefers the unblocked.** It is keyed by something the
+client chooses, so an unbounded one is a server that enough addresses can exhaust. Evicting a block
+would be worse than not tracking it: a blocked visitor could clear their own block by connecting
+from enough other addresses to push their entry out. An entry serving no block always goes first.
+
+**A trusted proxy that forwarded no address leaves a connection uncounted.** It is a gap, and a
+deliberate one: the alternative is counting every client behind that proxy as a single visitor,
+which would cut the hotel off from all of them at once.
+
+What is deliberately absent: resolving a ticket to an account, and everything that follows from
+having one — ranks, permissions, resuming a session, turning away a second login of the same
+account. All of it needs a database, so an abstraction for it written now would be a guess at a
+shape. It waits for `persistence`, where the real thing can inform it.
 
 ## One decision that needs a second opinion
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/protocol", "crates/runtime", "crates/net"]
+members = ["crates/protocol", "crates/runtime", "crates/net", "crates/session"]
 # attic/ holds work that is not part of the core yet and is deliberately out of the build:
 #   attic/badge-core — guild badge drawing, ported and documented, no tests yet.
 exclude = ["attic"]
