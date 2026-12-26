@@ -1,0 +1,12 @@
+[package]
+name = "badge-core"
+description = "Pure domain logic for Habbo-style guild badges: code parsing, anchoring, recolouring, composition."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+image = { workspace = true }
+thiserror = { workspace = true }

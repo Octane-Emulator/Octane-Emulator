@@ -1,0 +1,52 @@
+[workspace]
+resolver = "3"
+members = ["crates/protocol"]
+# attic/ holds work that is not part of the core yet and is deliberately out of the build:
+#   attic/badge-core — guild badge drawing, ported and documented, no tests yet.
+exclude = ["attic"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.87"
+license = "MIT"
+repository = "https://github.com/duckietm/polaris-rs"
+
+[workspace.dependencies]
+thiserror = "2"
+
+# Quality gates for every crate in the workspace. CI runs clippy with `-D warnings`,
+# so anything that only warns here still fails the build there.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Correctness and discipline: these are mistakes, not matters of taste.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+integer_division = "deny"
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_sign_loss = "deny"
+cast_lossless = "warn"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,112 @@
+# Polaris-rs — architecture
+
+A rewrite of the Polaris emulator in Rust. The existing client speaks a fixed protocol and the
+existing hotel has a fixed database, so neither is up for redesign: everything here is judged by
+whether the current client can talk to it unchanged.
+
+## Why the core comes first
+
+The Java emulator is 601 369 lines across 5 716 files, with 2 090 of them in the packet layer.
+Nothing of that size gets rewritten by starting at the edges. More importantly, the one thing Rust
+makes genuinely hard is exactly what sits at the centre of a Habbo emulator: `Room`, `Habbo`,
+`RoomItem` and the wired handlers all reference and mutate one another, from several threads. Get
+that wrong and the rewrite becomes `Arc<RwLock<…>>` on every field — the verbosity of Rust with
+none of its guarantees, plus deadlocks. So the ownership model is decided before anything is built
+on top of it.
+
+## What the reference implementation already settled
+
+Read out of the Java before writing any Rust, because these are contracts, not choices:
+
+| Thing | Value | Where |
+|---|---|---|
+| Frame | `[u32 BE length][u16 BE header][body]`, length excludes itself | `GameByteFrameDecoder`, `GameByteDecoder` |
+| Max frame | 417 792 bytes (320×320×4 camera image + 8 KiB) | `GameByteFrameDecoder` |
+| Strings | `u16` byte count, then UTF-8, malformed replaced not refused | `ClientMessage.readString` |
+| Booleans | one byte, true only when exactly `1` | `ClientMessage.readBoolean` |
+| Doubles | IEEE 754 big-endian, raw bits | `ServerMessage.appendDouble` |
+| Header range | 11 … 10 322, 752 incoming | `Incoming.java` |
+| Room tick | every 500 ms | `RoomCycleService.CYCLE_MS` |
+| Room placement | `roomId mod workerCount`, one worker per room, 2…16 workers by default | `RoomCycleService.workerOf` |
+
+That last row is the find that shapes everything. The Java already guarantees that **a room only ever
+runs on one thread**, and its own comment says why: "A room always runs on the same worker, picked by
+its id, so a room that lags only holds up the rooms on its worker". The design is already an actor
+model — it is just enforced by convention, and every `synchronized` block in the room code (1 015 of
+them across the codebase) is insurance against that convention being broken.
+
+## The ownership model
+
+Rust can make that guarantee structural instead of conventional.
+
+- A **room is owned, not shared.** Its state lives in the shard worker that owns it and is reached
+  only through `&mut Room` inside that worker's tick. There is no `Arc<Room>`, no lock, and no way
+  for another thread to hold a reference — the borrow checker refuses it rather than a code review
+  catching it.
+- **Everything else talks to a room by message.** A session that wants to walk, speak or place furni
+  sends a command down an `mpsc` channel to the room's shard; the shard applies it at the top of the
+  next tick, in order. This is what the `synchronized` blocks were protecting, expressed as a queue
+  instead of a mutex.
+- **Sessions are actors too**, each owning its own connection state, each with a mailbox. A room
+  pushes packets back to sessions by handle, never by touching their state.
+- **Shared immutable data** — furnidata, catalogue, element definitions, localisation — is loaded
+  once and held behind `Arc<…>` with no interior mutability. Sharing is free when nothing writes.
+- **Cross-room traffic** (messenger, groups, hotel-wide announcements) goes through a router actor
+  rather than letting one room reach into another.
+
+What this buys, concretely: a deadlock becomes unrepresentable, a data race becomes a compile error,
+and a slow room still only delays the rooms on its own shard — the same isolation the Java aims for,
+now guaranteed.
+
+What it costs: a command that wants an immediate answer needs a reply channel instead of a method
+call, and some of the Java's "reach across and read that room's field" conveniences have to become
+explicit requests. That is the price, and it is paid once, in the core, rather than everywhere.
+
+## Layering
+
+Each crate may only depend on the ones above it.
+
+| Crate | Holds | Status |
+|---|---|---|
+| `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
+| `runtime` | shard workers, room ownership, session actors, tick loop | next |
+| `net` | listener, TLS/WebSocket upgrade, per-connection plumbing | after `runtime` |
+| `game` | rooms, units, items, wired | after `net` |
+| `persistence` | MariaDB access, migrations | alongside `game` |
+
+`protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
+exhaustively, and a packet bug can be reproduced without starting a server.
+
+## Fidelity discipline
+
+Every group badge, every room and every user is stored as data the current client already renders,
+so a "cleaner" rule silently changes the live hotel. The rule for this rewrite is therefore:
+**reproduce the behaviour, document the quirk, do not fix it in passing.** Where the Rust genuinely
+deviates it is called out in the API docs, and only ever to refuse something the reference
+implementation would have put on the wire corrupted — never to change a value a client can see.
+
+Fidelity is checked, not asserted. `tools/java-oracle/Oracle.java` builds packets with Java's own
+`DataOutput`, the interface Netty's `ByteBufOutputStream` implements, and its output is committed as
+a golden file that `crates/protocol/tests/fidelity.rs` must reproduce byte for byte. A case in the
+golden file with no Rust counterpart fails the suite, so coverage cannot quietly lapse.
+
+## Quality gates
+
+Enforced in `Cargo.toml` at workspace level and in CI with `-D warnings`:
+
+- `unsafe_code = "forbid"` — no exceptions anywhere.
+- `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented` denied in library code; tests opt
+  out explicitly, because an assertion is supposed to panic.
+- `indexing_slicing` denied — a malformed packet must not be able to panic the server, so buffers
+  are read through `get()` and slice patterns.
+- `cast_possible_truncation`, `cast_possible_wrap`, `cast_sign_loss` denied — the bugs this rewrite
+  is meant to leave behind are mostly sign and width mistakes in the packet layer.
+- `missing_docs` on, `clippy::pedantic` on.
+
+## Not in the build yet
+
+`attic/badge-core` is a finished, documented port of the guild badge imager (code parsing,
+anchoring, the multiply recolour, composition), with the hotel's own 480 `guilds_elements`
+definitions alongside it. It has no tests, so it stays out of the workspace until it earns its
+place; it is not part of the core and was written before the scope changed. See
+[`attic/README.md`](../attic/README.md).
