@@ -9,6 +9,9 @@
 //!   silent divergence.
 //! - [`migration`] is a migration's identity, read from its file name.
 //! - [`plan`] decides what to run, and is the part worth reading twice.
+//! - [`database`] is the pool the hotel reads through, and the separate connection migrations use.
+//! - [`history`] is what the database says has been done to it.
+//! - [`runner`] does what [`plan`] decided.
 //!
 //! # Compatibility with an existing hotel
 //!
@@ -26,11 +29,17 @@
 //! either re-running migrations on a live hotel or refusing to start one that is perfectly healthy.
 
 pub mod checksum;
+pub mod database;
+pub mod history;
 pub mod migration;
 pub mod plan;
+pub mod runner;
 pub mod version;
 
 pub use checksum::Checksum;
+pub use database::{Database, DatabaseConfig, DatabaseError, PoolSizes};
+pub use history::{History, HistoryError, Unfinished};
 pub use migration::{Migration, NameError};
 pub use plan::{Applied, OutOfOrder, Plan, PlanError, plan};
+pub use runner::{MigrateError, Report, migrate};
 pub use version::{Version, VersionError};

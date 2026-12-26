@@ -45,3 +45,33 @@ jobs:
         run: |
           java tools/java-oracle/Oracle.java > /tmp/java-oracle.txt
           diff -u crates/protocol/tests/golden/java-oracle.txt /tmp/java-oracle.txt
+
+  database:
+    name: migrations against a real MariaDB
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: polaris
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # POLARIS_TEST_DB_REQUIRED makes the suite fail rather than skip if the server is not there:
+      # a skipped test reports as passing, which is how a suite ends up proving nothing.
+      - name: Migration tests
+        run: cargo test -p polaris-persistence
+        env:
+          POLARIS_TEST_DB_REQUIRED: "1"
+          POLARIS_TEST_DB_HOST: 127.0.0.1
+          POLARIS_TEST_DB_PORT: "3306"
+          POLARIS_TEST_DB_USER: root
+          POLARIS_TEST_DB_PASSWORD: polaris

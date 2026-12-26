@@ -1,0 +1,359 @@
+//! The migration runner against a real MariaDB.
+//!
+//! These need a server, and are skipped when `POLARIS_TEST_DB_HOST` is unset so a checkout without
+//! one still passes `cargo test`. CI provides one: see the `database` job in
+//! `.github/workflows/ci.yml`. A test that is skipped everywhere proves nothing, so if these ever
+//! stop running in CI they should be treated as failing.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::print_stderr
+)]
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use mysql::prelude::Queryable;
+use polaris_persistence::database::{Database, DatabaseConfig};
+use polaris_persistence::history::History;
+use polaris_persistence::plan::OutOfOrder;
+use polaris_persistence::{MigrateError, Migration, migrate};
+
+/// Keeps the databases of two tests in the same run apart.
+static NEXT: AtomicU32 = AtomicU32::new(0);
+
+/// Where the test server is, or `None` when there is not one.
+fn server() -> Option<DatabaseConfig> {
+    let host = std::env::var("POLARIS_TEST_DB_HOST").ok()?;
+
+    Some(DatabaseConfig {
+        host,
+        port: std::env::var("POLARIS_TEST_DB_PORT")
+            .ok()
+            .and_then(|port| port.parse().ok())
+            .unwrap_or(3306),
+        user: std::env::var("POLARIS_TEST_DB_USER").unwrap_or_else(|_| "root".to_owned()),
+        password: std::env::var("POLARIS_TEST_DB_PASSWORD").unwrap_or_default(),
+        database: String::new(),
+        ..DatabaseConfig::default()
+    })
+}
+
+/// A database of its own, dropped when the test ends.
+struct Fixture {
+    config: DatabaseConfig,
+    server: DatabaseConfig,
+    name: String,
+}
+
+impl Fixture {
+    /// `None` when there is no server to test against.
+    fn new() -> Option<Self> {
+        let server = server()?;
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.subsec_nanos());
+        let name = format!(
+            "polaris_it_{unique}_{}",
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        );
+
+        let mut admin = Database::migration_conn(&server).expect("the test server is reachable");
+        admin
+            .query_drop(format!("CREATE DATABASE `{name}`"))
+            .expect("a database of our own");
+
+        let config = DatabaseConfig {
+            database: name.clone(),
+            ..server.clone()
+        };
+
+        Some(Self {
+            config,
+            server,
+            name,
+        })
+    }
+
+    fn conn(&self) -> mysql::Conn {
+        Database::migration_conn(&self.config).expect("a connection")
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let Ok(mut admin) = Database::migration_conn(&self.server) else {
+            eprintln!("could not reach the server to drop `{}`", self.name);
+            return;
+        };
+        if let Err(error) = admin.query_drop(format!("DROP DATABASE IF EXISTS `{}`", self.name)) {
+            eprintln!("could not drop `{}`: {error}", self.name);
+        }
+    }
+}
+
+/// Runs the given migrations against the fixture's database.
+fn run(
+    fixture: &Fixture,
+    scripts: &HashMap<String, String>,
+    out_of_order: OutOfOrder,
+) -> Result<polaris_persistence::Report, MigrateError> {
+    let migrations: Vec<Migration> = scripts
+        .iter()
+        .map(|(name, sql)| Migration::new(name, sql).expect("a valid migration"))
+        .collect();
+
+    migrate(
+        &fixture.config,
+        &migrations,
+        |migration| {
+            scripts
+                .get(&migration.file_name())
+                .cloned()
+                .ok_or_else(|| std::io::Error::other("no such script"))
+        },
+        out_of_order,
+    )
+}
+
+fn scripts(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+    pairs
+        .iter()
+        .map(|(name, sql)| ((*name).to_owned(), (*sql).to_owned()))
+        .collect()
+}
+
+/// Skips the test when there is no server, unless something says there should be one.
+///
+/// A test that is skipped reports as passing, which is how a suite ends up proving nothing at all.
+/// CI sets `POLARIS_TEST_DB_REQUIRED`, so a CI that loses its database fails here rather than going
+/// quietly green.
+macro_rules! fixture {
+    () => {
+        match Fixture::new() {
+            Some(fixture) => fixture,
+            None => {
+                assert!(
+                    std::env::var_os("POLARIS_TEST_DB_REQUIRED").is_none(),
+                    "a database was required but POLARIS_TEST_DB_HOST is not set"
+                );
+                eprintln!("skipped: POLARIS_TEST_DB_HOST is not set");
+                return;
+            }
+        }
+    };
+}
+
+#[test]
+fn an_empty_database_gets_every_migration_once() {
+    let fixture = fixture!();
+    let scripts = scripts(&[
+        (
+            "V20260518000000__first.sql",
+            "CREATE TABLE first_step (id INT PRIMARY KEY);",
+        ),
+        (
+            "V20260518000100__second.sql",
+            "CREATE TABLE second_step (id INT PRIMARY KEY);",
+        ),
+    ]);
+
+    let report = run(&fixture, &scripts, OutOfOrder::Refuse).expect("migrated");
+    assert_eq!(report.applied.len(), 2, "both ran");
+    assert!(report.changed_anything());
+
+    let again = run(&fixture, &scripts, OutOfOrder::Refuse).expect("migrated");
+    assert_eq!(again.applied.len(), 0, "a second run does nothing");
+    assert!(!again.changed_anything());
+
+    let mut conn = fixture.conn();
+    let tables: Vec<String> = conn
+        .query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()")
+        .expect("read the tables");
+    assert!(tables.iter().any(|name| name == "first_step"), "{tables:?}");
+    assert!(
+        tables.iter().any(|name| name == "second_step"),
+        "{tables:?}"
+    );
+}
+
+/// A migration file is sent whole rather than split on semicolons, so a semicolon inside a string
+/// literal is just a character. Splitting would cut this file in the middle of the `INSERT`.
+#[test]
+fn a_semicolon_inside_a_string_literal_is_not_a_statement_boundary() {
+    let fixture = fixture!();
+    let scripts = scripts(&[(
+        "V20260518000000__quotes.sql",
+        "CREATE TABLE quotes (id INT PRIMARY KEY, saying VARCHAR(100) NOT NULL);
+         INSERT INTO quotes (id, saying) VALUES (1, 'one; two; three');",
+    )]);
+
+    run(&fixture, &scripts, OutOfOrder::Refuse).expect("migrated");
+
+    let mut conn = fixture.conn();
+    let saying: Option<String> = conn
+        .query_first("SELECT saying FROM quotes WHERE id = 1")
+        .expect("read the row");
+    assert_eq!(saying.as_deref(), Some("one; two; three"));
+}
+
+/// The claim the history's design rests on: MariaDB commits DDL as it goes, so a migration that
+/// fails part way through has already changed the database. This proves it rather than assuming it,
+/// and proves the next startup refuses instead of running the rest on top.
+#[test]
+fn a_migration_that_fails_part_way_leaves_the_database_marked_and_blocks_the_next_run() {
+    let fixture = fixture!();
+    let scripts = scripts(&[(
+        "V20260518000000__half.sql",
+        "CREATE TABLE ran_before_the_failure (id INT PRIMARY KEY);
+         THIS IS NOT SQL;",
+    )]);
+
+    let error = run(&fixture, &scripts, OutOfOrder::Refuse).expect_err("it must fail");
+    assert!(matches!(error, MigrateError::Statement { .. }), "{error:?}");
+
+    let mut conn = fixture.conn();
+    let tables: Vec<String> = conn
+        .query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()")
+        .expect("read the tables");
+    assert!(
+        tables.iter().any(|name| name == "ran_before_the_failure"),
+        "the first statement was committed and cannot be undone: {tables:?}"
+    );
+
+    let unfinished = History::new(&mut conn)
+        .unfinished()
+        .expect("read the history");
+    assert_eq!(unfinished.len(), 1, "{unfinished:?}");
+
+    let again = run(&fixture, &scripts, OutOfOrder::Refuse).expect_err("it must refuse");
+    assert!(
+        matches!(again, MigrateError::Unfinished { .. }),
+        "a second run must refuse rather than build on it: {again:?}"
+    );
+}
+
+/// A hotel arriving from the reference implementation brings a Flyway history. Its versions are
+/// taken as applied so they are not run again, with no fingerprint, because Flyway's cannot be
+/// reproduced here.
+#[test]
+fn a_flyway_history_is_adopted_rather_than_rerun() {
+    let fixture = fixture!();
+    let mut conn = fixture.conn();
+    conn.query_drop(
+        "CREATE TABLE `flyway_schema_history` (
+            `installed_rank` INT NOT NULL,
+            `version` VARCHAR(50) NULL,
+            `description` VARCHAR(200) NOT NULL,
+            `success` TINYINT(1) NOT NULL,
+            PRIMARY KEY (`installed_rank`)
+        ) ENGINE=InnoDB",
+    )
+    .expect("a Flyway history");
+    conn.query_drop(
+        "INSERT INTO `flyway_schema_history` VALUES
+            (1, '20260518000000', 'base database', 1),
+            (2, '20260518000100', 'polaris tables', 1),
+            (3, NULL, '<< Flyway Baseline >>', 1),
+            (4, '20260518000200', 'a migration that failed', 0)",
+    )
+    .expect("rows");
+
+    let scripts = scripts(&[
+        (
+            "V20260518000000__base_database.sql",
+            "CREATE TABLE must_not_run (id INT);",
+        ),
+        (
+            "V20260518000100__polaris_tables.sql",
+            "CREATE TABLE must_not_run_either (id INT);",
+        ),
+        (
+            "V20260601000000__new_work.sql",
+            "CREATE TABLE new_work (id INT PRIMARY KEY);",
+        ),
+    ]);
+
+    let report = run(&fixture, &scripts, OutOfOrder::Refuse).expect("migrated");
+
+    assert_eq!(
+        report.adopted, 2,
+        "the baseline row and the failed one are not versions we take"
+    );
+    assert_eq!(report.applied.len(), 1, "only the new migration runs");
+
+    let tables: Vec<String> = conn
+        .query("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()")
+        .expect("read the tables");
+    assert!(
+        !tables.iter().any(|name| name == "must_not_run"),
+        "{tables:?}"
+    );
+    assert!(tables.iter().any(|name| name == "new_work"), "{tables:?}");
+
+    let adopted: Vec<(u64, Option<u64>)> = conn
+        .query("SELECT version, checksum FROM polaris_schema_history ORDER BY version")
+        .expect("read our history");
+    assert_eq!(
+        adopted.first().map(|(_, checksum)| *checksum),
+        Some(None),
+        "an adopted migration records no fingerprint"
+    );
+}
+
+/// Editing a migration after it ran is caught on the next startup.
+#[test]
+fn a_migration_edited_after_it_ran_is_caught_on_the_next_startup() {
+    let fixture = fixture!();
+    let before = scripts(&[(
+        "V20260518000000__a_table.sql",
+        "CREATE TABLE a_table (id INT PRIMARY KEY);",
+    )]);
+    run(&fixture, &before, OutOfOrder::Refuse).expect("migrated");
+
+    let after = scripts(&[(
+        "V20260518000000__a_table.sql",
+        "CREATE TABLE a_table (id BIGINT PRIMARY KEY);",
+    )]);
+
+    let error = run(&fixture, &after, OutOfOrder::Refuse).expect_err("it must refuse");
+
+    assert!(
+        matches!(
+            error,
+            MigrateError::Plan(polaris_persistence::PlanError::Changed { .. })
+        ),
+        "{error:?}"
+    );
+}
+
+/// The security property behind the separate migration connection: the pool the game reads through
+/// must not accept several statements in one request, so one SQL injection stays one statement.
+#[test]
+fn the_pool_the_game_uses_refuses_several_statements_at_once() {
+    let fixture = fixture!();
+    let pool = Database::connect(&fixture.config).expect("a pool");
+    let mut conn = pool.conn().expect("a connection");
+
+    conn.query_drop("SELECT 1").expect("one statement is fine");
+
+    let several = conn.query_drop("SELECT 1; SELECT 2");
+
+    assert!(
+        several.is_err(),
+        "the game's pool accepted two statements in one request"
+    );
+}
+
+/// And the migration connection does accept them, which is why migrations use it.
+#[test]
+fn the_migration_connection_accepts_several_statements_at_once() {
+    let fixture = fixture!();
+    let mut conn = fixture.conn();
+
+    conn.query_drop("SELECT 1; SELECT 2")
+        .expect("a migration connection takes a whole file");
+}
