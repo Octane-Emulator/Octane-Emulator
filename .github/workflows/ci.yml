@@ -33,7 +33,7 @@ jobs:
         run: cargo doc --no-deps --document-private-items
 
   database:
-    name: migrations against a real MariaDB
+    name: queries and migrations against a real MariaDB
     runs-on: ubuntu-latest
     services:
       mariadb:
@@ -53,8 +53,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # POLARIS_TEST_DB_REQUIRED makes the suite fail rather than skip if the server is not there:
       # a skipped test reports as passing, which is how a suite ends up proving nothing.
-      - name: Migration tests
-        run: cargo test -p polaris-persistence
+      - name: Database tests
+        run: cargo test -p polaris-persistence -p polaris-server
         env:
           POLARIS_TEST_DB_REQUIRED: "1"
           POLARIS_TEST_DB_HOST: 127.0.0.1

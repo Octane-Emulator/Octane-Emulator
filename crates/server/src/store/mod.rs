@@ -1,0 +1,117 @@
+//! What the hotel asks of its database.
+//!
+//! [`Store`] is every question there is. [`MySqlStore`] answers them from the database the Java
+//! emulator uses, unchanged; the tests answer them from memory.
+//!
+//! An answer takes as long as the database does, so nothing that a client or a room is waiting for
+//! may ask: [`Desk`] does, on threads of its own. The questions
+//! themselves are kept with what they are about, in the `table` module of each.
+
+mod columns;
+mod desk;
+mod mysql;
+
+use std::net::IpAddr;
+
+use polaris_session::Ticket;
+
+pub(crate) use self::columns::Columns;
+pub use self::desk::Desk;
+pub use self::mysql::MySqlStore;
+use crate::account::{Account, Ban};
+use crate::room::{RoomRecord, Standing};
+
+/// Where somebody is calling from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Caller {
+    /// Their address.
+    pub address: IpAddr,
+    /// What the client says its machine is, or nothing if it has not yet.
+    pub machine: String,
+}
+
+/// How a login went.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Login {
+    /// The ticket is nobody's.
+    UnknownTicket,
+    /// It is somebody's who is not let in.
+    Banned(Ban),
+    /// Here they are.
+    Known(Box<Account>),
+}
+
+/// Why the database could not answer.
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    /// It could not be reached, or refused the question.
+    #[error("the database did not answer: {0}")]
+    Database(#[from] polaris_persistence::DatabaseError),
+    /// A column is missing or holds something other than it should.
+    #[error("the column `{column}` cannot be used: {problem}")]
+    Column {
+        /// Which column.
+        column: &'static str,
+        /// What is wrong with it.
+        problem: String,
+    },
+    /// Whoever was looking it up gave up, which is a fault of ours.
+    #[error("the lookup panicked")]
+    Panicked,
+}
+
+impl From<::mysql::Error> for StoreError {
+    fn from(error: ::mysql::Error) -> Self {
+        Self::Database(error.into())
+    }
+}
+
+/// The questions. Each waits for the database. `now` is seconds since 1970.
+pub trait Store: Send + Sync + 'static {
+    /// Finds whose ticket this is and lets nobody use it again.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn redeem(&self, ticket: &Ticket, caller: &Caller, now: i64) -> Result<Login, StoreError>;
+
+    /// The ban on a user, address or machine, if there is one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn ban(&self, user: i32, caller: &Caller, now: i64) -> Result<Option<Ban>, StoreError>;
+
+    /// Notes that somebody has come in, and from where.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn came_in(&self, user: i32, caller: &Caller, now: i64) -> Result<(), StoreError>;
+
+    /// Notes which machine somebody who is in turned out to be on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn is_on_machine(&self, user: i32, machine: &str) -> Result<(), StoreError>;
+
+    /// Notes that somebody has gone.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn went_out(&self, user: i32, now: i64) -> Result<(), StoreError>;
+
+    /// A room, and what this user is to it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn room(
+        &self,
+        room: i32,
+        user: i32,
+        now: i64,
+    ) -> Result<Option<(RoomRecord, Standing)>, StoreError>;
+}

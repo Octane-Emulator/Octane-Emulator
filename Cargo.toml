@@ -7,6 +7,7 @@ members = [
     "crates/session",
     "crates/persistence",
     "crates/game",
+    "crates/server",
 ]
 # attic/ holds work that is not part of the core yet and is deliberately out of the build:
 #   attic/badge-core — guild badge drawing, ported and documented, no tests yet.
@@ -22,8 +23,13 @@ repository = "https://github.com/SimoLeoLife/polaris-rs"
 [workspace.dependencies]
 polaris-protocol = { path = "crates/protocol" }
 polaris-runtime = { path = "crates/runtime" }
+polaris-net = { path = "crates/net" }
+polaris-session = { path = "crates/session" }
+polaris-persistence = { path = "crates/persistence" }
+polaris-game = { path = "crates/game" }
 thiserror = "2"
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt"] }
 tokio = { version = "1", default-features = false }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

@@ -13,7 +13,7 @@ use polaris_protocol::{Header, frame};
 
 /// One packet, lifted out of the stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Packet {
+pub struct Received {
     /// Which packet it is.
     pub header: Header,
     /// Its body, without the length prefix or the header.
@@ -58,12 +58,12 @@ impl Packets {
     /// A [`frame::FrameError`] means the stream is not a packet stream, and the connection cannot
     /// be recovered: the decoder has no way to resynchronise, because it cannot tell where the next
     /// frame would start. The caller's only correct response is to close the connection.
-    pub fn pop(&mut self) -> Result<Option<Packet>, frame::FrameError> {
+    pub fn pop(&mut self) -> Result<Option<Received>, frame::FrameError> {
         let Some((frame, consumed)) = frame::decode(&self.buffer)? else {
             return Ok(None);
         };
 
-        let packet = Packet {
+        let packet = Received {
             header: frame.header,
             body: frame.body.to_vec(),
         };

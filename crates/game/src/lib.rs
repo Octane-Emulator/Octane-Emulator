@@ -20,7 +20,7 @@ pub mod walking;
 
 pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
 pub use room::{
-    Arrival, Client, Command, Departure, IdleChoice, IdleRules, Packet, Profile, Room, Settings,
+    Arrival, Client, Command, Departure, IdleChoice, IdleRules, Profile, Rights, Room, Settings,
     VisitId,
 };
 pub use walking::{Ending, Floor, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

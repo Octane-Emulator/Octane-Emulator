@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use polaris_net::stream::{Packet, Packets};
+use polaris_net::stream::{Packets, Received};
 use polaris_protocol::{Header, frame};
 
 /// Encodes one packet the way a client would send it.
@@ -28,7 +28,7 @@ fn one_payload_holding_one_packet() {
 
     assert_eq!(
         packets.pop(),
-        Ok(Some(Packet {
+        Ok(Some(Received {
             header: Header::new(4000),
             body: b"hello".to_vec(),
         }))
@@ -51,15 +51,15 @@ fn one_payload_holding_several_packets() {
     assert_eq!(
         drained,
         [
-            Packet {
+            Received {
                 header: Header::new(1),
                 body: b"a".to_vec()
             },
-            Packet {
+            Received {
                 header: Header::new(2),
                 body: b"bb".to_vec()
             },
-            Packet {
+            Received {
                 header: Header::new(3),
                 body: Vec::new()
             },
@@ -82,7 +82,7 @@ fn a_packet_split_across_payloads_is_reassembled() {
 
     assert_eq!(
         packets.pop(),
-        Ok(Some(Packet {
+        Ok(Some(Received {
             header: Header::new(4000),
             body: b"split across payloads".to_vec(),
         }))

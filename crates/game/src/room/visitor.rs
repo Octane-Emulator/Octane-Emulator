@@ -1,9 +1,11 @@
 //! Somebody's visit to a room, from coming in to going out.
 
+use polaris_protocol::Packet;
+
 use super::ground::Ground;
 use super::idle::Idleness;
-use super::packet::Packet;
 use super::profile::Profile;
+use super::rights::Rights;
 use crate::floor::Position;
 use crate::walking::{Status, Unit};
 
@@ -56,7 +58,8 @@ pub enum Departure {
 impl Departure {
     /// Whether the room ended the visit of somebody who had not gone anywhere else, whose client
     /// then has to be shown the hotel view.
-    pub(super) const fn shows_hotel_view(self) -> bool {
+    #[must_use]
+    pub const fn shows_hotel_view(self) -> bool {
         matches!(self, Self::Door | Self::Idle)
     }
 }
@@ -66,7 +69,7 @@ impl Departure {
 pub(super) struct Visitor<C> {
     pub(super) visit: VisitId,
     pub(super) profile: Profile,
-    pub(super) is_owner: bool,
+    pub(super) rights: Rights,
     pub(super) client: C,
     pub(super) unit: Unit,
     pub(super) idleness: Idleness,

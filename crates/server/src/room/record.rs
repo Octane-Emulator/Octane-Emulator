@@ -1,0 +1,175 @@
+//! A room as it stands in the database.
+
+use polaris_game::IdleChoice;
+
+/// Who a room is open to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    /// Everybody.
+    Open,
+    /// Whoever is let in when they ring.
+    Doorbell,
+    /// Whoever knows the password.
+    Password,
+    /// Nobody who does not already have a right to it, and it is not listed.
+    Invisible,
+    /// The owner's friends.
+    Friends,
+}
+
+impl Access {
+    /// The number the client knows it by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Open => 0,
+            Self::Doorbell => 1,
+            Self::Password => 2,
+            Self::Invisible => 3,
+            Self::Friends => 7,
+        }
+    }
+
+    /// Reads what the database calls it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "open" => Self::Open,
+            "locked" => Self::Doorbell,
+            "password" => Self::Password,
+            "invisible" => Self::Invisible,
+            "friends_only" => Self::Friends,
+            _ => return None,
+        })
+    }
+}
+
+/// The floor plan of a room.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Model {
+    /// What it is called.
+    pub name: String,
+    /// Where the door is, across.
+    pub door_x: i32,
+    /// Where the door is, down.
+    pub door_y: i32,
+    /// Which way somebody faces who comes in.
+    pub door_direction: i32,
+    /// The squares.
+    pub squares: String,
+}
+
+/// The papers on the walls, the floor and outside the window, as the client numbers them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Papers {
+    /// On the walls.
+    pub wall: String,
+    /// On the floor.
+    pub floor: String,
+    /// Outside the window.
+    pub landscape: String,
+}
+
+/// How chat works in a room; the numbers are the client's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Chat {
+    /// Freely or in lines.
+    pub mode: i32,
+    /// How wide the bubbles are.
+    pub weight: i32,
+    /// How fast they scroll.
+    pub speed: i32,
+    /// How far somebody is heard.
+    pub distance: i32,
+    /// How strictly a flood is stopped.
+    pub protection: i32,
+}
+
+/// Who may do what to whom in a room; the numbers are the client's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Moderation {
+    /// Who may mute.
+    pub mute: i32,
+    /// Who may show somebody out.
+    pub kick: i32,
+    /// Who may ban.
+    pub ban: i32,
+}
+
+/// The group a room belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoomGroup {
+    /// Which group.
+    pub id: i32,
+    /// What it is called.
+    pub name: String,
+    /// The code of its badge.
+    pub badge: String,
+    /// Whether its members may decorate the room.
+    pub members_decorate: bool,
+}
+
+/// A room as it stands in the database.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "they are that many switches in the room settings"
+)]
+pub struct RoomRecord {
+    /// Which room.
+    pub id: i32,
+    /// What it is called.
+    pub name: String,
+    /// What its owner says of it.
+    pub description: String,
+    /// Whose it is.
+    pub owner_id: i32,
+    /// What they are called.
+    pub owner_name: String,
+    /// Whom it is open to.
+    pub access: Access,
+    /// The password, where it takes one.
+    pub password: String,
+    /// How many people fit in.
+    pub max_users: i32,
+    /// Which category it is listed under.
+    pub category: i32,
+    /// How many have liked it.
+    pub score: i32,
+    /// What it can be found by.
+    pub tags: Vec<String>,
+    /// Whether it is the hotel's own.
+    pub is_public: bool,
+    /// Whether staff have picked it.
+    pub is_staff_pick: bool,
+    /// Whether others may bring pets.
+    pub allows_pets: bool,
+    /// Who may trade in it.
+    pub trade_mode: i32,
+    /// The group it belongs to.
+    pub group: Option<RoomGroup>,
+    /// Its floor plan.
+    pub model: Model,
+    /// Its papers.
+    pub papers: Papers,
+    /// Whether the walls are not drawn.
+    pub hides_walls: bool,
+    /// How thick the walls are, from -2 to 1.
+    pub wall_thickness: i32,
+    /// How thick the floor is, from -2 to 1.
+    pub floor_thickness: i32,
+    /// How high the walls are, or -1 for as high as the floor makes them.
+    pub wall_height: i32,
+    /// How chat works.
+    pub chat: Chat,
+    /// Who may do what to whom.
+    pub moderation: Moderation,
+    /// Whether people walk through each other.
+    pub allows_walkthrough: bool,
+    /// Whether they walk diagonally.
+    pub allows_diagonals: bool,
+    /// Whether stepping onto the door leaves.
+    pub leaves_by_door: bool,
+    /// How long its people may do nothing.
+    pub idling: IdleChoice,
+}

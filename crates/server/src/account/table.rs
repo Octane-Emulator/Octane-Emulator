@@ -1,0 +1,265 @@
+//! Accounts, their tickets and the bans on them.
+
+use mysql::{PooledConn, Row};
+use polaris_game::room::profile::{Backdrop, Gender, Group, NameStyle, Pose};
+use polaris_persistence::Prepared;
+use polaris_session::Ticket;
+
+use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Respect, Volumes};
+use crate::store::{Caller, Columns, StoreError};
+
+type Conn = Prepared<PooledConn>;
+
+/// Finds whose ticket this is, and spends it unless it is to be kept.
+///
+/// A ticket's expiry is deliberately not looked at, as in the reference implementation: websites
+/// write tickets without one, and leave whatever stood there before.
+pub(crate) fn redeem(
+    conn: &mut Conn,
+    ticket: &Ticket,
+    keep: bool,
+) -> Result<Option<i32>, StoreError> {
+    let holders: Vec<(i32, String)> = conn.exec(
+        "SELECT id, auth_ticket FROM users WHERE auth_ticket = ?",
+        (ticket.as_str(),),
+    )?;
+    // The column compares without regard to case or accents, and a ticket is a secret: only the very
+    // same one will do.
+    let Some((user, _)) = holders
+        .into_iter()
+        .find(|(_, held)| held == ticket.as_str())
+    else {
+        return Ok(None);
+    };
+    if keep {
+        return Ok(Some(user));
+    }
+
+    // Two connections may hold the same ticket at the same moment. Only one of them spends it.
+    let spent = conn
+        .exec_iter(
+            "UPDATE users SET auth_ticket = '', auth_ticket_expires_at = NULL \
+             WHERE id = ? AND auth_ticket = ?",
+            (user, ticket.as_str()),
+        )?
+        .affected_rows();
+    Ok((spent == 1).then_some(user))
+}
+
+/// The ban on a user, their address or their machine. One on the user comes first: it has a reason
+/// to tell them.
+pub(crate) fn ban(
+    conn: &mut Conn,
+    user: i32,
+    caller: &Caller,
+    now: i64,
+) -> Result<Option<Ban>, StoreError> {
+    let address = caller.address.to_string();
+    let ban: Option<(bool, String, i64)> = conn.exec_first(
+        "SELECT user_id = ? AND type IN ('account', 'super') AS on_user, ban_reason, ban_expire \
+         FROM bans \
+         WHERE ban_expire >= ? AND ( \
+             (user_id = ? AND type IN ('account', 'super')) \
+             OR (ip = ? AND type IN ('ip', 'super')) \
+             OR (machine_id = ? AND machine_id <> '' AND type IN ('machine', 'super'))) \
+         ORDER BY on_user DESC, ban_expire DESC LIMIT 1",
+        (user, now, user, address, &caller.machine),
+    )?;
+    Ok(ban.map(|(on_user, reason, until)| Ban {
+        user: on_user.then_some(user),
+        reason,
+        until,
+    }))
+}
+
+/// Everything about a user that the hotel needs while they are in it.
+pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreError> {
+    let mut found = row(conn, user)?;
+    if found.is_none() {
+        // Websites make an account without its settings, and leave it to the hotel to add them.
+        conn.exec_drop(
+            "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ?",
+            (user,),
+        )?;
+        found = row(conn, user)?;
+    }
+    let Some(row) = found else {
+        return Ok(None);
+    };
+    let mut row = Columns(row);
+    let rank = rank(conn, &mut row)?;
+    account(&mut row, rank).map(Some)
+}
+
+/// One row of it all. The user comes first: a name that their settings use as well is then theirs.
+fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
+    Ok(conn.exec_first(
+        "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, \
+             u.background_id, u.background_stand_id, u.background_overlay_id, \
+             u.background_card_id, u.background_border_id, \
+             u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
+             s.*, \
+             r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
+             r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
+             g.id AS group_id, g.name AS group_name, \
+             i.icon_key, v.display_order, \
+             p.text AS prefix_text, p.color AS prefix_colour, p.icon AS prefix_icon, \
+             p.effect AS prefix_effect, p.font AS prefix_font \
+         FROM users u \
+         JOIN users_settings s ON s.user_id = u.id \
+         JOIN permission_ranks r ON r.id = u.`rank` \
+         LEFT JOIN guilds g ON g.id = s.guild_id \
+         LEFT JOIN user_nick_icons i ON i.user_id = u.id AND i.active = 1 \
+         LEFT JOIN user_prefixes p ON p.user_id = u.id AND p.active = 1 \
+         LEFT JOIN user_visual_settings v ON v.user_id = u.id \
+         WHERE u.id = ? LIMIT 1",
+        (user,),
+    )?)
+}
+
+/// The rank in a user's row, with every permission there is. Each rank is a column of its own there.
+fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
+    let id: i32 = row.get("rank_id")?;
+    // A number read from the database as one, so there is nothing in it but digits.
+    let question = format!("SELECT permission_key, `rank_{id}` FROM permission_definitions");
+    let permissions: Vec<(String, u8)> = conn.exec(question, ())?;
+    Ok(Rank {
+        id,
+        name: row.get("rank_name")?,
+        level: row.get("rank_level")?,
+        badge: row.get("rank_badge")?,
+        prefix: row.get("rank_prefix")?,
+        prefix_colour: row.get("rank_prefix_colour")?,
+        permissions: permissions
+            .into_iter()
+            .map(|(key, value)| {
+                let grant = match value {
+                    1 => Grant::Held,
+                    2 => Grant::InOwnRooms,
+                    _ => Grant::Denied,
+                };
+                (key, grant)
+            })
+            .collect(),
+    })
+}
+
+fn account(row: &mut Columns, rank: Rank) -> Result<Account, StoreError> {
+    Ok(Account {
+        id: row.get("id")?,
+        name: row.get("username")?,
+        motto: row.get("motto")?,
+        figure: row.get("look")?,
+        gender: if row.get::<String>("gender")? == "F" {
+            Gender::Female
+        } else {
+            Gender::Male
+        },
+        rank,
+        home_room: row.get("home_room")?,
+        has_seen_the_tour: row.flag("nux")?,
+        backdrop: Backdrop {
+            background: row.get("background_id")?,
+            stand: row.get("background_stand_id")?,
+            overlay: row.get("background_overlay_id")?,
+            card: row.get("background_card_id")?,
+            border: row.get("background_border_id")?,
+        },
+        pose: Pose {
+            direction: row.get("profile_avatar_direction")?,
+            offset_x: row.get("profile_avatar_offset_x")?,
+            offset_y: row.get("profile_avatar_offset_y")?,
+        },
+        name_style: name_style(row)?,
+        favourite_group: row
+            .get::<Option<i32>>("group_id")?
+            .map(|id| row.get("group_name").map(|name| Group { id, name }))
+            .transpose()?,
+        achievement_score: row.get("achievement_score")?,
+        respect: Respect {
+            received: row.get("respects_received")?,
+            for_people: row.get("daily_respect_points")?,
+            for_pets: row.get("daily_pet_respect_points")?,
+            replenishes_left: row.get("daily_respect_replenishes")?,
+        },
+        club_until: row.get("club_expire_timestamp")?,
+        may_change_name: row.flag("allow_name_change")?,
+        may_trade: row.flag("can_trade")?,
+        has_earned_trading: row.flag("perk_trade")?,
+        is_safety_locked: row.flag("safety_locked")?,
+        preferences: preferences(row)?,
+    })
+}
+
+fn name_style(row: &mut Columns) -> Result<NameStyle, StoreError> {
+    let order: String = row.get_or("display_order", String::new())?;
+    Ok(NameStyle {
+        icon: row.get_or("icon_key", String::new())?,
+        prefix: row.get_or("prefix_text", String::new())?,
+        prefix_colour: row.get_or("prefix_colour", String::new())?,
+        prefix_icon: row.get_or("prefix_icon", String::new())?,
+        prefix_effect: row.get_or("prefix_effect", String::new())?,
+        prefix_font: row.get_or("prefix_font", String::new())?,
+        order: name_order(&order).unwrap_or_else(|| NameStyle::default().order),
+    })
+}
+
+/// The icon, the prefix and the name, each once, in whichever order.
+fn name_order(order: &str) -> Option<String> {
+    let order = order.trim().to_ascii_lowercase();
+    let mut parts: Vec<&str> = order.split('-').collect();
+    parts.sort_unstable();
+    (parts == ["icon", "name", "prefix"]).then_some(order)
+}
+
+fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
+    Ok(Preferences {
+        volumes: Volumes {
+            system: row.get("volume_system")?,
+            furniture: row.get("volume_furni")?,
+            music: row.get("volume_trax")?,
+            soundboard: row.get("volume_soundboard")?,
+            wired: row.get("volume_wired")?,
+        },
+        privacy: Privacy {
+            hides_online: row.flag("hide_online")?,
+            blocks_following: row.flag("block_following")?,
+            blocks_friend_requests: row.flag("block_friendrequests")?,
+            blocks_room_invites: row.flag("block_roominvites")?,
+            hides_profile: row.flag("hide_profile")?,
+        },
+        old_chat: row.flag("old_chat")?,
+        still_camera: row.flag("block_camera_follow")?,
+        ui_flags: row.get("ui_flags")?,
+        chat_bubble: row.get("chat_color")?,
+        no_wired_whispers: row.flag("wired_whisper_disabled")?,
+        chat_mode: row.get("chat_mode")?,
+        chat_width: row.get("chat_bubble_width")?,
+        chat_speed: row.get("chat_scroll_speed")?,
+        chat_text_size: Some(row.get("chat_font_size")?).filter(|size| (0..=4).contains(size)),
+        online_notices: row.get("online_indicator_preference")?,
+        wired_menu: row.get("wired_menu_preferences")?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::name_order;
+
+    #[test]
+    fn a_name_is_written_in_an_order_that_has_every_part_once() {
+        assert_eq!(
+            name_order(" Name-ICON-prefix ").as_deref(),
+            Some("name-icon-prefix")
+        );
+        for wrong in [
+            "",
+            "name",
+            "name-name-icon",
+            "name-icon-prefix-name",
+            "a-b-c",
+        ] {
+            assert_eq!(name_order(wrong), None, "{wrong:?}");
+        }
+    }
+}

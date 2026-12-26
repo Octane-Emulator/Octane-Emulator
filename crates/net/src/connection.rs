@@ -7,11 +7,11 @@
 //! [`ConnectionEvent`]s on an ordinary `std::sync::mpsc` channel.
 
 use std::fmt;
-use std::net::SocketAddr;
-use std::sync::Arc;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use polaris_protocol::{Header, frame};
+use polaris_protocol::{Header, Packet};
 use tokio::sync::{Notify, mpsc};
 
 /// Identifies a connection for as long as the server runs.
@@ -57,18 +57,30 @@ pub enum CloseReason {
     Backlogged,
     /// What arrived was not a packet stream, and there is no way to resynchronise.
     MalformedStream,
-    /// The WebSocket handshake did not complete.
-    Handshake,
     /// The socket failed.
     Transport,
-    /// The server asked for it, through [`Outbound::close`] or at shutdown.
+    /// The server asked for it, through [`Outbound::close`].
     Requested,
+    /// Every handle to it was dropped, or whoever listens to its events has gone.
+    Abandoned,
+}
+
+/// Where a connection comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Source {
+    /// The other end of the socket.
+    pub peer: SocketAddr,
+    /// Whether that is one of the hotel's own proxies.
+    pub is_proxy: bool,
+    /// Whom that proxy says it is passing on, as far as it can be believed.
+    pub passed_on: Option<IpAddr>,
 }
 
 /// Something that happened on a connection.
 ///
 /// Delivered in order per connection. Every connection reports exactly one [`Self::Opened`] and, in
-/// the end, exactly one [`Self::Closed`].
+/// the end, exactly one [`Self::Closed`]. One that never gets through its handshake reports nothing:
+/// there was no client yet.
 #[derive(Debug)]
 pub enum ConnectionEvent {
     /// A client connected and finished its WebSocket handshake.
@@ -76,7 +88,7 @@ pub enum ConnectionEvent {
         /// Which connection.
         id: ConnectionId,
         /// Where from.
-        remote: SocketAddr,
+        source: Source,
         /// How to write to it. Keep it for as long as the session lives: dropping every handle
         /// closes the connection.
         outbound: Outbound,
@@ -109,7 +121,7 @@ pub enum ConnectionEvent {
 /// Why a write did not go out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SendError {
-    /// The connection has closed.
+    /// The connection has closed, or is about to.
     #[error("the connection has closed")]
     Closed,
     /// The client is not reading as fast as the server is writing, and the connection has been
@@ -120,9 +132,6 @@ pub enum SendError {
     /// the consumer will get a [`CloseReason::Backlogged`] event.
     #[error("the client is too far behind, and the connection is being closed")]
     Backlogged,
-    /// The packet could not be framed — a body over the frame ceiling.
-    #[error("the packet cannot be framed: {0}")]
-    Frame(#[from] frame::FrameError),
 }
 
 /// A handle for writing to one connection.
@@ -130,27 +139,29 @@ pub enum SendError {
 /// Cheap to clone and usable from any thread, so a room worker can write to a client it is holding
 /// without reaching into the connection layer.
 ///
-/// **Dropping every handle closes the connection.** A consumer that turns a session away, or whose
-/// session is torn down, needs no separate close: letting the handle go is enough, and a connection
-/// nobody can write to cannot be left holding a socket by accident.
+/// **Dropping every handle closes the connection.** A consumer whose session is torn down needs no
+/// separate close: letting the handle go is enough, and a connection nobody can write to cannot be
+/// left holding a socket by accident. The two are not the same to the client, though. One that was
+/// closed with [`close`](Self::close) is told the hotel is done with it and stays away; one whose
+/// handles were dropped is told the hotel has gone, and will try to come back.
 #[derive(Debug, Clone)]
 pub struct Outbound {
     id: ConnectionId,
-    writes: mpsc::Sender<Vec<u8>>,
-    closing: Arc<Notify>,
+    writes: mpsc::Sender<Packet>,
+    ending: Arc<Ending>,
 }
 
 impl Outbound {
-    pub(crate) fn new(
-        id: ConnectionId,
-        writes: mpsc::Sender<Vec<u8>>,
-        closing: Arc<Notify>,
-    ) -> Self {
-        Self {
-            id,
-            writes,
-            closing,
-        }
+    /// A handle and the end of it that the connection's own task keeps.
+    pub(crate) fn new(id: ConnectionId, capacity: usize) -> (Self, Queue) {
+        // A queue of none cannot be made, and one of one is as small as it gets.
+        let (writes, packets) = mpsc::channel(capacity.max(1));
+        let ending = Arc::new(Ending::default());
+        let queue = Queue {
+            packets,
+            ending: Arc::clone(&ending),
+        };
+        (Self { id, writes, ending }, queue)
     }
 
     /// Which connection this writes to.
@@ -159,32 +170,20 @@ impl Outbound {
         self.id
     }
 
-    /// Frames a packet and queues it.
+    /// Queues a packet. Its bytes are shared, not copied, however many clients it goes to.
     ///
     /// # Errors
     ///
-    /// [`SendError::Frame`] if the body is over the frame ceiling, [`SendError::Closed`] if the
-    /// connection has gone, or [`SendError::Backlogged`] if the client is too far behind — in which
-    /// case the connection has also been asked to close.
-    pub fn send(&self, header: Header, body: &[u8]) -> Result<(), SendError> {
-        let mut framed = Vec::with_capacity(body.len() + 6);
-        frame::encode_into(&mut framed, header, body)?;
-        self.send_framed(framed)
-    }
-
-    /// Queues an already framed packet, for one that is built once and sent to many clients.
-    ///
-    /// # Errors
-    ///
-    /// As [`Outbound::send`], except that nothing is framed here so nothing can fail to frame.
-    pub fn send_framed(&self, framed: Vec<u8>) -> Result<(), SendError> {
-        match self.writes.try_send(framed) {
+    /// [`SendError::Closed`] if the connection has gone, or [`SendError::Backlogged`] if the client
+    /// is too far behind — in which case the connection has also been asked to close.
+    pub fn send(&self, packet: &Packet) -> Result<(), SendError> {
+        match self.writes.try_send(packet.clone()) {
             Ok(()) => Ok(()),
             Err(mpsc::error::TrySendError::Closed(_)) => Err(SendError::Closed),
             Err(mpsc::error::TrySendError::Full(_)) => {
                 // Asking to close here, rather than leaving it to the caller, is deliberate: a
                 // caller that ignored the error would leave a wedged connection holding a session.
-                self.closing.notify_one();
+                self.ending.ask(CloseReason::Backlogged);
                 Err(SendError::Backlogged)
             }
         }
@@ -192,12 +191,47 @@ impl Outbound {
 
     /// Asks for the connection to be closed once what is already queued has gone out.
     pub fn close(&self) {
-        self.closing.notify_one();
+        self.ending.ask(CloseReason::Requested);
     }
 
     /// Whether the connection has gone.
     #[must_use]
     pub fn is_closed(&self) -> bool {
         self.writes.is_closed()
+    }
+}
+
+/// The connection's own end of its [`Outbound`] handles.
+#[derive(Debug)]
+pub(crate) struct Queue {
+    /// What is waiting to go out.
+    pub(crate) packets: mpsc::Receiver<Packet>,
+    /// Whether the server wants the connection closed.
+    pub(crate) ending: Arc<Ending>,
+}
+
+/// Word from the server that a connection is to end. What was asked first stands.
+#[derive(Debug, Default)]
+pub(crate) struct Ending {
+    reason: OnceLock<CloseReason>,
+    asked: Notify,
+}
+
+impl Ending {
+    fn ask(&self, reason: CloseReason) {
+        if self.reason.set(reason).is_ok() {
+            self.asked.notify_one();
+        }
+    }
+
+    /// Waits for the word, and says what it was.
+    pub(crate) async fn asked(&self) -> CloseReason {
+        self.asked.notified().await;
+        self.reason()
+    }
+
+    /// Why the connection ends, if it does now: what was asked, or that nobody holds it any more.
+    pub(crate) fn reason(&self) -> CloseReason {
+        self.reason.get().copied().unwrap_or(CloseReason::Abandoned)
     }
 }

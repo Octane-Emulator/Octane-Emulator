@@ -10,12 +10,15 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use polaris_net::{
-    CROSS_DOMAIN_POLICY, CloseReason, ConnectionEvent, KeepaliveConfig, Ping, RateLimitConfig,
-    ServerConfig, serve,
+    CROSS_DOMAIN_POLICY, CloseReason, ConnectionEvent, KeepaliveConfig, Origins, Ping, Proxies,
+    RateLimitConfig, SendError, ServerConfig, Source, serve,
 };
-use polaris_protocol::{Header, frame};
+use polaris_protocol::{Header, Packet, PacketWriter, frame};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
 type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
@@ -27,10 +30,27 @@ fn framed(header: u16, body: &[u8]) -> Vec<u8> {
     out
 }
 
+/// A packet as the server sends one.
+fn sealed(header: u16, body: &[u8]) -> Packet {
+    let mut writer = PacketWriter::new(Header::new(header));
+    writer.write_raw(body);
+    Packet::seal(writer).expect("the body fits")
+}
+
+/// Settings for clients that, unlike a browser, name no page they come from.
+fn config() -> ServerConfig {
+    ServerConfig {
+        origins: Origins::parse("*"),
+        ..ServerConfig::default()
+    }
+}
+
 /// A running server on a port the operating system chose.
 struct Harness {
     addr: SocketAddr,
     events: Receiver<ConnectionEvent>,
+    shutdown: oneshot::Sender<()>,
+    server: tokio::task::JoinHandle<()>,
 }
 
 impl Harness {
@@ -38,12 +58,36 @@ impl Harness {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("a free port");
         let addr = listener.local_addr().expect("a local address");
         let (sender, events) = channel();
+        let (shutdown, asked) = oneshot::channel();
+        let server = tokio::spawn(serve(listener, config, sender, async {
+            drop(asked.await);
+        }));
 
-        tokio::spawn(async move {
-            drop(serve(listener, config, sender).await);
-        });
+        Self {
+            addr,
+            events,
+            shutdown,
+            server,
+        }
+    }
 
-        Self { addr, events }
+    /// Tries to open a connection with these headers, and says whether the server let it.
+    async fn try_connect(&self, headers: &[(&'static str, &str)]) -> Result<Client, u16> {
+        let mut request = format!("ws://{}", self.addr)
+            .into_client_request()
+            .expect("a request");
+        for (name, value) in headers {
+            request
+                .headers_mut()
+                .append(*name, value.parse().expect("a header"));
+        }
+        match connect_async(request).await {
+            Ok((client, _)) => Ok(client),
+            Err(tokio_tungstenite::tungstenite::Error::Http(answer)) => {
+                Err(answer.status().as_u16())
+            }
+            Err(error) => panic!("neither let in nor refused: {error}"),
+        }
     }
 
     async fn connect(&self) -> Client {
@@ -59,16 +103,6 @@ impl Harness {
             .recv_timeout(Duration::from_secs(5))
             .expect("an event within five seconds")
     }
-
-    /// The next event that is not a latency report.
-    fn next_ignoring_latency(&self) -> ConnectionEvent {
-        loop {
-            let event = self.next();
-            if !matches!(event, ConnectionEvent::Latency { .. }) {
-                return event;
-            }
-        }
-    }
 }
 
 /// Reads the next binary message the server sent.
@@ -82,6 +116,29 @@ async fn next_binary(client: &mut Client) -> Vec<u8> {
         if let Message::Binary(payload) = message {
             return payload.as_ref().to_vec();
         }
+    }
+}
+
+/// Everything the server still sends, and the code it closes with, if it says one.
+async fn goodbye(client: &mut Client) -> (Vec<Vec<u8>>, Option<CloseCode>) {
+    let mut last_words = Vec::new();
+    loop {
+        let message = tokio::time::timeout(Duration::from_secs(5), client.next())
+            .await
+            .expect("a message within five seconds");
+        match message {
+            Some(Ok(Message::Binary(payload))) => last_words.push(payload.as_ref().to_vec()),
+            Some(Ok(Message::Close(frame))) => return (last_words, frame.map(|f| f.code)),
+            Some(Ok(_)) => {}
+            Some(Err(_)) | None => return (last_words, None),
+        }
+    }
+}
+
+fn source(event: ConnectionEvent) -> Source {
+    match event {
+        ConnectionEvent::Opened { source, .. } => source,
+        other => panic!("expected the connection to open, got {other:?}"),
     }
 }
 
@@ -108,7 +165,7 @@ fn closed(event: ConnectionEvent) -> CloseReason {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_client_connects_and_its_packets_arrive() {
-    let harness = Harness::start(ServerConfig::default()).await;
+    let harness = Harness::start(config()).await;
     let mut client = harness.connect().await;
 
     let outbound = opened(harness.next());
@@ -126,13 +183,11 @@ async fn a_client_connects_and_its_packets_arrive() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_server_writes_back_exactly_what_it_was_given() {
-    let harness = Harness::start(ServerConfig::default()).await;
+    let harness = Harness::start(config()).await;
     let mut client = harness.connect().await;
     let outbound = opened(harness.next());
 
-    outbound
-        .send(Header::new(2), b"to the client")
-        .expect("queued");
+    outbound.send(&sealed(2, b"to the client")).expect("queued");
 
     assert_eq!(next_binary(&mut client).await, framed(2, b"to the client"));
 }
@@ -141,7 +196,7 @@ async fn the_server_writes_back_exactly_what_it_was_given() {
 /// assumes one message is one packet gets wrong.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_packet_split_across_messages_arrives_whole() {
-    let harness = Harness::start(ServerConfig::default()).await;
+    let harness = Harness::start(config()).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
@@ -167,7 +222,7 @@ async fn a_packet_split_across_messages_arrives_whole() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn several_packets_in_one_message_all_arrive_in_order() {
-    let harness = Harness::start(ServerConfig::default()).await;
+    let harness = Harness::start(config()).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
@@ -185,7 +240,7 @@ async fn several_packets_in_one_message_all_arrive_in_order() {
 /// connection ends.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_policy_request_is_answered_and_the_connection_closed() {
-    let harness = Harness::start(ServerConfig::default()).await;
+    let harness = Harness::start(config()).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
@@ -202,7 +257,7 @@ async fn a_policy_request_is_answered_and_the_connection_closed() {
 /// than guessing where the next frame starts.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_malformed_stream_ends_the_connection() {
-    let harness = Harness::start(ServerConfig::default()).await;
+    let harness = Harness::start(config()).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
@@ -217,16 +272,16 @@ async fn a_malformed_stream_ends_the_connection() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_flooding_client_is_hung_up_on() {
-    let config = ServerConfig {
+    let limits = ServerConfig {
         rate_limit: RateLimitConfig {
             per_kind: 2,
             global: u32::MAX,
             window_seconds: 10,
             disconnect_after: 1,
         },
-        ..ServerConfig::default()
+        ..config()
     };
-    let harness = Harness::start(config).await;
+    let harness = Harness::start(limits).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
@@ -248,7 +303,7 @@ async fn a_flooding_client_is_hung_up_on() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_exempt_packet_survives_the_global_limit() {
     let exempt = Header::new(2312);
-    let config = ServerConfig {
+    let limits = ServerConfig {
         rate_limit: RateLimitConfig {
             per_kind: u32::MAX,
             global: 3,
@@ -256,9 +311,9 @@ async fn an_exempt_packet_survives_the_global_limit() {
             disconnect_after: 0,
         },
         exempt_from_global: Arc::new(HashSet::from([exempt])),
-        ..ServerConfig::default()
+        ..config()
     };
-    let harness = Harness::start(config).await;
+    let harness = Harness::start(limits).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
@@ -284,18 +339,18 @@ async fn an_exempt_packet_survives_the_global_limit() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_quiet_client_is_pinged_and_then_hung_up_on() {
     let pong = Header::new(2999);
-    let config = ServerConfig {
+    let limits = ServerConfig {
         ping: Some(Ping {
-            frame: Arc::new(framed(3928, b"")),
+            packet: sealed(3928, b""),
             pong,
             config: KeepaliveConfig {
                 ping_every: Duration::from_millis(100),
                 pong_timeout: Duration::from_millis(260),
             },
         }),
-        ..ServerConfig::default()
+        ..config()
     };
-    let harness = Harness::start(config).await;
+    let harness = Harness::start(limits).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
@@ -306,18 +361,18 @@ async fn a_quiet_client_is_pinged_and_then_hung_up_on() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn answering_a_ping_reports_the_latency_and_keeps_the_connection() {
     let pong = Header::new(2999);
-    let config = ServerConfig {
+    let limits = ServerConfig {
         ping: Some(Ping {
-            frame: Arc::new(framed(3928, b"")),
+            packet: sealed(3928, b""),
             pong,
             config: KeepaliveConfig {
                 ping_every: Duration::from_millis(100),
                 pong_timeout: Duration::from_millis(5_000),
             },
         }),
-        ..ServerConfig::default()
+        ..config()
     };
-    let harness = Harness::start(config).await;
+    let harness = Harness::start(limits).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
@@ -340,33 +395,196 @@ async fn answering_a_ping_reports_the_latency_and_keeps_the_connection() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn closing_from_the_server_side_ends_the_connection() {
-    let harness = Harness::start(ServerConfig::default()).await;
-    let _client = harness.connect().await;
+    let harness = Harness::start(config()).await;
+    let mut client = harness.connect().await;
     let outbound = opened(harness.next());
 
     outbound.close();
 
     assert_eq!(
-        closed(harness.next_ignoring_latency()),
-        CloseReason::Requested
+        goodbye(&mut client).await,
+        (vec![], Some(CloseCode::Normal)),
+        "a normal end, after which the client stays away"
     );
+    assert_eq!(closed(harness.next()), CloseReason::Requested);
+}
+
+/// Telling a client why and closing is one thing to a consumer, and the why has to arrive.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_was_queued_before_closing_still_goes_out() {
+    let harness = Harness::start(config()).await;
+    let mut client = harness.connect().await;
+    let outbound = opened(harness.next());
+
+    for number in 0..100 {
+        outbound
+            .send(&sealed(number, b"last words"))
+            .expect("queued");
+    }
+    outbound.close();
+    drop(outbound);
+
+    let (last_words, code) = goodbye(&mut client).await;
+    let expected: Vec<_> = (0..100).map(|n| framed(n, b"last words")).collect();
+    assert_eq!(last_words, expected);
+    assert_eq!(code, Some(CloseCode::Normal));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_connection_that_is_closing_takes_nothing_more() {
+    let harness = Harness::start(config()).await;
+    let mut client = harness.connect().await;
+    let outbound = opened(harness.next());
+
+    outbound.close();
+    goodbye(&mut client).await;
+
+    assert_eq!(outbound.send(&sealed(1, b"")), Err(SendError::Closed));
+    assert!(outbound.is_closed());
+}
+
+/// More than any socket buffers, sent to a client that never reads.
+async fn swamp(outbound: &polaris_net::Outbound) -> Result<(), SendError> {
+    let packet = sealed(1, &vec![0; 400_000]);
+    for _ in 0..64 {
+        outbound.send(&packet)?;
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_that_stops_reading_is_given_up_on() {
+    let limits = ServerConfig {
+        patience: Duration::from_millis(200),
+        ..config()
+    };
+    let harness = Harness::start(limits).await;
+    let _client = harness.connect().await;
+    let outbound = opened(harness.next());
+
+    swamp(&outbound).await.expect("the queue has room");
+
+    assert_eq!(closed(harness.next()), CloseReason::Backlogged);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_too_far_behind_is_given_up_on() {
+    let limits = ServerConfig {
+        write_queue: 4,
+        patience: Duration::from_millis(200),
+        ..config()
+    };
+    let harness = Harness::start(limits).await;
+    let _client = harness.connect().await;
+    let outbound = opened(harness.next());
+
+    assert_eq!(swamp(&outbound).await, Err(SendError::Backlogged));
+    assert_eq!(closed(harness.next()), CloseReason::Backlogged);
+}
+
+/// A socket that says nothing at all does not hold its place.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_that_never_shakes_hands_is_let_go_and_not_reported() {
+    use tokio::io::AsyncReadExt;
+
+    let limits = ServerConfig {
+        patience: Duration::from_millis(100),
+        ..config()
+    };
+    let harness = Harness::start(limits).await;
+    let mut silent = TcpStream::connect(harness.addr).await.expect("connected");
+
+    let read = tokio::time::timeout(Duration::from_secs(5), silent.read(&mut [0; 1])).await;
+
+    assert_eq!(read.expect("closed in time").expect("closed"), 0);
+    assert!(harness.events.try_recv().is_err(), "there was no client");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_the_hotels_own_pages_may_connect() {
+    let limits = ServerConfig {
+        origins: Origins::parse("hotel.com"),
+        ..ServerConfig::default()
+    };
+    let harness = Harness::start(limits).await;
+
+    for refused in [
+        harness.try_connect(&[("Origin", "https://evil.com")]).await,
+        harness.try_connect(&[]).await,
+    ] {
+        assert_eq!(refused.err(), Some(403));
+    }
+    let page = [("Origin", "https://www.hotel.com")];
+    assert!(harness.try_connect(&page).await.is_ok());
+    opened(harness.next());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn whom_a_proxy_passes_on_is_told() {
+    let limits = ServerConfig {
+        proxies: Proxies::parse("X-Forwarded-For", "10.0.0.0/8").0,
+        ..config()
+    };
+    let harness = Harness::start(limits).await;
+
+    // The client's own header, and then the one the proxy added.
+    let headers = [
+        ("X-Forwarded-For", "1.1.1.1"),
+        ("X-Forwarded-For", "203.0.113.9, 10.0.0.1"),
+    ];
+    let _client = harness.try_connect(&headers).await.expect("let in");
+
+    let source = source(harness.next());
+    assert!(source.is_proxy, "the test connects from this machine");
+    assert_eq!(
+        source.passed_on,
+        Some("203.0.113.9".parse().expect("valid"))
+    );
+    assert!(source.peer.ip().is_loopback());
+}
+
+/// Shutting down lets nobody new in, and waits until those who are there have been seen off.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn shutting_down_waits_for_the_last_words() {
+    let harness = Harness::start(config()).await;
+    let mut client = harness.connect().await;
+    let outbound = opened(harness.next());
+
+    harness.shutdown.send(()).expect("still running");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!harness.server.is_finished(), "somebody is still connected");
+    assert!(TcpStream::connect(harness.addr).await.is_err());
+
+    outbound.send(&sealed(1, b"goodbye")).expect("queued");
+    drop(outbound);
+    assert_eq!(
+        goodbye(&mut client).await,
+        (vec![framed(1, b"goodbye")], Some(CloseCode::Away))
+    );
+    drop(client);
+    harness.server.await.expect("it ends");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_client_that_disconnects_is_reported() {
-    let harness = Harness::start(ServerConfig::default()).await;
+    let harness = Harness::start(config()).await;
     let mut client = harness.connect().await;
     let _outbound = opened(harness.next());
 
     client.close(None).await.expect("closed");
 
     assert_eq!(closed(harness.next()), CloseReason::PeerClosed);
+    assert!(
+        matches!(client.next().await, Some(Ok(Message::Close(_)))),
+        "the goodbye was answered"
+    );
 }
 
 /// Every connection gets its own identifier, so events about one cannot be taken for another's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn connections_are_identified_apart() {
-    let harness = Harness::start(ServerConfig::default()).await;
+    let harness = Harness::start(config()).await;
     let _first = harness.connect().await;
     let one = opened(harness.next());
     let _second = harness.connect().await;
@@ -379,10 +597,11 @@ async fn connections_are_identified_apart() {
 /// session is torn down, does not have to remember to close the socket as well.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn dropping_the_last_handle_closes_the_connection() {
-    let harness = Harness::start(ServerConfig::default()).await;
-    let _client = harness.connect().await;
+    let harness = Harness::start(config()).await;
+    let mut client = harness.connect().await;
 
     drop(opened(harness.next()));
 
-    assert_eq!(closed(harness.next()), CloseReason::Requested);
+    assert_eq!(closed(harness.next()), CloseReason::Abandoned);
+    assert_eq!(goodbye(&mut client).await, (vec![], Some(CloseCode::Away)));
 }

@@ -1,0 +1,126 @@
+//! [`Store`] over the database the Java emulator uses.
+
+use std::collections::HashMap;
+
+use polaris_persistence::Database;
+use polaris_session::Ticket;
+
+use super::{Caller, Login, Store, StoreError};
+use crate::account::{Ban, table as accounts};
+use crate::room::{RoomRecord, Standing, table as rooms};
+
+/// Answers from the hotel's database.
+#[derive(Debug, Clone)]
+pub struct MySqlStore {
+    database: Database,
+    keep_tickets: bool,
+}
+
+impl MySqlStore {
+    /// Answers from this database.
+    #[must_use]
+    pub const fn new(database: Database) -> Self {
+        Self {
+            database,
+            keep_tickets: false,
+        }
+    }
+
+    /// Leaves tickets good after they have been used, for working on the client. Never on a hotel
+    /// with people in it: whoever sees a ticket can then come in as its owner.
+    #[must_use]
+    pub const fn keeping_tickets(mut self, keep: bool) -> Self {
+        self.keep_tickets = keep;
+        self
+    }
+
+    /// The hotel's settings, by their names.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    pub fn settings(&self) -> Result<HashMap<String, String>, StoreError> {
+        let rows: Vec<(String, String)> = self
+            .database
+            .conn()?
+            .exec("SELECT `key`, `value` FROM emulator_settings", ())?;
+        Ok(rows.into_iter().collect())
+    }
+
+    /// Notes that nobody is in, which is so when the hotel opens, whatever it said when it was last
+    /// closed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    pub fn nobody_is_in(&self) -> Result<(), StoreError> {
+        Ok(self
+            .database
+            .conn()?
+            .exec_drop("UPDATE users SET online = '0' WHERE online = '1'", ())?)
+    }
+}
+
+impl Store for MySqlStore {
+    fn redeem(&self, ticket: &Ticket, caller: &Caller, now: i64) -> Result<Login, StoreError> {
+        let mut conn = self.database.conn()?;
+        let Some(user) = accounts::redeem(&mut conn, ticket, self.keep_tickets)? else {
+            return Ok(Login::UnknownTicket);
+        };
+        if let Some(ban) = accounts::ban(&mut conn, user, caller, now)? {
+            return Ok(Login::Banned(ban));
+        }
+        let account = accounts::find(&mut conn, user)?;
+        Ok(account.map_or(Login::UnknownTicket, |account| {
+            Login::Known(Box::new(account))
+        }))
+    }
+
+    fn ban(&self, user: i32, caller: &Caller, now: i64) -> Result<Option<Ban>, StoreError> {
+        accounts::ban(&mut self.database.conn()?, user, caller, now)
+    }
+
+    fn came_in(&self, user: i32, caller: &Caller, now: i64) -> Result<(), StoreError> {
+        // A client says what its machine is around the time it logs in, before or after: what is not
+        // known yet leaves what was known before.
+        Ok(self.database.conn()?.exec_drop(
+            "UPDATE users SET online = '1', last_login = ?, ip_current = ?, \
+             machine_id = IF(? = '', machine_id, ?) WHERE id = ?",
+            (
+                now,
+                caller.address.to_string(),
+                &caller.machine,
+                &caller.machine,
+                user,
+            ),
+        )?)
+    }
+
+    fn is_on_machine(&self, user: i32, machine: &str) -> Result<(), StoreError> {
+        Ok(self.database.conn()?.exec_drop(
+            "UPDATE users SET machine_id = ? WHERE id = ?",
+            (machine, user),
+        )?)
+    }
+
+    fn went_out(&self, user: i32, now: i64) -> Result<(), StoreError> {
+        Ok(self.database.conn()?.exec_drop(
+            "UPDATE users SET online = '0', last_online = ? WHERE id = ?",
+            (now, user),
+        )?)
+    }
+
+    fn room(
+        &self,
+        room: i32,
+        user: i32,
+        now: i64,
+    ) -> Result<Option<(RoomRecord, Standing)>, StoreError> {
+        let mut conn = self.database.conn()?;
+        let Some(room) = rooms::find(&mut conn, room)? else {
+            return Ok(None);
+        };
+        let standing = rooms::standing(&mut conn, &room, user, now)?;
+        Ok(Some((room, standing)))
+    }
+}

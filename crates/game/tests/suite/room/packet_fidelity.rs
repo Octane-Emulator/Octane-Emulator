@@ -6,7 +6,8 @@
 use polaris_game::floor::height;
 use polaris_game::room::packet;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
-use polaris_game::{Direction, Layout, Packet, Position, Profile, Status, StatusRecord, Unit};
+use polaris_game::{Direction, Layout, Position, Profile, Status, StatusRecord, Unit};
+use polaris_protocol::Packet;
 
 const GOLDEN: &str = include_str!("../../golden/packets.txt");
 

@@ -3,10 +3,7 @@
 //! A packet is put together once and shared by everybody it goes to. The layouts are the reference
 //! implementation's, checked byte for byte against what its own composers write.
 
-use core::fmt;
-use std::sync::Arc;
-
-use polaris_protocol::{Header, PacketWriter, WriteError};
+use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::profile::{Gender, GroupRole, Profile};
 use crate::floor::{Layout, height};
@@ -23,51 +20,13 @@ const HEIGHT_MAP: Header = Header::new(2753);
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
 
-/// A finished packet, framed and ready to send. Cloning it shares the bytes.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Packet {
-    header: Header,
-    frame: Arc<[u8]>,
-}
-
-impl Packet {
-    fn finish(writer: PacketWriter) -> Result<Self, WriteError> {
-        let header = writer.header();
-        Ok(Self {
-            header,
-            frame: writer.finish()?.into(),
-        })
-    }
-
-    /// Which packet it is.
-    #[must_use]
-    pub const fn header(&self) -> Header {
-        self.header
-    }
-
-    /// The whole frame, length prefix included.
-    #[must_use]
-    pub fn frame(&self) -> &[u8] {
-        &self.frame
-    }
-}
-
-impl fmt::Debug for Packet {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Packet")
-            .field("header", &self.header)
-            .field("bytes", &self.frame.len())
-            .finish()
-    }
-}
-
 /// Sends the client back to the hotel view.
 ///
 /// # Errors
 ///
 /// None that can happen: the packet has no body.
 pub fn hotel_view() -> Result<Packet, WriteError> {
-    Packet::finish(PacketWriter::with_capacity(HOTEL_VIEW, 0))
+    Packet::seal(PacketWriter::with_capacity(HOTEL_VIEW, 0))
 }
 
 /// How high things stand on each square, and where nothing may be stacked.
@@ -91,7 +50,7 @@ pub fn height_map(layout: &Layout) -> Result<Packet, WriteError> {
     for tile in layout.tiles() {
         packet.write_i16(tile.height_code());
     }
-    Packet::finish(packet)
+    Packet::seal(packet)
 }
 
 /// The floor itself, which the client draws. `wall_height` is `-1` for walls as high as the floor
@@ -106,7 +65,7 @@ pub fn floor_model(layout: &Layout, wall_height: i32) -> Result<Packet, WriteErr
     packet.write_bool(true);
     packet.write_i32(wall_height);
     packet.write_string(layout.map())?;
-    Packet::finish(packet)
+    Packet::seal(packet)
 }
 
 /// Who is in the room, or who has just come in.
@@ -147,7 +106,7 @@ where
             GroupRole::Member => 3,
         });
     }
-    Packet::finish(packet)
+    Packet::seal(packet)
 }
 
 /// One user's record.
@@ -222,7 +181,7 @@ pub fn user_status(records: &[StatusRecord]) -> Result<Packet, WriteError> {
         packet.write_i32(i32::from(record.body.rotation()));
         packet.write_string(&record.statuses)?;
     }
-    Packet::finish(packet)
+    Packet::seal(packet)
 }
 
 /// A unit fell asleep or woke up.
@@ -234,7 +193,7 @@ pub fn user_idle(unit: i32, asleep: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(USER_IDLE, 5);
     packet.write_i32(unit);
     packet.write_bool(asleep);
-    Packet::finish(packet)
+    Packet::seal(packet)
 }
 
 /// A unit left the room. The client reads its number as text.
@@ -245,7 +204,7 @@ pub fn user_idle(unit: i32, asleep: bool) -> Result<Packet, WriteError> {
 pub fn user_removed(unit: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(USER_REMOVED, 13);
     packet.write_string(&unit.to_string())?;
-    Packet::finish(packet)
+    Packet::seal(packet)
 }
 
 /// A count as the wire has it. One too large for it is a packet too large to send in any case.

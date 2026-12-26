@@ -47,8 +47,8 @@ Rust can make that guarantee structural instead of conventional.
   sends a command down an `mpsc` channel to the room's shard; the shard applies it at the top of the
   next tick, in order. This is what the `synchronized` blocks were protecting, expressed as a queue
   instead of a mutex.
-- **Sessions are actors too**, each owning its own connection state, each with a mailbox. A room
-  pushes packets back to sessions by handle, never by touching their state.
+- **Sessions are owned by one thread**, the hotel's, which hears of everything they do in one queue. A
+  room pushes packets back to a client by handle, never by touching its session.
 - **Shared immutable data** — furnidata, catalogue, element definitions, localisation — is loaded
   once and held behind `Arc<…>` with no interior mutability. Sharing is free when nothing writes.
 - **Cross-room traffic** (messenger, groups, hotel-wide announcements) goes through a router actor
@@ -69,11 +69,12 @@ Each crate may only depend on the ones above it.
 | Crate | Holds | Status |
 |---|---|---|
 | `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
-| `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests; session actors still to come |
-| `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 45 tests; TLS not yet |
-| `session` | who may connect, and what must hold before a login counts | **done**, 39 tests; resolving a ticket waits for `persistence` |
-| `game` | rooms, units, items, wired | floor, walking and running rooms **done**, 112 tests; items next |
-| `persistence` | MariaDB access, migrations | alongside `game` |
+| `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
+| `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
+| `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
+| `game` | rooms, units, items, wired | floor, walking and running rooms **done**, 114 tests; items next |
+| `persistence` | MariaDB access, migrations | **done**, 40 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms and walking **done**, 70 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -114,12 +115,17 @@ never edited by hand: that would hold the port to nothing.
 
 The Java is a scaffold and leaves the repository when its module is finished; the answers stay. The
 last commit that has it is `6122213`, where CI also ran it and got every golden file back unchanged.
-The classes came from Polaris at `59b821d`. To ask the emulator something new, or to see whether a
+The classes came from Polaris at `59b821d`, and every one of them is the same on its `dev` branch at
+`3b10d6a`, which is what the rewrite follows from there on: `main` is behind it. To ask the emulator something new, or to see whether a
 later version of it answers differently, take `tools/java-oracle/` from there:
 
 ```bash
 git worktree add ../polaris-rs-oracle 6122213
 ```
+
+What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, came the same way from
+`dev` at `3b10d6a`: the composers were the emulator's own and only what they ask was made up. Its
+opening comment says what every field is, which is all it takes to ask the same again.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
@@ -195,10 +201,50 @@ from enough other addresses to push their entry out. An entry serving no block a
 deliberate one: the alternative is counting every client behind that proxy as a single visitor,
 which would cut the hotel off from all of them at once.
 
-What is deliberately absent: resolving a ticket to an account, and everything that follows from
-having one — ranks, permissions, resuming a session, turning away a second login of the same
-account. All of it needs a database, so an abstraction for it written now would be a guess at a
-shape. It waits for `persistence`, where the real thing can inform it.
+Whose ticket it is, and everything that follows from knowing, needs a database, and is in `server`.
+
+## The hotel
+
+`server` joins the layers. Four kinds of thread work in it, each owns what it works on, and none waits
+for another:
+
+| Who | Owns | Is told | Tells |
+|---|---|---|---|
+| the network's tasks | the sockets | packets to write | the hotel: opened, a packet, closed |
+| the hotel's thread | every session: who is in, and where | all of it, in one queue | the desk, the rooms, the clients |
+| the desk's clerks | a database connection each | a question | the hotel, with the answer |
+| the rooms' workers | the rooms | who comes, walks and goes | the clients, and the hotel when somebody has left |
+
+**The hotel's thread never asks the database itself.** A slow query would hold up everybody. It hands
+the question to a clerk and goes on; the answer comes in through the same queue as everything else, by
+which time the client may have gone, or asked for another room. So an answer names what it answers, and
+one that is no longer wanted is thrown away.
+
+**What is written about one user is written in order.** Questions about the same user go to the same
+clerk. Without that, somebody who logs in twice in a row could be written down as gone after they were
+written down as in.
+
+**The crate is laid out by subject.** An account, a room and a session each keep together what they are,
+what a client is told of them and how they are read from the database. A new subject is a new folder.
+
+**How a connection is closed says whether to come back.** The client reconnects by itself after any close
+but one with code 1000. That one is for whoever should stay away: a ticket nobody knows, a ban, a login
+from elsewhere. A database that does not answer and a hotel that is closing are neither of them the
+client's fault, and it is left to try again.
+
+Where it differs from the reference implementation, and on purpose:
+
+- **A ticket is used up by whoever gets in with it**, in one statement. Of any number of clients that
+  offer the same one at the same moment, one gets in.
+- **A ticket has to match exactly.** The column it is in ignores case and accents; comparing them again,
+  byte for byte, does not.
+- **Somebody turned away by maintenance is told so with the client's own disconnect reason**, where the
+  emulator shows an alert.
+
+Not here yet: ringing a doorbell and having somebody answer, the queue of a full room, permissions
+given to one user, and going on with a session after the connection was lost. The last one shows: the
+emulator puts the ticket back for a while when a line drops, so its client gets in again by itself. Here
+the ticket is spent, and whoever loses their connection has to load the page again.
 
 ## The database of a hotel that already exists
 

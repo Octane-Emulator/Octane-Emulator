@@ -1,0 +1,274 @@
+//! A running hotel, and clients to try it with.
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use polaris_net::{Origins, Proxies};
+use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
+use polaris_server::{House, RunError, run, sample};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
+use tokio::time::timeout;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
+
+use crate::memory::{Memory, Tables};
+
+const FORWARDED: &str = "X-Forwarded-For";
+
+/// Longer than anything here takes, and short enough to wait for when it does not come.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+/// A hotel on a port the operating system chose, over a database in memory.
+pub(crate) struct World {
+    address: SocketAddr,
+    pub(crate) store: Arc<Memory>,
+    shutdown: oneshot::Sender<()>,
+    server: JoinHandle<Result<(), RunError>>,
+}
+
+impl World {
+    /// A hotel with this in its database.
+    pub(crate) async fn with(fill: impl FnOnce(&mut Tables)) -> Self {
+        Self::open(
+            House {
+                releases: "TEST".to_owned(),
+                ..House::default()
+            },
+            fill,
+        )
+        .await
+    }
+
+    pub(crate) async fn open(mut house: House, fill: impl FnOnce(&mut Tables)) -> Self {
+        // These clients are no browsers, and name no page they come from.
+        house.origins = Origins::parse("*");
+        // They come from this very machine, which is where a proxy would be.
+        (house.proxies, _) = Proxies::parse(FORWARDED, "");
+        let store = Arc::new(Memory::default());
+        fill(&mut store.tables.lock().unwrap());
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (shutdown, asked) = oneshot::channel();
+        let server = tokio::spawn(run(listener, house, store.clone(), async {
+            drop(asked.await);
+        }));
+        Self {
+            address,
+            store,
+            shutdown,
+            server,
+        }
+    }
+
+    pub(crate) async fn connect(&self) -> Client {
+        self.connect_from(Some("203.0.113.7")).await
+    }
+
+    /// A client with this address, as a proxy passes it on. Without one, the proxy does not say.
+    pub(crate) async fn connect_from(&self, address: Option<&'static str>) -> Client {
+        let mut request = format!("ws://{}", self.address)
+            .into_client_request()
+            .unwrap();
+        if let Some(address) = address {
+            request
+                .headers_mut()
+                .insert(FORWARDED, HeaderValue::from_static(address));
+        }
+        let (socket, _) = connect_async(request).await.unwrap();
+        let mut client = Client {
+            socket,
+            unread: Vec::new(),
+        };
+        client
+            .say(4000, |body| body.write_string("TEST").unwrap())
+            .await;
+        client
+    }
+
+    /// A client that has logged in as this user, with everything it is told on doing so read.
+    pub(crate) async fn log_in(&self, user: i32) -> Client {
+        let ticket = format!("a-ticket-for-{user}");
+        self.change(|tables| {
+            tables
+                .tickets
+                .entry(ticket.clone())
+                .or_insert_with(|| sample::account(user));
+        });
+        let mut client = self.connect().await;
+        client.offer(&ticket).await;
+        client.until(1968).await;
+        client
+    }
+
+    pub(crate) fn change<T>(&self, change: impl FnOnce(&mut Tables) -> T) -> T {
+        change(&mut self.store.tables.lock().unwrap())
+    }
+
+    /// What was written down, once there is as much of it as this.
+    pub(crate) async fn book(&self, entries: usize) -> Vec<String> {
+        for _ in 0..500 {
+            let book = self.change(|tables| tables.book.clone());
+            if book.len() >= entries {
+                return book;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!(
+            "too little was written down: {:?}",
+            self.change(|tables| tables.book.clone())
+        );
+    }
+
+    /// Asks the hotel to close, and waits until it has.
+    pub(crate) async fn close(self) -> Arc<Memory> {
+        self.shutdown.send(()).unwrap();
+        timeout(PATIENCE, self.server)
+            .await
+            .expect("the hotel closes")
+            .unwrap()
+            .expect("the hotel closes as it should");
+        self.store
+    }
+}
+
+/// What a client is told: which packet, and what is in it.
+pub(crate) type Told = (u16, Vec<u8>);
+
+/// A client.
+pub(crate) struct Client {
+    socket: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    unread: Vec<Told>,
+}
+
+impl Client {
+    pub(crate) async fn say(&mut self, header: u16, write: impl FnOnce(&mut PacketWriter)) {
+        let mut packet = PacketWriter::new(Header::new(header));
+        write(&mut packet);
+        let bytes = packet.finish().unwrap();
+        self.socket
+            .send(Message::Binary(bytes.into()))
+            .await
+            .unwrap();
+    }
+
+    /// Offers a ticket.
+    pub(crate) async fn offer(&mut self, ticket: &str) {
+        self.say(2419, |body| {
+            body.write_string(ticket).unwrap();
+            body.write_i32(0);
+        })
+        .await;
+    }
+
+    pub(crate) async fn ask_for_room(&mut self, room: i32, password: &str) {
+        self.say(2312, |body| {
+            body.write_i32(room);
+            body.write_string(password).unwrap();
+        })
+        .await;
+    }
+
+    /// Goes to a room, as far as being in it and having read all that comes with that.
+    pub(crate) async fn go_to(&mut self, room: i32) {
+        self.ask_for_room(room, "").await;
+        self.until(1840).await;
+        self.say(2300, |_| {}).await;
+        self.until(687).await;
+    }
+
+    pub(crate) async fn walk(&mut self, x: i32, y: i32) {
+        self.say(3320, |body| {
+            body.write_i32(x);
+            body.write_i32(y);
+        })
+        .await;
+    }
+
+    /// The next thing it is told, or the code its connection was closed with.
+    async fn next(&mut self) -> Result<Told, Option<u16>> {
+        loop {
+            if !self.unread.is_empty() {
+                return Ok(self.unread.remove(0));
+            }
+            let message = timeout(PATIENCE, self.socket.next())
+                .await
+                .expect("the client is told something, or cut off");
+            match message {
+                Some(Ok(Message::Binary(bytes))) => {
+                    let mut rest: &[u8] = &bytes;
+                    while let Some((frame, length)) = frame::decode(rest).unwrap() {
+                        self.unread.push((frame.header.get(), frame.body.to_vec()));
+                        rest = &rest[length..];
+                    }
+                }
+                Some(Ok(Message::Close(close))) => {
+                    // Reading on is what sends the hotel its goodbye back, as a browser does.
+                    while let Some(Ok(_)) = self.socket.next().await {}
+                    return Err(close.map(|close| close.code.into()));
+                }
+                None | Some(Err(_)) => return Err(None),
+                Some(Ok(_)) => {}
+            }
+        }
+    }
+
+    /// Reads on until it is told this, and gives back what is in it.
+    pub(crate) async fn until(&mut self, header: u16) -> Vec<u8> {
+        let mut before = Vec::new();
+        loop {
+            match self.next().await {
+                Ok((told, body)) if told == header => return body,
+                Ok((told, _)) => before.push(told),
+                Err(code) => panic!("closed with {code:?} after {before:?}, before {header}"),
+            }
+        }
+    }
+
+    /// The headers of the next things it is told.
+    pub(crate) async fn hear(&mut self, count: usize) -> Vec<u16> {
+        let mut headers = Vec::new();
+        while headers.len() < count {
+            match self.next().await {
+                Ok((header, _)) => headers.push(header),
+                Err(code) => panic!("closed with {code:?} after {headers:?}"),
+            }
+        }
+        headers
+    }
+
+    /// Reads on until its connection closes: the headers it was told, and the code.
+    pub(crate) async fn farewell(&mut self) -> (Vec<u16>, Option<u16>) {
+        let mut headers = Vec::new();
+        loop {
+            match self.next().await {
+                Ok((header, _)) => headers.push(header),
+                Err(code) => return (headers, code),
+            }
+        }
+    }
+
+    /// The headers it has been told by the time the hotel answers a question asked now.
+    pub(crate) async fn so_far(&mut self) -> Vec<u16> {
+        self.say(295, |body| body.write_i32(1)).await;
+        let mut headers = Vec::new();
+        loop {
+            match self.next().await {
+                Ok((10, _)) => return headers,
+                Ok((header, _)) => headers.push(header),
+                Err(code) => panic!("closed with {code:?} after {headers:?}"),
+            }
+        }
+    }
+}
+
+/// The first number in a packet.
+pub(crate) fn number(body: &[u8]) -> i32 {
+    PacketReader::new(body).read_i32().unwrap()
+}

@@ -3,12 +3,13 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use polaris_game::room::packet;
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
-    Arrival, Client, Command, Departure, IdleRules, Layout, Packet, Position, Profile, Room, Rules,
+    Arrival, Client, Command, Departure, IdleRules, Layout, Position, Profile, Rights, Room, Rules,
     Settings, VisitId,
 };
-use polaris_protocol::PacketReader;
+use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, ShardConfig, ShardPool, Tick};
 
 /// Something a client was told, in words.
@@ -110,7 +111,8 @@ fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
     Arrival {
         visit: VisitId::new(visit),
         profile: profile(user),
-        is_owner: false,
+        rights: Rights::None,
+        welcome: Vec::new(),
         client: client.clone(),
     }
 }
@@ -158,6 +160,45 @@ fn a_newcomer_is_told_of_the_room_and_everybody_else_of_the_newcomer() {
             "users: 2",
             "0 at 0,1 facing 2 /; 1 at 0,1 facing 2 /"
         ]
+    );
+}
+
+/// What is meant for one newcomer comes after the room, and nobody else hears it.
+#[test]
+fn a_newcomer_is_welcomed_once_the_room_has_been_described() {
+    let mut room = room();
+    let (_, resident) = enter(&mut room, 1);
+    let ear = Ear::default();
+    room.apply(Command::Enter(Box::new(Arrival {
+        welcome: vec![packet::hotel_view().unwrap()],
+        ..arrival(2, 2, &ear)
+    })));
+
+    let heard = ear.take();
+    assert_eq!(heard.len(), 5);
+    assert_eq!(heard.last().map(String::as_str), Some("hotel view"));
+    assert!(!resident.take().contains(&"hotel view".to_owned()));
+}
+
+/// The others are told what somebody may do in the room, and it does not end when they walk.
+#[test]
+fn rights_are_seen_by_the_others() {
+    let mut room = room();
+    let (_, resident) = enter(&mut room, 1);
+    room.apply(Command::Enter(Box::new(Arrival {
+        rights: Rights::GroupAdmin,
+        ..arrival(2, 2, &Ear::default())
+    })));
+    assert_eq!(
+        resident.take(),
+        ["users: 1", "1 at 0,1 facing 2 /flatctrl 3/"]
+    );
+
+    room.apply(Command::Walk(VisitId::new(2), at(1, 1)));
+    tick(&mut room);
+    assert_eq!(
+        resident.take(),
+        ["1 at 0,1 facing 2 /mv 1,1,0.0/flatctrl 3/"]
     );
 }
 
@@ -377,7 +418,7 @@ fn the_owner_may_sleep_for_as_long_as_they_like() {
     let mut room = drowsy();
     let ear = Ear::default();
     room.apply(Command::Enter(Box::new(Arrival {
-        is_owner: true,
+        rights: Rights::Owner,
         ..arrival(1, 1, &ear)
     })));
     ear.take();

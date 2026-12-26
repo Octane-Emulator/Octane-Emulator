@@ -1,0 +1,178 @@
+//! The people of the hotel: their accounts, what their rank lets them do, and what their client is
+//! told of themselves.
+
+pub mod packet;
+
+mod rank;
+pub(crate) mod table;
+
+use polaris_game::Profile;
+use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
+
+pub use rank::{Grant, Rank};
+
+/// An account, as it is when its user comes in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own in the database"
+)]
+pub struct Account {
+    /// Which user.
+    pub id: i32,
+    /// Their name.
+    pub name: String,
+    /// Their motto.
+    pub motto: String,
+    /// What they look like, as a figure string.
+    pub figure: String,
+    /// Which of the two the figure is drawn as.
+    pub gender: Gender,
+    /// What they may do.
+    pub rank: Rank,
+    /// The room they call home, or 0.
+    pub home_room: i32,
+    /// Whether they have been through the tour a new user gets.
+    pub has_seen_the_tour: bool,
+    /// What is behind them on their profile and info stand.
+    pub backdrop: Backdrop,
+    /// How they stand on their profile picture.
+    pub pose: Pose,
+    /// How their name is written.
+    pub name_style: NameStyle,
+    /// The group they show.
+    pub favourite_group: Option<Group>,
+    /// Their achievement points.
+    pub achievement_score: i32,
+    /// Their respects.
+    pub respect: Respect,
+    /// When their club membership ends, in seconds since 1970.
+    pub club_until: i64,
+    /// Whether they may change their name.
+    pub may_change_name: bool,
+    /// Whether they have been let trade at all.
+    pub may_trade: bool,
+    /// Whether they have earned the right to trade, where a hotel asks that.
+    pub has_earned_trading: bool,
+    /// Whether they have locked their account against being emptied.
+    pub is_safety_locked: bool,
+    /// How they like their client.
+    pub preferences: Preferences,
+}
+
+/// Respects given and received.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Respect {
+    /// How many others have given them.
+    pub received: i32,
+    /// How many they have left to give to people today.
+    pub for_people: i32,
+    /// How many they have left to give to pets today.
+    pub for_pets: i32,
+    /// How often they may still fill that up.
+    pub replenishes_left: i32,
+}
+
+/// How somebody likes their client.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Preferences {
+    /// How loud things are, in percent.
+    pub volumes: Volumes,
+    /// What others may see of them and do with them.
+    pub privacy: Privacy,
+    /// Whether chat is drawn the old way.
+    pub old_chat: bool,
+    /// Whether the room stays put when they walk.
+    pub still_camera: bool,
+    /// Which windows are open; the client's own bits.
+    pub ui_flags: i32,
+    /// Which chat bubble they use.
+    pub chat_bubble: i32,
+    /// Whether whispers from wired furniture are off.
+    pub no_wired_whispers: bool,
+    /// How chat moves: freely or in lines.
+    pub chat_mode: i32,
+    /// How wide chat bubbles are.
+    pub chat_width: i32,
+    /// How fast chat scrolls.
+    pub chat_speed: i32,
+    /// How large its text is, from 0 up to 4. The client keeps its own until they choose.
+    pub chat_text_size: Option<i32>,
+    /// How they hear of friends coming online.
+    pub online_notices: i32,
+    /// How they left the wired menu; the client's own text.
+    pub wired_menu: String,
+}
+
+/// How loud things are, in percent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Volumes {
+    /// The client's own sounds.
+    pub system: i32,
+    /// Furniture.
+    pub furniture: i32,
+    /// Music.
+    pub music: i32,
+    /// The soundboard.
+    pub soundboard: i32,
+    /// Sounds from wired furniture.
+    pub wired: i32,
+}
+
+/// What others may not see of somebody or do with them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "they are that many switches in the client's window"
+)]
+pub struct Privacy {
+    /// Nobody sees that they are online.
+    pub hides_online: bool,
+    /// Nobody may follow them to a room.
+    pub blocks_following: bool,
+    /// Nobody may ask to be their friend.
+    pub blocks_friend_requests: bool,
+    /// Nobody may ask them to a room.
+    pub blocks_room_invites: bool,
+    /// Others see only the outline of their profile.
+    pub hides_profile: bool,
+}
+
+impl Account {
+    /// Whether they are in the club at this moment.
+    #[must_use]
+    pub const fn is_in_club(&self, now: i64) -> bool {
+        self.club_until > now
+    }
+
+    /// What the others in a room see of them, given what they are to the room's group.
+    #[must_use]
+    pub fn profile(&self, group_role: GroupRole) -> Profile {
+        Profile {
+            id: self.id,
+            name: self.name.clone(),
+            motto: self.motto.clone(),
+            figure: self.figure.clone(),
+            gender: self.gender,
+            backdrop: self.backdrop,
+            pose: self.pose,
+            name_style: self.name_style.clone(),
+            favourite_group: self.favourite_group.clone(),
+            group_role,
+            achievement_score: self.achievement_score,
+            // Comes with badges.
+            badge_rank: None,
+        }
+    }
+}
+
+/// Why somebody is not let in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ban {
+    /// Which user it is on, or `None` when it is on their address or machine.
+    pub user: Option<i32>,
+    /// What they are told.
+    pub reason: String,
+    /// When it ends, in seconds since 1970.
+    pub until: i64,
+}

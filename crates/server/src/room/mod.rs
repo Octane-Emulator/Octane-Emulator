@@ -1,0 +1,15 @@
+//! The hotel's side of its rooms: how they are kept, who gets into them, and what a client is told
+//! before it is in one.
+//!
+//! What goes on inside is [`polaris_game::Room`]'s.
+
+pub mod packet;
+
+pub(crate) mod door;
+pub(crate) mod occupant;
+mod record;
+mod standing;
+pub(crate) mod table;
+
+pub use record::{Access, Chat, Model, Moderation, Papers, RoomGroup, RoomRecord};
+pub use standing::{GroupRank, Standing};

@@ -161,6 +161,14 @@ impl Unit {
         self.statuses.get(&status).map(String::as_str)
     }
 
+    /// The unit with a status it has from the start. Unlike one it is given later, it is no news: the
+    /// clients hear of it when they first hear of the unit.
+    #[must_use]
+    pub fn with_status(mut self, status: Status, value: impl Into<String>) -> Self {
+        self.statuses.insert(status, value.into());
+        self
+    }
+
     /// Gives the unit a status, for the clients to hear of at the next cycle.
     pub fn set_status(&mut self, status: Status, value: impl Into<String>) {
         self.statuses.insert(status, value.into());

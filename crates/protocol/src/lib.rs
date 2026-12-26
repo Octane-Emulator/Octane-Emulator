@@ -7,6 +7,7 @@
 //! - [`frame`] delimits packets on the stream: a length prefix, a header, a body.
 //! - [`PacketReader`] reads the fields of a body.
 //! - [`PacketWriter`] builds a packet to send.
+//! - [`Packet`] is a finished one, which any number of clients can be sent without copying it.
 //!
 //! ```
 //! use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
@@ -44,6 +45,7 @@
 //!   ([`Header`]).
 
 mod header;
+mod packet;
 mod reader;
 mod writer;
 
@@ -51,5 +53,6 @@ pub mod frame;
 
 pub use frame::{Frame, FrameError, MAX_BODY_LENGTH, MAX_FRAME_LENGTH};
 pub use header::Header;
+pub use packet::Packet;
 pub use reader::{PacketReader, ReadError};
 pub use writer::{PacketWriter, WriteError};

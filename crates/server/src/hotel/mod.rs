@@ -1,0 +1,277 @@
+//! The hotel itself: who is in it, and where.
+//!
+//! One thread owns all of it and takes one [`Message`] at a time: what a client did, what the
+//! database answered, whose visit to a room is over. So nothing in here is locked, and nothing in
+//! here may wait. What takes long is done elsewhere and comes back as a message: the database
+//! belongs to the [`Desk`], and the rooms to the runtime's workers.
+//!
+//! Between asking and being answered, anything may have happened. Whoever asked may be gone, or have
+//! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
+
+mod entrance;
+mod rooms;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use polaris_game::{Departure, Room, VisitId};
+use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
+use polaris_protocol::Header;
+use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
+use polaris_session::{ConnectionLimits, Visitor};
+
+use crate::account::Ban;
+use crate::house::House;
+use crate::room::door::PasswordTries;
+use crate::room::occupant::Occupant;
+use crate::session::{Request, Session, packet};
+use crate::store::{Desk, Login, Store, StoreError};
+pub use rooms::{Found, Lookup};
+
+/// How many threads ask the database. What waits there waits for the network, not for a processor.
+const CLERKS: usize = 8;
+
+/// Something the hotel has to know.
+#[derive(Debug)]
+pub enum Message {
+    /// Something happened on a connection.
+    Connection(ConnectionEvent),
+    /// The ticket on a connection has been looked up.
+    TicketChecked {
+        /// Which connection.
+        id: ConnectionId,
+        /// Whose it is.
+        login: Result<Login, StoreError>,
+    },
+    /// Somebody turned out to be on another machine, and the bans have been looked up again.
+    MachineChecked {
+        /// Which connection.
+        id: ConnectionId,
+        /// The ban on them, if there is one.
+        ban: Result<Option<Ban>, StoreError>,
+    },
+    /// A room has been looked up.
+    RoomFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// What for.
+        lookup: Lookup,
+        /// The room, and what they are to it.
+        found: Found,
+    },
+    /// Somebody is no longer in a room.
+    VisitEnded {
+        /// Whose visit.
+        visit: VisitId,
+        /// Why, or `None` when the room could not say.
+        why: Option<Departure>,
+    },
+    /// The hotel is to close.
+    Close,
+}
+
+impl From<ConnectionEvent> for Message {
+    fn from(event: ConnectionEvent) -> Self {
+        Self::Connection(event)
+    }
+}
+
+/// Why the hotel cannot open.
+#[derive(Debug, thiserror::Error)]
+pub enum OpenError {
+    /// Its rooms cannot be run like this.
+    #[error("the rooms cannot be run: {0}")]
+    Rooms(#[from] ShardConfigError),
+    /// There are no threads for it.
+    #[error("a thread could not be started: {0}")]
+    Thread(#[from] std::io::Error),
+}
+
+/// The time a message is handled at.
+#[derive(Debug, Clone, Copy)]
+struct Moment {
+    /// For measuring how long ago something was.
+    instant: Instant,
+    /// For the database and the clients, in milliseconds since 1970.
+    millis: i64,
+}
+
+impl Moment {
+    fn now() -> Self {
+        let since_1970 = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        Self {
+            instant: Instant::now(),
+            millis: i64::try_from(since_1970.as_millis()).unwrap_or(i64::MAX),
+        }
+    }
+
+    const fn seconds(self) -> i64 {
+        self.millis.div_euclid(1000)
+    }
+}
+
+/// The hotel. See the [module](self) for how it works.
+#[derive(Debug)]
+pub struct Hotel {
+    house: House,
+    desk: Desk,
+    /// Where messages to the hotel go; for the occupants of its rooms.
+    inbox: Sender<Message>,
+    limits: ConnectionLimits,
+    sessions: HashMap<ConnectionId, Session>,
+    /// Which connection a user is on. Nobody is in twice.
+    connections: HashMap<i32, ConnectionId>,
+    rooms: ShardPool<Room<Occupant>>,
+    /// Whose visits there are, and to which room.
+    visits: HashMap<VisitId, (ConnectionId, i32)>,
+    /// How many visits each open room has. One without any is forgotten, and opened again from the
+    /// database for the next to come in.
+    crowds: HashMap<i32, i32>,
+    tries: PasswordTries,
+    next_visit: u64,
+    next_lookup: u64,
+}
+
+impl Hotel {
+    /// Opens a hotel that takes in what is sent to `inbox`.
+    ///
+    /// # Errors
+    ///
+    /// [`OpenError`] when its threads cannot be started.
+    pub fn open(
+        house: House,
+        store: &Arc<dyn Store>,
+        inbox: Sender<Message>,
+    ) -> Result<Self, OpenError> {
+        Ok(Self {
+            limits: ConnectionLimits::new(house.limits),
+            desk: Desk::open(CLERKS, store, inbox.clone())?,
+            rooms: ShardPool::spawn(ShardConfig::default())?,
+            house,
+            inbox,
+            sessions: HashMap::new(),
+            connections: HashMap::new(),
+            visits: HashMap::new(),
+            crowds: HashMap::new(),
+            tries: PasswordTries::default(),
+            next_visit: 0,
+            next_lookup: 0,
+        })
+    }
+
+    /// Runs the hotel until it is told to close, and closes it: everybody is written down as gone,
+    /// the rooms stop, and the clients are left to try again.
+    pub fn run(mut self, messages: &Receiver<Message>) {
+        while let Ok(message) = messages.recv() {
+            if matches!(message, Message::Close) {
+                break;
+            }
+            self.handle(message, Moment::now());
+        }
+
+        let ids: Vec<ConnectionId> = self.connections.values().copied().collect();
+        for id in ids {
+            self.check_out(id, Moment::now());
+        }
+        self.sessions.clear();
+        // The rooms hold on to their clients as well.
+        let panicked = self.rooms.shutdown();
+        if panicked > 0 {
+            tracing::error!(panicked, "some rooms' workers had panicked");
+        }
+        // The desk goes last, and only when everything it was given has been written down.
+    }
+
+    fn handle(&mut self, message: Message, now: Moment) {
+        match message {
+            Message::Connection(event) => self.connection(event, now),
+            Message::TicketChecked { id, login } => self.ticket_checked(id, login, now),
+            Message::MachineChecked { id, ban } => self.machine_checked(id, ban, now),
+            Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
+            Message::VisitEnded { visit, why } => self.visit_ended(visit, why),
+            // Taken before it gets here.
+            Message::Close => {}
+        }
+    }
+
+    fn connection(&mut self, event: ConnectionEvent, now: Moment) {
+        match event {
+            ConnectionEvent::Opened {
+                id,
+                source,
+                outbound,
+            } => self.opened(id, source, outbound),
+            ConnectionEvent::Packet { id, header, body } => self.packet(id, header, &body, now),
+            // Nobody asks yet.
+            ConnectionEvent::Latency { .. } => {}
+            ConnectionEvent::Closed { id, reason } => {
+                tracing::debug!(connection = id.get(), ?reason, "closed");
+                self.check_out(id, now);
+                if let Some(session) = self.sessions.remove(&id)
+                    && session.is_counted
+                {
+                    self.limits.close(session.visitor);
+                }
+            }
+        }
+    }
+
+    fn opened(&mut self, id: ConnectionId, source: Source, outbound: Outbound) {
+        let address = source.passed_on.unwrap_or_else(|| source.peer.ip());
+        let visitor = Visitor::identify(source.passed_on, source.peer.ip(), source.is_proxy);
+
+        let mut session = Session::new(visitor, address, outbound);
+        session.is_counted = self.limits.try_open(visitor);
+        if !session.is_counted {
+            tracing::warn!(%address, "too many connections from one address");
+            session.dismiss();
+        }
+        self.sessions.insert(id, session);
+    }
+
+    fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
+        let request = match Request::read(header, body) {
+            Ok(Some(request)) => request,
+            Ok(None) => {
+                tracing::trace!(connection = id.get(), header = header.get(), "unknown");
+                return;
+            }
+            Err(error) => {
+                tracing::debug!(connection = id.get(), header = header.get(), %error, "cut short");
+                return;
+            }
+        };
+
+        match request {
+            Request::Release(release) => {
+                if let Some(session) = self.sessions.get_mut(&id) {
+                    session.release = release;
+                }
+            }
+            Request::Echo(number) => {
+                if let Some(session) = self.sessions.get(&id) {
+                    session.send(packet::echo(number));
+                }
+            }
+            Request::Disconnect => {
+                self.check_out(id, now);
+                if let Some(session) = self.sessions.get_mut(&id) {
+                    session.dismiss();
+                }
+            }
+            Request::Machine(machine) => self.machine(id, machine, now),
+            Request::LogIn(ticket) => self.log_in(id, &ticket, now),
+            Request::WhoAmI => self.introduce(id),
+            Request::RoomData { room, entering } => self.describe_room(id, room, entering, now),
+            Request::LoadRoom { room, password } => self.load_room(id, room, password, now),
+            Request::EnterRoom => self.enter_room(id, now),
+            Request::Walk(to) => self.walk(id, to),
+            Request::Look(at) => self.look(id, at),
+            Request::LeaveRoom => self.leave_room(id),
+        }
+    }
+}

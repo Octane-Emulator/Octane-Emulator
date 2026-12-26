@@ -1,0 +1,38 @@
+//! The hotel: everything the other crates do, joined into something a client can log in to.
+//!
+//! - [`server`] puts a [`Hotel`] behind the network and runs it.
+//! - [`hotel`] knows who is in and where, and decides what comes of what they ask.
+//! - [`session`], [`account`] and [`room`] are what it deals in. Each keeps what belongs to it
+//!   together: its data, the packets a client is told of it in, and how it is read from the database.
+//! - [`store`] is what is asked of the database, and who goes and asks.
+//! - [`house`] is the hotel's own settings.
+//!
+//! # Who waits for whom
+//!
+//! Nobody. The network's tasks, the hotel's thread, the rooms' workers and the database's clerks
+//! each own what they work on, and only send each other messages:
+//!
+//! ```text
+//! network ──events──▶ hotel ──commands──▶ rooms
+//!    ▲                ▲ │ ▲                │ │
+//!    │                │ │ └──visits ended──┘ │
+//!    │        answers │ ▼ questions          │
+//!    │                desk ◀──▶ database     │
+//!    └───────────────packets─────────────────┘
+//! ```
+
+#![forbid(unsafe_code)]
+
+pub mod account;
+pub mod hotel;
+pub mod house;
+pub mod room;
+#[doc(hidden)]
+pub mod sample;
+pub mod server;
+pub mod session;
+pub mod store;
+
+pub use hotel::Hotel;
+pub use house::{House, Settings};
+pub use server::{RunError, run};

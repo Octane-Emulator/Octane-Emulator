@@ -28,20 +28,21 @@ pub mod profile;
 
 mod command;
 mod ground;
+mod rights;
 mod visitor;
 
-use polaris_protocol::WriteError;
+use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
 
 pub use command::{Arrival, Command};
 pub use idle::{IdleChoice, IdleRules};
-pub use packet::Packet;
 pub use profile::Profile;
+pub use rights::Rights;
 pub use visitor::{Client, Departure, VisitId};
 
 use crate::floor::{Layout, Position};
-use crate::walking::{Rules, StatusRecord, Unit};
+use crate::walking::{Rules, Status, StatusRecord, Unit};
 use ground::Ground;
 use idle::Idleness;
 use visitor::{Clicks, Visitor};
@@ -112,17 +113,21 @@ impl<C: Client> Room<C> {
             .layout
             .tile(door)
             .map(|tile| tile.stack_height());
+        let mut unit = Unit::new(
+            self.next_unit,
+            door,
+            height.unwrap_or_default(),
+            self.ground.layout.door_direction(),
+        );
+        if arrival.rights != Rights::None {
+            unit = unit.with_status(Status::FlatControl, arrival.rights.level().to_string());
+        }
         let mut visitor = Visitor {
             visit: arrival.visit,
             profile: arrival.profile,
-            is_owner: arrival.is_owner,
+            rights: arrival.rights,
             client: arrival.client,
-            unit: Unit::new(
-                self.next_unit,
-                door,
-                height.unwrap_or_default(),
-                self.ground.layout.door_direction(),
-            ),
+            unit,
             idleness: Idleness::default(),
             clicks: Clicks::default(),
             is_leaving: false,
@@ -146,11 +151,12 @@ impl<C: Client> Room<C> {
         self.ground.occupied.insert(door);
         self.visitors.push(visitor);
         self.empty_cycles = 0;
-        self.describe_to_newcomer();
+        self.describe_to_newcomer(&arrival.welcome);
     }
 
-    /// Tells the last to come in what the room looks like and who is in it, themselves included.
-    fn describe_to_newcomer(&mut self) {
+    /// Tells the last to come in what the room looks like and who is in it, themselves included, and
+    /// then whatever else was meant for them.
+    fn describe_to_newcomer(&mut self, welcome: &[Packet]) {
         let layout = &self.ground.layout;
         let mut packets = vec![
             packet::height_map(layout),
@@ -180,6 +186,9 @@ impl<C: Client> Room<C> {
             if let Some(packet) = self.sound(packet) {
                 newcomer.client.send(&packet);
             }
+        }
+        for packet in welcome {
+            newcomer.client.send(packet);
         }
     }
 
@@ -304,7 +313,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         let records = self.take_turns(cycles);
         if let Some(rules) = self.settings.idling {
             self.show_out(Departure::Idle, |visitor| {
-                !visitor.is_owner && visitor.idleness.has_outstayed(rules)
+                visitor.rights != Rights::Owner && visitor.idleness.has_outstayed(rules)
             });
         }
         if !records.is_empty()

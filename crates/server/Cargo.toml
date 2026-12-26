@@ -1,0 +1,34 @@
+[package]
+name = "polaris-server"
+description = "The hotel: joins connections, sessions, the database and the rooms."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "polaris"
+path = "src/main.rs"
+
+[dependencies]
+polaris-protocol = { workspace = true }
+polaris-runtime = { workspace = true }
+polaris-net = { workspace = true }
+polaris-session = { workspace = true }
+polaris-persistence = { workspace = true }
+polaris-game = { workspace = true }
+mysql = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tokio = { workspace = true, features = ["net", "rt-multi-thread", "signal", "sync", "macros"] }
+
+[dev-dependencies]
+futures-util = { workspace = true }
+tokio = { workspace = true, features = ["time"] }
+tokio-tungstenite = { workspace = true, features = ["connect"] }
+
+[lints]
+workspace = true

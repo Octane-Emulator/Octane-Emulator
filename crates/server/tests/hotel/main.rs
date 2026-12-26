@@ -1,0 +1,13 @@
+//! The whole hotel, over real connections: only its database is made up.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+mod entrance;
+mod memory;
+mod rooms;
+mod world;

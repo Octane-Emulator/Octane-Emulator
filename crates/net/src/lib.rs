@@ -1,21 +1,21 @@
 //! The connection layer: what happens to a client's bytes before they are a packet, and what keeps
 //! a connection honest while it is open.
 //!
-//! Everything in this crate is a pure decision over a clock and a counter — no sockets, no async
-//! runtime, no I/O. That is deliberate: these are the rules a hostile client probes, and a rule
-//! that can only be exercised by opening a connection is a rule that will not be tested properly.
-//! The socket plumbing that drives them is a thin layer above, and belongs in its own module once
-//! it exists.
+//! The rules are pure decisions over a clock and a counter — no sockets, no async runtime, no I/O.
+//! That is deliberate: these are the rules a hostile client probes, and a rule that can only be
+//! exercised by opening a connection is a rule that will not be tested properly.
 //!
+//! - [`origin`] decides which web pages may open a connection.
+//! - [`proxy`] decides where a client really is, behind a proxy.
 //! - [`policy`] decides whether a connection is a Flash cross-domain policy request.
 //! - [`rate_limit`] decides whether a packet is accepted, dropped, or the last straw.
 //! - [`keepalive`] decides when to ping a quiet connection and when to give up on it.
 //! - [`stream`] reassembles whole packets out of the WebSocket payloads they arrive in.
 //!
-//! [`server`] is the one part that does touch a socket: it drives those rules over a real
-//! connection. It keeps its asynchronous runtime to itself — a consumer writes through an ordinary
-//! [`Outbound`] handle and reads [`ConnectionEvent`]s from an ordinary `std::sync::mpsc` channel,
-//! so the synchronous game world never grows an `async fn`.
+//! [`server`] is the one part that touches a socket: it drives those rules over real connections.
+//! It keeps its asynchronous runtime to itself — a consumer writes through an ordinary [`Outbound`]
+//! handle and reads [`ConnectionEvent`]s from an ordinary `std::sync::mpsc` channel, so the
+//! synchronous game world never grows an `async fn`.
 //!
 //! # Fidelity
 //!
@@ -27,14 +27,20 @@
 
 pub mod connection;
 pub mod keepalive;
+pub mod origin;
 pub mod policy;
+pub mod proxy;
 pub mod rate_limit;
 pub mod server;
 pub mod stream;
 
-pub use connection::{CloseReason, ConnectionEvent, ConnectionId, Outbound, SendError};
+mod socket;
+
+pub use connection::{CloseReason, ConnectionEvent, ConnectionId, Outbound, SendError, Source};
 pub use keepalive::{Action, Keepalive, KeepaliveConfig};
+pub use origin::Origins;
 pub use policy::{CROSS_DOMAIN_POLICY, FirstByte, classify};
+pub use proxy::Proxies;
 pub use rate_limit::{GlobalLimit, RateLimitConfig, RateLimiter, UnixSeconds, Verdict};
 pub use server::{MAX_WEBSOCKET_MESSAGE, Ping, ServerConfig, serve};
-pub use stream::{Packet, Packets};
+pub use stream::{Packets, Received};

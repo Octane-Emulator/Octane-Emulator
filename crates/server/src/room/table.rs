@@ -1,0 +1,211 @@
+//! Rooms, and what somebody is to one.
+
+use mysql::{PooledConn, params};
+use polaris_game::IdleChoice;
+use polaris_persistence::Prepared;
+
+use super::{Access, Chat, GroupRank, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing};
+use crate::store::{Columns, StoreError};
+
+type Conn = Prepared<PooledConn>;
+
+/// A paper that is none.
+const NO_PAPER: &str = "0.0";
+
+/// A room as it stands. `None` when there is none, or none with a floor plan.
+pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, StoreError> {
+    // A room has a plan of its own, or one of the hotel's by name.
+    let row = conn.exec_first(
+        "SELECT r.*, \
+             COALESCE(own.name, plan.name) AS model_name, \
+             COALESCE(own.door_x, plan.door_x) AS door_x, \
+             COALESCE(own.door_y, plan.door_y) AS door_y, \
+             COALESCE(own.door_dir, plan.door_dir) AS door_dir, \
+             COALESCE(own.heightmap, plan.heightmap) AS heightmap, \
+             g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
+             g.rights AS group_rights \
+         FROM rooms r \
+         LEFT JOIN room_models_custom own ON own.id = r.id AND r.override_model = '1' \
+         LEFT JOIN room_models plan ON plan.name = r.model \
+         LEFT JOIN guilds g ON g.id = r.guild_id \
+         WHERE r.id = ? LIMIT 1",
+        (room,),
+    )?;
+    row.map(|row| record(&mut Columns(row)))
+        .transpose()
+        .map(Option::flatten)
+}
+
+/// What a user is to a room.
+pub(crate) fn standing(
+    conn: &mut Conn,
+    room: &RoomRecord,
+    user: i32,
+    now: i64,
+) -> Result<Standing, StoreError> {
+    let group = room.group.as_ref().map_or(0, |group| group.id);
+    let owner = room.owner_id;
+    let row = conn.exec_first(
+        "SELECT \
+             EXISTS(SELECT 1 FROM room_rights WHERE room_id = :room AND user_id = :user) \
+                 AS has_rights, \
+             EXISTS(SELECT 1 FROM room_bans \
+                 WHERE room_id = :room AND user_id = :user AND ends > :now) AS is_banned, \
+             EXISTS(SELECT 1 FROM users_blocked \
+                 WHERE user_id = :owner AND target_id = :user) AS is_blocked, \
+             EXISTS(SELECT 1 FROM messenger_friendships \
+                 WHERE (user_one_id = :owner AND user_two_id = :user) \
+                    OR (user_one_id = :user AND user_two_id = :owner)) AS is_friend, \
+             EXISTS(SELECT 1 FROM room_votes WHERE room_id = :room AND user_id = :user) \
+                 AS has_voted, \
+             (SELECT level_id FROM guilds_members \
+                 WHERE guild_id = :group AND user_id = :user LIMIT 1) AS group_rank",
+        params! {
+            "room" => room.id,
+            "user" => user,
+            "owner" => owner,
+            "group" => group,
+            "now" => now,
+        },
+    )?;
+    let Some(row) = row else {
+        return Ok(Standing::default());
+    };
+    let mut row = Columns(row);
+    Ok(Standing {
+        is_owner: owner == user,
+        has_rights: row.flag("has_rights")?,
+        // The other two are somebody who has asked to join and somebody who may not.
+        group: match row.get::<Option<i32>>("group_rank")? {
+            Some(0) => Some(GroupRank::Owner),
+            Some(1) => Some(GroupRank::Admin),
+            Some(2) => Some(GroupRank::Member),
+            _ => None,
+        },
+        is_banned: row.flag("is_banned")?,
+        is_blocked: row.flag("is_blocked")?,
+        is_friend: row.flag("is_friend")?,
+        has_voted: row.flag("has_voted")?,
+    })
+}
+
+fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
+    let Some(model) = model(row)? else {
+        return Ok(None);
+    };
+    let access: String = row.get("state")?;
+    let tags: String = row.get("tags")?;
+    Ok(Some(RoomRecord {
+        id: row.get("id")?,
+        name: row.get("name")?,
+        description: row.get("description")?,
+        owner_id: row.get("owner_id")?,
+        owner_name: row.get("owner_name")?,
+        access: Access::from_name(&access).ok_or_else(|| StoreError::Column {
+            column: "state",
+            problem: format!("{access:?} is no state of a room"),
+        })?,
+        password: row.get("password")?,
+        max_users: row.get("users_max")?,
+        category: row.get("category")?,
+        score: row.get("score")?,
+        tags: tags_of(&tags),
+        is_public: row.flag("is_public")?,
+        is_staff_pick: row.flag("is_staff_picked")?,
+        allows_pets: row.flag("allow_other_pets")?,
+        trade_mode: row.get("trade_mode")?,
+        group: group(row)?,
+        model,
+        papers: Papers {
+            wall: row.get_or("paper_wall", NO_PAPER.to_owned())?,
+            floor: row.get_or("paper_floor", NO_PAPER.to_owned())?,
+            landscape: row.get_or("paper_landscape", NO_PAPER.to_owned())?,
+        },
+        hides_walls: row.flag("allow_hidewall")?,
+        wall_thickness: row.get("thickness_wall")?,
+        floor_thickness: row.get("thickness_floor")?,
+        wall_height: row.get("wall_height")?,
+        chat: Chat {
+            mode: row.get("chat_mode")?,
+            weight: row.get("chat_weight")?,
+            speed: row.get("chat_speed")?,
+            distance: row.get("chat_hearing_distance")?,
+            protection: row.get("chat_protection")?,
+        },
+        moderation: Moderation {
+            mute: row.get("who_can_mute")?,
+            kick: row.get("who_can_kick")?,
+            ban: row.get("who_can_ban")?,
+        },
+        allows_walkthrough: row.flag("allow_walkthrough")?,
+        allows_diagonals: row.flag("move_diagonally")?,
+        leaves_by_door: row.flag("leave_on_door_tile")?,
+        idling: IdleChoice {
+            sleep_after_seconds: choice(row, "idle_sleep_enabled", "idle_sleep_timeout_seconds")?,
+            leave_after_seconds: choice(
+                row,
+                "idle_autokick_enabled",
+                "idle_autokick_timeout_seconds",
+            )?,
+        },
+    }))
+}
+
+fn model(row: &mut Columns) -> Result<Option<Model>, StoreError> {
+    let Some(squares) = row.get("heightmap")? else {
+        return Ok(None);
+    };
+    Ok(Some(Model {
+        name: row.get("model_name")?,
+        door_x: row.get("door_x")?,
+        door_y: row.get("door_y")?,
+        door_direction: row.get("door_dir")?,
+        squares,
+    }))
+}
+
+fn group(row: &mut Columns) -> Result<Option<RoomGroup>, StoreError> {
+    let Some(id) = row.get("group_id")? else {
+        return Ok(None);
+    };
+    Ok(Some(RoomGroup {
+        id,
+        name: row.get("group_name")?,
+        badge: row.get("group_badge")?,
+        members_decorate: row.flag("group_rights")?,
+    }))
+}
+
+/// How many seconds a room has chosen, if it has.
+fn choice(
+    row: &mut Columns,
+    is_chosen: &'static str,
+    seconds: &'static str,
+) -> Result<Option<u32>, StoreError> {
+    let is_chosen = row.flag(is_chosen)?;
+    let seconds: i32 = row.get(seconds)?;
+    Ok(is_chosen.then(|| u32::try_from(seconds).unwrap_or(0)))
+}
+
+/// `a;b` is two tags. One that is empty at the end is none, and one in the middle is one, as the
+/// reference implementation splits them.
+fn tags_of(tags: &str) -> Vec<String> {
+    let tags = tags.trim_end_matches(';');
+    if tags.is_empty() {
+        return Vec::new();
+    }
+    tags.split(';').map(str::to_owned).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tags_of;
+
+    #[test]
+    fn tags_are_split_as_the_reference_implementation_splits_them() {
+        assert_eq!(tags_of("#roombundle;#2020"), ["#roombundle", "#2020"]);
+        assert_eq!(tags_of("one;;two;"), ["one", "", "two"]);
+        assert_eq!(tags_of(""), [""; 0]);
+        assert_eq!(tags_of(";"), [""; 0]);
+    }
+}

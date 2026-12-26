@@ -1,0 +1,218 @@
+//! Coming in and going out.
+
+use polaris_net::ConnectionId;
+use polaris_session::{LoginAttempt, Policy, admit};
+
+use super::{Hotel, Message, Moment};
+use crate::account::{Account, Ban, packet as account_packet};
+use crate::session::packet::{self, Dismissal};
+use crate::session::{Guest, Place, Stage};
+use crate::store::{Login, StoreError};
+
+/// A user, as a key at the desk. What is asked for a connection has keys of its own, and the two may
+/// meet: they then only wait for each other.
+pub(super) fn key(user: i32) -> u64 {
+    u64::from(user.unsigned_abs())
+}
+
+impl Hotel {
+    /// Somebody offers a ticket.
+    pub(super) fn log_in(&mut self, id: ConnectionId, ticket: &str, now: Moment) {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let attempt = LoginAttempt {
+            release: &session.release,
+            encrypted: false,
+            already_authenticated: !matches!(session.stage, Stage::Greeting),
+            ticket,
+            login_blocked: self.limits.is_login_blocked(session.visitor, now.instant),
+        };
+        let policy = Policy {
+            allowed_releases: &self.house.releases,
+            encryption_required: false,
+        };
+        let ticket = match admit(&attempt, &policy) {
+            Ok(ticket) => ticket,
+            Err(refusal) => {
+                tracing::info!(address = %session.caller.address, %refusal, "login refused");
+                self.check_out(id, now);
+                if let Some(session) = self.sessions.get_mut(&id) {
+                    session.dismiss();
+                }
+                return;
+            }
+        };
+
+        session.stage = Stage::Checking;
+        let caller = session.caller.clone();
+        self.desk.ask(
+            id.get(),
+            move |store| store.redeem(&ticket, &caller, now.seconds()),
+            move |login| Message::TicketChecked { id, login },
+        );
+    }
+
+    /// The ticket has been looked up.
+    pub(super) fn ticket_checked(
+        &mut self,
+        id: ConnectionId,
+        login: Result<Login, StoreError>,
+        now: Moment,
+    ) {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        if !matches!(session.stage, Stage::Checking) {
+            return;
+        }
+        let address = session.caller.address;
+        match login {
+            Err(error) => {
+                tracing::error!(%error, "a login could not be looked up");
+                session.drop_line();
+            }
+            Ok(Login::UnknownTicket) => {
+                tracing::info!(%address, "login refused: nobody has this ticket");
+                self.limits
+                    .record_failed_login(session.visitor, now.instant);
+                session.dismiss();
+            }
+            Ok(Login::Banned(ban)) => {
+                tracing::info!(%address, user = ?ban.user, "login refused: banned");
+                if let Some(user) = ban.user {
+                    session.send(packet::banned(user, &ban, now.seconds()));
+                }
+                session.dismiss();
+            }
+            Ok(Login::Known(account)) => {
+                if self
+                    .house
+                    .maintenance
+                    .is_some_and(|lowest| account.rank.id < lowest)
+                {
+                    session.send(packet::dismissed(Dismissal::Maintenance));
+                    session.dismiss();
+                    return;
+                }
+                self.check_in(id, *account, now);
+            }
+        }
+    }
+
+    /// Somebody is let in. Were they in already, somewhere else, they are not any more.
+    fn check_in(&mut self, id: ConnectionId, account: Account, now: Moment) {
+        let user = account.id;
+        if let Some(&earlier) = self.connections.get(&user) {
+            self.check_out(earlier, now);
+            if let Some(session) = self.sessions.get_mut(&earlier) {
+                session.send(packet::dismissed(Dismissal::LoggedInElsewhere));
+                session.dismiss();
+            }
+        }
+
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        for packet in [
+            packet::logged_in(),
+            account_packet::home_room(&account, &self.house),
+            account_packet::permissions(&account, now.seconds()),
+            packet::availability(),
+            packet::ping(),
+            packet::notices(self.house.notices),
+            account_packet::achievement_score(&account),
+        ] {
+            session.send(packet);
+        }
+        tracing::info!(user, name = account.name, "in");
+        session.stage = Stage::In(Box::new(Guest {
+            account,
+            place: Place::Front,
+            last_asked: None,
+        }));
+        self.connections.insert(user, id);
+
+        let caller = session.caller.clone();
+        self.desk.note(key(user), "who came in", move |store| {
+            store.came_in(user, &caller, now.seconds())
+        });
+    }
+
+    /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.
+    pub(super) fn check_out(&mut self, id: ConnectionId, now: Moment) {
+        self.step_out(id);
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(guest) = session.guest() else {
+            return;
+        };
+        let user = guest.account.id;
+        session.stage = Stage::Over;
+        self.connections.remove(&user);
+        tracing::info!(user, "out");
+        self.desk.note(key(user), "who went out", move |store| {
+            store.went_out(user, now.seconds())
+        });
+    }
+
+    /// Tells a client who it is.
+    pub(super) fn introduce(&mut self, id: ConnectionId) {
+        let Some(session) = self.sessions.get(&id) else {
+            return;
+        };
+        let Stage::In(guest) = &session.stage else {
+            return;
+        };
+        let account = &guest.account;
+        session.send(account_packet::user_data(account, &self.house));
+        session.send(account_packet::perks(account, &self.house));
+        session.send(account_packet::preferences(account));
+    }
+
+    /// A client says which machine it is on. Most do so before logging in.
+    pub(super) fn machine(&mut self, id: ConnectionId, machine: String, now: Moment) {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        if session.caller.machine == machine {
+            return;
+        }
+        session.caller.machine = machine;
+        let caller = session.caller.clone();
+        let user = match &session.stage {
+            Stage::In(guest) => guest.account.id,
+            Stage::Greeting | Stage::Checking | Stage::Over => return,
+        };
+
+        self.desk.ask(
+            key(user),
+            move |store| {
+                store.is_on_machine(user, &caller.machine)?;
+                store.ban(user, &caller, now.seconds())
+            },
+            move |ban| Message::MachineChecked { id, ban },
+        );
+    }
+
+    /// The bans have been looked up for the machine somebody turned out to be on.
+    pub(super) fn machine_checked(
+        &mut self,
+        id: ConnectionId,
+        ban: Result<Option<Ban>, StoreError>,
+        now: Moment,
+    ) {
+        match ban {
+            Ok(None) => {}
+            Ok(Some(ban)) => {
+                tracing::info!(connection = id.get(), user = ?ban.user, "shown out: banned");
+                self.check_out(id, now);
+                if let Some(session) = self.sessions.get_mut(&id) {
+                    session.dismiss();
+                }
+            }
+            Err(error) => tracing::error!(%error, "a machine could not be looked up"),
+        }
+    }
+}

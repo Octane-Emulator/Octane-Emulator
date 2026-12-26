@@ -7,21 +7,21 @@ The existing client and the existing database are fixed points: this has to spea
 byte for byte, and read the same schema. Nothing here is a redesign of the game — it is the same
 hotel with a different engine underneath.
 
-> **Status: early.** A client can connect, its packets are decoded, rate limited and delivered, the
-> server can write back, the rules that decide who may log in are in place, and a room runs with people
-> walking about in it. The layers are not joined up yet, and items and wired are missing. This does not run
-> a hotel yet.
+> **Status: early.** The existing client logs in with its ticket, goes to a room of the existing
+> database, and walks about in it with everybody else who is there. The rooms are empty: furniture is
+> next, and pets, chat, wired and the rest of the hotel come after it.
 
 ## What is here
 
 | Crate | What it does | State |
 |---|---|---|
 | [`polaris-protocol`](crates/protocol) | Frame codec, packet body reader and writer, headers | Complete — 45 tests, byte-exact against the Java |
-| [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 20 tests; session actors still to come |
-| [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 45 tests, 14 against real sockets; TLS not yet |
-| [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests; resolving a ticket waits for the database |
-| [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 39 tests, 7 against a real MariaDB in CI |
-| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking and running rooms complete — 112 tests, held to the emulator's own classes; furniture, pets and wired not yet |
+| [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 20 tests |
+| [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 63 tests, 22 against real sockets; TLS not yet |
+| [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests |
+| [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
+| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking and running rooms complete — 114 tests, held to the emulator's own classes; furniture, pets and wired not yet |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms and walking complete — 70 tests, 29 over real connections and 13 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
@@ -43,16 +43,34 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
+Tests that need a database are skipped without one. `POLARIS_TEST_DB_HOST` names it, with
+`POLARIS_TEST_DB_PORT`, `POLARIS_TEST_DB_USER` and `POLARIS_TEST_DB_PASSWORD`; each test makes a
+database of its own there and drops it.
+
 All three run in CI and all three must pass. The lint set is deliberately strict — no `unsafe`, no
 `unwrap` or `expect` in library code, no slice indexing, no lossy casts — because the packet layer
 parses hostile input and the class of bug this rewrite exists to leave behind is mostly sign and
 width mistakes.
 
+## Running it
+
+It needs the database of a hotel that the Java emulator has brought up to date, and takes its settings
+from there.
+
+```bash
+POLARIS_DB_USER=polaris POLARIS_DB_PASSWORD=... POLARIS_DB_NAME=polaris cargo run --release
+```
+
+`POLARIS_DB_HOST`, `POLARIS_DB_PORT` and `POLARIS_BIND` say where the database is and what address to
+listen on; `RUST_LOG=debug` says more of what goes on. Do not run it over a database the Java emulator is
+running on: on starting it marks everybody as offline.
+
 ## Checking fidelity against the Java
 
 The port is tested against what the emulator's own code answered, not only against what somebody
 read in it. Each crate's `tests/golden/` holds those answers: packets byte for byte, height codes,
-unit statuses, and the paths found across 616 rooms. The tests named `fidelity` have to reproduce
+unit statuses, and the paths found across 616 rooms. The emulator they are
+held to is the one on the `dev` branch. The tests named `fidelity` have to reproduce
 them. The Java that wrote them is not kept here; [how they were made](docs/ARCHITECTURE.md#fidelity-discipline)
 says where to find it.
 
@@ -69,6 +87,12 @@ crates/
     floor/       squares, heights, and the models rooms are read from
     walking/     units, and the way they find
     room/        a running room, its visitors, and what their clients are told
+  server/
+    hotel/       who is in and where, and what comes of what they ask
+    session/     one client: what it asks, and where it stands
+    account/     a user, their rank and their preferences
+    room/        a room as the database has it, and who may come in
+    store/       what is asked of the database, and who goes and asks
 docs/            the design, and the contracts read out of the Java
 attic/           finished work that is not part of the core yet, out of the build
 ```
