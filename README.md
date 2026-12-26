@@ -21,6 +21,7 @@ hotel with a different engine underneath.
 | [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 45 tests, 14 against real sockets; TLS not yet |
 | [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests; resolving a ticket waits for the database |
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 39 tests, 7 against a real MariaDB in CI |
+| [`polaris-game`](crates/game) | The room: its floor, and what stands on it | The floor is complete — 35 tests, the height codes held to the emulator's own class |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite

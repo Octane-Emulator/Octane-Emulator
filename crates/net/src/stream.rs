@@ -23,7 +23,7 @@ pub struct Packet {
 /// Buffers incoming bytes and yields whole packets.
 ///
 /// The buffer cannot grow without bound: a frame longer than
-/// [`frame::MAX_FRAME_LENGTH`](polaris_protocol::frame::MAX_FRAME_LENGTH) is refused by the decoder
+/// [`frame::MAX_FRAME_LENGTH`] is refused by the decoder
 /// as soon as its length prefix arrives, before the body is waited for, so a client cannot make the
 /// server hold an arbitrary amount of memory by announcing a huge frame.
 #[derive(Debug, Default)]

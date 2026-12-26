@@ -28,7 +28,7 @@ pub enum CatchUp {
 }
 
 impl Default for CatchUp {
-    /// [`CatchUp::AtMost(0)`]: a late room is better than a room whose units teleport.
+    /// [`AtMost`](CatchUp::AtMost)`(0)`: a late room is better than a room whose units teleport.
     fn default() -> Self {
         Self::AtMost(0)
     }

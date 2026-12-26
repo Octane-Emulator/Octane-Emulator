@@ -1,6 +1,6 @@
 //! Running the migrations a database is missing.
 //!
-//! Everything that decides *whether* to run anything is in [`plan`](crate::plan). This module does
+//! Everything that decides *whether* to run anything is in [`plan`](mod@crate::plan). This module does
 //! as it is told, in the order it is told, and stops at the first thing that goes wrong — which on
 //! MariaDB means stopping with the database part way through a migration, because DDL does not roll
 //! back. The history row written before each migration is what makes that state visible to the next

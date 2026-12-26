@@ -8,10 +8,10 @@
 //! - [`checksum`] is how a migration edited after it ran becomes a startup failure rather than a
 //!   silent divergence.
 //! - [`migration`] is a migration's identity, read from its file name.
-//! - [`plan`] decides what to run, and is the part worth reading twice.
+//! - [`plan`](mod@plan) decides what to run, and is the part worth reading twice.
 //! - [`database`] is the pool the hotel reads through, and the separate connection migrations use.
 //! - [`history`] is what the database says has been done to it.
-//! - [`runner`] does what [`plan`] decided.
+//! - [`runner`] does what [`plan`](mod@plan) decided.
 //!
 //! # Compatibility with an existing hotel
 //!

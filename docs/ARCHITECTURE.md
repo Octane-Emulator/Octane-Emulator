@@ -250,6 +250,51 @@ Flyway's `outOfOrder` unset. With timestamped versions this does happen — two 
 merging second — and the migration has to be renamed. That is a nuisance; running it after a later
 one has already run means running it in an order no database will ever see again.
 
+## The floor of a room
+
+A room's shape is a string its hotel stores: one character a square, rows separated by a carriage
+return, a digit for that height, a letter for ten plus its place in the alphabet, `x` for no floor.
+Sixty of these ship with the reference implementation and every hotel has built more on top of them,
+so the reading of that string is a compatibility surface as real as the wire format — and it has
+quirks. They are kept, each named where it is kept, because a room whose floor quietly changed
+height is a worse surprise than a room that keeps doing what it always did:
+
+- A character that is none of the above comes out at **height nine**, because the reference
+  implementation adds ten to the character's place in the alphabet and something not in the alphabet
+  has place minus one.
+- A row of the wrong length is **no floor at all**, the whole row. One shipped model, `the_den`, has
+  a row of twenty where its other forty-five are sixteen, with bytes below a space in it — so a
+  hotel running the reference implementation has that hole in its floor today, and the room works
+  only because the row is thrown away. The quirk cannot be fixed without changing a room that
+  people have been building in for years.
+- A door takes **the height of the square in front of it**, which is what makes a door set into a
+  wall stand level with the room. Where there is nothing in front to take a height from, the door is
+  left as the model wrote it — `custom_model`, whose door is on a wall with another wall beside it,
+  depends on that.
+
+Three things are refused rather than carried over, because each leaves a room nobody can enter and
+nothing saying why: a model with no floor in it, a model whose door is outside it and which has no
+open square to fall back to, and a model larger than 256 squares a side. The last is not a defence
+against an attack — a model is hotel data — but against a typo: nothing real comes near it, while a
+row length with an extra digit would otherwise ask for an allocation measured in gigabytes.
+
+**The stacking height a tile sends to the client is held to the emulator's own code.**
+`tools/java-oracle/HeightOracle.java` compiles the emulator's `StackHeightCode.java` vendored
+unmodified — it has no imports, which is what makes that possible — and CI regenerates its golden
+file and fails on any difference. That oracle settled one decision outright: heights are kept in
+floating point, as the reference implementation keeps them, rather than counted in the 256ths the
+wire format uses. Counting in 256ths would be exact and would make comparisons exact; it was
+rejected because furniture heights arrive as decimals and are added up as decimals, so three items of
+0.3 reach the client as 230 there and would reach it as 228 here. Two 256ths is visible when
+furniture is meant to line up, and nothing about being more exact makes a hotel's furniture sit where
+its builder put it.
+
+**What the floor deliberately does not carry** is a pathfinder's working state. The reference
+implementation keeps the cost so far, the guess at the cost remaining and the tile it came from on
+the tiles themselves: per-search state on shared data, where two searches in one room write over each
+other and the only thing keeping them apart is that the room cycle happens to run them one at a time.
+A search here will carry its own, so the floor it reads is a floor it cannot write to.
+
 ## One decision that needs a second opinion
 
 The reference implementation schedules room cycles with Java's `scheduleAtFixedRate`, which never
