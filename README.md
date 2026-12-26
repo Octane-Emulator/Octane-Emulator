@@ -7,9 +7,9 @@ The existing client and the existing database are fixed points: this has to spea
 byte for byte, and read the same schema. Nothing here is a redesign of the game — it is the same
 hotel with a different engine underneath.
 
-> **Status: early.** The protocol core is complete and verified, rooms have an owner and a clock,
-> and the connection rules are written and tested. The socket plumbing that drives them is next.
-> This does not run a hotel yet.
+> **Status: early.** A client can connect, its packets are decoded, rate limited and delivered, and
+> the server can write back. What is missing is everything above the transport: sessions, rooms,
+> items, wired, and the database. This does not run a hotel yet.
 
 ## What is here
 
@@ -17,7 +17,7 @@ hotel with a different engine underneath.
 |---|---|---|
 | [`polaris-protocol`](crates/protocol) | Frame codec, packet body reader and writer, headers | Complete — 45 tests, byte-exact against the Java |
 | [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 19 tests; session actors still to come |
-| [`polaris-net`](crates/net) | Policy probe, packet rate limiting, keepalive | Rules complete — 24 tests; listener and WebSocket upgrade next |
+| [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 45 tests, 14 against real sockets; TLS not yet |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite

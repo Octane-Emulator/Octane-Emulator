@@ -70,7 +70,7 @@ Each crate may only depend on the ones above it.
 |---|---|---|
 | `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
 | `runtime` | shard workers, room ownership, tick loop | **done**, 19 tests; session actors still to come |
-| `net` | policy probe, rate limiting, keepalive, then the socket plumbing | **rules done**, 24 tests; listener and WebSocket upgrade next |
+| `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 45 tests; TLS not yet |
 | `game` | rooms, units, items, wired | after `net` |
 | `persistence` | MariaDB access, migrations | alongside `game` |
 
@@ -123,6 +123,32 @@ Enforced in `Cargo.toml` at workspace level and in CI with `-D warnings`:
 - `cast_possible_truncation`, `cast_possible_wrap`, `cast_sign_loss` denied — the bugs this rewrite
   is meant to leave behind are mostly sign and width mistakes in the packet layer.
 - `missing_docs` on, `clippy::pedantic` on.
+
+## Where async stops
+
+The game core is synchronous: a room cycle is ordinary work on state one thread owns, and making it
+`async` would buy nothing and cost the borrow checker's help. A hotel's sockets are the opposite —
+thousands of them, nearly all idle, which is the one shape a thread each is wrong for.
+
+So the two live on different sides of one seam, and the seam is the `net` crate's public surface. A
+consumer writes through `Outbound`, an ordinary `Send + Sync` handle, and reads `ConnectionEvent`s
+from an ordinary `std::sync::mpsc` channel. No `async fn` reaches the game, and no room's state
+reaches the runtime. The only things that cross are a queue of bytes and a queue of events.
+
+Two consequences worth stating, because both are decisions rather than accidents:
+
+- **Dropping every `Outbound` closes the connection.** A consumer that turns a session away, or
+  whose session is torn down, needs no separate close. It also means a connection nobody can write
+  to cannot sit there holding a socket.
+- **A client that cannot keep up is closed, not buffered for.** The write queue is bounded; past it
+  a write fails with `Backlogged` and the connection is asked to close. An unbounded queue is a
+  server one slow client can exhaust, and a client that far behind is not playable anyway.
+
+Deliberately not here yet: TLS, the optional WebSocket crypto handshake (`crypto.ws.enabled`, off by
+default in the reference implementation), and the HTTP side-services its pipeline also carries —
+auth, the CMS API, badge and profile images, stats. Those are a web server's work that happens to
+share a port, not the game transport, and mixing them in would make the transport harder to reason
+about than it needs to be.
 
 ## One decision that needs a second opinion
 

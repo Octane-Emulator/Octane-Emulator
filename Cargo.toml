@@ -16,6 +16,9 @@ repository = "https://github.com/duckietm/polaris-rs"
 polaris-protocol = { path = "crates/protocol" }
 thiserror = "2"
 tracing = "0.1"
+tokio = { version = "1", default-features = false }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 
 # Quality gates for every crate in the workspace. CI runs clippy with `-D warnings`,
 # so anything that only warns here still fails the build there.
