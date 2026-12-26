@@ -1,0 +1,325 @@
+//! The shard pool: routing, ownership, command order, and containment of a room that panics.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use polaris_runtime::{
+    CatchUp, MAX_WORKERS, Room, RoomId, ShardConfig, ShardConfigError, ShardPool, Tick,
+};
+
+/// What a test room reports it was asked to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Event {
+    Applied(i32, String),
+    Ticked(i32, u64),
+}
+
+type Log = Arc<Mutex<Vec<Event>>>;
+
+fn log() -> Log {
+    Arc::new(Mutex::new(Vec::new()))
+}
+
+/// Reads the log, tolerating a poisoned lock — one test deliberately panics a room.
+fn events(log: &Log) -> Vec<Event> {
+    log.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
+/// A room that records what happens to it, and can be told to panic.
+struct Recorder {
+    id: RoomId,
+    log: Log,
+    panic_on_tick: bool,
+}
+
+impl Recorder {
+    fn new(id: i32, log: &Log) -> Self {
+        Self {
+            id: RoomId::new(id),
+            log: Arc::clone(log),
+            panic_on_tick: false,
+        }
+    }
+
+    fn panicking(id: i32, log: &Log) -> Self {
+        Self {
+            panic_on_tick: true,
+            ..Self::new(id, log)
+        }
+    }
+
+    fn record(&self, event: Event) {
+        self.log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(event);
+    }
+}
+
+impl Room for Recorder {
+    type Command = String;
+
+    fn id(&self) -> RoomId {
+        self.id
+    }
+
+    fn apply(&mut self, command: Self::Command) {
+        self.record(Event::Applied(self.id.get(), command));
+    }
+
+    fn tick(&mut self, tick: Tick) {
+        // Recorded before panicking, so the lock is never held across the unwind.
+        self.record(Event::Ticked(self.id.get(), tick.count));
+        assert!(!self.panic_on_tick, "this room panics on purpose");
+    }
+}
+
+/// A configuration that cycles fast enough for a test to watch.
+fn brisk(workers: usize) -> ShardConfig {
+    ShardConfig {
+        workers,
+        period: Duration::from_millis(15),
+        slow_cycle: Duration::from_secs(60),
+        catch_up: CatchUp::All,
+        ..ShardConfig::default()
+    }
+}
+
+/// Waits up to a second for `condition`, polling the log.
+fn wait_until(log: &Log, what: &str, condition: impl Fn(&[Event]) -> bool) -> Vec<Event> {
+    let deadline = Instant::now() + Duration::from_secs(1);
+    loop {
+        let seen = events(log);
+        if condition(&seen) {
+            return seen;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for {what}: {seen:?}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn ticks_of(seen: &[Event], room: i32) -> usize {
+    seen.iter()
+        .filter(|event| matches!(event, Event::Ticked(id, _) if *id == room))
+        .count()
+}
+
+#[test]
+fn routes_a_room_to_the_worker_its_id_selects() {
+    let pool: ShardPool<Recorder> = ShardPool::spawn(brisk(4)).unwrap();
+
+    assert_eq!(pool.workers(), 4);
+    assert_eq!(pool.worker_of(RoomId::new(0)), 0);
+    assert_eq!(pool.worker_of(RoomId::new(5)), 1);
+    assert_eq!(pool.worker_of(RoomId::new(7)), 3);
+    assert_eq!(pool.worker_of(RoomId::new(8)), 0);
+
+    assert_eq!(pool.shutdown(), 0);
+}
+
+/// `Math.floorMod` in the reference implementation: a negative id still lands on a real worker.
+#[test]
+fn a_negative_room_id_still_lands_on_a_worker() {
+    let pool: ShardPool<Recorder> = ShardPool::spawn(brisk(4)).unwrap();
+
+    for id in -10..0 {
+        let worker = pool.worker_of(RoomId::new(id));
+        assert!(worker < 4, "id {id} routed to worker {worker}");
+    }
+
+    assert_eq!(pool.shutdown(), 0);
+}
+
+#[test]
+fn refuses_an_impossible_configuration() {
+    let none = ShardConfig {
+        workers: 0,
+        ..ShardConfig::default()
+    };
+    assert_eq!(
+        ShardPool::<Recorder>::spawn(none).map(|_| ()).unwrap_err(),
+        ShardConfigError::Workers { workers: 0 }
+    );
+
+    let too_many = ShardConfig {
+        workers: MAX_WORKERS + 1,
+        ..ShardConfig::default()
+    };
+    assert_eq!(
+        ShardPool::<Recorder>::spawn(too_many)
+            .map(|_| ())
+            .unwrap_err(),
+        ShardConfigError::Workers {
+            workers: MAX_WORKERS + 1
+        }
+    );
+
+    let frozen = ShardConfig {
+        period: Duration::ZERO,
+        ..ShardConfig::default()
+    };
+    assert_eq!(
+        ShardPool::<Recorder>::spawn(frozen)
+            .map(|_| ())
+            .unwrap_err(),
+        ShardConfigError::ZeroPeriod
+    );
+}
+
+#[test]
+fn cycles_a_room_it_owns() {
+    let log = log();
+    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    pool.insert(Recorder::new(1, &log)).unwrap();
+
+    let seen = wait_until(&log, "three cycles", |seen| ticks_of(seen, 1) >= 3);
+
+    // The cycle counter starts at zero and rises by one.
+    assert_eq!(seen.first(), Some(&Event::Ticked(1, 0)));
+    assert!(seen.contains(&Event::Ticked(1, 1)));
+    assert_eq!(pool.shutdown(), 0);
+}
+
+#[test]
+fn delivers_commands_to_a_room_in_order() {
+    let log = log();
+    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    pool.insert(Recorder::new(1, &log)).unwrap();
+
+    for n in 0..5 {
+        pool.send(RoomId::new(1), format!("command-{n}")).unwrap();
+    }
+
+    let seen = wait_until(&log, "five commands", |seen| {
+        seen.iter()
+            .filter(|event| matches!(event, Event::Applied(..)))
+            .count()
+            >= 5
+    });
+
+    let applied: Vec<_> = seen
+        .iter()
+        .filter_map(|event| match event {
+            Event::Applied(_, command) => Some(command.as_str()),
+            Event::Ticked(..) => None,
+        })
+        .collect();
+    assert_eq!(
+        applied,
+        [
+            "command-0",
+            "command-1",
+            "command-2",
+            "command-3",
+            "command-4"
+        ]
+    );
+    assert_eq!(pool.shutdown(), 0);
+}
+
+#[test]
+fn a_removed_room_stops_cycling() {
+    let log = log();
+    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    pool.insert(Recorder::new(1, &log)).unwrap();
+    wait_until(&log, "the room to start", |seen| ticks_of(seen, 1) >= 1);
+
+    pool.remove(RoomId::new(1)).unwrap();
+    std::thread::sleep(Duration::from_millis(40));
+    let after_removal = ticks_of(&events(&log), 1);
+    std::thread::sleep(Duration::from_millis(60));
+
+    assert_eq!(
+        ticks_of(&events(&log), 1),
+        after_removal,
+        "a removed room kept cycling"
+    );
+    assert_eq!(pool.shutdown(), 0);
+}
+
+/// A command for a room that has closed has nothing to act on, and must not be an error the caller
+/// has to handle or a reason to stop the worker.
+#[test]
+fn a_command_for_an_unknown_room_is_dropped() {
+    let log = log();
+    let pool: ShardPool<Recorder> = ShardPool::spawn(brisk(1)).unwrap();
+
+    pool.send(RoomId::new(404), "into the void".to_owned())
+        .unwrap();
+    pool.insert(Recorder::new(1, &log)).unwrap();
+
+    wait_until(&log, "the worker to still be alive", |seen| {
+        ticks_of(seen, 1) >= 2
+    });
+    assert_eq!(pool.shutdown(), 0);
+}
+
+/// The containment guarantee. Both rooms are on one worker, so if a panic were not contained the
+/// surviving room would stop cycling with it.
+///
+/// This test deliberately panics a room, so the test output carries one panic message from the
+/// `room-shard-0` thread. That is the behaviour under test, not a failure.
+#[test]
+fn a_room_that_panics_does_not_stop_the_room_beside_it() {
+    let log = log();
+    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    pool.insert(Recorder::panicking(1, &log)).unwrap();
+    pool.insert(Recorder::new(2, &log)).unwrap();
+
+    wait_until(&log, "the healthy room to keep going", |seen| {
+        ticks_of(seen, 2) >= 4
+    });
+
+    let seen = events(&log);
+    assert_eq!(
+        ticks_of(&seen, 1),
+        1,
+        "the panicking room should be dropped after its first cycle"
+    );
+    assert!(
+        ticks_of(&seen, 2) >= 4,
+        "the room beside it should be unaffected"
+    );
+    assert_eq!(
+        pool.shutdown(),
+        0,
+        "the worker itself must survive the room's panic"
+    );
+}
+
+/// Dropping the pool must not leave threads cycling rooms behind it.
+#[test]
+fn dropping_the_pool_stops_the_workers() {
+    let log = log();
+    {
+        let pool = ShardPool::spawn(brisk(2)).unwrap();
+        pool.insert(Recorder::new(1, &log)).unwrap();
+        wait_until(&log, "the room to start", |seen| ticks_of(seen, 1) >= 1);
+    }
+
+    let after_drop = ticks_of(&events(&log), 1);
+    std::thread::sleep(Duration::from_millis(60));
+
+    assert_eq!(
+        ticks_of(&events(&log), 1),
+        after_drop,
+        "a worker kept cycling after the pool was dropped"
+    );
+}
+
+#[test]
+fn reports_the_configuration_it_runs() {
+    let config = brisk(3);
+    let pool: ShardPool<Recorder> = ShardPool::spawn(config).unwrap();
+
+    assert_eq!(pool.config().workers, 3);
+    assert_eq!(pool.config().period, Duration::from_millis(15));
+    assert_eq!(pool.shutdown(), 0);
+}

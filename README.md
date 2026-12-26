@@ -7,14 +7,15 @@ The existing client and the existing database are fixed points: this has to spea
 byte for byte, and read the same schema. Nothing here is a redesign of the game — it is the same
 hotel with a different engine underneath.
 
-> **Status: early.** The protocol core is complete and verified. The runtime is next. This does not
-> run a hotel yet.
+> **Status: early.** The protocol core is complete and verified, and rooms now have an owner and a
+> clock. The network layer is next. This does not run a hotel yet.
 
 ## What is here
 
 | Crate | What it does | State |
 |---|---|---|
 | [`polaris-protocol`](crates/protocol) | Frame codec, packet body reader and writer, headers | Complete — 45 tests, byte-exact against the Java |
+| [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 19 tests; session actors still to come |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite

@@ -69,8 +69,8 @@ Each crate may only depend on the ones above it.
 | Crate | Holds | Status |
 |---|---|---|
 | `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
-| `runtime` | shard workers, room ownership, session actors, tick loop | next |
-| `net` | listener, TLS/WebSocket upgrade, per-connection plumbing | after `runtime` |
+| `runtime` | shard workers, room ownership, tick loop | **done**, 19 tests; session actors still to come |
+| `net` | listener, TLS/WebSocket upgrade, per-connection plumbing | next |
 | `game` | rooms, units, items, wired | after `net` |
 | `persistence` | MariaDB access, migrations | alongside `game` |
 
@@ -102,6 +102,24 @@ Enforced in `Cargo.toml` at workspace level and in CI with `-D warnings`:
 - `cast_possible_truncation`, `cast_possible_wrap`, `cast_sign_loss` denied — the bugs this rewrite
   is meant to leave behind are mostly sign and width mistakes in the packet layer.
 - `missing_docs` on, `clippy::pedantic` on.
+
+## One decision that needs a second opinion
+
+The reference implementation schedules room cycles with Java's `scheduleAtFixedRate`, which never
+drops a cycle: once a worker falls behind, the cycles it owes run back to back with no delay. A
+cycle moves each walking unit one tile, so a backlog of ten makes every unit in the room cross ten
+tiles at once — visible as a jump, and for a roller or a wired trigger as a misfire.
+
+Dropping the backlog costs the opposite: the room runs late and everything in it happens later than
+it should, but nothing happens wrongly.
+
+Neither is free, so `ShardConfig::catch_up` makes it a setting. The default is `CatchUp::AtMost(0)`
+— drop the backlog — on the grounds that a late room beats a room whose units teleport.
+`CatchUp::All` reproduces the reference implementation exactly. Either way the next deadline stays
+on the original grid, so a shard that runs late does not drift further late with each cycle.
+
+This is a game-visible choice rather than an implementation detail, so it is called out here rather
+than left in a doc comment.
 
 ## Not in the build yet
 

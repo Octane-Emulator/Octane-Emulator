@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/protocol"]
+members = ["crates/protocol", "crates/runtime"]
 # attic/ holds work that is not part of the core yet and is deliberately out of the build:
 #   attic/badge-core — guild badge drawing, ported and documented, no tests yet.
 exclude = ["attic"]
@@ -14,6 +14,7 @@ repository = "https://github.com/duckietm/polaris-rs"
 
 [workspace.dependencies]
 thiserror = "2"
+tracing = "0.1"
 
 # Quality gates for every crate in the workspace. CI runs clippy with `-D warnings`,
 # so anything that only warns here still fails the build there.
