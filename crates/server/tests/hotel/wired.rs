@@ -217,8 +217,8 @@ async fn a_box_that_is_taken_away_forgets_what_it_was_set_to() {
     owner.until(PICKED_UP).await;
     assert_eq!(world.stored(SAYS, 0).await.setup, "");
     talk(&mut owner, "hi").await;
-    let heard = owner.so_far().await;
-    assert!(heard.contains(&TALK) && !heard.contains(&STATES));
+    // A box that goes off lights up before the line is heard.
+    assert!(!owner.before(TALK).await.contains(&STATES));
 }
 
 #[tokio::test]

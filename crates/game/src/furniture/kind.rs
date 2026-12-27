@@ -110,6 +110,8 @@ pub enum Nature {
     Water,
     /// A note that somebody has left. It stays when a room is cleared of everything else.
     Note,
+    /// A statue with what somebody has promised to achieve. Its state is that promise.
+    Promise,
     /// Something pets have a use for.
     ForPets(PetFixture),
     /// A switch that keeps the pets of the room from strolling about while it is on.
@@ -150,6 +152,7 @@ impl Nature {
         Some(match behaviour {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
+            "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),
             "pet_food" => Self::ForPets(PetFixture::Food),
             "pet_drink" => Self::ForPets(PetFixture::Drink),
@@ -274,7 +277,7 @@ type NamedKind = (&'static str, fn(&str) -> bool);
 
 /// The behaviours some furniture has because of what it is called, whatever the catalogue says: old
 /// catalogues list all of these as `default`.
-const BY_ITEM_NAME: [NamedKind; 10] = [
+const BY_ITEM_NAME: [NamedKind; 11] = [
     ("pet_food", |name| {
         name.starts_with("petfood")
             || name.starts_with("goodie")
@@ -297,6 +300,9 @@ const BY_ITEM_NAME: [NamedKind; 10] = [
     ("breeding_nest", |name| name.starts_with("pet_breeding_")),
     ("monsterplant_seed", |name| name.starts_with("mnstr_seed")),
     ("badge_display", |name| name.starts_with("badge_display")),
+    ("achievement_resolution", |name| {
+        name.contains("_resolution") || matches!(name, "ny2013_res" | "ny2013_extrares")
+    }),
     ("wf_trg_at_given_time", |name| {
         name == "wf_proto_trg_at_given_time"
     }),
@@ -583,7 +589,7 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
         },
         "information_terminal" => used_by(Usage::Everybody, special(SOLID)),
         "background_toner" => used_by(Usage::Rights, special(IDLE)),
-        "plants" => special(IDLE),
+        "achievement_resolution" | "plants" => special(IDLE),
         "recolorable" => Kind {
             has_heights: true,
             ..special(IDLE)

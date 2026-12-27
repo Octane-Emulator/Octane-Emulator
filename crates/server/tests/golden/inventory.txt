@@ -6,6 +6,7 @@
 #   one it is, 0 when it is rented and the time is up, or -1; whether it may be recycled, traded, piled
 #   up and sold; InventoryItems and InventoryItemUpdate for copy 1234 of sprite 70;
 # always, a word for which, and a frame that has nothing to say of any one piece.
+behaviour	achievement_resolution	1
 behaviour	ads_bg	1
 behaviour	antenna	1
 behaviour	arrow	1

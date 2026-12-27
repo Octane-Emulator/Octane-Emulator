@@ -72,7 +72,7 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 315 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 317 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
 | `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 360 tests |
@@ -116,9 +116,9 @@ never edited by hand: that would hold the port to nothing.
 
 The Java is a scaffold and leaves the repository when its module is finished; the answers stay. The
 last commit that has it is `6122213`, where CI also ran it and got every golden file back unchanged.
-The classes came from Polaris at `59b821d`, and every one of them is the same on its `dev` branch at
-`3b10d6a`, which is what the rewrite follows from there on: `main` is behind it. To ask the emulator something new, or to see whether a
-later version of it answers differently, take `tools/java-oracle/` from there:
+The classes came from Polaris at `59b821d`, and every one of them is the same on its `dev` branch, which is
+what the rewrite follows from there on: `main` is behind it. To ask the emulator something new, or to see
+whether a later version of it answers differently, take `tools/java-oracle/` from there:
 
 ```bash
 git worktree add ../polaris-rs-oracle 6122213
@@ -129,6 +129,11 @@ What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, c
 opening comment says what every field is, which is all it takes to ask the same again. So did
 `inventory.txt`, `chat.txt`, `commands.txt`, `bots.txt` and `pets.txt` beside it, `furnished_rooms.txt`,
 `furniture_kinds.txt`, `chat.txt`, `orders.txt`, `bots.txt` and `pets.txt` in `game`, and `badges.txt` in `badge`.
+
+**The rewrite is at `7dcb420` of `dev`.** Whatever could be asked again was, there and at `3b10d6a`: nothing
+had changed but that there is a kind of furniture more. The composers behind `packets.txt`, the handlers and
+composers behind `navigator.txt`, `estate.txt`, `settings.txt` and `regime.txt`, and the classes behind
+`badges.txt` are the same in both. Deleting a room takes it out of competitions there, and so it does here.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.

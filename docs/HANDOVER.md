@@ -14,7 +14,8 @@ before the next. [PORTING.md](PORTING.md) counts how far that is. It is written 
 python3 .claude/skills/port-feature/coverage.py <Polaris-Emulator checkout> > docs/PORTING.md
 ```
 
-The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden file comes from.
+The reference is the emulator's `dev` at `7dcb420`. The golden files were made at `3b10d6a3`; "Fidelity
+discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 

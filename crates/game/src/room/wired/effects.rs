@@ -122,7 +122,9 @@ impl<C: Client> Room<C> {
             item.state.parse::<i32>().ok()
         };
         let next = match (state, backwards) {
-            // What has a state that is no number begins again with the first, as if somebody used it.
+            // What has a state that is no number begins again with the first, as if somebody used it. A
+            // promise is no less of one for that.
+            (None, _) if definition.kind.nature == Nature::Promise => return,
             (None, true) => return,
             (None, false) => 1,
             (Some(state), true) => state.saturating_sub(1).rem_euclid(states),

@@ -328,6 +328,18 @@ impl Client {
         }
     }
 
+    /// Reads on until it is told this, and gives back the headers of what came before.
+    pub(crate) async fn before(&mut self, header: u16) -> Vec<u16> {
+        let mut before = Vec::new();
+        loop {
+            match self.next().await {
+                Ok((told, _)) if told == header => return before,
+                Ok((told, _)) => before.push(told),
+                Err(code) => panic!("closed with {code:?} after {before:?}, before {header}"),
+            }
+        }
+    }
+
     /// The headers of the next things it is told.
     pub(crate) async fn hear(&mut self, count: usize) -> Vec<u16> {
         let mut headers = Vec::new();
@@ -351,7 +363,8 @@ impl Client {
         }
     }
 
-    /// The headers it has been told by the time the hotel answers a question asked now.
+    /// The headers it has been told by the time the hotel answers a question asked now. What a room has
+    /// yet to say may come after that.
     pub(crate) async fn so_far(&mut self) -> Vec<u16> {
         self.say(295, |body| body.write_i32(1)).await;
         let mut headers = Vec::new();

@@ -162,11 +162,14 @@ struct Stage {
 
 impl Stage {
     fn with(stacks: &[&[Setup]]) -> Self {
+        let lamp = piece(LAMP, "default", 3, FURNITURE, 0.1);
+        let carpet = piece(CARPET, "default", 1, FURNITURE, 0.0);
+        Self::around(vec![lamp, carpet], stacks)
+    }
+
+    /// The same with other furniture.
+    fn around(mut floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
         let places = [STACK, at(4, 1), at(4, 2), at(3, 2)];
-        let mut floor = vec![
-            piece(LAMP, "default", 3, FURNITURE, 0.1),
-            piece(CARPET, "default", 1, FURNITURE, 0.0),
-        ];
         let mut setups = Vec::new();
         for ((stack, position), first) in stacks.iter().zip(places).zip([10, 20, 30, 40]) {
             for ((setup, id), z) in stack.iter().zip(first..).zip([0.0, 0.5, 1.0, 1.5, 2.0]) {
@@ -259,6 +262,18 @@ fn saying_the_word_turns_the_lamp_on() {
     assert_eq!(stage.ticks(1, &ear), [Vec::<String>::new()]);
     stage.say(visit, "light");
     assert_eq!(news(&ear), ["10=0 1=0 11=0", "0 says light"]);
+}
+
+#[test]
+fn wired_does_not_undo_a_promise() {
+    let mut statue = piece(LAMP, "achievement_resolution", 3, FURNITURE, 0.0);
+    statue.item.state = "1\tACH_1\tuser 1\t27-12-2026\t0".to_owned();
+    let mut stage = Stage::around(vec![statue], &[&[says("go"), toggles(&[LAMP])]]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    stage.say(visit, "go");
+    assert_eq!(news(&ear), ["10=1 11=1", "0 says go"]);
+    let entered = stage.pages.take_all();
+    assert!(entered.is_empty(), "{entered:?}");
 }
 
 #[test]

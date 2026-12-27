@@ -138,7 +138,7 @@ fn every_kind_is_what_it_is_in_the_reference_implementation() {
             wrong.push(format!("theirs {theirs}\n  ours {ours}"));
         }
     }
-    assert_eq!(kinds.count(), 603);
+    assert_eq!(kinds.count(), 604);
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -150,6 +150,17 @@ fn wired_leaves_the_same_kinds_alone_as_in_the_reference_implementation() {
         Kind::named(name).resists_wired == (theirs == "toggled")
     };
     let wrong: Vec<&str> = kinds.clone().filter(is_wrong).collect();
-    assert_eq!(kinds.count(), 603);
+    assert_eq!(kinds.count(), 604);
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_statue_is_known_by_what_it_is_called() {
+    let statue = Kind::named("achievement_resolution");
+    assert_ne!(statue, Kind::named("default"));
+    for name in ["ny2013_res", "ny2013_extrares*2", "xmas_resolution_c24"] {
+        assert_eq!(Kind::of("default", "", name), statue, "{name}");
+    }
+    assert_eq!(Kind::of("", "", "ny2013_rest"), Kind::named("default"));
+    assert_eq!(Kind::of("gate", "", "ny2013_res"), Kind::named("gate"));
 }
