@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 429 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 436 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 786 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 789 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1018,6 +1018,13 @@ go there, and answers. When they set off the room says so again, and they go to 
 come, except that they come in on the teleporter. `hotel.teleport.locked.allowed` says whether locks count; where a hotel does not say,
 they do not, as in the settings the emulator comes with. All of this was read from the Java; the two were not run side by side.
 
+**A hopper leads somewhere else each time.** `room/journey/hopper.rs` takes whoever stands before one and uses it. The room
+always asks the hotel where to, which picks any other of the same kind of furniture that is listed in `items_hoppers` and
+in a room open to everybody, be it the same room. As in the emulator nobody gets by one into a room that is locked to them, and
+`hotel.teleport.locked.allowed` is of no account. The shop only lists a plain `hopper` there, which is the emulator's as well: one for
+the club or for a costume is never led to, and so leads nowhere, until somebody adds it to that table by hand. This was read from the Java; the two
+were not run side by side.
+
 **A gate turns people away at the last moment.** Nobody finds a way around one that will not open for them: they walk
 up to it and stop there, as in the emulator. So [`room/gate.rs`](../crates/game/src/room/gate.rs) looks a step ahead of
 everybody each cycle, and tells the walker which squares it will be turned away from. Whoever is turned away has still
@@ -1054,6 +1061,8 @@ Where this differs from the emulator, on purpose:
 | Coming by a booth in another room | its door opens and shuts while the client still puts up the room | it does so once they are in |
 | An open booth | anybody can walk into it | only whoever opened it |
 | Leaving halfway through a teleporter | it may stay open or flashing | its door shuts |
+| A hopper that is picked up before it has sent somebody away | they cannot walk any more until they leave the room | they are free to go |
+| Somebody on their way to the door because they are kicked who uses a hopper | is taken by it | goes on to the door |
 | Being taken by a booth onto a tile that takes people | it takes them on at once | it does so when somebody steps onto it |
 | How long a teleporter takes | as many half seconds, which begin at any time | whole cycles |
 | Putting down a one-way gate or something that changes at random | its state is told before clients have heard of it | only the piece itself is told |
@@ -1063,7 +1072,7 @@ Where this differs from the emulator, on purpose:
 | A drawing nobody has looked at yet | is waited for for 50 milliseconds, or as long as `furni.directions.wait_ms` says | is not waited for: the piece faces every way until it is known |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: the way a piece usually faces, which `furnidata` says; hoppers, games, stickies, the height people build at, and the countdown of what is rented.
+Not here yet: the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume; games, stickies, the height people build at, and the countdown of what is rented.
 
 ## Talking
 

@@ -212,6 +212,20 @@ pub enum Teleporter {
     Arrow,
     /// What wired goes by to send people to another room, which does nothing here yet.
     Linker,
+    /// A box that takes whoever uses it to any other like it.
+    Hopper,
+    /// The same for whoever is in the club.
+    ClubHopper,
+    /// The same for whoever wears an effect.
+    CostumeHopper,
+}
+
+impl Teleporter {
+    /// Whether it leads to any other of its kind, rather than to one of its own.
+    #[must_use]
+    pub const fn is_hopper(self) -> bool {
+        matches!(self, Self::Hopper | Self::ClubHopper | Self::CostumeHopper)
+    }
 }
 
 /// What pets use a piece of furniture for.
@@ -252,6 +266,9 @@ impl Nature {
             "club_teleporttile" => Self::Teleporter(Teleporter::ClubTile),
             "arrow" => Self::Teleporter(Teleporter::Arrow),
             "wf_room_linker" => Self::Teleporter(Teleporter::Linker),
+            "hopper" => Self::Teleporter(Teleporter::Hopper),
+            "club_hopper" => Self::Teleporter(Teleporter::ClubHopper),
+            "costume_hopper" => Self::Teleporter(Teleporter::CostumeHopper),
             "random_state" => Self::Shuffled,
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
             "antenna" => Self::Antenna,

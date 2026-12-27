@@ -149,6 +149,7 @@ impl Hotel {
             | Entry::Wired(..)
             | Entry::Lit(_)
             | Entry::Boarded(..)
+            | Entry::Hopped(..)
             | Entry::Departed(_)
             | Entry::Relinked(..)
             | Entry::Bot(_)

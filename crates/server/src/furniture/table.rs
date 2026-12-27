@@ -109,6 +109,23 @@ pub(crate) fn leads_to(conn: &mut Conn, item: i32) -> Result<Option<(i32, i32)>,
     Ok(place.filter(|(room, _)| *room > 0))
 }
 
+/// The room and the number of any hopper but this one, of those that are of a kind of furniture and in a room open to
+/// everybody.
+pub(crate) fn another_hopper(
+    conn: &mut Conn,
+    item: i32,
+    kind: i32,
+) -> Result<Option<(i32, i32)>, StoreError> {
+    Ok(conn.exec_first(
+        "SELECT i.room_id, i.id FROM items_hoppers h \
+         INNER JOIN items i ON i.id = h.item_id \
+         INNER JOIN rooms r ON r.id = i.room_id \
+         WHERE h.base_item = ? AND i.id != ? AND i.room_id > 0 AND r.state = 'open' \
+         ORDER BY RAND() LIMIT 1",
+        (kind, item),
+    )?)
+}
+
 /// Has two teleporters lead to each other, and says which ones led to either until now.
 pub(crate) fn relink(conn: &mut Conn, one: i32, other: i32) -> Result<Vec<i32>, StoreError> {
     let mut work = conn.transaction(TxOpts::default())?;

@@ -55,6 +55,9 @@ pub enum Entry {
     /// Somebody is in a teleporter, and the room does not know where it leads. It is answered with
     /// [`Command::Lead`](super::Command::Lead).
     Boarded(VisitId, ItemId),
+    /// Somebody is in a hopper, which is of this kind of furniture. It is answered in the same way, with any other that
+    /// is.
+    Hopped(VisitId, ItemId, i32),
     /// Somebody sets off for the other room that the teleporter they are in leads to.
     Departed(VisitId),
     /// Somebody has two teleporters of theirs lead to each other. Once that is written down it is answered with

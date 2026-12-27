@@ -4,6 +4,9 @@
 //! one. A tile takes whoever steps onto it, and an arrow whoever walks no further than that. The other one may be in
 //! another room: where, the hotel finds out, and it is the hotel that has them go there.
 
+mod hopper;
+
+use self::hopper::Hop;
 use super::Room;
 use super::clock::Countdown;
 use super::ledger::Entry;
@@ -31,6 +34,8 @@ pub(super) const FLASHES_FOR: u32 = 2;
 pub enum Lead {
     /// Nowhere that whoever has asked may go.
     Nowhere,
+    /// Somewhere that they may not go. It takes a hopper a while to find out.
+    Barred,
     /// To another in the room.
     Here(ItemId),
     /// To another room, where the hotel has them go once they set off.
@@ -60,6 +65,8 @@ enum Step {
     Arrived,
     /// They step out.
     SteppingOut(Position),
+    /// They are in a hopper, or before it.
+    Hop(Hop),
     /// The hotel has them go to another room.
     Gone,
 }
@@ -76,6 +83,8 @@ fn stance(item: &FloorItem, square: f64) -> (f64, Direction) {
     if teleporter(item) == Some(Teleporter::Arrow) {
         // It points the other way than it is turned.
         (item.top(), item.rotation.opposite())
+    } else if teleporter(item).is_some_and(Teleporter::is_hopper) {
+        (item.z, item.rotation)
     } else {
         (square, item.rotation)
     }
@@ -92,6 +101,9 @@ impl<C: Client> Room<C> {
 
     /// Somebody uses a booth. If they are not before it they walk there first.
     pub(super) fn board(&mut self, visit: VisitId, id: ItemId) {
+        if let Some(which) = self.teleporter_of(id).filter(|which| which.is_hopper()) {
+            return self.use_hopper(visit, id, which);
+        }
         let Some(booth) = self.ground.arrangement.floor_item(id) else {
             return;
         };
@@ -222,6 +234,9 @@ impl<C: Client> Room<C> {
 
     /// A teleporter flashes, for somebody comes in by it. They step out of it if it is no arrow.
     pub(super) fn come_out(&mut self, visit: VisitId, id: ItemId) {
+        if self.is_hopper(id) {
+            return self.come_out_of_hopper(visit, id);
+        }
         self.flare(id, false);
         let item = self.ground.arrangement.floor_item(id);
         let after = match item.and_then(teleporter) {
@@ -250,19 +265,28 @@ impl<C: Client> Room<C> {
     }
 
     fn travel_on(&mut self, mut journey: Journey, cycles: u32) -> Option<Journey> {
+        let is_due = journey.left.pass(cycles);
         if self.visitor(journey.visit).is_none() {
+            if self.is_hopper(journey.by) && journey.step != Step::Gone {
+                // It only sees that when it is its turn.
+                if !is_due {
+                    return Some(journey);
+                }
+                self.reset_hopper(journey.by);
+                return None;
+            }
             // They have left. Behind whoever has gone where it leads it shuts by itself.
             if journey.step != Step::Gone {
                 self.shut_door(journey.by);
             }
             return None;
         }
-        let is_due = journey.left.pass(cycles);
         match journey.step {
             Step::Entering(at) => return self.step_in(journey, at),
             Step::Inside if is_due => return self.take_in(journey),
             Step::Leaving(Some(lead)) if is_due => return self.take_off(journey, lead),
             Step::Arrived if is_due => return self.step_out(journey),
+            Step::Hop(hop) if is_due => return self.hop_on(journey, hop),
             Step::SteppingOut(to) => {
                 let unit = &self.visitor(journey.visit)?.unit;
                 let is_moving = unit.path().next().is_some() || unit.status(Status::Move).is_some();
@@ -270,7 +294,7 @@ impl<C: Client> Room<C> {
                     return None;
                 }
             }
-            Step::Inside | Step::Leaving(_) | Step::Arrived | Step::Gone => {}
+            Step::Inside | Step::Leaving(_) | Step::Arrived | Step::Hop(_) | Step::Gone => {}
         }
         Some(journey)
     }
@@ -374,7 +398,10 @@ impl<C: Client> Room<C> {
             return;
         }
         let mut journey = self.journeys.remove(index);
-        if lead == Lead::Nowhere {
+        if self.is_hopper(journey.by) {
+            let journey = self.lead_hopper(journey, lead);
+            self.journeys.push(journey);
+        } else if matches!(lead, Lead::Nowhere | Lead::Barred) {
             let stepping_out = self.go_nowhere(journey);
             self.journeys.extend(stepping_out);
         } else {
@@ -394,8 +421,11 @@ impl<C: Client> Room<C> {
     }
 
     fn take_off(&mut self, mut journey: Journey, lead: Lead) -> Option<Journey> {
+        if self.is_hopper(journey.by) {
+            return Some(self.leave_hopper(journey, lead));
+        }
         let to = match lead {
-            Lead::Nowhere => return self.go_nowhere(journey),
+            Lead::Nowhere | Lead::Barred => return self.go_nowhere(journey),
             Lead::Away => {
                 self.flare(journey.by, false);
                 self.shut_later(journey.by, FLASHES_FOR);
@@ -506,8 +536,9 @@ impl<C: Client> Room<C> {
         let may_link = |id| {
             let item = self.ground.arrangement.floor_item(id);
             item.is_some_and(|item| {
-                let is_one = teleporter(item)
-                    .is_some_and(|which| !matches!(which, Teleporter::Arrow | Teleporter::Linker));
+                let is_one = teleporter(item).is_some_and(|which| {
+                    !matches!(which, Teleporter::Arrow | Teleporter::Linker) && !which.is_hopper()
+                });
                 is_one && item.item.owner.id == user && !self.is_in_use(id)
             })
         };

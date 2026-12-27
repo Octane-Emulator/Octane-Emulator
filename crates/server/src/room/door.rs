@@ -69,6 +69,11 @@ pub(crate) fn squeezes_in(rank: &Rank, standing: Standing) -> bool {
     is_owner || standing.has_rights || rank.holds("acc_fullrooms")
 }
 
+/// Whether a room is open to somebody even while it is locked.
+pub(crate) fn has_key(rank: &Rank, standing: Standing) -> bool {
+    standing.is_owner || standing.has_rights || goes_anywhere(rank)
+}
+
 /// Whether a ban keeps somebody out.
 pub(crate) fn is_barred(rank: &Rank, standing: Standing) -> bool {
     standing.is_banned && !goes_anywhere(rank)

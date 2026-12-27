@@ -589,6 +589,62 @@ async fn a_locked_room_is_as_good_as_shut_where_the_hotel_says_so() {
     world.people_in(1, 0).await;
 }
 
+/// The same with hoppers, which do not know of each other.
+fn hoppers(change: impl FnOnce(&mut Tables)) -> impl FnOnce(&mut Tables) {
+    booths(|tables| {
+        for item in tables.furniture.values_mut() {
+            item.leads_to = None;
+        }
+        for article in &mut tables.catalogue {
+            Arc::make_mut(&mut article.definition).kind = Kind::named("hopper");
+        }
+        change(tables);
+    })
+}
+
+/// Goes into the first room, walks up to the hopper there and uses it.
+async fn hop(client: &mut Client) {
+    client.go_to(1).await;
+    client.walk(2, 2).await;
+    for _ in 0..4 {
+        pause().await;
+    }
+    press(client, 5).await;
+}
+
+#[tokio::test]
+async fn a_hopper_leads_to_another_room() {
+    let mut house = World::house();
+    // That is of no account to hoppers.
+    house.teleporters_pass_locks = false;
+    let world = World::open(house, hoppers(|_| {})).await;
+    let mut guest = world.log_in(3).await;
+    hop(&mut guest).await;
+    arrive(&mut guest).await;
+    world.people_in(1, 0).await;
+    world.people_in(2, 1).await;
+}
+
+#[tokio::test]
+async fn a_hopper_leads_into_no_room_that_is_shut_to_somebody() {
+    for change in [
+        lock as fn(&mut Tables),
+        |tables| tables.standing(2, 3).is_banned = true,
+        |tables| {
+            let _ = tables.furniture.remove(&6);
+        },
+    ] {
+        let world = World::with(hoppers(change)).await;
+        let mut guest = world.log_in(3).await;
+        hop(&mut guest).await;
+        // It opens again, and they are where they were.
+        for _ in 0..2 {
+            assert_eq!(number(&guest.until(FURNITURE_CHANGED).await), 5);
+        }
+        world.people_in(1, 1).await;
+    }
+}
+
 #[tokio::test]
 async fn people_have_booths_of_theirs_lead_to_each_other() {
     let world = World::with(booths(|tables| {

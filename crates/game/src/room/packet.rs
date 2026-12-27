@@ -312,8 +312,31 @@ const fn role_number(role: GroupRole) -> i32 {
 ///
 /// None in practice: there is no text in it.
 pub fn gate_is_for_the_club() -> Result<Packet, WriteError> {
+    notice(3)
+}
+
+/// Somebody uses a hopper that only takes who wears an effect.
+///
+/// # Errors
+///
+/// None in practice: there is no text in it.
+pub fn hopper_wants_a_costume() -> Result<Packet, WriteError> {
+    notice(1)
+}
+
+/// Somebody uses a hopper that only takes who is in the club.
+///
+/// # Errors
+///
+/// None in practice: there is no text in it.
+pub fn hopper_is_for_the_club() -> Result<Packet, WriteError> {
+    notice(2)
+}
+
+/// Something the client has words for, by its number for it.
+fn notice(what: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(NOTICE, 4);
-    packet.write_i32(3);
+    packet.write_i32(what);
     Packet::seal(packet)
 }
 

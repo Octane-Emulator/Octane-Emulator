@@ -180,6 +180,8 @@ pub struct Room<C> {
     passages: Vec<passage::Passage>,
     /// Who is on their way through a teleporter.
     journeys: Vec<journey::Journey>,
+    /// What is told of people at the end of the cycle, after where everybody is, each by itself.
+    afterwards: Vec<StatusRecord>,
     /// How long until the pets are written down again.
     pets_due: Countdown,
     /// The number the next unit gets. Never given out twice while the room is open, so that a client
@@ -226,6 +228,7 @@ impl<C: Client> Room<C> {
             chores: Vec::new(),
             passages: Vec::new(),
             journeys: Vec::new(),
+            afterwards: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
@@ -737,6 +740,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             && let Some(packet) = self.sound(packet::user_status(&records))
         {
             self.broadcast(&packet);
+        }
+        for record in std::mem::take(&mut self.afterwards) {
+            self.tell(packet::user_status(&[record]));
         }
 
         if !self.visitors.is_empty() {

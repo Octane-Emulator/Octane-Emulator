@@ -20,7 +20,11 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Gates that only open for the club, for a group or for who wears a costume, the tile for the club, and furniture of a
+Hoppers: the plain one, the one for the club and the one for a costume, within a room and to another ("Furniture" in
+ARCHITECTURE.md). Read from the Java and tested, not run beside it, and not tried with a real client. The achievement for using
+one in costume waits for achievements.
+
+Before that gates that only open for the club, for a group or for who wears a costume, the tile for the club, and furniture of a
 group: it shows its badge and colours, and is sold to its members ("Furniture" in ARCHITECTURE.md). What is told of it was
 compared with the emulator's own classes; walking through gates was read from the Java. None of it was tried with a real
 client.
@@ -80,7 +84,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 ## Next, as proposed
 
 1. The rest of wired, as above.
-2. The rest of furniture (hoppers first, then stickies), and then games.
+2. The rest of furniture (stickies first), and then games.
 3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for

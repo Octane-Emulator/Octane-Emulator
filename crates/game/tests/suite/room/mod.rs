@@ -6,6 +6,7 @@ mod chat;
 mod chat_fidelity;
 mod dimmers;
 mod gates;
+mod hoppers;
 mod machines;
 mod orders;
 mod packet_fidelity;

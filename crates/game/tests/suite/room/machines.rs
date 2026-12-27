@@ -127,7 +127,7 @@ fn a_dice_rolls_for_whoever_is_beside_it_and_is_saved_with_what_it_shows() {
     assert_eq!(ear.take(), ["item 1 is -1", "heights have changed"], "once");
     room.apply(Command::Handle(visit, THING, Handling::PutBack));
     assert!(ear.take().is_empty(), "it is still rolling");
-    assert_eq!(hear(&mut room, &ear, 4), ["", "", "moved 1", ""]);
+    assert_eq!(hear(&mut room, &ear, 4), ["", "", "item 1: 6", ""]);
     let shows: i32 = saved(&pages).concat().parse().unwrap();
     assert!((1..=6).contains(&shows));
 
@@ -189,7 +189,10 @@ fn a_machine_is_walked_up_to_and_hands_something_out() {
     let (mut room, pages, visit, ear) = room_with([thing("vendingmachine", 2, hands_out(7))]);
     room.apply(Command::Use(visit, THING));
     let heard = hear(&mut room, &ear, 7);
-    assert_eq!(heard, ["", "", "moved 1", "", "", "0 holds 7, moved 1", ""]);
+    assert_eq!(
+        heard,
+        ["", "", "item 1: 1", "", "", "0 holds 7, moved 1", ""]
+    );
     assert!(saved(&pages).is_empty(), "it was only busy");
 }
 
@@ -225,7 +228,7 @@ fn what_hands_things_out_is_busy_for_a_moment() {
         room.apply(Command::Use(visit, THING));
     }
     let heard = ear.take();
-    assert_eq!(heard, ["0 holds 7", "moved 1", "heights have changed"]);
+    assert_eq!(heard, ["0 holds 7", "item 1: 1", "heights have changed"]);
     assert_eq!(hear(&mut room, &ear, 2), ["moved 1", ""]);
 }
 

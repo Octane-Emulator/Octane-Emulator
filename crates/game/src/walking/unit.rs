@@ -313,6 +313,14 @@ impl Unit {
         self.announcement_due = true;
     }
 
+    /// What to tell the clients of a unit that is about to be [put](Self::place) on a square, for them to see it walk
+    /// there.
+    pub(crate) fn glide(&mut self, to: Position, height: f64, facing: Direction) -> StatusRecord {
+        self.face(facing);
+        self.statuses.insert(Status::Move, step_to(to, height));
+        self.announce()
+    }
+
     /// Puts the unit on a square it has leapt to. It gets up for that.
     pub fn leap(&mut self, position: Position, height: f64) {
         self.rests_by_choice = false;

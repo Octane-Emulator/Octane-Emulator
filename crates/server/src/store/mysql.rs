@@ -386,6 +386,11 @@ impl Store for MySqlStore {
         Ok(to.map(|(room, item)| (room, ItemId::new(item))))
     }
 
+    fn another_hopper(&self, item: ItemId, kind: i32) -> Result<Option<(i32, ItemId)>, StoreError> {
+        let to = furniture::another_hopper(&mut self.database.conn()?, item.get(), kind)?;
+        Ok(to.map(|(room, item)| (room, ItemId::new(item))))
+    }
+
     fn relink(&self, one: ItemId, other: ItemId) -> Result<Vec<ItemId>, StoreError> {
         let left = furniture::relink(&mut self.database.conn()?, one.get(), other.get())?;
         Ok(left.into_iter().map(ItemId::new).collect())

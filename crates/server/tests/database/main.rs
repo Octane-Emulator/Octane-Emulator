@@ -689,6 +689,32 @@ fn teleporters_lead_to_each_other() {
 }
 
 #[test]
+fn a_hopper_leads_to_any_other_in_a_room_open_to_everybody() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(FURNITURE);
+    hotel.run("INSERT INTO rooms (id, owner_id, state) VALUES (1, 1, 'open'), (2, 1, 'open');");
+    let to = |id, kind| {
+        let to = hotel.store.another_hopper(ItemId::new(id), kind).unwrap();
+        to.map(|(room, item)| (room, item.get()))
+    };
+    assert_eq!(to(10, 1), None);
+    // One is put away, one is of another kind, and one is gone.
+    hotel.run(
+        "INSERT INTO items_hoppers (item_id, base_item) \
+             VALUES (10, 1), (12, 1), (14, 1), (11, 2), (99, 1);",
+    );
+    assert_eq!(to(10, 1), Some((2, 14)));
+    assert_eq!(to(14, 1), Some((1, 10)));
+    assert_eq!(to(11, 2), None);
+    assert!([Some((1, 10)), Some((2, 14))].contains(&to(12, 1)));
+    for state in ["locked", "password", "invisible"] {
+        hotel.run(&format!("UPDATE rooms SET state = '{state}' WHERE id = 2"));
+        assert_eq!(to(10, 1), None, "{state}");
+    }
+}
+
+#[test]
 fn where_furniture_is_is_written_down() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(FURNITURE);

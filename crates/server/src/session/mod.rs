@@ -248,6 +248,8 @@ pub(crate) struct Bound {
     pub(crate) room: i32,
     /// The teleporter they come out of.
     pub(crate) to: ItemId,
+    /// Whether that room lets them in even if it is locked by then.
+    pub(crate) passes_locks: bool,
 }
 
 /// Somebody's stay in a room.

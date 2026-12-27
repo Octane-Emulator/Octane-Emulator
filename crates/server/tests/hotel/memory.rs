@@ -1119,6 +1119,19 @@ impl Store for Memory {
         Ok(to.map(|to| (to.place.room, ItemId::new(to.id))))
     }
 
+    fn another_hopper(&self, item: ItemId, kind: i32) -> Result<Option<(i32, ItemId)>, StoreError> {
+        let tables = self.tables()?;
+        let mut others = tables.furniture.values().filter(|other| {
+            let room = tables.rooms.get(&other.place.room);
+            other.id != item.get()
+                && other.article == kind
+                && room.is_some_and(|room| room.access == Access::Open)
+        });
+        Ok(others
+            .next()
+            .map(|other| (other.place.room, ItemId::new(other.id))))
+    }
+
     fn relink(&self, one: ItemId, other: ItemId) -> Result<Vec<ItemId>, StoreError> {
         let mut tables = self.tables()?;
         let pair = [one.get(), other.get()];

@@ -525,6 +525,14 @@ pub trait Store:
     /// [`StoreError`] when the database cannot say.
     fn leads_to(&self, item: ItemId) -> Result<Option<(i32, ItemId)>, StoreError>;
 
+    /// The room and the number of any hopper but this one that is of a kind of furniture and in a room open to
+    /// everybody.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn another_hopper(&self, item: ItemId, kind: i32) -> Result<Option<(i32, ItemId)>, StoreError>;
+
     /// Has two teleporters lead to each other, and says which ones led to either until now.
     ///
     /// # Errors

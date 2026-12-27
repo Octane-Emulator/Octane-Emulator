@@ -1,7 +1,7 @@
 //! Teleporters, as far as they lead from one room to another.
 //!
 //! A room knows of a teleporter which other it leads to, and not where that is. It asks when somebody is in one, and
-//! says so when they set off.
+//! says so when they set off. Of a hopper it asks each time, for that leads to any other of its kind.
 
 use polaris_game::{Command, ItemId, Lead, VisitId};
 
@@ -10,9 +10,9 @@ use polaris_net::ConnectionId;
 use super::ledger::MOVABLES;
 use super::rooms::{INVITED_FOR, Lookup};
 use super::{Hotel, Message, Moment};
-use crate::room::{RoomRecord, Standing, door};
+use crate::room::{Access, RoomRecord, Standing, door};
 use crate::session::{Bound, Invitation, Place};
-use crate::store::StoreError;
+use crate::store::{Store, StoreError};
 
 /// The teleporter another leads to, and its room, with what somebody is to that.
 #[derive(Debug)]
@@ -23,6 +23,8 @@ pub struct Way {
     pub room: Box<RoomRecord>,
     /// What they are to it.
     pub standing: Standing,
+    /// Whether it is by a hopper, which takes nobody into a room that is locked to them.
+    pub is_by_hopper: bool,
 }
 
 impl Hotel {
@@ -31,10 +33,31 @@ impl Hotel {
         let Some(user) = self.visits.get(&visit).map(|visit| visit.user) else {
             return;
         };
+        self.find_way(visit, user, false, now, move |store| store.leads_to(item));
+    }
+
+    /// Somebody is in a hopper, and it is to be picked where it leads.
+    pub(super) fn hopped(&self, visit: VisitId, item: ItemId, kind: i32, now: Moment) {
+        let Some(user) = self.visits.get(&visit).map(|visit| visit.user) else {
+            return;
+        };
+        self.find_way(visit, user, true, now, move |store| {
+            store.another_hopper(item, kind)
+        });
+    }
+
+    fn find_way(
+        &self,
+        visit: VisitId,
+        user: i32,
+        is_by_hopper: bool,
+        now: Moment,
+        leads_to: impl Fn(&dyn Store) -> Result<Option<(i32, ItemId)>, StoreError> + Send + 'static,
+    ) {
         self.desk.ask(
             MOVABLES,
             move |store| {
-                let Some((room, to)) = store.leads_to(item)? else {
+                let Some((room, to)) = leads_to(store)? else {
                     return Ok(None);
                 };
                 let found = store.room(room, user, now.seconds())?;
@@ -42,6 +65,7 @@ impl Hotel {
                     to,
                     room: Box::new(room),
                     standing,
+                    is_by_hopper,
                 }))
             },
             move |to| Message::TeleporterLeads { visit, to },
@@ -62,6 +86,7 @@ impl Hotel {
         let Some((id, from)) = self.visits.get(&visit).map(|visit| (visit.id, visit.room)) else {
             return;
         };
+        let teleporters_pass_locks = self.house.teleporters_pass_locks;
         let lead = match to {
             Some(way) if way.room.id == from => Lead::Here(way.to),
             Some(way) if self.lets_in(id, &way, now) => {
@@ -69,32 +94,36 @@ impl Hotel {
                     visit,
                     room: way.room.id,
                     to: way.to,
+                    passes_locks: way.is_by_hopper || teleporters_pass_locks,
                 };
                 if let Some(guest) = self.guest_mut(id) {
                     guest.bound_for = Some(bound);
                 }
                 Lead::Away
             }
-            _ => Lead::Nowhere,
+            Some(_) => Lead::Barred,
+            None => Lead::Nowhere,
         };
         self.tell_room(from, Command::Lead(visit, lead));
     }
 
-    /// Whether somebody may go to a room by a teleporter. Whether it is locked is seen at its door.
+    /// Whether somebody may go to a room by a teleporter. Whether it is locked is seen at its door, unless they
+    /// come by a hopper.
     fn lets_in(&self, id: ConnectionId, way: &Way, now: Moment) -> bool {
         let Some(guest) = self.guest(id) else {
             return false;
         };
         let room = way.room.id;
         let mut standing = way.standing;
-        let mut max_users = way.room.max_users;
+        let (mut max_users, mut access) = (way.room.max_users, way.room.access);
         if let Some(open) = self.open.get(&room) {
             open.amend(guest.account.id, &mut standing, now.seconds());
-            max_users = open.record.max_users;
+            (max_users, access) = (open.record.max_users, open.record.access);
         }
         let rank = &guest.account.rank;
         let has_place = self.crowd(room) < max_users || door::squeezes_in(rank, standing);
-        !self.deleted.contains(&room) && !door::is_barred(rank, standing) && has_place
+        let is_open = !way.is_by_hopper || access == Access::Open || door::has_key(rank, standing);
+        !self.deleted.contains(&room) && !door::is_barred(rank, standing) && has_place && is_open
     }
 
     /// Somebody sets off for another room by a teleporter.
@@ -110,13 +139,13 @@ impl Hotel {
         self.step_out(id);
         self.next_lookup = self.next_lookup.wrapping_add(1);
         let number = self.next_lookup;
-        let passes_locks = self.house.teleporters_pass_locks;
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
         guest.place = Place::OnTheWay { lookup: number };
         guest.comes_by = Some((bound.room, bound.to));
-        guest.invitation = passes_locks
+        guest.invitation = bound
+            .passes_locks
             .then(|| now.instant.checked_add(INVITED_FOR))
             .flatten()
             .map(|until| Invitation {

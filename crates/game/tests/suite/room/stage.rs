@@ -297,10 +297,11 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             // The time left, who may use it, and whose it is.
             body.read_bytes(36).unwrap();
             let leads_to = body.read_i32().unwrap();
-            if leads_to == 0 {
-                return format!("moved {id}");
+            match (leads_to, state.as_str()) {
+                (0, "" | "0") => format!("moved {id}"),
+                (0, state) => format!("item {id}: {state}"),
+                _ => format!("item {id}, to {leads_to}: {state}"),
             }
-            format!("item {id}, to {leads_to}: {state}")
         }
         10303 => format!("linked: {}", body.read_i32().unwrap() == 0),
         2703 => format!("picked up {}", body.read_string().unwrap()),
