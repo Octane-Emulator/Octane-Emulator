@@ -199,6 +199,7 @@ impl<C> Drop for Room<C> {
     /// A room can be taken away at any time.
     fn drop(&mut self) {
         self.write_down_rolled();
+        self.empty_the_broken();
     }
 }
 

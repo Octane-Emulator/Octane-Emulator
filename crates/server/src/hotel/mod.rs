@@ -16,6 +16,7 @@ mod buying;
 mod chat;
 mod club;
 mod command;
+mod cracking;
 mod deals;
 mod door;
 mod entrance;
@@ -342,6 +343,8 @@ pub enum Message {
     Renewed(Box<renting::Renewal>),
     /// Something has become of what somebody gives somebody.
     Gift(Box<gifts::News>),
+    /// Something has become of what somebody has broken.
+    Broken(Box<cracking::News>),
     /// Something has become of somebody's membership of a club.
     Club(Box<club::News>),
     /// The database has something to say of what the club gives.
@@ -738,6 +741,7 @@ impl Hotel {
             Message::Money(news) => self.money_moved(news),
             Message::Buying(news) => self.buying_moved(*news, now),
             Message::Renewed(renewal) => self.renewed(*renewal, now),
+            Message::Broken(news) => self.cracking_moved(*news, now),
             Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),

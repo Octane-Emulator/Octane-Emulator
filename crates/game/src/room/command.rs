@@ -164,6 +164,9 @@ pub enum Command<C> {
     TearOff(VisitId, ItemId),
     /// Somebody does something with the dimmer of the room.
     Dim(VisitId, Dimming),
+    /// Something that is [broken](super::Entry::Broken) is empty, and goes or is whole again. This was in it, if it is to
+    /// appear in the room.
+    BreakUp(ItemId, Option<Box<Item>>),
     /// Where a teleporter leads that somebody is in, as the room has [asked](super::Entry::Boarded).
     Lead(VisitId, Lead),
     /// Somebody wants two teleporters to lead to each other.

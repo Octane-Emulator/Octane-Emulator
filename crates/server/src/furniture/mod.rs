@@ -11,8 +11,10 @@ pub mod rental;
 mod catalogue;
 mod category;
 mod make;
+mod remains;
 pub(crate) mod table;
 
 pub use catalogue::{Article, Catalogue, Place, Sort, StoredItem};
 pub use category::Category;
 pub use make::{Make, coloured};
+pub use remains::Remains;

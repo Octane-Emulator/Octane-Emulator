@@ -421,6 +421,7 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             })
             .collect::<Vec<_>>()
             .join(", "),
+        1451 => format!("{} are picked up at once", body.read_i32().unwrap()),
         other => panic!("a packet the tests do not know: {other}"),
     }
 }

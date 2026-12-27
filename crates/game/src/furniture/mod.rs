@@ -36,7 +36,7 @@ pub use furnished::FurnishedFloor;
 pub use gift::Gift;
 pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace};
 pub use kind::{
-    Conduct, Footing, Gate, Goods, Helper, Kind, Nature, PetFixture, Reach, Rule, Shown,
+    Conduct, Crackable, Footing, Gate, Goods, Helper, Kind, Nature, PetFixture, Reach, Rule, Shown,
     Teleporter, Tread, Usage, Yields,
 };
-pub use service::{Service, Shuffle};
+pub use service::{Cracks, Membership, Service, Shuffle};

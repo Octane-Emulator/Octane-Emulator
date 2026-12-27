@@ -44,6 +44,9 @@ const SQUARES_IN_A_PACKET: usize = 127;
 /// What says that a state is a list of texts.
 const LISTED: i32 = 2;
 
+/// What says that a state is how far something is from breaking.
+const CRACKED: i32 = 7;
+
 /// What says that a state is made up of names and what each stands for.
 const NAMED: i32 = 1;
 
@@ -446,6 +449,7 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         | Shown::Lamp
         | Shown::Special
         | Shown::Details(_)
+        | Shown::Cracks
         | Shown::Gift => "0",
     };
     let limited = if item.limited.is_some() {
@@ -457,6 +461,15 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
     let crest = crest.and_then(|crest| Some((crest.guild, crest.look.as_ref()?)));
     if let Shown::Details(details) = item.definition.kind.shown {
         details::write(packet, details, &item.state, limited)?;
+    } else if item.definition.kind.shown == Shown::Cracks {
+        let definition = &item.definition;
+        let blows = item.state.parse().unwrap_or(0);
+        let cracks = definition.service.cracks.as_ref();
+        packet.write_i32(CRACKED | limited);
+        let look = cracks.map(|cracks| cracks.look(blows, definition.states));
+        packet.write_string(look.as_deref().unwrap_or("0"))?;
+        packet.write_i32(blows);
+        packet.write_i32(cracks.map_or(0, |cracks| cracks.blows));
     } else if item.definition.kind.shown == Shown::Gift {
         packet.write_i32(NAMED | limited);
         card(packet, item)?;

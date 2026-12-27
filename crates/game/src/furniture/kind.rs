@@ -64,6 +64,8 @@ pub enum Shown {
     Lamp,
     /// The card on a gift.
     Gift,
+    /// How often it has been struck, and how often it takes for it to break.
+    Cracks,
     /// Something more, in a way of its own.
     Details(Details),
     /// Something in a format of its own, which is not written yet.
@@ -107,6 +109,46 @@ pub enum Conduct {
     PressInCostume,
     /// It lets whoever stands before it through to the other side.
     LetThrough,
+    /// It breaks once it has been struck often enough, and something comes out of it.
+    Crack(Crackable),
+}
+
+/// Something that people strike until it breaks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Crackable {
+    /// Its owner breaks it, and what is in it comes to stand in its place.
+    Plain,
+    /// Anybody breaks it, and has what is in it. Then it is whole again.
+    Master,
+    /// Its owner breaks it, and has what is in it. In a public room anybody does, what is in it stands in its place,
+    /// and it is whole again somewhere else. It gets over blows after a while.
+    Monster,
+    /// Its owner breaks it from anywhere, and is in a club.
+    Membership,
+}
+
+impl Crackable {
+    /// Whether anybody may strike it, in a room like this.
+    #[must_use]
+    pub const fn is_for_anybody(self, is_public: bool) -> bool {
+        matches!(self, Self::Master) || (matches!(self, Self::Monster) && is_public)
+    }
+
+    /// Whether it is whole again after it breaks.
+    #[must_use]
+    pub const fn is_mended(self, is_public: bool) -> bool {
+        self.is_for_anybody(is_public)
+    }
+
+    /// Whether what is in it comes to stand in the room.
+    #[must_use]
+    pub const fn opens_in_the_room(self, is_public: bool) -> bool {
+        match self {
+            Self::Plain | Self::Membership => true,
+            Self::Master => false,
+            Self::Monster => is_public,
+        }
+    }
 }
 
 /// What furniture gives people.
@@ -937,6 +979,15 @@ fn games(behaviour: &str) -> Option<Kind> {
 }
 
 /// What tells the client about itself in a format of its own.
+const fn cracking(what: Crackable) -> Kind {
+    Kind {
+        usage: Usage::Nobody,
+        shown: Shown::Cracks,
+        conduct: Conduct::Crack(what),
+        ..SOLID
+    }
+}
+
 fn special_formats(behaviour: &str) -> Option<Kind> {
     Some(match behaviour {
         "ads_bg" => showing(Details::Values(Values::Advert), FLAT),
@@ -957,12 +1008,13 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             Usage::Rights,
             showing(Details::Values(Values::HiddenArea), SOLID),
         ),
-        "crackable_monster" => used_by(Usage::Rights, special(SOLID)),
+        "crackable_monster" => used_by(Usage::Rights, cracking(Crackable::Monster)),
         "crackable" => Kind {
             is_one_high: true,
-            ..used_by(Usage::Nobody, special(SOLID))
+            ..cracking(Crackable::Plain)
         },
-        "crackable_master" | "crackable_subscription_box" => used_by(Usage::Nobody, special(SOLID)),
+        "crackable_master" => cracking(Crackable::Master),
+        "crackable_subscription_box" => cracking(Crackable::Membership),
         "gift" => Kind {
             shown: Shown::Gift,
             extra: 0,

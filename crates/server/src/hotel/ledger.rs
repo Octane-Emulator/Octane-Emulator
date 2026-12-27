@@ -58,6 +58,7 @@ impl Hotel {
             Entry::RentAsked(visit, item, article, is_for_good) => {
                 self.rent_asked(visit, room, (item, article), is_for_good, now);
             }
+            Entry::Broken(broken) => self.broken(room, broken),
             Entry::Departed(visit) => self.departed(visit, now),
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             entry => self.furniture_entered(entry),
@@ -139,6 +140,7 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::Objected(..)
         | Entry::KickWars(_)
         | Entry::Unwrapped(..)
+        | Entry::Broken(_)
         | Entry::Awake(..)
         // It is answered once it is written down.
         | Entry::Boarded(..)

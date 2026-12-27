@@ -2,6 +2,7 @@
 
 use super::adorning::Objection;
 use super::bot::BotEntry;
+use super::cracking::Broken;
 use super::pet::PetEntry;
 use super::rights::Rights;
 use super::visitor::VisitId;
@@ -60,6 +61,9 @@ pub enum Entry {
     /// Whoever's gift it is has opened it. What is in it is theirs from now on, and the box is no
     /// more, though it may be seen in the room for a while yet.
     Unwrapped(Box<Item>),
+    /// Something is broken, and is to be emptied. Once that is done it is answered with
+    /// [`Command::BreakUp`](super::Command::BreakUp).
+    Broken(Broken),
     /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.
     Met(Encounter, Option<Encounter>),
     /// Everybody who is awake, as was asked for with this number.

@@ -16,6 +16,7 @@ mod buying;
 mod chat;
 mod club;
 mod commands;
+mod cracking;
 mod deals;
 mod door;
 mod entrance;

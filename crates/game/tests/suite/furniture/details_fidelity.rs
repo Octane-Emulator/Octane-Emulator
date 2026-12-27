@@ -6,8 +6,8 @@ use polaris_game::Position;
 use polaris_game::floor::Direction;
 use polaris_game::furniture::details::{Details, dressed};
 use polaris_game::furniture::{
-    Definition, Drawing, FloorItem, Item, ItemId, Kind, Limited, Mount, Owner, Service, Shown,
-    Stage, packet,
+    Cracks, Definition, Drawing, FloorItem, Item, ItemId, Kind, Limited, Mount, Owner, Service,
+    Shown, Stage, packet,
 };
 use polaris_game::room::packet as room_packet;
 use polaris_protocol::Packet;
@@ -129,4 +129,41 @@ fn what_furniture_shows_is_as_the_emulator_has_it() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert!(lines > 280, "{lines} lines");
+}
+
+#[test]
+#[ignore = "cracks.txt is made, and is still to be put into tests/golden by hand"]
+fn what_breaks_is_told_of_and_filled_as_in_the_emulator() {
+    let path = std::env::var("POLARIS_CRACKS_GOLDEN")
+        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/cracks.txt").into());
+    let golden = std::fs::read_to_string(path).unwrap();
+    let mut compared = 0;
+    for line in golden.lines().filter(|line| !line.starts_with('#')) {
+        let (what, right) = line.split_once('\t').unwrap();
+        if let Some(text) = what.strip_prefix("prizes ") {
+            let mut prizes = Cracks::prizes(text);
+            prizes.sort_unstable();
+            let said: Vec<String> = prizes.iter().map(|(p, w)| format!("{p}:{w};")).collect();
+            assert_eq!(said.concat(), right, "{what}");
+        } else {
+            let of: Vec<&str> = what["shows ".len()..].split(',').collect();
+            let kind = match of[0] {
+                "InteractionCrackable" => "crackable",
+                "InteractionCrackableMaster" => "crackable_master",
+                "InteractionMonsterCrackable" => "crackable_monster",
+                _ => "crackable_subscription_box",
+            };
+            let mut egg = item(kind, of[3] == "true", of[4]);
+            let definition = Arc::make_mut(&mut egg.item.definition);
+            definition.states = of[1].parse().unwrap();
+            definition.service.cracks = Some(Cracks {
+                blows: of[2].parse().unwrap(),
+                ..Cracks::default()
+            });
+            let told = hex(&packet::floor_item_changed(&egg).unwrap());
+            assert_eq!(told, right, "{what}");
+        }
+        compared += 1;
+    }
+    assert!(compared > 2_000);
 }

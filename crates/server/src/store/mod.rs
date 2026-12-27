@@ -33,7 +33,7 @@ use crate::command;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::rental::{Extended, Extension};
-use crate::furniture::{Article, StoredItem};
+use crate::furniture::{Article, Remains, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
@@ -218,6 +218,14 @@ pub trait Store:
         contents: &[i32],
         money: Option<&Booking>,
     ) -> Result<Option<Unwrapped>, StoreError>;
+
+    /// Gives somebody what was in something that is broken, and is rid of it if it is gone. `None` when it was gone
+    /// already.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError>;
 
     /// Has somebody pay for a club and be in it, or neither.
     ///

@@ -23,7 +23,7 @@ use crate::friend::{
     Asker, Friend, Person, Prospect, Whom, post_table as letters, table as friends,
 };
 use crate::furniture::rental::{Extended, Extension};
-use crate::furniture::{Article, StoredItem, table as furniture};
+use crate::furniture::{Article, Remains, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Whereabouts, table as pets};
 use crate::purse::{Booking, Verdict, table as money};
@@ -263,6 +263,10 @@ impl Store for MySqlStore {
         money: Option<&Booking>,
     ) -> Result<Option<Unwrapped>, StoreError> {
         till::unwrap(&mut self.database.conn()?, gift, owner, contents, money)
+    }
+
+    fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError> {
+        furniture::empty(&mut self.database.conn()?, remains)
     }
 
     fn see_newest(&self, user: i32, offer: i32) -> Result<(), StoreError> {

@@ -6,14 +6,16 @@ use std::sync::Arc;
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, TxOpts, params};
 use polaris_game::furniture::{
-    Crest, CrestLook, Drawing, Kind, Lights, Limited, Mount, Nature, Record, Service, Shuffle, Spot,
+    Cracks, Crest, CrestLook, Drawing, Kind, Lights, Limited, Membership, Mount, Nature, Record,
+    Service, Shuffle, Spot,
 };
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
 use super::rental::{self, Extended, Extension};
-use super::{Article, Category, Make, Place, Sort, StoredItem};
+use super::{Article, Category, Make, Place, Remains, Sort, StoredItem};
 use crate::purse::{Verdict, table::book_within};
+use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -44,14 +46,69 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
          FROM items_base",
         (),
     )?;
+    let mut cracks = cracks(conn)?;
     Ok(rows
         .into_iter()
         .filter_map(|row| {
-            article(&mut Columns(row))
+            article(&mut Columns(row), &mut cracks)
                 .inspect_err(|error| tracing::error!(%error, "a piece of furniture is left out"))
                 .ok()
         })
         .collect())
+}
+
+/// What it takes to break some pieces, and what is in them. What the table gives last of a piece counts, as an
+/// old hotel may have several rows of one.
+fn cracks(conn: &mut Conn) -> Result<HashMap<i32, Cracks>, StoreError> {
+    type Row = (i32, i32, String, i32, Option<i32>, Option<String>);
+    let rows: Vec<Row> = conn.exec(
+        "SELECT item_id, count, prizes, required_effect, subscription_duration, subscription_type \
+         FROM items_crackable",
+        (),
+    )?;
+    let cracks = |(item, blows, prizes, costume, days, club): Row| {
+        let club = match club.as_deref() {
+            Some("hc") => Some(Membership::Club),
+            Some("bc") => Some(Membership::Builders),
+            _ => None,
+        };
+        let cracks = Cracks {
+            blows,
+            costume,
+            prizes: Cracks::prizes(&prizes),
+            membership: club.zip(days),
+        };
+        (item, cracks)
+    };
+    Ok(rows.into_iter().map(cracks).collect())
+}
+
+/// Gives somebody what was in something that is broken, and is rid of it if it is gone, or neither. `None` when it
+/// was gone already.
+pub(crate) fn empty(
+    conn: &mut Conn,
+    remains: &Remains,
+) -> Result<Option<Vec<StoredItem>>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    if remains.is_gone {
+        let gone = work
+            .exec_iter("DELETE FROM items WHERE id = ?", (remains.item,))?
+            .affected_rows();
+        if gone != 1 {
+            work.rollback()?;
+            return Ok(None);
+        }
+    }
+    let mut prize = Vec::new();
+    if let Some(article) = remains.prize {
+        let id = id_of(&work.exec_iter(
+            "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
+            (remains.finder, article),
+        )?);
+        prize.extend(one(&mut work, id)?);
+    }
+    work.commit()?;
+    Ok(Some(prize))
 }
 
 /// The furniture in a room.
@@ -251,7 +308,8 @@ fn is_out_of_sight(details: &str) -> bool {
         .any(|word| word == "is_invisible")
 }
 
-fn article(row: &mut Columns) -> Result<Article, StoreError> {
+fn article(row: &mut Columns, cracks: &mut HashMap<i32, Cracks>) -> Result<Article, StoreError> {
+    let id = row.get("id")?;
     let name: String = row.get("item_name")?;
     let public_name: String = row.get("public_name")?;
     let behaviour: String = row.get_or("interaction_type", String::new())?;
@@ -277,7 +335,7 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
         effect_on_women,
         make: Make::of(&behaviour, &name),
         definition: Arc::new(Definition {
-            id: row.get("id")?,
+            id,
             sprite: row.get("sprite_id")?,
             // There are other letters than these two, for what is no furniture at all.
             mount: if mount.eq_ignore_ascii_case("i") {
@@ -307,6 +365,7 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
                 shuffle: Shuffle::parse(&details),
                 costumes: Service::costumes(&details)
                     .filter(|_| behaviour.eq_ignore_ascii_case("effect_gate")),
+                cracks: cracks.remove(&id),
             },
             drawing: Drawing::default(),
             name,

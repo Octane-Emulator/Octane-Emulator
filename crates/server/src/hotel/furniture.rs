@@ -248,6 +248,7 @@ impl Hotel {
             | Entry::RanOut(..)
             | Entry::Dressed(..)
             | Entry::Objected(..)
+            | Entry::Broken(_)
             | Entry::KickWars(_)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)

@@ -220,7 +220,7 @@ impl<C: Client> Room<C> {
         });
         let item = arrangement.wall_item(id);
         let is_note = item.is_some_and(|i| i.item.definition.kind.nature == Nature::Note);
-        if !may_take || is_note || self.is_opening(id) {
+        if !may_take || is_note || self.is_opening(id) || self.is_broken(id) {
             return;
         }
 
@@ -263,6 +263,7 @@ impl<C: Client> Room<C> {
         self.free_fixture(id);
         self.wired.forget(id);
         self.rollers.forget(id);
+        self.cracked.retain(|cracked| cracked.item != id);
         self.stop_work(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.see_gone(&taken, news(&taken));
@@ -321,7 +322,9 @@ impl<C: Client> Room<C> {
         let walls = arrangement.wall_items().map(|item| &item.item);
         let mut leaving: BTreeMap<i32, Vec<ItemId>> = BTreeMap::new();
         for item in floor.chain(walls) {
-            let stays = item.definition.kind.nature == Nature::Note || self.is_opening(item.id);
+            let stays = item.definition.kind.nature == Nature::Note
+                || self.is_opening(item.id)
+                || self.is_being_emptied(item.id);
             if !stays && whether(item) {
                 leaving.entry(item.owner.id).or_default().push(item.id);
             }
@@ -333,6 +336,8 @@ impl<C: Client> Room<C> {
             for id in items {
                 self.free_fixture(id);
                 self.wired.forget(id);
+                self.rollers.forget(id);
+                self.cracked.retain(|cracked| cracked.item != id);
                 self.stop_work(id);
                 if let Some(mut item) = self.ground.arrangement.take(id) {
                     squares.extend(item.footprint());
@@ -413,6 +418,13 @@ impl<C: Client> Room<C> {
         match conduct {
             Some(Conduct::Vend(..)) => return self.vend(visit, id),
             Some(Conduct::Serve(_)) => return self.ask_for(visit, id),
+            Some(Conduct::Crack(_)) => {
+                let used = self.ground.arrangement.item(id);
+                if used.is_some_and(|used| used.definition.states > 1) {
+                    self.notice_change(visit, id);
+                }
+                return self.crack(visit, id);
+            }
             Some(Conduct::Press) => return self.press_switch(visit, id),
             Some(Conduct::SwitchForTheClub) if !self.is_in_club(visit) => {
                 return self.tell_one(visit, room_packet::gate_is_for_the_club());
@@ -529,6 +541,7 @@ impl<C: Client> Room<C> {
             | Conduct::Spin
             | Conduct::Vend(..)
             | Conduct::Serve(_)
+            | Conduct::Crack(_)
             | Conduct::LetThrough => return,
             Conduct::SetPace => {
                 self.turn_dial(used.item.id, false, false);

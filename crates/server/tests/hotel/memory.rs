@@ -18,7 +18,7 @@ use polaris_server::command;
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
 use polaris_server::furniture::rental::{Extended, Extension, SLACK};
-use polaris_server::furniture::{Article, StoredItem};
+use polaris_server::furniture::{Article, Remains, StoredItem};
 use polaris_server::guild::badge::Part;
 use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
@@ -719,6 +719,38 @@ impl Store for Memory {
                 .iter()
                 .any(|badge| tables.badges.contains(&(id, badge.clone()))),
         }))
+    }
+
+    fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError> {
+        let mut tables = self.tables()?;
+        let Some(was) = tables.furniture.get(&remains.item).cloned() else {
+            return Ok(None);
+        };
+        if remains.is_gone {
+            tables.furniture.remove(&remains.item);
+        }
+        let Some(article) = remains.prize else {
+            return Ok(Some(Vec::new()));
+        };
+        let prize = StoredItem {
+            id: tables
+                .furniture
+                .keys()
+                .max()
+                .map_or(1, |last| last + 1)
+                .max(was.id + 1),
+            article,
+            owner: remains.finder,
+            state: String::new(),
+            limited: None,
+            place: polaris_server::furniture::Place {
+                room: 0,
+                ..was.place.clone()
+            },
+            ..was
+        };
+        tables.furniture.insert(prize.id, prize.clone());
+        Ok(Some(vec![prize]))
     }
 
     fn unwrap_gift(

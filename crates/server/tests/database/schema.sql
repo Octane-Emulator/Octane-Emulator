@@ -468,6 +468,20 @@ CREATE TABLE `items_base` (
   KEY `idx_items_base_sprite_id` (`sprite_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `items_crackable` (
+  `item_id` int(11) NOT NULL,
+  `item_name` varchar(255) NOT NULL COMMENT 'Item name for identification',
+  `count` int(11) NOT NULL,
+  `prizes` varchar(255) NOT NULL DEFAULT '179:1' COMMENT 'Used in the format of item_id:chance;item_id_2:chance. item_id must be id in the items_base table. Default value for chance is 100.',
+  `achievement_tick` varchar(64) NOT NULL,
+  `achievement_cracked` varchar(64) NOT NULL,
+  `required_effect` int(11) NOT NULL DEFAULT 0,
+  `subscription_duration` int(11) DEFAULT NULL,
+  `subscription_type` varchar(255) DEFAULT NULL COMMENT 'hc for Habbo Club, bc for Builders Club',
+  PRIMARY KEY (`item_id`) USING BTREE,
+  KEY `data` (`count`,`prizes`,`achievement_tick`,`achievement_cracked`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `items_hoppers` (
   `item_id` int(11) NOT NULL,
   `base_item` int(11) NOT NULL,

@@ -6,6 +6,7 @@ mod bots;
 mod building;
 mod chat;
 mod chat_fidelity;
+mod cracking;
 mod dimmers;
 mod gates;
 mod hoppers;

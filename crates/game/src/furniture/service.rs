@@ -16,6 +16,63 @@ pub struct Service {
     pub shuffle: Option<Shuffle>,
     /// The effects that a gate opens for, if it is not for the usual ones.
     pub costumes: Option<Vec<i32>>,
+    /// What it takes to break it, and what is in it, if it is something that breaks.
+    pub cracks: Option<Cracks>,
+}
+
+/// What it takes to break something, and what is in it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Cracks {
+    /// How many blows it takes.
+    pub blows: i32,
+    /// The effect one has to wear to strike it. Zero is none.
+    pub costume: i32,
+    /// What may be in it, by its number in the catalogue, and how likely that is next to the others.
+    pub prizes: Vec<(i32, i32)>,
+    /// How many days in which club whoever breaks it gets.
+    pub membership: Option<(Membership, i32)>,
+}
+
+/// A club that something in a box lets people into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Membership {
+    /// The one that is just called the club.
+    Club,
+    /// The one for builders.
+    Builders,
+}
+
+impl Cracks {
+    /// Reads what may be in something: numbers with a semicolon between them, each with how likely it is after a
+    /// colon, which is a hundred if it does not say. What is no number is left out, and what has more to it than that
+    /// stands for nothing, which may be in it as well.
+    #[must_use]
+    pub fn prizes(text: &str) -> Vec<(i32, i32)> {
+        let mut prizes: Vec<(i32, i32)> = Vec::new();
+        for prize in text.split(';') {
+            let parts: Vec<&str> = prize.trim_end_matches(':').split(':').collect();
+            let (what, weight) = match *parts.as_slice() {
+                [what] if !prize.contains(':') => (what, "100"),
+                [what, weight] => (what, weight),
+                _ => ("0", "100"),
+            };
+            if let (Ok(what), Ok(weight)) = (what.parse(), weight.parse()) {
+                prizes.retain(|&(other, _)| other != what);
+                prizes.push((what, weight));
+            }
+        }
+        prizes
+    }
+
+    /// Which of so many looks something has after so many blows.
+    #[must_use]
+    pub fn look(&self, blows: i32, looks: i32) -> String {
+        if blows <= 0 || self.blows <= 0 || looks <= 0 {
+            return "0".to_owned();
+        }
+        let part = 1.0 / (f64::from(self.blows) / f64::from(blows));
+        format!("{:.0}", (part * f64::from(looks)).floor())
+    }
 }
 
 /// The effects a gate for costumes opens for that names none itself: strong arms, a ringmaster, a fly's head, an

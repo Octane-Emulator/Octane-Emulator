@@ -40,6 +40,7 @@ mod chance;
 mod chore;
 mod clock;
 mod command;
+mod cracking;
 mod dimming;
 mod furnishing;
 mod gate;
@@ -75,6 +76,7 @@ pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use chore::Handling;
 pub use command::{Arrival, Command, Placement, Purpose};
+pub use cracking::Broken;
 pub use dimming::Dimming;
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
@@ -192,6 +194,8 @@ pub struct Room<C> {
     wired: Wired,
     /// The gifts that somebody is opening.
     gifts: Vec<gift::Opening>,
+    /// What people have struck, and how often.
+    cracked: Vec<cracking::Cracked>,
     /// What furniture is busy with, in the order it began.
     chores: Vec<chore::Chore>,
     /// What two people are about to lock together.
@@ -250,6 +254,7 @@ impl<C: Client> Room<C> {
             companions: Vec::new(),
             wired: Wired::none(),
             gifts: Vec::new(),
+            cracked: Vec::new(),
             chores: Vec::new(),
             locks: adorning::Locks::new(),
             signs: Vec::new(),
@@ -706,6 +711,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Click(visit, item) => self.click(visit, item),
             Command::Handle(visit, item, handling) => self.handle(visit, item, handling),
             Command::Dim(visit, dimming) => self.dim(visit, &dimming),
+            Command::BreakUp(item, prize) => self.break_up(item, prize.map(|prize| *prize)),
             Command::Lead(visit, lead) => self.lead(visit, lead),
             Command::Relink(visit, one, other) => self.relink(visit, one, other),
             Command::Stick(visit, note, place) => self.stick(visit, &note, place),
@@ -774,6 +780,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
 
         self.run_wired(cycles);
         self.burst_gifts(cycles);
+        self.run_cracks(cycles);
         self.run_chores(cycles);
         self.run_rents(cycles);
         self.run_signs(cycles);
