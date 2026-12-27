@@ -297,6 +297,7 @@ impl<C: Client> Room<C> {
 
         // Between cycles nobody is on their way from one square to the next, so telling one client
         // about a unit takes nothing away from what the others hear of it at the next cycle.
+        let now = self.wired.now();
         let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
         let pets = self
             .companions
@@ -304,7 +305,7 @@ impl<C: Client> Room<C> {
             .map(|companion| &mut companion.unit);
         let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
         let units = bots.chain(pets).chain(people);
-        let records: Vec<StatusRecord> = units.map(Unit::announce).collect();
+        let records: Vec<StatusRecord> = units.filter_map(|unit| unit.report(now)).collect();
         packets.push(packet::user_status(&records));
         packets.extend(
             self.residents
@@ -404,7 +405,7 @@ impl<C: Client> Room<C> {
             let from = visitor.unit.position();
             let was_seated = visitor.is_seated();
             if self.ground.step(&mut visitor.unit) {
-                records.push(visitor.unit.announce());
+                records.extend(visitor.unit.report(self.wired.now()));
             }
             if visitor.is_seated() && !was_seated {
                 news.extend(visitor.bearing.stop_dancing(unit));

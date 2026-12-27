@@ -72,7 +72,7 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 330 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 338 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
 | `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 362 tests |
@@ -563,6 +563,7 @@ Where this differs from the emulator, on purpose:
 | Order of turns in a cycle | a hash map's | the order people came in |
 | Clicks over the limit of fifteen a second | the last is kept and answered in place of the next one, so the unit goes to the older of the two | the last is kept and answered at the next cycle |
 | Being asleep | a flag, and also a number of cycles that ignores the room's own setting | one flag, which is what the clients were told |
+| Clicking a seat that a bot or a pet is on | somebody walks up next to it and stops there | they stay where they are, as when a person is on it |
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
@@ -765,6 +766,7 @@ hotels and were told the same, but for where pets stroll to, which is drawn, and
 | Being told to play where the pet comes across the toy | costs more and teaches more than walking onto it does | is the same |
 | A pet whose kind the hotel knows nothing of | is a dog | is drawn as what it is, and can do nothing |
 | Moving a pet onto a square somebody is on | puts it there | is refused |
+| Furniture that comes or goes under a pet | leaves it at the height it was at, until it walks | takes it up or down, as it does people |
 | Renaming somebody else's pet to a name that will not do | is told that it is not theirs | is told that the name will not do |
 | Names with signs such as `²`, `½`, `Ⅷ` and `ⓐ` | are refused | are names |
 | `:emptypets` with the name of somebody else, for whoever may not do that | does away with their own pets | is refused |
@@ -807,6 +809,13 @@ into, which other boxes may wait for. A piece slides there in half a second. An 
 long it takes instead, or that nothing slides, and then the piece is drawn again where it has gone. What was
 moved several times in one go is told of once.
 
+**Whoever is on it can go along.** An extra takes along those who are on a piece when it goes somewhere else,
+all of them or only some, and either those it holds up or whoever is on its squares. They keep their place on
+it. Without that extra they are left behind, but for a piece that goes up or down where it is: that takes
+whoever is on it along, pets too. Clients are told of them in the same packet, and hear nothing more of where
+they are until they have got there. Another extra says what a piece goes through, what stops it, and whether it
+stays as high as it is.
+
 **What a box has learnt is not what it is set to.** Which way a piece was turned that goes back and forth, and
 which has moved in this cycle, is in the room's `Memory`. It is gone when the room closes or the box is set
 anew.
@@ -816,9 +825,12 @@ anew.
 `wired.txt` in `server` holds every kind of box, set at random and with forms that will not do, by the
 emulator's own classes: what was sent in, what was written down, and what somebody who opens the box is shown.
 `wired_movers.txt` holds the same of the boxes that move furniture. `furniture_wired.txt` and
-`furniture_restored.txt` in `game` hold what every behaviour is to wired. `wired_moves.txt` is 190 rooms at
-random, in which two people walk about and set off what moves furniture: where all of it goes, and every packet
-about it. Beyond that, two clients did the same 59 things in both hotels and were told the same, but for the order within one packet, and this:
+`furniture_restored.txt` in `game` hold what every behaviour is to wired. `wired_moves.txt` is 168 rooms at
+random, in which two people walk about, some with a bot beside them, and set off what moves furniture: where all
+of it goes, who goes along, and every packet about it. It was recorded so that three things do not come up in
+it, because the emulator and this are known to differ there: pieces that reach equally high, clicks on the square of a bot, and
+something happening in the very moment somebody gets to where furniture has taken them. The first two are in the
+tables of furniture and of running rooms, the third is below. Beyond that, two clients did the same 59 things in both hotels and were told the same, but for the order within one packet, and this:
 
 | Thing | The emulator | Here |
 |---|---|---|
@@ -836,10 +848,12 @@ about it. Beyond that, two clients did the same 59 things in both hotels and wer
 | Saving boxes | one pause for all kinds | a pause for each kind |
 | A delay below nothing in the database | is kept by some effects | is none |
 | Furniture that goes back and forth, in a text without a direction or with one or a detour there is not | is kept as it was written | sets out to the north, and waits where it cannot go on |
+| Somebody whom furniture has taken along | is told of again when the time is over by the clock | is told of again in the first cycle after that |
+| A bot that was put down since the room was loaded | is not taken along | is, like any other |
+| The direction of a distance of nothing | is kept | is not, as it says nothing |
 
-Not here yet: people whom furniture takes along when it moves, turns or rises under them; which ways each piece
-can face, so that all of them turn by quarters; throwing furniture, having it fall or go in a curve, and moving
-it by heights, by distances or in groups; whatever moves people but the teleporter; selectors, signals,
+Not here yet: which ways each piece can face, so that all of them turn by quarters; throwing furniture, having
+it fall or go in a curve, and moving it in groups; whatever moves people but the teleporter; selectors, signals,
 variables and links; what bots, games, scores, rewards and chests do; names for things in messages but the few
 of the first boxes, and the notice that a room's wired reads what is said; hiding the boxes of a room; and the
 menu for who may look into them, which goes by what the database says.

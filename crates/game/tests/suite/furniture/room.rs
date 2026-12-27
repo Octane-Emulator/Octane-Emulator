@@ -381,6 +381,7 @@ fn a_rug_goes_under_people_where_the_hotel_lets_it() {
                 under_people,
                 ..Limits::default()
             },
+            passage: None,
         }
         .place(&item(1, 1, definition), at(1, 0), Direction::North)
     };

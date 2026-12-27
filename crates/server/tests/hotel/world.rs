@@ -1,5 +1,6 @@
 //! A running hotel, and clients to try it with.
 
+use std::fmt::Debug;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -119,6 +120,18 @@ impl World {
 
     pub(crate) fn change<T>(&self, change: impl FnOnce(&mut Tables) -> T) -> T {
         change(&mut self.store.tables.lock().unwrap())
+    }
+
+    /// Waits until this is what is written down. Clients hear of most things before a clerk has written
+    /// them down.
+    pub(crate) async fn keeps<T: PartialEq + Debug>(&self, look: impl Fn(&Tables) -> T, right: T) {
+        for _ in 0..500 {
+            if self.change(|tables| look(tables)) == right {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(self.change(|tables| look(tables)), right);
     }
 
     /// What was written down, once there is as much of it as this.

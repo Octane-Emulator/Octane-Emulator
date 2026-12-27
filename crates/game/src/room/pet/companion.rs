@@ -288,7 +288,7 @@ impl<C: Client> Room<C> {
             };
             companion.live(cycles, &mut scene);
             if companion.step(&mut scene) {
-                records.push(companion.unit.announce());
+                records.extend(companion.unit.report(self.wired.now()));
             }
             heard.extend(scene.news.into_iter().map(|news| (companion.pet.id, news)));
         }

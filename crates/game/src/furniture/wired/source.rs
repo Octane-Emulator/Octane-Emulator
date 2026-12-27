@@ -88,6 +88,66 @@ impl UserSource {
     }
 }
 
+/// The number the client knows the whole room by.
+pub(super) const WHOLE_ROOM: i32 = 900;
+
+/// Whom or what an extra is about, where that can be everybody and everything in the room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Reach<S> {
+    /// All there is in the room.
+    #[default]
+    Room,
+    /// What comes from somewhere.
+    From(S),
+}
+
+impl Reach<FurniSource> {
+    /// The reach the client knows by a number. No furniture is picked for an extra like that, and any
+    /// other number is for what set the trigger off.
+    #[must_use]
+    pub const fn of(number: i32) -> Self {
+        if number == WHOLE_ROOM {
+            return Self::Room;
+        }
+        Self::From(match FurniSource::of(number) {
+            Some(source @ (FurniSource::Selector | FurniSource::Signal)) => source,
+            _ => FurniSource::Trigger,
+        })
+    }
+
+    /// The number the client knows it by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Room => WHOLE_ROOM,
+            Self::From(source) => source.number(),
+        }
+    }
+}
+
+impl Reach<UserSource> {
+    /// The reach the client knows by a number. Any other number is for whoever set the trigger off.
+    #[must_use]
+    pub const fn of(number: i32) -> Self {
+        if number == WHOLE_ROOM {
+            return Self::Room;
+        }
+        Self::From(match UserSource::of(number) {
+            Some(source @ (UserSource::Selector | UserSource::Signal)) => source,
+            _ => UserSource::Trigger,
+        })
+    }
+
+    /// The number the client knows it by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Room => WHOLE_ROOM,
+            Self::From(source) => source.number(),
+        }
+    }
+}
+
 /// The furniture a box is about: where it finds it, and what was picked for it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Picks {

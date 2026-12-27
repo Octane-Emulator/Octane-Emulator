@@ -395,21 +395,35 @@ impl<C: Client> Room<C> {
 
     /// Sits people, bots and pets down, lays them down or stands them up where furniture has come or gone.
     pub(super) fn settle_people(&mut self, squares: &[Position]) {
+        self.settle_all_but(&[], squares);
+    }
+
+    /// Does the same, but for some whom something else is about to be done with. Of a bot among them clients
+    /// are still told where it is, as the emulator tells them.
+    pub(super) fn settle_all_but(&mut self, except: &[Who], squares: &[Position]) {
+        let now = self.wired.now();
         let mut records = Vec::new();
         let mut stopped = Vec::new();
         let people = self
             .visitors
             .iter_mut()
-            .map(|v| (&mut v.unit, &mut v.bearing));
+            .map(|v| (Who::Visitor(v.visit), &mut v.unit, &mut v.bearing));
         let bots = self
             .residents
             .iter_mut()
-            .map(|r| (&mut r.unit, &mut r.bearing));
-        for (unit, bearing) in people.chain(bots) {
-            if squares.contains(&unit.position()) {
+            .map(|r| (Who::Bot(r.bot.id), &mut r.unit, &mut r.bearing));
+        for (who, unit, bearing) in people.chain(bots) {
+            if !squares.contains(&unit.position()) {
+                continue;
+            }
+            if except.contains(&who) {
+                if matches!(who, Who::Bot(_)) {
+                    records.extend(unit.report(now));
+                }
+            } else {
                 let was_seated = unit.status(Status::Sit).is_some();
                 self.ground.settle(unit);
-                records.push(unit.announce());
+                records.extend(unit.report(now));
                 if unit.status(Status::Sit).is_some() && !was_seated {
                     stopped.extend(bearing.stop_dancing(unit.id()));
                 }
@@ -418,10 +432,12 @@ impl<C: Client> Room<C> {
         let pets = self
             .companions
             .iter_mut()
-            .map(|companion| &mut companion.unit);
-        for unit in pets.filter(|unit| squares.contains(&unit.position())) {
-            self.ground.settle(unit);
-            records.push(unit.announce());
+            .map(|companion| (Who::Pet(companion.pet.id), &mut companion.unit));
+        for (who, unit) in pets {
+            if squares.contains(&unit.position()) && !except.contains(&who) {
+                self.ground.settle(unit);
+                records.extend(unit.report(now));
+            }
         }
         for packet in stopped {
             self.tell(packet);
@@ -485,6 +501,7 @@ impl<C: Client> Room<C> {
             arrangement: &self.ground.arrangement,
             others,
             limits: self.settings.furniture,
+            passage: None,
         }
     }
 }

@@ -156,15 +156,21 @@ impl Arrangement {
     /// What reaches highest on a square, leaving one piece out of account.
     #[must_use]
     pub fn top(&self, position: Position, except: Option<ItemId>) -> Option<&FloorItem> {
-        highest(
-            self.at(position)
-                .filter(|item| Some(item.item.id) != except),
-        )
+        self.top_of(position, |item| Some(item.item.id) != except)
+    }
+
+    /// What reaches highest on a square of all that counts.
+    pub(super) fn top_of(
+        &self,
+        position: Position,
+        counts: impl Fn(&FloorItem) -> bool,
+    ) -> Option<&FloorItem> {
+        highest(self.at(position).filter(|item| counts(item)))
     }
 
     /// What reaches highest of all that begins below some height.
     pub(super) fn top_below(&self, position: Position, z: f64) -> Option<&FloorItem> {
-        highest(self.at(position).filter(|item| item.z < z))
+        self.top_of(position, |item| item.z < z)
     }
 
     /// Everything that stands on a piece, and on what stands on that, from the bottom up.

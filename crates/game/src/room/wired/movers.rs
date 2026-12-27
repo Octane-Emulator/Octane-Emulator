@@ -4,7 +4,7 @@ use super::event::{Cause, Event, Who};
 use super::moves::{Manner, Move, is_as_high};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::Obstacle;
-use crate::furniture::wired::{Course, FurniSource, Heading, Looks, Patrol, Snapshot, Turn};
+use crate::furniture::wired::{Course, FurniSource, Heading, Lift, Looks, Patrol, Snapshot, Turn};
 use crate::furniture::{FloorItem, ItemId};
 use crate::room::Room;
 use crate::room::visitor::Client;
@@ -40,12 +40,11 @@ impl<C: Client> Room<C> {
     /// the others, one after the other by chance.
     pub(super) fn restore(
         &mut self,
-        effect: ItemId,
+        manner: &Manner,
         was: &Snapshot,
         targets: &[ItemId],
         who: Option<Who>,
     ) {
-        let manner = self.manner_of(effect);
         if was.source == FurniSource::Picked {
             for looks in &was.looks {
                 self.restore_one(manner, looks.id, looks, was, who);
@@ -61,7 +60,7 @@ impl<C: Client> Room<C> {
 
     fn restore_one(
         &mut self,
-        manner: Manner,
+        manner: &Manner,
         id: ItemId,
         looks: &Looks,
         was: &Snapshot,
@@ -118,11 +117,11 @@ impl<C: Client> Room<C> {
     pub(super) fn nudge(
         &mut self,
         effect: ItemId,
+        manner: &Manner,
         mut furniture: Vec<ItemId>,
         heading: Heading,
         turn: Turn,
     ) {
-        let manner = self.manner_of(effect);
         let cycle = self.wired.clock.cycle();
         let restacks = heading == Heading(0) && turn == Turn(0);
         if restacks {
@@ -168,7 +167,7 @@ impl<C: Client> Room<C> {
     /// Where a piece goes that is moved some way and turned.
     fn nudged(
         &mut self,
-        manner: Manner,
+        manner: &Manner,
         piece: &FloorItem,
         heading: Heading,
         turn: Turn,
@@ -203,8 +202,7 @@ impl<C: Client> Room<C> {
 
     /// Has furniture go after people: each piece goes a square towards whoever it sees nearest in a straight
     /// line, or strolls on if it sees nobody. It runs into whoever is right beside it.
-    pub(super) fn chase(&mut self, effect: ItemId, furniture: Vec<ItemId>) {
-        let manner = self.manner_of(effect);
+    pub(super) fn chase(&mut self, effect: ItemId, manner: &Manner, furniture: Vec<ItemId>) {
         for id in furniture {
             let Some(piece) = self.piece(id) else {
                 continue;
@@ -267,7 +265,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The ways a piece may go on that chases somebody.
-    fn ways_on(&self, manner: Manner, piece: &FloorItem) -> Vec<Direction> {
+    fn ways_on(&self, manner: &Manner, piece: &FloorItem) -> Vec<Direction> {
         let is_open = |way: &Direction| {
             let tile = self.ground.layout.tile_in_front(piece.position, *way);
             let Some(tile) = tile.filter(|tile| tile.state() != TileState::Blocked) else {
@@ -299,8 +297,7 @@ impl<C: Client> Room<C> {
 
     /// Has furniture run from people: each piece goes a square away from whoever is nearest. Somebody right
     /// beside it runs into it.
-    pub(super) fn flee(&mut self, effect: ItemId, furniture: Vec<ItemId>) {
-        let manner = self.manner_of(effect);
+    pub(super) fn flee(&mut self, manner: &Manner, furniture: Vec<ItemId>) {
         for id in furniture {
             let Some(piece) = self.piece(id) else {
                 continue;
@@ -351,8 +348,13 @@ impl<C: Client> Room<C> {
     }
 
     /// Has furniture go on the way it goes. Each piece first finds a way it can, and then all of them go.
-    pub(super) fn patrol(&mut self, effect: ItemId, patrol: &Patrol, furniture: &[ItemId]) {
-        let manner = self.manner_of(effect);
+    pub(super) fn patrol(
+        &mut self,
+        effect: ItemId,
+        manner: &Manner,
+        patrol: &Patrol,
+        furniture: &[ItemId],
+    ) {
         let mut courses = Vec::new();
         for &id in furniture {
             let Some(piece) = self.piece(id) else {
@@ -384,7 +386,7 @@ impl<C: Client> Room<C> {
     /// Turns a piece until it can go on, or has tried every way.
     fn look_ahead(
         &mut self,
-        manner: Manner,
+        manner: &Manner,
         piece: &FloorItem,
         patrol: &Patrol,
         course: &mut Course,
@@ -407,7 +409,7 @@ impl<C: Client> Room<C> {
     /// bots and pets always are, and it stops there.
     fn may_go_on(
         &self,
-        manner: Manner,
+        manner: &Manner,
         piece: &FloorItem,
         to: Position,
         hits_people: bool,
@@ -424,7 +426,7 @@ impl<C: Client> Room<C> {
 
     /// Has a piece go a square on the way it has found. One that has been turned is turned back first, which
     /// takes it a square further by itself.
-    fn go_on(&mut self, manner: Manner, course: Course) {
+    fn go_on(&mut self, manner: &Manner, course: Course) {
         let Some(piece) = self.piece(course.id) else {
             return;
         };
@@ -451,10 +453,44 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Moves furniture some squares along the walls. What goes nowhere is not touched.
+    pub(super) fn shift(&mut self, manner: &Manner, furniture: Vec<ItemId>, columns: i8, rows: i8) {
+        if (columns, rows) == (0, 0) {
+            return;
+        }
+        for id in furniture {
+            let Some(piece) = self.piece(id) else {
+                continue;
+            };
+            let Position { x, y } = piece.position;
+            let to = x
+                .checked_add_signed(columns.into())
+                .zip(y.checked_add_signed(rows.into()))
+                .map(|(x, y)| Position::new(x, y));
+            if let Some(to) = to.filter(|&to| self.ground.layout.holds(to)) {
+                self.go(manner, id, Move::slide(&piece, to));
+            }
+        }
+    }
+
+    /// Raises or lowers furniture where it is. It is put down there, unless an extra says how it moves.
+    pub(super) fn raise(&mut self, manner: &Manner, furniture: Vec<ItemId>, lift: Lift) {
+        for id in furniture {
+            if let Some(piece) = self.piece(id) {
+                let step = Move {
+                    z: Some(lift.from(piece.z)),
+                    ..Move::turn(piece.position, piece.rotation)
+                };
+                self.go(manner, id, step);
+            }
+        }
+    }
+
     /// Moves a piece next to one of some others, a little further away each time.
     pub(super) fn join(
         &mut self,
         effect: ItemId,
+        manner: &Manner,
         id: ItemId,
         beside: &[ItemId],
         side: i32,
@@ -488,7 +524,6 @@ impl<C: Client> Room<C> {
         let Some((to, far)) = found.or_else(|| Some((square(0)?, 0))) else {
             return;
         };
-        let manner = self.manner_of(effect);
         let has_gone = self.go(manner, id, Move::slide(&piece, to));
         if (has_gone || last.is_none())
             && let Some(memory) = self.wired.memory(effect)

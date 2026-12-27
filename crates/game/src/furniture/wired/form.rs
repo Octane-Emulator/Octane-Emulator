@@ -3,11 +3,12 @@
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
 use super::path::{Detour, Heading, Turn};
 use super::setup::{
-    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Keyword, Looks, Matching,
-    Message, Patrol, Quantifier, Setup, Snapshot, Tally, Trigger, Watch,
+    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Keyword, Lift, LiftWay,
+    Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally, Trigger,
+    Watch,
 };
 use super::sheet;
-use super::source::{FurniSource, Picks, UserSource};
+use super::source::{FurniSource, Picks, Reach, UserSource, WHOLE_ROOM};
 use crate::floor::Direction;
 use crate::furniture::{Arrangement, Item, ItemId, Nature};
 
@@ -89,6 +90,8 @@ pub enum Fault {
     StartDirection,
     /// It is to do something there is no such thing as when something is in the way.
     Detour,
+    /// What was typed is no height.
+    Height,
     /// The form for a box of this family could not be read at all.
     Malformed(Family),
     /// There is no such effect or extra in the room.
@@ -122,6 +125,7 @@ impl Fault {
             Self::TooFewNumbers(_) => "Invalid data".to_owned(),
             Self::StartDirection => "Start direction is invalid".to_owned(),
             Self::Detour => "Blocked action is invalid".to_owned(),
+            Self::Height => "Invalid altitude value".to_owned(),
             Self::Malformed(family) => format!("Invalid wired {} settings", named(family)),
             Self::NoSuchBox(id) => {
                 format!("Wired effect/extra with item id {id} not found in room")
@@ -191,23 +195,19 @@ impl Form {
         let lots = before.kind().traits().furni;
         let mut sources = self.furni_sources.clone();
         if !lots.is_empty() {
-            let usual = lots
-                .iter()
-                .skip(sources.len())
-                .map(|lot| lot.usual.number());
+            let usual = lots.iter().skip(sources.len()).map(|lot| lot.usual);
             sources.extend(usual);
             sources.truncate(lots.len());
         }
         let stored = sheet::furni_sources(before);
         for (index, (lot, &source)) in lots.iter().zip(&sources).enumerate() {
-            let is_allowed = lot.allowed.iter().any(|allowed| allowed.number() == source);
-            if !is_allowed && stored.get(index) != Some(&source) {
+            if !lot.allowed.contains(&source) && stored.get(index) != Some(&source) {
                 return Err(Fault::FurniSource);
             }
         }
 
         // Nothing here brings along somebody who was walked up to or clicked.
-        let has_people = before.kind().traits().has_people;
+        let has_people = before.kind().traits().people.is_some();
         let users = self
             .user_sources
             .iter()
@@ -319,6 +319,16 @@ impl Reading<'_> {
             self.demand_all()?;
         }
         Ok(picks)
+    }
+
+    /// The furniture of an effect that remembers what was picked, whatever it is said to be about, and all of
+    /// which has to be there.
+    fn furni_as_said(&self) -> Result<Picks, Fault> {
+        self.demand_all()?;
+        Ok(Picks {
+            source: self.furni_source(0),
+            items: self.picks.clone(),
+        })
     }
 
     fn demand_all(&self) -> Result<(), Fault> {
@@ -464,6 +474,29 @@ impl Reading<'_> {
                     picks: self.furni_from(self.furni_source(0)),
                     side,
                     gap: Deed::gap(gap),
+                }
+            }
+            EffectKind::Shift => {
+                let [columns, rows] = self.demand_numbers(kind, 2)?;
+                Deed::Shift {
+                    picks: self.furni_as_said()?,
+                    columns: Deed::offset(columns),
+                    rows: Deed::offset(rows),
+                }
+            }
+            EffectKind::Raise => {
+                // Older clients have the height typed, and only the way it is meant as a number.
+                let lift = match *self.form.numbers {
+                    [height, way, ..] => (way, Some(height)),
+                    [way] => (way, Lift::typed(&self.form.text)),
+                    [] => (LiftWay::To.number(), Lift::typed(&self.form.text)),
+                };
+                let picks = self.furni_as_said()?;
+                let (way, height) = lift;
+                let height = height.ok_or(Fault::Height)?;
+                Deed::Raise {
+                    picks,
+                    lift: Lift::new(LiftWay::of(way), height),
                 }
             }
         })
@@ -620,6 +653,11 @@ impl Reading<'_> {
                 let time = self.number(0).or_else(typed);
                 Extra::pace(time.unwrap_or_else(|| i32::from(before)))
             }
+            ExtraKind::Carry => Extra::Carry {
+                by_square: self.is_ticked(0),
+                users: Reach::<UserSource>::of(number(1, WHOLE_ROOM)),
+            },
+            ExtraKind::Physics => Extra::Physics(self.physics()),
             ExtraKind::Limit => {
                 let (times, window) = match before {
                     Setup::Extra(Extra::Limit { times, window }) => (*times, *window),
@@ -648,6 +686,26 @@ impl Reading<'_> {
                 }
             }
         })
+    }
+
+    fn physics(&self) -> Physics {
+        let furni = |lot: usize, tick: usize| {
+            let source = self.furni_sources.get(lot).copied();
+            Rule {
+                is_ticked: self.is_ticked(tick),
+                reach: Reach::<FurniSource>::of(source.unwrap_or(WHOLE_ROOM)),
+            }
+        };
+        let users = self.form.user_sources.first().copied();
+        Physics {
+            keeps_height: self.is_ticked(0),
+            through_furni: furni(0, 1),
+            through_people: Rule {
+                is_ticked: self.is_ticked(2),
+                reach: Reach::<UserSource>::of(users.unwrap_or(WHOLE_ROOM)),
+            },
+            stopped_by: furni(1, 3),
+        }
     }
 
     /// The conditions an extra is about, and nothing else.

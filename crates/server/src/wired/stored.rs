@@ -10,8 +10,9 @@
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
     Aspects, Beat, BoxKind, Check, CheckKind, Condition, Course, Deed, Delay, Detour, Effect,
-    EffectKind, Extra, ExtraKind, FurniSource, Heading, Keyword, Looks, Matching, Message, Patrol,
-    Picks, Quantifier, Setup, Snapshot, Tally, Trigger, TriggerKind, Turn, UserSource, Watch,
+    EffectKind, Extra, ExtraKind, FurniSource, Heading, Keyword, Lift, LiftWay, Looks, Matching,
+    Message, Patrol, Physics, Picks, Quantifier, Reach, Rule, Setup, Snapshot, Tally, Trigger,
+    TriggerKind, Turn, UserSource, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -93,7 +94,7 @@ struct Text {
     #[serde(skip_serializing_if = "Option::is_none")]
     direction: Option<Facing>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    altitude: Option<bool>,
+    altitude: Option<Height>,
     #[serde(skip_serializing_if = "Option::is_none")]
     settings: Option<Vec<Was>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -136,6 +137,35 @@ struct Text {
     items: Option<Vec<Was>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     block_on_user_collision: Option<bool>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operator: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    horizontal_direction: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    horizontal_distance: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    vertical_direction: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    vertical_distance: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    carry_mode: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    keep_altitude: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_through_furni: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_through_users: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    block_by_furni: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_through_furni_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    block_by_furni_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_through_users_source: Option<i32>,
 }
 
 /// Two boxes have a field of this name: whether it matters which way furniture faces, and which way it
@@ -145,6 +175,15 @@ struct Text {
 enum Facing {
     Matters(bool),
     Way(i32),
+}
+
+/// Two boxes have a field of this name as well: whether it matters how high furniture is, and how high it
+/// is put.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+enum Height {
+    Matters(bool),
+    Text(String),
 }
 
 /// Furniture whose state is watched, and the state it was in.
@@ -275,6 +314,15 @@ impl Source<'_> {
             source => source,
         };
         Picks { source, items }
+    }
+
+    /// The furniture an effect is about that goes by where that is said to come from, whatever was picked
+    /// for it. There are no old texts for those.
+    fn plain_picks(&self) -> Picks {
+        Picks {
+            source: self.furni_source(),
+            items: self.present(self.field(|text| &text.item_ids).unwrap_or_default()),
+        }
     }
 
     fn furni_source(&self) -> FurniSource {
@@ -426,6 +474,8 @@ impl Source<'_> {
     fn delay(&self, kind: EffectKind) -> Delay {
         let (delay, rest) = self.old_effect();
         let (old, longest) = match kind {
+            // There are no old texts for these.
+            EffectKind::Shift | EffectKind::Raise => ("", 0),
             // This one was its delay and nothing else.
             EffectKind::ResetTimers => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -594,11 +644,47 @@ impl Source<'_> {
                     gap: Deed::gap(gap.unwrap_or(1)),
                 }
             }
+            EffectKind::Shift => {
+                let offset = |way: Option<i32>, distance: Option<i32>| {
+                    let distance = Deed::offset(distance.unwrap_or_default()).max(0);
+                    match way.unwrap_or_default() {
+                        0 => -distance,
+                        _ => distance,
+                    }
+                };
+                Deed::Shift {
+                    picks: self.plain_picks(),
+                    columns: offset(
+                        self.field(|text| &text.horizontal_direction),
+                        self.field(|text| &text.horizontal_distance),
+                    ),
+                    rows: offset(
+                        self.field(|text| &text.vertical_direction),
+                        self.field(|text| &text.vertical_distance),
+                    ),
+                }
+            }
+            EffectKind::Raise => Deed::Raise {
+                picks: self.plain_picks(),
+                lift: self.lift(),
+            },
         };
         Effect {
             delay: self.delay(kind),
             deed,
         }
+    }
+
+    fn lift(&self) -> Lift {
+        if self.text.is_none() {
+            return Lift::default();
+        }
+        let typed = match self.field(|text| &text.altitude) {
+            Some(Height::Text(typed)) => Lift::typed(&typed),
+            _ => None,
+        };
+        let way = self.field(|text| &text.operator).unwrap_or_default();
+        Lift::new(LiftWay::of(way), typed.unwrap_or_default())
     }
 
     fn check(&self, kind: CheckKind, is_negated: bool) -> Check {
@@ -746,7 +832,10 @@ impl Source<'_> {
                 state: self.is_ticked(|text| &text.state),
                 rotation: matches!(faces, Some(Facing::Matters(true))),
                 position: self.is_ticked(|text| &text.position),
-                altitude: self.is_ticked(|text| &text.altitude),
+                altitude: matches!(
+                    self.field(|text| &text.altitude),
+                    Some(Height::Matters(true))
+                ),
             },
             source: self.furni_source(),
             quantifier: self.quantifier(),
@@ -775,6 +864,21 @@ impl Source<'_> {
                 let time = time.or(self.old_number());
                 Extra::pace(time.unwrap_or_else(|| Extra::USUAL_PACE.into()))
             }
+            ExtraKind::Carry => {
+                let users = self.field(|text| &text.user_source);
+                let mode = self.field(|text| &text.carry_mode);
+                Extra::Carry {
+                    by_square: mode.or(self.old_part(0)) == Some(1),
+                    users: if self.text.is_none() && !self.old.trim_end_matches('\t').contains('\t')
+                    {
+                        // An old text without the people is about everybody.
+                        Reach::Room
+                    } else {
+                        Reach::<UserSource>::of(self.reach(users, 1))
+                    },
+                }
+            }
+            ExtraKind::Physics => Extra::Physics(self.physics()),
             ExtraKind::Limit => {
                 if self.text.is_some() {
                     let number = |number: Option<i32>| number.unwrap_or_default();
@@ -790,6 +894,47 @@ impl Source<'_> {
                 })
             }
             ExtraKind::OrEval => self.or_eval(),
+        }
+    }
+
+    /// One of the numbers of an old text with tabs in between, if it is one.
+    fn old_part(&self, index: usize) -> Option<i32> {
+        self.old.split('\t').nth(index)?.parse().ok()
+    }
+
+    /// The number of where an extra finds what it is about: a field, or a part of an old text. One without
+    /// has it from what set the trigger off.
+    fn reach(&self, field: Option<i32>, old: usize) -> i32 {
+        field.or_else(|| self.old_part(old)).unwrap_or_default()
+    }
+
+    fn physics(&self) -> Physics {
+        let is_ticked = |field: Option<bool>, index: usize| {
+            field.unwrap_or_else(|| self.old_part(index) == Some(1))
+        };
+        let furni = |tick: Option<bool>, index: usize, source: Option<i32>, at: usize| Rule {
+            is_ticked: is_ticked(tick, index),
+            reach: Reach::<FurniSource>::of(self.reach(source, at)),
+        };
+        let users = self.field(|text| &text.move_through_users_source);
+        Physics {
+            keeps_height: is_ticked(self.field(|text| &text.keep_altitude), 0),
+            through_furni: furni(
+                self.field(|text| &text.move_through_furni),
+                1,
+                self.field(|text| &text.move_through_furni_source),
+                4,
+            ),
+            through_people: Rule {
+                is_ticked: is_ticked(self.field(|text| &text.move_through_users), 2),
+                reach: Reach::<UserSource>::of(self.reach(users, 6)),
+            },
+            stopped_by: furni(
+                self.field(|text| &text.block_by_furni),
+                3,
+                self.field(|text| &text.block_by_furni_source),
+                5,
+            ),
         }
     }
 
@@ -1022,6 +1167,24 @@ impl Text {
                 spacing: Some((*gap).into()),
                 ..Self::with(picks)
             },
+            Deed::Shift {
+                picks,
+                columns,
+                rows,
+            } => Self {
+                horizontal_direction: Some((*columns >= 0).into()),
+                horizontal_distance: Some(columns.unsigned_abs().into()),
+                vertical_direction: Some((*rows >= 0).into()),
+                vertical_distance: Some(rows.unsigned_abs().into()),
+                ..Self::with(picks)
+            },
+            Deed::Raise { picks, lift } => Self {
+                operator: Some(lift.way.number()),
+                altitude: Some(Height::Text(
+                    (f64::from(lift.hundredths) / 100.0).to_string(),
+                )),
+                ..Self::with(picks)
+            },
         }
     }
 
@@ -1031,7 +1194,7 @@ impl Text {
             state: Some(snapshot.aspects.state),
             position: Some(snapshot.aspects.position),
             direction: Some(Facing::Matters(snapshot.aspects.rotation)),
-            altitude: Some(snapshot.aspects.altitude),
+            altitude: Some(Height::Matters(snapshot.aspects.altitude)),
             furni_source: Some(snapshot.source.number()),
             ..Self::default()
         }
@@ -1093,6 +1256,21 @@ impl Text {
             Extra::Unseen | Extra::InOrder | Extra::Still => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
+                ..Self::default()
+            },
+            Extra::Carry { by_square, users } => Self {
+                carry_mode: Some((*by_square).into()),
+                user_source: Some(users.number()),
+                ..Self::default()
+            },
+            Extra::Physics(physics) => Self {
+                keep_altitude: Some(physics.keeps_height),
+                move_through_furni: Some(physics.through_furni.is_ticked),
+                move_through_users: Some(physics.through_people.is_ticked),
+                block_by_furni: Some(physics.stopped_by.is_ticked),
+                move_through_furni_source: Some(physics.through_furni.reach.number()),
+                block_by_furni_source: Some(physics.stopped_by.reach.number()),
+                move_through_users_source: Some(physics.through_people.reach.number()),
                 ..Self::default()
             },
             Extra::OrEval {

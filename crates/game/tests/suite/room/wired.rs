@@ -15,6 +15,7 @@ use polaris_game::{
 use polaris_runtime::Room as _;
 
 mod moves;
+mod riders;
 
 use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
 

@@ -7,7 +7,7 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::form::Fault;
 use super::kind::{BoxKind, EffectKind, Family};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Extra, Matching, Quantifier, Setup, Snapshot, Trigger,
+    Aspects, Beat, Check, Deed, Extra, Matching, Physics, Quantifier, Setup, Snapshot, Trigger,
 };
 use super::source::{Picks, UserSource};
 use crate::furniture::{Arrangement, FloorItem, ItemId};
@@ -66,7 +66,7 @@ pub fn sheet(
             sheet.numbers = traits.numbers.to_vec();
         }
         if !traits.furni.is_empty() {
-            sheet.furni_sources = traits.furni.iter().map(|lot| lot.usual.number()).collect();
+            sheet.furni_sources = traits.furni.iter().map(|lot| lot.usual).collect();
         }
     }
 
@@ -157,22 +157,17 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
     let traits = kind.traits();
     packet.write_i32(length(traits.furni.len()));
     for lot in traits.furni {
-        let allowed: Vec<i32> = lot.allowed.iter().map(|source| source.number()).collect();
-        numbers(packet, &allowed);
+        numbers(packet, lot.allowed);
     }
-    packet.write_i32(i32::from(traits.has_people));
-    if traits.has_people {
-        let allowed = [
-            UserSource::Trigger,
-            UserSource::Selector,
-            UserSource::Signal,
-        ];
-        numbers(packet, &allowed.map(UserSource::number));
+    let people: Vec<_> = traits.people.into_iter().collect();
+    packet.write_i32(length(people.len()));
+    for lot in &people {
+        numbers(packet, lot.allowed);
     }
-    let usual: Vec<i32> = traits.furni.iter().map(|lot| lot.usual.number()).collect();
-    numbers(packet, &usual);
-    let usual = [UserSource::Trigger.number()];
-    numbers(packet, if traits.has_people { &usual } else { &[] });
+    for lots in [traits.furni, &people] {
+        let usual: Vec<i32> = lots.iter().map(|lot| lot.usual).collect();
+        numbers(packet, &usual);
+    }
     packet.write_bool(traits.offers_walls);
 }
 
@@ -307,6 +302,14 @@ impl Sheet {
                 patrol.hits_people.into(),
             ]),
             Deed::Join { picks, side, gap } => Self::with(picks).and(&[*side, (*gap).into()]),
+            Deed::Shift {
+                picks,
+                columns,
+                rows,
+            } => Self::with(picks).and(&[(*columns).into(), (*rows).into()]),
+            Deed::Raise { picks, lift } => {
+                Self::with(picks).and(&[lift.hundredths.into(), lift.way.number()])
+            }
         }
     }
 
@@ -367,6 +370,33 @@ impl Sheet {
             }
             Extra::Unseen | Extra::InOrder | Extra::Still => Self::default(),
             Extra::Pace(time) => Self::default().and(&[i32::from(*time)]),
+            Extra::Carry { by_square, users } => {
+                let users = users.number();
+                Self {
+                    user_sources: vec![users],
+                    ..Self::default()
+                }
+                .and(&[(*by_square).into(), users])
+            }
+            Extra::Physics(physics) => {
+                let Physics {
+                    keeps_height,
+                    through_furni,
+                    through_people,
+                    stopped_by,
+                } = physics;
+                Self {
+                    furni_sources: vec![through_furni.reach.number(), stopped_by.reach.number()],
+                    user_sources: vec![through_people.reach.number()],
+                    ..Self::default()
+                }
+                .and(&[
+                    (*keeps_height).into(),
+                    through_furni.is_ticked.into(),
+                    through_people.is_ticked.into(),
+                    stopped_by.is_ticked.into(),
+                ])
+            }
             Extra::OrEval {
                 tally,
                 value,

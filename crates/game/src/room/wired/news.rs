@@ -7,7 +7,7 @@ use polaris_protocol::Packet;
 
 use super::moves::Slide;
 use super::{Wired, packet as wired_packet};
-use crate::floor::Direction;
+use crate::floor::{Direction, Position};
 use crate::furniture::{FloorItem, ItemId, packet};
 use crate::room::Room;
 use crate::room::bot::BotId;
@@ -23,6 +23,8 @@ pub(super) struct News {
     /// What slides somewhere, in the same order, and the stack that moved it. There is none if several did,
     /// or if clients are to see it slide even where it comes back to.
     slides: Vec<(Slide, Option<u32>)>,
+    /// Whoever goes along with it, in the same order, and whether any of it was in the middle of a step.
+    rides: Vec<(Ride, bool)>,
     /// The way everything faced that was touched, before it was.
     faced: Vec<(ItemId, Direction)>,
     /// The stacks that are going off, the innermost last, as far as clients need not see what they move
@@ -31,6 +33,21 @@ pub(super) struct News {
     last_stack: u32,
     /// What is read, in the order it was written.
     lines: Vec<Words>,
+}
+
+/// What clients are told of somebody whom a piece takes along.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Ride {
+    /// Their number in the room.
+    pub(super) unit: i32,
+    pub(super) from: (Position, f64),
+    pub(super) to: (Position, f64),
+    pub(super) body: Direction,
+    pub(super) head: Direction,
+    /// Whether they are in the middle of a step, and go on walking.
+    pub(super) walks: bool,
+    /// How many thousandths of a second it takes.
+    pub(super) pace: u16,
 }
 
 /// Something that is read.
@@ -103,15 +120,38 @@ impl News {
         }
     }
 
-    /// What slides somewhere, but for what is back where it was.
-    fn slides(&self) -> Vec<Slide> {
+    /// Somebody goes along with something. If they have already they go on from there.
+    pub(super) fn ride(&mut self, ride: Ride) {
+        let known = self
+            .rides
+            .iter_mut()
+            .find(|(other, _)| other.unit == ride.unit);
+        if let Some((known, has_walked)) = known {
+            *known = Ride {
+                from: known.from,
+                ..ride
+            };
+            *has_walked |= ride.walks;
+        } else {
+            self.rides.push((ride, ride.walks));
+        }
+    }
+
+    /// What slides somewhere, but for what is back where it was, and whoever goes along with it. If anything
+    /// is left out, whoever is back where they were is too.
+    fn movements(&self) -> (Vec<Slide>, Vec<Ride>) {
         let is_back = |slide: &Slide| {
             let was = self.faced.iter().find(|&&(id, _)| id == slide.id);
             slide.from == slide.to && was.is_some_and(|&(_, faced)| faced == slide.rotation)
         };
         let slides = self.slides.iter();
         let slides = slides.filter(|(slide, by)| by.is_none() || !is_back(slide));
-        slides.map(|&(slide, _)| slide).collect()
+        let slides: Vec<Slide> = slides.map(|&(slide, _)| slide).collect();
+        let is_all = slides.len() == self.slides.len();
+        let rides = self.rides.iter();
+        let rides =
+            rides.filter(|(ride, has_walked)| is_all || *has_walked || ride.from != ride.to);
+        (slides, rides.map(|&(ride, _)| ride).collect())
     }
 
     pub(super) fn words(&mut self, words: Words) {
@@ -154,9 +194,9 @@ impl<C: Client> Room<C> {
                 self.tell(packet::floor_item_changed(item));
             }
         }
-        let slides = news.slides();
-        if !slides.is_empty() {
-            self.tell(wired_packet::movements(&slides));
+        let (slides, rides) = news.movements();
+        if !(slides.is_empty() && rides.is_empty()) {
+            self.tell(wired_packet::movements(&slides, &rides));
         }
         for words in news.lines {
             match words {
@@ -178,6 +218,7 @@ impl Wired {
         !(news.states.is_empty()
             && news.redrawn.is_empty()
             && news.slides.is_empty()
+            && news.rides.is_empty()
             && news.faced.is_empty()
             && news.lines.is_empty())
     }

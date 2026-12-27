@@ -77,7 +77,7 @@ fn species() -> Species {
 }
 
 /// A pet that is content, and has nothing to say of its own accord.
-fn pet(id: i32, owner: u8) -> Pet {
+pub(super) fn pet(id: i32, owner: u8) -> Pet {
     Pet {
         id: PetId::new(id),
         name: if id == REX.get() {
@@ -110,7 +110,7 @@ fn feeling(needs: Needs) -> Pet {
     }
 }
 
-fn standing(pet: Pet, position: Position) -> Lodging {
+pub(super) fn standing(pet: Pet, position: Position) -> Lodging {
     Lodging {
         pet,
         position,

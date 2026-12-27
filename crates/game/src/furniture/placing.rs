@@ -5,7 +5,7 @@
 //! a piece before it knows whether it may stay, and leaves it turned where it may not.
 
 use super::arrangement::Arrangement;
-use super::item::{FloorItem, Item, footprint};
+use super::item::{FloorItem, Item, ItemId, footprint};
 use super::kind::Helper;
 use crate::floor::{Direction, Layout, Position, Tile, TileState, height};
 use crate::walking::Occupied;
@@ -71,6 +71,48 @@ pub(crate) enum Obstacle {
     Somebody(Position),
 }
 
+/// Some of the furniture in a room.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pieces {
+    /// All of it.
+    All,
+    /// These pieces.
+    These(Vec<ItemId>),
+}
+
+impl Default for Pieces {
+    /// None of it.
+    fn default() -> Self {
+        Self::These(Vec::new())
+    }
+}
+
+impl Pieces {
+    fn has(&self, id: ItemId) -> bool {
+        match self {
+            Self::All => true,
+            Self::These(pieces) => pieces.contains(&id),
+        }
+    }
+
+    /// Whether there is any but one piece among it.
+    pub(crate) fn has_others(&self, than: ItemId) -> bool {
+        match self {
+            Self::All => true,
+            Self::These(pieces) => pieces.iter().any(|&id| id != than),
+        }
+    }
+}
+
+/// What a piece goes through that is moved, and what stops it. A piece is nothing to itself.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Passage {
+    /// What it goes through as if it were not there. It still comes to stand on top of it.
+    pub through: Pieces,
+    /// What it cannot be on a square with, even if it is what it would go through.
+    pub stopped_by: Pieces,
+}
+
 /// A room somebody wants to put something in.
 #[derive(Debug, Clone, Copy)]
 pub struct Site<'a> {
@@ -82,6 +124,8 @@ pub struct Site<'a> {
     pub others: &'a Occupied,
     /// How much it holds.
     pub limits: Limits,
+    /// What a piece goes through that is moved, and what stops it, if that is any other than usual.
+    pub passage: Option<&'a Passage>,
 }
 
 impl Site<'_> {
@@ -112,14 +156,19 @@ impl Site<'_> {
             tiles.push(tile);
         }
 
+        if self.is_stopped(item, &tiles) {
+            return Some(Obstacle::NoRoom);
+        }
+
         // Raised or lowered it lands on nothing new, and what stands on it is not in its way.
-        let is_only_raised = position == moving.position && rotation == moving.rotation;
+        let is_only_raised =
+            self.passage.is_none() && position == moving.position && rotation == moving.rotation;
         let takes_nothing = |tile: &&Tile| {
             let at = tile.position();
             let top = if is_only_raised {
                 self.arrangement.top_below(at, moving.z)
             } else {
-                self.arrangement.top(at, Some(item.id))
+                self.top_in_the_way(at, item)
             };
             top.is_some_and(|top| !top.item.definition.allows_stacking) && !tile.allows_stacking()
         };
@@ -203,12 +252,17 @@ impl Site<'_> {
 
         if helper.is_none() && !is_helper {
             for tile in &tiles {
-                // Turned where it stands, only the squares it newly covers have to be free.
+                // Turned where it stands, only the squares it newly covers have to be free. With a passage
+                // nobody looks at those, for they have been looked at before.
                 let was_there = position == moving.position
-                    && moving.footprint().any(|square| square == tile.position());
+                    && (self.passage.is_some()
+                        || moving.footprint().any(|square| square == tile.position()));
                 if !was_there {
                     self.check_room_on(item, tile)?;
                 }
+            }
+            if self.is_stopped(item, &tiles) {
+                return Err(Refusal::NoSpace);
             }
         }
 
@@ -220,6 +274,7 @@ impl Site<'_> {
             tiles
                 .iter()
                 .flat_map(|tile| self.arrangement.at(tile.position()))
+                .filter(|there| !self.is_passed(item, there))
         };
         let own_top = on_site()
             .find(|there| there.item.id == item.id)
@@ -256,7 +311,7 @@ impl Site<'_> {
         } else {
             tiles
                 .iter()
-                .filter_map(|tile| self.arrangement.stack_height(tile, Some(item.id)))
+                .filter_map(|tile| self.landing(item, tile))
                 .reduce(f64::max)
                 .ok_or(Refusal::NoSpace)?
         };
@@ -265,6 +320,66 @@ impl Site<'_> {
         }
 
         Ok(put_down(moving, position, rotation, z, floor))
+    }
+
+    /// Whether a piece goes through another.
+    fn is_passed(&self, moving: &Item, other: &FloorItem) -> bool {
+        let id = other.item.id;
+        self.passage.is_some_and(|passage| {
+            id != moving.id && passage.through.has(id) && !passage.stopped_by.has(id)
+        })
+    }
+
+    /// Whether there is something on any of these squares that a piece cannot be on a square with.
+    fn is_stopped(&self, moving: &Item, tiles: &[&Tile]) -> bool {
+        self.passage.is_some_and(|passage| {
+            tiles.iter().any(|tile| {
+                let mut there = self.arrangement.at(tile.position());
+                there.any(|other| {
+                    other.item.id != moving.id && passage.stopped_by.has(other.item.id)
+                })
+            })
+        })
+    }
+
+    /// The highest thing on a square of all that a piece does not go through.
+    fn top_in_the_way(&self, position: Position, moving: &Item) -> Option<&FloorItem> {
+        let is_other = |there: &FloorItem| there.item.id != moving.id;
+        self.arrangement.top_of(position, |there| {
+            is_other(there) && !self.is_passed(moving, there)
+        })
+    }
+
+    /// How high a piece comes to stand on a square, or nothing where what is there takes nothing on top of
+    /// it.
+    ///
+    /// What it goes through it still comes to stand on, and on a seat like that as on anything else.
+    fn landing(&self, moving: &Item, tile: &Tile) -> Option<f64> {
+        if self.passage.is_none() {
+            return self.arrangement.stack_height(tile, Some(moving.id));
+        }
+        let position = tile.position();
+        let helped = self
+            .arrangement
+            .at(position)
+            .filter(|there| there.item.definition.kind.helper.is_some())
+            .filter(|there| there.item.id != moving.id && !self.is_passed(moving, there))
+            .map(|helper| helper.z)
+            .reduce(f64::max);
+        if helped.is_some() {
+            return helped;
+        }
+        let top = self.arrangement.top(position, Some(moving.id));
+        Some(top.map_or_else(
+            || f64::from(tile.model_height()),
+            |top| {
+                if top.item.definition.allows_sitting && !self.is_passed(moving, top) {
+                    top.z
+                } else {
+                    top.top()
+                }
+            },
+        ))
     }
 
     /// How high a tile stands that a builder has laid on a square, and that people walk on as well.
@@ -306,10 +421,14 @@ impl Site<'_> {
     /// Whether something can be moved onto a square: it is free, and takes something on top.
     fn check_room_on(&self, item: &Item, tile: &Tile) -> Result<(), Refusal> {
         self.check_free(item, tile)?;
-        let top = self.arrangement.top(tile.position(), None);
-        let takes_nothing = top
-            .filter(|top| top.item.id != item.id)
-            .is_some_and(|top| !tile.allows_stacking() || !top.item.definition.allows_stacking);
+        let top = if self.passage.is_some() {
+            self.top_in_the_way(tile.position(), item)
+        } else {
+            let top = self.arrangement.top(tile.position(), None);
+            top.filter(|top| top.item.id != item.id)
+        };
+        let takes_nothing =
+            top.is_some_and(|top| !tile.allows_stacking() || !top.item.definition.allows_stacking);
         if takes_nothing {
             return Err(Refusal::NoSpace);
         }

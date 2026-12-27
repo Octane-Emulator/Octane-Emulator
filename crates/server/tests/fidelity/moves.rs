@@ -4,7 +4,7 @@
 //! walked about and clicked furniture that set boxes off. It begins with the furniture there is:
 //!
 //! - `furniture`: its number, its behaviour, its width, length and height, whether things can be put on it,
-//!   people can walk on it and sit on it, and how many states it has.
+//!   people can walk on it, sit on it and lie in it, and how many states it has.
 //!
 //! Each room then has these lines:
 //!
@@ -12,16 +12,19 @@
 //! - `item`: a piece in it, with its number, what it is, where it lies and how high, which way it faces and
 //!   its state, or `-` if it has none;
 //! - `box`: a box, with its behaviour, where it lies, and what it is set to as the database has it;
-//! - `>`: what somebody does, who is the owner of the room if their number is `0`. A walk is seen to its
-//!   end; one cycle follows a click;
+//! - `bot`: the square and the height a bot stands at that goes nowhere by itself;
+//! - `>`: what somebody does, who is the owner of the room if their number is `0`. The bot has number `2`.
+//!   So many cycles follow a walk as its last number says, and one follows a click;
 //! - `*`: what everybody is told of it, and `+` what they are told in the cycle after a click. Squares and
 //!   people are put together, each with what was said of it last. Furniture that slides has, one after the
 //!   other: the sort, the square it is moved from and the one it is moved to, the heights, its number, the
-//!   way it faces, how long it takes, how long it has been on its way, and what it moves along with;
+//!   way it faces, how long it takes, how long it has been on its way, and what it moves along with.
+//!   Somebody who goes along with it has their number with a `u`, how they move, the way their body and their
+//!   head face, and how long it takes;
 //! - `=`: a piece that is not as it was before, with its square, its height, its direction and its state.
 //!
-//! What chance decides is not in it: the emulator did everything nine times, and a room ends where one of
-//! them came out differently.
+//! What chance decides is not in it: the emulator did everything eleven times, and a room ends where one of
+//! them came out differently. Nor does anybody make for the square the bot is on.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
@@ -29,6 +32,7 @@ use std::sync::{Arc, Mutex};
 
 use polaris_game::furniture::wired::BoxKind;
 use polaris_game::furniture::{FloorItem, Kind, Mount, Nature, Owner, Spot};
+use polaris_game::room::bot::Lodger;
 use polaris_game::room::pet::Words;
 use polaris_game::room::profile::GroupRole;
 use polaris_game::{
@@ -43,18 +47,8 @@ use polaris_server::wired::stored;
 
 const GOLDEN: &str = include_str!("../golden/wired_moves.txt");
 
-/// How many cycles go by while somebody walks.
-const WALK: usize = 11;
-
 /// How many clicks of one person the emulator takes in a second. All of a room took it less than that.
 const CLICKS: usize = 5;
-
-/// The rooms that end otherwise here, and are played up to there.
-///
-/// - In room 6 a piece turns under somebody, who is told of once: it takes them along, which is not here yet.
-/// - In rooms 196 and 508 two pieces reach equally high where one of them is moved to, and the emulator leaves
-///   it to the order of a hash set which of them the other comes to stand on.
-const APART: [&str; 3] = ["6", "196", "508"];
 
 /// What somebody has heard: of each square and each person the last, and of furniture everything.
 #[derive(Debug, Default)]
@@ -63,9 +57,20 @@ struct Heard {
     people: BTreeMap<i32, String>,
     redrawn: Vec<String>,
     slides: Vec<String>,
+    /// Whether there is a bot, which was in the room before anybody and so has the first number.
+    has_bot: bool,
 }
 
 impl Heard {
+    /// The number the recording has for somebody.
+    const fn number(&self, unit: i32) -> i32 {
+        match (self.has_bot, unit) {
+            (true, 0) => 2,
+            (true, person) => person - 1,
+            (false, person) => person,
+        }
+    }
+
     fn note(&mut self, packet: &Packet) {
         let (frame, _) = polaris_protocol::frame::decode(packet.frame())
             .unwrap()
@@ -82,7 +87,7 @@ impl Heard {
             }
             1640 => {
                 for _ in 0..body.read_i32().unwrap() {
-                    let who = body.read_i32().unwrap();
+                    let who = self.number(body.read_i32().unwrap());
                     let mut record = String::new();
                     for _ in 0..2 {
                         write!(record, "{} ", body.read_i32().unwrap()).unwrap();
@@ -106,13 +111,20 @@ impl Heard {
             3999 => {
                 for _ in 0..body.read_i32().unwrap() {
                     let mut entry = Vec::new();
-                    for _ in 0..5 {
+                    let sort = body.read_i32().unwrap();
+                    entry.push(sort.to_string());
+                    for _ in 0..4 {
                         entry.push(body.read_i32().unwrap().to_string());
                     }
                     for _ in 0..2 {
                         entry.push(body.read_string().unwrap().into_owned());
                     }
-                    for _ in 0..6 {
+                    let is_somebody = sort == 0;
+                    if is_somebody {
+                        let who = self.number(body.read_i32().unwrap());
+                        entry.push(format!("u{who}"));
+                    }
+                    for _ in 0..if is_somebody { 4 } else { 6 } {
                         entry.push(body.read_i32().unwrap().to_string());
                     }
                     self.slides.push(entry.join(" "));
@@ -187,7 +199,7 @@ fn definition(words: &[&str]) -> Definition {
         allows_stacking: allows(0),
         allows_walking: allows(1),
         allows_sitting: allows(2),
-        allows_lying: false,
+        allows_lying: allows(3),
         states: states.parse().unwrap(),
         kind: Kind::of(behaviour, "", ""),
     }
@@ -234,7 +246,8 @@ struct Stage {
 
 impl Stage {
     fn set(catalogue: &HashMap<&str, Arc<Definition>>, lines: &[&'static str]) -> Self {
-        let (mut floor, mut boxes, mut layout) = (Vec::new(), Vec::new(), None);
+        let (mut floor, mut boxes, mut bots, mut layout) =
+            (Vec::new(), Vec::new(), Vec::new(), None);
         for line in lines {
             let words: Vec<&'static str> = line.splitn(7, ' ').collect();
             match *words {
@@ -246,9 +259,15 @@ impl Stage {
                     let (rotation, state) = rest.split_once(' ').unwrap();
                     floor.push(piece(id, &catalogue[what], [x, y, z, rotation], state));
                 }
+                ["bot", x, y, z] => bots.push(Lodger {
+                    bot: sample::bot(1, 2),
+                    position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+                    height: z.parse().unwrap(),
+                    facing: Direction::East,
+                }),
                 ["box", id, behaviour, x, y, z, text] => {
                     let kind = Kind::of(behaviour, "", "");
-                    let definition = definition(&["30", behaviour, "1", "1", "0.5", "110", "1"]);
+                    let definition = definition(&["30", behaviour, "1", "1", "0.5", "1100", "1"]);
                     let laid = piece(id, &Arc::new(definition), [x, y, z, "0"], "0");
                     let Nature::Wired(Some(kind)) = kind.nature else {
                         panic!("no box: {behaviour}");
@@ -290,9 +309,16 @@ impl Stage {
             arrangement,
             pages.clone(),
         );
+        let has_bot = !bots.is_empty();
+        let ear = || {
+            Ear(Arc::new(Mutex::new(Heard {
+                has_bot,
+                ..Heard::default()
+            })))
+        };
         let mut stage = Self {
-            room: room.with_wired(setups, Arc::default()),
-            ears: [Ear::default(), Ear::default()],
+            room: room.with_wired(setups, Arc::default()).with_bots(bots),
+            ears: [ear(), ear()],
             pages,
             things,
             clicks: [0; 2],
@@ -314,6 +340,11 @@ impl Stage {
         }
         // Where both have come in is told together with what is done first.
         stage.tick();
+        if has_bot {
+            // Two cycles go by there until it has settled, and what is told in them is not written down.
+            stage.tick();
+            stage.heard();
+        }
         stage
     }
 
@@ -325,10 +356,17 @@ impl Stage {
     }
 
     fn heard(&self) -> Heard {
-        let [heard, _] = self
-            .ears
-            .each_ref()
-            .map(|ear| std::mem::take(&mut *ear.0.lock().unwrap()));
+        let [heard, _] = self.ears.each_ref().map(|ear| {
+            let mut heard = ear.0.lock().unwrap();
+            let has_bot = heard.has_bot;
+            std::mem::replace(
+                &mut *heard,
+                Heard {
+                    has_bot,
+                    ..Heard::default()
+                },
+            )
+        });
         heard
     }
 
@@ -336,11 +374,11 @@ impl Stage {
     fn act(&mut self, line: &str) -> Vec<String> {
         let words: Vec<&str> = line.split(' ').collect();
         let mut lines = match words.as_slice() {
-            ["walk", who, x, y] => {
+            ["walk", who, x, y, cycles] => {
                 let to = Position::new(x.parse().unwrap(), y.parse().unwrap());
                 let who = visit(who.parse().unwrap());
                 self.room.apply(Command::Walk(who, to));
-                (0..WALK).for_each(|_| self.tick());
+                (0..cycles.parse().unwrap()).for_each(|_| self.tick());
                 self.heard().lines('*')
             }
             ["click", who, item] => {
@@ -403,7 +441,7 @@ fn wired_moves_furniture_the_same_way() {
         }
     }
 
-    let (mut faults, mut apart, mut steps) = (Vec::new(), Vec::new(), 0);
+    let (mut faults, mut steps) = (Vec::new(), 0);
     for lines in &rooms {
         let begin = lines.iter().position(|line| line.starts_with('>'));
         let (scene, acts) = lines.split_at(begin.unwrap_or(lines.len()));
@@ -412,11 +450,6 @@ fn wired_moves_furniture_the_same_way() {
             let (done, theirs) = act.split_first().unwrap();
             let ours = stage.act(&done[2..]);
             steps += 1;
-            let number = scene[0].split(' ').nth(1).unwrap();
-            if ours != theirs && APART.contains(&number) {
-                apart.push(number);
-                break;
-            }
             if ours != theirs {
                 let (ours, theirs) = (ours.join("\n  "), theirs.join("\n  "));
                 let scene = scene.join("\n");
@@ -437,6 +470,5 @@ fn wired_moves_furniture_the_same_way() {
             .take(12)
             .fold(String::new(), |all, fault| all + fault + "\n")
     );
-    assert_eq!(apart, APART, "these end the same way by now");
     assert!(steps > 1_000, "only {steps} steps");
 }

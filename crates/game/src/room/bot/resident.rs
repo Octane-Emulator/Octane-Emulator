@@ -27,7 +27,7 @@ pub(in crate::room) struct Resident {
     pub(in crate::room) unit: Unit,
     pub(in crate::room) bearing: Bearing,
     /// Where it was put, and strolls around.
-    pub(super) home: Position,
+    pub(in crate::room) home: Position,
     /// How long it stands about before it strolls on.
     stand: Countdown,
     /// How long it waits before its next line.
@@ -145,7 +145,7 @@ impl<C: Client> Room<C> {
             }
             let was_seated = resident.is_seated();
             if self.ground.step(&mut resident.unit) {
-                records.push(resident.unit.announce());
+                records.extend(resident.unit.report(self.wired.now()));
             }
             if resident.is_seated() && !was_seated {
                 stopped.extend(resident.bearing.stop_dancing(resident.unit.id()));

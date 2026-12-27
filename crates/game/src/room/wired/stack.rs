@@ -5,7 +5,9 @@ use std::sync::Arc;
 use super::Wired;
 use super::event::Event;
 use crate::floor::Position;
-use crate::furniture::wired::{Condition, Effect, Extra, Family, Setup, Tally, Trigger};
+use crate::furniture::wired::{
+    Condition, Effect, Extra, Family, Physics, Reach, Setup, Tally, Trigger, UserSource,
+};
 use crate::furniture::{Arrangement, ItemId};
 
 /// A box in a stack, and what it is set to.
@@ -113,6 +115,25 @@ impl Stack {
             _ => None,
         });
         pace.map(|(_, pace)| pace)
+    }
+
+    /// Who goes along with furniture that is moved, if an extra says so, and whether that is anybody on its
+    /// squares.
+    pub(super) fn carries(&self) -> Option<(bool, Reach<UserSource>)> {
+        let carries = self.extra(|extra| match *extra {
+            Extra::Carry { by_square, users } => Some((by_square, users)),
+            _ => None,
+        });
+        carries.map(|(_, carries)| carries)
+    }
+
+    /// What furniture that is moved goes through, and what stops it, if an extra says so.
+    pub(super) fn physics(&self) -> Option<Physics> {
+        let physics = self.extra(|extra| match *extra {
+            Extra::Physics(physics) => Some(physics),
+            _ => None,
+        });
+        physics.map(|(_, physics)| physics)
     }
 
     /// The extra that has the effects go off one at a time, if there is one.

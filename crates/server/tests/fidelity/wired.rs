@@ -141,6 +141,7 @@ impl Bench {
             "wf_act_chase",
             "wf_act_flee",
             "wf_act_move_furni_to",
+            "wf_act_rel_mov",
         ];
         let is_patrol = self.behaviour == "wf_act_move_to_dir";
         self.is_apart = setup.is_none()
@@ -211,7 +212,8 @@ impl Bench {
 }
 
 /// What a box is written down as, without what makes no difference: the order of furniture that was
-/// recorded, a piece that is there twice, and a text that is not there at all.
+/// recorded, a piece that is there twice, a text that is not there at all, and which way something goes that
+/// goes nowhere.
 fn in_order(text: &str) -> String {
     if text.is_empty() {
         return String::new();
@@ -236,6 +238,14 @@ fn in_order(text: &str) -> String {
     }
     if let Some(Value::Array(ids)) = fields.get_mut("itemIds") {
         ids.dedup();
+    }
+    for (distance, way) in [
+        ("horizontalDistance", "horizontalDirection"),
+        ("verticalDistance", "verticalDirection"),
+    ] {
+        if fields.get(distance).is_some_and(|distance| *distance == 0) {
+            fields.remove(way);
+        }
     }
     fields.retain(|_, value| *value != Value::String(String::new()));
     Value::Object(fields).to_string()

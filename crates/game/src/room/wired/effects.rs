@@ -98,7 +98,8 @@ impl<C: Client> Room<C> {
             Deed::Restore(was) => {
                 let picked = was.looks.iter().map(|looks| looks.id);
                 let furniture = self.furniture_from(was.source, picked, scene);
-                self.restore(id, was, &furniture, scene.event.who);
+                let manner = self.manner_of(id, scene);
+                self.restore(&manner, was, &furniture, scene.event.who);
             }
             Deed::Move {
                 picks,
@@ -106,25 +107,44 @@ impl<C: Client> Room<C> {
                 turn,
             } => {
                 let furniture = self.furniture_for(picks, scene);
-                self.nudge(id, furniture, *heading, *turn);
+                let manner = self.manner_of(id, scene);
+                self.nudge(id, &manner, furniture, *heading, *turn);
             }
             Deed::Chase(picks) => {
                 let furniture = self.furniture_for(picks, scene);
-                self.chase(id, furniture);
+                let manner = self.manner_of(id, scene);
+                self.chase(id, &manner, furniture);
             }
             Deed::Flee(picks) => {
                 let furniture = self.furniture_for(picks, scene);
-                self.flee(id, furniture);
+                let manner = self.manner_of(id, scene);
+                self.flee(&manner, furniture);
             }
             Deed::Patrol(patrol) => {
                 let picked = patrol.courses.iter().map(|course| course.id);
                 let furniture = self.furniture_from(patrol.source, picked, scene);
-                self.patrol(id, patrol, &furniture);
+                let manner = self.manner_of(id, scene);
+                self.patrol(id, &manner, patrol, &furniture);
+            }
+            Deed::Shift {
+                picks,
+                columns,
+                rows,
+            } => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.shift(&manner, furniture, *columns, *rows);
+            }
+            Deed::Raise { picks, lift } => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.raise(&manner, furniture, *lift);
             }
             Deed::Join { picks, side, gap } => {
                 let beside = self.furniture_for(picks, scene);
                 if let Some(item) = scene.event.item {
-                    self.join(id, item, &beside, *side, *gap);
+                    let manner = self.manner_of(id, scene);
+                    self.join(id, &manner, item, &beside, *side, *gap);
                 }
             }
         }

@@ -37,6 +37,7 @@ mod movers;
 mod moves;
 mod news;
 mod packet;
+mod riders;
 mod run;
 mod setting;
 mod stack;
@@ -199,6 +200,11 @@ impl Wired {
             ration: Ration::default(),
             census: Arc::default(),
         }
+    }
+
+    /// The pulse it is.
+    pub(super) const fn now(&self) -> u64 {
+        self.clock.now()
     }
 
     /// Somebody is about to do something.

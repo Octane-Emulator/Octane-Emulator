@@ -6,10 +6,11 @@
 //! What stands on a piece that is raised or lowered goes up and down with it.
 
 use super::event::Who;
-use super::stack::Stack;
+use super::riders::Rider;
+use super::stack::{Scene, Stack};
 use crate::floor::{Direction, Position};
-use crate::furniture::placing::{CEILING, Obstacle, Refusal, Site};
-use crate::furniture::wired::Extra;
+use crate::furniture::placing::{CEILING, Obstacle, Passage, Pieces, Refusal, Site};
+use crate::furniture::wired::{Extra, FurniSource, Physics, Reach, Rule, UserSource};
 use crate::furniture::{FloorItem, ItemId};
 use crate::room::Room;
 use crate::room::ledger::Entry;
@@ -17,15 +18,72 @@ use crate::room::visitor::Client;
 use crate::walking::Occupied;
 
 /// How the furniture of an effect gets where it goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub(super) struct Manner {
     /// No extra says anything about it. The effect itself has pieces that turn put down where they go, and
     /// those that do not slide.
     is_usual: bool,
     /// Nothing slides.
-    is_still: bool,
+    pub(super) is_still: bool,
     /// How many thousandths of a second sliding takes.
-    pace: u16,
+    pub(super) pace: u16,
+    /// Who goes along with it, if anybody does that need not.
+    pub(super) carries: Option<Carries>,
+    /// What it goes through and what stops it, if an extra says so.
+    through: Option<Through>,
+}
+
+/// Who goes along with furniture that goes elsewhere.
+#[derive(Debug, Clone)]
+pub(super) struct Carries {
+    /// Whether that is anybody on its squares, and not only who is right on top of it.
+    pub(super) by_square: bool,
+    pub(super) who: Everybody,
+}
+
+/// Everybody in the room, or some of them.
+#[derive(Debug, Clone)]
+pub(super) enum Everybody {
+    All,
+    These(Vec<Who>),
+}
+
+impl Everybody {
+    pub(super) fn has(&self, who: Who) -> bool {
+        match self {
+            Self::All => true,
+            Self::These(some) => some.contains(&who),
+        }
+    }
+}
+
+/// What furniture goes through.
+#[derive(Debug, Clone)]
+struct Through {
+    /// Whether it stays as high as it is, whatever is under it.
+    keeps_height: bool,
+    /// The people it goes through. Bots and pets always stop it.
+    people: Everybody,
+    furniture: Passage,
+}
+
+impl Through {
+    /// Whether it makes any difference to a piece.
+    fn matters_to(&self, id: ItemId) -> bool {
+        self.keeps_height
+            || !matches!(&self.people, Everybody::These(none) if none.is_empty())
+            || self.furniture.through.has_others(id)
+            || self.furniture.stopped_by.has_others(id)
+    }
+}
+
+impl Manner {
+    /// What a piece goes through, if that makes any difference to it.
+    fn through(&self, id: ItemId) -> Option<&Through> {
+        self.through
+            .as_ref()
+            .filter(|through| through.matters_to(id))
+    }
 }
 
 /// Where a piece is to go.
@@ -79,17 +137,56 @@ pub(super) fn is_as_high(one: f64, other: f64) -> bool {
 
 impl<C: Client> Room<C> {
     /// How the furniture of an effect gets where it goes, by the extras beside it.
-    pub(super) fn manner_of(&self, effect: ItemId) -> Manner {
+    pub(super) fn manner_of(&self, effect: ItemId, scene: &Scene) -> Manner {
         let arrangement = &self.ground.arrangement;
         let lies = arrangement.floor_item(effect);
         let stack = lies.map(|item| Stack::at(item.position, arrangement, &self.wired));
         let stack = stack.unwrap_or_default();
         let is_still = stack.is_still();
         let pace = stack.pace();
+        let carries = stack.carries().map(|(by_square, users)| Carries {
+            by_square,
+            who: self.reached(users, scene),
+        });
+        let through = stack.physics();
+        let through = through.map(|physics| self.through(physics, scene));
         Manner {
-            is_usual: !is_still && pace.is_none(),
+            is_usual: !is_still && pace.is_none() && carries.is_none() && through.is_none(),
             is_still,
             pace: pace.unwrap_or(Extra::USUAL_PACE),
+            carries,
+            through,
+        }
+    }
+
+    /// The people an extra is about.
+    fn reached(&self, users: Reach<UserSource>, scene: &Scene) -> Everybody {
+        match users {
+            Reach::Room => Everybody::All,
+            Reach::From(source) => Everybody::These(self.people_for(source, scene)),
+        }
+    }
+
+    fn through(&self, physics: Physics, scene: &Scene) -> Through {
+        let pieces = |rule: Rule<FurniSource>| match rule.reach {
+            _ if !rule.is_ticked => Pieces::default(),
+            Reach::Room => Pieces::All,
+            Reach::From(source) => {
+                Pieces::These(self.furniture_from(source, std::iter::empty(), scene))
+            }
+        };
+        let people = physics.through_people;
+        Through {
+            keeps_height: physics.keeps_height,
+            people: if people.is_ticked {
+                self.reached(people.reach, scene)
+            } else {
+                Everybody::These(Vec::new())
+            },
+            furniture: Passage {
+                through: pieces(physics.through_furni),
+                stopped_by: pieces(physics.stopped_by),
+            },
         }
     }
 
@@ -98,13 +195,22 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.floor_item(id).cloned()
     }
 
-    /// The room as wired finds it.
+    /// The room as a piece finds it that goes through nothing.
     const fn whole_site<'a>(&'a self, people: &'a Occupied) -> Site<'a> {
+        self.site_through(people, None)
+    }
+
+    const fn site_through<'a>(
+        &'a self,
+        people: &'a Occupied,
+        passage: Option<&'a Passage>,
+    ) -> Site<'a> {
         Site {
             layout: &self.ground.layout,
             arrangement: &self.ground.arrangement,
             others: people,
             limits: self.settings.furniture,
+            passage,
         }
     }
 
@@ -123,22 +229,64 @@ impl<C: Client> Room<C> {
     /// noticed before anybody who is in the way.
     pub(super) fn obstacle(
         &self,
-        manner: Manner,
+        manner: &Manner,
         piece: &FloorItem,
         to: Position,
         rotation: Direction,
     ) -> Option<Obstacle> {
-        if !manner.is_usual && !self.fits(piece, to, rotation) {
+        if manner.is_usual {
+            let site = self.whole_site(&self.ground.occupied);
+            return site.obstacle(piece, to, rotation);
+        }
+        let riders = self.passengers(manner, piece);
+        self.obstacle_with(manner, piece, (to, rotation), &riders)
+    }
+
+    /// The same, for a piece that takes some people along. They are in nobody's way.
+    fn obstacle_with(
+        &self,
+        manner: &Manner,
+        piece: &FloorItem,
+        (to, rotation): (Position, Direction),
+        riders: &[Rider],
+    ) -> Option<Obstacle> {
+        let through = manner.through(piece.item.id);
+        let passage = through.map(|through| &through.furniture);
+        let nobody = self.nobody();
+        let site = self.site_through(&nobody, passage);
+        if site.obstacle(piece, to, rotation).is_some() {
             return Some(Obstacle::NoRoom);
         }
-        let site = self.whole_site(&self.ground.occupied);
-        site.obstacle(piece, to, rotation)
+
+        let is_passed = |who: Who| {
+            matches!(who, Who::Visitor(_)) && through.is_some_and(|through| through.people.has(who))
+        };
+        if riders.is_empty() {
+            let mut people = self.ground.occupied.clone();
+            for (_, unit) in self.everybody().filter(|&(who, _)| is_passed(who)) {
+                people.remove(unit.position());
+            }
+            let site = self.site_through(&people, passage);
+            return site.obstacle(piece, to, rotation);
+        }
+        // Whoever goes nowhere is in the way even of what may go under people.
+        let is_rider = |who: Who| riders.iter().any(|rider| rider.who == who);
+        let there = FloorItem {
+            position: to,
+            rotation,
+            ..piece.clone()
+        };
+        let is_taken = |square: &Position| {
+            let mut there = self.everybody_at(*square).into_iter();
+            there.any(|who| !is_rider(who) && !is_passed(who))
+        };
+        there.footprint().find(is_taken).map(Obstacle::Somebody)
     }
 
     /// Whether nothing keeps a piece from going somewhere.
     pub(super) fn is_clear(
         &self,
-        manner: Manner,
+        manner: &Manner,
         piece: &FloorItem,
         to: Position,
         rotation: Direction,
@@ -148,54 +296,68 @@ impl<C: Client> Room<C> {
 
     /// Everybody on a square: people, then bots, then pets.
     pub(super) fn everybody_at(&self, square: Position) -> Vec<Who> {
-        let people = self.visitors.iter();
-        let people = people.map(|v| (Who::Visitor(v.visit), v.unit.position()));
-        let bots = self.residents.iter();
-        let bots = bots.map(|r| (Who::Bot(r.bot.id), r.unit.position()));
-        let pets = self.companions.iter();
-        let pets = pets.map(|c| (Who::Pet(c.pet.id), c.unit.position()));
-        let everybody = people.chain(bots).chain(pets);
-        everybody
-            .filter_map(|(who, at)| (at == square).then_some(who))
-            .collect()
+        let there = self.everybody();
+        let there = there.filter(|(_, unit)| unit.position() == square);
+        there.map(|(who, _)| who).collect()
     }
 
-    /// Moves a piece, with what stands on it if it only goes up or down. Says whether it went.
-    pub(super) fn go(&mut self, manner: Manner, id: ItemId, step: Move) -> bool {
+    /// Moves a piece with whoever goes along with it, and with what stands on it if it only goes up or down.
+    /// Says whether it went.
+    pub(super) fn go(&mut self, manner: &Manner, id: ItemId, step: Move) -> bool {
         let Some(piece) = self.piece(id) else {
             return false;
         };
         self.wired.news.touch(&piece);
-        let Ok(moved) = self.arrive(manner, &piece, step) else {
-            return false;
-        };
-
         let is_redrawn = if manner.is_usual {
             !step.slides
         } else {
             manner.is_still
         };
-        let stays = piece.position == moved.position && piece.rotation == moved.rotation;
-        let raises = step.z.is_some() && stays && !(manner.is_usual && is_redrawn);
-        let pile = if raises {
+        let is_put_down = manner.is_usual && is_redrawn;
+        let stays = step.to == piece.position;
+        let is_raised = stays
+            && !is_put_down
+            && step.rotation == piece.rotation
+            && step.z.is_some_and(|z| !is_as_high(z, piece.z));
+        let pile = if is_raised {
             self.ground.arrangement.pile_on(&piece)
         } else {
             Vec::new()
         };
-        let by = moved.z - piece.z;
+        let mut riders = self.passengers(manner, &piece);
+        if riders.is_empty() && (is_raised || (stays && !manner.is_usual)) {
+            riders = self.holds_up(&piece, &pile);
+        }
+        let Ok(moved) = self.arrive(manner, &piece, step, &riders) else {
+            return false;
+        };
+
         let has_gone = piece.position != moved.position || !is_as_high(piece.z, moved.z);
-        self.settle_piece(&piece, moved.clone(), is_redrawn);
+        let along: Vec<Who> = riders.iter().map(|rider| rider.who).collect();
+        self.settle_piece(&piece, moved.clone(), is_redrawn, &along);
         if !is_redrawn && (has_gone || !manner.is_usual) {
             self.wired.news.slide(&piece, &moved, manner.pace);
         }
+        let by = moved.z - piece.z;
         if by != 0.0 {
-            self.lift(pile, by, manner, is_redrawn);
+            // With an extra, whoever is on what stands on it is first put right where they are.
+            let along = if manner.is_usual { &*along } else { &[] };
+            self.lift(pile, by, manner.pace, is_redrawn, along);
+        }
+        if has_gone || !manner.is_usual {
+            self.take_along(&riders, &moved, manner);
         }
         true
     }
 
     /// A piece as it is once it has got where it goes.
-    fn arrive(&self, manner: Manner, piece: &FloorItem, step: Move) -> Result<FloorItem, Refusal> {
+    fn arrive(
+        &self,
+        manner: &Manner,
+        piece: &FloorItem,
+        step: Move,
+        riders: &[Rider],
+    ) -> Result<FloorItem, Refusal> {
         let there = FloorItem {
             position: step.to,
             rotation: step.rotation,
@@ -209,36 +371,46 @@ impl<C: Client> Room<C> {
         let stays = step.to == piece.position && from == to;
 
         let nobody = self.nobody();
-        if !manner.is_usual {
-            let people = if stays {
+        if manner.is_usual {
+            let people = if stays || step.z.is_some() {
                 &nobody
             } else {
                 &self.ground.occupied
             };
             let site = self.whole_site(people);
-            if site.obstacle(piece, step.to, step.rotation).is_some() {
-                return Err(Refusal::NoSpace);
-            }
+            return match step.z {
+                Some(z) => site.raise(piece, step.to, step.rotation, z),
+                None => site.shift(piece, step.to, step.rotation),
+            };
         }
-        match step.z {
-            Some(z) => {
-                let site = self.whole_site(&nobody);
-                site.raise(piece, step.to, step.rotation, z)
-            }
-            None if stays || !manner.is_usual => {
-                let site = self.whole_site(&nobody);
-                site.shift(piece, step.to, step.rotation)
-            }
-            None => {
-                let site = self.whole_site(&self.ground.occupied);
-                site.shift(piece, step.to, step.rotation)
-            }
+
+        let through = manner.through(piece.item.id);
+        let site = self.site_through(&nobody, through.map(|through| &through.furniture));
+        let is_in_the_way = if stays {
+            site.obstacle(piece, step.to, step.rotation)
+        } else {
+            self.obstacle_with(manner, piece, (step.to, step.rotation), riders)
+        };
+        if is_in_the_way.is_some() {
+            return Err(Refusal::NoSpace);
+        }
+        let keeps_height = through.is_some_and(|through| through.keeps_height);
+        match step.z.or(keeps_height.then_some(piece.z)) {
+            Some(z) => site.raise(piece, step.to, step.rotation, z),
+            None => site.shift(piece, step.to, step.rotation),
         }
     }
 
     /// Raises or lowers what stood on a piece by as much as the piece, so that each lands on what is under
     /// it.
-    fn lift(&mut self, mut pile: Vec<FloorItem>, by: f64, manner: Manner, is_redrawn: bool) {
+    fn lift(
+        &mut self,
+        mut pile: Vec<FloorItem>,
+        by: f64,
+        pace: u16,
+        is_redrawn: bool,
+        along: &[Who],
+    ) {
         if by > 0.0 {
             pile.reverse();
         }
@@ -252,16 +424,22 @@ impl<C: Client> Room<C> {
             let nobody = self.nobody();
             let site = self.whole_site(&nobody);
             if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, z) {
-                self.settle_piece(&piece, moved.clone(), is_redrawn);
+                self.settle_piece(&piece, moved.clone(), is_redrawn, along);
                 if !is_redrawn {
-                    self.wired.news.slide(&piece, &moved, manner.pace);
+                    self.wired.news.slide(&piece, &moved, pace);
                 }
             }
         }
     }
 
-    /// Puts a piece where it has gone, with everything that comes of it.
-    fn settle_piece(&mut self, piece: &FloorItem, moved: FloorItem, is_redrawn: bool) {
+    /// Puts a piece where it has gone, with everything that comes of it, but for whoever goes along with it.
+    fn settle_piece(
+        &mut self,
+        piece: &FloorItem,
+        moved: FloorItem,
+        is_redrawn: bool,
+        along: &[Who],
+    ) {
         let mut squares: Vec<Position> = piece.footprint().chain(moved.footprint()).collect();
         squares.sort_unstable();
         squares.dedup();
@@ -271,6 +449,6 @@ impl<C: Client> Room<C> {
             self.wired.news.redraw(piece.item.id);
         }
         self.tell_heights(&squares);
-        self.settle_people(&squares);
+        self.settle_all_but(along, &squares);
     }
 }
