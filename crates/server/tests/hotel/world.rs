@@ -30,6 +30,10 @@ const FORWARDED: &str = "X-Forwarded-For";
 /// Longer than anything here takes, and short enough to wait for when it does not come.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
 
+/// Between asking the same thing and asking it again until the answer is right. What is asked more than eleven times in
+/// two seconds is not heard any more.
+pub(crate) const BETWEEN_QUESTIONS: Duration = Duration::from_millis(200);
+
 /// How long a client waits that has been shown out before it goes anywhere.
 const SETTLING: Duration = Duration::from_millis(100);
 
