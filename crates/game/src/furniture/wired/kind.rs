@@ -117,6 +117,28 @@ pub enum EffectKind {
     Signal,
     /// The same, when the conditions are not met.
     SignalOtherwise,
+    /// It has people walk to furniture.
+    WalkTo,
+    /// It has people sit down where they are.
+    Sit,
+    /// It has people lie down where they are.
+    LieDown,
+    /// It has people walk fast.
+    Hurry,
+    /// It pushes people by a square, and turns them.
+    Push,
+    /// It pushes them by several.
+    PushFar,
+    /// It holds people where they are.
+    Freeze,
+    /// It lets them go.
+    Thaw,
+    /// It moves furniture to people.
+    Bring,
+    /// It moves people to furniture.
+    PutOn,
+    /// It moves furniture to other furniture.
+    Gather,
 }
 
 /// What a condition looks at.
@@ -140,6 +162,14 @@ pub enum CheckKind {
     Alike,
     /// Whether so much furniture or so many people have been found.
     Count,
+    /// Whether people are frozen.
+    Frozen,
+    /// Whether people have an effect on them.
+    Wearing,
+    /// Whether people have something in their hand.
+    Holding,
+    /// Whether people face some way.
+    Facing,
 }
 
 /// What an extra changes.
@@ -514,6 +544,15 @@ impl EffectKind {
                 .about(SIGNAL_LOTS)
                 .and(CHOSEN_PEOPLE)
                 .starting_with(&[0; 2]),
+            Self::WalkTo => Traits::of(1115, PICKS),
+            Self::Sit | Self::LieDown | Self::Hurry => Traits::of(1116, IDLE_PICKS),
+            Self::PushFar => Traits::of(1117, IDLE_PICKS),
+            Self::Push => Traits::of(42, IDLE_PICKS).and_people(),
+            Self::Freeze => Traits::of(31, IDLE_PICKS).and_people(),
+            Self::Thaw => Traits::of(32, IDLE_PICKS).and_people(),
+            Self::Bring => Traits::of(35, PICKS).about(ONE_LOT).and_people(),
+            Self::PutOn => Traits::of(43, PICKS).about(ONE_LOT).and_people(),
+            Self::Gather => Traits::of(34, PICKS).about(TWO_LOTS).and_walls(),
         }
     }
 }
@@ -536,6 +575,13 @@ impl CheckKind {
             (Self::Covered, true) => 18,
             (Self::Alike, true) => 19,
             (Self::Count, _) => 38,
+            (Self::Wearing, false) => 12,
+            (Self::Wearing, true) => 23,
+            (Self::Holding, false) => 25,
+            (Self::Holding, true) => 30,
+            (Self::Facing, _) => 37,
+            (Self::Frozen, false) => 1006,
+            (Self::Frozen, true) => 1007,
         };
         match self {
             Self::Matches => Traits {
@@ -561,6 +607,22 @@ impl CheckKind {
                 .about(COUNTED_LOT)
                 .and(CHOSEN_PEOPLE)
                 .starting_with(&[0, 5, 0]),
+            Self::Frozen | Self::Wearing => Traits {
+                quantifier: 2,
+                ..Traits::of(code, IDLE_PICKS)
+            },
+            Self::Holding => Traits {
+                quantifier: 2,
+                ..Traits::of(code, IDLE_PICKS)
+                    .and_people()
+                    .starting_with(&[2])
+            },
+            Self::Facing => Traits {
+                quantifier: 2,
+                ..Traits::of(code, IDLE_PICKS)
+                    .and_people()
+                    .starting_with(&[0])
+            },
         }
     }
 }
@@ -715,6 +777,17 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "move_group_step" => EffectKind::StepTogether,
         "send_signal" => EffectKind::Signal,
         "neg_send_signal" => EffectKind::SignalOtherwise,
+        "walk_to_furni" => EffectKind::WalkTo,
+        "sit" => EffectKind::Sit,
+        "lay" => EffectKind::LieDown,
+        "make_fast_walk" => EffectKind::Hurry,
+        "move_rotate_user" | "rotate_habbo" => EffectKind::Push,
+        "move_user_tiles" => EffectKind::PushFar,
+        "freeze" | "freeze_habbo" => EffectKind::Freeze,
+        "unfreeze" | "unfreeze_habbo" => EffectKind::Thaw,
+        "furni_to_user" | "tp_furni_to_habbo" => EffectKind::Bring,
+        "user_to_furni" => EffectKind::PutOn,
+        "furni_to_furni" | "move_furni_to_furni" => EffectKind::Gather,
         _ => return None,
     })
 }
@@ -744,6 +817,13 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "stuff_is" | "trgr_stuff_matches" => (CheckKind::Alike, false),
         "not_stuff_is" => (CheckKind::Alike, true),
         "slc_quantity" => (CheckKind::Count, false),
+        "freeze" => (CheckKind::Frozen, false),
+        "not_freeze" => (CheckKind::Frozen, true),
+        "wearing_effect" | "wears_effect" => (CheckKind::Wearing, false),
+        "not_wearing_fx" | "not_wears_effect" => (CheckKind::Wearing, true),
+        "has_handitem" | "wears_handitem" => (CheckKind::Holding, false),
+        "not_has_handitem" | "not_wears_handitem" => (CheckKind::Holding, true),
+        "actor_dir" => (CheckKind::Facing, false),
         _ => return None,
     })
 }

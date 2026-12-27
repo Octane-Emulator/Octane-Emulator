@@ -58,6 +58,11 @@ impl Bearing {
         self.effect
     }
 
+    /// Has them wear an effect the room is told of some other time.
+    pub(super) const fn set_effect(&mut self, effect: i32) {
+        self.effect = effect;
+    }
+
     /// Has them dance, and gives back what the room is told.
     pub(super) fn dance(&mut self, unit: i32, dance: i32) -> Result<Packet, WriteError> {
         self.dance = dance;

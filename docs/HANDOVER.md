@@ -20,8 +20,13 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Selectors, the filters beside them, the condition that counts what they find, and signals ("Wired" in
-ARCHITECTURE.md). Before that furniture that wired moves in groups, in a curve or as if it were thrown.
+Wired that does something with people: pushing and turning them, holding them, having them sit, lie down, hurry
+or walk somewhere, and taking them and furniture to each other ("Wired" in ARCHITECTURE.md), with the conditions
+that ask how somebody is. Before that selectors, filters and signals.
+
+Whether people have slid all the way is told apart from where they are: `Unit::shift` puts them there, and
+`Unit::report` says nothing of it until the pulse they were to keep still for is over. Whatever moves people next
+has to go through `pushing.rs` for that.
 
 A box can name a variable already (`furniture/wired/variable/`), but variables are worth nothing yet. Where a
 curve, a throw or a filter goes by one, it goes as if the variable were not there. The two selectors that go by
@@ -32,9 +37,9 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is whatever moves people. After it
-variables and links (furniture falls once there are variables), bots, games and scores,
-rewards and chests, and the creator tools.
+Wired, a block at a time and each in a pull request of its own. The next is variables and
+links (furniture falls once there are variables). After them bots, games and scores, rewards and chests, and the
+creator tools.
 
 ## Next, as proposed
 

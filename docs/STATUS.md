@@ -13,12 +13,12 @@ be done: friends, the shop, guilds, moderation, games. It is a hotel to try thin
 |---|---:|---:|---:|
 | Requests of a client that are read | 91 | 719 | 13% |
 | `:commands` | 63 | 145 | 43% |
-| Wired boxes | 82 | 317 | 26% |
+| Wired boxes | 100 | 317 | 32% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 963 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 979 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -54,23 +54,22 @@ There are 963 tests. Those named `fidelity` hold the Rust to what the emulator's
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 15 | 45 |
-| 🟡 | Effects | 21 | 123 |
-| 🟡 | Conditions | 15 | 90 |
+| 🟡 | Effects | 32 | 123 |
+| 🟡 | Conditions | 22 | 90 |
 | 🟡 | Extras | 13 | 39 |
 | 🟡 | Selectors | 18 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
 furniture that is moved, turned, sent after people or away from them, moved in groups, in curves or thrown, and
-those who go along with it. Selectors find the furniture and the people that boxes are about, and stacks have
-others go off with signals.
+those who go along with it. People are pushed, turned, held, seated, put on furniture and followed by it.
+Selectors find the furniture and the people that boxes are about, and stacks have others go off with signals.
 
 Still to come, in this order:
 
-1. whatever moves people
-2. variables and links, and with them furniture that falls
-3. bots, games and scores
-4. rewards and chests
-5. the creator tools
+1. variables and links, and with them furniture that falls
+2. bots, games and scores
+3. rewards and chests
+4. the creator tools
 
 ## What comes next
 

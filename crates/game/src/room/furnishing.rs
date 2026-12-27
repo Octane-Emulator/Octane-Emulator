@@ -146,12 +146,16 @@ impl<C: Client> Room<C> {
         let mut squares: Vec<Position> = moving.footprint().chain(moved.footprint()).collect();
         squares.sort_unstable();
         squares.dedup();
-        self.ground.arrangement.put(moved.clone());
+        self.ledger.enter(Entry::Changed((&moved).into()));
+        self.ground.arrangement.put(moved);
 
-        self.tell(packet::floor_item_changed(&moved));
+        self.notice_moved_away(&moving, position);
+        // What that has set off may have moved it on, or changed it.
+        if let Some(moved) = self.ground.arrangement.floor_item(id).cloned() {
+            self.tell(packet::floor_item_changed(&moved));
+        }
         self.tell_heights(&squares);
         self.settle_people(&squares);
-        self.ledger.enter(Entry::Changed((&moved).into()));
     }
 
     /// Hangs something on a wall somewhere else.
@@ -419,6 +423,15 @@ impl<C: Client> Room<C> {
     /// Does the same, but for some whom something else is about to be done with. Of a bot among them clients
     /// are still told where it is, as the emulator tells them.
     pub(super) fn settle_all_but(&mut self, except: &[Who], squares: &[Position]) {
+        self.settle_those(|_, at| squares.contains(&at), except);
+    }
+
+    /// Does it for somebody alone.
+    pub(super) fn settle_one(&mut self, who: Who) {
+        self.settle_those(|other, _| other == who, &[]);
+    }
+
+    fn settle_those(&mut self, whom: impl Fn(Who, Position) -> bool, except: &[Who]) {
         let now = self.wired.now();
         let mut records = Vec::new();
         let mut stopped = Vec::new();
@@ -432,7 +445,7 @@ impl<C: Client> Room<C> {
             .iter_mut()
             .map(|r| (Who::Bot(r.bot.id), &mut r.unit, &mut r.bearing));
         for (who, unit, bearing) in people.chain(bots) {
-            if !squares.contains(&unit.position()) {
+            if !whom(who, unit.position()) {
                 continue;
             }
             if except.contains(&who) {
@@ -457,7 +470,7 @@ impl<C: Client> Room<C> {
             .iter_mut()
             .map(|companion| (Who::Pet(companion.pet.id), &mut companion.unit));
         for (who, unit) in pets {
-            if squares.contains(&unit.position()) && !except.contains(&who) {
+            if whom(who, unit.position()) && !except.contains(&who) {
                 self.ground.settle(unit);
                 records.extend(unit.report(now));
             }

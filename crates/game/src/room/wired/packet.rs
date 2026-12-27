@@ -31,13 +31,20 @@ const SLIDING: i32 = 1;
 /// Furniture slides by itself, and not along with something else.
 const BY_ITSELF: i32 = 0;
 
-/// Furniture slides somewhere, and people go along with it.
+/// It keeps up with somebody.
+const WITH_SOMEBODY: i32 = 1;
+
+/// Furniture slides somewhere, people go along with it or by themselves, and some turn where they are.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when there is more of it than a packet holds.
-pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, WriteError> {
-    let count = slides.len() + rides.len();
+pub(super) fn movements(
+    slides: &[Slide],
+    rides: &[Ride],
+    turns: &[(i32, Direction)],
+) -> Result<Packet, WriteError> {
+    let count = slides.len() + rides.len() + turns.len();
     let mut packet = PacketWriter::with_capacity(MOVEMENTS, 4 + count * 56);
     packet.write_i32(i32::try_from(count).unwrap_or(i32::MAX));
     for slide in slides {
@@ -46,10 +53,9 @@ pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, Writ
         packet.write_i32(slide.id.get());
         packet.write_i32(slide.rotation.rotation().into());
         packet.write_i32(slide.pace.into());
-        // It has not been on its way for any time yet.
-        packet.write_i32(0);
-        packet.write_i32(BY_ITSELF);
-        packet.write_i32(0);
+        packet.write_i32(slide.elapsed.into());
+        packet.write_i32(slide.with.map_or(BY_ITSELF, |_| WITH_SOMEBODY));
+        packet.write_i32(slide.with.unwrap_or(0));
     }
     for ride in rides {
         packet.write_i32(SOMEBODY);
@@ -60,6 +66,13 @@ pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, Writ
         packet.write_i32(ride.head.rotation().into());
         packet.write_i32(ride.pace.into());
     }
+    for &(unit, way) in turns {
+        // Head and body turn together.
+        let way = i32::from(way.rotation());
+        for number in [TURNED, unit, way, way] {
+            packet.write_i32(number);
+        }
+    }
     Packet::seal(packet)
 }
 
@@ -69,12 +82,7 @@ pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, Writ
 ///
 /// None that can come of a few numbers.
 pub(super) fn turned(unit: i32, way: Direction) -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::with_capacity(MOVEMENTS, 5 * 4);
-    let way = i32::from(way.rotation());
-    for number in [1, TURNED, unit, way, way] {
-        packet.write_i32(number);
-    }
-    Packet::seal(packet)
+    movements(&[], &[], &[(unit, way)])
 }
 
 /// Furniture or people are about to move otherwise than usual.

@@ -349,10 +349,16 @@ impl<C: Client> Room<C> {
     }
 
     fn walk(&mut self, visit: VisitId, to: Position) {
+        if self.is_frozen(visit) {
+            return;
+        }
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
         if !visitor.clicks.admit(to) {
+            return;
+        }
+        if visitor.unit.may_walk() && self.wired.swallows_click(visit) {
             return;
         }
         let walked = visitor.walk(&mut self.ground, to);
@@ -380,11 +386,12 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Everybody's turn: they grow idle, then take a step. Gives back what the clients have to hear.
-    fn take_turns(&mut self, cycles: u32) -> Vec<StatusRecord> {
+    /// Everybody's turn: they grow idle, then take a step. Gives back of whom the clients have
+    /// to hear.
+    fn take_turns(&mut self, cycles: u32) -> Vec<Who> {
         self.carry_out_intents();
         let mut news = Vec::new();
-        let mut records = Vec::new();
+        let mut moved = Vec::new();
 
         for visitor in &mut self.visitors {
             let unit = visitor.unit.id();
@@ -410,7 +417,7 @@ impl<C: Client> Room<C> {
             let was_seated = visitor.is_seated();
             let was_down = was_seated || visitor.is_lying();
             if self.ground.step(&mut visitor.unit) {
-                records.extend(visitor.unit.report(self.wired.now()));
+                moved.push(Who::Visitor(visitor.visit));
             }
             if visitor.is_seated() && !was_seated {
                 news.extend(visitor.bearing.stop_dancing(unit));
@@ -432,16 +439,29 @@ impl<C: Client> Room<C> {
         for packet in news {
             self.tell(packet);
         }
-        self.run_bots(cycles, &mut records);
+        self.run_bots(cycles, &mut moved);
         // Where bots stay where they are, time stands still for pets.
         if self.settings.bots.may_walk {
-            self.run_pets(cycles, &mut records);
+            self.run_pets(cycles, &mut moved);
         }
         if self.pets_due.pass(cycles) {
             self.pets_due = Countdown::of(WRITE_DOWN_EVERY);
             self.write_down_pets();
         }
-        records
+        self.wired.have_stepped();
+        moved
+    }
+
+    /// Tells everybody where some people are now. Wired may have moved them since they took a step, and then
+    /// clients do not hear of that. What follows them goes along.
+    fn tell_of_steps(&mut self, moved: &[Who]) {
+        let now = self.wired.now();
+        let mut records = Vec::with_capacity(moved.len());
+        for &who in moved {
+            records.extend(self.unit_of_mut(who).and_then(|unit| unit.report(now)));
+        }
+        let steps = (!records.is_empty()).then(|| packet::user_status(&records));
+        self.have_all_follow(moved, steps);
     }
 
     /// Ends the visits of everybody `whom` is true of.
@@ -455,6 +475,7 @@ impl<C: Client> Room<C> {
                 continue;
             };
             let visitor = self.visitors.remove(index);
+            self.wired.part_with(who);
             self.ground.occupied.remove(visitor.unit.position());
             if let Some(packet) = self.sound(packet::user_removed(visitor.unit.id())) {
                 self.broadcast(&packet);
@@ -589,7 +610,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
 
         self.run_wired(cycles);
         let before = self.whereabouts_now();
-        let records = self.take_turns(cycles);
+        let moved = self.take_turns(cycles);
         self.notice_steps(&before);
         if let Some(rules) = self.settings.idling {
             self.show_out(Departure::Idle, |visitor| {
@@ -599,11 +620,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.show_out(Departure::Kicked, |visitor| {
             visitor.cycles_to_go == Some(0) && !visitor.is_leaving
         });
-        if !records.is_empty()
-            && let Some(packet) = self.sound(packet::user_status(&records))
-        {
-            self.broadcast(&packet);
-        }
+        self.tell_of_steps(&moved);
 
         if !self.visitors.is_empty() {
             return Next::Run;

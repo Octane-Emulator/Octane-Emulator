@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 369 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 382 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 379 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 382 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -836,6 +836,18 @@ piece faces on its way, whether it is seen to go on beyond where it lands, and w
 to where it goes and hops. Not every client can draw this, so each says when it comes in what it understands,
 and hears of nothing else.
 
+**People are moved as furniture is.** They are pushed a square or several, turned, put on a piece, or have one
+brought to them. They slide there in half a second or as long as an extra says, and `pushing.rs` says whether
+they can: not off the floor, and not onto somebody unless an extra lets them through. Clients would have them
+jump there if they heard where they are before that is over, so nothing is said of it until then, and only then
+have they walked onto what is there. Whoever was walking may go on to where they were going.
+
+**Furniture can keep up with somebody.** A piece that comes to somebody who walks goes along with every step
+they take from then on, until they stop. `following.rs` keeps what follows whom.
+
+**Whoever is held stays.** Freezing somebody puts an effect on them and has them go nowhere, whatever they
+click. Wired moves them all the same, and being taken somewhere else sets them free if the box says so.
+
 **Selectors look before anything else is done.** Each finds furniture or people, and what they find together is
 what the other boxes on the square can be about. Those that add something look first, in the order they lie in,
 then those that leave only some of it, and filters say last how much is left. One can be about what the others
@@ -858,7 +870,7 @@ anew.
 `wired.txt` in `server` holds every kind of box, set at random and with forms that will not do, by the
 emulator's own classes: what was sent in, what was written down, and what somebody who opens the box is shown.
 `wired_movers.txt` holds the same of the boxes that move furniture, and `wired_flights.txt` of those for groups,
-curves and throws. `wired_variables.txt` has which texts name a variable, and `furniture_facings.txt` what the
+curves and throws. `wired_people.txt` is of those for people. `wired_variables.txt` has which texts name a variable, and `furniture_facings.txt` what the
 drawings say and how furniture is turned by it. `furniture_wired.txt` and
 `furniture_restored.txt` in `game` hold what every behaviour is to wired. `wired_moves.txt` is 168 rooms at
 random, in which two people walk about, some with a bot beside them, and set off what moves furniture: where all
@@ -870,7 +882,11 @@ with groups, curves, throws and furniture that faces only some ways. In it no la
 between, for the same reason. `wired_selectors.txt` holds the boxes that find, filter, count and signal, and
 `wired_finds.txt` 224 rooms in which they do: what lights up, what is said to whom, and how all of the
 furniture is after each click. It says nothing of how antennas are written down, which the emulator does at one
-time and not at another. Beyond that, two clients did the same 59 things in both hotels and were told the same, but for the order within one packet, and this:
+time and not at another. `wired_pushes.txt` is 141 rooms in which people are pushed, held, seated, put on
+furniture and followed by it. A room ends in it where two pieces reach equally high, nobody is told to walk to a
+seat, on which a bot might be, and nobody is told to lie down where there is a bed; all three are in the tables of
+furniture, running rooms and commands. Beyond that, two clients did the same 59 things in both hotels and were
+told the same, but for the order within one packet, and this:
 
 | Thing | The emulator | Here |
 |---|---|---|
@@ -897,10 +913,15 @@ time and not at another. Beyond that, two clients did the same 59 things in both
 | The delay of a selector | is written down as it was sent, and means nothing | is written down as none |
 | Something other than a signal that an effect has happen | is seen to in the middle of the stack | is when the stack is done |
 | Somebody who hops and sets off to walk | is told of again where they are, whether they get anywhere or not | is, if there is a way to go |
+| Several people that are moved at once | are, in the order of a hash set | are, in the order they are found |
+| A piece that keeps up with somebody | is told to have been on its way for as long as the clock says since their step | for nothing in the cycle of the step, and for all of it after that |
+| What comes of having slid somewhere | does after so many milliseconds | does in the twentieth of a second that falls in, a whole one at least |
+| The delay of a box about people, if it is below nothing or too long | is kept by some | is the nearest there is |
+| People in a text that a box cannot be about | are kept by some, and mean whoever set it off | are written down as whoever set it off |
 
 Not here yet: what variables are worth, so that those a curve or a throw goes by are kept and shown and nothing
-else; having furniture fall, which a variable switches on; what is told of a throw on its way; whatever moves
-people but the teleporter; links; finding whoever is in a team, or by a variable, or by a gesture they have just made; a filter that goes by one; what bots, games, scores, rewards and chests do; names for things in messages but the few
+else; having furniture fall, which a variable switches on; what is told of a throw on its way; having
+people walk to furniture for a scene, which comes with the creator tools; links; finding whoever is in a team, or by a variable, or by a gesture they have just made; a filter that goes by one; what bots, games, scores, rewards and chests do; names for things in messages but the few
 of the first boxes, and the notice that a room's wired reads what is said; hiding the boxes of a room; and the
 menu for who may look into them, which goes by what the database says.
 

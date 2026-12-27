@@ -1,11 +1,12 @@
 //! What a client is shown of a wired box, what the box is set to when somebody sends the form back, and
 //! how that is written down.
 //!
-//! `tests/golden/wired.txt`, `wired_movers.txt` for what moves furniture and `wired_flights.txt` for what
-//! moves it in groups, along curves and through the air and `wired_selectors.txt` for what finds something
-//! or signals go through one box after the other: a `:` is followed by what a client is shown of it, a `=` by the text it is written down as, a `<` by one it is
-//! read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is another box of
-//! the same kind.
+//! `tests/golden/wired.txt` goes through one box after the other, and so do `wired_movers.txt` for what moves
+//! furniture, `wired_flights.txt` for what moves it in groups, along curves and through the air,
+//! `wired_selectors.txt` for what finds something or signals, and `wired_people.txt` for what is done with
+//! people. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
+//! `<` by one it is read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is
+//! another box of the same kind.
 
 use std::fmt::Write;
 use std::sync::Arc;
@@ -25,6 +26,7 @@ const GOLDEN: &str = include_str!("../golden/wired.txt");
 const MOVERS: &str = include_str!("../golden/wired_movers.txt");
 const FLIGHTS: &str = include_str!("../golden/wired_flights.txt");
 const SELECTORS: &str = include_str!("../golden/wired_selectors.txt");
+const PEOPLE: &str = include_str!("../golden/wired_people.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -47,11 +49,26 @@ const FLOOR: [Standing; 10] = [
 ];
 
 /// What the furniture that was picked for a box is written down as.
-const PICKS: [&str; 2] = ["itemIds", "pickedFurniIds"];
+const PICKS: [&str; 3] = ["itemIds", "pickedFurniIds", "targetItemIds"];
 
-/// People no box can be about: the whole room, where the client has no such choice. One box keeps the number
-/// all the same, and is about whoever set it off.
+/// People no box can be about: the whole room, where the client has no such choice. Some boxes keep the
+/// number all the same, and are about whoever set them off.
 const STRAY_USERS: &str = r#""userSource":900"#;
+
+/// The boxes that keep it.
+fn keeps_stray_users(behaviour: &str) -> bool {
+    let does = [
+        "wf_act_walk_to_furni",
+        "wf_act_sit",
+        "wf_act_lay",
+        "wf_act_make_fast_walk",
+        "wf_act_move_user_tiles",
+        "wf_act_unfreeze",
+        "wf_act_furni_to_user",
+        "wf_act_user_to_furni",
+    ];
+    behaviour.contains("group") || does.contains(&behaviour)
+}
 
 /// What hangs in it.
 const WALLS: [(i32, &str, &str); 2] = [
@@ -174,6 +191,17 @@ impl Bench {
             "wf_act_flee",
             "wf_act_move_furni_to",
             "wf_act_rel_mov",
+            "wf_act_furni_to_user",
+            "wf_act_user_to_furni",
+        ];
+        // Those of an old text it keeps as well, however long they are.
+        let keeps_any_delay = [
+            "wf_act_sit",
+            "wf_act_lay",
+            "wf_act_make_fast_walk",
+            "wf_act_furni_to_user",
+            "wf_act_user_to_furni",
+            "wf_act_furni_to_furni",
         ];
         let is_patrol = self.behaviour == "wf_act_move_to_dir";
         let is_group = self.behaviour.contains("group");
@@ -181,6 +209,8 @@ impl Bench {
             // These two keep any number for a source, and then go by what set them off.
             || (is_group && text.contains("Source\":77"))
             || (keeps_negative_delay.contains(&self.behaviour) && text.contains(r#""delay":-4"#))
+            || (keeps_any_delay.contains(&self.behaviour)
+                && (text == "-3" || text.starts_with("4000\t")))
             // It keeps what is no direction and no detour.
             || (is_patrol && text.starts_with("1\t0\t9"))
             || (is_patrol && text.starts_with('{') && !text.contains("start_direction"));
@@ -378,9 +408,14 @@ fn boxes_that_find_something_and_signal_are_too() {
     replay(SELECTORS);
 }
 
+#[test]
+fn boxes_about_what_is_done_with_people_are_too() {
+    replay(PEOPLE);
+}
+
 fn replay(golden: &'static str) {
     // The hotel the file is from has room for longer goodbyes than most.
-    let settings = [("hotel.wired.message.max_length", "500")];
+    let settings = [("hotel.wired.message.max_length", "512")];
     let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
     let house = House::new(&Settings::new(settings.into()));
     let any = item(500, 20, "default", "0", Mount::Floor);
@@ -422,7 +457,7 @@ fn replay(golden: &'static str) {
                 let has_it_twice = has_a_piece_twice(rest) && !has_a_piece_twice(&ours);
                 let ours = in_order(&ours);
                 let theirs = crate::Fields(rest.split('\t')).unescaped();
-                let is_stray = bench.behaviour.contains("group") && theirs.contains(STRAY_USERS);
+                let is_stray = keeps_stray_users(bench.behaviour) && theirs.contains(STRAY_USERS);
                 let theirs = if is_stray {
                     theirs.replace(STRAY_USERS, r#""userSource":0"#)
                 } else {

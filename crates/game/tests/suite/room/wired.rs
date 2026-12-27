@@ -16,6 +16,7 @@ use polaris_runtime::Room as _;
 
 mod finding;
 mod moves;
+mod people;
 mod riders;
 mod signals;
 

@@ -8,14 +8,15 @@
 //! a box that nobody has set.
 
 mod finding;
+mod pushing;
 mod signal;
 
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
-    Aspects, Beat, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay, Detour,
-    Effect, EffectKind, Extra, ExtraKind, Flock, FurniSource, Heading, Holder, Keyword, Lift,
-    LiftWay, Looks, Matching, Message, Patrol, Physics, Picks, Quantifier, Reach, Rule, Setup,
-    Shape, Snapshot, Tally, Throw, Trigger, TriggerKind, Turn, UserSource, Variable, Watch,
+    Aspects, Beat, Bidding, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay,
+    Detour, Effect, EffectKind, Extra, ExtraKind, Flock, FurniSource, Heading, Holder, Keyword,
+    Lift, LiftWay, Looks, Matching, Message, Patrol, Physics, Picks, Push, Quantifier, Reach, Rule,
+    Setup, Shape, Snapshot, Tally, Throw, Trigger, TriggerKind, Turn, UserSource, Variable, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -301,6 +302,27 @@ struct Text {
     signal_per_furni: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     signal_per_user: Option<bool>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    movement_direction: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rotation_direction: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tile_count: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    effect_id: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cancel_on_teleport: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    walk_mode: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_item_ids: Option<Vec<i32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    direction_mask: Option<i32>,
 }
 
 /// Two boxes have a field of this name: whether it matters which way furniture faces, and which way it
@@ -618,12 +640,24 @@ impl Source<'_> {
             | EffectKind::MoveTogether
             | EffectKind::StepTogether
             | EffectKind::Signal
-            | EffectKind::SignalOtherwise => ("", 0),
+            | EffectKind::SignalOtherwise
+            | EffectKind::Push
+            | EffectKind::PushFar
+            | EffectKind::Freeze
+            | EffectKind::Thaw => ("", 0),
             // This one was its delay and nothing else.
             EffectKind::ResetTimers => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
             EffectKind::Say | EffectKind::SayOtherwise if rest.is_empty() => ("", 0),
-            EffectKind::Toggle | EffectKind::Teleport => (delay, LONGEST_OLD_DELAY),
+            EffectKind::Toggle | EffectKind::Teleport | EffectKind::WalkTo => {
+                (delay, LONGEST_OLD_DELAY)
+            }
+            // These cannot be made out at all with more around it.
+            EffectKind::Sit | EffectKind::LieDown | EffectKind::Hurry
+                if delay.parse::<i32>().is_err() =>
+            {
+                ("", 0)
+            }
             // These had it at the end.
             EffectKind::Restore => {
                 let delay = self.old.split(':').nth(5);
@@ -729,10 +763,6 @@ impl Source<'_> {
     }
 
     fn effect(&self, kind: EffectKind) -> Effect {
-        let message = || {
-            let old = || self.old_effect().1.to_owned();
-            self.field(|text| &text.message).unwrap_or_else(old)
-        };
         let deed = match kind {
             EffectKind::Toggle => Deed::Toggle {
                 picks: self.effect_picks(),
@@ -741,17 +771,7 @@ impl Source<'_> {
             EffectKind::Shuffle => Deed::Shuffle(self.effect_picks()),
             EffectKind::ResetTimers => Deed::ResetTimers,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
-                message: Message {
-                    text: message(),
-                    users: self.users(),
-                    to_everybody: self.field(|text| &text.visibility_selection) == Some(1),
-                    bubble: self
-                        .field(|text| &text.bubble_style)
-                        .unwrap_or(Message::USUAL_BUBBLE),
-                    width: self
-                        .field(|text| &text.bubble_width_override)
-                        .and_then(Message::width_of),
-                },
+                message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
             },
             EffectKind::Teleport => Deed::Teleport {
@@ -761,7 +781,7 @@ impl Source<'_> {
             },
             EffectKind::Kick => Deed::Kick {
                 users: self.users(),
-                message: message(),
+                message: self.words(),
             },
             EffectKind::Call | EffectKind::CallOtherwise => Deed::Call {
                 picks: self.effect_picks(),
@@ -787,26 +807,7 @@ impl Source<'_> {
                     gap: Deed::gap(gap.unwrap_or(1)),
                 }
             }
-            EffectKind::Shift => {
-                let offset = |way: Option<i32>, distance: Option<i32>| {
-                    let distance = Deed::offset(distance.unwrap_or_default()).max(0);
-                    match way.unwrap_or_default() {
-                        0 => -distance,
-                        _ => distance,
-                    }
-                };
-                Deed::Shift {
-                    picks: self.plain_picks(),
-                    columns: offset(
-                        self.field(|text| &text.horizontal_direction),
-                        self.field(|text| &text.horizontal_distance),
-                    ),
-                    rows: offset(
-                        self.field(|text| &text.vertical_direction),
-                        self.field(|text| &text.vertical_distance),
-                    ),
-                }
-            }
+            EffectKind::Shift => self.shift(),
             EffectKind::Raise => Deed::Raise {
                 picks: self.plain_picks(),
                 lift: self.lift(),
@@ -823,10 +824,84 @@ impl Source<'_> {
                 signal: self.signal(),
                 is_negative: kind == EffectKind::SignalOtherwise,
             },
+            EffectKind::WalkTo => Deed::WalkTo {
+                picks: self.effect_picks(),
+                users: self.users(),
+                is_at_once: self.is_ticked(|text| &text.fast_teleport),
+            },
+            EffectKind::Sit => self.bid(Bidding::Sit),
+            EffectKind::LieDown => self.bid(Bidding::LieDown),
+            EffectKind::Hurry => self.bid(Bidding::Hurry),
+            EffectKind::Push => Deed::Push {
+                users: self.users(),
+                push: self.push(),
+            },
+            EffectKind::PushFar => Deed::PushFar {
+                users: self.users(),
+                push: self.push(),
+                squares: Push::squares(self.field(|text| &text.tile_count).unwrap_or_default()),
+            },
+            EffectKind::Freeze => Deed::Freeze {
+                users: self.users(),
+                freeze: self.freeze(),
+            },
+            EffectKind::Thaw => Deed::Thaw(self.users()),
+            EffectKind::Bring => Deed::Bring {
+                picks: self.effect_picks(),
+                users: self.users(),
+            },
+            EffectKind::PutOn => Deed::PutOn {
+                picks: self.effect_picks(),
+                users: self.users(),
+                resume: self.resume(),
+            },
+            EffectKind::Gather => self.gather(),
         };
         Effect {
             delay: self.delay(kind),
             deed,
+        }
+    }
+
+    /// What people read.
+    fn words(&self) -> String {
+        let old = || self.old_effect().1.to_owned();
+        self.field(|text| &text.message).unwrap_or_else(old)
+    }
+
+    fn message(&self) -> Message {
+        Message {
+            text: self.words(),
+            users: self.users(),
+            to_everybody: self.field(|text| &text.visibility_selection) == Some(1),
+            bubble: self
+                .field(|text| &text.bubble_style)
+                .unwrap_or(Message::USUAL_BUBBLE),
+            width: self
+                .field(|text| &text.bubble_width_override)
+                .and_then(Message::width_of),
+        }
+    }
+
+    /// Moving furniture some squares, where each way has a number and a distance.
+    fn shift(&self) -> Deed {
+        let offset = |way: Option<i32>, distance: Option<i32>| {
+            let distance = Deed::offset(distance.unwrap_or_default()).max(0);
+            match way.unwrap_or_default() {
+                0 => -distance,
+                _ => distance,
+            }
+        };
+        Deed::Shift {
+            picks: self.plain_picks(),
+            columns: offset(
+                self.field(|text| &text.horizontal_direction),
+                self.field(|text| &text.horizontal_distance),
+            ),
+            rows: offset(
+                self.field(|text| &text.vertical_direction),
+                self.field(|text| &text.vertical_distance),
+            ),
         }
     }
 
@@ -906,6 +981,9 @@ impl Source<'_> {
             CheckKind::Crowd => self.crowd(is_negated),
             CheckKind::Alike => self.alike(),
             CheckKind::Count => self.count(),
+            CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
+                self.people(kind)
+            }
         }
     }
 
@@ -1362,27 +1440,18 @@ impl Text {
             | Deed::Chase(picks)
             | Deed::Flee(picks) => Self::with(picks),
             Deed::ResetTimers => Self::default(),
-            Deed::Say { message, .. } => Self {
-                message: Some(message.text.clone()),
-                user_source: Some(message.users.number()),
-                visibility_selection: Some(message.to_everybody.into()),
-                bubble_style: Some(message.bubble),
-                bubble_width_override: Some(message.width.map_or(-1, i32::from)),
-                ..Self::default()
-            },
+            Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
                 users,
                 is_fast,
             } => Self {
                 fast_teleport: Some(*is_fast),
-                user_source: Some(users.number()),
-                ..Self::with(picks)
+                ..Self::with_and_about(picks, *users)
             },
-            Deed::Kick { users, message } => Self {
+            Deed::Kick { users, message } | Deed::Bid { users, message, .. } => Self {
                 message: Some(message.clone()),
-                user_source: Some(users.number()),
-                ..Self::default()
+                ..Self::about(*users)
             },
             Deed::Restore(snapshot) => Self {
                 items: Some(snapshot.looks.iter().map(Was::from).collect()),
@@ -1397,14 +1466,7 @@ impl Text {
                 rotation: Some(turn.0),
                 ..Self::with(picks)
             },
-            Deed::Patrol(patrol) => Self {
-                start_direction: name_of(patrol.start),
-                blocked_action: Some(patrol.detour.number()),
-                items: Some(patrol.courses.iter().map(Was::from).collect()),
-                furni_source: Some(patrol.source.number()),
-                block_on_user_collision: Some(patrol.hits_people),
-                ..Self::default()
-            },
+            Deed::Patrol(patrol) => Self::of_patrol(patrol),
             Deed::Join { picks, side, gap } => Self {
                 direction: Some(Facing::Way(*side)),
                 spacing: Some((*gap).into()),
@@ -1421,14 +1483,7 @@ impl Text {
                 vertical_distance: Some(rows.unsigned_abs().into()),
                 ..Self::with(picks)
             },
-            Deed::MoveTogether(flock) => Self {
-                target_is_user: Some(flock.to_people),
-                offset_x: Some(flock.columns.into()),
-                offset_y: Some(flock.rows.into()),
-                target_furni_source: Some(flock.beside.number()),
-                user_source: Some(flock.users.number()),
-                ..Self::with(&flock.picks)
-            },
+            Deed::MoveTogether(flock) => Self::of_flock(flock),
             Deed::Signal { signal, .. } => Self::of_signal(signal),
             Deed::StepTogether { picks, way } => Self {
                 direction: Some(Facing::Way(way.rotation().into())),
@@ -1441,6 +1496,72 @@ impl Text {
                 )),
                 ..Self::with(picks)
             },
+            Deed::WalkTo {
+                picks,
+                users,
+                is_at_once,
+            } => Self {
+                fast_teleport: Some(*is_at_once),
+                ..Self::with_and_about(picks, *users)
+            },
+            Deed::Push { users, push } => Self::of_push(*users, *push),
+            Deed::PushFar {
+                users,
+                push,
+                squares,
+            } => Self {
+                tile_count: Some((*squares).into()),
+                ..Self::of_push(*users, *push)
+            },
+            Deed::Freeze { users, freeze } => Self {
+                effect_id: Some(freeze.glow.into()),
+                cancel_on_teleport: Some(freeze.ends_elsewhere),
+                ..Self::about(*users)
+            },
+            Deed::Thaw(users) => Self::about(*users),
+            Deed::Bring { picks, users } => Self::with_and_about(picks, *users),
+            Deed::PutOn {
+                picks,
+                users,
+                resume,
+            } => Self {
+                walk_mode: Some(resume.number()),
+                ..Self::with_and_about(picks, *users)
+            },
+            Deed::Gather { picks, onto } => Self::of_gathering(picks, onto),
+        }
+    }
+
+    fn of_message(message: &Message) -> Self {
+        Self {
+            message: Some(message.text.clone()),
+            user_source: Some(message.users.number()),
+            visibility_selection: Some(message.to_everybody.into()),
+            bubble_style: Some(message.bubble),
+            bubble_width_override: Some(message.width.map_or(-1, i32::from)),
+            ..Self::default()
+        }
+    }
+
+    fn of_patrol(patrol: &Patrol) -> Self {
+        Self {
+            start_direction: name_of(patrol.start),
+            blocked_action: Some(patrol.detour.number()),
+            items: Some(patrol.courses.iter().map(Was::from).collect()),
+            furni_source: Some(patrol.source.number()),
+            block_on_user_collision: Some(patrol.hits_people),
+            ..Self::default()
+        }
+    }
+
+    fn of_flock(flock: &Flock) -> Self {
+        Self {
+            target_is_user: Some(flock.to_people),
+            offset_x: Some(flock.columns.into()),
+            offset_y: Some(flock.rows.into()),
+            target_furni_source: Some(flock.beside.number()),
+            user_source: Some(flock.users.number()),
+            ..Self::with(&flock.picks)
         }
     }
 
@@ -1505,6 +1626,14 @@ impl Text {
                 of,
                 items,
             } => Self::of_count(*comparison, *quantity, *of, items),
+            Check::People {
+                are,
+                users,
+                quantifier,
+            } => Self {
+                quantifier: any(*quantifier),
+                ..Self::of_people(*are, *users)
+            },
         }
     }
 

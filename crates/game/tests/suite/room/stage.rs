@@ -262,7 +262,12 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
         2703 => format!("picked up {}", body.read_string().unwrap()),
         3999 => (0..body.read_i32().unwrap())
             .map(|_| {
-                let [sort, _, _, x, y] = std::array::from_fn(|_| body.read_i32().unwrap());
+                let sort = body.read_i32().unwrap();
+                if sort == 3 {
+                    let [id, _, body] = std::array::from_fn(|_| body.read_i32().unwrap());
+                    return format!("{id} turns to {body}");
+                }
+                let [_, _, x, y] = std::array::from_fn(|_| body.read_i32().unwrap());
                 let [_, z] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
                 if sort == 0 {
                     let [id, _, _, _, pace] = std::array::from_fn(|_| body.read_i32().unwrap());
