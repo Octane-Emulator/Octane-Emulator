@@ -6,7 +6,7 @@ use std::sync::Arc;
 use polaris_game::furniture::{FloorItem, Limited, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
-use super::Category;
+use super::{Category, Make};
 
 /// A piece of furniture as a hotel has it: what a room has to know of it, and what may be done with
 /// a copy of it outside one.
@@ -18,6 +18,8 @@ use super::Category;
 pub struct Article {
     /// What it is.
     pub definition: Arc<Definition>,
+    /// What people call it.
+    pub title: String,
     /// What an inventory shows it among.
     pub category: Category,
     /// Whether it may be traded.
@@ -36,6 +38,10 @@ pub struct Article {
     pub sort: Sort,
     /// The effect that it is on a man, or 0.
     pub effect: i32,
+    /// The effect that it is on a woman, or 0.
+    pub effect_on_women: i32,
+    /// How a new copy of it is made.
+    pub make: Make,
 }
 
 /// What sort of thing there is to have. Not all of it is furniture.

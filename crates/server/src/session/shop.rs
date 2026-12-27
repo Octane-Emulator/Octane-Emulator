@@ -11,7 +11,13 @@ const INDEX: Header = Header::new(1195);
 const SEE_NEWEST: Header = Header::new(2150);
 const FIND: Header = Header::new(2594);
 const PRODUCTS: Header = Header::new(10081);
+const BREEDS: Header = Header::new(1756);
+const CHECK_NAME: Header = Header::new(2109);
+const BUY: Header = Header::new(3492);
 const RUNTIME: Header = Header::new(10082);
+
+/// How many of the same may be bought at once.
+const MOST_AT_ONCE: i32 = 100;
 
 /// How long the name may be that a client asks something under.
 const LONGEST_NAME: usize = 64;
@@ -19,7 +25,8 @@ const LONGEST_NAME: usize = 64;
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
-        PRODUCTS | RUNTIME => Some(Duration::from_millis(250)),
+        PRODUCTS | RUNTIME | BUY => Some(Duration::from_millis(250)),
+        BREEDS => Some(Duration::from_millis(500)),
         _ => None,
     }
 }
@@ -40,6 +47,12 @@ pub enum ShopRequest {
     },
     /// The offer of this number.
     Find(i32),
+    /// Somebody wants to buy something.
+    Buy(Wish),
+    /// Which breeds there are of the pet of this name.
+    Breeds(String),
+    /// Whether a pet may be called this.
+    CheckName(String),
     /// What many of the same cost.
     Discount,
     /// What gifts are wrapped in.
@@ -66,6 +79,19 @@ pub enum ShopRequest {
     },
 }
 
+/// What somebody wants to buy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wish {
+    /// The page it is on, or a number below zero when they have looked it up.
+    pub page: i32,
+    /// The number of the offer.
+    pub offer: i32,
+    /// What there is to say to it.
+    pub text: String,
+    /// How many of it.
+    pub amount: i32,
+}
+
 impl ShopRequest {
     /// Reads a request. `None` is one for something else.
     pub(super) fn read(
@@ -80,6 +106,14 @@ impl ShopRequest {
                 shop: body.read_string()?.into_owned(),
             },
             FIND => Self::Find(body.read_i32()?),
+            BUY => Self::Buy(Wish {
+                page: body.read_i32()?,
+                offer: body.read_i32()?,
+                text: body.read_string()?.into_owned(),
+                amount: body.read_i32()?.clamp(1, MOST_AT_ONCE),
+            }),
+            BREEDS => Self::Breeds(body.read_string()?.into_owned()),
+            CHECK_NAME => Self::CheckName(body.read_string()?.into_owned()),
             DISCOUNT => Self::Discount,
             GIFTS => Self::Gifts,
             SEE_NEWEST => Self::SeeNewest,

@@ -180,6 +180,29 @@ impl Booking {
         }
     }
 
+    /// What somebody pays for something in the shop, by the name of the purchase and what sets this
+    /// part of it apart. What is made up of more than one sort of thing goes by another name.
+    #[must_use]
+    pub fn purchase(
+        user: i32,
+        currency: Currency,
+        price: i32,
+        (purchase, part): (&str, &str),
+        is_mixed: bool,
+    ) -> Self {
+        let (what, reason) = if is_mixed {
+            ("catalog_payment_reserve", "catalog.payment.reserve")
+        } else {
+            ("catalog_purchase", "catalog.purchase")
+        };
+        Self {
+            name: Name::Only(format!("{purchase}:{part}")),
+            what,
+            note: purchase.to_owned(),
+            ..Self::grant(user, currency, price.saturating_neg(), reason)
+        }
+    }
+
     /// Credits for somebody who has traded for furniture that stood for them, by what the trade is
     /// written down as.
     #[must_use]

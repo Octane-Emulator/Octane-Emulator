@@ -18,13 +18,13 @@ use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
-use polaris_server::pet::{Fauna, Whereabouts};
+use polaris_server::pet::{Breed, Fauna, Whereabouts};
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
-use polaris_server::shop::Assortment;
+use polaris_server::shop::{Assortment, Good, NewBadge, Order, Outcome, Receipt, Refusal};
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::trade::Deal;
 use polaris_session::Ticket;
@@ -116,6 +116,12 @@ pub(crate) struct Tables {
     pub(crate) money: BTreeMap<(i32, i32), i32>,
     /// What is in the shop.
     pub(crate) assortment: Assortment,
+    /// The breeds of animals the shop has.
+    pub(crate) breeds: Vec<Breed>,
+    /// The badges users have.
+    pub(crate) badges: Vec<(i32, String)>,
+    /// Everything that was sold.
+    pub(crate) orders: Vec<Order>,
     /// What users have bought, the latest first.
     pub(crate) bought: BTreeMap<i32, Vec<i32>>,
     /// The newest offer users have seen.
@@ -176,6 +182,56 @@ impl Tables {
         };
         let money = self.money.get(&(user, currency)).copied();
         money.or_else(account).unwrap_or(0)
+    }
+
+    fn hand_over(&mut self, order: &Order, good: &Good, receipt: &mut Receipt) {
+        match good {
+            Good::Furniture {
+                article,
+                state,
+                is_pair,
+                ..
+            } => {
+                for _ in 0..if *is_pair { 2 } else { 1 } {
+                    let id = self.furniture.keys().last().map_or(1, |last| last + 1);
+                    let item = StoredItem {
+                        article: *article,
+                        state: state.clone(),
+                        limited: order.edition,
+                        rented_until: order.rented_until,
+                        ..sample::stored(id, order.user)
+                    };
+                    self.furniture.insert(id, item.clone());
+                    receipt.furniture.push(item);
+                }
+            }
+            Good::Badge(code) => {
+                self.badges.push((order.user, code.clone()));
+                receipt.badges.push(NewBadge {
+                    id: self.badges.len().try_into().unwrap(),
+                    code: code.clone(),
+                    owners: 1,
+                });
+            }
+            Good::Effect(effect) => receipt.effects.push(*effect),
+            Good::Bot { name, .. } => {
+                let bot = Bot {
+                    name: name.clone(),
+                    ..sample::bot(self.bots.len().try_into().unwrap(), order.user)
+                };
+                self.lodge(bot.clone(), 0, 0, 0);
+                receipt.bots.push(bot);
+            }
+            Good::Pet { name, breed, .. } => {
+                let pet = Pet {
+                    name: name.clone(),
+                    breed: *breed,
+                    ..sample::pet(self.pets.len().try_into().unwrap(), order.user)
+                };
+                self.shelter(pet.clone(), 0, 0, 0);
+                receipt.pets.push(pet);
+            }
+        }
     }
 
     fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
@@ -409,6 +465,43 @@ impl Store for Memory {
         Ok(self.tables()?.assortment.clone())
     }
 
+    fn buy(&self, order: &Order, _: &Fauna) -> Result<Outcome, StoreError> {
+        let mut tables = self.tables()?;
+        let mut receipt = Receipt::default();
+        for good in &order.goods {
+            if let Good::Badge(code) = good
+                && tables.badges.contains(&(order.user, code.clone()))
+            {
+                return Ok(Outcome::Refused(Refusal::HasBadge));
+            }
+        }
+        let (credits, points) = order.charge();
+        let part = |currency, amount| {
+            Booking::purchase(order.user, currency, amount, ("a purchase", "part"), false)
+        };
+        let bookings: Vec<Booking> = [
+            part(Currency::CREDITS, credits),
+            part(order.currency, points),
+        ]
+        .into_iter()
+        .filter(|booking| booking.amount != 0)
+        .collect();
+        let Verdict::Done(lines) = tables.book_money(&bookings) else {
+            return Ok(Outcome::Refused(Refusal::TooPoor));
+        };
+        let paid = bookings.iter().zip(lines);
+        receipt.paid = paid
+            .map(|(booking, line)| (booking.currency, booking.amount, line))
+            .collect();
+        for good in &order.goods {
+            tables.hand_over(order, good, &mut receipt);
+        }
+        tables.orders.push(order.clone());
+        let bought = tables.bought.entry(order.user).or_default();
+        bought.insert(0, order.offer);
+        Ok(Outcome::Done(Box::new(receipt)))
+    }
+
     fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {
         Ok(self
             .tables()?
@@ -609,7 +702,9 @@ impl Store for Memory {
     }
 
     fn fauna(&self) -> Result<Fauna, StoreError> {
-        Ok(self.tables()?.species.iter().cloned().collect())
+        let tables = self.tables()?;
+        let fauna: Fauna = tables.species.iter().cloned().collect();
+        Ok(fauna.with_breeds(tables.breeds.clone()))
     }
 
     fn serves(&self) -> Result<Vec<Serve>, StoreError> {

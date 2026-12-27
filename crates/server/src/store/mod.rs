@@ -36,7 +36,7 @@ use crate::purse::{Booking, Verdict};
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
-use crate::shop::Assortment;
+use crate::shop::{Assortment, Order, Outcome};
 use crate::trade::Deal;
 
 /// Where somebody is calling from.
@@ -154,6 +154,13 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database cannot say.
     fn assortment(&self) -> Result<Assortment, StoreError>;
+
+    /// Gives somebody everything they buy, and takes what it costs, or does neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn buy(&self, order: &Order, fauna: &Fauna) -> Result<Outcome, StoreError>;
 
     /// The offers somebody has bought from last, the latest first.
     ///

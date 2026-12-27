@@ -48,6 +48,9 @@ impl Hotel {
                     self.tell(id, packet::found(self.counter(now), offer));
                 }
             }
+            ShopRequest::Buy(wish) => self.buy(id, wish, now),
+            ShopRequest::Breeds(pet) => self.show_breeds(id, &pet),
+            ShopRequest::CheckName(name) => self.check_pet_name(id, &name),
             ShopRequest::Discount => self.tell(id, packet::discount(care)),
             ShopRequest::Gifts => self.tell(id, packet::gifts(&self.shop, care)),
             ShopRequest::SeeNewest => {
@@ -181,7 +184,7 @@ impl Hotel {
             .filter(|page| page.opens_for(shopper.rank, shopper.sees_numbers))
     }
 
-    fn shopper(&self, id: ConnectionId, now: Moment) -> Option<Shopper> {
+    pub(super) fn shopper(&self, id: ConnectionId, now: Moment) -> Option<Shopper> {
         let account = &self.guest(id)?.account;
         Some(Shopper {
             rank: account.rank.id,
@@ -190,7 +193,7 @@ impl Hotel {
         })
     }
 
-    fn counter(&self, now: Moment) -> Counter<'_> {
+    pub(super) fn counter(&self, now: Moment) -> Counter<'_> {
         Counter {
             shop: &self.shop,
             catalogue: &self.catalogue,

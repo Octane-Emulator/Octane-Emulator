@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 318 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, looking around in the shop, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 470 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop and buying in it, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 494 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -529,10 +529,22 @@ above, go by the order of its hash maps. Players see that order.
 
 | | The emulator | Here |
 |---|---|---|
+| What somebody buys | is written down, paid and handed over in one transaction for furniture, badges, effects, bots and pets, and in steps with refunds for anything mixed | is always one transaction. Mixed purchases keep their own name in the books |
+| Somebody who cannot pay after all | is told that it failed | is told what they lack |
+| How many limited copies somebody bought today | is counted while they are in, and read when they come | is counted by the database when they buy one |
+| Where a draw is for a copy | everybody is asked at once | one after the other, and the next is asked when the database has answered |
 | The numbers of a limited edition | shuffled, or highest first | shuffled, or lowest first |
 | What somebody bought lately | is kept while they are in, and is read when they come | is read when they open the page |
 
-Not here yet: buying, vouchers, the club, gifts and offers made to somebody in particular; how a member of the
+Buying is in [`hotel/buying.rs`](../crates/server/src/hotel/buying.rs), and begins with everything that can be told at
+once. What is in the offer is made into a list of [`Good`](../crates/server/src/shop/purchase.rs)s, and
+[`till.rs`](../crates/server/src/shop/till.rs) has the database make all of them and book the price, or neither. What
+somebody has changes only when it says so. The number of a limited copy is taken before that and put back if nothing
+comes of it. What somebody who buys something is told is held to the emulator's own packets.
+
+Not here yet: buying a whole room, furniture for guilds, discs with songs, clothes that are worn at once, icons of
+one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; vouchers, the
+club, gifts and offers made to somebody in particular; how a member of the
 builders' club stands, which follows their index; a page that sells a room, which shows what is in that room; what
 the recycler and the marketplace are told after `:update_catalogue`; and the warning to staff when somebody asks for
 a page that is hidden from them.

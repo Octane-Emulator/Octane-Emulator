@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
+use mysql::prelude::Queryable;
 use mysql::{PooledConn, params};
 use polaris_game::furniture::{Kind, Limited, Mount, Nature, Record, Spot};
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
-use super::{Article, Category, Place, Sort, StoredItem};
+use super::{Article, Category, Make, Place, Sort, StoredItem};
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -27,8 +28,8 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
     let rows: Vec<mysql::Row> = conn.exec(
         "SELECT id, sprite_id, public_name, item_name, type, width, length, stack_height, \
              allow_stack, allow_walk, allow_sit, allow_lay, allow_trade, allow_recycle, \
-             allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, interaction_type, \
-             interaction_modes_count, multiheight \
+             allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, effect_id_female, \
+             interaction_type, interaction_modes_count, multiheight \
          FROM items_base",
         (),
     )?;
@@ -57,6 +58,15 @@ pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<StoredItem>, Sto
         ),
         (user,),
     )?)
+}
+
+/// One copy, if there is such a one.
+pub(crate) fn one<C: Queryable>(
+    conn: &mut Prepared<C>,
+    item: i32,
+) -> Result<Option<StoredItem>, StoreError> {
+    let copies = stored(conn.exec(format!("{ITEMS} WHERE i.id = ?"), (item,))?)?;
+    Ok(copies.into_iter().next())
 }
 
 /// Writes down where in a room a copy is, and its state.
@@ -119,6 +129,7 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
     let heights: String = row.get_or("multiheight", String::new())?;
 
     Ok(Article {
+        title: public_name.clone(),
         category: Category::of(&behaviour, &name),
         is_tradable: row.flag("allow_trade")?,
         is_recyclable: row.flag("allow_recycle")?,
@@ -128,6 +139,8 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
         is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
         sort: Sort::of(&mount),
         effect: row.get("effect_id_male")?,
+        effect_on_women: row.get("effect_id_female")?,
+        make: Make::of(&behaviour, &name),
         definition: Arc::new(Definition {
             id: row.get("id")?,
             sprite: row.get("sprite_id")?,

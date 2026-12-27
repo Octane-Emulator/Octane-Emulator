@@ -456,6 +456,24 @@ fn shop(settings: &Settings) -> ShopCare {
         has_recycler: settings.flag("hotel.ecotron.enabled", false),
         has_marketplace: settings.flag("hotel.marketplace.enabled", false),
         announces_the_new: settings.flag("catalog.new_additions.enabled", true),
+        pause: settings.number("hotel.catalog.purchase.cooldown", usual.pause),
+        most_owned: settings.number("hotel.inventory.max.items", usual.most_owned),
+        daily: settings
+            .flag("hotel.catalog.ltd.limit.enabled", false)
+            .then(|| {
+                (
+                    settings.number("hotel.purchase.ltd.limit.daily.total", 0),
+                    settings.number("hotel.purchase.ltd.limit.daily.item", 0),
+                )
+            }),
+        draws_after: settings
+            .flag("hotel.catalog.ltd.raffle.enabled", false)
+            .then(|| {
+                settings
+                    .number("hotel.catalog.ltd.raffle.seconds", 10)
+                    .max(1)
+            }),
+        longest_engraving: settings.number("hotel.trophies.length.max", usual.longest_engraving),
         recycler_slots: settings.number("recycler.value", 8).clamp(1, 12),
         wrapping_costs: settings.number("hotel.gifts.special.price", 2),
         boxes: list("hotel.gifts.box_types", usual.boxes),

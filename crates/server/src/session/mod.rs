@@ -34,7 +34,7 @@ pub use navigator::NavigatorRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
-pub use shop::ShopRequest;
+pub use shop::{ShopRequest, Wish};
 pub use trade::TradeRequest;
 
 use crate::account::Account;
@@ -110,6 +110,10 @@ pub(crate) struct Guest {
     pub(crate) traded_at: Instant,
     /// When they last wrote to a friend.
     pub(crate) wrote_at: Option<Instant>,
+    /// When they last bought something, in seconds since 1970.
+    pub(crate) bought_at: i64,
+    /// Whether they are buying something, and it is not known what comes of it.
+    pub(crate) is_buying: bool,
 }
 
 impl Guest {
@@ -131,6 +135,8 @@ impl Guest {
             searched_at: None,
             traded_at: Instant::now(),
             wrote_at: None,
+            bought_at: 0,
+            is_buying: false,
         }
     }
 

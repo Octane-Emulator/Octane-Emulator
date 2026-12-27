@@ -138,6 +138,7 @@ pub fn article(id: i32) -> Article {
             states: 2,
             kind: Kind::named("default"),
         }),
+        title: format!("Box {id}"),
         category: Category::Plain,
         is_tradable: true,
         is_recyclable: true,
@@ -147,6 +148,8 @@ pub fn article(id: i32) -> Article {
         is_of_a_guild: false,
         sort: crate::furniture::Sort::Floor,
         effect: 0,
+        effect_on_women: 0,
+        make: crate::furniture::Make::Plain,
     }
 }
 

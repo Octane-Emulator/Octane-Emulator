@@ -8,6 +8,7 @@
 )]
 
 mod bots;
+mod buying;
 mod chat;
 mod commands;
 mod door;

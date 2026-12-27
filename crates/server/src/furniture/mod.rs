@@ -8,7 +8,9 @@ pub mod packet;
 
 mod catalogue;
 mod category;
+mod make;
 pub(crate) mod table;
 
 pub use catalogue::{Article, Catalogue, Place, Sort, StoredItem};
 pub use category::Category;
+pub use make::{Make, coloured};

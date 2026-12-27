@@ -1,0 +1,351 @@
+//! What is bought, in the database.
+
+use mysql::{PooledConn, Transaction, TxOpts, params};
+use polaris_persistence::Prepared;
+
+use super::purchase::{Effect, Good, NewBadge, Order, Outcome, Receipt, Refusal, Way};
+use crate::pet::Fauna;
+use crate::purse::table::book_within;
+use crate::purse::{Booking, Currency, Verdict};
+use crate::store::StoreError;
+use crate::{bot, furniture, pet};
+
+type Work<'a> = Prepared<Transaction<'a>>;
+
+/// What anybody has bought before this long ago does not count for a day, in seconds.
+const A_DAY: i64 = 86_400;
+
+/// Gives somebody all of what they buy and takes what it costs, or neither.
+pub(crate) fn buy(
+    conn: &mut Prepared<PooledConn>,
+    order: &Order,
+    fauna: &Fauna,
+) -> Result<Outcome, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let outcome = buy_within(&mut work, order, fauna)?;
+    match outcome {
+        Outcome::Done(_) => work.commit()?,
+        Outcome::Refused(_) => work.rollback()?,
+    }
+    Ok(outcome)
+}
+
+fn buy_within(work: &mut Work<'_>, order: &Order, fauna: &Fauna) -> Result<Outcome, StoreError> {
+    // Whatever else is done with their money waits for this.
+    let who: Option<i32> = work.exec_first(
+        "SELECT id FROM users WHERE id = ? FOR UPDATE",
+        (order.user,),
+    )?;
+    if who.is_none() {
+        return Ok(Outcome::Refused(Refusal::Impossible));
+    }
+    if let Some(refusal) = refusal(work, order)? {
+        return Ok(Outcome::Refused(refusal));
+    }
+
+    let mut receipt = Receipt::default();
+    for good in &order.goods {
+        if !hand_over(work, order, good, fauna, &mut receipt)? {
+            return Ok(Outcome::Refused(Refusal::Impossible));
+        }
+    }
+    if let (Some(edition), Some(first)) = (order.edition, receipt.furniture.first()) {
+        let sold = work.exec_iter(
+            "UPDATE catalog_items_limited SET user_id = ?, timestamp = ?, item_id = ? \
+             WHERE catalog_item_id = ? AND number = ? AND user_id = 0 LIMIT 1",
+            (order.user, order.now, first.id, order.offer, edition.number),
+        )?;
+        if sold.affected_rows() != 1 {
+            return Ok(Outcome::Refused(Refusal::Impossible));
+        }
+    }
+    if order.bubble > 0 {
+        let given = work.exec_iter(
+            "INSERT IGNORE INTO users_chat_styles (user_id, style_id, timestamp) VALUES (?, ?, ?)",
+            (order.user, order.bubble, order.now),
+        )?;
+        receipt.has_new_bubble = given.affected_rows() > 0;
+    }
+    if !pay(work, order, &mut receipt)? {
+        return Ok(Outcome::Refused(Refusal::TooPoor));
+    }
+    if !order.is_free {
+        write_down(work, order, &receipt)?;
+    }
+    Ok(Outcome::Done(Box::new(receipt)))
+}
+
+/// Why somebody may not have it, if there is anything.
+fn refusal(work: &mut Work<'_>, order: &Order) -> Result<Option<Refusal>, StoreError> {
+    if order.bubble > 0 && order.goods.is_empty() {
+        let has: Option<i32> = work.exec_first(
+            "SELECT style_id FROM users_chat_styles WHERE user_id = ? AND style_id = ?",
+            (order.user, order.bubble),
+        )?;
+        if has.is_some() {
+            return Ok(Some(Refusal::HasBubble));
+        }
+    }
+    if let Some((in_all, of_it)) = order.daily {
+        let bought: Option<(i64, i64)> = work.exec_first(
+            "SELECT COUNT(*), COUNT(IF(catalog_item_id = ?, 1, NULL)) \
+             FROM catalog_items_limited WHERE user_id = ? AND timestamp > ?",
+            (order.offer, order.user, order.now.saturating_sub(A_DAY)),
+        )?;
+        let (all, same) = bought.unwrap_or_default();
+        if all >= in_all.into() {
+            return Ok(Some(Refusal::EnoughToday(in_all)));
+        }
+        if same >= of_it.into() {
+            return Ok(Some(Refusal::EnoughOfItToday(of_it)));
+        }
+    }
+    for good in &order.goods {
+        match good {
+            Good::Badge(code) if order.is_single && has_badge(work, order.user, code)? => {
+                return Ok(Some(Refusal::HasBadge));
+            }
+            Good::Effect(effect) if order.way == Way::Mixed => {
+                let lasts: Option<i32> = work.exec_first(
+                    "SELECT duration FROM users_effects WHERE user_id = ? AND effect = ?",
+                    (order.user, effect.number),
+                )?;
+                if lasts.is_some_and(|lasts| lasts <= 0) {
+                    return Ok(Some(Refusal::HasEffect));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(None)
+}
+
+fn has_badge(work: &mut Work<'_>, user: i32, code: &str) -> Result<bool, StoreError> {
+    let has: Option<i32> = work.exec_first(
+        "SELECT id FROM users_badges WHERE user_id = ? AND badge_code = ? LIMIT 1",
+        (user, code),
+    )?;
+    Ok(has.is_some())
+}
+
+/// Makes one of the things that are in it. Says whether that can be done.
+fn hand_over(
+    work: &mut Work<'_>,
+    order: &Order,
+    good: &Good,
+    fauna: &Fauna,
+    receipt: &mut Receipt,
+) -> Result<bool, StoreError> {
+    match good {
+        Good::Furniture {
+            article,
+            state,
+            badge,
+            is_pair,
+            is_hopper,
+        } => {
+            let state = match badge {
+                Some((code, otherwise)) if !has_badge(work, order.user, code)? => otherwise,
+                _ => state,
+            };
+            let first = furnish(work, order, *article, state)?;
+            if *is_pair {
+                let second = furnish(work, order, *article, state)?;
+                work.exec_drop(
+                    "INSERT INTO items_teleports (teleport_one_id, teleport_two_id) VALUES (?, ?)",
+                    (first, second),
+                )?;
+                receipt
+                    .furniture
+                    .extend(furniture::table::one(work, first)?);
+                receipt
+                    .furniture
+                    .extend(furniture::table::one(work, second)?);
+                return Ok(true);
+            }
+            if *is_hopper {
+                work.exec_drop(
+                    "INSERT INTO items_hoppers (item_id, base_item) VALUES (?, ?)",
+                    (first, article),
+                )?;
+            }
+            receipt
+                .furniture
+                .extend(furniture::table::one(work, first)?);
+        }
+        Good::Badge(code) => {
+            if !has_badge(work, order.user, code)? {
+                receipt.badges.push(give_badge(work, order.user, code)?);
+            }
+        }
+        Good::Effect(effect) => receipt
+            .effects
+            .push(give_effect(work, order.user, *effect)?),
+        Good::Bot {
+            name,
+            motto,
+            figure,
+            gender,
+            kind,
+        } => {
+            let bot = id_of(&work.exec_iter(
+                "INSERT INTO bots (user_id, room_id, name, motto, figure, gender, type) \
+                 VALUES (?, 0, ?, ?, ?, ?, ?)",
+                (order.user, name, motto, figure, gender, kind),
+            )?);
+            let Some(bot) = bot::table::one(work, bot)? else {
+                return Ok(false);
+            };
+            receipt.bots.push(bot);
+        }
+        Good::Pet {
+            name,
+            species,
+            breed,
+            colour,
+        } => {
+            let pet = id_of(&work.exec_iter(
+                "INSERT INTO users_pets (user_id, room_id, name, race, type, color, experience, \
+                     energy, respect, created) VALUES (?, 0, ?, ?, ?, ?, 0, 100, 0, ?)",
+                (order.user, name, breed, species, colour, order.now),
+            )?);
+            let Some(pet) = pet::table::one(work, pet, fauna)? else {
+                return Ok(false);
+            };
+            receipt.pets.push(pet);
+        }
+    }
+    Ok(true)
+}
+
+/// The number of what was just written down.
+fn id_of<P: mysql::prelude::Protocol>(written: &mysql::QueryResult<'_, '_, '_, P>) -> i32 {
+    let id = written.last_insert_id().unwrap_or_default();
+    i32::try_from(id).unwrap_or_default()
+}
+
+/// Makes a copy of a piece for somebody, and says its number.
+fn furnish(
+    work: &mut Work<'_>,
+    order: &Order,
+    article: i32,
+    state: &str,
+) -> Result<i32, StoreError> {
+    let limited = order.edition.map_or_else(
+        || "0:0".to_owned(),
+        |edition| format!("{}:{}", edition.of, edition.number),
+    );
+    let item = id_of(&work.exec_iter(
+        "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, ?)",
+        (order.user, article, state, limited),
+    )?);
+    if let Some(until) = order.rented_until {
+        work.exec_drop("UPDATE items SET expires = ? WHERE id = ?", (until, item))?;
+    }
+    Ok(item)
+}
+
+fn give_badge(work: &mut Work<'_>, user: i32, code: &str) -> Result<NewBadge, StoreError> {
+    let id = id_of(&work.exec_iter(
+        "INSERT INTO users_badges (user_id, slot_id, badge_code) VALUES (?, 0, ?)",
+        (user, code),
+    )?);
+    let owners: Option<i32> = work.exec_first(
+        "SELECT COUNT(DISTINCT user_id) FROM users_badges WHERE badge_code = ?",
+        (code,),
+    )?;
+    Ok(NewBadge {
+        id,
+        code: code.to_owned(),
+        owners: owners.unwrap_or(1),
+    })
+}
+
+fn give_effect(work: &mut Work<'_>, user: i32, effect: Effect) -> Result<Effect, StoreError> {
+    // What somebody has for good they do not lose by having it for a while once more.
+    work.exec_drop(
+        "INSERT INTO users_effects (user_id, effect, total, duration) VALUES (?, ?, 1, ?) \
+         ON DUPLICATE KEY UPDATE total = LEAST(total + 1, 100), \
+             duration = IF(duration = 0, 0, VALUES(duration))",
+        (user, effect.number, effect.lasts),
+    )?;
+    let lasts: Option<i32> = work.exec_first(
+        "SELECT duration FROM users_effects WHERE user_id = ? AND effect = ?",
+        (user, effect.number),
+    )?;
+    Ok(Effect {
+        lasts: lasts.unwrap_or(effect.lasts),
+        ..effect
+    })
+}
+
+/// Takes what it costs. Says whether they have it.
+fn pay(work: &mut Work<'_>, order: &Order, receipt: &mut Receipt) -> Result<bool, StoreError> {
+    let unique: Option<String> = work.exec_first("SELECT UUID()", ())?;
+    let name = if order.way == Way::Mixed {
+        format!("catalog-payment:{}", order.user)
+    } else {
+        format!("catalog:{}:{}", order.user, order.offer)
+    };
+    let name = format!("{name}:{}", unique.unwrap_or_default());
+    let (credits, points) = order.charge();
+    let bookings: Vec<Booking> = [
+        (Currency::CREDITS, credits, "credits"),
+        (order.currency, points, "points"),
+    ]
+    .into_iter()
+    .filter(|&(_, amount, _)| amount > 0)
+    .map(|(currency, amount, what)| {
+        Booking::purchase(
+            order.user,
+            currency,
+            amount,
+            (&name, what),
+            order.way == Way::Mixed,
+        )
+    })
+    .collect();
+    if bookings.is_empty() {
+        return Ok(true);
+    }
+    let Verdict::Done(lines) = book_within(work, &bookings)? else {
+        return Ok(false);
+    };
+    let paid = bookings
+        .iter()
+        .map(|booking| (booking.currency, booking.amount.saturating_neg()));
+    receipt.paid = paid
+        .zip(lines)
+        .map(|((currency, amount), line)| (currency, amount, line))
+        .collect();
+    Ok(true)
+}
+
+fn write_down(work: &mut Work<'_>, order: &Order, receipt: &Receipt) -> Result<(), StoreError> {
+    let items: Vec<String> = receipt
+        .furniture
+        .iter()
+        .map(|item| item.id.to_string())
+        .collect();
+    let (credits, points) = if order.way == Way::Mixed {
+        (order.credits, order.points)
+    } else {
+        order.charge()
+    };
+    Ok(work.exec_drop(
+        "INSERT INTO logs_shop_purchases (timestamp, user_id, catalog_item_id, item_ids, \
+             catalog_name, cost_credits, cost_points, points_type, amount) \
+         VALUES (:now, :user, :offer, :items, :name, :credits, :points, :currency, :amount)",
+        params! {
+            "now" => order.now,
+            "user" => order.user,
+            "offer" => order.offer,
+            "items" => items.join(";"),
+            "name" => &order.name,
+            "credits" => credits,
+            "points" => points,
+            "currency" => order.currency.get(),
+            "amount" => order.amount,
+        },
+    )?)
+}

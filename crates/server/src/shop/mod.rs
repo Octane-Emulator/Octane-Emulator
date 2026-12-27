@@ -9,11 +9,14 @@ use std::hash::{BuildHasher, RandomState};
 
 mod contents;
 mod discount;
+pub mod notice;
 mod offer;
 mod order;
 pub mod packet;
 mod page;
+mod purchase;
 pub(crate) mod table;
+pub(crate) mod till;
 
 use contents::Contents;
 pub use discount::Discount;
@@ -21,6 +24,12 @@ pub use offer::{Offer, StoredOffer};
 use order::Slots;
 use page::Trait;
 pub use page::{Layout, Mode, Page, StoredPage, Wing};
+
+pub use purchase::{
+    Buyer, Effect, Good, NewBadge, Order, Outcome, PetWish, Receipt, Refusal, Way, pack,
+};
+
+use polaris_game::furniture::Limited;
 
 use crate::furniture::Catalogue;
 
@@ -60,6 +69,17 @@ pub struct ShopCare {
     pub ribbons: Vec<i32>,
     /// What many of the same cost.
     pub discount: Discount,
+    /// How many seconds there have to be between two purchases of somebody.
+    pub pause: i64,
+    /// How much may be in the inventory of somebody who buys something.
+    pub most_owned: usize,
+    /// How many copies of editions anybody may buy in a day, in all and of the same.
+    pub daily: Option<(i32, i32)>,
+    /// For how many seconds those are heard who want a copy of an edition, before lots are drawn for
+    /// it. `None` when whoever comes first has it.
+    pub draws_after: Option<u64>,
+    /// How long may be what is written on a trophy, in the client's way of counting.
+    pub longest_engraving: usize,
 }
 
 impl Default for ShopCare {
@@ -76,6 +96,11 @@ impl Default for ShopCare {
             boxes: vec![0, 1, 2, 3, 4, 5, 6, 8],
             ribbons: (0..=10).collect(),
             discount: Discount::default(),
+            pause: 1,
+            most_owned: 10_000,
+            daily: None,
+            draws_after: None,
+            longest_engraving: 300,
         }
     }
 }
@@ -288,6 +313,37 @@ impl Shop {
     pub fn left_of(&self, offer: i32) -> i32 {
         let left = self.editions.get(&offer).map_or(0, VecDeque::len);
         i32::try_from(left).unwrap_or(i32::MAX)
+    }
+
+    /// Takes the next number of an edition, which nobody else gets then.
+    pub(crate) fn take_copy(&mut self, offer: i32) -> Option<Limited> {
+        let of = self.offer(Wing::Normal, offer)?.record.edition;
+        let number = self.editions.get_mut(&offer)?.pop_front()?;
+        Some(Limited { number, of })
+    }
+
+    /// Puts a number back that nobody has got after all.
+    pub(crate) fn return_copy(&mut self, offer: i32, copy: Limited) {
+        if let Some(left) = self.editions.get_mut(&offer)
+            && !left.contains(&copy.number)
+        {
+            left.push_back(copy.number);
+        }
+    }
+
+    /// The offer on a page that somebody means by a number: its own, or else the one it is found by.
+    #[must_use]
+    pub fn meant(&self, page: &Page, number: i32, care: &ShopCare) -> Option<&Offer> {
+        let offers = &self.normal.offers;
+        if page.offers.contains(&number) {
+            return offers.get(&number);
+        }
+        let shown = self.on(Wing::Normal, page, care);
+        if let Some(offer) = shown.into_iter().find(|offer| offer.record.id == number) {
+            return Some(offer);
+        }
+        let all = page.unsorted.iter().filter_map(|id| offers.get(id));
+        all.into_iter().find(|offer| offer.record.finds == number)
     }
 
     /// Whether there is an end to an offer, and it has been reached.

@@ -10,6 +10,7 @@
 
 mod belongings;
 mod bots;
+mod buying;
 mod chat;
 mod command;
 mod door;
@@ -277,6 +278,8 @@ pub enum Message {
     },
     /// Something has become of money.
     Money(News),
+    /// Something has become of what somebody buys.
+    Buying(Box<buying::News>),
     /// Something of the shop has been looked up for whoever is on a connection.
     ShopBrowsed(ConnectionId, shop::Browse),
     /// Somebody who is not in the hotel, and is to be let trade or not, has been looked up: which user
@@ -374,6 +377,8 @@ pub struct Hotel {
     house: House,
     catalogue: Arc<Catalogue>,
     shop: Shop,
+    /// The editions that lots are to be drawn for, by their offers.
+    raffles: HashMap<i32, buying::Raffle>,
     /// When the shop was last read again.
     restocked_at: Option<Instant>,
     editor: Editor,
@@ -492,6 +497,7 @@ impl Hotel {
                 .checked_add(BETWEEN_CLEANINGS)
                 .unwrap_or_else(Instant::now),
             closes_at: None,
+            raffles: HashMap::new(),
         })
     }
 
@@ -505,6 +511,7 @@ impl Hotel {
                     self.take_turns(Moment::now());
                     self.clean_up(Moment::now());
                     self.pay_out(Moment::now());
+                    self.draw_lots(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -541,6 +548,7 @@ impl Hotel {
         let wakes_at = turn
             .into_iter()
             .chain(self.closes_at)
+            .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at])
             .chain(self.paydays.iter().map(|&(at, _)| at))
             .min();
@@ -607,6 +615,7 @@ impl Hotel {
             } => self.written((from, to), text, at, kept),
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Money(news) => self.money_moved(news),
+            Message::Buying(news) => self.buying_moved(*news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
             Message::TraderFound(trader, them) => self.trader_found(&trader, them),
             Message::Traded { trade, verdict } => self.traded(&trade, verdict),

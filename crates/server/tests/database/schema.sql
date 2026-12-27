@@ -369,6 +369,20 @@ CREATE TABLE `items_base` (
   KEY `idx_items_base_sprite_id` (`sprite_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `items_hoppers` (
+  `item_id` int(11) NOT NULL,
+  `base_item` int(11) NOT NULL,
+  KEY `idx_items_hoppers_item_id` (`item_id`),
+  KEY `idx_items_hoppers_base_item` (`base_item`,`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `items_teleports` (
+  `teleport_one_id` int(11) NOT NULL,
+  `teleport_two_id` int(11) NOT NULL,
+  KEY `teleport_one_id` (`teleport_one_id`) USING BTREE,
+  KEY `teleport_two_id` (`teleport_two_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `logs_economy` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `operation_id` varchar(96) NOT NULL,
@@ -574,6 +588,16 @@ CREATE TABLE `pet_actions` (
   `random_actions` varchar(100) NOT NULL DEFAULT '',
   `can_swim` enum('1','0') DEFAULT '0',
   PRIMARY KEY (`ID`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `pet_breeds` (
+  `race` int(11) NOT NULL,
+  `color_one` int(11) NOT NULL,
+  `color_two` int(11) NOT NULL,
+  `has_color_one` enum('0','1') NOT NULL DEFAULT '0',
+  `has_color_two` enum('0','1') NOT NULL DEFAULT '0',
+  `club_only` enum('0','1') NOT NULL DEFAULT '0',
+  UNIQUE KEY `idx_name` (`race`,`color_one`,`color_two`,`has_color_one`,`has_color_two`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `pet_commands` (
@@ -881,6 +905,17 @@ CREATE TABLE `users` (
   KEY `idx_users_mail` (`mail`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `users_badges` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `slot_id` int(11) NOT NULL DEFAULT 0,
+  `badge_code` varchar(32) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uq_users_badges_user_badge` (`user_id`,`badge_code`),
+  KEY `idx_users_badges_user_badge_slot` (`user_id`,`badge_code`,`slot_id`),
+  KEY `idx_users_badges_badge_user` (`badge_code`,`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `users_blocked` (
   `user_id` int(11) NOT NULL,
   `target_id` int(11) NOT NULL,
@@ -914,6 +949,15 @@ CREATE TABLE `users_currency` (
   `amount` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`user_id`,`type`) USING BTREE,
   KEY `amount` (`amount`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_effects` (
+  `user_id` int(11) NOT NULL,
+  `effect` int(11) NOT NULL,
+  `duration` int(11) NOT NULL DEFAULT 86400,
+  `activation_timestamp` int(11) NOT NULL DEFAULT -1,
+  `total` int(11) NOT NULL DEFAULT 1,
+  UNIQUE KEY `user_id` (`user_id`,`effect`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `users_favorite_rooms` (

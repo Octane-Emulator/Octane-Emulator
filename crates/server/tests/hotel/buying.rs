@@ -1,0 +1,462 @@
+//! Buying what is in the shop.
+
+use std::time::Duration;
+
+use polaris_game::room::pet::Species;
+use polaris_protocol::PacketReader;
+use polaris_server::House;
+use polaris_server::chat::Bubble;
+use polaris_server::furniture::{Article, Make, Sort};
+use polaris_server::pet::Breed;
+use polaris_server::purse::{Currency, Purse};
+use polaris_server::sample;
+use polaris_server::shop::{Assortment, Good, ShopCare, StoredEdition, StoredOffer, StoredPage};
+
+use crate::memory::Tables;
+use crate::people::*;
+use crate::world::{Client, World, number};
+
+const SOLD_OUT: u16 = 377;
+const BOUGHT: u16 = 869;
+const DRAWN_LATER: u16 = 933;
+const FAILED: u16 = 1404;
+const NAME_CHECKED: u16 = 1503;
+const NOTICE: u16 = 1992;
+const PET_ADDED: u16 = 2101;
+const NEW_THINGS: u16 = 2103;
+const CHANGED: u16 = 2275;
+const DRAWN: u16 = 2316;
+const BADGE: u16 = 2493;
+const BUBBLE: u16 = 2580;
+const EFFECT: u16 = 2867;
+const OUT_OF_DATE: u16 = 3151;
+const BREEDS: u16 = 3331;
+const CREDITS: u16 = 3475;
+const UNAVAILABLE: u16 = 3770;
+const ALERT: u16 = 3801;
+const TOO_POOR: u16 = 3914;
+
+fn called(id: i32, name: &str, sort: Sort, make: Make) -> Article {
+    let article = sample::article(id);
+    let mut definition = (*article.definition).clone();
+    name.clone_into(&mut definition.name);
+    Article {
+        definition: definition.into(),
+        sort,
+        make,
+        effect: 9,
+        effect_on_women: 10,
+        ..article
+    }
+}
+
+fn offer(id: i32) -> StoredOffer {
+    StoredOffer {
+        id,
+        contents: id.to_string(),
+        page: 1,
+        name: format!("offer {id}"),
+        credits: 3,
+        points: 2,
+        currency: 5,
+        amount: 1,
+        is_cheaper_by_the_dozen: true,
+        finds: id + 1000,
+        ..StoredOffer::default()
+    }
+}
+
+fn page(id: i32, layout: &str) -> StoredPage {
+    StoredPage {
+        id,
+        parent: -1,
+        layout: layout.to_owned(),
+        min_rank: 1,
+        is_visible: true,
+        is_enabled: true,
+        ..StoredPage::default()
+    }
+}
+
+/// One of every sort of thing, each under the number of its offer. Of 9 there are two.
+fn shop(tables: &mut Tables) {
+    rooms(tables);
+    let floor = |id, name, make| called(id, name, Sort::Floor, make);
+    tables.catalogue = vec![
+        floor(1, "chair", Make::Plain),
+        floor(2, "trophy", Make::Engraved),
+        floor(3, "door", Make::Pair),
+        called(4, "ACH_1", Sort::Badge, Make::Plain),
+        called(5, "avatar_effect", Sort::Effect, Make::Plain),
+        called(6, "bot_bartender", Sort::Robot, Make::Plain),
+        called(7, "a0 pet3", Sort::Pet, Make::Plain),
+        floor(8, "guild_chair", Make::Guild),
+        floor(9, "rare", Make::Plain),
+    ];
+    let mut offers: Vec<StoredOffer> = (1..=9).map(offer).collect();
+    "permanent".clone_into(&mut offers[4].details);
+    "name:Bob;motto:Hi;figure:hd-1-1;gender:f".clone_into(&mut offers[5].details);
+    "bot_bartender".clone_into(&mut offers[5].name);
+    offers[8].edition = 2;
+    offers.push(StoredOffer {
+        is_for_the_club: true,
+        contents: "1".to_owned(),
+        ..offer(10)
+    });
+    offers.push(StoredOffer {
+        contents: "1".to_owned(),
+        page: 2,
+        ..offer(11)
+    });
+    offers.push(StoredOffer {
+        // There is no such piece: it is only the bubble.
+        contents: "99".to_owned(),
+        ..offer(12)
+    });
+    tables.bubbles = vec![Bubble {
+        number: 77,
+        sold_by: 12,
+        permission: String::new(),
+    }];
+    tables.species = vec![Species {
+        number: 3,
+        ..Species::default()
+    }];
+    let breed = |number, is_for_the_club| Breed {
+        species: 3,
+        colours: (number, number),
+        has_colours: (true, false),
+        is_for_the_club,
+    };
+    tables.breeds = vec![breed(1, false), breed(2, true)];
+    tables.assortment = Assortment {
+        pages: vec![
+            page(1, "default_3x3"),
+            StoredPage {
+                min_rank: 5,
+                ..page(2, "default_3x3")
+            },
+            page(3, "recent_purchases"),
+            page(4, "club_gift"),
+        ],
+        offers,
+        editions: [(
+            9,
+            StoredEdition {
+                total: 2,
+                left: vec![1, 2],
+            },
+        )]
+        .into(),
+        ..Assortment::default()
+    };
+    for user in 1..=4 {
+        for (currency, much) in [(-1, 100), (5, 50)] {
+            tables.money.insert((user, currency), much);
+        }
+        with(tables, user, |account| {
+            account.purse = Purse::new([(Currency::CREDITS, 100), (Currency::new(5), 50)]);
+        });
+    }
+}
+
+/// A hotel in which nobody has to wait before they buy more.
+fn quick() -> House {
+    House {
+        shop: ShopCare {
+            pause: 0,
+            shuffles_editions: false,
+            ..ShopCare::default()
+        },
+        ..World::house()
+    }
+}
+
+async fn buy(client: &mut Client, page: i32, offer: i32, text: &str, amount: i32) {
+    // The same is not heard twice within so long.
+    tokio::time::sleep(Duration::from_millis(260)).await;
+    client
+        .say(3492, |body| {
+            body.write_i32(page);
+            body.write_i32(offer);
+            body.write_string(text).unwrap();
+            body.write_i32(amount);
+        })
+        .await;
+}
+
+fn first_state(world: &World) -> String {
+    world.change(|tables| tables.furniture.values().next().unwrap().state.clone())
+}
+
+#[tokio::test]
+async fn somebody_buys_a_chair() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    one.so_far().await;
+    buy(&mut one, 1, 1, "", 1).await;
+    assert_eq!(
+        one.hear(5).await,
+        [CREDITS, CHANGED, NEW_THINGS, BOUGHT, OUT_OF_DATE]
+    );
+    world.change(|tables| {
+        assert_eq!((tables.has(1, -1), tables.has(1, 5)), (97, 48));
+        assert_eq!(tables.furniture[&1].owner, 1);
+    });
+    // By the number it is looked up by, from no page. Six for the price of five.
+    buy(&mut one, 1, 1001, "", 6).await;
+    assert_eq!(number(&one.until(BOUGHT).await), 1);
+    buy(&mut one, -1, 1, "", 1).await;
+    one.until(BOUGHT).await;
+    world.change(|tables| {
+        assert_eq!((tables.has(1, -1), tables.furniture.len()), (79, 8));
+    });
+}
+
+#[tokio::test]
+async fn what_somebody_may_not_buy_they_are_told() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        with(tables, 1, |one| {
+            one.purse = Purse::new([(Currency::CREDITS, 2), (Currency::new(5), 50)]);
+        });
+        with(tables, 2, |two| two.is_safety_locked = true);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    for (page, offer, amount, header, why) in [
+        // For others, not there, on no page of it, and made for a guild.
+        (2, 11, 1, FAILED, 0),
+        (9, 1, 1, FAILED, 0),
+        (1, 11, 1, FAILED, 0),
+        (4, 1, 1, FAILED, 0),
+        (-1, 11, 1, FAILED, 0),
+        (3, 1, 1, FAILED, 0),
+        (1, 10, 1, UNAVAILABLE, 1),
+        (1, 9, 5, TOO_POOR, 0),
+    ] {
+        buy(&mut one, page, offer, "", amount).await;
+        let body = one.until(header).await;
+        if header == TOO_POOR {
+            assert_eq!(body, [1, 0, 0, 0, 0, 5]);
+        } else {
+            assert_eq!(number(&body), why, "{page} {offer}");
+        }
+    }
+    let mut two = world.log_in(2).await;
+    buy(&mut two, 1, 1, "", 1).await;
+    two.until(ALERT).await;
+    assert_eq!(number(&two.until(UNAVAILABLE).await), 2);
+    let mut three = world.log_in(3).await;
+    buy(&mut three, 1, 8, "", 1).await;
+    assert_eq!(number(&three.until(FAILED).await), 0);
+    world.change(|tables| assert_eq!(tables.orders, []));
+}
+
+#[tokio::test]
+async fn somebody_has_to_wait_before_they_buy_more() {
+    let house = House {
+        shop: ShopCare {
+            pause: 60,
+            ..quick().shop
+        },
+        ..World::house()
+    };
+    let world = World::open(house, shop).await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 1, "", 1).await;
+    one.until(BOUGHT).await;
+    buy(&mut one, 1, 1, "", 1).await;
+    assert_eq!(number(&one.until(FAILED).await), 0);
+}
+
+#[tokio::test]
+async fn a_trophy_says_whose_it_is() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 2, "For\tnothing", 1).await;
+    one.until(BOUGHT).await;
+    let state = first_state(&world);
+    let parts: Vec<&str> = state.split('\t').collect();
+    let [name, date, text] = parts.as_slice() else {
+        panic!("{state:?}");
+    };
+    assert_eq!((*name, *text), ("user-1", "Fornothing"));
+    assert_eq!(date.split('-').count(), 3);
+}
+
+#[tokio::test]
+async fn doors_are_sold_two_at_a_time() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 3, "", 1).await;
+    let body = one.until(NEW_THINGS).await;
+    let mut body = PacketReader::new(&body);
+    let numbers: Vec<i32> = (0..5).map(|_| body.read_i32().unwrap()).collect();
+    assert_eq!(numbers, [1, 1, 2, 1, 2]);
+}
+
+#[tokio::test]
+async fn a_badge_is_had_once() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 4, "", 1).await;
+    one.until(BADGE).await;
+    assert_eq!(text(&mut one, NOTICE).await, "received.badge");
+    one.until(BOUGHT).await;
+    buy(&mut one, 1, 4, "", 1).await;
+    assert_eq!(number(&one.until(FAILED).await), 1);
+    world.change(|tables| assert_eq!(tables.has(1, -1), 97));
+}
+
+#[tokio::test]
+async fn an_effect_is_as_somebody_is_drawn() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 5, "", 1).await;
+    let effect = one.until(EFFECT).await;
+    assert_eq!(number(&effect), 9);
+    // For good.
+    assert_eq!(effect.last(), Some(&1));
+}
+
+#[tokio::test]
+async fn bots_and_pets_are_bought_with_their_names() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 6, "", 1).await;
+    one.until(BOUGHT).await;
+    for (text, header, why) in [
+        ("Rex\n1", UNAVAILABLE, 0),
+        ("R x\n1\nFFFFFF", UNAVAILABLE, 0),
+        ("Rexy\n9\nFFFFFF", FAILED, 0),
+        ("Rexy\n1\nblue", FAILED, 0),
+        // For the club.
+        ("Rexy\n2\nFFFFFF", FAILED, 0),
+    ] {
+        buy(&mut one, 1, 7, text, 1).await;
+        assert_eq!(number(&one.until(header).await), why, "{text:?}");
+    }
+    buy(&mut one, 1, 7, "Rexy\n1\nFFFFFF", 1).await;
+    one.until(PET_ADDED).await;
+    one.until(BOUGHT).await;
+    world.change(|tables| {
+        let bot = &tables.orders[0].goods[0];
+        let Good::Bot { kind, gender, .. } = bot else {
+            panic!("{bot:?}");
+        };
+        assert_eq!((kind.as_str(), gender.as_str()), ("bartender", "F"));
+        assert_eq!(tables.pets.values().next().unwrap().1.pet.name, "Rexy");
+    });
+}
+
+#[tokio::test]
+async fn nobody_has_more_bots_than_they_may() {
+    let mut house = quick();
+    house.bots.per_person = 0;
+    house.pets.per_person = 0;
+    let world = World::open(house, shop).await;
+    let mut one = world.log_in(1).await;
+    for offer in [6, 7] {
+        buy(&mut one, 1, offer, "Rexy\n1\nFFFFFF", 1).await;
+        one.until(ALERT).await;
+        assert_eq!(number(&one.until(UNAVAILABLE).await), 2);
+    }
+}
+
+#[tokio::test]
+async fn there_is_an_end_to_an_edition() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    for _ in 0..2 {
+        // However many are asked for, it is one.
+        buy(&mut one, 1, 9, "", 5).await;
+        one.until(BOUGHT).await;
+    }
+    buy(&mut one, 1, 9, "", 1).await;
+    one.until(SOLD_OUT).await;
+    let numbers = world.change(|tables| {
+        let sold = tables.furniture.values();
+        sold.map(|item| item.limited.unwrap().number)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(numbers, [1, 2]);
+}
+
+#[tokio::test]
+async fn lots_are_drawn_for_what_many_want() {
+    let mut house = quick();
+    house.shop.draws_after = Some(1);
+    let world = World::open(house, |tables| {
+        shop(tables);
+        tables.assortment.editions.get_mut(&9).unwrap().left = vec![2];
+    })
+    .await;
+    let mut people = together(&world).await;
+    for client in &mut people {
+        buy(client, 1, 9, "", 1).await;
+        assert_eq!(text(client, DRAWN_LATER).await, "rare");
+    }
+    let mut results = Vec::new();
+    for client in &mut people {
+        results.push(client.until(DRAWN).await.last().copied());
+    }
+    results.sort_unstable();
+    assert_eq!(results, [Some(0), Some(1)]);
+    world.change(|tables| assert_eq!(tables.orders.len(), 1));
+}
+
+#[tokio::test]
+async fn a_bubble_can_be_worn_once_it_is_bought() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 12, "", 1).await;
+    one.until(BOUGHT).await;
+    assert_eq!(one.until(BUBBLE).await, [1, 0, 0, 0, 77]);
+}
+
+#[tokio::test]
+async fn what_somebody_had_before_they_can_have_again() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        tables.bought.insert(1, vec![1, 11]);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 3, 1, "", 1).await;
+    one.until(BOUGHT).await;
+    // Not any more, for its page is for others.
+    buy(&mut one, 3, 11, "", 1).await;
+    assert_eq!(number(&one.until(FAILED).await), 0);
+}
+
+#[tokio::test]
+async fn somebody_asks_about_a_pet_before_they_buy_it() {
+    let world = World::open(quick(), shop).await;
+    let mut one = world.log_in(1).await;
+    for pet in ["a0 pet99", "a0 pet3x", "a0 pet3"] {
+        one.say(1756, |body| body.write_string(pet).unwrap()).await;
+        tokio::time::sleep(Duration::from_millis(510)).await;
+    }
+    let body = one.until(BREEDS).await;
+    let mut body = PacketReader::new(&body);
+    assert_eq!(body.read_string().unwrap(), "a0 pet3");
+    assert_eq!(body.read_i32().unwrap(), 2);
+
+    for (name, code, detail) in [
+        ("Rexy", 0, "Rexy"),
+        ("Rexyyyyyyyyyyyyyyyyy", 1, "15"),
+        ("Re", 2, "3"),
+        ("R!e x!", 3, "! "),
+    ] {
+        one.say(2109, |body| {
+            body.write_string(name).unwrap();
+            body.write_i32(0);
+        })
+        .await;
+        let body = one.until(NAME_CHECKED).await;
+        let mut body = PacketReader::new(&body);
+        assert_eq!(body.read_i32().unwrap(), code);
+        assert_eq!(body.read_string().unwrap(), detail);
+    }
+}

@@ -19,7 +19,13 @@ const ITEMS_PER_PACKET: usize = 1000;
 const MONEY_NAMES: [&str; 4] = ["CF_", "CFC_", "PF_", "DF_"];
 
 /// The number of a kind of new thing, of which furniture is the first.
-const FURNITURE: i32 = 1;
+pub const FURNITURE: i32 = 1;
+/// The client's number for pets among what is new.
+pub const PET: i32 = 3;
+/// The client's number for badges among what is new.
+pub const BADGE: i32 = 4;
+/// The client's number for bots among what is new.
+pub const BOT: i32 = 5;
 
 /// Everything somebody has. Copies of what is not in the catalogue are left out.
 ///
@@ -94,6 +100,24 @@ pub fn items_are_new(items: impl ExactSizeIterator<Item = ItemId>) -> Result<Pac
     packet.write_i32(length(items.len()));
     for id in items {
         packet.write_i32(id.get());
+    }
+    Packet::seal(packet)
+}
+
+/// Somebody has new things of several kinds, each by the client's number for it.
+///
+/// # Errors
+///
+/// [`WriteError`] when they are more than fit in a packet.
+pub fn things_are_new(things: &[(i32, Vec<i32>)]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(NEW_THINGS);
+    packet.write_i32(length(things.len()));
+    for (kind, ids) in things {
+        packet.write_i32(*kind);
+        packet.write_i32(length(ids.len()));
+        for &id in ids {
+            packet.write_i32(id);
+        }
     }
     Packet::seal(packet)
 }

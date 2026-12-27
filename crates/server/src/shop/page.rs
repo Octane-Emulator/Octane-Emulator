@@ -276,6 +276,23 @@ impl Page {
             && (!self.record.is_for_the_club || is_in_club)
     }
 
+    /// Whether what is on it is bought like anything else. The club's own pages, gifts for it and
+    /// whole rooms are not.
+    #[must_use]
+    pub fn sells_offers(&self) -> bool {
+        !matches!(
+            self.layout.name,
+            "club_gifts"
+                | "club_buy"
+                | "vip_buy"
+                | "loyalty_vip_buy"
+                | "builders_club_frontpage"
+                | "builders_club_addons"
+                | "builders_club_loyalty"
+                | "room_bundle"
+        )
+    }
+
     /// Whether somebody is shown that it is there, who asks for this mode.
     #[must_use]
     pub fn is_listed_for(&self, rank: i32, is_in_club: bool, mode: Mode) -> bool {
