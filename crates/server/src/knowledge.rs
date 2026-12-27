@@ -8,6 +8,7 @@ use polaris_game::room::bot::Serve;
 use crate::account::Ranks;
 use crate::chat::{Bubble, Word};
 use crate::furniture::Catalogue;
+use crate::navigator::Directory;
 use crate::pet::Fauna;
 use crate::store::{Store, StoreError};
 
@@ -28,6 +29,8 @@ pub struct Knowledge {
     pub menu: Arc<[Serve]>,
     /// The animals there are.
     pub fauna: Fauna,
+    /// How it sorts its rooms.
+    pub directory: Directory,
 }
 
 impl Knowledge {
@@ -45,6 +48,7 @@ impl Knowledge {
             ranks: store.ranks()?,
             menu: store.serves()?.into(),
             fauna: store.fauna()?,
+            directory: store.directory()?,
         })
     }
 }
@@ -64,6 +68,8 @@ pub enum Subject {
     Menu,
     /// The animals there are.
     Fauna,
+    /// How it sorts its rooms.
+    Directory,
 }
 
 /// What came of reading it again.
@@ -81,6 +87,8 @@ pub enum Lesson {
     Menu(Arc<[Serve]>),
     /// The animals there are.
     Fauna(Fauna),
+    /// How it sorts its rooms.
+    Directory(Directory),
 }
 
 impl Subject {
@@ -97,6 +105,7 @@ impl Subject {
             Self::Ranks => Lesson::Ranks(store.ranks()?),
             Self::Menu => Lesson::Menu(store.serves()?.into()),
             Self::Fauna => Lesson::Fauna(store.fauna()?),
+            Self::Directory => Lesson::Directory(store.directory()?),
         })
     }
 }

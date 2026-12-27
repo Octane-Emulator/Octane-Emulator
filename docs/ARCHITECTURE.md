@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 307 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 274 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 329 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -206,6 +206,21 @@ which would cut the hotel off from all of them at once.
 
 Whose ticket it is, and everything that follows from knowing, needs a database, and is in `server`.
 
+## Where the settings come from
+
+[`config`](../crates/server/src/config.rs) reads the emulator's `config.ini`, in the same way as Java reads its
+`.properties`. As there, what is in `emulator_settings` goes before the file. A test holds `example/config.ini`
+to the settings the server asks for, and to what it takes without them.
+
+| | The emulator | Here |
+|---|---|---|
+| The environment | `DB_HOSTNAME` and its like, instead of the whole file | `POLARIS_DB_HOST` and its like, each before the file |
+| Letters outside ASCII | Latin-1 | UTF-8 |
+| Connections | 25 to 100 in its example | 10 to 50 unless the file says so |
+
+Not here yet: TLS to the database, `db.params`, `wired_emulator_settings`, and the settings of what is not
+here itself.
+
 ## The hotel
 
 `server` joins the layers. Four kinds of thread work in it, each owns what it works on, and none waits
@@ -263,7 +278,68 @@ given to one user, and going on with a session after the connection was lost. Th
 emulator puts the ticket back for a while when a line drops, so its client gets in again by itself. Here
 the ticket is spent, and whoever loses their connection has to load the page again.
 
+## The navigator
+
+How people find a room. [`browse`](../crates/server/src/navigator/browse.rs) decides what a tab shows and
+what a text finds, and asks for rooms by naming a shelf: *those of the groups they are in*, *what this text
+finds*. A clerk fetches them. So the rules can be held to the emulator's without a database, and the
+queries to a real MariaDB without a hotel.
+
+**How many people are in a room is for the hotel to say**, not for the database. It goes along with the
+question. It is written to `rooms.users` as well, as websites show it and a text finds the busiest first.
+
+**A text is looked for in two ways**: in the database for all rooms, and in memory for those of one tab.
+The emulator has both, and so has this. A test runs a couple of hundred texts through both.
+
+What looks odd and is the emulator's: `roomads_view` folds up with `official-root` and `favorites` with
+`popular`; a tab that is opened by itself hides nothing; and categories for higher ranks are shown to
+everybody, though they cannot be opened.
+
+| | The emulator | Here |
+|---|---|---|
+| Rooms in a category | those it has in memory: the hotel's own, those whose owner is in, and whatever else somebody has looked at of late | the hotel's own, those whose owner is in, those with people in them and those with something on |
+| Rooms with something on, and staff picks | only those in memory | all there are |
+| Hidden rooms among staff picks | gone for everybody once somebody has looked who may not see them, until the navigator is read again | hidden from those who may not see them |
+| Popular rooms | are up to a second old | are as they are |
+| Where the window is | is written down together with somebody's statistics | at once |
+| A search that could not be written down | is listed until they leave | is not listed |
+
+Not here yet: putting something on, picking them as staff, the lists older clients ask for (`SearchRooms*`, `RequestPopularRooms` and their
+like), rooms by the ids of another hotel, and plugins that change what is found.
+
+## Having rooms
+
+Making a room and being rid of it, calling one home, one's favourites, and liking those of others.
+[`Wish::check`](../crates/server/src/room/estate/mod.rs) decides whether somebody may have the room they
+ask for, without a database, and is held to what the emulator's own handler answers. Whether they have too
+many already is asked by the clerk that makes it, so that nobody gets one more by asking twice at once.
+
+**A room that is deleted is closed first.** From the moment its owner asks, nobody gets in, whatever was
+looked up before. Once everybody is out, one clerk gives each thing back to its owner and deletes the room
+after that. The same clerk writes down all that is moved, so nothing can be put away twice. If something
+goes wrong halfway, what was given back stays given back and the room is still there, to be deleted again.
+
+What looks odd and is the emulator's: notes on the walls are not given back; blanks at the ends of a name
+count towards its length, but not towards there being enough of it; any number can be called home, whether
+there is such a room or not; somebody with too many favourites is not told so; and most of what is wrong
+with a wish is not answered at all, since a client would not have let it be asked.
+
+| | The emulator | Here |
+|---|---|---|
+| What somebody calls home | is written down when they leave | at once |
+| A room whose group is gone | cannot be deleted | can be, as there is no group to delete first |
+| A room without any floor plan | can be deleted | cannot be: it is not a room to this hotel |
+| Trying to delete a room of somebody else | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
+
+Not here yet: what a room is set to (`RoomSettingsSave` and the rest of that window), giving and taking
+rights, kicks, bans and mutes, quests and plugins that hear of a new room.
+
 ## The database of a hotel that already exists
+
+Two structures have to work: the one the emulator's migrations leave, and the one of a hotel that has run for
+years, in `Old_setup/export.sql`. The database tests run over both. Where they differ, the emulator's own
+queries and ours come to the same: over the old one, a room is only found by its owner's name when that is
+typed with the same capitals.
 
 A hotel moved to this server arrives with its data, a schema built by 278 Flyway migrations, and a
 `flyway_schema_history` table recording them. That history is the only record of what has been done
@@ -544,7 +620,7 @@ told the same, but for this:
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
 Not here yet, and said aloud until then: what gives and takes money, badges and furniture; rollers; bans, `:userinfo`, and what else is the moderators'; `:mimic`, `:transform` and `:control`; what
-has the shop, the navigator and other unwritten parts read anew; and stopping trades before the hotel
+has the shop and other unwritten parts read anew; and stopping trades before the hotel
 closes, as there are none.
 
 ## Bots

@@ -1,5 +1,6 @@
 //! What those who run a room, or the hotel, change about it.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_game::{Command, Rights};
@@ -199,6 +200,14 @@ impl Hotel {
                 self.texts.say(
                     "commands.succes.cmd_update_pet_data",
                     "Petdata have been refreshed!",
+                )
+            }
+            Lesson::Directory(directory) => {
+                let heading = self.house.navigator.staff_picks;
+                self.directory = Arc::new(directory.with_picks_under(heading));
+                self.texts.say(
+                    "commands.succes.cmd_update_navigator",
+                    "Navigator succesfully reloaded!",
                 )
             }
             Lesson::Ranks(ranks) => {

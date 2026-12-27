@@ -1,0 +1,84 @@
+//! What a client may ask about rooms as things to have.
+
+use std::time::Duration;
+
+use polaris_protocol::{Header, PacketReader, ReadError};
+
+use crate::room::estate::Wish;
+
+const FORGET_FAVOURITE: Header = Header::new(309);
+const DELETE_ROOM: Header = Header::new(532);
+const CLASSIFY_ROOM: Header = Header::new(1265);
+const SET_HOME: Header = Header::new(1740);
+const COUNT_ROOMS: Header = Header::new(2128);
+const CREATE_ROOM: Header = Header::new(2752);
+const LIKE_ROOM: Header = Header::new(3582);
+const TOGGLE_FAVOURITE: Header = Header::new(3817);
+
+/// How soon a client may ask the same thing again.
+pub(super) const fn pause_after(header: Header) -> Option<Duration> {
+    match header {
+        DELETE_ROOM => Some(Duration::from_millis(500)),
+        CREATE_ROOM => Some(Duration::from_secs(3)),
+        _ => None,
+    }
+}
+
+/// Something a client asks about rooms as things to have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EstateRequest {
+    /// It wants to know whether somebody may have another room.
+    MayCreate,
+    /// Somebody wants a new room.
+    Create(Wish),
+    /// Somebody wants to be rid of a room.
+    Delete(i32),
+    /// Somebody says what a room is to be listed under, having been asked to.
+    Classify {
+        /// Which room.
+        room: i32,
+        /// Which category.
+        category: i32,
+        /// Who may trade in it.
+        trade_mode: i32,
+    },
+    /// Somebody wants to call a room home.
+    SetHome(i32),
+    /// Somebody makes a room one of their favourites, or no longer.
+    ToggleFavourite(i32),
+    /// Somebody no longer wants a room among their favourites.
+    ForgetFavourite(i32),
+    /// Somebody likes the room they are in this much, which can only be once.
+    Like(i32),
+}
+
+impl EstateRequest {
+    /// Reads a request. `None` is one for something else.
+    pub(super) fn read(
+        header: Header,
+        body: &mut PacketReader<'_>,
+    ) -> Result<Option<Self>, ReadError> {
+        Ok(Some(match header {
+            COUNT_ROOMS => Self::MayCreate,
+            CREATE_ROOM => Self::Create(Wish {
+                name: body.read_string()?.into_owned(),
+                description: body.read_string()?.into_owned(),
+                plan: body.read_string()?.into_owned(),
+                category: body.read_i32()?,
+                max_users: body.read_i32()?,
+                trade_mode: body.read_i32()?,
+            }),
+            DELETE_ROOM => Self::Delete(body.read_i32()?),
+            CLASSIFY_ROOM => Self::Classify {
+                room: body.read_i32()?,
+                category: body.read_i32()?,
+                trade_mode: body.read_i32()?,
+            },
+            SET_HOME => Self::SetHome(body.read_i32()?),
+            TOGGLE_FAVOURITE => Self::ToggleFavourite(body.read_i32()?),
+            FORGET_FAVOURITE => Self::ForgetFavourite(body.read_i32()?),
+            LIKE_ROOM => Self::Like(body.read_i32()?),
+            _ => return Ok(None),
+        }))
+    }
+}

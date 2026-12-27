@@ -13,13 +13,15 @@ mod bots;
 mod chat;
 mod command;
 mod entrance;
+mod estate;
 mod furniture;
 mod ledger;
+mod navigator;
 mod pets;
 mod rooms;
 mod wired;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -38,12 +40,15 @@ use crate::command::Vocabulary;
 use crate::furniture::Catalogue;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
+use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
 use crate::room::door::PasswordTries;
+use crate::room::estate::Founding;
 use crate::room::occupant::Occupant;
 use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::store::{Desk, Login, Store, StoreError};
 pub use belongings::Belongings;
+pub use estate::Cleared;
 pub use rooms::{Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
 
@@ -105,6 +110,52 @@ pub enum Message {
         id: ConnectionId,
         /// Where.
         pets: Result<Vec<Whereabouts>, StoreError>,
+    },
+    /// What there is in a tab of the navigator has been looked up.
+    Browsed {
+        /// Which connection.
+        id: ConnectionId,
+        /// What there is, or `None` when there is no such tab.
+        results: Result<Option<Results>, StoreError>,
+    },
+    /// A search has been written down that somebody wants to keep.
+    SearchKept {
+        /// Which connection.
+        id: ConnectionId,
+        /// The search.
+        search: Result<Saved, StoreError>,
+    },
+    /// A room to meet people in has been looked for.
+    MeetingPlaceFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// The room, if there is one.
+        room: Result<Option<i32>, StoreError>,
+    },
+    /// Somebody's rooms have been counted, who wants to know whether they may have another.
+    RoomsCounted {
+        /// Which connection.
+        id: ConnectionId,
+        /// How many they have.
+        count: Result<i32, StoreError>,
+        /// How many they may have.
+        most: i32,
+    },
+    /// A room has been made, if it could be.
+    RoomFounded {
+        /// The connection of whoever wants it.
+        id: ConnectionId,
+        /// What became of it.
+        founding: Result<Founding, StoreError>,
+        /// How many rooms they may have.
+        most: i32,
+    },
+    /// A room has been deleted, if it could be, and what was in it is back with its owners.
+    RoomDeleted {
+        /// Which room it was.
+        room: i32,
+        /// What came of it.
+        cleared: Result<Cleared, StoreError>,
     },
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
@@ -189,6 +240,8 @@ pub struct Hotel {
     menu: Arc<[Serve]>,
     /// The animals there are.
     fauna: Fauna,
+    /// How it sorts its rooms.
+    directory: Arc<Directory>,
     /// How many people there are, and how many rooms are open; for its wired.
     census: Arc<Census>,
     desk: Desk,
@@ -208,6 +261,9 @@ pub struct Hotel {
     open: HashMap<i32, OpenRoom>,
     /// The rooms whose furniture is being looked up, and who waits to be let in.
     openings: HashMap<i32, Vec<ConnectionId>>,
+    /// The rooms that are being deleted or have been. Nobody gets into one, whatever was known of it
+    /// before.
+    deleted: HashSet<i32>,
     /// When rooms were last closed and opened again because somebody wanted that.
     reloads: HashMap<i32, Instant>,
     tries: PasswordTries,
@@ -240,6 +296,11 @@ impl Hotel {
             ranks: knowledge.ranks,
             menu: knowledge.menu,
             fauna: knowledge.fauna,
+            directory: Arc::new(
+                knowledge
+                    .directory
+                    .with_picks_under(house.navigator.staff_picks),
+            ),
             census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
             house,
@@ -250,6 +311,7 @@ impl Hotel {
             visits: HashMap::new(),
             open: HashMap::new(),
             openings: HashMap::new(),
+            deleted: HashSet::new(),
             reloads: HashMap::new(),
             tries: PasswordTries::default(),
             next_visit: 0,
@@ -320,6 +382,12 @@ impl Hotel {
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
             Message::CallersFound { room, callers } => self.callers_found(room, callers),
             Message::PetsFound { id, pets } => self.pets_found(id, pets),
+            Message::Browsed { id, results } => self.browsed(id, results, now),
+            Message::SearchKept { id, search } => self.search_kept(id, search),
+            Message::MeetingPlaceFound { id, room } => self.meeting_place_found(id, room),
+            Message::RoomsCounted { id, count, most } => self.rooms_counted(id, count, most),
+            Message::RoomFounded { id, founding, most } => self.room_founded(id, founding, most),
+            Message::RoomDeleted { room, cleared } => self.room_deleted(room, cleared),
             Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
@@ -477,6 +545,8 @@ impl Hotel {
             Request::StopIgnoring(user) => self.stop_ignoring(id, user),
             Request::ChooseBubble(bubble, size) => self.choose_bubble(id, bubble, size, now),
             Request::LeaveRoom => self.leave_room(id),
+            Request::Estate(request) => self.see_to_rooms(id, request, now),
+            Request::Navigator(request) => self.navigate(id, request, now),
         }
     }
 }

@@ -58,6 +58,17 @@ pub enum Lookup {
         /// Whether the client is going there.
         entering: bool,
     },
+    /// To delete it.
+    Delete,
+    /// To list it like this.
+    Classify {
+        /// Under which category.
+        category: i32,
+        /// Who may trade in it.
+        trade_mode: i32,
+    },
+    /// To make it one of somebody's favourites, or no longer.
+    Favourite,
 }
 
 /// What came of it: the room, and what the one who asked is to it.
@@ -96,8 +107,12 @@ pub(super) struct Visit {
 pub(super) struct OpenRoom {
     /// How many visits it has.
     crowd: i32,
+    /// What it is listed under.
+    pub(super) category: i32,
     /// Whose it is.
     pub(super) owner: i32,
+    /// How many have liked it.
+    score: i32,
     /// How many people fit in.
     pub(super) max_users: i32,
     /// Whether people walk diagonally.
@@ -153,7 +168,7 @@ impl Hotel {
         self.look_up(id, room, Lookup::Visit { number, password }, now);
     }
 
-    fn look_up(&mut self, id: ConnectionId, room: i32, lookup: Lookup, now: Moment) {
+    pub(super) fn look_up(&mut self, id: ConnectionId, room: i32, lookup: Lookup, now: Moment) {
         let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
             return;
         };
@@ -177,10 +192,35 @@ impl Hotel {
             tracing::error!(%error, "a room could not be looked up");
             None
         });
+        // It may have been deleted since, or somebody may have liked it.
+        let mut found = found.filter(|found| !self.deleted.contains(&found.0.id));
+        if let Some(found) = &mut found
+            && let Some(open) = self.open.get(&found.0.id)
+        {
+            found.0.score = open.score;
+        }
         match lookup {
             Lookup::Describe { entering } => {
                 if let Some((room, standing)) = found.map(|found| *found) {
                     self.tell_of_room(id, &room, standing, entering, now);
+                }
+            }
+            Lookup::Delete => {
+                if let Some((room, standing)) = found.map(|found| *found) {
+                    self.delete_room(id, &room, standing, now);
+                }
+            }
+            Lookup::Classify {
+                category,
+                trade_mode,
+            } => {
+                if let Some((room, standing)) = found.map(|found| *found) {
+                    self.classify_room(id, (&room, standing), category, trade_mode);
+                }
+            }
+            Lookup::Favourite => {
+                if let Some(found) = found {
+                    self.toggle_favourite(id, found.0.id);
                 }
             }
             Lookup::Visit { number, password } => {
@@ -293,6 +333,12 @@ impl Hotel {
             }
         };
         let room = at.0.id;
+        if self.deleted.contains(&room) {
+            if let Some(session) = self.sessions.get(&id) {
+                session.send(hotel_view());
+            }
+            return;
+        }
         let open = self.open.get(&room);
         if open.is_some_and(|open| open.closing.is_none()) {
             self.go_in(id, *at, now);
@@ -341,7 +387,8 @@ impl Hotel {
         let mut is_open = false;
         let mut interior = interior
             .inspect_err(|error| tracing::error!(room, %error, "what is in it is not known"))
-            .ok();
+            .ok()
+            .filter(|_| !self.deleted.contains(&room));
         for id in self.openings.remove(&room).unwrap_or_default() {
             let Some(session) = self.sessions.get_mut(&id) else {
                 continue;
@@ -387,6 +434,7 @@ impl Hotel {
             room: room.id,
             visit,
             rights,
+            may_like: standing.may_like(),
             protection: room.chat.protection,
             is_frozen: false,
             leaps: false,
@@ -407,6 +455,7 @@ impl Hotel {
                 store.entered(place, user, came_at)
             });
         open.crowd = open.crowd.saturating_add(1);
+        write_down_crowd(&self.desk, place, open.crowd);
         // Where they may not hurry they stop doing so, for good.
         guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
 
@@ -477,6 +526,8 @@ impl Hotel {
             room.id,
             OpenRoom {
                 crowd: 0,
+                category: room.category,
+                score: room.score,
                 owner: room.owner_id,
                 max_users: room.max_users,
                 allows_diagonals: room.allows_diagonals,
@@ -495,11 +546,15 @@ impl Hotel {
         let Some(open) = self.open.get_mut(&room) else {
             return;
         };
+        let is_closing = open.closing.is_some();
         open.closing = Some(if to_open_again {
             Closing::ToOpenAgain(Vec::new())
         } else {
             Closing::ForGood
         });
+        if is_closing {
+            return;
+        }
         if let Err(error) = self.rooms.remove(RoomId::new(room)) {
             tracing::error!(room, %error, "it cannot be closed");
         }
@@ -511,6 +566,13 @@ impl Hotel {
             return;
         };
         self.census.count_rooms(self.open.len());
+        if self.deleted.contains(&room) {
+            self.clear_away(room, now);
+            for id in self.openings.remove(&room).unwrap_or_default() {
+                self.turn_back(id, room);
+            }
+            return;
+        }
         // Whoever has come to the door while it was closing.
         let waiting = self.openings.get(&room).and_then(|ids| {
             ids.iter().find_map(|&id| match &self.guest(id)?.place {
@@ -533,6 +595,38 @@ impl Hotel {
                 }
             }
         }
+    }
+
+    /// Whoever waits for a room to open does so in vain.
+    fn turn_back(&mut self, id: ConnectionId, room: i32) {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        if let Some(guest) = session.guest()
+            && matches!(&guest.place, Place::AtOpening(at) if at.0.id == room)
+        {
+            guest.place = Place::Front;
+            session.send(hotel_view());
+        }
+    }
+
+    /// Whether there is anybody in a room.
+    pub(super) fn is_open(&self, room: i32) -> bool {
+        self.open.contains_key(&room)
+    }
+
+    /// Notes what an open room is listed under now.
+    pub(super) fn reclassify(&mut self, room: i32, category: i32) {
+        if let Some(open) = self.open.get_mut(&room) {
+            open.category = category;
+        }
+    }
+
+    /// Notes that one more likes an open room, and says how many do.
+    pub(super) fn count_like(&mut self, room: i32) -> Option<i32> {
+        let open = self.open.get_mut(&room)?;
+        open.score = open.score.saturating_add(1);
+        Some(open.score)
     }
 
     /// Has somebody's client go to a room, whose door lets them in.
@@ -583,6 +677,7 @@ impl Hotel {
             people.push(id);
         }
         open.crowd = open.crowd.saturating_sub(1);
+        write_down_crowd(&self.desk, room, open.crowd);
         if open.crowd <= 0 {
             self.closed(room, now);
         }
@@ -619,6 +714,12 @@ impl Hotel {
         Some((stay.room, stay.visit))
     }
 
+    /// The rooms with people in them, and how many there are in each.
+    pub(super) fn crowds(&self) -> impl Iterator<Item = (i32, &OpenRoom, i32)> {
+        let rooms = self.open.iter();
+        rooms.filter_map(|(&id, room)| (room.crowd > 0).then_some((id, room, room.crowd)))
+    }
+
     pub(super) fn crowd(&self, room: i32) -> i32 {
         self.open.get(&room).map_or(0, |open| open.crowd)
     }
@@ -650,6 +751,13 @@ fn turn_away(session: &Session, room: &RoomRecord, why: Turned) {
 pub(super) fn write_down_exit(desk: &Desk, visit: Visit, now: Moment) {
     desk.note(key(visit.room), "who left a room", move |store| {
         store.left(visit.room, visit.user, visit.since, now.seconds())
+    });
+}
+
+/// Has the database take down how many people are in a room.
+fn write_down_crowd(desk: &Desk, room: i32, people: i32) {
+    desk.note(key(room), "how many are in a room", move |store| {
+        store.count_people(room, people)
     });
 }
 

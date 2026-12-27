@@ -15,7 +15,9 @@ use crate::bot::{Visitor, table as bots};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::command::{self, table as commands};
 use crate::furniture::{Article, StoredItem, table as furniture};
+use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Whereabouts, table as pets};
+use crate::room::estate::{NewRoom, table as estate};
 use crate::room::{RoomRecord, Standing, table as rooms};
 
 /// Answers from the hotel's database.
@@ -63,10 +65,9 @@ impl MySqlStore {
     ///
     /// [`StoreError`] when the database does not take it.
     pub fn nobody_is_in(&self) -> Result<(), StoreError> {
-        Ok(self
-            .database
-            .conn()?
-            .exec_drop("UPDATE users SET online = '0' WHERE online = '1'", ())?)
+        let mut conn = self.database.conn()?;
+        conn.exec_drop("UPDATE users SET online = '0' WHERE online = '1'", ())?;
+        Ok(conn.exec_drop("UPDATE rooms SET users = 0 WHERE users > 0", ())?)
     }
 }
 
@@ -296,5 +297,74 @@ impl Store for MySqlStore {
 
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
         rooms::allow_diagonals(&mut self.database.conn()?, room, are_allowed)
+    }
+    fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {
+        rooms::count_people(&mut self.database.conn()?, room, people)
+    }
+
+    fn count_rooms(&self, owner: i32) -> Result<i32, StoreError> {
+        estate::count(&mut self.database.conn()?, owner)
+    }
+
+    fn create_room(&self, room: &NewRoom, now: i64) -> Result<i32, StoreError> {
+        estate::create(&mut self.database.conn()?, room, now)
+    }
+
+    fn end_loans(&self, room: i32) -> Result<(), StoreError> {
+        estate::end_loans(&mut self.database.conn()?, room)
+    }
+
+    fn delete_room(&self, room: i32) -> Result<(), StoreError> {
+        estate::delete(&mut self.database.conn()?, room)
+    }
+
+    fn classify_room(&self, room: i32, category: i32, trade_mode: i32) -> Result<(), StoreError> {
+        estate::classify(&mut self.database.conn()?, room, category, trade_mode)
+    }
+
+    fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError> {
+        estate::like(&mut self.database.conn()?, room, user)
+    }
+
+    fn set_home(&self, user: i32, room: i32) -> Result<(), StoreError> {
+        estate::set_home(&mut self.database.conn()?, user, room)
+    }
+
+    fn set_favourite(&self, user: i32, room: i32, is_one: bool) -> Result<(), StoreError> {
+        estate::set_favourite(&mut self.database.conn()?, user, room, is_one)
+    }
+
+    fn directory(&self) -> Result<Directory, StoreError> {
+        navigator::directory(&mut self.database.conn()?)
+    }
+
+    fn shelf(&self, which: &Shelf, seeker: &Seeker) -> Result<Vec<Listing>, StoreError> {
+        navigator::shelf(&mut self.database.conn()?, which, seeker)
+    }
+
+    fn welcoming(
+        &self,
+        rooms: &[i32],
+        categories: &[i32],
+        user: i32,
+        now: i64,
+    ) -> Result<Option<i32>, StoreError> {
+        navigator::welcoming(&mut self.database.conn()?, rooms, categories, user, now)
+    }
+
+    fn keep_window(&self, user: i32, window: &Window) -> Result<(), StoreError> {
+        navigator::keep_window(&mut self.database.conn()?, user, window)
+    }
+
+    fn keep_block(&self, user: i32, block: &str, shown: Shown) -> Result<(), StoreError> {
+        navigator::keep_block(&mut self.database.conn()?, user, block, shown)
+    }
+
+    fn keep_search(&self, user: i32, view: &str, text: &str) -> Result<i32, StoreError> {
+        navigator::keep_search(&mut self.database.conn()?, user, view, text)
+    }
+
+    fn forget_search(&self, user: i32, search: i32) -> Result<(), StoreError> {
+        navigator::forget_search(&mut self.database.conn()?, user, search)
     }
 }

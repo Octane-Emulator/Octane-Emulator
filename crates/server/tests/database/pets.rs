@@ -194,11 +194,11 @@ INSERT INTO pet_actions (pet_type, pet_name, happy_actions, tired_actions, rando
     VALUES (1, 'Cat', '', '', ''), (0, 'Dog', 'jmp;wav', 'lay', 'sit;nonsense');
 INSERT INTO pet_commands_data VALUES (1, 'sit', 2, 5, 3, 4), (2, 'free', 1, 0, 0, 0);
 INSERT INTO pet_commands VALUES (0, 1), (0, 2), (1, 2), (1, 9), (8, 1);
-INSERT INTO pet_vocals VALUES (-1, 'TIRED', 'Yawn'), (0, 'TIRED', 'Woof..'), (8, 'TIRED', 'Moo');
+INSERT INTO pet_vocals (pet_id, type, message) VALUES (-1, 'TIRED', 'Yawn'), (0, 'TIRED', 'Woof..'), (8, 'TIRED', 'Moo');
 INSERT INTO items_base (id, item_name, public_name, interaction_type)
     VALUES (10, 'a', '', 'nest'), (11, 'b', '', 'pet_food'), (12, 'c', '', 'pet_drink'),
         (13, 'd', '', 'pet_toy'), (14, 'e', '', 'pet_trampoline'), (15, 'f', '', 'default');
-INSERT INTO pet_items VALUES (-1, 10), (0, 11), (0, 12), (0, 13), (1, 14), (0, 15), (0, 99), (8, 10);
+INSERT INTO pet_items (pet_id, item_id) VALUES (-1, 10), (0, 11), (0, 12), (0, 13), (1, 14), (0, 15), (0, 99), (8, 10);
 ",
     );
     let fauna = hotel.store.fauna().unwrap();

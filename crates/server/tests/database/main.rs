@@ -12,7 +12,9 @@
 )]
 
 mod bots;
+mod estate;
 mod fixture;
+mod navigator;
 mod pets;
 mod tables;
 mod wired;
@@ -193,6 +195,28 @@ fn an_account_without_settings_gets_them() {
     if let Ok(Login::Known(account)) = login {
         assert_eq!(account.preferences.chat_text_size, None, "not chosen yet");
     }
+}
+
+/// An old hotel has columns with nothing in them, where a new one always has something.
+#[test]
+fn what_an_old_hotel_leaves_open_is_nothing_out_of_the_ordinary() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(
+        "ALTER TABLE users MODIFY account_created INT NULL;
+ALTER TABLE items MODIFY wired_data VARCHAR(4096) NULL;
+UPDATE users SET account_created = NULL;
+INSERT INTO items (id, user_id, room_id, item_id, wired_data) VALUES (1, 7, 1, 1, NULL);
+",
+    );
+    let login = hotel.store.redeem(&ticket("Ticket-7"), &caller(), NOW);
+    let Ok(Login::Known(account)) = login else {
+        panic!("they are not let in: {login:?}");
+    };
+    assert_eq!(account.joined, 0);
+    let furniture = hotel.store.furniture_in(1).unwrap();
+    assert_eq!(furniture.len(), 1);
+    assert_eq!(furniture[0].setup, "");
 }
 
 /// The column takes `é` for `e` and `A` for `a`; the hotel does not.
@@ -452,8 +476,8 @@ fn what_somebody_is_to_a_room_is_put_together() {
     assert!(standing(1).is_owner);
 
     hotel.run(
-        "INSERT INTO room_rights VALUES (1, 7), (2, 8);
-INSERT INTO room_bans VALUES (1, 7, 1001), (1, 8, 1000);
+        "INSERT INTO room_rights (room_id, user_id) VALUES (1, 7), (2, 8);
+INSERT INTO room_bans (room_id, user_id, ends) VALUES (1, 7, 1001), (1, 8, 1000);
 INSERT INTO users_blocked VALUES (1, 7), (8, 1);
 INSERT INTO messenger_friendships (user_one_id, user_two_id) VALUES (7, 1), (1, 9);
 INSERT INTO room_votes (room_id, user_id) VALUES (1, 7), (2, 8);
@@ -486,9 +510,9 @@ INSERT INTO items_base (id, sprite_id, public_name, item_name, type, width, leng
         allow_stack, allow_sit, allow_lay, allow_walk, allow_trade, allow_recycle,
         allow_marketplace_sell, allow_inventory_stack, interaction_type, interaction_modes_count,
         multiheight)
-    VALUES (1, 70, 'A lift', 'lift', 's', 2, 3, 1.50, 1, 0, 1, 0, 1, 0, 1, 0, 'multiheight', 3,
+    VALUES (1, 70, 'A lift', 'lift', 's', 2, 3, 1.50, '1', '0', '1', '0', '1', '0', '1', '0', 'multiheight', 3,
             '0.5;1;2'),
-        (2, 71, 'A lamp', 'lamp', 'i', 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 'default', 2, '0');
+        (2, 71, 'A lamp', 'lamp', 'i', 1, 1, 0, '0', '1', '0', '1', '0', '1', '0', '1', 'default', 2, '0');
 INSERT INTO items (id, user_id, room_id, item_id, wall_pos, x, y, z, rot, extra_data, limited_data,
         expires, allow_underpass)
     VALUES (10, 7, 1, 1, '', 3, 4, 1.25, 2, '1', '50:3', 5000, 1),

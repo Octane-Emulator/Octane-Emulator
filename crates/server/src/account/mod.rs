@@ -11,6 +11,7 @@ use polaris_game::Profile;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
 
 use crate::chat::ChatRecord;
+use crate::navigator::Personal;
 pub use rank::{Grant, Rank};
 pub use ranks::Ranks;
 
@@ -35,6 +36,8 @@ pub struct Account {
     pub rank: Rank,
     /// The room they call home, or 0.
     pub home_room: i32,
+    /// The rooms they like to come back to.
+    pub favourites: Vec<i32>,
     /// Whether they have been through the tour a new user gets.
     pub has_seen_the_tour: bool,
     /// What is behind them on their profile and info stand.
@@ -65,6 +68,8 @@ pub struct Account {
     pub is_safety_locked: bool,
     /// How they like their client.
     pub preferences: Preferences,
+    /// How they have their navigator.
+    pub navigator: Personal,
     /// How they take part in chat.
     pub chat: ChatRecord,
 }

@@ -172,7 +172,7 @@ fn stored(rows: Vec<mysql::Row>) -> Result<Vec<StoredItem>, StoreError> {
                     wall: row.get("wall_pos")?,
                 },
                 state: row.get("extra_data")?,
-                setup: row.get("wired_data")?,
+                setup: row.get_or("wired_data", String::new())?,
                 limited: limited_of(&limited),
                 rented_until: (expires > 0).then_some(expires),
                 allows_underpass: row.flag("allow_underpass")?,
