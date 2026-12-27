@@ -50,6 +50,9 @@ impl Hotel {
             }
             ShopRequest::Buy(wish) => self.buy(id, wish, now),
             ShopRequest::Give(wish, wrap) => self.buy_for(id, wish, wrap, now),
+            ShopRequest::SeeDeal => self.see_deal(id, now),
+            ShopRequest::TakeDeal(deal, times) => self.want_deal(id, deal, times, now),
+            ShopRequest::LeaveDeal(deal, state) => self.leave_deal(id, deal, state),
             ShopRequest::HandIn(code) => self.hand_in(id, code, now),
             ShopRequest::Breeds(pet) => self.show_breeds(id, &pet),
             ShopRequest::CheckName(name) => self.check_pet_name(id, &name),

@@ -27,7 +27,8 @@ use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
 use polaris_server::shop::{
-    Addressee, Assortment, Good, NewBadge, Order, Outcome, Parcel, Receipt, Refusal, Unwrapped,
+    Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
+    Refusal, Struck, Unwrapped,
 };
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::trade::Deal;
@@ -123,6 +124,8 @@ pub(crate) struct Tables {
     pub(crate) assortment: Assortment,
     /// The breeds of animals the shop has.
     pub(crate) breeds: Vec<Breed>,
+    /// What users have done with which deals.
+    pub(crate) dealings: BTreeMap<(i32, i32), Dealings>,
     /// Who has blocked whom.
     pub(crate) blocked: Vec<(i32, i32)>,
     /// The badges users have.
@@ -589,6 +592,54 @@ impl Store for Memory {
         tables.furniture.insert(id, gift.clone());
         receipt.furniture = vec![gift];
         Ok(Outcome::Done(receipt))
+    }
+
+    fn dealings(&self, user: i32, deal: i32) -> Result<Dealings, StoreError> {
+        Ok(*self.tables()?.dealings.entry((user, deal)).or_default())
+    }
+
+    fn leave_deal(&self, user: i32, deal: i32, state: i32) -> Result<(), StoreError> {
+        if let Some(dealings) = self.tables()?.dealings.get_mut(&(user, deal)) {
+            dealings.state = state;
+        }
+        Ok(())
+    }
+
+    fn strike(
+        &self,
+        order: &Order,
+        bargain: &Bargain,
+        fauna: &Fauna,
+    ) -> Result<Struck, StoreError> {
+        let mut struck = Struck::default();
+        for _ in 0..bargain.times {
+            match self.buy(order, fauna)? {
+                Outcome::Done(receipt) => struck.receipts.push(*receipt),
+                Outcome::Refused(refusal) => {
+                    struck.refusal = Some(refusal);
+                    break;
+                }
+            }
+        }
+        let times = i32::try_from(struck.receipts.len()).unwrap();
+        let price = [
+            (Currency::CREDITS, bargain.credits * times),
+            (bargain.currency, bargain.points * times),
+        ];
+        let mut tables = self.tables()?;
+        for (currency, amount) in price.into_iter().filter(|(_, amount)| *amount > 0) {
+            let booking = Booking::purchase(order.user, currency, amount, ("deal", "price"), false);
+            let Verdict::Done(lines) = tables.book_money(&[booking]) else {
+                panic!("they have the money");
+            };
+            struck.paid.push((currency, amount, lines[0]));
+        }
+        tables
+            .dealings
+            .entry((order.user, bargain.deal))
+            .or_default()
+            .had += times;
+        Ok(struck)
     }
 
     fn addressee(

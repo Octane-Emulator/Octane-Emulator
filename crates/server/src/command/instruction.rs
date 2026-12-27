@@ -39,6 +39,7 @@ pub enum Verb {
     PickAll,
     Ping,
     Points,
+    PromoteDeal,
     Pull,
     Push,
     Redeem,
@@ -126,7 +127,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 77] = [
+pub(super) static ALL: [Instruction; 78] = [
     anybody(
         Verb::About,
         None,
@@ -290,6 +291,12 @@ pub(super) static ALL: [Instruction; 77] = [
     permitted!(Ping, "cmd_ping", "ping", "PingCommand"),
     permitted!(Duckets, "cmd_duckets", "pixels;duckets", "PixelCommand"),
     permitted!(Points, "cmd_points", "diamonds;points", "PointsCommand"),
+    permitted!(
+        PromoteDeal,
+        "cmd_promote_offer",
+        "promoteoffer;promotetargetoffer;promote_offer",
+        "PromoteTargetOfferCommand"
+    ),
     permitted!(Pull, "cmd_pull", "pull", "PullCommand"),
     permitted!(Push, "cmd_push", "push", "PushCommand"),
     permitted!(Redeem, "cmd_redeem", "redeem;exchange", "RedeemCommand"),

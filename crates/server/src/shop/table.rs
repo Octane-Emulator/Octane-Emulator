@@ -5,7 +5,10 @@ use std::collections::{BTreeSet, HashMap};
 use mysql::{PooledConn, Row};
 use polaris_persistence::Prepared;
 
-use super::{Assortment, Featured, Leads, Mode, StoredEdition, StoredOffer, StoredPage, Wrapping};
+use super::{
+    Assortment, Deal, Dealings, Featured, Leads, Mode, StoredEdition, StoredOffer, StoredPage,
+    Wrapping,
+};
 use crate::club::table as club;
 use crate::store::{Columns, StoreError};
 
@@ -80,6 +83,16 @@ pub(crate) fn assortment(conn: &mut Conn) -> Result<Assortment, StoreError> {
         ),
         wrapping: wrapping(conn)?,
         plans: club::plans(conn)?,
+        deals: read(
+            conn.exec(
+                "SELECT id, offer_code, title, description, image, icon, end_timestamp, credits, \
+                     points, points_type, purchase_limit, catalog_item, vars \
+                 FROM catalog_target_offers WHERE end_timestamp > UNIX_TIMESTAMP() ORDER BY id",
+                (),
+            )?,
+            "a deal",
+            deal,
+        ),
     })
 }
 
@@ -238,6 +251,51 @@ pub(crate) fn bought_by(conn: &mut Conn, user: i32) -> Result<Vec<i32>, StoreErr
         (user, MOST_RECENT),
     )?;
     Ok(rows.into_iter().map(|(offer, _)| offer).collect())
+}
+
+fn deal(row: &mut Columns) -> Result<Deal, StoreError> {
+    Ok(Deal {
+        id: row.get("id")?,
+        code: row.get("offer_code")?,
+        title: row.get("title")?,
+        description: row.get("description")?,
+        image: row.get("image")?,
+        icon: row.get("icon")?,
+        ends: row.get("end_timestamp")?,
+        credits: row.get("credits")?,
+        points: row.get("points")?,
+        currency: row.get("points_type")?,
+        most: row.get("purchase_limit")?,
+        offer: row.get("catalog_item")?,
+        words: row.get("vars")?,
+    })
+}
+
+/// What somebody has done with a deal. From now on it is known that they have seen it.
+pub(crate) fn dealings(conn: &mut Conn, user: i32, deal: i32) -> Result<Dealings, StoreError> {
+    conn.exec_drop(
+        "INSERT IGNORE INTO users_target_offer_purchases (user_id, offer_id) VALUES (?, ?)",
+        (user, deal),
+    )?;
+    let found: Option<(i32, i32)> = conn.exec_first(
+        "SELECT state, amount FROM users_target_offer_purchases WHERE user_id = ? AND offer_id = ?",
+        (user, deal),
+    )?;
+    let (state, had) = found.unwrap_or_default();
+    Ok(Dealings { state, had })
+}
+
+/// Writes down how somebody has left the window with a deal, if they have seen it.
+pub(crate) fn leave_deal(
+    conn: &mut Conn,
+    user: i32,
+    deal: i32,
+    state: i32,
+) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_target_offer_purchases SET state = ? WHERE user_id = ? AND offer_id = ?",
+        (state, user, deal),
+    )?)
 }
 
 /// The newest offer somebody has seen, or 0.

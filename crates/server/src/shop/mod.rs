@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::hash::{BuildHasher, RandomState};
 
 mod contents;
+pub mod deal;
 mod discount;
 pub mod notice;
 mod offer;
@@ -20,6 +21,7 @@ pub(crate) mod table;
 pub(crate) mod till;
 
 use contents::Contents;
+pub use deal::{Bargain, Deal, Dealings, Struck};
 pub use discount::Discount;
 pub use offer::{Offer, StoredOffer};
 use order::Slots;
@@ -82,6 +84,8 @@ pub struct ShopCare {
     /// For how many seconds those are heard who want a copy of an edition, before lots are drawn for
     /// it. `None` when whoever comes first has it.
     pub draws_after: Option<u64>,
+    /// The deal that is held out when the hotel opens, or 0.
+    pub deal: i32,
     /// How long may be what is written on a trophy, in the client's way of counting.
     pub longest_engraving: usize,
     /// How long may be what is written on the card of a gift, in the same way.
@@ -106,6 +110,7 @@ impl Default for ShopCare {
             most_owned: 10_000,
             daily: None,
             draws_after: None,
+            deal: 0,
             longest_engraving: 300,
             longest_card: 300,
         }
@@ -175,6 +180,8 @@ pub struct Assortment {
     pub wrapping: Wrapping,
     /// What the clubs offer.
     pub plans: Vec<Plan>,
+    /// What the hotel may hold out to everybody.
+    pub deals: Vec<Deal>,
 }
 
 /// The pages of one of the two shops, and what they sell.
@@ -200,6 +207,7 @@ pub struct Shop {
     wrapping: Wrapping,
     /// What the clubs offer.
     pub plans: Plans,
+    deals: HashMap<i32, Deal>,
 }
 
 /// The numbers of these in the order the emulator comes by them.
@@ -220,6 +228,7 @@ impl Shop {
             mut featured,
             wrapping,
             plans,
+            deals,
         } = assortment;
 
         for offer in &mut offers {
@@ -266,7 +275,22 @@ impl Shop {
                 boxes: in_order(wrapping.boxes),
             },
             plans: Plans::new(plans),
+            deals: deals.into_iter().map(|deal| (deal.id, deal)).collect(),
         }
+    }
+
+    /// The deal of this number.
+    #[must_use]
+    pub fn deal(&self, deal: i32) -> Option<&Deal> {
+        self.deals.get(&deal)
+    }
+
+    /// Every deal there is, in the order the emulator lists them.
+    pub fn deals(&self) -> impl Iterator<Item = &Deal> {
+        let numbers = in_map_order(self.deals.keys().copied().collect());
+        numbers
+            .into_iter()
+            .filter_map(|number| self.deals.get(&number))
     }
 
     const fn shelves(&self, wing: Wing) -> &Shelves {

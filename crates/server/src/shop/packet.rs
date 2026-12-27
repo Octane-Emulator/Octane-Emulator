@@ -55,7 +55,7 @@ pub struct Shopper {
     pub sees_numbers: bool,
 }
 
-fn count(of: usize) -> i32 {
+pub(super) fn count(of: usize) -> i32 {
     i32::try_from(of).unwrap_or(i32::MAX)
 }
 

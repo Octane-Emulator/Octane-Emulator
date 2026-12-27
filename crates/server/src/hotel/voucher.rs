@@ -175,13 +175,13 @@ impl Hotel {
     }
 
     /// Puts back the copy that was for somebody who does not get it.
-    fn give_back(&mut self, order: Option<&Order>) {
+    pub(super) fn give_back(&mut self, order: Option<&Order>) {
         if let Some((order, copy)) = order.and_then(|order| Some((order, order.edition?))) {
             self.shop.return_copy(order.offer, copy);
         }
     }
 
-    fn not_ordered(&mut self, order: &Order, refusal: Refusal) {
+    pub(super) fn not_ordered(&mut self, order: &Order, refusal: Refusal) {
         self.give_back(Some(order));
         if let Some(&id) = self.connections.get(&order.user) {
             self.tell_refused(id, order, refusal);
@@ -190,7 +190,7 @@ impl Hotel {
 
     /// Something out of the shop that somebody has paid for some other way. `None` when they cannot
     /// have it, and have been told.
-    fn order_for(&mut self, id: ConnectionId, offer: i32, now: Moment) -> Option<Order> {
+    pub(super) fn order_for(&mut self, id: ConnectionId, offer: i32, now: Moment) -> Option<Order> {
         let mut order = self.made_out(id, offer, (1, ""), true, now)?;
         if !self.takes_copy(&mut order) {
             self.tell(id, notice::sold_out());

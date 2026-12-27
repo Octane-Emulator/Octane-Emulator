@@ -18,7 +18,7 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-Gifts to others: giving something of the shop or time in the club, and opening it ("Gifts" in
+Deals, which the hotel holds out to everybody ("Deals" in ARCHITECTURE.md), and gifts: giving something of the shop or time in the club, and opening it ("Gifts" in
 ARCHITECTURE.md). Before that vouchers and the club with its gifts and payday, the shop and buying in it, trading,
 money, and friends with what they write to each other.
 
@@ -34,13 +34,13 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `trade.txt`: the same with `POLARIS_TRADE_GOLDEN`.
 - `buy.txt`: the same with `POLARIS_BUY_GOLDEN`.
 - `club.txt`: the same with `POLARIS_CLUB_GOLDEN`. It holds what is told of vouchers as well.
+- `deals.txt`: the same with `POLARIS_DEALS_GOLDEN`.
 - `gifts.txt`: the same with `POLARIS_GIFTS_GOLDEN`.
 - `shop.txt`: `POLARIS_SHOP_GOLDEN`, and it is a database test: `--test database a_shop_is -- --ignored`.
 
 ## Next, as proposed
 
-1. The rest of the shop: offers to somebody in particular, and rooms that are sold with what is in them. `is_free` of
-   an `Order` is there for what an offer has paid for already.
+1. The rest of the shop: rooms that are sold with what is in them.
 2. Guilds and their forums (`badge` can draw theirs already).
 3. Moderation and housekeeping.
 4. The rest of furniture and wired, which is the largest by far, and then games.

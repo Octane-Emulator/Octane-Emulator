@@ -38,7 +38,9 @@ use crate::purse::{Booking, Verdict};
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
-use crate::shop::{Addressee, Assortment, Order, Outcome, Parcel, Unwrapped};
+use crate::shop::{
+    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
+};
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 
@@ -256,6 +258,29 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn take_voucher(&self, redemption: &Redemption, fauna: &Fauna) -> Result<Redeemed, StoreError>;
+
+    /// What somebody has done with a deal. It is written down that they have seen it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn dealings(&self, user: i32, deal: i32) -> Result<Dealings, StoreError>;
+
+    /// Writes down how somebody has left the window with a deal, if they have seen it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn leave_deal(&self, user: i32, deal: i32, state: i32) -> Result<(), StoreError>;
+
+    /// Gives somebody a deal so many times and takes what it costs, or neither. The order is for one of
+    /// them, and free.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn strike(&self, order: &Order, bargain: &Bargain, fauna: &Fauna)
+    -> Result<Struck, StoreError>;
 
     /// The offers somebody has bought from last, the latest first.
     ///

@@ -166,13 +166,17 @@ impl Hotel {
             .guest(id)
             .is_some_and(|guest| guest.account.is_safety_locked);
         if is_locked {
-            let text = self.texts.say(
-                "hotel.safety_lock.purchase_blocked",
-                "Your account has a safety lock. Unlock it before you buy anything.",
-            );
-            self.refuse_with(id, &text);
+            self.refuse_with(id, &self.lock_text());
         }
         is_locked
+    }
+
+    /// What somebody is told whose account has a lock on it.
+    pub(super) fn lock_text(&self) -> String {
+        self.texts.say(
+            "hotel.safety_lock.purchase_blocked",
+            "Your account has a safety lock. Unlock it before you buy anything.",
+        )
     }
 
     /// Something has become of what somebody buys.

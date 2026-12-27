@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club and gifts, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 541 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts and deals, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 551 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -543,7 +543,7 @@ somebody has changes only when it says so. The number of a limited copy is taken
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
 Not here yet: buying a whole room, furniture for guilds, discs with songs, clothes that are worn at once, icons of
-one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; offers made to somebody in particular; how a member of the
+one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; how a member of the
 builders' club stands, which follows their index; a page that sells a room, which shows what is in that room; what
 the recycler and the marketplace are told after `:update_catalogue`; and the warning to staff when somebody asks for
 a page that is hidden from them.
@@ -603,6 +603,20 @@ number negated for the client, until it is put down.
 Not here yet: achievements for giving and getting; boxes of the recycler, which open by the same request; gifts from
 the commands and from outside the hotel; what `gifts` cannot hold because it is not in the hotel at all, which is
 furniture of a guild and the builders' club.
+
+## Deals
+
+A deal is an offer of the shop that the hotel holds out to everybody in a window of its own, for a price of its own and so
+many times each ([`deal.rs`](../crates/server/src/shop/deal.rs), [`deals.rs`](../crates/server/src/hotel/deals.rs)). There is
+one at a time: `hotel.targetoffer.id` says which when the hotel opens, and `:promoteoffer` holds out another until it closes.
+How often somebody has had it is looked up in the database whenever they are shown it or want it.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying | is for all they ask for first, and what is not delivered is given back | is for what they get, in one transaction with it |
+| How often somebody has had one, and how they left the window | is saved when they leave the hotel, and so is lost in a crash | is saved at once |
+| What the books call it | `economy.api.credits`, as anything a plugin takes | `catalog.purchase` |
+| A deal of which something cannot be made half way | leaves them with what was made before | leaves them with nothing, and nothing is paid |
 
 ## The database of a hotel that already exists
 

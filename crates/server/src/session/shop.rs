@@ -16,6 +16,9 @@ const CHECK_NAME: Header = Header::new(2109);
 const BUY: Header = Header::new(3492);
 const GIVE: Header = Header::new(1411);
 const HAND_IN: Header = Header::new(339);
+const SEE_DEAL: Header = Header::new(2487);
+const TAKE_DEAL: Header = Header::new(1826);
+const LEAVE_DEAL: Header = Header::new(2041);
 const RUNTIME: Header = Header::new(10082);
 
 /// How many of the same may be bought at once.
@@ -32,6 +35,7 @@ const LONGEST_USER_NAME: usize = 32;
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         PRODUCTS | RUNTIME | BUY => Some(Duration::from_millis(250)),
+        SEE_DEAL | TAKE_DEAL => Some(Duration::from_secs(1)),
         BREEDS | HAND_IN | GIVE => Some(Duration::from_millis(500)),
         _ => None,
     }
@@ -59,6 +63,12 @@ pub enum ShopRequest {
     Give(Wish, Wrap),
     /// Somebody hands in a code.
     HandIn(String),
+    /// Which deal the hotel holds out.
+    SeeDeal,
+    /// Somebody wants a deal so many times.
+    TakeDeal(i32, i32),
+    /// Somebody leaves the window with a deal, and how.
+    LeaveDeal(i32, i32),
     /// Which breeds there are of the pet of this name.
     Breeds(String),
     /// Whether a pet may be called this.
@@ -156,6 +166,9 @@ impl ShopRequest {
                 };
                 Self::Give(wish, wrap)
             }
+            SEE_DEAL => Self::SeeDeal,
+            TAKE_DEAL => Self::TakeDeal(body.read_i32()?, body.read_i32()?),
+            LEAVE_DEAL => Self::LeaveDeal(body.read_i32()?, body.read_i32()?),
             HAND_IN => Self::HandIn(body.read_string()?.into_owned()),
             BREEDS => Self::Breeds(body.read_string()?.into_owned()),
             CHECK_NAME => Self::CheckName(body.read_string()?.into_owned()),

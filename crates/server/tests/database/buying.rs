@@ -2,7 +2,9 @@
 
 use polaris_game::furniture::{Gift, Limited};
 use polaris_server::purse::{Booking, Currency};
-use polaris_server::shop::{Effect, Good, Order, Outcome, Parcel, Receipt, Refusal, Way};
+use polaris_server::shop::{
+    Bargain, Dealings, Effect, Good, Order, Outcome, Parcel, Receipt, Refusal, Way,
+};
 use polaris_server::store::Store;
 
 use crate::fixture::Fixture;
@@ -360,5 +362,100 @@ fn whom_a_gift_is_for_is_looked_up() {
             .unwrap()
             .unwrap()
             .has_badge
+    );
+}
+
+const DEALS: &str = "\
+INSERT INTO catalog_target_offers (id, offer_code, title, description, image, icon, end_timestamp, \
+    credits, points, points_type, purchase_limit, catalog_item, vars) VALUES
+    (1, 'one', 'Title', 'Text', 'big', 'small', 2000000000, 5, 1, 5, 3, 9, 'a;b'),
+    (2, 'over', '', '', '', '', 1000, 5, 1, 5, 3, 9, '');";
+
+fn bargain(times: i32) -> Bargain {
+    Bargain {
+        deal: 1,
+        times,
+        most: 3,
+        credits: 5,
+        points: 1,
+        currency: Currency::new(5),
+    }
+}
+
+#[test]
+fn a_deal_is_had_as_often_as_it_says_and_no_more() {
+    let Some(hotel) = hotel() else { return };
+    hotel.run(DEALS);
+    let deals = hotel.store.assortment().unwrap().deals;
+    let [deal] = deals.as_slice() else {
+        panic!("the other is over: {deals:?}");
+    };
+    assert_eq!(
+        (deal.id, deal.code.as_str(), deal.words.as_str()),
+        (1, "one", "a;b")
+    );
+    assert_eq!((deal.credits, deal.points, deal.currency), (5, 1, 5));
+    assert_eq!((deal.most, deal.offer, deal.ends), (3, 9, 2_000_000_000));
+
+    let fauna = hotel.store.fauna().unwrap();
+    let free = Order {
+        is_free: true,
+        ..order(Way::Furniture, vec![furniture("")])
+    };
+    let strike = |times| hotel.store.strike(&free, &bargain(times), &fauna).unwrap();
+    assert_eq!(
+        strike(1).refusal,
+        Some(Refusal::Impossible),
+        "they have not seen it"
+    );
+    hotel.store.leave_deal(1, 1, 4).unwrap();
+    assert_eq!(
+        hotel.store.dealings(1, 1).unwrap(),
+        Dealings { state: 0, had: 0 }
+    );
+    hotel.store.leave_deal(1, 1, 4).unwrap();
+    assert_eq!(strike(4).refusal, Some(Refusal::Impossible));
+    let struck = strike(2);
+    assert_eq!((struck.receipts.len(), struck.refusal), (2, None));
+    let paid: Vec<i32> = struck.paid.iter().map(|(.., line)| line.after).collect();
+    assert_eq!(paid, [90, 8]);
+    assert_eq!(strike(2).refusal, Some(Refusal::Impossible));
+    assert_eq!(
+        hotel.store.dealings(1, 1).unwrap(),
+        Dealings { state: 4, had: 2 }
+    );
+    assert_eq!(hotel.ask("SELECT CONCAT(COUNT(*), '') FROM items"), "2");
+}
+
+#[test]
+fn whatever_cannot_be_had_twice_is_paid_for_once() {
+    let Some(hotel) = hotel() else { return };
+    hotel.store.dealings(1, 1).unwrap();
+    hotel.store.dealings(2, 1).unwrap();
+    let fauna = hotel.store.fauna().unwrap();
+    let badge = Order {
+        is_free: true,
+        ..order(Way::Honours, vec![Good::Badge("NEW".to_owned())])
+    };
+    let struck = hotel.store.strike(&badge, &bargain(3), &fauna).unwrap();
+    assert_eq!(
+        (struck.receipts.len(), struck.refusal),
+        (1, Some(Refusal::HasBadge))
+    );
+    assert_eq!(
+        hotel.ask("SELECT CONCAT(credits, '') FROM users WHERE id = 1"),
+        "95"
+    );
+    assert_eq!(hotel.store.dealings(1, 1).unwrap().had, 1);
+
+    let poor = Order { user: 2, ..badge };
+    let struck = hotel.store.strike(&poor, &bargain(1), &fauna).unwrap();
+    assert_eq!(
+        (struck.receipts.len(), struck.refusal),
+        (0, Some(Refusal::TooPoor))
+    );
+    assert_eq!(
+        hotel.ask("SELECT CONCAT(COUNT(*), '') FROM users_badges WHERE user_id = 2"),
+        "0"
     );
 }

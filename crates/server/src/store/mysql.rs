@@ -28,7 +28,10 @@ use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
-use crate::shop::{Addressee, Assortment, Order, Outcome, Parcel, Unwrapped, table as shop, till};
+use crate::shop::{
+    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
+    table as shop, till,
+};
 use crate::trade::{self, Deal};
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
 
@@ -188,6 +191,23 @@ impl Store for MySqlStore {
 
     fn take_voucher(&self, redemption: &Redemption, fauna: &Fauna) -> Result<Redeemed, StoreError> {
         vouchers::redeem(&mut self.database.conn()?, redemption, fauna)
+    }
+
+    fn dealings(&self, user: i32, deal: i32) -> Result<Dealings, StoreError> {
+        shop::dealings(&mut self.database.conn()?, user, deal)
+    }
+
+    fn leave_deal(&self, user: i32, deal: i32, state: i32) -> Result<(), StoreError> {
+        shop::leave_deal(&mut self.database.conn()?, user, deal, state)
+    }
+
+    fn strike(
+        &self,
+        order: &Order,
+        bargain: &Bargain,
+        fauna: &Fauna,
+    ) -> Result<Struck, StoreError> {
+        till::strike(&mut self.database.conn()?, order, bargain, fauna)
     }
 
     fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {

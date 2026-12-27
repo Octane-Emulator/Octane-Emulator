@@ -14,6 +14,7 @@ mod buying;
 mod chat;
 mod club;
 mod command;
+mod deals;
 mod door;
 mod entrance;
 mod estate;
@@ -305,6 +306,8 @@ pub enum Message {
     Member(member::News),
     /// Something has become of a code somebody has handed in.
     Voucher(voucher::News),
+    /// Something has become of a deal.
+    Deal(Box<deals::News>),
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
         /// Which room.
@@ -398,6 +401,8 @@ pub struct Hotel {
     is_payday: bool,
     /// Who has tried which codes, by their numbers.
     codes_tried: HashMap<i32, Tries>,
+    /// The deal that is held out to everybody, or 0.
+    deal: i32,
     /// When the shop was last read again.
     restocked_at: Option<Instant>,
     editor: Editor,
@@ -475,6 +480,7 @@ impl Hotel {
         );
         let mut hotel = Self {
             shop,
+            deal: house.shop.deal,
             restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
@@ -645,6 +651,7 @@ impl Hotel {
             Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),
+            Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
             Message::TraderFound(trader, them) => self.trader_found(&trader, them),

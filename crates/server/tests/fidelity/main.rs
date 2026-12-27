@@ -15,6 +15,7 @@ mod buying;
 mod chat;
 mod club;
 mod commands;
+mod deals;
 mod door;
 mod estate;
 mod friends;

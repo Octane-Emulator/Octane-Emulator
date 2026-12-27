@@ -5,6 +5,7 @@
 //! [pets], and what is [run](running) of the room and the hotel.
 
 mod bots;
+mod deals;
 mod doing;
 mod emptying;
 mod money;
@@ -189,6 +190,7 @@ impl Hotel {
             Verb::Pay => self.pay_somebody(by, typed),
             Verb::Redeem => self.exchange_all(by.id),
 
+            Verb::PromoteDeal => self.promote_deal(by, typed),
             Verb::SetMax => self.set_max(by, typed, now),
             Verb::Diagonal => return self.toggle_diagonals(by),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),

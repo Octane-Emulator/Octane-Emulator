@@ -5,6 +5,7 @@ use polaris_persistence::Prepared;
 
 use polaris_game::furniture::Gift;
 
+use super::deal::{Bargain, Struck};
 use super::parcel::{Addressee, Parcel, Unwrapped};
 use super::purchase::{Effect, Good, NewBadge, Order, Outcome, Receipt, Refusal, Way};
 use crate::chat::shorten;
@@ -80,6 +81,87 @@ pub(crate) fn buy_within(
         write_down(work, order, &receipt)?;
     }
     Ok(Outcome::Done(Box::new(receipt)))
+}
+
+/// Gives somebody a deal so many times and takes what that costs. The order is for one of them. When
+/// they cannot have another one they have those before it, and pay for no more.
+pub(crate) fn strike(
+    conn: &mut Prepared<PooledConn>,
+    order: &Order,
+    bargain: &Bargain,
+    fauna: &Fauna,
+) -> Result<Struck, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let struck = strike_within(&mut work, order, bargain, fauna)?;
+    if struck.receipts.is_empty() {
+        work.rollback()?;
+    } else {
+        work.commit()?;
+    }
+    Ok(struck)
+}
+
+fn strike_within(
+    work: &mut Work<'_>,
+    order: &Order,
+    bargain: &Bargain,
+    fauna: &Fauna,
+) -> Result<Struck, StoreError> {
+    let refused = |refusal| {
+        Ok(Struck {
+            refusal: Some(refusal),
+            ..Struck::default()
+        })
+    };
+    let mut struck = Struck::default();
+    let mut times: i32 = 0;
+    while times < bargain.times {
+        match buy_within(work, order, fauna)? {
+            Outcome::Done(receipt) => struck.receipts.push(*receipt),
+            // Something of this one may have been made already, so all of it is undone.
+            Outcome::Refused(Refusal::Impossible) => return refused(Refusal::Impossible),
+            Outcome::Refused(refusal) => {
+                struck.refusal = Some(refusal);
+                break;
+            }
+        }
+        times = times.saturating_add(1);
+    }
+    if times == 0 {
+        return Ok(struck);
+    }
+    let counted = work
+        .exec_iter(
+            "UPDATE users_target_offer_purchases SET amount = amount + ?, last_purchase = ? \
+         WHERE user_id = ? AND offer_id = ? AND amount + ? <= ?",
+            (
+                times,
+                order.now,
+                order.user,
+                bargain.deal,
+                times,
+                bargain.most,
+            ),
+        )?
+        .affected_rows();
+    if counted == 0 {
+        return refused(Refusal::Impossible);
+    }
+    let price = bargain.credits.max(0).checked_mul(times);
+    let Some((credits, points)) = price.zip(bargain.points.max(0).checked_mul(times)) else {
+        return refused(Refusal::Impossible);
+    };
+    let price = Price {
+        credits,
+        points,
+        currency: bargain.currency,
+    };
+    let name = format!("targetoffer:{}:{}", order.user, bargain.deal);
+    let Some(paid) = take(work, order.user, price, &name, false)? else {
+        return refused(Refusal::TooPoor);
+    };
+    struck.paid = paid;
+    Ok(struck)
 }
 
 /// Writes down that the copy of an edition is had that an order is for. Says whether it was free.
