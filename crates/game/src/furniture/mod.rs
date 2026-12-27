@@ -36,7 +36,9 @@ pub use dimmer::{Light, Lights};
 pub use facing::{Drawing, Facings};
 pub use furnished::FurnishedFloor;
 pub use gift::Gift;
-pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace};
+pub use item::{
+    FloorItem, Growth, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace,
+};
 pub use kind::{
     Conduct, Crackable, Footing, Gate, Goods, Helper, Kind, Nature, PetFixture, Reach, Rule, Shown,
     Teleporter, Tread, Usage, Yields,

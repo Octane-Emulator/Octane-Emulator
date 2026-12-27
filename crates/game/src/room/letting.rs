@@ -78,7 +78,8 @@ fn price(name: &str) -> i32 {
     size.unwrap_or(PRICE)
 }
 
-fn now() -> i64 {
+/// How many seconds it is since 1970.
+pub(super) fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
 }

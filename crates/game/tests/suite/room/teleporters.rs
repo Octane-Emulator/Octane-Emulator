@@ -56,6 +56,7 @@ fn teleporter(
             crest: None,
             colour: None,
             video: None,
+            growth: None,
         },
         position,
         z: 0.0,

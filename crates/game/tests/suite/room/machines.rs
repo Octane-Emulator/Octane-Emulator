@@ -51,6 +51,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
             crest: None,
             colour: None,
             video: None,
+            growth: None,
         },
         position: PLACE,
         rotation: Direction::West,

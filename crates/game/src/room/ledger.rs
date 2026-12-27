@@ -7,6 +7,7 @@ use super::curios::Endowment;
 use super::letting::Space;
 use super::mystery::Pair;
 use super::pet::PetEntry;
+use super::plants::Plant;
 use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
@@ -99,6 +100,8 @@ pub enum Entry {
     JukeboxOut,
     /// The room closes. This disc plays, and is as many milliseconds along.
     Played(Option<(ItemId, u32)>),
+    /// This is how far a plant is. `None` when it is no plant in the room any more.
+    Grown(ItemId, Option<Plant>),
     /// These were taken out all at once, and are back with their owner: they all have the same.
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.

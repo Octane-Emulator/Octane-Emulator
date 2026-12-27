@@ -32,7 +32,10 @@ const POSTER: &str = "poster";
 /// A dice that is taken out of a room has none of its sides up.
 fn put_at_rest(item: &mut Item) {
     let kind = item.definition.kind;
-    if kind.conduct == Conduct::Roll || matches!(kind.nature, Nature::Cannon | Nature::Jukebox) {
+    if kind.conduct == Conduct::Roll
+        || matches!(kind.nature, Nature::Cannon | Nature::Jukebox)
+        || kind.shown == Shown::Details(Details::Plant)
+    {
         "0".clone_into(&mut item.state);
     }
     if kind.nature == Nature::Space {
@@ -106,6 +109,7 @@ impl<C: Client> Room<C> {
 
         self.wire(placed.item.id, None);
         self.plug_in(placed.item.id);
+        self.plant(placed.item.id);
         self.stir(&placed.item);
         // Water is in another state now for what is around it.
         let there = self.ground.arrangement.floor_item(placed.item.id);
@@ -245,8 +249,13 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        let is_withered = self.is_withered(id);
         if let Some(item) = self.take_out(id) {
-            self.ledger.enter(Entry::PickedUp(visit, Box::new(item)));
+            self.ledger.enter(if is_withered {
+                Entry::Discarded(id)
+            } else {
+                Entry::PickedUp(visit, Box::new(item))
+            });
         }
     }
 
@@ -287,6 +296,7 @@ impl<C: Client> Room<C> {
         self.free_fixture(id);
         self.unplug(id);
         self.switch_off(id);
+        self.uproot(id);
         self.wired.forget(id);
         self.rollers.forget(id);
         self.cracked.retain(|cracked| cracked.item != id);
@@ -369,6 +379,8 @@ impl<C: Client> Room<C> {
                 self.free_fixture(id);
                 self.unplug(id);
                 self.switch_off(id);
+                let is_withered = self.is_withered(id);
+                self.uproot(id);
                 self.wired.forget(id);
                 self.rollers.forget(id);
                 self.cracked.retain(|cracked| cracked.item != id);
@@ -379,7 +391,11 @@ impl<C: Client> Room<C> {
                     missed.push(item.clone());
                     put_at_rest(&mut item.item);
                     from_floor.push(id);
-                    taken.push(item.item);
+                    if is_withered {
+                        self.ledger.enter(Entry::Discarded(id));
+                    } else {
+                        taken.push(item.item);
+                    }
                 } else if let Some(item) = self.ground.arrangement.unhang(id) {
                     from_walls.push(id);
                     taken.push(item.item);
@@ -417,9 +433,6 @@ impl<C: Client> Room<C> {
         self.clear_space(gone);
     }
 
-    /// Uses something: a lamp goes on, a gate opens.
-    ///
-    /// Anybody may fill a bowl of water, and walks up to it to do so.
     /// Somebody uses something, and says which of the things it does.
     pub(super) fn use_at(&mut self, visit: VisitId, id: ItemId, place: i32) {
         let item = self.ground.arrangement.item(id);
@@ -430,6 +443,9 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Uses something: a lamp goes on, a gate opens.
+    ///
+    /// Anybody may fill a bowl of water, and walks up to it to do so.
     pub(super) fn use_item(&mut self, visit: VisitId, id: ItemId) {
         let bowl = self.ground.arrangement.floor_item(id);
         if let Some(bowl) = bowl.filter(|b| b.item.definition.kind.conduct == Conduct::Fill) {
@@ -563,6 +579,7 @@ impl<C: Client> Room<C> {
         if self.ground.arrangement.item(id).is_some() {
             self.happen(Event::new(Cause::Clicked, Some(Who::Visitor(visit))).with(id));
         }
+        self.water(visit, id);
     }
 
     /// Lets wired know that somebody has changed the state of something.

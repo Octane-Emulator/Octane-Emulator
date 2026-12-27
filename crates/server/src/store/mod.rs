@@ -17,7 +17,7 @@ use std::net::IpAddr;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId};
+use polaris_game::{Item, ItemId, Plant};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
@@ -244,6 +244,20 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError>;
+
+    /// How far the plants in a room are, as far as that is known.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn plants_in(&self, room: i32) -> Result<HashMap<ItemId, Plant>, StoreError>;
+
+    /// Notes how far a plant is, or with `None`, that it is none in a room any more.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_plant(&self, plant: ItemId, is: Option<Plant>) -> Result<(), StoreError>;
 
     /// Which playlists there are, each with the number of the sort of screen, or of the one screen, it is for.
     ///

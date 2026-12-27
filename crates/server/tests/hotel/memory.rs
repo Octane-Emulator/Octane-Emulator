@@ -7,7 +7,7 @@ use std::time::Duration;
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
-use polaris_game::{Bot, BotId, Direction, Item, ItemId, Lease, Pet, PetId, Position};
+use polaris_game::{Bot, BotId, Direction, Item, ItemId, Lease, Pet, PetId, Plant, Position};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
@@ -119,6 +119,8 @@ pub(crate) struct Tables {
     pub(crate) mysteries: Vec<(String, i32, i32)>,
     /// The songs there are.
     pub(crate) songs: Vec<Song>,
+    /// How far each plant is.
+    pub(crate) plants: HashMap<ItemId, Plant>,
     /// The playlists for screens.
     pub(crate) playlists: Vec<(i32, String)>,
     /// The jukebox of each room.
@@ -794,6 +796,22 @@ impl Store for Memory {
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
         let entry = format!("{tenant} left {item}");
         self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn plants_in(&self, room: i32) -> Result<HashMap<ItemId, Plant>, StoreError> {
+        let tables = self.tables()?;
+        let is_there = |id: &ItemId| tables.furniture[&id.get()].place.room == room;
+        let plants = tables.plants.iter().filter(|(id, _)| is_there(id));
+        Ok(plants.map(|(&id, &plant)| (id, plant)).collect())
+    }
+
+    fn keep_plant(&self, plant: ItemId, is: Option<Plant>) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        match is {
+            Some(is) => tables.plants.insert(plant, is),
+            None => tables.plants.remove(&plant),
+        };
         Ok(())
     }
 

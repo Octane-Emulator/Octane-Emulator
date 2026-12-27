@@ -296,6 +296,7 @@ impl Catalogue {
             state,
             colour,
             video: None,
+            growth: None,
             limited: stored.limited,
             rented_for: stored.rented_until.map_or(-1, |until| {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)

@@ -64,6 +64,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
             crest: None,
             colour: None,
             video: None,
+            growth: None,
         },
         position,
         rotation: Direction::North,

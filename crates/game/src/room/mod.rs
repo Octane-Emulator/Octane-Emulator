@@ -60,6 +60,7 @@ mod mystery;
 mod neighbours;
 mod order;
 mod passage;
+mod plants;
 mod renting;
 mod revision;
 mod rights;
@@ -100,6 +101,7 @@ pub use letting::{Lease, Space};
 pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
+pub use plants::{Plant, PlantRules};
 pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
@@ -166,6 +168,8 @@ pub struct Settings {
     pub gear: Arc<Gear>,
     /// What is settled about jukeboxes.
     pub music: MusicRules,
+    /// What is settled about plants.
+    pub plants: PlantRules,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -199,6 +203,7 @@ impl Default for Settings {
             pyramids_wait: 18,
             gear: Arc::default(),
             music: MusicRules::default(),
+            plants: PlantRules::default(),
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -243,6 +248,8 @@ pub struct Room<C> {
     /// Who is in a trap.
     snared: Vec<snares::Snared>,
     /// How long it has been since the rents were last gone through.
+    /// The plants.
+    bed: plants::Bed,
     /// The jukebox, and what plays.
     music: music::Music,
     /// What is on each screen that shows something.
@@ -308,6 +315,7 @@ impl<C: Client> Room<C> {
             shots: Vec::new(),
             snared: Vec::new(),
             music: music::Music::default(),
+            bed: plants::Bed::default(),
             screens: HashMap::new(),
             rents: renting::RentClock::default(),
             passages: Vec::new(),
@@ -862,6 +870,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_signs(cycles);
         self.run_music();
         self.run_screens();
+        self.tend_plants();
         self.run_rollers(cycles);
         self.run_journeys(cycles);
         let before = self.whereabouts_now();

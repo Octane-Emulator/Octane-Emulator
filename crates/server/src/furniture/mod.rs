@@ -12,6 +12,7 @@ pub mod rental;
 mod catalogue;
 mod category;
 mod make;
+pub(crate) mod plants;
 mod remains;
 pub(crate) mod table;
 

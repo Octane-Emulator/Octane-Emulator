@@ -417,6 +417,23 @@ CREATE TABLE `housekeeping_user_notes` (
   KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `item_plants` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `item_name` varchar(70) NOT NULL,
+  `grow_counts` int(11) NOT NULL DEFAULT 1,
+  `death_count` int(11) NOT NULL DEFAULT 2,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `item_name` (`item_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `item_plants_data` (
+  `item_id` int(11) NOT NULL,
+  `count_state` int(11) NOT NULL DEFAULT 0,
+  `last_water_date` int(11) NOT NULL DEFAULT 0,
+  `state` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `items` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL DEFAULT 0,

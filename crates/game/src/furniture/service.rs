@@ -26,6 +26,8 @@ pub struct Service {
     pub parcel: Option<Parcel>,
     /// How long it is going off, in milliseconds, if it is fireworks.
     pub burns_for: u32,
+    /// How often it grows, and the state it has once it is dead, if it is a plant of which that is known.
+    pub grows: Option<(i32, i32)>,
 }
 
 /// What it takes to break something, and what is in it.

@@ -6,6 +6,7 @@ use super::adorning::Objection;
 use super::intent::Act;
 use super::ledger::Entry;
 use super::neighbours::is_pool;
+use super::plants::{WATERING_CAN, WATERS_FOR};
 use super::visitor::{Client, VisitId};
 use super::wired::Who;
 use crate::furniture::{Goods, ItemId, Nature, Totem, totem_effect};
@@ -53,6 +54,10 @@ impl<C: Client> Room<C> {
             Some(Nature::Runestone) => self.hew(visit, id),
             Some(Nature::MysteryBox) => self.try_casket(visit, id),
             Some(Nature::Jukebox) => self.use_jukebox(visit, id, 0),
+            Some(Nature::WateringCan) => {
+                let lasts = Some(WATERS_FOR);
+                self.give(Who::Visitor(visit), Goods::Effect, WATERING_CAN, lasts);
+            }
             Some(Nature::MysteryKey) => self.try_key(visit, id),
             Some(Nature::PuzzleBox) => self.push(visit, id),
             Some(Nature::Cannon) => self.light_cannon(visit, id),

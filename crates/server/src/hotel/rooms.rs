@@ -16,7 +16,7 @@ use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Jukebox, Layout, Pace,
-    RollerRules, Room, Rules, Settings, VisitId, WiredRules,
+    Plant, RollerRules, Room, Rules, Settings, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -110,6 +110,8 @@ pub struct Interior {
     pub bots: Vec<Lodger>,
     /// The pets in it.
     pub pets: Vec<Lodging>,
+    /// How far the plants in it are.
+    pub plants: HashMap<ItemId, Plant>,
     /// The jukebox in it, if there is one.
     pub jukebox: Option<Jukebox>,
     /// How it is lit.
@@ -469,6 +471,7 @@ impl Hotel {
                     setups: wired::setups(&texts, &arrangement),
                     arrangement,
                     jukebox,
+                    plants: store.plants_in(room)?,
                     bots: store.bots_in(room)?,
                     pets: store.pets_in(room, &fauna)?,
                     lights: store.lights(room)?,
@@ -661,6 +664,7 @@ impl Hotel {
         .with_bots(interior.bots)
         .with_pets(interior.pets)
         .with_wired(interior.setups, Arc::clone(&self.census))
+        .with_plants(&interior.plants)
         .with_music(interior.jukebox);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
@@ -975,6 +979,7 @@ fn settings(
         },
         pyramids_wait: house.pyramids_wait,
         music: house.music,
+        plants: house.plants,
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {

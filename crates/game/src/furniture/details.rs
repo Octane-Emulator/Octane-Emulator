@@ -36,6 +36,8 @@ pub enum Details {
     Votes,
     /// A picture of the video it plays, which is none yet.
     Video,
+    /// How far it has grown, and how long it still has.
+    Plant,
     /// Who rents it, if somebody does.
     Tenant,
     /// Settings with a name each.
@@ -560,6 +562,14 @@ fn tenant(state: &str) -> Option<(&'static str, &str)> {
     (tenant != "0").then_some(("renterId", tenant))
 }
 
+/// Writes how many votes there are.
+fn count(packet: &mut PacketWriter, votes: Votes, limited: i32) -> Result<(), WriteError> {
+    packet.write_i32(COUNTED | limited);
+    packet.write_string(if votes.is_over { "0" } else { "1" })?;
+    packet.write_i32(votes.count);
+    Ok(())
+}
+
 /// Where the poster of a video of `YouTube` is.
 pub(super) fn poster(video: &str) -> String {
     format!("https://img.youtube.com/vi/{video}/hqdefault.jpg")
@@ -640,12 +650,11 @@ pub(super) fn write(
                 None => named(packet, &[("state", state)]),
             }
         }
-        Details::Votes => {
-            let votes = Votes::read(state);
-            packet.write_i32(COUNTED | limited);
-            packet.write_string(if votes.is_over { "0" } else { "1" })?;
-            packet.write_i32(votes.count);
-            Ok(())
+        Details::Votes => count(packet, Votes::read(state), limited),
+        // In a room it says how long it has, which is not in its state.
+        Details::Plant => {
+            packet.write_i32(limited);
+            packet.write_string(state)
         }
         Details::Tenant => named(packet, tenant(state).as_slice()),
         Details::Video => named(packet, &[("THUMBNAIL_URL", state)]),

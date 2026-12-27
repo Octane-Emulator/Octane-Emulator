@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 557 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 565 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 860 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 864 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1138,6 +1138,11 @@ open, and goes on to the next when one is over. `youtube_playlists` says which p
 for one screen. What is in them the hotel asks YouTube, with the key in `youtube.apikey`, on a thread of its own when it opens
 and whenever staff want it. The key never gets into a log. No test asks YouTube itself.
 
+**Plants** (`room/plants.rs`): one grows a step each time somebody waters it who has a watering can and stands beside it, if it is
+thirsty again, and is dead once nobody has for a day. How far it is and when it was watered last is in `item_plants_data`, for
+its times go on while the room is closed. Only in a room is anything known of it: it starts anew when it is put down, and nothing
+is left of a dead one that is taken away. How often each sort grows is in `item_plants`.
+
 **What two people open together** (`room/mystery.rs`, `hotel/mystery.rs`): a mystery box and a key of its colour, of two people
 who are both there. Whoever clicks first asks, and the other answers within a minute. Both then have something of
 `mystery_box_prizes`, which names what the shop sells, and box and key are gone, all in one transaction. Without something for
@@ -1194,6 +1199,7 @@ Where this differs from the emulator, on purpose:
 | How far along a song is | to the millisecond | to the half second, for that is how often a room looks |
 | A playlist that staff add, in the newer of the two structures | is said to be added, but the database refuses it, as nobody says at which place | is written down at the first place |
 | The playlists of a screen | in the order YouTube answered | in the order the database has them |
+| A plant that has just been taken away | shows in an inventory how far it was, until its owner logs in again | is as it will be once it is put down |
 | A box that is pushed | slides at the end of the cycle | slides at once |
 | Clothing in a piece that is gone by then | is had all the same | is not |
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |

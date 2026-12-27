@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Screens with videos of YouTube (`room/screens/` and `video/` in `server`), and before that the jukebox and its discs (`room/music/` and `music/` in `server`), and before that giving furniture another colour (`room/colouring.rs`), spaces that people rent (`room/letting.rs`) and mystery boxes and mystery trophies (`room/mystery.rs`). All of it is read from the Java and tested, not compared with the emulator's own
+Plants that people water (`room/plants.rs`), and before that screens with videos of YouTube (`room/screens/` and `video/` in `server`), and before that the jukebox and its discs (`room/music/` and `music/` in `server`), and before that giving furniture another colour (`room/colouring.rs`), spaces that people rent (`room/letting.rs`) and mystery boxes and mystery trophies (`room/mystery.rs`). All of it is read from the Java and tested, not compared with the emulator's own
 classes, and not tried with a real client.
 
 Before that furniture that does something with people: traps, slopes, equipment to work out on, tiles that give an effect, ways out,

@@ -323,5 +323,6 @@ fn signpost(id: ItemId, sign: &Arc<Definition>) -> Item {
         crest: None,
         colour: None,
         video: None,
+        growth: None,
     }
 }

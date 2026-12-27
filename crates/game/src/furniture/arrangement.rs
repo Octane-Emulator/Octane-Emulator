@@ -141,6 +141,13 @@ impl Arrangement {
         }
     }
 
+    /// Has a plant say how long it still has.
+    pub(crate) fn set_growth(&mut self, id: ItemId, growth: Option<super::item::Growth>) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.growth = growth;
+        }
+    }
+
     /// Gives something a colour.
     pub(crate) fn set_colour(&mut self, id: ItemId, colour: [u8; 3]) {
         if let Some(item) = self.all_mut().find(|item| item.id == id) {

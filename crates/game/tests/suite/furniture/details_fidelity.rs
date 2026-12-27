@@ -63,6 +63,7 @@ pub(super) fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
         crest: None,
         colour: None,
         video: None,
+        growth: None,
     };
     FloorItem {
         item,

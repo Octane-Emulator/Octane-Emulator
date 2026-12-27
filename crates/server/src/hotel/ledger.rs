@@ -117,6 +117,11 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.wire(item, &setup)
             });
         }
+        &Entry::Grown(plant, is) => {
+            desk.note(MOVABLES, "how far a plant is", move |store| {
+                store.keep_plant(plant, is)
+            });
+        }
         Entry::DiscIn(..) | Entry::DiscOut(..) | Entry::JukeboxOut | Entry::Played(_) => {
             write_down_music(desk, room, entry);
         }

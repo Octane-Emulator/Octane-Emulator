@@ -247,6 +247,8 @@ pub enum Nature {
     Dimmer,
     /// What plays the discs in it.
     Jukebox,
+    /// It gives whoever uses it something to water plants with.
+    WateringCan,
     /// It leads to another like it.
     Teleporter(Teleporter),
     /// A statue with what somebody has promised to achieve. Its state is that promise.
@@ -396,6 +398,7 @@ impl Nature {
             "trophy" => Self::Trophy,
             "cannon" => Self::Cannon,
             "jukebox" => Self::Jukebox,
+            "water_can" => Self::WateringCan,
             "sticky_pole" => Self::StickyPole,
             "external_image" => Self::Photo,
             "dimmer" => Self::Dimmer,
@@ -1096,7 +1099,8 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             showing(Details::Values(Values::Terminal), SOLID),
         ),
         "background_toner" => used_by(Usage::Rights, showing(Details::Toner, IDLE)),
-        "achievement_resolution" | "plants" => special(IDLE),
+        "achievement_resolution" => special(IDLE),
+        "plants" => showing(Details::Plant, IDLE),
         "recolorable" => Kind {
             has_heights: true,
             ..showing(Details::Colour, PLAIN)

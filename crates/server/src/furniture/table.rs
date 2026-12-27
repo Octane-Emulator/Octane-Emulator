@@ -13,6 +13,7 @@ use polaris_game::{Definition, Item, ItemId, Lease};
 use polaris_persistence::Prepared;
 
 use super::letting::{Hindrance, Let, Tenancy};
+use super::plants;
 use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
 use crate::purse::{Verdict, table::book_within};
@@ -48,10 +49,11 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
         (),
     )?;
     let mut cracks = cracks(conn)?;
+    let plants = plants::sorts(conn)?;
     Ok(rows
         .into_iter()
         .filter_map(|row| {
-            article(&mut Columns(row), &mut cracks)
+            article(&mut Columns(row), &mut cracks, &plants)
                 .inspect_err(|error| tracing::error!(%error, "a piece of furniture is left out"))
                 .ok()
         })
@@ -415,7 +417,11 @@ fn is_out_of_sight(details: &str) -> bool {
         .any(|word| word == "is_invisible")
 }
 
-fn article(row: &mut Columns, cracks: &mut HashMap<i32, Cracks>) -> Result<Article, StoreError> {
+fn article(
+    row: &mut Columns,
+    cracks: &mut HashMap<i32, Cracks>,
+    plants: &HashMap<String, (i32, i32)>,
+) -> Result<Article, StoreError> {
     let id = row.get("id")?;
     let name: String = row.get("item_name")?;
     let public_name: String = row.get("public_name")?;
@@ -478,6 +484,7 @@ fn article(row: &mut Columns, cracks: &mut HashMap<i32, Cracks>) -> Result<Artic
                 } else {
                     Vec::new()
                 },
+                grows: plants.get(&name.to_lowercase()).copied(),
                 parcel: Parcel::of(&name, &details),
                 burns_for: if behaviour.eq_ignore_ascii_case("fireworks") {
                     details.parse().unwrap_or(BURNS_FOR)

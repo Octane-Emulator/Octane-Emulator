@@ -177,6 +177,7 @@ impl<C: Client> Room<C> {
                 }
                 self.look_at_screen(visit, id);
             }
+            Details::Plant => self.water(visit, id),
             Details::Tenant => self.ask_space(visit, id),
             Details::Mannequin => self.put_on(visit, id),
             Details::Lock => self.propose(visit, id),

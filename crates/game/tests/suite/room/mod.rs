@@ -24,6 +24,7 @@ mod packet_fidelity;
 mod parcels;
 mod pet_fidelity;
 mod pets;
+mod plants;
 mod renting;
 mod revisions;
 mod rolling;

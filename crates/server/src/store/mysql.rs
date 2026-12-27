@@ -6,7 +6,7 @@ use ::mysql::PooledConn;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId};
+use polaris_game::{Item, ItemId, Plant};
 use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
 
@@ -26,7 +26,7 @@ use crate::friend::{
 };
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
-use crate::furniture::{Article, Haul, Remains, StoredItem, table as furniture};
+use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
@@ -280,6 +280,14 @@ impl Store for MySqlStore {
 
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
         furniture::vacate(&mut self.database.conn()?, item, tenant)
+    }
+
+    fn plants_in(&self, room: i32) -> Result<HashMap<ItemId, Plant>, StoreError> {
+        plants::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn keep_plant(&self, plant: ItemId, is: Option<Plant>) -> Result<(), StoreError> {
+        plants::keep(&mut self.database.conn()?, plant, is)
     }
 
     fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {

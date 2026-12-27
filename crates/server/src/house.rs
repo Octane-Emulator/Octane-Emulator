@@ -12,7 +12,7 @@ use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_game::furniture::wired::FormLimits;
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
-use polaris_game::{IdleRules, MusicRules, mystery_colour};
+use polaris_game::{IdleRules, MusicRules, PlantRules, mystery_colour};
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
@@ -170,6 +170,8 @@ pub struct House {
     pub mystery_colours: [Option<&'static str>; 2],
     /// What there is to know of `YouTube`, for the screens in rooms.
     pub youtube: YouTube,
+    /// What is settled about plants.
+    pub plants: PlantRules,
     /// What is settled about jukeboxes.
     pub music: MusicRules,
     /// For how many days somebody rents a space in a room.
@@ -290,6 +292,7 @@ impl House {
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),
             youtube: YouTube::new(Secret(settings.text("youtube.apikey", ""))),
+            plants: plants(settings),
             music: music(settings),
             rent_days: settings.number("hotel.rentablespace.days", 7),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
@@ -302,10 +305,7 @@ impl House {
             },
             building: building(settings),
             timezone: settings.text("hotel.timezone", "UTC"),
-            idling: IdleRules {
-                sleep_after: settings.number("hotel.roomuser.idle.cycles", 240),
-                leave_after: settings.number("hotel.roomuser.idle.cycles.kick", 480),
-            },
+            idling: idling(settings),
             max_step_height: settings.number("pathfinder.step.maximum.height", 1.1),
             teleporters_pass_locks: settings.flag("hotel.teleport.locked.allowed", true),
             notes: notes(settings),
@@ -347,6 +347,13 @@ impl House {
     }
 }
 
+fn idling(settings: &Settings) -> IdleRules {
+    IdleRules {
+        sleep_after: settings.number("hotel.roomuser.idle.cycles", 240),
+        leave_after: settings.number("hotel.roomuser.idle.cycles.kick", 480),
+    }
+}
+
 fn notes(settings: &Settings) -> NoteCare {
     NoteCare {
         longest: settings.number("postit.charlimit", 366),
@@ -369,6 +376,15 @@ fn mystery_colours(settings: &Settings) -> [Option<&'static str>; 2] {
         // A name that ends with a colour is none.
         mystery_colour(colour.trim()).filter(|_| !colour.contains('_'))
     })
+}
+
+/// What is settled about plants.
+fn plants(settings: &Settings) -> PlantRules {
+    let hours: i64 = settings.number("plant_water_deathtime_hour", 24);
+    PlantRules {
+        thirsty_after: settings.number("plant_water_secconds", 30 * 60),
+        dies_after: hours.saturating_mul(60 * 60),
+    }
 }
 
 /// What is settled about jukeboxes.

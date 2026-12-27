@@ -46,8 +46,8 @@ const SQUARES_IN_A_PACKET: usize = 127;
 /// What says that a state is a list of texts.
 const LISTED: i32 = 2;
 
-/// What says that a state is how far something is from breaking.
-const CRACKED: i32 = 7;
+/// What says that two numbers come after the state: how far something is from breaking, or how long a plant still has.
+const TWO_NUMBERS: i32 = 7;
 
 /// What says that a state is made up of names and what each stands for.
 const NAMED: i32 = 1;
@@ -492,7 +492,12 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
     };
     let crest = item.crest.as_ref();
     let crest = crest.and_then(|crest| Some((crest.guild, crest.look.as_ref()?)));
-    if let Shown::Details(details) = item.definition.kind.shown {
+    if let Some(growth) = item.growth {
+        packet.write_i32(TWO_NUMBERS | limited);
+        packet.write_string(&item.state)?;
+        packet.write_i32(growth.thirsty_in);
+        packet.write_i32(growth.dies_in);
+    } else if let Shown::Details(details) = item.definition.kind.shown {
         let state = match (details, &item.video) {
             (Details::Video, Some(video)) => Cow::Owned(details::poster(video)),
             (Details::Video, None) => Cow::Borrowed(""),
@@ -503,7 +508,7 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         let definition = &item.definition;
         let blows = item.state.parse().unwrap_or(0);
         let cracks = definition.service.cracks.as_ref();
-        packet.write_i32(CRACKED | limited);
+        packet.write_i32(TWO_NUMBERS | limited);
         let look = cracks.map(|cracks| cracks.look(blows, definition.states));
         packet.write_string(look.as_deref().unwrap_or("0"))?;
         packet.write_i32(blows);

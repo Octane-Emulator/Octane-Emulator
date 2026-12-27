@@ -186,6 +186,7 @@ pub fn item(id: i32, owner: i32) -> Item {
         crest: None,
         colour: None,
         video: None,
+        growth: None,
     }
 }
 

@@ -115,6 +115,17 @@ pub struct Item {
     pub colour: Option<[u8; 3]>,
     /// The video that is on, if it is a screen. That is not written down.
     pub video: Option<String>,
+    /// How long it still has, if it is a plant in a room. The room counts that down.
+    pub growth: Option<Growth>,
+}
+
+/// How long a plant still has, in seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Growth {
+    /// Until it takes water.
+    pub thirsty_in: i32,
+    /// Until it dies, or `-1` if it has.
+    pub dies_in: i32,
 }
 
 impl Item {
