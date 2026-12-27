@@ -40,6 +40,11 @@ const USER_REMOVED: Header = Header::new(2661);
 const WHISPER: Header = Header::new(2704);
 const HEIGHT_MAP: Header = Header::new(2753);
 const LEVEL: Header = Header::new(2816);
+const LOCK_BEGINS: Header = Header::new(3753);
+const LOCK_IS_AGREED: Header = Header::new(382);
+const LOCK_IS_DONE: Header = Header::new(770);
+const LOOKS: Header = Header::new(3920);
+const ROOM_MAKER: Header = Header::new(2064);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
 
@@ -208,6 +213,75 @@ fn user(
     packet.write_i32(by.map_or(0, ItemId::get));
     packet.write_i32(profile.backdrop.border);
     Ok(())
+}
+
+/// What somebody in the room has come to look like.
+///
+/// # Errors
+///
+/// [`WriteError`] when a text of theirs is too long to send.
+pub fn looks(profile: &Profile, unit: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LOOKS, 192);
+    packet.write_i32(unit);
+    packet.write_string(&profile.figure)?;
+    packet.write_string(profile.gender.letter())?;
+    packet.write_string(&profile.motto)?;
+    packet.write_i32(profile.achievement_score);
+    packet.write_i32(profile.backdrop.background);
+    packet.write_i32(profile.backdrop.stand);
+    packet.write_i32(profile.backdrop.overlay);
+    packet.write_i32(profile.backdrop.card);
+    packet.write_string(&profile.name_style.icon)?;
+    prefix(&mut packet, &profile.name_style)?;
+    packet.write_string(&profile.name_style.order)?;
+    packet.write_i32(profile.backdrop.border);
+    packet.write_i32(profile.pose.direction);
+    packet.write_i32(profile.pose.offset_x);
+    packet.write_i32(profile.pose.offset_y);
+    Packet::seal(packet)
+}
+
+/// Asks somebody whether they want to lock something with somebody else, as the first of the two or not.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn lock_begins(item: ItemId, is_first: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LOCK_BEGINS, 5);
+    packet.write_i32(item.get());
+    packet.write_bool(is_first);
+    Packet::seal(packet)
+}
+
+/// The other has agreed to lock it.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn lock_is_agreed(item: ItemId) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LOCK_IS_AGREED, 4);
+    packet.write_i32(item.get());
+    Packet::seal(packet)
+}
+
+/// It is locked, or it will not be: either way there is nothing more to ask.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn lock_is_done(item: ItemId) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LOCK_IS_DONE, 4);
+    packet.write_i32(item.get());
+    Packet::seal(packet)
+}
+
+/// Opens the window in which somebody makes a room.
+///
+/// # Errors
+///
+/// None that can happen: the packet has no body.
+pub fn room_maker() -> Result<Packet, WriteError> {
+    Packet::seal(PacketWriter::with_capacity(ROOM_MAKER, 0))
 }
 
 /// Which bots are in the room, or what one of them has come to look like. They are told of like people

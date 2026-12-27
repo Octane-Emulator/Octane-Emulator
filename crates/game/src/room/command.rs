@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use polaris_protocol::Packet;
 
+use super::adorning::Adorning;
 use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
@@ -129,6 +130,8 @@ pub enum Command<C> {
     AskRent(VisitId, ItemId, bool),
     /// Something is rented for so many seconds from now on, or, below zero, not any more.
     Rent(ItemId, i32),
+    /// Somebody does something with furniture that shows more than a number.
+    Adorn(VisitId, ItemId, Adorning),
     /// Somebody moves something on a wall.
     MoveOnWall(VisitId, ItemId, WallPlace),
     /// Somebody picks something up.

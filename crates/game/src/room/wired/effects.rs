@@ -8,6 +8,7 @@ use super::{Job, clock::PULSES};
 use crate::floor::Position;
 use crate::furniture::wired::{Deed, Message, UserSource};
 use crate::furniture::{Item, ItemId, Nature, packet as furniture_packet};
+use crate::room::adorning::switched;
 use crate::room::chat::{Emotion, Line, Voice};
 use crate::room::ledger::Entry;
 use crate::room::profile::NameStyle;
@@ -174,6 +175,10 @@ impl<C: Client> Room<C> {
             || is_one_of(item, &NEVER_TOGGLED)
             || self.is_held_down(id)
         {
+            return;
+        }
+        if let Some(state) = switched(item) {
+            self.put_in_state(id, state, who, true);
             return;
         }
         let state = if item.state.is_empty() {

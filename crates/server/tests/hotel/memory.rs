@@ -1032,6 +1032,13 @@ impl Store for Memory {
         Ok(Some(Extended { until, lines }))
     }
 
+    fn dress(&self, user: i32, figure: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let entry = format!("{user} wears {figure}");
+        tables.book.push(entry);
+        Ok(())
+    }
+
     fn discard(&self, item: ItemId) -> Result<(), StoreError> {
         self.tables()?.furniture.remove(&item.get());
         Ok(())

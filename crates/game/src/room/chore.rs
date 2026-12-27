@@ -114,6 +114,7 @@ impl<C: Client> Room<C> {
     /// A piece is gone from where it was, and leaves whatever it was busy with.
     pub(super) fn stop_work(&mut self, id: ItemId) {
         self.chores.retain(|chore| chore.item != id);
+        self.locks.remove(&id);
         self.close_passage(id);
         if self.teleporter_of(id).is_some() {
             self.ground.arrangement.set_stage(id, Stage::Untouched);

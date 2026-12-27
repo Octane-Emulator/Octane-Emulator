@@ -25,9 +25,10 @@ pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::bot::{Bot, BotId};
 pub use room::pet::{Pet, PetId};
 pub use room::{
-    Answer, Arrival, Census, ChatRules, Client, Command, Departure, Dimming, Ears, Emotion,
-    Encounter, Entry, ExactSpot, Force, Handling, IdleChoice, IdleRules, Keys, Lead, Ledger, Level,
-    Licence, Line, Order, Placement, Presence, Profile, Purpose, Question, Rights, Room, Settings,
-    Shove, Survey, Tool, Understanding, VisitId, Voice, WiredPass, WiredRules, Writing,
+    Adorning, Answer, Arrival, Census, ChatRules, Client, Command, Departure, Dimming, Ears,
+    Emotion, Encounter, Entry, ExactSpot, Force, Handling, IdleChoice, IdleRules, Keys, Lead,
+    Ledger, Level, Licence, Line, Objection, Order, Placement, Presence, Profile, Purpose,
+    Question, Rights, Room, Settings, Shove, Survey, Tool, Understanding, VisitId, Voice,
+    WiredPass, WiredRules, Writing,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

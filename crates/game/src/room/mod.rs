@@ -32,6 +32,7 @@ pub mod packet;
 pub mod pet;
 pub mod profile;
 
+mod adorning;
 mod bearing;
 mod building;
 mod chance;
@@ -64,6 +65,7 @@ use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
 
+pub use adorning::{Adorning, Objection};
 pub(crate) use building::has_many;
 pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
@@ -182,6 +184,8 @@ pub struct Room<C> {
     gifts: Vec<gift::Opening>,
     /// What furniture is busy with, in the order it began.
     chores: Vec<chore::Chore>,
+    /// What two people are about to lock together.
+    locks: adorning::Locks,
     /// How long it has been since the rents were last gone through.
     rents: renting::RentClock,
     /// Who is on their way through a gate.
@@ -234,6 +238,7 @@ impl<C: Client> Room<C> {
             wired: Wired::none(),
             gifts: Vec::new(),
             chores: Vec::new(),
+            locks: adorning::Locks::new(),
             rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
@@ -664,6 +669,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Build(visit, tool) => self.take_tool(visit, tool),
             Command::SetLevel(visit, tile, level) => self.set_level(visit, tile, level),
             Command::PutAt(visit, item, spot) => self.put_at(visit, item, spot),
+            Command::Adorn(visit, item, adorning) => self.adorn(visit, item, adorning),
             Command::AskRent(visit, item, is_for_good) => self.ask_rent(visit, item, is_for_good),
             Command::Rent(item, seconds) => self.rent(item, seconds),
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),

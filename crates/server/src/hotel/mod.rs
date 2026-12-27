@@ -8,6 +8,7 @@
 //! Between asking and being answered, anything may have happened. Whoever asked may be gone, or have
 //! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
 
+mod adorning;
 mod belongings;
 mod bots;
 mod bundles;

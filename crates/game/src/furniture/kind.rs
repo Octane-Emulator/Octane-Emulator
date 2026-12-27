@@ -8,6 +8,7 @@
 //! stands in the room as it should, can be placed, moved and picked up, and does nothing when it is
 //! used; one with a wire format of its own ([`Shown::Special`]) is shown in its first state.
 
+use super::details::{Details, Values};
 use super::wired::BoxKind;
 
 /// Whether a piece of furniture can be walked on.
@@ -63,6 +64,8 @@ pub enum Shown {
     Lamp,
     /// The card on a gift.
     Gift,
+    /// Something more, in a way of its own.
+    Details(Details),
     /// Something in a format of its own, which is not written yet.
     Special,
 }
@@ -197,6 +200,8 @@ pub enum Nature {
     Shuffled,
     /// A switch that keeps everybody from rolling the dice of the room while it is on.
     DiceStop,
+    /// What opens the window in which people make a room.
+    RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
     /// A wired box, or `None` for one that does nothing here yet.
@@ -277,6 +282,7 @@ impl Nature {
             "costume_hopper" => Self::Teleporter(Teleporter::CostumeHopper),
             "random_state" => Self::Shuffled,
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
+            "room_o_matic" => Self::RoomMaker,
             "antenna" => Self::Antenna,
             "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),
@@ -402,6 +408,13 @@ const fn hidden(kind: Kind) -> Kind {
 const fn special(kind: Kind) -> Kind {
     Kind {
         shown: Shown::Special,
+        ..kind
+    }
+}
+
+const fn showing(details: Details, kind: Kind) -> Kind {
+    Kind {
+        shown: Shown::Details(details),
         ..kind
     }
 }
@@ -865,17 +878,25 @@ fn games(behaviour: &str) -> Option<Kind> {
 /// What tells the client about itself in a format of its own.
 fn special_formats(behaviour: &str) -> Option<Kind> {
     Some(match behaviour {
-        "ads_bg"
-        | "football_gate"
-        | "rentable_space"
-        | "step_link"
-        | "tile_fxprovider_nfs"
-        | "wf_highscore" => special(FLAT),
-        "badge_display" | "buildarea" | "clothing" | "love_lock" | "mannequin"
-        | "monsterplant_seed" | "mutearea" | "vimeo" | "vote_counter" | "youtube" => special(SOLID),
-        "conf_area_hide" | "wf_conf_area_hide" | "crackable_monster" => {
-            used_by(Usage::Rights, special(SOLID))
-        }
+        "ads_bg" => showing(Details::Values(Values::Advert), FLAT),
+        "step_link" => showing(Details::Values(Values::Link), FLAT),
+        "tile_fxprovider_nfs" => showing(Details::Values(Values::Effect), FLAT),
+        "football_gate" | "rentable_space" | "wf_highscore" => special(FLAT),
+        "badge_display" => showing(Details::Badge, SOLID),
+        "buildarea" => showing(Details::Values(Values::BuildArea), SOLID),
+        "clothing" => showing(Details::Clothing, SOLID),
+        "love_lock" => showing(Details::Lock, SOLID),
+        "mannequin" => showing(Details::Mannequin, SOLID),
+        "mutearea" => showing(Details::Values(Values::MuteArea), SOLID),
+        "vimeo" => showing(Details::Values(Values::Vimeo), SOLID),
+        "vote_counter" => showing(Details::Votes, SOLID),
+        "youtube" => showing(Details::Video, SOLID),
+        "monsterplant_seed" => special(SOLID),
+        "conf_area_hide" | "wf_conf_area_hide" => used_by(
+            Usage::Rights,
+            showing(Details::Values(Values::HiddenArea), SOLID),
+        ),
+        "crackable_monster" => used_by(Usage::Rights, special(SOLID)),
         "crackable" => Kind {
             is_one_high: true,
             ..used_by(Usage::Nobody, special(SOLID))
@@ -886,12 +907,15 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             extra: 0,
             ..SOLID
         },
-        "information_terminal" => used_by(Usage::Everybody, special(SOLID)),
-        "background_toner" => used_by(Usage::Rights, special(IDLE)),
+        "information_terminal" => used_by(
+            Usage::Everybody,
+            showing(Details::Values(Values::Terminal), SOLID),
+        ),
+        "background_toner" => used_by(Usage::Rights, showing(Details::Toner, IDLE)),
         "achievement_resolution" | "plants" => special(IDLE),
         "recolorable" => Kind {
             has_heights: true,
-            ..special(IDLE)
+            ..showing(Details::Colour, IDLE)
         },
         name if name.starts_with("wf_storage_") => used_by(Usage::Rights, special(IDLE)),
         _ => return None,

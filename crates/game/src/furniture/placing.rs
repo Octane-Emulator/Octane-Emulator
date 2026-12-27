@@ -26,6 +26,8 @@ pub struct Limits {
     pub notes: usize,
     /// Whether what people can be on top of may be put down where somebody stands.
     pub under_people: bool,
+    /// Whether what two people lock together has to belong to one of them.
+    pub locks_need_owner: bool,
 }
 
 impl Default for Limits {
@@ -37,6 +39,7 @@ impl Default for Limits {
             walls: 4000,
             notes: 200,
             under_people: false,
+            locks_need_owner: false,
         }
     }
 }

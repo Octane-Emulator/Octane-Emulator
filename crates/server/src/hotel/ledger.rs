@@ -51,6 +51,8 @@ impl Hotel {
             Entry::Boarded(visit, item) => self.boarded(visit, item, now),
             Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
             Entry::TouchedPole(visit) => self.explain_pole(visit),
+            Entry::Dressed(visit, figure) => self.dressed(visit, figure),
+            Entry::Objected(visit, why) => self.objected(visit, why, now),
             Entry::RanOut(item, owner) => self.ran_out(item, owner, now),
             Entry::RentAsked(visit, item, article, is_for_good) => {
                 self.rent_asked(visit, room, (item, article), is_for_good, now);
@@ -132,6 +134,8 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::GivenUp(..)
         | Entry::RentAsked(..)
         | Entry::RanOut(..)
+        | Entry::Dressed(..)
+        | Entry::Objected(..)
         | Entry::Unwrapped(..)
         | Entry::Awake(..)
         // It is answered once it is written down.

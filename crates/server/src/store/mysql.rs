@@ -318,6 +318,10 @@ impl Store for MySqlStore {
         furniture::extend_rent(&mut self.database.conn()?, extension)
     }
 
+    fn dress(&self, user: i32, figure: &str) -> Result<(), StoreError> {
+        accounts::dress(&mut self.database.conn()?, user, figure)
+    }
+
     fn discard(&self, item: ItemId) -> Result<(), StoreError> {
         furniture::discard(&mut self.database.conn()?, item.get())
     }

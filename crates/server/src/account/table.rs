@@ -415,6 +415,11 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
     })
 }
 
+/// Writes down what somebody looks like.
+pub(crate) fn dress(conn: &mut Conn, user: i32, figure: &str) -> Result<(), StoreError> {
+    Ok(conn.exec_drop("UPDATE users SET look = ? WHERE id = ?", (figure, user))?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::name_order;

@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 454 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 468 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 806 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 813 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1058,6 +1058,12 @@ rent has been put off meanwhile. Renting something for longer, or having it for 
 written down in one step ([`hotel/renting.rs`](../crates/server/src/hotel/renting.rs)). The price was compared with what the emulator's own class writes, and
 the rest was read from the Java.
 
+**Some furniture shows what people put there.** A colour behind the room, clothes on a mannequin, a badge, a picture, two names
+on a lock: all of it is kept in the state of the piece, and every sort has a way of its own to write it down and to tell it.
+[`furniture/details.rs`](../crates/game/src/furniture/details.rs) has those, and says what may be set; `room/adorning.rs` is what people do with it.
+What clients are told, what may be saved, and what somebody looks like in the clothes of a mannequin were compared with what the
+emulator's own classes answer. How two people lock something together was read from the Java.
+
 **Its drawing says which ways a piece can face.** Nothing in the database does. The files the clients fetch
 hold it, and a hotel that has them names their folder in `furni.directions.assets_dir`, or in the camera's
 setting for the same. A thread of its own, the studio, looks into the drawing of a piece the first time a room
@@ -1093,10 +1099,12 @@ Where this differs from the emulator, on purpose:
 | A drawing nobody has looked at yet | is waited for for 50 milliseconds, or as long as `furni.directions.wait_ms` says | is not waited for: the piece faces every way until it is known |
 | Setting a tile that says how high things stand | the heights of its squares are sent twice | once |
 | Something rented for longer whose owner puts it down or picks it up at the same moment | may keep its old time until the room is opened again | has the new time wherever it is |
+| A mannequin nobody has dressed | is saved as wearing nothing the first time anybody is told of it, and from then on told a little differently | is told the same each time, and saved when somebody dresses it |
+| The colour behind a room in a state that is none | nobody can be told of the piece | is told as in a new one |
 | What is paid for renting something longer | is taken before the new time is saved, which can fail | both happen or neither does |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 

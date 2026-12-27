@@ -94,6 +94,23 @@ impl Ledger for NoLedger {
     }
 }
 
+/// What a packet says of what people put on, or on something.
+fn of_adornments(header: u16, body: &mut PacketReader<'_>) -> String {
+    match header {
+        3920 => {
+            let unit = body.read_i32().unwrap();
+            format!("{unit} looks like {}", body.read_string().unwrap())
+        }
+        3753 => {
+            let (id, is_first) = (body.read_i32().unwrap(), body.read_bool().unwrap());
+            format!("lock {id}? first: {is_first}")
+        }
+        382 => format!("{} is agreed", body.read_i32().unwrap()),
+        770 => format!("{} is done", body.read_i32().unwrap()),
+        _ => "make a room".to_owned(),
+    }
+}
+
 /// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
@@ -187,6 +204,7 @@ fn in_words(packet: &Packet) -> String {
         }
         909 => format!("notice {}", body.read_i32().unwrap()),
         3801 => format!("told {}", body.read_string().unwrap()),
+        3920 | 3753 | 382 | 770 | 2064 => of_adornments(packet.header().get(), &mut body),
         other => of_pets(other, &mut body),
     }
 }

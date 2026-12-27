@@ -367,6 +367,12 @@ impl<C: Client> Room<C> {
         if used.is_some_and(|used| used.definition.kind.nature == Nature::StickyPole) {
             self.ledger.enter(Entry::TouchedPole(visit));
         }
+        if used.is_some_and(|used| used.definition.kind.nature == Nature::RoomMaker) {
+            self.tell_one(visit, room_packet::room_maker());
+        }
+        if self.use_adorned(visit, id) {
+            return;
+        }
         let conduct = self.ground.arrangement.item(id);
         let conduct = conduct.map(|item| item.definition.kind.conduct);
         if let Some(which) = self.teleporter_of(id) {

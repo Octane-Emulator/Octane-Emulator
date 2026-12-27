@@ -21,6 +21,7 @@ mod friends;
 mod guilds;
 mod housekeeping;
 mod letters;
+mod mannequins;
 mod moderation;
 mod money;
 mod navigator;

@@ -8,6 +8,7 @@
 )]
 
 mod account;
+mod adorning;
 mod bots;
 mod building;
 mod bundles;

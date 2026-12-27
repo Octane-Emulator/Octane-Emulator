@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::details;
 use super::dimmer::{Light, Lights};
 use super::gift::Gift;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
@@ -440,7 +441,12 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         Shown::Lamp if matches!(item.state.as_str(), "1" | "2" | "3" | "4" | "5") => &item.state,
         Shown::Nothing if item.stage == Stage::Open => "1",
         Shown::Nothing if item.stage == Stage::Busy => "2",
-        Shown::Nothing | Shown::Number | Shown::Lamp | Shown::Special | Shown::Gift => "0",
+        Shown::Nothing
+        | Shown::Number
+        | Shown::Lamp
+        | Shown::Special
+        | Shown::Details(_)
+        | Shown::Gift => "0",
     };
     let limited = if item.limited.is_some() {
         LIMITED_FLAG
@@ -449,7 +455,9 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
     };
     let crest = item.crest.as_ref();
     let crest = crest.and_then(|crest| Some((crest.guild, crest.look.as_ref()?)));
-    if item.definition.kind.shown == Shown::Gift {
+    if let Shown::Details(details) = item.definition.kind.shown {
+        details::write(packet, details, &item.state, limited)?;
+    } else if item.definition.kind.shown == Shown::Gift {
         packet.write_i32(NAMED | limited);
         card(packet, item)?;
     } else if let Some((guild, look)) = crest {
@@ -498,7 +506,7 @@ fn card(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
 }
 
 /// A count as the wire has it. One too large for it is a packet too large to send in any case.
-fn length(count: usize) -> i32 {
+pub(super) fn length(count: usize) -> i32 {
     i32::try_from(count).unwrap_or(i32::MAX)
 }
 

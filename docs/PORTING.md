@@ -7,11 +7,11 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**288 of 719** headers a client may send are read.
+**293 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
-| rooms/items | 27 | 55 | AdvertisingSave, ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions and 22 more |
+| rooms/items | 30 | 55 | ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions, ChestSaveSettings and 19 more |
 | wired | 7 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredAllVariablesRequest, WiredApplySetConditions, WiredArrayInspectionRequest and 36 more |
 | users | 6 | 45 | ActivateEffect, AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername and 33 more |
 | housekeeping | 34 | 34 |  |
@@ -21,7 +21,7 @@ for, such as wired, games and what happens by the clock.
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 17 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserDropHandItem, RoomUserGiveHandItem and 3 more |
 | friends | 24 | 25 | RequestFriends |
-| rooms | 18 | 25 | RequestRoomWordFilter, RoomBackground, RoomPlacePaint, RoomRemoveBackground, RoomRemovePaint, RoomStaffPick and 1 more |
+| rooms | 19 | 25 | RequestRoomWordFilter, RoomPlacePaint, RoomRemoveBackground, RoomRemovePaint, RoomStaffPick, RoomWordFilterModify |
 | collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
 | rooms/pets | 9 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, HorseRemoveSaddle, PetPackageName, PetRide and 6 more |
 | catalog/marketplace | 0 | 17 | BuyItem, BuyMarketplaceTokens, BuyNftMarketplaceOffer, CancelAllOwnItems, ClearOwnHistory, GetPrivateMarketplaceOffers and 11 more |
@@ -79,6 +79,6 @@ for, such as wired, games and what happens by the clock.
 | notifications | 0 | 1 | ActivateNotifications |
 | plugins | 0 | 1 | PluginChannelAction |
 | rarevalues | 0 | 1 | RequestRareValues |
-| rooms/items/lovelock | 0 | 1 | LoveLockStartConfirm |
+| rooms/items/lovelock | 1 | 1 |  |
 | selfdonation | 0 | 1 | SelfDonation |
 | users/firstlogin | 0 | 1 | FirstLoginSetupChoose |

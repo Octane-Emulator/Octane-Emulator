@@ -1,5 +1,6 @@
 //! The room, running.
 
+mod adorning;
 mod bot_fidelity;
 mod bots;
 mod building;

@@ -90,6 +90,15 @@ impl Settings {
     }
 }
 
+/// What may be put up behind rooms.
+#[derive(Debug, Clone, Default)]
+pub struct AdvertCare {
+    /// The hosts pictures may come from, with a comma between each and the next. Nothing is any.
+    pub hosts: String,
+    /// Whether addresses stay `https`, rather than being made `http`.
+    pub keeps_https: bool,
+}
+
 /// How high anything in a room may stand.
 const HIGHEST: i32 = 80;
 
@@ -142,6 +151,8 @@ pub struct House {
     pub daily_respects: i32,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
+    /// What may be put up behind rooms.
+    pub adverts: AdvertCare,
     /// From how far under the floor to how far above it people may pick a height to build at.
     pub building: (i32, i32),
     /// Where its drawings are.
@@ -252,6 +263,11 @@ impl House {
                 walls: settings.number("hotel.room.wallfurni.max", 4000),
                 notes: settings.number("hotel.room.stickies.max", 200),
                 under_people: settings.flag("wired.place.under", false),
+                locks_need_owner: settings.flag("hotel.lovelock.owner.required.enabled", false),
+            },
+            adverts: AdvertCare {
+                hosts: settings.text("room.background.allowed_hosts", ""),
+                keeps_https: settings.flag("camera.use.https", false),
             },
             building: building(settings),
             timezone: settings.text("hotel.timezone", "UTC"),

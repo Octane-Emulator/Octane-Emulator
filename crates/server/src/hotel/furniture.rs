@@ -6,7 +6,7 @@ use polaris_game::furniture::packet as room_packet;
 use polaris_game::furniture::placing::Refusal;
 use polaris_game::furniture::{Mount, Nature};
 use polaris_game::{
-    Command, Dimming, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool, VisitId,
+    Adorning, Command, Dimming, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool, VisitId,
 };
 use polaris_net::ConnectionId;
 
@@ -18,7 +18,7 @@ use crate::room::occupant::Occupant;
 use crate::session::{FurnitureRequest, Session};
 
 /// Who may do anything in any room.
-const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
+pub(super) const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
 
 /// Who may build at a height of their own, where they have rights.
 const BUILDS_HIGH: &str = "cmd_buildheight";
@@ -118,6 +118,17 @@ impl Hotel {
             FurnitureRequest::Underpass(allows) => {
                 self.act(id, |visit| Command::Build(visit, Tool::Underpass(allows)));
             }
+            FurnitureRequest::Tint(item, colour) => {
+                self.act(id, |visit| {
+                    Command::Adorn(visit, item, Adorning::Tint(colour))
+                });
+            }
+            FurnitureRequest::Dress(item) => {
+                self.act(id, |visit| Command::Adorn(visit, item, Adorning::Dress));
+            }
+            FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
+            FurnitureRequest::Vow(item, accepts) => self.vow(id, item, accepts, now),
+            FurnitureRequest::SetValues(item, values) => self.set_values(id, item, values),
             FurnitureRequest::PickHeight(height) => self.pick_height(id, height),
             FurnitureRequest::SetLevel(item, level) => {
                 self.act(id, |visit| Command::SetLevel(visit, item, level));
@@ -231,6 +242,8 @@ impl Hotel {
             | Entry::Hopped(..)
             | Entry::Discarded(_)
             | Entry::RanOut(..)
+            | Entry::Dressed(..)
+            | Entry::Objected(..)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)
             | Entry::Departed(_)

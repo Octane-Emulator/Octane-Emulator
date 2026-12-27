@@ -43,6 +43,17 @@ pub enum Gender {
     Female,
 }
 
+impl Gender {
+    /// The letter it goes by.
+    #[must_use]
+    pub const fn letter(self) -> &'static str {
+        match self {
+            Self::Male => "M",
+            Self::Female => "F",
+        }
+    }
+}
+
 /// What a profile picture is dressed up with, each by its number; zero is nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Backdrop {

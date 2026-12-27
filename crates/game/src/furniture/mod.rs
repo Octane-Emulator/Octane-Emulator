@@ -6,9 +6,11 @@
 //! - [`Arrangement`] is everything in one room. It answers what is on a square, how high it is and
 //!   whether somebody can walk, sit or lie there.
 //! - [`placing`] holds the rules on what may be put where.
+//! - [`details`] is what some furniture shows instead of a number.
 //! - [`wired`] is about the boxes that have a room do things by itself.
 //! - [`packet`] is how all of it is written down for the clients.
 
+pub mod details;
 pub mod note;
 pub mod packet;
 pub mod placing;

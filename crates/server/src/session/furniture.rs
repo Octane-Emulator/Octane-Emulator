@@ -20,6 +20,11 @@ const LOOK_AT_DIMMER: Header = Header::new(2813);
 const RELINK: Header = Header::new(10302);
 const PASS_THROUGH: Header = Header::new(2765);
 const SHUFFLE: Header = Header::new(3617);
+const TINT: Header = Header::new(2880);
+const DRESS: Header = Header::new(2209);
+const NAME_CLOTHES: Header = Header::new(2850);
+const VOW: Header = Header::new(3775);
+const SET_VALUES: Header = Header::new(3608);
 const PICK_HEIGHT: Header = Header::new(9351);
 const UNDERPASS: Header = Header::new(7022);
 const SET_LEVEL: Header = Header::new(3839);
@@ -28,6 +33,9 @@ const PUT_AT: Header = Header::new(10019);
 const PRICE_RENT: Header = Header::new(2518);
 const RENT: Header = Header::new(1071);
 const RENT_HELD: Header = Header::new(2115);
+
+/// How many settings a client may change at once.
+const MOST_VALUES: i32 = 20;
 
 /// The height a client asks for that wants a tile on top of what is under it.
 const ON_TOP: i32 = -100;
@@ -42,7 +50,9 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
             Some(Duration::from_millis(100))
         }
         UNDERPASS => Some(Duration::from_millis(250)),
-        SHUFFLE | SWITCH_DIMMER | STICK_NOTE | LEAVE_NOTE => Some(Duration::from_millis(500)),
+        SET_VALUES | SHUFFLE | SWITCH_DIMMER | STICK_NOTE | LEAVE_NOTE => {
+            Some(Duration::from_millis(500))
+        }
         RELINK => Some(Duration::from_secs(1)),
         _ => None,
     }
@@ -69,6 +79,16 @@ pub enum FurnitureRequest {
     ReadNote(ItemId),
     /// Somebody tears something off a wall.
     TearOff(ItemId),
+    /// Somebody picks a colour for behind the room: its hue, saturation and brightness.
+    Tint(ItemId, [i32; 3]),
+    /// Somebody has a mannequin wear what they do.
+    Dress(ItemId),
+    /// Somebody gives what a mannequin wears a name.
+    NameClothes(ItemId, String),
+    /// Somebody says whether they want to lock something with somebody else.
+    Vow(ItemId, bool),
+    /// Somebody changes the settings of something, each by its name.
+    SetValues(ItemId, Vec<(String, String)>),
     /// Somebody picks how far above the floor they build, in hundredths, or builds as usual again.
     PickHeight(Option<i32>),
     /// Somebody wants what they put down to be walked under, or not any more.
@@ -100,6 +120,9 @@ impl FurnitureRequest {
         body: &mut PacketReader<'_>,
     ) -> Result<Option<Self>, ReadError> {
         if let Some(request) = Self::read_building(header, body)? {
+            return Ok(Some(request));
+        }
+        if let Some(request) = Self::read_adorning(header, body)? {
             return Ok(Some(request));
         }
         let handling = match header {
@@ -194,6 +217,39 @@ impl FurnitureRequest {
             }
             RENT_HELD => Self::RentHeld(ItemId::new(body.read_i32()?), body.read_bool()?),
             _ => return Ok(None),
+        }))
+    }
+}
+
+impl FurnitureRequest {
+    /// Reads what somebody asks of furniture that shows more than a number.
+    fn read_adorning(
+        header: Header,
+        body: &mut PacketReader<'_>,
+    ) -> Result<Option<Self>, ReadError> {
+        if !matches!(header, TINT | DRESS | NAME_CLOTHES | VOW | SET_VALUES) {
+            return Ok(None);
+        }
+        let item = ItemId::new(body.read_i32()?);
+        Ok(Some(match header {
+            TINT => {
+                let hue = body.read_i32()?;
+                Self::Tint(item, [hue, body.read_i32()?, body.read_i32()?])
+            }
+            DRESS => Self::Dress(item),
+            NAME_CLOTHES => Self::NameClothes(item, body.read_string()?.into_owned()),
+            VOW => Self::Vow(item, body.read_bool()?),
+            _ => {
+                // It counts the names and what they stand for.
+                let count = body.read_i32()?;
+                let is_fine = (1..=MOST_VALUES * 2).contains(&count) && count % 2 == 0;
+                let mut values = Vec::new();
+                for _ in 0..(if is_fine { count.div_euclid(2) } else { 0 }) {
+                    let name = body.read_string()?.into_owned();
+                    values.push((name, body.read_string()?.into_owned()));
+                }
+                Self::SetValues(item, values)
+            }
         }))
     }
 }

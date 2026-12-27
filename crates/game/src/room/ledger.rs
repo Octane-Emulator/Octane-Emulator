@@ -1,5 +1,6 @@
 //! What a room tells the hotel about what is in it.
 
+use super::adorning::Objection;
 use super::bot::BotEntry;
 use super::pet::PetEntry;
 use super::rights::Rights;
@@ -43,6 +44,10 @@ pub enum Entry {
     GivenUp(VisitId, Box<Item>),
     /// It was torn off the wall, and is no more.
     Discarded(ItemId),
+    /// Somebody has put on what a mannequin wears, and looks like this from now on.
+    Dressed(VisitId, String),
+    /// Something was not done, which the hotel has words for.
+    Objected(VisitId, Objection),
     /// Its rent has run out, and it is no more. This user had it.
     RanOut(ItemId, i32),
     /// Somebody wants to rent something of theirs for longer, or, if this is so, to have it for good. It is

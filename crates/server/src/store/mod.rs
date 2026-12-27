@@ -400,6 +400,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn put_away(&self, item: &Item) -> Result<(), StoreError>;
 
+    /// Notes what somebody looks like from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn dress(&self, user: i32, figure: &str) -> Result<(), StoreError>;
+
     /// Forgets a copy that is no more.
     ///
     /// # Errors
