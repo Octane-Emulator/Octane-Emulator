@@ -23,10 +23,7 @@ and deleting rooms, favourites and likes, and the window with their settings.
 
 ## In progress
 
-The emulator's answers for rights, kicks, bans and mutes are made and agree, but `regime.txt` still has to be
-put in `crates/server/tests/golden/` by somebody who may. Then take the two `#[ignore]`s out of
-`crates/server/tests/fidelity/regime.rs` and have it `include_str!` the file, as `settings.rs` beside it does.
-Until then `POLARIS_REGIME_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored` holds to it.
+Nothing.
 
 ## Next, as proposed
 

@@ -12,12 +12,7 @@ use serde_json::Value;
 
 use super::hex;
 
-/// The answers, which only somebody who works on the hotel can put beside the others.
-fn golden() -> String {
-    let path = std::env::var("POLARIS_REGIME_GOLDEN")
-        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/regime.txt").into());
-    std::fs::read_to_string(path).unwrap()
-}
+const GOLDEN: &str = include_str!("../golden/regime.txt");
 
 fn number(of: &Value) -> i32 {
     of.as_i64().unwrap().try_into().unwrap()
@@ -131,11 +126,9 @@ fn outcome(of: &Value, room: &RoomRecord, by: &Person, to: &Person) -> (String, 
 }
 
 #[test]
-#[ignore = "tests/golden/regime.txt is still to be put there"]
 fn people_may_do_to_each_other_what_they_may_there() {
-    let golden = golden();
     let mut seen = 0;
-    for line in golden.lines().filter(|line| line.starts_with("may")) {
+    for line in GOLDEN.lines().filter(|line| line.starts_with("may")) {
         let [_, of, first, second, told, told_other, became] =
             line.split('\t').collect::<Vec<_>>()[..]
         else {
@@ -179,13 +172,11 @@ fn people_may_do_to_each_other_what_they_may_there() {
 }
 
 #[test]
-#[ignore = "tests/golden/regime.txt is still to be put there"]
 fn everybody_is_told_who_may_do_what() {
     let named = |user: i32, name: &str| (user, name.to_owned());
     let (ada, bo) = (named(3, "Ada"), named(4, "Bo"));
-    let golden = golden();
     let mut seen = 0;
-    for line in golden.lines().filter(|line| line.starts_with("packet")) {
+    for line in GOLDEN.lines().filter(|line| line.starts_with("packet")) {
         let [_, what, frame] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("{line}");
         };
