@@ -26,7 +26,7 @@ hotel with a different engine underneath.
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
 | [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 369 tests, held to the emulator's own classes |
 | [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java; not joined to the hotel yet |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 379 tests, 165 over real connections and 59 against a real MariaDB in CI |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 389 tests, 165 over real connections and 59 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
@@ -71,7 +71,8 @@ cp example/config.ini config.ini
 cargo run --release
 ```
 
-[`example/`](example/README.md) says what each setting is and which goes first. The emulator's own
+Or double-click `target/release/polaris.exe`. Its window takes a few commands, `help` among them, and stays open
+when something is wrong. [`example/`](example/README.md) says what each setting is and which goes first. The emulator's own
 `config.ini` works as well. Do not run it over a database the Java emulator is
 running on: on starting it marks everybody as offline.
 

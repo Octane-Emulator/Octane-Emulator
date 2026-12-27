@@ -18,7 +18,7 @@ be done: friends, the shop, guilds, moderation, games. It is a hotel to try thin
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 963 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 973 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 

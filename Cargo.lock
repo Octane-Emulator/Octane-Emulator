@@ -785,6 +785,7 @@ dependencies = [
  "futures-util",
  "jiff",
  "mysql",
+ "nu-ansi-term",
  "polaris-game",
  "polaris-net",
  "polaris-persistence",

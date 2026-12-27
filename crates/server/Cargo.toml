@@ -30,6 +30,9 @@ unicode-normalization = { workspace = true }
 jiff = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "signal", "sync", "macros"] }
 
+[target.'cfg(windows)'.dependencies]
+nu-ansi-term = { workspace = true }
+
 [dev-dependencies]
 futures-util = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
