@@ -33,6 +33,7 @@ mod moderation;
 mod money;
 mod navigator;
 mod pets;
+mod reception;
 mod regime;
 mod rooms;
 mod sanctions;
@@ -69,6 +70,7 @@ use crate::moderation::Handbook;
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
 use crate::purse::Verdict;
+use crate::reception::Enquiry;
 use crate::room::door::PasswordTries;
 use crate::room::estate::Founding;
 use crate::room::line::Lines;
@@ -103,6 +105,8 @@ const CLERKS: usize = 8;
 pub enum Message {
     /// Something happened on a connection.
     Connection(ConnectionEvent),
+    /// The reception has to know something, for a web page.
+    Asked(Enquiry),
     /// The ticket on a connection has been looked up.
     TicketChecked {
         /// Which connection.
@@ -717,6 +721,7 @@ impl Hotel {
                 lesson,
             } => self.learnt(id, subject, lesson, now),
             // Taken before it gets here.
+            Message::Asked(enquiry) => self.asked_at_reception(enquiry, now),
             Message::Close => {}
         }
     }

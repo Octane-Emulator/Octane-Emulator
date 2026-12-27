@@ -70,12 +70,12 @@ Each crate may only depend on the ones above it.
 |---|---|---|
 | `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
-| `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
+| `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 346 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 681 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 728 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -205,6 +205,48 @@ deliberate one: the alternative is counting every client behind that proxy as a 
 which would cut the hotel off from all of them at once.
 
 Whose ticket it is, and everything that follows from knowing, needs a database, and is in `server`.
+
+## Logging in on a web page
+
+The client's own page asks a few things over HTTP before anybody is in, on the port the game is on. `net` looks at
+what a connection asks first: a WebSocket goes on as a game connection, and anything else is a web request, of
+which there may be several. [`web`](../crates/net/src/web.rs) has how they are read and which page may read the
+answer; [`reception`](../crates/server/src/reception/mod.rs) has what is answered.
+
+| Asked | What comes of it |
+|---|---|
+| `GET /api/health`, `/api/maintenance`, `/api/public-settings` | whether the hotel is there and open, and what the page needs to know |
+| `GET /api/auth/news`, `/api/auth/room-templates` | what is new, and the rooms somebody can begin with |
+| `POST /api/auth/login` | a ticket for a name and a password, and a token to ask for things with |
+| `POST /api/auth/remember`, `/refresh` | the same without a password, for a page that was to be remembered |
+| `POST /api/auth/sso-token`, `/token/renew` | a token for somebody who came in another way, or has one that is nearly over |
+| `POST /api/auth/logout` | the end of all of it, and of being in the hotel |
+| `POST /api/auth/register`, `/check-username`, `/check-email` | a new account |
+
+A request has a thread that may wait, at most `auth.http.pool.size` of them at a time. The hotel waits for none of
+them: what they have to know from it, such as whether it is closed, is an `Enquiry` among its messages.
+
+**A token to come back with is good once.** Each is exchanged for the next. When one comes back that was used
+already, somebody has a copy, and all that followed on that login ends.
+
+**The tokens are the emulator's.** They are signed with the same secrets from `emulator_settings` and say the same,
+so a page that was remembered there is remembered here.
+
+| The emulator | Here | Why |
+|---|---|---|
+| refuses to renew when the database fails, and a page forgets who it was | says that something is wrong | the page can try again |
+| makes an account without the room or the money when that fails | makes none, and somebody can try again | an account is made whole or not at all |
+| takes a body in pieces (`chunked`) | asks for its length | no browser sends one like that |
+| counts web connections from one address (`ws.http.connections.per_ip`) | does not | each is let go when it asks nothing for 30 seconds |
+| signs with a secret in memory when it cannot be written down | lets nobody log in until it can | nobody would be known after a restart |
+
+A token, the cookies, what counts as one address or one account, passwords and which page may read an answer were
+compared with the emulator's own classes. The rest was read from it and is held by tests over a real connection.
+
+Not here yet: mails for a forgotten password (`forgot-password`, `reset-password`); changing a password, a name or an
+address for mail; Turnstile, so while `login.turnstile.enabled` is on nobody can log in; `server-key` and encrypted
+connections; and the emulator's other pages, such as those for badges, profile pictures and the hotel's website. What
+the client's page knows of these is answered with 501.
 
 ## Where the settings come from
 
@@ -745,7 +787,7 @@ Compared with the emulator's own classes: every packet of it, with 176 answers. 
 read from the emulator and is held by the tests over a real connection. It was not compared by running both.
 
 Not here yet: taking away a picture of somebody's profile, which is refused as if there were none; the packets of the
-marketplace and the recycler that go with a new rank; the limit on accounts for each address of the emulator's web pages; and RCON.
+marketplace and the recycler that go with a new rank; and RCON.
 
 ## The database of a hotel that already exists
 

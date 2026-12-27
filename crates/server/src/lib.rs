@@ -5,6 +5,7 @@
 //! - [`session`], [`account`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`chat`],
 //!   [`navigator`], [`friend`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
 //!   and how it is read from the database.
+//! - [`reception`] is where web pages ask for a ticket, before anybody is in.
 //! - [`store`] is what is asked of the database, and who goes and asks.
 //! - [`house`] is the hotel's own settings, and [`knowledge`] what else it reads before it opens.
 //!
@@ -45,6 +46,7 @@ pub mod moderation;
 pub mod navigator;
 pub mod pet;
 pub mod purse;
+pub mod reception;
 pub mod room;
 #[doc(hidden)]
 pub mod sample;

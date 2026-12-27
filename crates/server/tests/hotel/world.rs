@@ -12,6 +12,7 @@ use polaris_net::{Origins, Proxies};
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
 use polaris_server::furniture::StoredItem;
 use polaris_server::{House, RunError, run, sample};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -58,6 +59,11 @@ impl World {
     pub(crate) async fn open(mut house: House, fill: impl FnOnce(&mut Tables)) -> Self {
         // These clients are no browsers, and name no page they come from.
         house.origins = Origins::parse("*");
+        Self::open_to_its_own(house, fill).await
+    }
+
+    /// A hotel only for the pages it says itself.
+    pub(crate) async fn open_to_its_own(mut house: House, fill: impl FnOnce(&mut Tables)) -> Self {
         // They come from this very machine, which is where a proxy would be.
         (house.proxies, _) = Proxies::parse(FORWARDED, "");
         let store = Arc::new(Memory::default());
@@ -225,6 +231,43 @@ impl World {
         panic!("pet {pet} is not written down as it should be in {room}");
     }
 
+    /// Asks something as a web page does, with these headers besides the usual ones.
+    pub(crate) async fn web(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &str,
+        body: &str,
+    ) -> WebAnswer {
+        let mut stream = TcpStream::connect(self.address).await.unwrap();
+        let length = body.len();
+        let request = format!(
+            "{method} {path} HTTP/1.1\r\n{FORWARDED}: 203.0.113.7\r\nConnection: close\r\n\
+             Content-Length: {length}\r\n{headers}\r\n{body}"
+        );
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut told = String::new();
+        let reading = stream.read_to_string(&mut told);
+        // Hashing a password takes a while on a machine that is busy with other tests.
+        timeout(PATIENCE * 4, reading).await.unwrap().unwrap();
+        let (head, body) = told.split_once("\r\n\r\n").expect("an answer");
+        WebAnswer {
+            status: head[9..12].parse().unwrap(),
+            head: head.to_owned(),
+            body: serde_json::from_str(body).unwrap(),
+        }
+    }
+
+    /// Asks for what anybody may see.
+    pub(crate) async fn look_at(&self, path: &str) -> WebAnswer {
+        self.web("GET", path, "", "").await
+    }
+
+    /// Sends a form.
+    pub(crate) async fn send(&self, path: &str, form: &serde_json::Value) -> WebAnswer {
+        self.web("POST", path, "", &form.to_string()).await
+    }
+
     /// How the hotel ends that nobody asks to close.
     pub(crate) async fn outcome(self) -> Result<(), RunError> {
         timeout(PATIENCE, self.server).await.unwrap().unwrap()
@@ -239,6 +282,23 @@ impl World {
             .unwrap()
             .expect("the hotel closes as it should");
         self.store
+    }
+}
+
+/// What a web page is told.
+pub(crate) struct WebAnswer {
+    pub(crate) status: u16,
+    pub(crate) head: String,
+    pub(crate) body: serde_json::Value,
+}
+
+impl WebAnswer {
+    /// What a header says, or nothing.
+    pub(crate) fn header(&self, name: &str) -> &str {
+        let mut headers = self.head.lines().filter_map(|line| line.split_once(": "));
+        headers
+            .find(|(header, _)| *header == name)
+            .map_or("", |(_, value)| value)
     }
 }
 

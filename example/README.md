@@ -42,5 +42,7 @@ before has most of its settings in that table, so change them there.
 
 - **`Could not connect to address`**: the host or port is wrong, or it is not running.
 - **`Access denied for user`**: the user or password is wrong, or that user may not use this database.
+- **The page cannot log in**, and its console speaks of CORS: the address of the page, as in `192.168.0.9`, has to be
+  in `ws.whitelist`. Look in `emulator_settings` first.
 - **A client is turned away**: its website has to be in `ws.whitelist` and its release in
   `client.release.allowed`. Look in `emulator_settings` first.

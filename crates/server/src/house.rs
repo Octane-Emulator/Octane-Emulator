@@ -27,6 +27,7 @@ use crate::moderation::WatchCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
+use crate::reception::ReceptionCare;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
 use crate::trade::TradeCare;
@@ -50,15 +51,15 @@ impl Settings {
         format!("{host}:{}", self.number::<u16>("ws.port", 2096))
     }
 
-    fn text(&self, name: &str, default: &str) -> String {
+    pub(crate) fn text(&self, name: &str, default: &str) -> String {
         self.0.get(name).map_or(default, String::as_str).to_owned()
     }
 
-    fn number<T: FromStr>(&self, name: &str, default: T) -> T {
+    pub(crate) fn number<T: FromStr>(&self, name: &str, default: T) -> T {
         self.read(name, default, |text| text.parse().ok())
     }
 
-    fn flag(&self, name: &str, default: bool) -> bool {
+    pub(crate) fn flag(&self, name: &str, default: bool) -> bool {
         self.read(name, default, |text| {
             match text.to_ascii_lowercase().as_str() {
                 "1" | "true" => Some(true),
@@ -168,6 +169,8 @@ pub struct House {
     pub payday: Payday,
     /// How people trade.
     pub trading: TradeCare,
+    /// How web pages are received that somebody logs in on.
+    pub reception: ReceptionCare,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
 }
@@ -209,6 +212,7 @@ impl House {
             watch: watch(settings),
             club: club(settings),
             payday: payday(settings),
+            reception: ReceptionCare::new(settings),
             trading: TradeCare {
                 is_open: settings.flag("hotel.trading.enabled", false),
                 is_logged: settings.flag("hotel.log.trades", false),

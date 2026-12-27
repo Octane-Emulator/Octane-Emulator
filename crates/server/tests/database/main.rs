@@ -25,6 +25,7 @@ mod moderation;
 mod money;
 mod navigator;
 mod pets;
+mod reception;
 mod regime;
 mod settings;
 mod shop;

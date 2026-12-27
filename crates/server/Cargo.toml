@@ -30,10 +30,13 @@ jiff = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "signal", "sync", "macros"] }
 bcrypt = { workspace = true }
 getrandom = { workspace = true }
+base64 = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
 
 [dev-dependencies]
 futures-util = { workspace = true }
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["time", "io-util"] }
 tokio-tungstenite = { workspace = true, features = ["connect"] }
 
 [lints]

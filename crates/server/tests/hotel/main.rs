@@ -36,6 +36,8 @@ mod money;
 mod navigator;
 mod people;
 mod pets;
+mod reception;
+mod reception_memory;
 mod regime;
 mod rooms;
 mod settings;

@@ -29,7 +29,7 @@ use polaris_game::room::pet::Words;
 use polaris_game::{Bot, Item, Pet, Rights, VisitId};
 use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
-use polaris_session::Visitor;
+use polaris_session::{Ticket, Visitor};
 
 pub use club::ClubRequest;
 pub use door::DoorRequest;
@@ -70,6 +70,8 @@ pub(crate) struct Session {
     pub(crate) caller: Caller,
     /// How far it has got.
     pub(crate) stage: Stage,
+    /// The ticket it came with, until a web page has asked whose it was.
+    pub(crate) ticket: Option<Ticket>,
     /// How long it takes to answer, once it has.
     pub(crate) latency: Option<Latency>,
     /// When it last asked what it may not ask again right away.
@@ -252,6 +254,7 @@ pub(crate) struct Stay {
 impl Session {
     pub(crate) fn new(visitor: Option<Visitor>, address: IpAddr, outbound: Outbound) -> Self {
         Self {
+            ticket: None,
             visitor,
             is_counted: true,
             release: String::new(),

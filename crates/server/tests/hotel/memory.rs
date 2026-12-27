@@ -51,6 +51,8 @@ pub(crate) struct Memory {
 
 #[derive(Debug, Default)]
 pub(crate) struct Tables {
+    /// What web pages ask about.
+    pub(crate) reception: crate::reception_memory::Desk,
     /// How many of what is in a room that is sold.
     pub(crate) inside: HashMap<i32, Vec<(i32, i64)>>,
     /// Rooms that somebody wanted to buy.

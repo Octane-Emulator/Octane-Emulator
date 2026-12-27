@@ -41,6 +41,7 @@ use crate::moderation::records::ModerationRecords;
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Whereabouts};
 use crate::purse::{Booking, Verdict};
+use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
@@ -102,6 +103,7 @@ pub trait Store:
     + ForumRecords
     + ModerationRecords
     + HousekeepingRecords
+    + ReceptionRecords
     + Send
     + Sync
     + 'static

@@ -51,6 +51,7 @@ impl Hotel {
         };
 
         session.stage = Stage::Checking;
+        session.ticket = Some(ticket.clone());
         let caller = session.caller.clone();
         self.desk.ask(
             id.get(),
