@@ -212,6 +212,11 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Clears the room of what belongs to somebody.
+    pub(super) fn return_to(&mut self, user: i32) {
+        self.clear(|item| item.owner.id == user);
+    }
+
     /// Takes everything out that `whether` is true of, but for the notes on the walls. It goes back
     /// to its owners, one after the other.
     fn clear(&mut self, whether: impl Fn(&Item) -> bool) {

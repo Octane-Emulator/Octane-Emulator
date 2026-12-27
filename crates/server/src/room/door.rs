@@ -56,11 +56,10 @@ pub(crate) fn admit(
         standing,
         crowd,
     } = *caller;
-    let goes_anywhere =
-        standing.is_owner || rank.holds("acc_anyroomowner") || rank.holds("acc_enteranyroom");
+    let goes_anywhere = standing.is_owner || goes_anywhere(rank);
 
     if !goes_anywhere {
-        if standing.is_banned {
+        if is_barred(rank, standing) {
             return Err(Turned::Banned);
         }
         if standing.is_blocked {
@@ -75,6 +74,15 @@ pub(crate) fn admit(
         return Err(Turned::Full);
     }
     Ok(())
+}
+
+/// Whether a ban keeps somebody out.
+pub(crate) fn is_barred(rank: &Rank, standing: Standing) -> bool {
+    standing.is_banned && !goes_anywhere(rank)
+}
+
+fn goes_anywhere(rank: &Rank) -> bool {
+    rank.holds("acc_anyroomowner") || rank.holds("acc_enteranyroom")
 }
 
 /// Whether the door opens to somebody it does not have to open to.

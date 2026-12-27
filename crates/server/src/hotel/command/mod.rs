@@ -257,7 +257,7 @@ impl Hotel {
         self.texts.say(text, otherwise).replace(sign, value)
     }
 
-    fn notify(&self, id: ConnectionId, text: String) {
+    pub(in crate::hotel) fn notify(&self, id: ConnectionId, text: String) {
         self.act(id, |visit| Command::Notify(visit, text));
     }
 
@@ -279,7 +279,7 @@ impl Hotel {
     }
 
     /// Has somebody do something, wherever they are.
-    fn have(&self, id: ConnectionId, order: Order) {
+    pub(in crate::hotel) fn have(&self, id: ConnectionId, order: Order) {
         self.act(id, |visit| Command::Order(visit, order));
     }
 

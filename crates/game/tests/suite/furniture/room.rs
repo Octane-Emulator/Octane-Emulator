@@ -329,6 +329,15 @@ fn a_guest_clears_out_only_what_is_theirs() {
 }
 
 #[test]
+fn what_somebody_put_down_goes_back_to_them_but_the_notes() {
+    let (mut room, pages) = room_with(cluttered(), Limits::default());
+    room.apply(Command::ReturnTo(1));
+    assert_eq!(cleared(&pages), [(1, vec![1, 4])]);
+    room.apply(Command::ReturnTo(1));
+    assert_eq!(cleared(&pages), []);
+}
+
+#[test]
 fn owners_and_group_admins_send_home_what_is_not_their_own() {
     for rights in [Rights::Owner, Rights::GroupAdmin] {
         let (mut room, pages) = room_with(cluttered(), Limits::default());
@@ -416,4 +425,21 @@ fn a_place_on_a_wall_is_read_strictly() {
     ] {
         assert!(WallPlace::parse(bad).is_none(), "{bad:?}");
     }
+}
+
+/// What is there already is only looked at again once something about its square changes, as in the
+/// reference implementation.
+#[test]
+fn one_walks_under_something_high_once_its_square_is_looked_at_again() {
+    let layout = Layout::parse("0000\r0000", 0, 0, 2).unwrap();
+    let mut tile = *layout.tile(at(2, 1)).unwrap();
+    let roof = standing(item(1, 1, crate_()), at(2, 1), 5.0);
+    let mut arrangement = Arrangement::new([roof], [], false);
+    arrangement.settle(&mut tile);
+    assert!(!tile.is_walkable());
+
+    arrangement.allow_underpass(true);
+    assert!(!tile.is_walkable());
+    arrangement.settle(&mut tile);
+    assert!(tile.is_walkable());
 }

@@ -72,6 +72,13 @@ impl Hotel {
             return;
         }
 
+        if let Some(left) = self.hushed_for(id, now) {
+            self.write_down_said(entry);
+            self.tell(id, packet::muted(left));
+            self.act(id, Command::SayNothing);
+            return;
+        }
+
         let verdict = self.pace(id, wording.text.is_empty(), now);
         if verdict == Some(Verdict::Said)
             && !matches!(voice, Voice::Whisper(_))
@@ -118,6 +125,15 @@ impl Hotel {
                     && self.open.get(&stay.room).is_some_and(|open| open.is_muted)
             }) && !guest.account.rank.holds(NEVER_MUTED)
         })
+    }
+
+    /// For how many seconds more somebody may say nothing in the room they are in, if they may not.
+    fn hushed_for(&self, id: ConnectionId, now: Moment) -> Option<i32> {
+        let left = self.room_mute_left(id, now)?;
+        let may_speak = self
+            .guest(id)
+            .is_some_and(|guest| guest.account.rank.holds(NEVER_MUTED));
+        (!may_speak).then_some(left)
     }
 
     /// A line as somebody says it who has not written it themselves, in the bubble they have chosen.

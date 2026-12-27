@@ -17,6 +17,8 @@ mod memory;
 mod navigator;
 mod people;
 mod pets;
+mod regime;
 mod rooms;
+mod settings;
 mod wired;
 mod world;

@@ -456,7 +456,9 @@ async fn comings_and_goings_are_written_down() {
     let names: Vec<&str> = callers.iter().map(|v: &Visitor| v.name.as_str()).collect();
     assert_eq!(names, ["user-2"]);
     let visits = store.tables.lock().unwrap().visits.clone();
-    let where_and_who: Vec<_> = visits.iter().map(|v| (v.room, v.user)).collect();
+    // Every room writes down its own, and none waits for another.
+    let mut where_and_who: Vec<_> = visits.iter().map(|v| (v.room, v.user)).collect();
+    where_and_who.sort_unstable();
     assert_eq!(where_and_who, [(1, 1), (1, 2), (2, 2)]);
     for visit in visits {
         assert!(visit.came_at >= before, "{visit:?}");
@@ -582,6 +584,8 @@ async fn staff_do_away_with_the_bots_of_others() {
     })
     .await;
     let [mut one, mut two] = together(&world).await;
+    // Nothing is done away with before it is known what there is.
+    assert_eq!(inventory(&mut two).await, [7]);
     talk(&mut one, ":emptybots Yes nobody").await;
     told(&mut one, "Target Habbo does not exist or is not online.").await;
     talk(&mut one, ":emptybots Yes USER-2").await;

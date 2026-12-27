@@ -8,6 +8,7 @@ mod orders;
 mod packet_fidelity;
 mod pet_fidelity;
 mod pets;
+mod revisions;
 mod running;
 mod stage;
 mod wired;

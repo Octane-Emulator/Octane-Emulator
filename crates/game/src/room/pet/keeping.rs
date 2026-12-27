@@ -143,16 +143,25 @@ impl<C: Client> Room<C> {
 
     /// Has the pets of somebody who has left go with them. Those of the owner of the room live there.
     pub(in crate::room) fn follow_home(&mut self, user: i32) {
-        if user == self.settings.owner.id {
-            return;
+        if user != self.settings.owner.id {
+            self.send_home_all(|owner| owner == user);
         }
-        let theirs: Vec<PetId> = self
+    }
+
+    /// Has every pet go home that is not the owner's of the room.
+    pub(in crate::room) fn turn_out_strays(&mut self) {
+        let host = self.settings.owner.id;
+        self.send_home_all(|owner| owner != host);
+    }
+
+    fn send_home_all(&mut self, belongs_to: impl Fn(i32) -> bool) {
+        let going: Vec<PetId> = self
             .companions
             .iter()
-            .filter(|companion| companion.pet.owner.id == user)
+            .filter(|companion| belongs_to(companion.pet.owner.id))
             .map(|companion| companion.pet.id)
             .collect();
-        for pet in theirs {
+        for pet in going {
             self.send_home(pet);
         }
     }
