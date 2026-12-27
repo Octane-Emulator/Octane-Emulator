@@ -7,7 +7,9 @@ use polaris_game::furniture::Gift;
 
 use super::deal::{Bargain, Struck};
 use super::parcel::{Addressee, Parcel, Unwrapped};
-use super::purchase::{Effect, Good, NewBadge, Order, Outcome, Receipt, Refusal, Way};
+use super::purchase::{
+    Effect, ForumWay, Good, GuildMark, NewBadge, Order, Outcome, Receipt, Refusal, Way,
+};
 use crate::chat::shorten;
 use crate::pet::Fauna;
 use crate::purse::table::book_within;
@@ -395,12 +397,21 @@ fn hand_over(
             badge,
             is_pair,
             is_hopper,
+            guild,
         } => {
             let state = match badge {
                 Some((code, otherwise)) if !has_badge(work, order.user, code)? => otherwise,
                 _ => state,
             };
+            if let Some(mark) = guild
+                && !may_have(work, order.user, *mark)?
+            {
+                return Ok(false);
+            }
             let first = furnish(work, (order, owner), *article, state)?;
+            if let Some(mark) = guild {
+                mark_as_of(work, first, *mark)?;
+            }
             if *is_pair {
                 let second = furnish(work, (order, owner), *article, state)?;
                 work.exec_drop(
@@ -477,6 +488,29 @@ pub(crate) fn id_of<P: mysql::prelude::Protocol>(
 }
 
 /// Makes a copy of a piece for somebody, and says its number.
+/// Whether somebody may have furniture of a group they are in, which may be gone by now.
+fn may_have(work: &mut Work<'_>, user: i32, mark: GuildMark) -> Result<bool, StoreError> {
+    let guild: Option<(i32, bool)> = work.exec_first(
+        "SELECT user_id, forum = '1' FROM guilds WHERE id = ?",
+        (mark.guild,),
+    )?;
+    Ok(guild.is_some_and(|(owner, has_forum)| {
+        mark.forum != ForumWay::ForOwner || has_forum || owner == user
+    }))
+}
+
+/// Makes a copy one of a group, which may get a forum with it.
+fn mark_as_of(work: &mut Work<'_>, item: i32, mark: GuildMark) -> Result<(), StoreError> {
+    work.exec_drop(
+        "UPDATE items SET guild_id = ? WHERE id = ?",
+        (mark.guild, item),
+    )?;
+    if mark.forum != ForumWay::None {
+        work.exec_drop("UPDATE guilds SET forum = '1' WHERE id = ?", (mark.guild,))?;
+    }
+    Ok(())
+}
+
 fn furnish(
     work: &mut Work<'_>,
     (order, owner): (&Order, i32),

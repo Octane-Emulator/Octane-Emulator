@@ -14,6 +14,7 @@ use crate::walking::{StatusRecord, Unit};
 
 const BOT_SKILLS: Header = Header::new(69);
 const HOTEL_VIEW: Header = Header::new(122);
+const NOTICE: Header = Header::new(909);
 const IGNORING: Header = Header::new(207);
 const BOT_MENU: Header = Header::new(296);
 pub(super) const USERS: Header = Header::new(374);
@@ -303,6 +304,17 @@ const fn role_number(role: GroupRole) -> i32 {
         GroupRole::Owner => 2,
         GroupRole::Member => 3,
     }
+}
+
+/// Somebody is at a gate that only opens for the club.
+///
+/// # Errors
+///
+/// None in practice: there is no text in it.
+pub fn gate_is_for_the_club() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NOTICE, 4);
+    packet.write_i32(3);
+    Packet::seal(packet)
 }
 
 /// The badges of groups that people in the room show.

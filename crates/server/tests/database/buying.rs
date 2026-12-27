@@ -1,9 +1,10 @@
 //! What is bought, in the database.
 
-use polaris_game::furniture::{Gift, Limited};
+use polaris_game::furniture::{Crest, CrestLook, Gift, Limited};
 use polaris_server::purse::{Booking, Currency};
 use polaris_server::shop::{
-    Bargain, Dealings, Effect, Good, Order, Outcome, Parcel, Receipt, Refusal, Way,
+    Bargain, Dealings, Effect, ForumWay, Good, GuildMark, Order, Outcome, Parcel, Receipt, Refusal,
+    Way,
 };
 use polaris_server::store::Store;
 
@@ -28,6 +29,7 @@ fn furniture(state: &str) -> Good {
         badge: None,
         is_pair: false,
         is_hopper: false,
+        guild: None,
     }
 }
 
@@ -82,6 +84,7 @@ fn furniture_is_made_and_paid_for() {
             badge: None,
             is_pair: true,
             is_hopper: false,
+            guild: None,
         },
         Good::Furniture {
             article: 1,
@@ -89,6 +92,7 @@ fn furniture_is_made_and_paid_for() {
             badge: Some(("HASNOT".to_owned(), "mocked".to_owned())),
             is_pair: false,
             is_hopper: true,
+            guild: None,
         },
         Good::Furniture {
             article: 1,
@@ -96,6 +100,7 @@ fn furniture_is_made_and_paid_for() {
             badge: Some(("has".to_owned(), "mocked".to_owned())),
             is_pair: false,
             is_hopper: false,
+            guild: None,
         },
     ] {
         goods.push(good);
@@ -278,6 +283,7 @@ fn what_is_in_a_gift_is_nobodys_until_it_is_opened() {
         badge: None,
         is_pair: true,
         is_hopper: false,
+        guild: None,
     };
     let order = Order {
         edition: Some(Limited { number: 2, of: 2 }),
@@ -458,4 +464,66 @@ fn whatever_cannot_be_had_twice_is_paid_for_once() {
         hotel.ask("SELECT CONCAT(COUNT(*), '') FROM users_badges WHERE user_id = 2"),
         "0"
     );
+}
+
+#[test]
+fn furniture_of_a_group_shows_it_and_may_open_its_forum() {
+    let Some(hotel) = hotel() else { return };
+    hotel.run(
+        "INSERT INTO rooms (id, owner_id, name) VALUES (5, 1, 'Theirs');
+         INSERT INTO guilds_elements (id, firstvalue, secondvalue, type) VALUES
+             (4, 'ffffff', '', 'base_color'), (4, 'c0ffee', '', 'symbol_color'),
+             (4, 'b0bb1e', '', 'background_color');
+         INSERT INTO guilds (id, user_id, name, room_id, color_one, color_two, badge, date_created) VALUES
+             (3, 1, 'Ours', 5, 4, 4, 'b001', 1), (4, 2, 'Others', 5, 4, 9, 'b002', 1);",
+    );
+    let of = |guild, forum| {
+        let mut good = furniture("");
+        let Good::Furniture { guild: mark, .. } = &mut good else {
+            unreachable!()
+        };
+        *mark = Some(GuildMark { guild, forum });
+        Order {
+            is_spared: (true, true),
+            ..order(Way::Furniture, vec![good])
+        }
+    };
+    let forums = || hotel.ask("SELECT GROUP_CONCAT(forum ORDER BY id) FROM guilds");
+
+    let bought = done(buy(&hotel, &of(3, ForumWay::None)));
+    let look = |badge: &str, second: &str| {
+        Some(CrestLook {
+            badge: badge.to_owned(),
+            colours: ("c0ffee".to_owned(), second.to_owned()),
+        })
+    };
+    let crest = bought.furniture[0].crest.as_deref();
+    let right = Crest {
+        guild: 3,
+        look: look("b001", "b0bb1e"),
+    };
+    assert_eq!(crest, Some(&right));
+    assert_eq!(forums(), "0,0");
+
+    // Only its owner opens a forum with it, or staff, and anybody once there is one.
+    let refused = Outcome::Refused(Refusal::Impossible);
+    assert_eq!(buy(&hotel, &of(4, ForumWay::ForOwner)), refused);
+    assert_eq!(buy(&hotel, &of(9, ForumWay::None)), refused);
+    done(buy(&hotel, &of(3, ForumWay::ForOwner)));
+    assert_eq!(forums(), "1,0");
+    let bought = done(buy(&hotel, &of(4, ForumWay::ForAnybody)));
+    let crest = bought.furniture[0].crest.as_deref();
+    assert_eq!(
+        crest.unwrap().look,
+        look("b002", ""),
+        "there is no such colour"
+    );
+    assert_eq!(forums(), "1,1");
+
+    // A group without a room is none.
+    hotel.run("UPDATE guilds SET room_id = 77 WHERE id = 3");
+    let theirs = hotel.store.furniture_of(1).unwrap();
+    let crests = theirs.iter().filter_map(|item| item.crest.as_deref());
+    let without: Vec<_> = crests.filter(|crest| crest.look.is_none()).collect();
+    assert_eq!(without.len(), 2);
 }

@@ -592,6 +592,7 @@ impl Hotel {
             presence: chat::presence(&guest.account, &self.house.chat),
             ears: chat::ears(&guest.account),
             words: guest.words.clone(),
+            keys: guest.account.keys(now.seconds()),
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
             effect: guest.effect,

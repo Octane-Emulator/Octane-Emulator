@@ -184,6 +184,7 @@ impl Stage {
                 presence: Presence::default(),
                 ears: Ears::default(),
                 words: polaris_game::room::pet::Words::default(),
+                keys: polaris_game::Keys::default(),
                 wired: polaris_game::WiredPass::default(),
                 understands: polaris_game::Understanding::default(),
                 effect: 0,
@@ -323,6 +324,7 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 allows_underpass: false,
                 stage: polaris_game::furniture::Stage::default(),
                 leads_to: None,
+                crest: None,
             };
             let placement = if let [x, y, rotation] = spot
                 && !x.starts_with(':')

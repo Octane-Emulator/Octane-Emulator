@@ -60,6 +60,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
             allows_underpass: false,
             stage: polaris_game::furniture::Stage::default(),
             leads_to: None,
+            crest: None,
         },
         position,
         rotation: Direction::North,

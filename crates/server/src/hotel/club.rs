@@ -270,6 +270,7 @@ impl Hotel {
         if is_new {
             self.tell_gifts_wait(id, now);
         }
+        self.hand_keys(id, now);
         self.tell_changed(id, now);
     }
 
@@ -309,6 +310,7 @@ impl Hotel {
                 .note(MOVABLES, "who is out of the club", move |store| {
                     store.leave_club(user, limits, seconds)
                 });
+            self.hand_keys(id, now);
             self.tell_changed(id, now);
         }
         self.hold_payday(now);

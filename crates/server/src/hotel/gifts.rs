@@ -312,6 +312,8 @@ impl Hotel {
                 gender: account.gender,
                 is_in_club: account.is_in_club(now.seconds()),
                 may_have_frank: false,
+                guilds: &[],
+                may_open_forums: false,
                 text: &wish.text,
                 engraved: &engraved(&wish.text),
                 mocked: &engraved(buying::MOCKERY),

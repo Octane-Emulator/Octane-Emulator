@@ -179,6 +179,7 @@ pub fn item(id: i32, owner: i32) -> Item {
         allows_underpass: false,
         stage: polaris_game::furniture::Stage::default(),
         leads_to: None,
+        crest: None,
     }
 }
 
@@ -200,6 +201,7 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
         },
         state: "0".to_owned(),
         leads_to: None,
+        crest: None,
         setup: String::new(),
         limited: None,
         rented_until: None,

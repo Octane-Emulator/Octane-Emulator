@@ -95,10 +95,11 @@ impl<C: Client> Room<C> {
         let Some(booth) = self.ground.arrangement.floor_item(id) else {
             return;
         };
-        let has_door = matches!(
-            teleporter(booth),
-            Some(Teleporter::Booth | Teleporter::Tile)
-        );
+        let has_door = match teleporter(booth) {
+            Some(Teleporter::Booth | Teleporter::Tile) => true,
+            Some(Teleporter::ClubTile) => self.is_in_club(visit),
+            _ => false,
+        };
         let at = booth.position;
         let before = self.ground.layout.step(at, booth.rotation, 0);
         let Some(visitor) = self.visitor(visit) else {
@@ -166,7 +167,8 @@ impl<C: Client> Room<C> {
             return;
         }
         let after = match which {
-            Some(Teleporter::Tile) => {
+            Some(Teleporter::ClubTile) if !visitor.keys.is_in_club => return,
+            Some(Teleporter::Tile | Teleporter::ClubTile) => {
                 visitor.unit.halt();
                 TILE_TAKES_AFTER
             }
@@ -224,7 +226,7 @@ impl<C: Client> Room<C> {
         let item = self.ground.arrangement.floor_item(id);
         let after = match item.and_then(teleporter) {
             Some(Teleporter::Booth) => LEAVES_BOOTH_AFTER,
-            Some(Teleporter::Tile) => LEAVES_TILE_AFTER,
+            Some(Teleporter::Tile | Teleporter::ClubTile) => LEAVES_TILE_AFTER,
             _ => {
                 self.shut_later(id, FLASHES_FOR);
                 return;
@@ -419,11 +421,13 @@ impl<C: Client> Room<C> {
         }
         journey.by = to;
         journey.step = Step::Arrived;
-        journey.left = Countdown::of(if from == Some(Teleporter::Tile) {
-            LEAVES_TILE_AFTER
-        } else {
-            LEAVES_BOOTH_AFTER
-        });
+        journey.left = Countdown::of(
+            if matches!(from, Some(Teleporter::Tile | Teleporter::ClubTile)) {
+                LEAVES_TILE_AFTER
+            } else {
+                LEAVES_BOOTH_AFTER
+            },
+        );
         Some(journey)
     }
 

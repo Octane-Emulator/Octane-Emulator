@@ -22,6 +22,7 @@ mod forum_memory;
 mod forums;
 mod friends;
 mod furniture;
+mod gates;
 mod gifts;
 mod guild_memory;
 mod guilds;

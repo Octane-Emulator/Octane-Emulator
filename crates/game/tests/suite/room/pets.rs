@@ -168,6 +168,7 @@ fn furniture(
             allows_underpass: false,
             stage: polaris_game::furniture::Stage::default(),
             leads_to: None,
+            crest: None,
         },
         position,
         rotation: Direction::South,

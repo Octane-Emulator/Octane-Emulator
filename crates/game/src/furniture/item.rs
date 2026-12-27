@@ -3,6 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use super::crest::Crest;
 use super::definition::Definition;
 use super::kind::{Footing, Usage};
 use crate::floor::{Direction, Position};
@@ -107,6 +108,8 @@ pub struct Item {
     pub stage: Stage,
     /// The teleporter it leads to, if it is one that leads anywhere.
     pub leads_to: Option<ItemId>,
+    /// The group it belongs to, if it is furniture of one.
+    pub crest: Option<Arc<Crest>>,
 }
 
 impl Item {

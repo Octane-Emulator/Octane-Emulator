@@ -52,6 +52,7 @@ fn teleporter(
             allows_underpass: false,
             stage: Stage::default(),
             leads_to: Some(to),
+            crest: None,
         },
         position,
         z: 0.0,

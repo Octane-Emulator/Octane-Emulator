@@ -7,6 +7,7 @@ use crate::room::Room;
 use crate::room::bearing::Bearing;
 use crate::room::chance::Chance;
 use crate::room::clock::{Countdown, seconds};
+use crate::room::gate::Caller;
 use crate::room::ground::Ground;
 use crate::room::visitor::Client;
 use crate::walking::{Status, StatusRecord, Unit};
@@ -144,6 +145,12 @@ impl<C: Client> Room<C> {
                 lines.push((resident.bot.id, resident.bot.name.clone(), line));
             }
             let was_seated = resident.is_seated();
+            let caller = Caller {
+                keys: None,
+                gender: Some(resident.bot.gender),
+                effect: resident.bearing.effect(),
+            };
+            caller.look_ahead(&self.ground.arrangement, &mut resident.unit);
             if self.ground.step(&mut resident.unit) {
                 records.extend(resident.unit.report(self.wired.now()));
             }

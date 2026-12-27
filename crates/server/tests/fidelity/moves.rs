@@ -311,6 +311,7 @@ fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) 
             allows_underpass: false,
             stage: polaris_game::furniture::Stage::default(),
             leads_to: None,
+            crest: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::from_rotation(rotation.parse().unwrap()),
@@ -453,6 +454,7 @@ impl Stage {
             presence: Presence::default(),
             ears: Ears::default(),
             words: Words::default(),
+            keys: polaris_game::Keys::default(),
             wired: WiredPass::default(),
             understands: Understanding {
                 bends: true,

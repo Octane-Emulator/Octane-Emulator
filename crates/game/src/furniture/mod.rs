@@ -14,6 +14,7 @@ pub mod placing;
 pub mod wired;
 
 mod arrangement;
+mod crest;
 mod definition;
 mod dimmer;
 mod facing;
@@ -24,6 +25,7 @@ mod kind;
 mod service;
 
 pub use arrangement::Arrangement;
+pub use crest::{Crest, CrestLook};
 pub use definition::{Definition, Mount};
 pub use dimmer::{Light, Lights};
 pub use facing::{Drawing, Facings};
@@ -31,7 +33,7 @@ pub use furnished::FurnishedFloor;
 pub use gift::Gift;
 pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace};
 pub use kind::{
-    Conduct, Footing, Goods, Helper, Kind, Nature, PetFixture, Reach, Shown, Teleporter, Tread,
-    Usage, Yields,
+    Conduct, Footing, Gate, Goods, Helper, Kind, Nature, PetFixture, Reach, Shown, Teleporter,
+    Tread, Usage, Yields,
 };
 pub use service::{Service, Shuffle};

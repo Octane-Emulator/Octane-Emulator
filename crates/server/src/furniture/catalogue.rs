@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Limited, Mount, Owner, WallItem, WallPlace};
+use polaris_game::furniture::{Crest, FloorItem, Limited, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
 use super::{Category, Make};
@@ -149,6 +149,8 @@ pub struct StoredItem {
     pub state: String,
     /// The teleporter it leads to, if it is one that leads anywhere.
     pub leads_to: Option<i32>,
+    /// The group it belongs to, if it belongs to one.
+    pub crest: Option<Arc<Crest>>,
     /// What it is set to, if it is a wired box that somebody has set.
     pub setup: String,
     /// Which copy of a limited edition it is, if it is one.
@@ -268,6 +270,7 @@ impl Catalogue {
             allows_underpass: stored.allows_underpass,
             stage: polaris_game::furniture::Stage::default(),
             leads_to: stored.leads_to.map(ItemId::new),
+            crest: stored.crest.filter(|_| article.is_of_a_guild),
         };
         Some((item, stored.place))
     }

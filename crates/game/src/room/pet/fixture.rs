@@ -12,6 +12,7 @@ use super::companion::{Companion, Doing, Later, News, Scene};
 use crate::furniture::{FloorItem, ItemId, Nature, PetFixture, packet as furniture_packet};
 use crate::room::Room;
 use crate::room::clock::seconds;
+use crate::room::gate::Caller;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
 use crate::walking::Status;
@@ -170,6 +171,7 @@ impl Companion {
     /// Takes a step, and stops on something it has a use for. Says whether the clients have to hear.
     pub(super) fn step(&mut self, scene: &mut Scene<'_>) -> bool {
         let from = self.unit.position();
+        Caller::default().look_ahead(&scene.ground.arrangement, &mut self.unit);
         let is_news = scene.ground.step(&mut self.unit);
         let to = self.unit.position();
         if to != from {

@@ -47,6 +47,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
             allows_underpass: false,
             stage: polaris_game::furniture::Stage::default(),
             leads_to: None,
+            crest: None,
         },
         position: PLACE,
         rotation: Direction::West,

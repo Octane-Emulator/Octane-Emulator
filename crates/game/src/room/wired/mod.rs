@@ -514,7 +514,11 @@ impl<C: Client> Room<C> {
             let Some(to) = self.unit_of(who).map(Unit::position) else {
                 continue;
             };
+            let turned_away = self.unit_of_mut(who).and_then(Unit::take_turned_away);
             if to == from {
+                if let Some(gate) = turned_away {
+                    self.turn_away(who, from, gate);
+                }
                 continue;
             }
             let arrangement = &self.ground.arrangement;

@@ -20,8 +20,13 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Two lines of work were joined, which had gone on side by side: what is around the rooms, with the furniture that people
-use, and wired.
+Gates that only open for the club, for a group or for who wears a costume, the tile for the club, and furniture of a
+group: it shows its badge and colours, and is sold to its members ("Furniture" in ARCHITECTURE.md). What is told of it was
+compared with the emulator's own classes; walking through gates was read from the Java. None of it was tried with a real
+client.
+
+Before that two lines of work were joined, which had gone on side by side: what is around the rooms, with the furniture
+that people use, and wired.
 
 Of the first: teleporters: booths, tiles and arrows, within a room and to another, and having two lead to each other
 ("Furniture" in ARCHITECTURE.md). Read from the Java and tested, not run beside it, and not tried with a real client. Before that dimmers, with the wired box that switches them ("Furniture" in ARCHITECTURE.md). Before that
@@ -64,6 +69,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `bundles.txt`: the same with `POLARIS_BUNDLES_GOLDEN`.
 - `deals.txt`: the same with `POLARIS_DEALS_GOLDEN`.
 - `forums.txt`: `POLARIS_FORUMS_GOLDEN`, with `--test hotel everybody_is_answered -- --ignored`.
+- `gates.txt`: the same with `POLARIS_GATES_GOLDEN`.
 - `gifts.txt`: the same with `POLARIS_GIFTS_GOLDEN`.
 - `guilds.txt`: the same with `POLARIS_GUILDS_GOLDEN`. It holds invitations as well, and
   `--test hotel groups_are_listed -- --ignored` reads the lists of groups in it.
@@ -74,8 +80,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 ## Next, as proposed
 
 1. The rest of wired, as above.
-2. The rest of furniture (gates and tiles that only let some people through first, then hoppers and
-   stickies), and then games.
+2. The rest of furniture (hoppers first, then stickies), and then games.
 3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for

@@ -90,6 +90,8 @@ pub enum Conduct {
     Vend(Goods, Reach),
     /// It gives something to whoever is beside it.
     Serve(Goods),
+    /// It goes on to its next state for whoever is in the club.
+    SwitchForTheClub,
     /// It goes on to its next state for whoever is beside it. Others walk up to it.
     Press,
     /// It goes on to its next state for anybody, and once more for whoever has rights.
@@ -130,10 +132,23 @@ pub enum Tread {
     },
     /// It is down while somebody is on it, and has them wear its effect until they get another.
     Costume,
+    /// It is a gate, which opens for some people and turns the others away.
+    Gate(Gate),
     /// Its state is how many are on it.
     Count,
     /// It gives something to whoever stays for a while.
     Serve,
+}
+
+/// Whom a gate opens for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gate {
+    /// Whoever is in the club.
+    Club,
+    /// Whoever is in the group it belongs to.
+    Guild,
+    /// Whoever wears one of some effects.
+    Costume,
 }
 
 /// A tile that builders lay to set how high things are placed.
@@ -191,7 +206,7 @@ pub enum Teleporter {
     Booth,
     /// A tile that takes whoever steps onto it.
     Tile,
-    /// The same for whoever is in the club, which does nothing here yet.
+    /// The same for whoever is in the club.
     ClubTile,
     /// An arrow that takes whoever walks no further.
     Arrow,
@@ -496,10 +511,11 @@ impl Kind {
         is_busy || is_plaything || matches!(self.tread, Tread::Plate { .. } | Tread::Costume)
     }
 
-    /// The state a piece begins in that has been saved in this one: a lamp is out, however it was left.
+    /// The state a piece begins in that has been saved in this one: a lamp is out, however it was left,
+    /// and a gate is shut.
     #[must_use]
     pub fn begins_in(self, saved: String) -> String {
-        if self.shown == Shown::Lamp {
+        if self.shown == Shown::Lamp || matches!(self.tread, Tread::Gate(_)) {
             return "0".to_owned();
         }
         saved
@@ -745,14 +761,25 @@ fn controls(behaviour: &str) -> Option<Kind> {
         "club_hopper" | "costume_hopper" | "hopper" => hidden(SOLID),
         "pressureplate" => trodden(Tread::Plate { needs_all: false }),
         "pressureplate_group" => trodden(Tread::Plate { needs_all: true }),
-        "club_gate" | "effect_gate" | "obstacle" => hidden(FLAT),
+        "club_gate" => Kind {
+            tread: Tread::Gate(Gate::Club),
+            ..doing(Conduct::SwitchForTheClub, FLAT)
+        },
+        "effect_gate" => Kind {
+            tread: Tread::Gate(Gate::Costume),
+            ..doing(Conduct::Switch, FLAT)
+        },
+        "obstacle" => hidden(FLAT),
         "effect_tile" | "effect_tile_group" => used_by(Usage::Nobody, trodden(Tread::Costume)),
         "gym_equipment" | "roller" | "wf_room_linker" => used_by(Usage::Nobody, hidden(FLAT)),
         "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => {
             used_by(Usage::Rights, PLAIN)
         }
         "wf_label" => WIRED,
-        "guild_gate" => used_by(Usage::Nobody, hidden(IDLE)),
+        "guild_gate" => Kind {
+            tread: Tread::Gate(Gate::Guild),
+            ..used_by(Usage::Nobody, IDLE)
+        },
         "effect_giver" => working(Conduct::Serve(Goods::Effect), IDLE),
         "pet_toy" | "pet_trampoline" | "pet_tree" => hidden(IDLE),
         name if is_room_control(name) => used_by(Usage::Rights, IDLE),

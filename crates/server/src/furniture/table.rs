@@ -6,7 +6,7 @@ use std::sync::Arc;
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, TxOpts, params};
 use polaris_game::furniture::{
-    Drawing, Kind, Lights, Limited, Mount, Nature, Record, Service, Shuffle, Spot,
+    Crest, CrestLook, Drawing, Kind, Lights, Limited, Mount, Nature, Record, Service, Shuffle, Spot,
 };
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
@@ -20,11 +20,17 @@ type Conn = Prepared<PooledConn>;
 /// it, and too little to see.
 const HARDLY_ANY_HEIGHT: f64 = 1e-6;
 
-/// Copies, with the names of their owners. What they are to be of follows.
+/// Copies, with the names of their owners and what the groups they belong to look like. What they are to be of follows.
 const ITEMS: &str = "\
     SELECT i.id, i.item_id, i.user_id, i.room_id, i.x, i.y, i.z, i.rot, i.wall_pos, i.extra_data, \
-        i.wired_data, i.limited_data, i.expires, i.allow_underpass, u.username AS owner_name \
-    FROM items i LEFT JOIN users u ON u.id = i.user_id ";
+        i.wired_data, i.limited_data, i.expires, i.allow_underpass, u.username AS owner_name, \
+        i.guild_id, g.badge AS guild_badge, s.firstvalue AS guild_colour, \
+        b.firstvalue AS guild_ground \
+    FROM items i LEFT JOIN users u ON u.id = i.user_id \
+    LEFT JOIN (guilds g INNER JOIN users o ON o.id = g.user_id INNER JOIN rooms r ON r.id = g.room_id) \
+        ON g.id = i.guild_id \
+    LEFT JOIN guilds_elements s ON s.id = g.color_one AND s.type = 'symbol_color' \
+    LEFT JOIN guilds_elements b ON b.id = g.color_two AND b.type = 'background_color' ";
 
 /// The whole catalogue. A piece that cannot be read is reported, and is not in it.
 pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
@@ -229,12 +235,26 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
                 effect_on_men,
                 effect_on_women,
                 shuffle: Shuffle::parse(&details),
+                costumes: Service::costumes(&details)
+                    .filter(|_| behaviour.eq_ignore_ascii_case("effect_gate")),
             },
             drawing: Drawing::default(),
             name,
         }),
         details,
     })
+}
+
+/// The group a copy belongs to. One without an owner or a room is none.
+fn crest(row: &mut Columns) -> Result<Option<Arc<Crest>>, StoreError> {
+    let guild = row.get_or("guild_id", 0)?;
+    let badge: Option<String> = row.get("guild_badge")?;
+    let colours = (
+        row.get_or("guild_colour", String::new())?,
+        row.get_or("guild_ground", String::new())?,
+    );
+    let look = badge.map(|badge| CrestLook { badge, colours });
+    Ok((guild > 0).then(|| Arc::new(Crest { guild, look })))
 }
 
 fn stored(rows: Vec<mysql::Row>, pairs: Vec<(i32, i32)>) -> Result<Vec<StoredItem>, StoreError> {
@@ -252,6 +272,7 @@ fn stored(rows: Vec<mysql::Row>, pairs: Vec<(i32, i32)>) -> Result<Vec<StoredIte
             Ok(StoredItem {
                 id,
                 leads_to: leads.get(&id).copied(),
+                crest: crest(&mut row)?,
                 article: row.get_or("item_id", 0)?,
                 owner: row.get("user_id")?,
                 owner_name: row.get_or("owner_name", String::new())?,

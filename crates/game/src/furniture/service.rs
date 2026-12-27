@@ -14,9 +14,31 @@ pub struct Service {
     pub effect_on_women: i32,
     /// How it comes to be in one of its states by chance, if it can.
     pub shuffle: Option<Shuffle>,
+    /// The effects that a gate opens for, if it is not for the usual ones.
+    pub costumes: Option<Vec<i32>>,
 }
 
+/// The effects a gate for costumes opens for that names none itself: strong arms, a ringmaster, a fly's head, an
+/// executioner's hood, a clown's paint and a marionette.
+const COSTUMES: [i32; 6] = [114, 115, 116, 117, 118, 135];
+
 impl Service {
+    /// Whether a gate for costumes opens for whoever wears this effect.
+    #[must_use]
+    pub fn admits(&self, effect: i32) -> bool {
+        let costumes = self.costumes.as_deref().unwrap_or(&COSTUMES);
+        costumes.contains(&effect)
+    }
+
+    /// Reads which effects a gate opens for: numbers with semicolons between them. What is not written just as a
+    /// number is counts for none, and nothing at all is the usual ones.
+    #[must_use]
+    pub fn costumes(details: &str) -> Option<Vec<i32>> {
+        let details = details.trim();
+        let number = |text: &str| text.parse().ok().filter(|n: &i32| n.to_string() == text);
+        (!details.is_empty()).then(|| details.split(';').filter_map(number).collect())
+    }
+
     /// The effect it has on somebody. Zero is none.
     #[must_use]
     pub const fn effect_on(&self, gender: Gender) -> i32 {
@@ -86,6 +108,19 @@ mod tests {
     fn what_is_handed_out_is_told_apart_in_three_ways() {
         assert_eq!(Service::hands_out("5, 6;7.8,0,-3,x,"), [5, 6, 7, 8]);
         assert_eq!(Service::hands_out("0"), []);
+    }
+
+    #[test]
+    fn a_gate_for_costumes_goes_by_what_it_names_or_the_usual_ones() {
+        let gate = |details| Service {
+            costumes: Service::costumes(details),
+            ..Service::default()
+        };
+        assert!(gate("  ").admits(114) && !gate("").admits(0) && !gate("").admits(119));
+        let named = gate("12;0; 13;07;x;40;");
+        let open: Vec<i32> = (0..=135).filter(|&effect| named.admits(effect)).collect();
+        assert_eq!(open, [0, 12, 40]);
+        assert!(!gate("nothing").admits(114));
     }
 
     #[test]

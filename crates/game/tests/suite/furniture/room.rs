@@ -57,6 +57,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         allows_underpass: false,
         stage: polaris_game::furniture::Stage::default(),
         leads_to: None,
+        crest: None,
     }
 }
 
@@ -141,6 +142,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         presence: Presence::default(),
         ears: Ears::default(),
         words: polaris_game::room::pet::Words::default(),
+        keys: polaris_game::Keys::default(),
         wired: polaris_game::WiredPass::default(),
         understands: polaris_game::Understanding::default(),
         effect: 0,

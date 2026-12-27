@@ -46,6 +46,7 @@ fn dimmer(id: i32, state: &str) -> WallItem {
             allows_underpass: false,
             stage: polaris_game::furniture::Stage::default(),
             leads_to: None,
+            crest: None,
         },
         place: WallPlace::parse(":w=1,1 l=1,1 l").unwrap(),
     }

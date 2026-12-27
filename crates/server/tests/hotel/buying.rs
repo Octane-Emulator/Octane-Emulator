@@ -254,6 +254,27 @@ async fn what_somebody_may_not_buy_they_are_told() {
 }
 
 #[tokio::test]
+async fn furniture_of_a_group_is_for_who_is_in_it() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        with(tables, 1, |one| one.guilds = vec![3, 4]);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    for text in ["", "5", "x"] {
+        buy(&mut one, 1, 8, text, 1).await;
+        assert_eq!(number(&one.until(FAILED).await), 0, "{text}");
+    }
+    buy(&mut one, 1, 8, "4", 1).await;
+    one.until(BOUGHT).await;
+    world.change(|tables| {
+        let chair = tables.furniture.values().next().unwrap();
+        assert_eq!(chair.crest.as_ref().unwrap().guild, 4);
+        assert_eq!(chair.state, "");
+    });
+}
+
+#[tokio::test]
 async fn somebody_has_to_wait_before_they_buy_more() {
     let house = House {
         shop: ShopCare {

@@ -31,6 +31,8 @@ use crate::store::StoreError;
 const PAYS_NO_CREDITS: &str = "acc_infinite_credits";
 /// Whoever holds this never pays anything else.
 const PAYS_NO_POINTS: &str = "acc_infinite_points";
+/// From which level people may give any group they are in a forum by buying a way into it.
+const OPENS_FORUMS: i32 = 4;
 /// Whoever holds this may have a bot of the kind that keeps order.
 const HAS_FRANK: &str = "acc_bot_frank";
 /// What is written on what shows a badge when somebody does not have that.
@@ -500,6 +502,8 @@ impl Hotel {
             gender: account.gender,
             is_in_club,
             may_have_frank: account.rank.holds(HAS_FRANK),
+            guilds: &account.guilds,
+            may_open_forums: account.rank.level >= OPENS_FORUMS,
             text,
             engraved: &engraved(text),
             mocked: &engraved(MOCKERY),

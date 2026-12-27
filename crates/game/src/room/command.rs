@@ -9,6 +9,7 @@ use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::chat::{Ears, Line, Presence};
 use super::chore::Handling;
 use super::dimming::Dimming;
+use super::group::Keys;
 use super::journey::Lead;
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
@@ -20,7 +21,7 @@ use super::visitor::VisitId;
 use super::wired::{Understanding, WiredPass};
 use crate::floor::{Direction, Position};
 use crate::furniture::wired::{Family, Form};
-use crate::furniture::{Item, ItemId, WallPlace};
+use crate::furniture::{Crest, Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
 /// Somebody about to come in.
@@ -39,6 +40,8 @@ pub struct Arrival<C> {
     pub ears: Ears,
     /// Their own words for what pets can do.
     pub words: Words,
+    /// What opens for them that does not for everybody.
+    pub keys: Keys,
     /// What they may do with wired, and it with them.
     pub wired: WiredPass,
     /// What their client understands of what wired does.
@@ -165,6 +168,10 @@ pub enum Command<C> {
     Wear(VisitId, Option<Group>, bool),
     /// A group has come to be called something else, or has another badge.
     KnowGroup(Group),
+    /// The furniture of a group comes to look like this, and everybody sees it at once if that is so.
+    Dress(Arc<Crest>, bool),
+    /// Something else opens for somebody from now on, and these are the groups they are in.
+    HandKeys(VisitId, Keys, Vec<i32>),
     /// Somebody is something else in the group of the room from now on, and everybody hears of it if
     /// that is so.
     Enrol(VisitId, GroupRole, bool),

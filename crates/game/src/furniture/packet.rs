@@ -37,6 +37,9 @@ const ITEMS_IN_A_PACKET: usize = 250;
 /// How many squares one packet tells of: it counts them in a byte.
 const SQUARES_IN_A_PACKET: usize = 127;
 
+/// What says that a state is a list of texts.
+const LISTED: i32 = 2;
+
 /// What says that a state is made up of names and what each stands for.
 const NAMED: i32 = 1;
 
@@ -418,9 +421,20 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
     } else {
         0
     };
+    let crest = item.crest.as_ref();
+    let crest = crest.and_then(|crest| Some((crest.guild, crest.look.as_ref()?)));
     if item.definition.kind.shown == Shown::Gift {
         packet.write_i32(NAMED | limited);
         card(packet, item)?;
+    } else if let Some((guild, look)) = crest {
+        packet.write_i32(LISTED | limited);
+        let guild = guild.to_string();
+        let (first, second) = &look.colours;
+        let said = [shown, &guild, &look.badge, first, second];
+        packet.write_i32(length(said.len()));
+        for text in said {
+            packet.write_string(text)?;
+        }
     } else {
         packet.write_i32(limited);
         packet.write_string(shown)?;

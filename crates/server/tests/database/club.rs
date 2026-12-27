@@ -205,6 +205,7 @@ fn a_code_for_what_cannot_be_had_stays_good() {
                 badge: None,
                 is_pair: false,
                 is_hopper: false,
+                guild: None,
             }],
             is_single: true,
             credits: 5000,

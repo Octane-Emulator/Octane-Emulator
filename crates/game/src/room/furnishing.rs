@@ -358,6 +358,9 @@ impl<C: Client> Room<C> {
             Some(Conduct::Vend(..)) => return self.vend(visit, id),
             Some(Conduct::Serve(_)) => return self.ask_for(visit, id),
             Some(Conduct::Press) => return self.press_switch(visit, id),
+            Some(Conduct::SwitchForTheClub) if !self.is_in_club(visit) => {
+                return self.tell_one(visit, room_packet::gate_is_for_the_club());
+            }
             _ => {}
         }
         let has_rights = self.check_rights(visit).is_ok();
@@ -472,6 +475,7 @@ impl<C: Client> Room<C> {
             | Conduct::Serve(_)
             | Conduct::LetThrough => return,
             Conduct::Switch
+            | Conduct::SwitchForTheClub
             | Conduct::Feed
             | Conduct::Press
             | Conduct::PressFromAfar

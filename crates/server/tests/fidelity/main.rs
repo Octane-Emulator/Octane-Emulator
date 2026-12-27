@@ -21,6 +21,7 @@ mod door;
 mod estate;
 mod facings;
 mod friends;
+mod gates;
 mod gifts;
 mod guilds;
 mod housekeeping;

@@ -147,6 +147,7 @@ impl Hotel {
                     } else if let Some(guest) = hotel.guest_mut(id) {
                         // They are told when it is next looked who is out of the club.
                         guest.account.club = membership;
+                        hotel.hand_keys(id, now);
                     }
                 }
                 let expires = if until > now.seconds() { until } else { 0 };

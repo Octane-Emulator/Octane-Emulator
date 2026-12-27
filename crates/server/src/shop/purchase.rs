@@ -15,6 +15,8 @@ use crate::purse::{Booked, Currency};
 const LONGEST_STATE: usize = 1000;
 /// Plants that grow in place of learning, which this hotel does not sell.
 const MONSTER_PLANT: i32 = 16;
+/// Furniture that leads to the forum of a group.
+const FORUM_TERMINAL: &str = "guild_forum";
 /// Bots that only some people may have.
 const FRANK: [&str; 2] = ["bot_frank", "rentable_bot_frank"];
 
@@ -27,6 +29,10 @@ pub struct Buyer<'a> {
     pub is_in_club: bool,
     /// Whether they may have a bot of a kind that is not for everybody.
     pub may_have_frank: bool,
+    /// The groups they are in.
+    pub guilds: &'a [i32],
+    /// Whether they may give any group they are in a forum.
+    pub may_open_forums: bool,
     /// What their client says to it: what a pet is to be called and look like, what is to be written
     /// on it, or the state it is to have.
     pub text: &'a str,
@@ -51,6 +57,8 @@ pub enum Good {
         is_pair: bool,
         /// Whether it leads to any other of its kind.
         is_hopper: bool,
+        /// The group it is of, if it is furniture of one.
+        guild: Option<GuildMark>,
     },
     /// A badge.
     Badge(String),
@@ -80,6 +88,26 @@ pub enum Good {
         /// Its colour.
         colour: String,
     },
+}
+
+/// The group that a new copy is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuildMark {
+    /// Which.
+    pub guild: i32,
+    /// What comes of it for the forum of the group.
+    pub forum: ForumWay,
+}
+
+/// What comes of buying furniture for the forum of a group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ForumWay {
+    /// Nothing.
+    None,
+    /// It is a way into it. The group has one from now on, if it is whose the group is who buys this.
+    ForOwner,
+    /// The same, whoever buys it.
+    ForAnybody,
 }
 
 /// An effect somebody has.
@@ -349,10 +377,35 @@ fn good(
     if article.sort == Sort::Badge {
         return Some(Some(Good::Badge(name.to_owned())));
     }
-    if matches!(article.make, Make::Guild | Make::Disc) {
+    if article.make == Make::Guild {
+        return of_a_guild(article, buyer).map(Some);
+    }
+    if article.make == Make::Disc {
         return None;
     }
     Some(Some(piece(article, buyer)))
+}
+
+/// A copy of a piece of furniture for a group, which their client says the number of. They have to be in it.
+fn of_a_guild(article: &Article, buyer: &Buyer<'_>) -> Option<Good> {
+    let guild = buyer.text.parse().ok()?;
+    let is_in = buyer.guilds.contains(&guild);
+    let forum = match (
+        article.definition.name == FORUM_TERMINAL,
+        buyer.may_open_forums,
+    ) {
+        (false, _) => ForumWay::None,
+        (true, false) => ForumWay::ForOwner,
+        (true, true) => ForumWay::ForAnybody,
+    };
+    is_in.then(|| Good::Furniture {
+        article: article.definition.id,
+        state: String::new(),
+        badge: None,
+        is_pair: false,
+        is_hopper: false,
+        guild: Some(GuildMark { guild, forum }),
+    })
 }
 
 /// A copy of a piece of furniture for somebody, with what they say to it.
@@ -374,6 +427,7 @@ pub(crate) fn piece(article: &Article, buyer: &Buyer<'_>) -> Good {
         badge: (article.make == Make::BadgeDisplay).then(|| (buyer.text.to_owned(), mocked())),
         is_pair: article.make == Make::Pair,
         is_hopper: article.make == Make::Hopper,
+        guild: None,
     }
 }
 

@@ -1,7 +1,9 @@
 //! Groups: having one made, running it, and being in it.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use polaris_game::furniture::{Crest, CrestLook};
 use polaris_game::room::profile::{Group, GroupRole};
 use polaris_game::{Command, Rights};
 use polaris_net::ConnectionId;
@@ -11,7 +13,7 @@ use super::{Hotel, Message, Moment, buying, invitations};
 use crate::guild::affairs::{
     self, Change, Changed, Declined, Deleted, Joined, LetIn, Look, Page, Ranked, Removed, Setback,
 };
-use crate::guild::badge::{code, pieces};
+use crate::guild::badge::{PartKind, code, pieces};
 use crate::guild::forum::affairs::Told;
 use crate::guild::invitation::Withdrawn;
 use crate::guild::packet::{self, Refusal, View};
@@ -470,6 +472,7 @@ impl Hotel {
         if let Some(guest) = self.guest_mut(id) {
             guest.account.enters_guild(guild.id);
         }
+        self.hand_keys(id, now);
         let room = guild.room;
         if let Some(open) = self.open.get_mut(&room) {
             open.record.group = Some(guild.of_room());
@@ -519,7 +522,8 @@ impl Hotel {
         if changed.switched_forum {
             self.guild_changes.insert((guild.id, true), now.instant);
         }
-        self.know_guild(guild);
+        let looks_different = matches!(changed.what, Change::Badge(..) | Change::Colours(_));
+        self.know_guild(guild, looks_different);
 
         let room = self.room_of_guild(guild.id);
         for other in room.map(|room| self.people_in(room)).unwrap_or_default() {
@@ -551,7 +555,7 @@ impl Hotel {
     }
 
     /// What a group is called and looks like is known wherever it is shown.
-    fn know_guild(&mut self, guild: &Guild) {
+    fn know_guild(&mut self, guild: &Guild, looks_different: bool) {
         let shown = guild.shown();
         for session in self.sessions.values_mut() {
             if let Some(guest) = session.guest()
@@ -566,6 +570,52 @@ impl Hotel {
         }
         for &room in self.open.keys() {
             self.tell_room(room, Command::KnowGroup(shown.clone()));
+        }
+        if looks_different {
+            let colour = |kind, id| {
+                let part = self.guild_parts.get(kind, id);
+                part.map_or_else(String::new, |part| part.first.clone())
+            };
+            let (first, second) = guild.colours;
+            let look = CrestLook {
+                badge: guild.badge.clone(),
+                colours: (
+                    colour(PartKind::SymbolColour, first),
+                    colour(PartKind::BackgroundColour, second),
+                ),
+            };
+            self.dress(guild.id, Some(look), Some(guild.room));
+        }
+    }
+
+    /// The furniture of a group comes to look like this wherever it is, which is seen at once in this room.
+    fn dress(&mut self, guild: i32, look: Option<CrestLook>, seen_in: Option<i32>) {
+        let crest = Arc::new(Crest { guild, look });
+        for session in self.sessions.values_mut() {
+            let Some(guest) = session.guest() else {
+                continue;
+            };
+            for item in guest.furniture.all_mut() {
+                if item.crest.as_ref().is_some_and(|old| old.guild == guild) {
+                    item.crest = Some(Arc::clone(&crest));
+                }
+            }
+        }
+        for &room in self.open.keys() {
+            let is_told = seen_in == Some(room);
+            self.tell_room(room, Command::Dress(Arc::clone(&crest), is_told));
+        }
+    }
+
+    /// What opens for somebody in the room they are in may be something else now.
+    pub(super) fn hand_keys(&self, id: ConnectionId, now: Moment) {
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        if let Some(stay) = guest.stay() {
+            let keys = guest.account.keys(now.seconds());
+            let groups = guest.account.guilds.clone();
+            self.tell_room(stay.room, Command::HandKeys(stay.visit, keys, groups));
         }
     }
 
@@ -608,7 +658,7 @@ impl Hotel {
     fn come_in_as(&mut self, id: ConnectionId, guild: &Guild, tie: Option<Tie>, now: Moment) {
         let user = self.guest(id).map(|guest| guest.account.id);
         if let Some(user) = user {
-            self.is_in_now(user, guild, tie);
+            self.is_in_now(user, guild, tie, now);
             self.enrol(id, guild.id);
         }
         self.show_to(id, guild, tie, now);
@@ -623,7 +673,7 @@ impl Hotel {
     }
 
     /// Somebody is something else to a group from now on, and may have come to be in it.
-    fn is_in_now(&mut self, user: i32, guild: &Guild, tie: Option<Tie>) {
+    fn is_in_now(&mut self, user: i32, guild: &Guild, tie: Option<Tie>, now: Moment) {
         let rank = tie.and_then(Tie::rank);
         if let Some(guest) = self.guest_called(user) {
             if rank.is_some() {
@@ -631,6 +681,9 @@ impl Hotel {
             } else {
                 guest.account.guilds.retain(|&other| other != guild.id);
             }
+        }
+        if let Some(&id) = self.connections.get(&user) {
+            self.hand_keys(id, now);
         }
         if let Some(room) = self.room_of_guild(guild.id) {
             self.enlist(room, user, rank);
@@ -657,7 +710,7 @@ impl Hotel {
             self.tell(id, packet::list_changed(guild.id));
         }
         for &user in &let_in.who {
-            self.is_in_now(user, guild, Some(Tie::Member));
+            self.is_in_now(user, guild, Some(Tie::Member), now);
             let Some(&whom) = self.connections.get(&user) else {
                 continue;
             };
@@ -697,7 +750,7 @@ impl Hotel {
         if whom != Some(id) {
             self.tell(id, packet::list_changed(guild.id));
         }
-        self.is_in_now(user, guild, None);
+        self.is_in_now(user, guild, None, now);
         if let Some(whom) = whom {
             let shown = self.guest(whom).map(|guest| guest.account.shown_guild());
             if shown == Some(guild.id) {
@@ -717,7 +770,7 @@ impl Hotel {
     fn guild_ranked(&mut self, id: ConnectionId, ranked: &Ranked, now: Moment) {
         let guild = &ranked.guild;
         let tie = ranked.member.as_ref().map(|member| member.tie);
-        self.is_in_now(ranked.user, guild, tie);
+        self.is_in_now(ranked.user, guild, tie, now);
         if let Some(&whom) = self.connections.get(&ranked.user) {
             // Whoever comes to run it is not told of that.
             if tie != Some(Tie::Admin) {
@@ -816,18 +869,25 @@ impl Hotel {
 
         self.tell_withdrawn(withdrawn);
 
-        let mut wearing = Vec::new();
+        self.dress(guild, None, None);
+        let (mut wearing, mut staying) = (Vec::new(), Vec::new());
         for session in self.sessions.values_mut() {
             let Some(guest) = session.guest() else {
                 continue;
             };
             guest.account.guilds.retain(|&other| other != guild);
+            staying.extend(guest.stay().map(|_| guest.account.id));
             if guest.account.shown_guild() == guild {
                 wearing.push(guest.account.id);
             }
         }
         for user in wearing {
             self.show_no_guild(user, is_told);
+        }
+        for user in staying {
+            if let Some(&id) = self.connections.get(&user) {
+                self.hand_keys(id, now);
+            }
         }
         self.guild_changes.retain(|&(other, _), _| other != guild);
     }

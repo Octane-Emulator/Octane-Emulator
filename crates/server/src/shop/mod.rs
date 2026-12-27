@@ -31,7 +31,8 @@ pub use parcel::{Addressee, Parcel, Unwrapped};
 
 pub(crate) use purchase::piece;
 pub use purchase::{
-    Buyer, Effect, Good, NewBadge, Order, Outcome, PetWish, Receipt, Refusal, Way, pack,
+    Buyer, Effect, ForumWay, Good, GuildMark, NewBadge, Order, Outcome, PetWish, Receipt, Refusal,
+    Way, pack,
 };
 
 use polaris_game::furniture::Limited;

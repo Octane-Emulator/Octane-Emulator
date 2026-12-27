@@ -5,6 +5,7 @@ use polaris_protocol::Packet;
 use super::bearing::Bearing;
 use super::chat::{Ears, Glance, Presence};
 use super::ground::Ground;
+use super::group::Keys;
 use super::idle::Idleness;
 use super::intent::Intent;
 use super::pet::Words;
@@ -92,6 +93,8 @@ pub(super) struct Visitor<C> {
     pub(super) intent: Option<Intent>,
     /// Whom they are looking at for having said something.
     pub(super) glance: Option<Glance>,
+    /// What opens for them that does not for everybody.
+    pub(super) keys: Keys,
     /// What they may do with wired, and it with them.
     pub(super) wired: WiredPass,
     /// What they did last that wired remembers for a while, and the pulse that was in.

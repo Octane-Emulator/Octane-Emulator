@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 417 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 429 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 779 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 786 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -736,8 +736,7 @@ where only members may, and then cannot.
 | Putting somebody out of a group whose room is closed | opens the room to give them back their furniture | leaves it there |
 | A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
 
-Not here yet: being asked by wired; reporting what is written in a forum; furniture of a group and its
-colours, with the one that opens its forum; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
+Not here yet: being asked by wired; reporting what is written in a forum; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
 is in a group; and what plugins may do about any of it.
 
 ## Looking after the hotel
@@ -1019,6 +1018,19 @@ go there, and answers. When they set off the room says so again, and they go to 
 come, except that they come in on the teleporter. `hotel.teleport.locked.allowed` says whether locks count; where a hotel does not say,
 they do not, as in the settings the emulator comes with. All of this was read from the Java; the two were not run side by side.
 
+**A gate turns people away at the last moment.** Nobody finds a way around one that will not open for them: they walk
+up to it and stop there, as in the emulator. So [`room/gate.rs`](../crates/game/src/room/gate.rs) looks a step ahead of
+everybody each cycle, and tells the walker which squares it will be turned away from. Whoever is turned away has still
+stepped off what they stand on, which costs them the effect of a pool, for one, and has wired hear of it; that is
+the emulator's too. What opens for somebody (the club, their groups, `acc_guildgate`) comes with them into the room and is sent again
+whenever it changes.
+
+**Furniture of a group knows its group.** A copy is read with the badge and the colours of its group, and shows them for as long as
+there is one. When those change, everything of the group that is anywhere comes to look like it, and the room of the
+group sees it at once. Such furniture is only sold to who is in the group. The one that opens the forum gives the group
+one. What clients are told of it, and which costumes a gate lets through, was compared with what the emulator's own
+classes answer; how people walk through gates was read from the Java.
+
 **Its drawing says which ways a piece can face.** Nothing in the database does. The files the clients fetch
 hold it, and a hotel that has them names their folder in `furni.directions.assets_dir`, or in the camera's
 setting for the same. A thread of its own, the studio, looks into the drawing of a piece the first time a room
@@ -1045,11 +1057,13 @@ Where this differs from the emulator, on purpose:
 | Being taken by a booth onto a tile that takes people | it takes them on at once | it does so when somebody steps onto it |
 | How long a teleporter takes | as many half seconds, which begin at any time | whole cycles |
 | Putting down a one-way gate or something that changes at random | its state is told before clients have heard of it | only the piece itself is told |
+| Somebody a gate turns away | clients are told twice at once that they stand still, and once more a cycle later | they are told once at once, and once more a cycle later |
+| Somebody whose time in the club is over | is turned away by its gate from that second | is turned away once the hotel has looked who is out of the club |
+| Furniture of a group with a colour that the hotel does not have any more | cannot be told of, and nor can the room it is in | is told of without that colour |
 | A drawing nobody has looked at yet | is waited for for 50 milliseconds, or as long as `furni.directions.wait_ms` says | is not waited for: the piece faces every way until it is known |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: the way a piece usually faces, which `furnidata` says; gates and tiles for a club, group or costume,
-hoppers, games, stickies, the height people build at, and the countdown of what is rented.
+Not here yet: the way a piece usually faces, which `furnidata` says; hoppers, games, stickies, the height people build at, and the countdown of what is rented.
 
 ## Talking
 

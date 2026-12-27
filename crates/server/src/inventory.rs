@@ -193,6 +193,18 @@ impl<T: Belonging> Inventory<T> {
             .map(|held| &mut held.thing)
     }
 
+    /// Everything in it, to be changed, even what is on its way to a room.
+    pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        let (unread, held) = match self {
+            Self::Unread(changes) => (Some(changes.things.values_mut().flatten()), None),
+            Self::Read(held) => (None, Some(held.values_mut().map(|held| &mut held.thing))),
+        };
+        unread
+            .into_iter()
+            .flatten()
+            .chain(held.into_iter().flatten())
+    }
+
     /// Takes something out of it for good, unless it is on its way to a room.
     pub(crate) fn discard(&mut self, id: T::Id) -> Option<T> {
         self.find(id)?;

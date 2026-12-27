@@ -39,6 +39,7 @@ mod clock;
 mod command;
 mod dimming;
 mod furnishing;
+mod gate;
 mod gift;
 mod ground;
 mod group;
@@ -64,6 +65,7 @@ pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use chore::Handling;
 pub use command::{Arrival, Command, Placement, Purpose};
 pub use dimming::Dimming;
+pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
 pub use ledger::{Encounter, Entry, Ledger};
@@ -79,6 +81,7 @@ use crate::floor::{Direction, Layout, Position};
 use crate::furniture::placing::Limits;
 use crate::furniture::wired::Action;
 use crate::furniture::{Arrangement, Lights, Nature, Owner, packet as furniture_packet};
+use crate::room::gate::Caller;
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
 use bot::{BotRules, Resident};
@@ -253,6 +256,7 @@ impl<C: Client> Room<C> {
             words: arrival.words,
             intent: None,
             glance: None,
+            keys: arrival.keys,
             wired: arrival.wired,
             lately: None,
             understands: arrival.understands,
@@ -448,6 +452,12 @@ impl<C: Client> Room<C> {
             let from = visitor.unit.position();
             let was_seated = visitor.is_seated();
             let was_down = was_seated || visitor.is_lying();
+            let caller = Caller {
+                keys: Some((visitor.keys, &visitor.profile.groups)),
+                gender: Some(visitor.profile.gender),
+                effect: visitor.bearing.effect(),
+            };
+            caller.look_ahead(&self.ground.arrangement, &mut visitor.unit);
             if self.ground.step(&mut visitor.unit) {
                 records.extend(visitor.unit.report(self.wired.now()));
             }
@@ -668,6 +678,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Entitle(visit, rights, wired) => self.entitle(visit, rights, wired),
             Command::Wear(visit, group, is_told) => self.wear(visit, group.as_ref(), is_told),
             Command::KnowGroup(group) => self.know_group(&group),
+            Command::Dress(crest, is_told) => self.dress(&crest, is_told),
+            Command::HandKeys(visit, keys, groups) => self.hand_keys(visit, keys, groups),
             Command::Enrol(visit, role, is_told) => self.enrol(visit, role, is_told),
             Command::Order(visit, order) => self.order(visit, order),
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),

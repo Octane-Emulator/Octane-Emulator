@@ -7,8 +7,8 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
-    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
-    Pace, Position, Presence, Profile, Rights, Room, Settings, Understanding, VisitId, Voice,
+    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Keys, Layout, Ledger,
+    Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Understanding, VisitId, Voice,
     WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
@@ -191,6 +191,7 @@ fn in_words(packet: &Packet) -> String {
             let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
             format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
         }
+        909 => format!("notice {}", body.read_i32().unwrap()),
         3801 => format!("told {}", body.read_string().unwrap()),
         other => of_pets(other, &mut body),
     }
@@ -282,8 +283,17 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             // Its sprite, where it is and which way it is turned.
             body.read_bytes(16).unwrap();
             let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
-            body.read_bytes(8).unwrap();
+            let [_, form] = std::array::from_fn(|_| body.read_i32().unwrap());
+            // What belongs to a group says more than its state.
+            let more = if form == 2 {
+                body.read_i32().unwrap() - 1
+            } else {
+                0
+            };
             let state = body.read_string().unwrap().into_owned();
+            for _ in 0..more {
+                body.read_string().unwrap();
+            }
             // The time left, who may use it, and whose it is.
             body.read_bytes(36).unwrap();
             let leads_to = body.read_i32().unwrap();
@@ -395,6 +405,7 @@ pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
         presence: Presence::default(),
         ears: Ears::default(),
         words: Words::default(),
+        keys: Keys::default(),
         wired: WiredPass::default(),
         understands: Understanding::default(),
         effect: 0,

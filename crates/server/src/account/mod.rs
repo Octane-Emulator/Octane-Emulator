@@ -7,8 +7,8 @@ mod rank;
 mod ranks;
 pub(crate) mod table;
 
-use polaris_game::Profile;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
+use polaris_game::{Keys, Profile};
 
 use crate::chat::ChatRecord;
 use crate::club::Membership;
@@ -18,6 +18,9 @@ use crate::navigator::Personal;
 use crate::purse::Purse;
 pub use rank::{Allowance, Grant, Rank};
 pub use ranks::Ranks;
+
+/// Whoever holds this may go through the gates of every group.
+const OPENS_GUILD_GATES: &str = "acc_guildgate";
 
 /// An account, as it is when its user comes in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,6 +191,15 @@ impl Account {
     #[must_use]
     pub const fn is_in_club(&self, now: i64) -> bool {
         self.club.runs(now)
+    }
+
+    /// What opens for them in a room, besides what is for everybody or for their groups.
+    #[must_use]
+    pub fn keys(&self, now: i64) -> Keys {
+        Keys {
+            is_in_club: self.is_in_club(now),
+            opens_guild_gates: self.rank.holds(OPENS_GUILD_GATES),
+        }
     }
 
     /// For how many whole days they have had their account at some time.

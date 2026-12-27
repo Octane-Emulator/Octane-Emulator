@@ -14,7 +14,7 @@
 //!
 //! # What waits for the layers it needs
 //!
-//! Being turned away by a gate needs groups and clubs, and riding needs saddles.
+//! Riding needs saddles.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -72,6 +72,10 @@ pub struct Unit {
     /// A square it may cross though nobody else may.
     crossing: Option<Position>,
     hold: Option<Hold>,
+    /// Squares that it will be turned away from.
+    barred: [Option<Position>; 2],
+    /// The one it has been turned away from.
+    turned_away: Option<Position>,
     /// The pulse until which clients see it do something where it is.
     still_until: Option<u64>,
 }
@@ -133,6 +137,8 @@ impl Unit {
             steps_walked: 0,
             crossing: None,
             hold: None,
+            barred: [None; 2],
+            turned_away: None,
             still_until: None,
         }
     }
@@ -199,6 +205,16 @@ impl Unit {
     /// Lets it cross a square that nobody else may, or no longer.
     pub const fn let_across(&mut self, square: Option<Position>) {
         self.crossing = square;
+    }
+
+    /// Says which squares it will be turned away from.
+    pub(crate) const fn bar(&mut self, squares: [Option<Position>; 2]) {
+        self.barred = squares;
+    }
+
+    /// The square it has been turned away from, told once.
+    pub(crate) const fn take_turned_away(&mut self) -> Option<Position> {
+        self.turned_away.take()
     }
 
     /// Whether it is free to go anywhere.
@@ -695,6 +711,13 @@ impl Unit {
             .foot
             .is_some_and(|foot| foot - self.height <= rules.max_step_height);
         if next == self.goal && is_rest && !may_override && !is_in_reach {
+            return;
+        }
+
+        if self.barred.contains(&Some(next)) {
+            self.turned_away = Some(next);
+            self.statuses.remove(&Status::Move);
+            self.stand_here();
             return;
         }
 

@@ -1,7 +1,9 @@
 //! Everything that stands in a room and hangs on its walls.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
+use super::crest::Crest;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature};
 use crate::floor::{Layout, Position, Tile, TileState};
@@ -137,6 +139,22 @@ impl Arrangement {
         if let Some(item) = self.floor.get_mut(&id) {
             item.item.leads_to = to;
         }
+    }
+
+    /// The furniture of a group comes to look like this. Says what on the floor does.
+    pub(crate) fn dress(&mut self, crest: &Arc<Crest>) -> Vec<ItemId> {
+        let is_of_it = |item: &Item| item.crest.as_ref().is_some_and(|c| c.guild == crest.guild);
+        for wall in self.walls.values_mut().filter(|wall| is_of_it(&wall.item)) {
+            wall.item.crest = Some(Arc::clone(crest));
+        }
+        let floor = self.floor.values_mut();
+        floor
+            .filter(|item| is_of_it(&item.item))
+            .map(|item| {
+                item.item.crest = Some(Arc::clone(crest));
+                item.item.id
+            })
+            .collect()
     }
 
     /// Has the box of a gift burst open, the door of a teleporter open, or neither.

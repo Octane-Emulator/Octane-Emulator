@@ -4,8 +4,33 @@ use super::Room;
 use super::visitor::Client;
 use super::wired::{Cause, Event, Who};
 use crate::floor::Position;
-use crate::furniture::{Conduct, FloorItem, Goods, ItemId, Tread};
+use crate::furniture::{Arrangement, Conduct, FloorItem, Gate, Goods, ItemId, Tread};
 use crate::room::profile::Gender;
+
+/// The effect somebody comes to have who steps off something, which is that of what lies under it. `None` when
+/// nothing changes: it has no effect on them, or both have the same on men or on women.
+pub(super) fn effect_after(
+    arrangement: &Arrangement,
+    id: ItemId,
+    from: Position,
+    gender: Gender,
+) -> Option<i32> {
+    let left = arrangement.item(id)?;
+    let service = &left.definition.service;
+    let is_machine = matches!(left.definition.kind.conduct, Conduct::Vend(..));
+    if is_machine || service.effect_on(gender) <= 0 {
+        return None;
+    }
+    let under = arrangement.top(from, Some(id));
+    let under = under.map(|item| &item.item.definition.service);
+    if under.is_some_and(|under| {
+        under.effect_on_men == service.effect_on_men
+            || under.effect_on_women == service.effect_on_women
+    }) {
+        return None;
+    }
+    Some(under.map_or(0, |under| under.effect_on(gender)))
+}
 
 impl<C: Client> Room<C> {
     /// Gives somebody something to hold, or an effect, which lasts for some cycles or until they get another.
@@ -84,6 +109,7 @@ impl<C: Client> Room<C> {
             }
             Tread::Count => self.count(id, 1),
             Tread::Serve => self.offer_later(who, id),
+            Tread::Gate(_) => self.open_gate(who, id),
         }
     }
 
@@ -105,35 +131,19 @@ impl<C: Client> Room<C> {
         match item.map(|item| item.definition.kind.tread) {
             Some(Tread::Plate { .. } | Tread::Costume) => self.press_down(id),
             Some(Tread::Count) => self.count(id, -1),
+            Some(Tread::Gate(gate)) => self.shut_gate_later(id, gate),
             Some(Tread::Plain | Tread::Serve) | None => {}
         }
     }
 
-    /// Somebody loses the effect of what they have stepped off, for that of what lies under it. If both have the
-    /// same effect on men or on women, nothing changes.
+    /// Somebody loses the effect of what they have stepped off.
     fn lose_effect(&mut self, who: Who, id: ItemId, from: Position) {
-        let arrangement = &self.ground.arrangement;
-        let Some(left) = arrangement.item(id) else {
-            return;
-        };
-        let Some(gender) = self.gender_of(who) else {
-            return;
-        };
-        let service = &left.definition.service;
-        let is_machine = matches!(left.definition.kind.conduct, Conduct::Vend(..));
-        if is_machine || service.effect_on(gender) <= 0 {
-            return;
+        let next = self
+            .gender_of(who)
+            .and_then(|gender| effect_after(&self.ground.arrangement, id, from, gender));
+        if let Some(next) = next {
+            self.give(who, Goods::Effect, next, None);
         }
-        let under = arrangement.top(from, Some(id));
-        let under = under.map(|item| &item.item.definition.service);
-        if under.is_some_and(|under| {
-            under.effect_on_men == service.effect_on_men
-                || under.effect_on_women == service.effect_on_women
-        }) {
-            return;
-        }
-        let next = under.map_or(0, |under| under.effect_on(gender));
-        self.give(who, Goods::Effect, next, None);
     }
 
     /// Everybody but pets who is on one of these squares, with where that is.
@@ -151,6 +161,14 @@ impl<C: Client> Room<C> {
     /// Something has been moved. Whoever was on it and is not any more has stepped off it, and a plate goes by
     /// where it is now.
     pub(super) fn moved_from_under(&mut self, was: &FloorItem, is: &FloorItem) {
+        if is.item.definition.kind.tread == Tread::Gate(Gate::Guild) {
+            // It shuts at once, whoever is on it.
+            self.ground
+                .arrangement
+                .set_state(is.item.id, "0".to_owned());
+            self.show_state(is.item.id);
+            return;
+        }
         let (before, now): (Vec<_>, Vec<_>) = (was.footprint().collect(), is.footprint().collect());
         for (who, at) in self.people_on(&before) {
             if !now.contains(&at) {

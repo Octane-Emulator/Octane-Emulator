@@ -1,10 +1,10 @@
 //! A database that is not one.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use polaris_game::furniture::{Gift, Lights, Record, Spot};
+use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
@@ -275,6 +275,7 @@ impl Tables {
                 article,
                 state,
                 is_pair,
+                guild,
                 ..
             } => {
                 for _ in 0..if *is_pair { 2 } else { 1 } {
@@ -284,6 +285,13 @@ impl Tables {
                         state: state.clone(),
                         limited: order.edition,
                         rented_until: order.rented_until,
+                        crest: guild.map(|mark| {
+                            let look = None;
+                            Arc::new(Crest {
+                                guild: mark.guild,
+                                look,
+                            })
+                        }),
                         ..sample::stored(id, order.user)
                     };
                     self.furniture.insert(id, item.clone());

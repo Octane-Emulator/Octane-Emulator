@@ -1,10 +1,39 @@
 //! The groups people in a room are in: the one they show, and the one that the room belongs to.
 
+use std::sync::Arc;
+
 use super::packet;
 use super::profile::{Group, GroupRole};
 use super::{Client, Room, VisitId};
+use crate::furniture::Crest;
+
+/// What opens for somebody that does not for everybody, besides what their groups open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Keys {
+    /// They are in the club.
+    pub is_in_club: bool,
+    /// The gates of every group open for them.
+    pub opens_guild_gates: bool,
+}
 
 impl<C: Client> Room<C> {
+    /// Something else opens for somebody from now on, and these are the groups they are in.
+    pub(super) fn hand_keys(&mut self, visit: VisitId, keys: Keys, groups: Vec<i32>) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.keys = keys;
+            visitor.profile.groups = groups;
+        }
+    }
+
+    /// The furniture of a group comes to look like this, and everybody sees it if they are to.
+    pub(super) fn dress(&mut self, crest: &Arc<Crest>, is_told: bool) {
+        for id in self.ground.arrangement.dress(crest) {
+            if is_told {
+                self.show_anew(id);
+            }
+        }
+    }
+
     /// Tells everybody which group the last to come in shows, and them which groups the others show.
     pub(super) fn tell_badges(&self) {
         let Some(newcomer) = self.visitors.last() else {
