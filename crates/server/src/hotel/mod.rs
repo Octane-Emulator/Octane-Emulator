@@ -32,6 +32,7 @@ mod member;
 mod moderation;
 mod money;
 mod navigator;
+mod notes;
 mod pets;
 mod reception;
 mod regime;

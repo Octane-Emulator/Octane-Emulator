@@ -15,6 +15,10 @@ use crate::walking::{StatusRecord, Unit};
 const BOT_SKILLS: Header = Header::new(69);
 const HOTEL_VIEW: Header = Header::new(122);
 const NOTICE: Header = Header::new(909);
+const LEAVE_A_NOTE: Header = Header::new(2366);
+
+/// What the client is told in place of a note that whoever writes there writes commands.
+const COMMANDS: i32 = -1234;
 const IGNORING: Header = Header::new(207);
 const BOT_MENU: Header = Header::new(296);
 pub(super) const USERS: Header = Header::new(374);
@@ -331,6 +335,18 @@ pub fn hopper_wants_a_costume() -> Result<Packet, WriteError> {
 /// None in practice: there is no text in it.
 pub fn hopper_is_for_the_club() -> Result<Packet, WriteError> {
     notice(2)
+}
+
+/// Has somebody write on a note that they leave, or several commands at once if it is `None`.
+///
+/// # Errors
+///
+/// None in practice: the text in it is empty.
+pub fn leave_a_note(note: Option<ItemId>) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LEAVE_A_NOTE, 8);
+    packet.write_i32(note.map_or(COMMANDS, ItemId::get));
+    packet.write_string("")?;
+    Packet::seal(packet)
 }
 
 /// Something the client has words for, by its number for it.

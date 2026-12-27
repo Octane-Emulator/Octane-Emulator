@@ -30,6 +30,7 @@ mod moderation;
 mod money;
 mod moves;
 mod navigator;
+mod notes;
 mod pets;
 mod regime;
 mod settings;

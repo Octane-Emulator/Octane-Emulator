@@ -273,6 +273,11 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             let (_sprite, _place) = (body.read_i32(), body.read_string().unwrap().into_owned());
             format!("{id} hangs there, {}", body.read_string().unwrap())
         }
+        2202 => {
+            let id = body.read_string().unwrap().into_owned();
+            format!("{id} reads {}", body.read_string().unwrap())
+        }
+        2366 => format!("write on {}", body.read_i32().unwrap()),
         2710 => {
             let (_count, chosen) = (body.read_i32().unwrap(), body.read_i32().unwrap());
             format!("lights, {chosen} of them on")

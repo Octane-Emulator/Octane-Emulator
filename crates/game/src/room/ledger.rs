@@ -41,6 +41,10 @@ pub enum Entry {
     /// Somebody has given up what was theirs by [`Command::GiveUp`](super::Command::GiveUp). It is out
     /// of the room, and nowhere else yet.
     GivenUp(VisitId, Box<Item>),
+    /// It was torn off the wall, and is no more.
+    Discarded(ItemId),
+    /// Somebody has touched the pole for notes, and is to be told what it is for.
+    TouchedPole(VisitId),
     /// Whoever's gift it is has opened it. What is in it is theirs from now on, and the box is no
     /// more, though it may be seen in the room for a while yet.
     Unwrapped(Box<Item>),

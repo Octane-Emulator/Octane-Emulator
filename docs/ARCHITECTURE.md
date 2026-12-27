@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 436 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 443 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 789 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 794 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1038,6 +1038,13 @@ group sees it at once. Such furniture is only sold to who is in the group. The o
 one. What clients are told of it, and which costumes a gate lets through, was compared with what the emulator's own
 classes answer; how people walk through gates was read from the Java.
 
+**A note is stuck on a wall in a way of its own.** `room/sticking.rs` has it. Whoever has rights sticks one there, writes on it
+and may write on it again. Whoever has none can leave one where there is a pole for that: they write on it once, it gets any
+colour but yellow, and from then on it belongs to the owner of the room. What a note says stands behind its colour in its state.
+Everybody in the room is told of the colour, and of the words only when they read it. A note is never picked up, only torn
+off, and is deleted then; a photo as well. `:multi` opens the same window for up to ten commands at once, where whatever
+cannot be done is passed over in silence.
+
 **Its drawing says which ways a piece can face.** Nothing in the database does. The files the clients fetch
 hold it, and a hotel that has them names their folder in `furni.directions.assets_dir`, or in the camera's
 setting for the same. A thread of its own, the studio, looks into the drawing of a piece the first time a room
@@ -1069,10 +1076,11 @@ Where this differs from the emulator, on purpose:
 | Somebody a gate turns away | clients are told twice at once that they stand still, and once more a cycle later | they are told once at once, and once more a cycle later |
 | Somebody whose time in the club is over | is turned away by its gate from that second | is turned away once the hotel has looked who is out of the club |
 | Furniture of a group with a colour that the hotel does not have any more | cannot be told of, and nor can the room it is in | is told of without that colour |
+| How long the text on a note may be when the hotel does not say | nothing at all | 366 signs, as in the settings it comes with |
 | A drawing nobody has looked at yet | is waited for for 50 milliseconds, or as long as `furni.directions.wait_ms` says | is not waited for: the piece faces every way until it is known |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume; games, stickies, the height people build at, and the countdown of what is rented.
+Not here yet: the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games, the height people build at, and the countdown of what is rented.
 
 ## Talking
 

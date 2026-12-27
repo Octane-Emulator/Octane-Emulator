@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 275 | 719 | 38% |
-| `:commands` | 71 | 145 | 49% |
+| Requests of a client that are read | 280 | 719 | 39% |
+| `:commands` | 72 | 145 | 50% |
 | Wired boxes | 83 | 317 | 26% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 1447 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1459 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -36,9 +36,9 @@ There are 1447 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue | word filter, wallpaper, promotions |
 | 🟡 | Navigator | searching, categories, favourites, saved searches | the lists older clients ask for, staff picks |
 | ✅ | Walking | finding the way, sitting, lying | riding, which comes with pets |
-| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, gifts | stickies, games |
+| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts | games |
 | 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions, tents |
-| 🟡 | Commands | 71 of them | those that need what is not here yet |
+| 🟡 | Commands | 72 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
 | 🟡 | Pets | tricks, needs, levels, toys | riding, breeding, monster plants |
 | 🟡 | Wired | see below | see below |

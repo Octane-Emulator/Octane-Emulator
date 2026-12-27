@@ -16,6 +16,7 @@ use super::pet::{Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
+use super::sticking::Writing;
 use super::survey::Question;
 use super::visitor::VisitId;
 use super::wired::{Understanding, WiredPass};
@@ -137,6 +138,15 @@ pub enum Command<C> {
     Click(VisitId, ItemId),
     /// Somebody does something with a piece of furniture other than using it.
     Handle(VisitId, ItemId, Handling),
+    /// Somebody sticks a note on a wall. The room answers with [`Entry::Placed`](super::Entry::Placed) or
+    /// [`Entry::Refused`](super::Entry::Refused).
+    Stick(VisitId, Box<Item>, WallPlace),
+    /// Somebody writes on a note.
+    WriteNote(VisitId, ItemId, Box<Writing>),
+    /// Somebody reads a note.
+    ReadNote(VisitId, ItemId),
+    /// Somebody tears off a note or a photo.
+    TearOff(VisitId, ItemId),
     /// Somebody does something with the dimmer of the room.
     Dim(VisitId, Dimming),
     /// Where a teleporter leads that somebody is in, as the room has [asked](super::Entry::Boarded).

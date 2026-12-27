@@ -50,6 +50,7 @@ impl Hotel {
             Entry::Awake(number, users) => self.are_awake(number, &users),
             Entry::Boarded(visit, item) => self.boarded(visit, item, now),
             Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
+            Entry::TouchedPole(visit) => self.explain_pole(visit),
             Entry::Departed(visit) => self.departed(visit, now),
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             entry => self.furniture_entered(entry),
@@ -70,6 +71,11 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
             let item = item.clone();
             desk.note(MOVABLES, "whose furniture is", move |store| {
                 store.put_away(&item)
+            });
+        }
+        &Entry::Discarded(item) => {
+            desk.note(MOVABLES, "what is torn off a wall", move |store| {
+                store.discard(item)
             });
         }
         Entry::Wired(item, setup) => {
@@ -125,6 +131,7 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         // It is answered once it is written down.
         | Entry::Boarded(..)
         | Entry::Hopped(..)
+        | Entry::TouchedPole(_)
         | Entry::Departed(_)
         | Entry::Relinked(..)
         | Entry::Met(..)

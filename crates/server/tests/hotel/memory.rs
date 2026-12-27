@@ -971,6 +971,7 @@ impl Store for Memory {
         let mut tables = self.tables()?;
         let item = tables.furniture.get_mut(&record.id.get()).unwrap();
         item.state.clone_from(&record.state);
+        item.owner = record.owner;
         item.place.room = room;
         match &record.spot {
             Spot::Floor {
@@ -994,6 +995,11 @@ impl Store for Memory {
         stored.place.room = 0;
         stored.state.clone_from(&item.state);
         stored.setup.clear();
+        Ok(())
+    }
+
+    fn discard(&self, item: ItemId) -> Result<(), StoreError> {
+        self.tables()?.furniture.remove(&item.get());
         Ok(())
     }
 

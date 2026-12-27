@@ -381,7 +381,7 @@ impl Client {
     }
 
     /// The next thing it is told, or the code its connection was closed with.
-    async fn next(&mut self) -> Result<Told, Option<u16>> {
+    pub(crate) async fn next(&mut self) -> Result<Told, Option<u16>> {
         loop {
             if !self.unread.is_empty() {
                 return Ok(self.unread.remove(0));

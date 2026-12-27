@@ -179,6 +179,10 @@ pub enum Nature {
     Water,
     /// A note that somebody has left. It stays when a room is cleared of everything else.
     Note,
+    /// What lets everybody who comes by leave a note.
+    StickyPole,
+    /// A photo, which can be torn off the wall like a note.
+    Photo,
     /// What sets the light in the room.
     Dimmer,
     /// It leads to another like it.
@@ -260,6 +264,8 @@ impl Nature {
         Some(match behaviour {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
+            "sticky_pole" => Self::StickyPole,
+            "external_image" => Self::Photo,
             "dimmer" => Self::Dimmer,
             "teleport" => Self::Teleporter(Teleporter::Booth),
             "teleporttile" => Self::Teleporter(Teleporter::Tile),

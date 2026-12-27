@@ -9,6 +9,7 @@
 //! - [`wired`] is about the boxes that have a room do things by itself.
 //! - [`packet`] is how all of it is written down for the clients.
 
+pub mod note;
 pub mod packet;
 pub mod placing;
 pub mod wired;

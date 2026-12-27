@@ -20,7 +20,11 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Hoppers: the plain one, the one for the club and the one for a costume, within a room and to another ("Furniture" in
+Notes on the walls: sticking, writing, reading and tearing them off, the pole at which visitors leave one, and `:multi` ("Furniture"
+in ARCHITECTURE.md). What is told of them was compared with the emulator's own classes, the rest was read from the Java
+and tested. None of it was tried with a real client. The achievements for leaving and getting notes wait for achievements.
+
+Before that hoppers: the plain one, the one for the club and the one for a costume, within a room and to another ("Furniture" in
 ARCHITECTURE.md). Read from the Java and tested, not run beside it, and not tried with a real client. The achievement for using
 one in costume waits for achievements.
 
@@ -67,6 +71,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 - `money.txt`: the same with `POLARIS_MONEY_GOLDEN`.
+- `notes.txt`: the same with `POLARIS_NOTES_GOLDEN`.
 - `trade.txt`: the same with `POLARIS_TRADE_GOLDEN`.
 - `buy.txt`: the same with `POLARIS_BUY_GOLDEN`.
 - `club.txt`: the same with `POLARIS_CLUB_GOLDEN`. It holds what is told of vouchers as well.
@@ -84,7 +89,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 ## Next, as proposed
 
 1. The rest of wired, as above.
-2. The rest of furniture (stickies first), and then games.
+2. The rest of furniture (the height people build at, the countdown of what is rented), and then games.
 3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for

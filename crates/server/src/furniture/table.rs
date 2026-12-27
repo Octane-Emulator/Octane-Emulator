@@ -191,6 +191,11 @@ pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
     )?)
 }
 
+/// Deletes a copy.
+pub(crate) fn discard(conn: &mut Conn, item: i32) -> Result<(), StoreError> {
+    Ok(conn.exec_drop("DELETE FROM items WHERE id = ?", (item,))?)
+}
+
 /// Writes down what a box is set to.
 pub(crate) fn wire(conn: &mut Conn, item: ItemId, setup: &str) -> Result<(), StoreError> {
     Ok(conn.exec_drop(

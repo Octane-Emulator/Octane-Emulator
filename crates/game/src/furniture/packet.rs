@@ -9,7 +9,8 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::dimmer::{Light, Lights};
 use super::gift::Gift;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
-use super::kind::Shown;
+use super::kind::{Nature, Shown};
+use super::note;
 use super::placing::Refusal;
 use crate::floor::{Tile, height};
 
@@ -27,6 +28,7 @@ const ITEM_STATE: Header = Header::new(2376);
 const ITEM_STATE_NUMBER: Header = Header::new(3431);
 const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
 const RELINKED: Header = Header::new(10303);
+const NOTE: Header = Header::new(2202);
 const LIGHTS: Header = Header::new(2710);
 const WALL_ITEM_REMOVED: Header = Header::new(3208);
 const FLOOR_ITEM_CHANGED: Header = Header::new(3776);
@@ -215,6 +217,18 @@ pub fn wall_item_changed(item: &WallItem) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// What a note says, for somebody who reads it.
+///
+/// # Errors
+///
+/// [`WriteError`] when that is too long to send.
+pub fn note(item: &Item) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NOTE, 128);
+    packet.write_string(&item.id.to_string())?;
+    packet.write_string(&item.state)?;
+    Packet::seal(packet)
+}
+
 /// Something was taken off a wall.
 ///
 /// # Errors
@@ -381,7 +395,11 @@ fn wall_item(packet: &mut PacketWriter, wall: &WallItem) -> Result<(), WriteErro
     packet.write_string(&item.id.to_string())?;
     packet.write_i32(item.definition.sprite);
     packet.write_string(wall.place.as_str())?;
-    packet.write_string(&item.state)?;
+    packet.write_string(if item.definition.kind.nature == Nature::Note {
+        note::seen(&item.state)
+    } else {
+        &item.state
+    })?;
     packet.write_i32(item.rented_for);
     abilities(packet, item);
     Ok(())
@@ -407,7 +425,12 @@ fn abilities(packet: &mut PacketWriter, item: &Item) {
 ///
 /// [`WriteError`] when the state is too long to send.
 pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
+    let without_tabs;
     let shown = match item.definition.kind.shown {
+        Shown::AsSaved if item.definition.kind.nature == Nature::Note => {
+            without_tabs = item.state.replace('\t', "");
+            &*without_tabs
+        }
         Shown::AsSaved => item.state.as_str(),
         Shown::Number if item.state.parse::<i32>().is_ok() => item.state.as_str(),
         Shown::BeforeSemicolon => item.state.split(';').next().unwrap_or_default(),

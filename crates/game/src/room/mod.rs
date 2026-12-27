@@ -50,6 +50,7 @@ mod order;
 mod passage;
 mod revision;
 mod rights;
+mod sticking;
 mod survey;
 mod tread;
 mod visitor;
@@ -73,6 +74,7 @@ pub use order::{Force, Order, Shove};
 pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
+pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{Census, Understanding, WiredPass, WiredRules};
@@ -664,6 +666,10 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Dim(visit, dimming) => self.dim(visit, &dimming),
             Command::Lead(visit, lead) => self.lead(visit, lead),
             Command::Relink(visit, one, other) => self.relink(visit, one, other),
+            Command::Stick(visit, note, place) => self.stick(visit, &note, place),
+            Command::WriteNote(visit, note, writing) => self.write_note(visit, note, *writing),
+            Command::ReadNote(visit, note) => self.read_note(visit, note),
+            Command::TearOff(visit, item) => self.tear_off(visit, item),
             Command::Link(visit, one, other) => self.link(visit, one, other),
             Command::Unlink(items) => {
                 for item in items {

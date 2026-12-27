@@ -70,6 +70,18 @@ impl Hotel {
         typed: &Typed,
         now: Moment,
     ) -> bool {
+        self.carry_out_for(id, instruction, typed, false, now)
+    }
+
+    /// The same. Somebody who has it done in passing does not hear why it is not.
+    pub(super) fn carry_out_for(
+        &mut self,
+        id: ConnectionId,
+        instruction: &Instruction,
+        typed: &Typed,
+        is_in_passing: bool,
+        now: Moment,
+    ) -> bool {
         let Some(guest) = self.guest(id) else {
             return true;
         };
@@ -90,6 +102,9 @@ impl Hotel {
         let is_allowed = instruction
             .permission
             .is_none_or(|permission| may(&account.rank, permission, by.rights));
+        if !is_allowed && is_in_passing {
+            return true;
+        }
         if !is_allowed {
             self.answer(
                 &by,
@@ -113,7 +128,7 @@ impl Hotel {
                     store.log_command(&entry)
                 });
         }
-        if outcome == Outcome::Failed {
+        if outcome == Outcome::Failed && !is_in_passing {
             self.answer(
                 &by,
                 "commands.error.generic",
@@ -203,6 +218,7 @@ impl Hotel {
             Verb::SellRoom => self.put_up_room(by, typed),
             Verb::SetMax => self.set_max(by, typed, now),
             Verb::Diagonal => return self.toggle_diagonals(by),
+            Verb::Multi => self.tell(by.id, polaris_game::room::packet::leave_a_note(None)),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),
             Verb::ReloadRoom => self.reload_room(by, now),

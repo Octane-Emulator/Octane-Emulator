@@ -90,6 +90,16 @@ impl Settings {
     }
 }
 
+/// What may be written on the notes on the walls.
+#[derive(Debug, Clone, Default)]
+pub struct NoteCare {
+    /// How long it may be.
+    pub longest: usize,
+    /// What stands above it on one that is left at a pole, or nothing: `%username%` and `%timestamp%` are filled in, and
+    /// `\\r` begins a new line.
+    pub heading: String,
+}
+
 /// What the hotel's settings come to.
 #[derive(Debug, Clone)]
 #[expect(
@@ -113,6 +123,8 @@ pub struct House {
     pub teleporters_pass_locks: bool,
     /// Whether a dimmer may be set to colours the client does not have.
     pub lights_in_any_colour: bool,
+    /// What may be written on notes.
+    pub notes: NoteCare,
     /// Whether tickets stay good after they have been used.
     pub keeps_tickets: bool,
     /// The room somebody without one of their own starts in, or 0.
@@ -233,6 +245,7 @@ impl House {
                 total: settings.number("hotel.room.furni.max", 8000),
                 floor: settings.number("hotel.room.floorfurni.max", 4000),
                 walls: settings.number("hotel.room.wallfurni.max", 4000),
+                notes: settings.number("hotel.room.stickies.max", 200),
                 under_people: settings.flag("wired.place.under", false),
             },
             timezone: settings.text("hotel.timezone", "UTC"),
@@ -242,6 +255,10 @@ impl House {
             },
             max_step_height: settings.number("pathfinder.step.maximum.height", 1.1),
             teleporters_pass_locks: settings.flag("hotel.teleport.locked.allowed", true),
+            notes: NoteCare {
+                longest: settings.number("postit.charlimit", 366),
+                heading: settings.text("hotel.room.stickypole.prefix", ""),
+            },
             lights_in_any_colour: !settings.flag("moodlight.color_check.enabled", true),
             allows_falling: settings.flag("pathfinder.step.allow.falling", true),
             allows_tight_corners: settings.flag("pathfinder.retro-style.diagonals", false),

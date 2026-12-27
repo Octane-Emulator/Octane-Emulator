@@ -36,6 +36,7 @@ mod moderation;
 mod moderation_memory;
 mod money;
 mod navigator;
+mod notes;
 mod people;
 mod pets;
 mod reception;

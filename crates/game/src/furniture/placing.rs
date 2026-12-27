@@ -22,6 +22,8 @@ pub struct Limits {
     pub floor: usize,
     /// On the walls.
     pub walls: usize,
+    /// Notes on the walls, which count for nothing else.
+    pub notes: usize,
     /// Whether what people can be on top of may be put down where somebody stands.
     pub under_people: bool,
 }
@@ -33,6 +35,7 @@ impl Default for Limits {
             total: 8000,
             floor: 4000,
             walls: 4000,
+            notes: 200,
             under_people: false,
         }
     }
@@ -50,6 +53,8 @@ pub enum Refusal {
     RoomFull,
     /// The room has a dimmer already.
     SecondDimmer,
+    /// There are as many notes on the walls as there can be.
+    NotesFull,
 }
 
 impl Refusal {
@@ -61,6 +66,7 @@ impl Refusal {
             Self::NoSpace => "${room.error.cant_set_item}",
             Self::RoomFull => "${room.error.max_furniture}",
             Self::SecondDimmer => "${room.error.max_dimmers}",
+            Self::NotesFull => "${room.error.max_stickies}",
         }
     }
 }

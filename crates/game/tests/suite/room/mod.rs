@@ -8,6 +8,7 @@ mod dimmers;
 mod gates;
 mod hoppers;
 mod machines;
+mod notes;
 mod orders;
 mod packet_fidelity;
 mod pet_fidelity;

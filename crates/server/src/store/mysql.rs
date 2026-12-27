@@ -309,6 +309,10 @@ impl Store for MySqlStore {
         furniture::put_away(&mut self.database.conn()?, item)
     }
 
+    fn discard(&self, item: ItemId) -> Result<(), StoreError> {
+        furniture::discard(&mut self.database.conn()?, item.get())
+    }
+
     fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError> {
         furniture::wire(&mut self.database.conn()?, item, setup)
     }

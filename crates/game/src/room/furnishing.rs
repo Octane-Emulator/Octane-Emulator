@@ -206,7 +206,9 @@ impl<C: Client> Room<C> {
         let may_take = self.visitor(visit).is_some_and(|visitor| {
             visitor.rights == Rights::Owner || Some(visitor.profile.id) == owner
         });
-        if !may_take || self.is_opening(id) {
+        let item = arrangement.wall_item(id);
+        let is_note = item.is_some_and(|i| i.item.definition.kind.nature == Nature::Note);
+        if !may_take || is_note || self.is_opening(id) {
             return;
         }
 
@@ -232,7 +234,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Takes something out of the room, for everybody to see.
-    fn take_out(&mut self, id: ItemId) -> Option<Item> {
+    pub(super) fn take_out(&mut self, id: ItemId) -> Option<Item> {
         self.free_fixture(id);
         self.wired.forget(id);
         self.stop_work(id);
@@ -344,6 +346,10 @@ impl<C: Client> Room<C> {
         if used.is_some_and(|used| is_box(&used.item)) {
             self.touch_box(visit, id);
             return;
+        }
+        let used = self.ground.arrangement.item(id);
+        if used.is_some_and(|used| used.definition.kind.nature == Nature::StickyPole) {
+            self.ledger.enter(Entry::TouchedPole(visit));
         }
         let conduct = self.ground.arrangement.item(id);
         let conduct = conduct.map(|item| item.definition.kind.conduct);
@@ -629,7 +635,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn refuse(&self, visit: VisitId, why: Refusal) {
+    pub(super) fn refuse(&self, visit: VisitId, why: Refusal) {
         self.tell_one(visit, packet::refusal(why));
     }
 

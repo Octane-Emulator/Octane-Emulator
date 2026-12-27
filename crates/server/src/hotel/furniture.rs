@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Mount;
 use polaris_game::furniture::packet as room_packet;
 use polaris_game::furniture::placing::Refusal;
+use polaris_game::furniture::{Mount, Nature};
 use polaris_game::{Command, Dimming, Entry, Item, ItemId, Placement, Rights, VisitId};
 use polaris_net::ConnectionId;
 
@@ -55,6 +55,11 @@ impl Hotel {
         let Some(guest) = session.guest() else {
             return;
         };
+        let kept = guest.furniture.get(item);
+        if kept.is_some_and(|item| item.definition.kind.nature == Nature::Note) {
+            // The client asks for that in another way.
+            return;
+        }
         let Some(sent) = guest.furniture.send(item, visit) else {
             return;
         };
@@ -91,6 +96,7 @@ impl Hotel {
                 self.act(id, |visit| Command::Relink(visit, one, other));
             }
             FurnitureRequest::Dim(dimming) => self.dim(id, dimming, now),
+            request => self.with_note(id, request, now),
         }
     }
 
@@ -150,6 +156,8 @@ impl Hotel {
             | Entry::Lit(_)
             | Entry::Boarded(..)
             | Entry::Hopped(..)
+            | Entry::Discarded(_)
+            | Entry::TouchedPole(_)
             | Entry::Departed(_)
             | Entry::Relinked(..)
             | Entry::Bot(_)

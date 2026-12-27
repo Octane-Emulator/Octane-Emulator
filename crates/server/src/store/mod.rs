@@ -399,6 +399,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn put_away(&self, item: &Item) -> Result<(), StoreError>;
 
+    /// Forgets a copy that is no more.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn discard(&self, item: ItemId) -> Result<(), StoreError>;
+
     /// Notes what a wired box is set to.
     ///
     /// # Errors

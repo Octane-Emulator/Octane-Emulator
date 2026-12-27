@@ -35,6 +35,7 @@ pub enum Verb {
     MassDuckets,
     MassPoints,
     Moonwalk,
+    Multi,
     Mute,
     MuteBots,
     MutePets,
@@ -136,7 +137,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 87] = [
+pub(super) static ALL: [Instruction; 88] = [
     anybody(
         Verb::About,
         None,
@@ -323,6 +324,7 @@ pub(super) static ALL: [Instruction; 87] = [
         "pickall;pickupall",
         "PickallCommand"
     ),
+    permitted!(Multi, "cmd_multi", "multi", "MultiCommand"),
     permitted!(Ping, "cmd_ping", "ping", "PingCommand"),
     permitted!(Duckets, "cmd_duckets", "pixels;duckets", "PixelCommand"),
     permitted!(Points, "cmd_points", "diamonds;points", "PointsCommand"),
