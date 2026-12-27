@@ -54,6 +54,7 @@ mod reception_memory;
 mod regime;
 mod renting;
 mod rooms;
+mod screens;
 mod settings;
 mod shop;
 mod trading;

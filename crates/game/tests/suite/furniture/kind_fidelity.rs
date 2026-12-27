@@ -64,6 +64,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
         leads_to: None,
         crest: None,
         colour: None,
+        video: None,
     }
 }
 

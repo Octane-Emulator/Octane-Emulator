@@ -171,6 +171,7 @@ fn furniture(
             leads_to: None,
             crest: None,
             colour: None,
+            video: None,
         },
         position,
         rotation: Direction::South,

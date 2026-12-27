@@ -30,9 +30,11 @@ use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
 use crate::reception::ReceptionCare;
+use crate::reception::care::Secret;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
 use crate::trade::TradeCare;
+use crate::video::YouTube;
 use crate::wired::WiredCare;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
@@ -166,6 +168,8 @@ pub struct House {
     pub pyramids_wait: usize,
     /// The colours of the box and the key that clients show somebody to look for. `None` is none.
     pub mystery_colours: [Option<&'static str>; 2],
+    /// What there is to know of `YouTube`, for the screens in rooms.
+    pub youtube: YouTube,
     /// What is settled about jukeboxes.
     pub music: MusicRules,
     /// For how many days somebody rents a space in a room.
@@ -285,6 +289,7 @@ impl House {
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),
+            youtube: YouTube::new(Secret(settings.text("youtube.apikey", ""))),
             music: music(settings),
             rent_days: settings.number("hotel.rentablespace.days", 7),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
@@ -303,10 +308,7 @@ impl House {
             },
             max_step_height: settings.number("pathfinder.step.maximum.height", 1.1),
             teleporters_pass_locks: settings.flag("hotel.teleport.locked.allowed", true),
-            notes: NoteCare {
-                longest: settings.number("postit.charlimit", 366),
-                heading: settings.text("hotel.room.stickypole.prefix", ""),
-            },
+            notes: notes(settings),
             lights_in_any_colour: !settings.flag("moodlight.color_check.enabled", true),
             allows_falling: settings.flag("pathfinder.step.allow.falling", true),
             allows_tight_corners: settings.flag("pathfinder.retro-style.diagonals", false),
@@ -342,6 +344,13 @@ impl House {
                 keeps_log: settings.flag("save.private.chats", false),
             },
         }
+    }
+}
+
+fn notes(settings: &Settings) -> NoteCare {
+    NoteCare {
+        longest: settings.number("postit.charlimit", 366),
+        heading: settings.text("hotel.room.stickypole.prefix", ""),
     }
 }
 

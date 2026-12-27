@@ -2,11 +2,12 @@
 //!
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::details;
+use super::details::{self, Details};
 use super::dimmer::{Light, Lights};
 use super::gift::Gift;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
@@ -492,7 +493,12 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
     let crest = item.crest.as_ref();
     let crest = crest.and_then(|crest| Some((crest.guild, crest.look.as_ref()?)));
     if let Shown::Details(details) = item.definition.kind.shown {
-        details::write(packet, details, &item.saved_state(), limited)?;
+        let state = match (details, &item.video) {
+            (Details::Video, Some(video)) => Cow::Owned(details::poster(video)),
+            (Details::Video, None) => Cow::Borrowed(""),
+            _ => item.saved_state(),
+        };
+        details::write(packet, details, &state, limited)?;
     } else if item.definition.kind.shown == Shown::Cracks {
         let definition = &item.definition;
         let blows = item.state.parse().unwrap_or(0);

@@ -50,6 +50,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
             leads_to: None,
             crest: None,
             colour: None,
+            video: None,
         },
         position: PLACE,
         rotation: Direction::West,

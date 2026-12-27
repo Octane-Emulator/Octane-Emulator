@@ -560,6 +560,11 @@ fn tenant(state: &str) -> Option<(&'static str, &str)> {
     (tenant != "0").then_some(("renterId", tenant))
 }
 
+/// Where the poster of a video of `YouTube` is.
+pub(super) fn poster(video: &str) -> String {
+    format!("https://img.youtube.com/vi/{video}/hqdefault.jpg")
+}
+
 /// Writes what a piece in this state shows. `limited` is the flag of one of a limited edition, or nothing.
 ///
 /// # Errors
@@ -643,7 +648,7 @@ pub(super) fn write(
             Ok(())
         }
         Details::Tenant => named(packet, tenant(state).as_slice()),
-        Details::Video => named(packet, &[("THUMBNAIL_URL", "")]),
+        Details::Video => named(packet, &[("THUMBNAIL_URL", state)]),
         Details::Values(Values::HiddenArea) => {
             /// In the order they are told.
             const ALL: [&str; 8] = [

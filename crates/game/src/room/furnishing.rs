@@ -286,6 +286,7 @@ impl<C: Client> Room<C> {
     ) -> Option<Item> {
         self.free_fixture(id);
         self.unplug(id);
+        self.switch_off(id);
         self.wired.forget(id);
         self.rollers.forget(id);
         self.cracked.retain(|cracked| cracked.item != id);
@@ -367,6 +368,7 @@ impl<C: Client> Room<C> {
             for id in items {
                 self.free_fixture(id);
                 self.unplug(id);
+                self.switch_off(id);
                 self.wired.forget(id);
                 self.rollers.forget(id);
                 self.cracked.retain(|cracked| cracked.item != id);

@@ -134,6 +134,13 @@ impl Arrangement {
         }
     }
 
+    /// Has a screen show the poster of a video, or of none.
+    pub(crate) fn set_video(&mut self, id: ItemId, video: Option<String>) {
+        if let Some(item) = self.all_mut().find(|item| item.id == id) {
+            item.video = video;
+        }
+    }
+
     /// Gives something a colour.
     pub(crate) fn set_colour(&mut self, id: ItemId, colour: [u8; 3]) {
         if let Some(item) = self.all_mut().find(|item| item.id == id) {

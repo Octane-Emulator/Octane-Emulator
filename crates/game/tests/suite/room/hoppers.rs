@@ -51,6 +51,7 @@ fn hopper(kind: &str, id: ItemId, position: Position, states: i32) -> FloorItem 
             leads_to: None,
             crest: None,
             colour: None,
+            video: None,
         },
         position,
         z: 0.0,

@@ -50,6 +50,7 @@ fn item(kind: &str, id: ItemId, owner: i32, state: &str) -> Item {
         leads_to: None,
         crest: None,
         colour: None,
+        video: None,
     }
 }
 

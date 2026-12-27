@@ -35,7 +35,7 @@ const DECORATES: &str = "acc_placefurni";
 /// Somebody who has typed something, as they were then.
 #[derive(Debug, Clone)]
 pub struct Typist {
-    id: ConnectionId,
+    pub(super) id: ConnectionId,
     user: i32,
     name: String,
     rank: i32,
@@ -224,6 +224,8 @@ impl Hotel {
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),
             Verb::ReloadRoom => self.reload_room(by, now),
             Verb::UnloadRoom => self.unload_room(by),
+            Verb::UpdatePlaylists => self.update_playlists(by),
+            Verb::AddPlaylist => self.want_playlist(by, typed),
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
             Verb::UpdateCatalogue => self.restock(by, now),

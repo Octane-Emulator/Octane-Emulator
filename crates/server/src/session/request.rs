@@ -23,6 +23,7 @@ use super::money::MoneyRequest;
 use super::music::MusicRequest;
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
+use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
 use super::trade::TradeRequest;
 use crate::chat::{Said, Tone};
@@ -259,6 +260,8 @@ pub enum Request {
     Furniture(FurnitureRequest),
     /// Something about songs, or the jukebox of a room.
     Music(MusicRequest),
+    /// Something of a screen with videos.
+    Screen(ItemId, ScreenRequest),
     /// Something at the door of a room.
     Door(DoorRequest),
     /// Something about friends.
@@ -427,6 +430,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = InvitationRequest::read(header, body)? {
         return Ok(Some(Request::Invitation(request)));
+    }
+    if let Some((screen, request)) = ScreenRequest::read(header, body)? {
+        return Ok(Some(Request::Screen(screen, request)));
     }
     if let Some(request) = MusicRequest::read(header, body)? {
         return Ok(Some(Request::Music(request)));

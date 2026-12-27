@@ -49,6 +49,7 @@ fn dimmer(id: i32, state: &str) -> WallItem {
             leads_to: None,
             crest: None,
             colour: None,
+            video: None,
         },
         place: WallPlace::parse(":w=1,1 l=1,1 l").unwrap(),
     }

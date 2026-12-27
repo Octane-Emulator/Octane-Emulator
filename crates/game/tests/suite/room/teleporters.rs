@@ -55,6 +55,7 @@ fn teleporter(
             leads_to: Some(to),
             crest: None,
             colour: None,
+            video: None,
         },
         position,
         z: 0.0,

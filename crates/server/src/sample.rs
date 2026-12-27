@@ -185,6 +185,7 @@ pub fn item(id: i32, owner: i32) -> Item {
         leads_to: None,
         crest: None,
         colour: None,
+        video: None,
     }
 }
 

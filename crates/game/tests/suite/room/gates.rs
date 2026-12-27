@@ -78,6 +78,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
             leads_to: None,
             crest: is_of_a_guild.then(|| crest("b1")),
             colour: None,
+            video: None,
         },
         position,
         z: 0.0,

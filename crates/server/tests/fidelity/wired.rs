@@ -82,6 +82,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
         leads_to: None,
         crest: None,
         colour: None,
+        video: None,
     }
 }
 

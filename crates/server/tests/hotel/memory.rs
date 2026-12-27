@@ -119,6 +119,8 @@ pub(crate) struct Tables {
     pub(crate) mysteries: Vec<(String, i32, i32)>,
     /// The songs there are.
     pub(crate) songs: Vec<Song>,
+    /// The playlists for screens.
+    pub(crate) playlists: Vec<(i32, String)>,
     /// The jukebox of each room.
     pub(crate) music: HashMap<i32, Pause>,
     /// Which discs are in which jukebox.
@@ -792,6 +794,16 @@ impl Store for Memory {
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
         let entry = format!("{tenant} left {item}");
         self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {
+        Ok(self.tables()?.playlists.clone())
+    }
+
+    fn add_playlist(&self, number: i32, playlist: &str) -> Result<(), StoreError> {
+        let listed = (number, playlist.to_owned());
+        self.tables()?.playlists.push(listed);
         Ok(())
     }
 

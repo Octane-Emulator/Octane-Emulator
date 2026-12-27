@@ -314,6 +314,7 @@ fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) 
             leads_to: None,
             crest: None,
             colour: None,
+            video: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::from_rotation(rotation.parse().unwrap()),

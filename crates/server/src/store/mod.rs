@@ -245,6 +245,20 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError>;
 
+    /// Which playlists there are, each with the number of the sort of screen, or of the one screen, it is for.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError>;
+
+    /// Lists one more.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn add_playlist(&self, number: i32, playlist: &str) -> Result<(), StoreError>;
+
     /// The songs that may be on a disc.
     ///
     /// # Errors

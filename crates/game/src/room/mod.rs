@@ -65,6 +65,7 @@ mod revision;
 mod rights;
 mod rolling;
 mod ruling;
+mod screens;
 mod snares;
 mod spending;
 mod sticking;
@@ -73,6 +74,7 @@ mod tread;
 mod visitor;
 mod wired;
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -102,6 +104,7 @@ pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use rolling::RollerRules;
+pub use screens::{Playlist, Playlists, ScreenOrder, Video};
 pub use snares::Gear;
 pub use spending::{End, Naming, Unpacked};
 pub use sticking::Writing;
@@ -242,6 +245,8 @@ pub struct Room<C> {
     /// How long it has been since the rents were last gone through.
     /// The jukebox, and what plays.
     music: music::Music,
+    /// What is on each screen that shows something.
+    screens: HashMap<ItemId, screens::Showing>,
     rents: renting::RentClock,
     /// Who is on their way through a gate.
     passages: Vec<passage::Passage>,
@@ -303,6 +308,7 @@ impl<C: Client> Room<C> {
             shots: Vec::new(),
             snared: Vec::new(),
             music: music::Music::default(),
+            screens: HashMap::new(),
             rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
@@ -600,6 +606,11 @@ impl<C: Client> Room<C> {
         records
     }
 
+    /// Somebody wants to go.
+    fn walk_out(&mut self, visit: VisitId) {
+        self.show_out(Departure::Asked, |visitor| visitor.visit == visit);
+    }
+
     /// Ends the visits of everybody `whom` is true of.
     fn show_out(&mut self, why: Departure, whom: impl Fn(&Visitor<C>) -> bool) {
         while let Some(index) = self.visitors.iter().position(&whom) {
@@ -736,9 +747,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.wired.interrupt();
         match command {
             Command::Enter(arrival) => self.enter(*arrival),
-            Command::Leave(visit) => {
-                self.show_out(Departure::Asked, |visitor| visitor.visit == visit);
-            }
+            Command::Leave(visit) => self.walk_out(visit),
             Command::Walk(visit, to) => self.walk(visit, to),
             Command::Understand(visit, what) => self.understand(visit, what),
             Command::Look(visit, at) => self.look(visit, at),
@@ -771,6 +780,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Unpack(item, unpacked) => self.unpack(item, *unpacked),
             Command::Endow(visit, endowment) => self.endow(visit, endowment),
             Command::Music(visit, order) => self.order_music(visit, order),
+            Command::Screen(visit, screen, order) => self.order_screen(visit, screen, order),
             Command::LoadDiscs(jukebox, discs) => self.load_discs(jukebox, discs),
             Command::UseAt(visit, item, place) => self.use_at(visit, item, place),
             Command::Recolour(visit, item, reach, to) => self.recolour(visit, item, reach, to),
@@ -851,6 +861,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_rents(cycles);
         self.run_signs(cycles);
         self.run_music();
+        self.run_screens();
         self.run_rollers(cycles);
         self.run_journeys(cycles);
         let before = self.whereabouts_now();

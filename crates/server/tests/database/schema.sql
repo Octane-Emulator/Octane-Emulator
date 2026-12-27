@@ -1609,3 +1609,10 @@ CREATE TABLE `wordfilter` (
   `prefix_only` enum('0','1') NOT NULL DEFAULT '0' COMMENT 'When 1, this word only applies to custom prefixes, not to chat/motto/guild.',
   UNIQUE KEY `key` (`key`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `youtube_playlists` (
+  `item_id` int(11) NOT NULL,
+  `playlist_id` varchar(255) NOT NULL COMMENT 'YouTube playlist ID',
+  `order` int(11) NOT NULL,
+  UNIQUE KEY `item_id` (`item_id`,`playlist_id`,`order`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;

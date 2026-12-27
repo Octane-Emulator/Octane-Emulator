@@ -113,6 +113,8 @@ pub struct Item {
     pub crest: Option<Arc<Crest>>,
     /// The colour somebody has given it, if it comes in any of several.
     pub colour: Option<[u8; 3]>,
+    /// The video that is on, if it is a screen. That is not written down.
+    pub video: Option<String>,
 }
 
 impl Item {

@@ -61,6 +61,7 @@ pub mod session;
 pub mod shop;
 pub mod store;
 pub mod trade;
+pub mod video;
 pub mod voucher;
 pub mod wired;
 

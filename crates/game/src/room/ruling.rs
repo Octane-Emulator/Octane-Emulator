@@ -322,5 +322,6 @@ fn signpost(id: ItemId, sign: &Arc<Definition>) -> Item {
         leads_to: None,
         crest: None,
         colour: None,
+        video: None,
     }
 }

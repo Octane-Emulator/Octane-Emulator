@@ -60,6 +60,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         leads_to: None,
         crest: None,
         colour: None,
+        video: None,
     }
 }
 

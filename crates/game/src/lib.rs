@@ -28,8 +28,9 @@ pub use room::{
     Adorning, Answer, Arrival, Broken, Census, ChatRules, Client, ColourReach, Command, Departure,
     Dimming, Disc, Ears, Emotion, Encounter, End, Endowment, Entry, ExactSpot, Force, Gear,
     Handling, IdleChoice, IdleRules, Jukebox, Keys, Lead, Lease, Ledger, Level, Licence, Line,
-    MusicOrder, MusicRules, Naming, Objection, Order, Pair, Placement, Presence, Profile, Purpose,
-    Question, Rights, RollerRules, Room, Settings, Shove, Space, Survey, Tool, Understanding,
-    Unpacked, VisitId, Voice, WiredPass, WiredRules, Writing, mystery_colour,
+    MusicOrder, MusicRules, Naming, Objection, Order, Pair, Placement, Playlist, Playlists,
+    Presence, Profile, Purpose, Question, Rights, RollerRules, Room, ScreenOrder, Settings, Shove,
+    Space, Survey, Tool, Understanding, Unpacked, Video, VisitId, Voice, WiredPass, WiredRules,
+    Writing, mystery_colour,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

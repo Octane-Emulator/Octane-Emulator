@@ -186,6 +186,28 @@ fn painted(body: &mut PacketReader<'_>) -> String {
     format!("{count} painted {}", parts.join(","))
 }
 
+/// What is told of a screen with videos.
+fn of_screen(header: u16, body: &mut PacketReader<'_>) -> String {
+    let screen = body.read_i32().unwrap();
+    match header {
+        1112 => {
+            let lists = (0..body.read_i32().unwrap()).map(|_| {
+                let texts = [(); 3].map(|()| body.read_string().unwrap().into_owned());
+                format!(" {}", texts.join("/"))
+            });
+            let lists: String = lists.collect();
+            let shown = body.read_string().unwrap();
+            format!("screen {screen} may show{lists} and shows '{shown}'")
+        }
+        1411 => {
+            let video = body.read_string().unwrap().into_owned();
+            let [at, lasts, runs] = [(); 3].map(|()| body.read_i32().unwrap());
+            format!("screen {screen} is at {at} of {lasts} of '{video}', {runs}")
+        }
+        _ => format!("screen {screen} goes to {}", body.read_i32().unwrap()),
+    }
+}
+
 /// What is told of a jukebox.
 fn of_music(header: u16, body: &mut PacketReader<'_>) -> String {
     if header == 105 {
@@ -239,6 +261,7 @@ fn in_words(packet: &Packet) -> String {
         }
         1992 => refused(&mut body),
         181 => painted(&mut body),
+        1112 | 1411 | 1554 => of_screen(packet.header().get(), &mut body),
         34 | 105 | 469 => of_music(packet.header().get(), &mut body),
         558 => "heights have changed".to_owned(),
         596 => "a box waits no more".to_owned(),

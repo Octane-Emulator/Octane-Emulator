@@ -40,6 +40,7 @@ use crate::shop::{
     table as shop, till,
 };
 use crate::trade::{self, Deal};
+use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
 
 /// Answers from the hotel's database.
@@ -279,6 +280,14 @@ impl Store for MySqlStore {
 
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
         furniture::vacate(&mut self.database.conn()?, item, tenant)
+    }
+
+    fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {
+        video::all(&mut self.database.conn()?)
+    }
+
+    fn add_playlist(&self, number: i32, playlist: &str) -> Result<(), StoreError> {
+        video::add(&mut self.database.conn()?, number, playlist)
     }
 
     fn songs(&self) -> Result<Vec<Song>, StoreError> {

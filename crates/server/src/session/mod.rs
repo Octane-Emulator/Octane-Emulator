@@ -19,6 +19,7 @@ mod music;
 mod navigator;
 mod regime;
 mod request;
+mod screens;
 mod shop;
 mod trade;
 
@@ -50,6 +51,7 @@ pub use navigator::NavigatorRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
+pub use screens::ScreenRequest;
 pub use shop::{ShopRequest, Wish, Wrap};
 pub use trade::TradeRequest;
 

@@ -48,6 +48,7 @@ mod regime;
 mod renting;
 mod rooms;
 mod sanctions;
+mod screens;
 mod settings;
 mod shop;
 mod teleporters;
@@ -62,7 +63,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use polaris_game::room::bot::Serve;
-use polaris_game::{Census, Command, Departure, Disc, Entry, ItemId, Room, VisitId};
+use polaris_game::{Census, Command, Departure, Disc, Entry, ItemId, Playlists, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
@@ -369,6 +370,8 @@ pub enum Message {
     Endowed(effects::Endowing),
     /// The database has something to say of a space that is rented.
     Letting(letting::News),
+    /// Something has become known of the playlists for screens.
+    Screening(screens::Screening),
     /// Which discs are in a jukebox that has come into this room.
     DiscsFound {
         /// The room.
@@ -508,6 +511,8 @@ pub struct Hotel {
     fauna: Fauna,
     /// The songs that may be on a disc.
     songs: Arc<Songs>,
+    /// The playlists for screens, as far as they are known.
+    playlists: Arc<Playlists>,
     /// How it sorts its rooms.
     directory: Arc<Directory>,
     /// How many people there are, and how many rooms are open; for its wired.
@@ -614,6 +619,7 @@ impl Hotel {
             census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
             songs: Arc::new(knowledge.songs),
+            playlists: Arc::default(),
             clothing: knowledge.clothing,
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
@@ -658,6 +664,7 @@ impl Hotel {
     /// Runs the hotel until it is told to close or the time for it has come, and closes it: everybody is written down as gone,
     /// the rooms stop, and the clients are left to try again.
     pub fn run(mut self, messages: &Receiver<Message>) {
+        self.read_playlists();
         loop {
             match self.next(messages) {
                 Next::Message(message) => self.handle(message, Moment::now()),
@@ -787,6 +794,7 @@ impl Hotel {
             Message::Unpacked(news) => self.parcel_opened(*news, now),
             Message::Endowed(endowing) => self.endowed(endowing),
             Message::Letting(news) => self.letting_moved(news, now),
+            Message::Screening(news) => self.screening(news),
             Message::DiscsFound {
                 room,
                 jukebox,
@@ -875,6 +883,14 @@ impl Hotel {
         }
     }
 
+    /// Somebody wants to be gone.
+    fn say_goodbye(&mut self, id: ConnectionId, now: Moment) {
+        self.check_out(id, now);
+        if let Some(session) = self.sessions.get_mut(&id) {
+            session.dismiss();
+        }
+    }
+
     fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
         let may_ask = self
             .sessions
@@ -890,12 +906,7 @@ impl Hotel {
         match request {
             Request::Release(release) => self.is_of_release(id, release),
             Request::Echo(number) => self.tell(id, packet::echo(number)),
-            Request::Disconnect => {
-                self.check_out(id, now);
-                if let Some(session) = self.sessions.get_mut(&id) {
-                    session.dismiss();
-                }
-            }
+            Request::Disconnect => self.say_goodbye(id, now),
             Request::Machine(machine) => self.machine(id, machine, now),
             Request::LogIn(ticket) => self.log_in(id, &ticket, now),
             Request::WhoAmI => self.introduce(id),
@@ -917,6 +928,7 @@ impl Hotel {
                 self.act(id, |visit| Command::UseAt(visit, item, which));
             }
             Request::Music(request) => self.with_music(id, request),
+            Request::Screen(screen, request) => self.with_screen(id, screen, request),
             Request::Furniture(request) => self.with_furniture(id, request, now),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),

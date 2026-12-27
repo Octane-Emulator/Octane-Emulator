@@ -171,6 +171,12 @@ impl<C: Client> Room<C> {
                     self.notice_change(visit, id);
                 }
             }
+            Details::Video => {
+                if has_states {
+                    self.notice_change(visit, id);
+                }
+                self.look_at_screen(visit, id);
+            }
             Details::Tenant => self.ask_space(visit, id),
             Details::Mannequin => self.put_on(visit, id),
             Details::Lock => self.propose(visit, id),

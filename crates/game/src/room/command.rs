@@ -23,6 +23,7 @@ use super::pet::{Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
+use super::screens::ScreenOrder;
 use super::snares::Gear;
 use super::spending::{End, Unpacked};
 use super::sticking::Writing;
@@ -178,6 +179,8 @@ pub enum Command<C> {
     UseUp(VisitId, ItemId, End),
     /// Somebody wants something of the jukebox.
     Music(VisitId, MusicOrder),
+    /// Somebody wants something of a screen.
+    Screen(VisitId, ItemId, ScreenOrder),
     /// These discs are in a jukebox that has come into the room.
     LoadDiscs(ItemId, Vec<Disc>),
     /// Somebody uses something, and says which of the things it does. It matters to a jukebox only, which plays from that

@@ -63,6 +63,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
             leads_to: None,
             crest: None,
             colour: None,
+            video: None,
         },
         position,
         rotation: Direction::North,

@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**310 of 719** headers a client may send are read.
+**313 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -62,7 +62,7 @@ for, such as wired, games and what happens by the clock.
 | polls | 0 | 3 | AnswerPoll, CancelPoll, GetPollData |
 | rooms/items/rentable | 3 | 3 |  |
 | rooms/items/rentablespace | 3 | 3 |  |
-| rooms/items/youtube | 0 | 3 | YoutubeRequestPlaylistChange, YoutubeRequestPlaylists, YoutubeRequestStateChange |
+| rooms/items/youtube | 3 | 3 |  |
 | rooms/youtube | 0 | 3 | YouTubeRoomPlay, YouTubeRoomSettings, YouTubeRoomWatching |
 | unknown | 0 | 3 | RequestResolution, ResetResolutionAchievement, UnknownEvent1 |
 | ambassadors | 0 | 2 | AmbassadorAlertCommand, AmbassadorVisitCommand |

@@ -63,3 +63,14 @@ fn songs_are_read_as_they_are() {
     assert_eq!(texts, ["tune", "Tüne", "Ada", "1:2,3"]);
     assert_eq!((song.id, song.lasts), (4, 90));
 }
+
+#[test]
+fn playlists_for_screens_are_listed() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run("DELETE FROM youtube_playlists");
+    for (number, playlist) in [(9, "one"), (4, "two")] {
+        hotel.store.add_playlist(number, playlist).unwrap();
+    }
+    let listed = [(4, "two".to_owned()), (9, "one".to_owned())];
+    assert_eq!(hotel.store.playlists().unwrap(), listed);
+}
