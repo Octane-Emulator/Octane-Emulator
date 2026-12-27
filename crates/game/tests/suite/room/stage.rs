@@ -19,7 +19,7 @@ pub(super) type Heard = Arc<Mutex<Vec<String>>>;
 
 /// A client that writes down what it hears.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Ear(pub(super) Heard);
+pub(super) struct Ear(pub(super) Heard, Arc<Mutex<Vec<String>>>);
 
 impl Ear {
     /// What it heard since last asked.
@@ -34,6 +34,17 @@ impl Ear {
 
 impl Client for Ear {
     fn send(&self, packet: &Packet) {
+        if let Some((words, is_usual)) = of_rules(packet) {
+            // Everybody who comes in is told what rules the room, which mostly is nothing.
+            let mut told = self.1.lock().unwrap();
+            let kind = packet.header().get().to_string();
+            let is_first = !told.contains(&kind);
+            told.push(kind);
+            if !(is_first && is_usual) {
+                self.note(words);
+            }
+            return;
+        }
         let words = in_words(packet);
         // Everybody who comes in is told which groups are shown there, which mostly is none.
         if words != "groups:" {
@@ -109,6 +120,47 @@ fn of_adornments(header: u16, body: &mut PacketReader<'_>) -> String {
         770 => format!("{} is done", body.read_i32().unwrap()),
         _ => "make a room".to_owned(),
     }
+}
+
+/// What a client is told of what rules the room, and whether it is that nothing does.
+fn of_rules(packet: &Packet) -> Option<(String, bool)> {
+    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        .unwrap()
+        .unwrap();
+    let mut body = PacketReader::new(frame.body);
+    Some(match packet.header().get() {
+        1508 => {
+            let on: Vec<u8> = (0..6)
+                .map(|_| u8::from(body.read_bool().unwrap()))
+                .collect();
+            (format!("rules: {on:?}"), on == [0; 6])
+        }
+        5104 => {
+            body.read_i32().unwrap();
+            let is_on = body.read_bool().unwrap();
+            let items: Vec<i32> = (0..body.read_i32().unwrap())
+                .map(|_| body.read_i32().unwrap())
+                .collect();
+            (format!("unseen: {is_on} {items:?}"), !is_on)
+        }
+        5105 => {
+            body.read_i32().unwrap();
+            let are_tied = body.read_bool().unwrap();
+            (format!("hands are tied: {are_tied}"), !are_tied)
+        }
+        354 => {
+            let (unit, item) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+            (format!("handed {item} by {unit}"), false)
+        }
+        6001 => {
+            let item = body.read_i32().unwrap();
+            let is_on = body.read_bool().unwrap();
+            let area: [i32; 4] = std::array::from_fn(|_| body.read_i32().unwrap());
+            let how: [bool; 3] = std::array::from_fn(|_| body.read_bool().unwrap());
+            (format!("{item} hides: {is_on} {area:?} {how:?}"), false)
+        }
+        _ => return None,
+    })
 }
 
 /// Reads a packet the way the client does, as far as the tests ask.

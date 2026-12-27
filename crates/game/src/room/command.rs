@@ -242,6 +242,10 @@ pub enum Command<C> {
     PetScratched(PetId),
     /// Somebody goes to give a pet what they hold.
     GivePet(VisitId, PetId),
+    /// Somebody puts away what they hold.
+    PutAway(VisitId),
+    /// Somebody goes up to somebody, to give them what they hold.
+    HandTo(VisitId, i32),
     /// Somebody wants to know how a pet is, at some time in seconds since 1970.
     InspectPet(VisitId, PetId, i64),
     /// Somebody wants to know what a pet can do.

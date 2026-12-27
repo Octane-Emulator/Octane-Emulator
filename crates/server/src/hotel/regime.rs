@@ -16,7 +16,7 @@ use crate::chat::packet::muted;
 use crate::command::packet::kicked;
 use crate::room::packet::{self as room_packet, Refusal};
 use crate::room::regime::{AMBASSADOR, Named, Party, Sentence, Spared, UNKICKABLE, packet};
-use crate::room::{GroupRank, RoomRecord, Standing};
+use crate::room::{GroupRank, Moderation, RoomRecord, Standing};
 use crate::session::{RegimeRequest, Session, Stay};
 use crate::store::{Store, StoreError};
 
@@ -456,6 +456,20 @@ impl Hotel {
         }
     }
 
+    /// Everybody in a room may show everybody else out from now on, or no longer.
+    pub(super) fn kick_wars(&mut self, room: i32, is_on: bool, now: Moment) {
+        let Some(open) = self.open.get_mut(&room) else {
+            return;
+        };
+        open.kicks_by = is_on.then_some(Moderation::EVERYBODY);
+        let record = open.record.clone();
+        for visit in self.visits.values().filter(|visit| visit.room == room) {
+            if let Some(stay) = self.guest(visit.id).and_then(|guest| guest.stay()) {
+                self.tell_of_room(visit.id, &record, stay.standing, false, now);
+            }
+        }
+    }
+
     /// Somebody shows somebody out of the room they are in.
     fn kick(&self, id: ConnectionId, user: i32) {
         let Some((room, _)) = self.whereabouts(id).filter(|_| user > 0) else {
@@ -467,7 +481,9 @@ impl Hotel {
         let (Some(by), Some(other)) = (self.party(id), self.party(whom)) else {
             return;
         };
-        match by.may_kick(other, open.record.moderation) {
+        let mut moderation = open.record.moderation;
+        moderation.kick = open.kicks_by.unwrap_or(moderation.kick);
+        match by.may_kick(other, moderation) {
             Ok(()) => {
                 self.tell(whom, kicked());
                 self.have(whom, Order::GetOut);

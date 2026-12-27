@@ -66,6 +66,10 @@ struct Spoken {
 impl<C: Client> Room<C> {
     /// Somebody says something.
     pub(in crate::room) fn say(&mut self, visit: VisitId, mut line: Line) {
+        let is_silenced = |speaker: &Visitor<C>| self.is_silenced(speaker, line.voice);
+        if self.visitor(visit).is_some_and(is_silenced) {
+            return;
+        }
         if let Voice::Whisper(to) = line.voice
             && !self.visitors.iter().any(|v| v.profile.id == to)
         {

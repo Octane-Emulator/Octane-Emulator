@@ -32,6 +32,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
                 allows_walking: false,
                 allows_sitting: false,
                 allows_lying: false,
+                is_invisible: false,
                 states,
                 kind: Kind::named(kind),
                 service,

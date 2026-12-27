@@ -23,6 +23,8 @@ const SHUFFLE: Header = Header::new(3617);
 const TINT: Header = Header::new(2880);
 const DRESS: Header = Header::new(2209);
 const NAME_CLOTHES: Header = Header::new(2850);
+const PUT_AWAY: Header = Header::new(2814);
+const HAND_TO: Header = Header::new(2941);
 const VOW: Header = Header::new(3775);
 const SET_VALUES: Header = Header::new(3608);
 const PICK_HEIGHT: Header = Header::new(9351);
@@ -85,6 +87,10 @@ pub enum FurnitureRequest {
     Dress(ItemId),
     /// Somebody gives what a mannequin wears a name.
     NameClothes(ItemId, String),
+    /// Somebody puts away what they hold.
+    PutAway,
+    /// Somebody gives somebody, by the number of their account, what they hold.
+    HandTo(i32),
     /// Somebody says whether they want to lock something with somebody else.
     Vow(ItemId, bool),
     /// Somebody changes the settings of something, each by its name.
@@ -129,6 +135,8 @@ impl FurnitureRequest {
             ROLL_DICE => Handling::Roll,
             PUT_DICE_BACK => Handling::PutBack,
             SPIN_WHEEL => Handling::Spin,
+            PUT_AWAY => return Ok(Some(Self::PutAway)),
+            HAND_TO => return Ok(Some(Self::HandTo(body.read_i32()?))),
             PASS_THROUGH => Handling::PassThrough,
             // The state it is in follows, which the hotel knows.
             SHUFFLE => Handling::Shuffle,

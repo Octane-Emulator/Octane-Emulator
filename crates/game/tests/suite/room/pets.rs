@@ -149,6 +149,7 @@ fn furniture(
         allows_walking: true,
         allows_sitting: false,
         allows_lying: false,
+        is_invisible: false,
         states,
         kind: Kind::named(behaviour),
         service: polaris_game::furniture::Service::default(),

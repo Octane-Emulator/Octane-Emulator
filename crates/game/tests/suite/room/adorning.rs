@@ -61,6 +61,7 @@ fn setting(name: &str, value: &str, is_staff: bool) -> Adorning {
         may_advertise: is_staff,
         may_link: is_staff,
         hosts: String::new(),
+        sign: None,
     }
 }
 

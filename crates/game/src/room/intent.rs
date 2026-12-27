@@ -21,6 +21,8 @@ pub(super) enum Act {
     Scratch(PetId),
     /// Giving a pet what they hold.
     HandOver(PetId),
+    /// Giving somebody else what they hold.
+    HandTo(VisitId),
     /// Filling a bowl with water.
     Fill(ItemId),
     /// Using a machine.
@@ -88,6 +90,7 @@ impl<C: Client> Room<C> {
         match act {
             Act::Scratch(pet) => self.reach_pet(visit, pet),
             Act::HandOver(pet) => self.give_pet(visit, pet),
+            Act::HandTo(whom) => self.hand_to(visit, whom),
             Act::Fill(bowl) => self.fill(bowl),
             Act::Vend(machine) => self.vend(visit, machine),
             Act::Press(switch) => self.press_switch(visit, switch),

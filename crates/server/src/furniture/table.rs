@@ -242,6 +242,15 @@ pub(crate) fn wire(conn: &mut Conn, item: ItemId, setup: &str) -> Result<(), Sto
     )?)
 }
 
+/// Whether the parameters of a piece say that it is there to be out of sight.
+fn is_out_of_sight(details: &str) -> bool {
+    let details = details.to_lowercase();
+    let is_of_word = |sign: char| sign.is_ascii_lowercase() || sign.is_ascii_digit() || sign == '_';
+    details
+        .split(|sign| !is_of_word(sign))
+        .any(|word| word == "is_invisible")
+}
+
 fn article(row: &mut Columns) -> Result<Article, StoreError> {
     let name: String = row.get("item_name")?;
     let public_name: String = row.get("public_name")?;
@@ -288,6 +297,7 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
             allows_walking: row.flag("allow_walk")?,
             allows_sitting: row.flag("allow_sit")?,
             allows_lying: row.flag("allow_lay")?,
+            is_invisible: is_out_of_sight(&details),
             states: row.get("interaction_modes_count")?,
             kind: Kind::of(&behaviour, &public_name, &name),
             service: Service {
@@ -392,7 +402,7 @@ pub(crate) fn light(conn: &mut Conn, room: i32, lights: &Lights) -> Result<(), S
 mod tests {
     use polaris_game::furniture::Limited;
 
-    use super::{heights_of, limited_of};
+    use super::{heights_of, is_out_of_sight, limited_of};
 
     #[test]
     fn heights_come_in_lists() {
@@ -407,6 +417,21 @@ mod tests {
         assert_eq!(limited_of("50:3"), Some(Limited { number: 3, of: 50 }));
         for none in ["0:0", "", "3", "a:b"] {
             assert_eq!(limited_of(none), None, "{none:?}");
+        }
+    }
+
+    #[test]
+    fn what_is_out_of_sight_says_so_as_a_word_of_its_own() {
+        for says_so in [
+            "is_invisible",
+            "a=1;IS_INVISIBLE;b",
+            "x-is_invisible!",
+            "éis_invisible",
+        ] {
+            assert!(is_out_of_sight(says_so), "{says_so}");
+        }
+        for does_not in ["", "is_invisible2", "xis_invisible", "is_invisible_"] {
+            assert!(!is_out_of_sight(does_not), "{does_not}");
         }
     }
 }

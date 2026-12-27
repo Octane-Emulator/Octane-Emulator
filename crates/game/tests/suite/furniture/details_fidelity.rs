@@ -44,6 +44,7 @@ fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
             allows_walking: false,
             allows_sitting: false,
             allows_lying: false,
+            is_invisible: false,
             states: 1,
             kind: Kind::named(kind),
             service: Service::default(),

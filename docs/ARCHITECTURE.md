@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 468 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 479 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 813 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 816 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -444,9 +444,7 @@ on speaking; "for ever" is ten years; and nobody is told when nobody is banned.
 | Whoever is banned while their client puts the room up | gets in | is turned away |
 | A ban of somebody whose rank goes anywhere | is lifted when they come to the door | does nothing to them, and stays on the list until it ends |
 
-Not here yet: the Kick Wars switch, with which everybody may show out everybody;
-achievements for it, plugins that may stop it, and mutes by
-wired.
+Not here yet: achievements for it, plugins that may stop it, and mutes by wired.
 
 ## Before the door of a room
 
@@ -1064,6 +1062,14 @@ on a lock: all of it is kept in the state of the piece, and every sort has a way
 What clients are told, what may be saved, and what somebody looks like in the clothes of a mannequin were compared with what the
 emulator's own classes answer. How two people lock something together was read from the Java.
 
+**Some furniture decides something for the room.** Switches close the list of who is here to visitors, turn off the camera, wired, or
+leaving by the door, have wired boxes or what is out of sight not be seen, keep people from handing each other
+things, or let everybody show everybody else out. Three pieces do so for a part of the room: in one nobody is heard, in another those who are named
+may build, and a third hides what is there. [`room/ruling.rs`](../crates/game/src/room/ruling.rs) has them. The room looks at
+what stands in it each time it asks, rather than keep who rules what. Whoever comes in is told of all of it, and everybody is told
+again when a switch is used, put down or taken away. The packets were compared with what the emulator's own classes answered.
+What people hold can be put away and given to somebody else, which belongs to it ([`room/handing.rs`](../crates/game/src/room/handing.rs)).
+
 **Its drawing says which ways a piece can face.** Nothing in the database does. The files the clients fetch
 hold it, and a hotel that has them names their folder in `furni.directions.assets_dir`, or in the camera's
 setting for the same. A thread of its own, the studio, looks into the drawing of a piece the first time a room
@@ -1099,12 +1105,15 @@ Where this differs from the emulator, on purpose:
 | A drawing nobody has looked at yet | is waited for for 50 milliseconds, or as long as `furni.directions.wait_ms` says | is not waited for: the piece faces every way until it is known |
 | Setting a tile that says how high things stand | the heights of its squares are sent twice | once |
 | Something rented for longer whose owner puts it down or picks it up at the same moment | may keep its old time until the room is opened again | has the new time wherever it is |
+| An area in which nobody is heard, switched by hand | is saved the next time something else has it be | is saved at once |
+| A build area that is no longer there, or no longer reaches somewhere | gives back what belongs to those who can build in it, whom it looks up by name | goes by the name of whose furniture it is |
+| Everybody may show everybody out (`conf_kickwars_enable`) when the first comes in | is in what they are first told of the room | is told right after, once the room is open and has looked |
 | A mannequin nobody has dressed | is saved as wearing nothing the first time anybody is told of it, and from then on told a little differently | is told the same each time, and saved when somebody dresses it |
 | The colour behind a room in a state that is none | nobody can be told of the piece | is told as in a new one |
 | What is paid for renting something longer | is taken before the new time is saved, which can fail | both happen or neither does |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: how fast rollers go and the switch for it (`conf_queue_speed`); `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 
@@ -1136,7 +1145,7 @@ Where this differs from the emulator, on purpose:
 | A line cut to length in the middle of an emoji | ends in half of one | ends before it |
 | A copy with somebody's own words taken out | loses the line's colour | keeps it |
 
-Not here yet: mentions; furniture that listens; tents and places that mute; the notice to staff that a
+Not here yet: mentions; furniture that listens; tents; the notice to staff that a
 reported word raises; and changing the words of a room or one's own.
 
 ## Commands

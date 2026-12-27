@@ -176,3 +176,33 @@ async fn two_people_lock_something_with_todays_date() {
         })
         .await;
 }
+
+#[tokio::test]
+async fn everybody_may_show_somebody_out_while_a_switch_is_on() {
+    let world = World::with(furnished("conf_kickwars_enable", "0")).await;
+    let mut one = inside(&world, 1).await;
+    let mut two = inside(&world, 2).await;
+    let mut three = inside(&world, 3).await;
+    let kick = async |by: &mut Client| {
+        by.say(1320, |body| body.write_i32(3)).await;
+    };
+    kick(&mut two).await;
+    use_it(&mut one).await;
+    // Which room it is, once more, with who may show people out in it.
+    two.until(687).await;
+    becomes(&world, "1").await;
+    kick(&mut two).await;
+    three.until(122).await;
+}
+
+#[tokio::test]
+async fn what_somebody_holds_is_put_away() {
+    let world = World::with(furnished("conf_handitem_block", "1")).await;
+    let mut one = inside(&world, 1).await;
+    let mut two = inside(&world, 2).await;
+    one.say(2814, |_| {}).await;
+    use_it(&mut one).await;
+    two.until(5105).await;
+    one.say(2814, |_| {}).await;
+    two.until(1474).await;
+}

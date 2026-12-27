@@ -341,6 +341,7 @@ fn etiquette(settings: &Settings) -> Etiquette {
         sees_through: settings.flag("hotel.wordfilter.normalise", false),
         mute_for_reported: settings.number("hotel.wordfilter.automute", 0),
         mask: settings.text("hotel.wordfilter.replacement", "bobba"),
+        whispers_pass_silence: settings.flag("room.chat.mutearea.allow_whisper", false),
         rank_format: settings.text(
             "room.chat.prefix.format",
             "[<font color=\"%color%\">%prefix%</font>] ",

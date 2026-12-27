@@ -6,6 +6,7 @@ use super::companion::Companion;
 use super::packet::{self as pet_packet, NameFault, PetRefusal};
 use super::{Lodging, Pet, PetEntry, PetId, Species, Vocal};
 use crate::floor::{Direction, Position, Tile};
+use crate::furniture::Rule;
 use crate::room::intent::Act;
 use crate::room::ledger::Entry;
 use crate::room::rights::{Licence, Rights};
@@ -259,7 +260,7 @@ impl<C: Client> Room<C> {
 
     /// Hands a pet what somebody holds.
     pub(in crate::room) fn give_pet(&mut self, visit: VisitId, id: PetId) {
-        if self.companion(id).is_none() {
+        if self.companion(id).is_none() || self.rules(Rule::HandItems) {
             return;
         }
         let Some(giver) = self.visitors.iter_mut().find(|v| v.visit == visit) else {

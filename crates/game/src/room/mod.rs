@@ -45,6 +45,7 @@ mod gate;
 mod gift;
 mod ground;
 mod group;
+mod handing;
 mod intent;
 mod journey;
 mod ledger;
@@ -53,6 +54,7 @@ mod passage;
 mod renting;
 mod revision;
 mod rights;
+mod ruling;
 mod sticking;
 mod survey;
 mod tread;
@@ -88,7 +90,9 @@ pub use wired::{Census, Understanding, WiredPass, WiredRules};
 use crate::floor::{Direction, Layout, Position};
 use crate::furniture::placing::Limits;
 use crate::furniture::wired::Action;
-use crate::furniture::{Arrangement, Lights, Nature, Owner, packet as furniture_packet};
+use crate::furniture::{
+    Arrangement, FloorItem, Lights, Nature, Owner, Rule, packet as furniture_packet,
+};
 use crate::room::gate::Caller;
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
@@ -186,6 +190,8 @@ pub struct Room<C> {
     chores: Vec<chore::Chore>,
     /// What two people are about to lock together.
     locks: adorning::Locks,
+    /// Signs that people see for a moment.
+    signs: Vec<ruling::Signs>,
     /// How long it has been since the rents were last gone through.
     rents: renting::RentClock,
     /// Who is on their way through a gate.
@@ -239,6 +245,7 @@ impl<C: Client> Room<C> {
             gifts: Vec::new(),
             chores: Vec::new(),
             locks: adorning::Locks::new(),
+            signs: Vec::new(),
             rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
@@ -398,10 +405,16 @@ impl<C: Client> Room<C> {
         if let Some(walls) = self.sound(furniture_packet::wall_items(arrangement.wall_items())) {
             newcomer.client.send(&walls);
         }
-        let floor = self.sound(furniture_packet::floor_items(arrangement.floor_items()));
+        let hides_wired = arrangement.rules(Rule::HiddenWired);
+        let floor = arrangement.floor_items().filter(|item| {
+            !hides_wired || !matches!(item.item.definition.kind.nature, Nature::Wired(_))
+        });
+        let floor: Vec<&FloorItem> = floor.collect();
+        let floor = self.sound(furniture_packet::floor_items(floor.into_iter()));
         for packet in floor.into_iter().flatten() {
             newcomer.client.send(&packet);
         }
+        self.explain_rules();
     }
 
     fn walk(&mut self, visit: VisitId, to: Position) {
@@ -443,6 +456,7 @@ impl<C: Client> Room<C> {
     fn take_turns(&mut self, cycles: u32) -> Vec<StatusRecord> {
         self.carry_out_intents();
         self.run_passages();
+        let has_doorstop = self.rules(Rule::DoorStop);
         let mut news = Vec::new();
         let mut records = Vec::new();
 
@@ -496,6 +510,7 @@ impl<C: Client> Room<C> {
                     matches!(top.item.definition.kind.nature, Nature::Teleporter(_))
                 });
                 visitor.is_leaving |= self.settings.leave_by_door
+                    && !has_doorstop
                     && !is_by_teleporter
                     && !Self::is_in_doorway(&self.journeys, visitor.visit)
                     && now_at == self.ground.layout.door()
@@ -728,6 +743,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::ScratchPet(visit, pet) => self.approach_pet(visit, pet, Act::Scratch(pet)),
             Command::PetScratched(pet) => self.scratch_pet(pet),
             Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
+            Command::PutAway(visit) => self.put_away(visit),
+            Command::HandTo(visit, user) => self.go_to_give(visit, user),
             Command::InspectPet(visit, pet, now) => self.inspect_pet(visit, pet, now),
             Command::AskPet(visit, pet) => self.show_tricks(visit, pet),
             Command::RenamePet(visit, pet, name) => self.rename_pet(visit, pet, name),
@@ -750,6 +767,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.burst_gifts(cycles);
         self.run_chores(cycles);
         self.run_rents(cycles);
+        self.run_signs(cycles);
         self.run_journeys(cycles);
         let before = self.whereabouts_now();
         let records = self.take_turns(cycles);

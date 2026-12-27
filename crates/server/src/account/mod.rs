@@ -199,6 +199,7 @@ impl Account {
         Keys {
             is_in_club: self.is_in_club(now),
             opens_guild_gates: self.rank.holds(OPENS_GUILD_GATES),
+            moves_furniture: self.rank.holds("acc_moverotate"),
         }
     }
 

@@ -127,6 +127,10 @@ impl Hotel {
                 self.act(id, |visit| Command::Adorn(visit, item, Adorning::Dress));
             }
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
+            FurnitureRequest::PutAway => self.act(id, Command::PutAway),
+            FurnitureRequest::HandTo(user) => {
+                self.act(id, |visit| Command::HandTo(visit, user));
+            }
             FurnitureRequest::Vow(item, accepts) => self.vow(id, item, accepts, now),
             FurnitureRequest::SetValues(item, values) => self.set_values(id, item, values),
             FurnitureRequest::PickHeight(height) => self.pick_height(id, height),
@@ -244,6 +248,7 @@ impl Hotel {
             | Entry::RanOut(..)
             | Entry::Dressed(..)
             | Entry::Objected(..)
+            | Entry::KickWars(_)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)
             | Entry::Departed(_)

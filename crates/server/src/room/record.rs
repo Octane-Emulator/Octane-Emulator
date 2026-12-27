@@ -123,6 +123,11 @@ pub struct Moderation {
     pub ban: i32,
 }
 
+impl Moderation {
+    /// The client's number for whoever is there.
+    pub const EVERYBODY: i32 = 2;
+}
+
 /// What the owner of a room chose about people who do nothing. A time stays known while it is switched
 /// off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

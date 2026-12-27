@@ -418,6 +418,7 @@ fn a_room_is_described_the_same() {
             asked: it.asked,
             people: it.people,
             is_muted: false,
+            kicks_by: None,
             standing: it.standing,
             rights: it.rights,
             timezone: "Europe/Rome",

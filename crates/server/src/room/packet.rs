@@ -282,6 +282,8 @@ pub struct Occasion<'a> {
     pub rights: Rights,
     /// Whether nobody but those with rights may speak in it.
     pub is_muted: bool,
+    /// Who may show people out for now, whatever the room says.
+    pub kicks_by: Option<i32>,
     /// Where the hotel is.
     pub timezone: &'a str,
     /// The time, in milliseconds since 1970.
@@ -342,7 +344,7 @@ pub fn room_data(room: &RoomRecord, occasion: &Occasion<'_>) -> Result<Packet, W
     packet.write_bool(occasion.standing.group.is_some());
     packet.write_bool(occasion.is_muted);
     packet.write_i32(room.moderation.mute);
-    packet.write_i32(room.moderation.kick);
+    packet.write_i32(occasion.kicks_by.unwrap_or(room.moderation.kick));
     packet.write_i32(room.moderation.ban);
     packet.write_bool(occasion.rights != Rights::None);
     packet.write_i32(room.chat.mode);

@@ -33,6 +33,7 @@ pub(super) fn item(kind: &str, id: ItemId, state: &str) -> Item {
             allows_walking: kind == "tile_walkmagic",
             allows_sitting: false,
             allows_lying: false,
+            is_invisible: false,
             states: 1,
             kind: Kind::named(kind),
             service: Service::default(),

@@ -142,6 +142,7 @@ pub fn article(id: i32) -> Article {
             allows_walking: false,
             allows_sitting: false,
             allows_lying: false,
+            is_invisible: false,
             states: 2,
             kind: Kind::named("default"),
             service: polaris_game::furniture::Service::default(),

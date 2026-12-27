@@ -71,7 +71,7 @@ use super::Room;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::{FormLimits, Setup};
-use crate::furniture::{Footing, ItemId, Teleporter};
+use crate::furniture::{Footing, ItemId, Rule, Teleporter};
 use crate::walking::Unit;
 
 /// How many things may wait for their turn while others are seen to.
@@ -331,6 +331,14 @@ impl Wired {
         self.next_plan += 1;
     }
 
+    /// Has everything that is planned happen this much later.
+    fn put_off(&mut self, pulses: u64) {
+        let planned = std::mem::take(&mut self.planned).into_iter();
+        self.planned = planned
+            .map(|((due, order), job)| ((due.saturating_add(pulses), order), job))
+            .collect();
+    }
+
     /// The next thing that is due by now.
     fn next_due(&mut self) -> Option<Job> {
         let first = self.planned.first_entry()?;
@@ -345,7 +353,7 @@ pub(super) struct Whereabouts(Vec<(Who, Position)>);
 impl<C: Client> Room<C> {
     /// Something has happened. Says whether a line that did it is not to be heard.
     pub(super) fn happen(&mut self, event: Event) -> bool {
-        if !self.wired.waits_for(event.cause) {
+        if !self.wired.waits_for(event.cause) || self.rules(Rule::WiredStop) {
             return false;
         }
         if self.wired.is_busy {
@@ -438,6 +446,11 @@ impl<C: Client> Room<C> {
     /// Lets some cycles go by: what has waited happens, and triggers go off that wait for a time.
     pub(super) fn run_wired(&mut self, cycles: u32) {
         let pulses = self.wired.clock.advance(cycles);
+        if self.rules(Rule::WiredStop) {
+            self.wired.put_off(pulses.end.saturating_sub(pulses.start));
+            self.wired.clock.come_to(pulses.end - 1);
+            return;
+        }
         let is_anybody_there = !self.visitors.is_empty() || !self.residents.is_empty();
         let runs_on_time = is_anybody_there && self.wired.waits_for(Cause::Time);
         if !runs_on_time && self.wired.planned.is_empty() {

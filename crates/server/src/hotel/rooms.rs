@@ -143,6 +143,8 @@ pub(super) struct OpenRoom {
     pub(super) lets_bots_walk: bool,
     /// Whether only those with rights may say something.
     pub(super) is_muted: bool,
+    /// Who may show people out for now, whatever the room says.
+    pub(super) kicks_by: Option<i32>,
     /// Until when who may say nothing in it, in seconds since 1970.
     pub(super) mutes: HashMap<i32, i64>,
     /// What has become of people since it opened.
@@ -278,7 +280,7 @@ impl Hotel {
         }
     }
 
-    fn tell_of_room(
+    pub(super) fn tell_of_room(
         &self,
         id: ConnectionId,
         room: &RoomRecord,
@@ -296,6 +298,7 @@ impl Hotel {
                     asked: true,
                     people: self.crowd(room.id),
                     is_muted: self.open.get(&room.id).is_some_and(|open| open.is_muted),
+                    kicks_by: self.open.get(&room.id).and_then(|open| open.kicks_by),
                     standing,
                     rights: standing.rights(room, &guest.account.rank),
                     timezone: &self.house.timezone,
@@ -663,6 +666,7 @@ impl Hotel {
                 allows_diagonals: room.allows_diagonals,
                 lets_bots_walk: true,
                 is_muted: self.office.mutes.contains_key(&room.id),
+                kicks_by: None,
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),
                 closing: None,
@@ -956,6 +960,7 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
             distance: room.chat.distance,
             banned_words,
             mask: house.chat.mask.clone(),
+            whispers_pass_silence: house.chat.whispers_pass_silence,
         },
         // A room goes through two cycles a second.
         hold_for: (house.hold_for > 0).then(|| house.hold_for.saturating_mul(2)),
@@ -988,6 +993,7 @@ fn welcome(
         asked: false,
         people: open.crowd,
         is_muted: open.is_muted,
+        kicks_by: open.kicks_by,
         standing,
         rights,
         timezone: &house.timezone,

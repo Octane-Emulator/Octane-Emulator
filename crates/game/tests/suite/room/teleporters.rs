@@ -37,6 +37,7 @@ fn teleporter(
                 allows_walking: kind != "teleport",
                 allows_sitting: false,
                 allows_lying: false,
+                is_invisible: false,
                 states: 1,
                 kind: Kind::named(kind),
                 service: polaris_game::furniture::Service::default(),

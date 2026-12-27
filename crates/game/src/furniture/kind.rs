@@ -77,6 +77,8 @@ pub enum Conduct {
     Idle,
     /// It goes on to its next state.
     Switch,
+    /// It goes on or off, however many states it has.
+    Flip,
     /// It opens or closes, unless somebody stands in it.
     Gate,
     /// It goes to its next height, unless something stands on it.
@@ -200,12 +202,52 @@ pub enum Nature {
     Shuffled,
     /// A switch that keeps everybody from rolling the dice of the room while it is on.
     DiceStop,
+    /// A switch that decides something for the whole room while it is on.
+    Ruling(Rule),
     /// What opens the window in which people make a room.
     RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
+}
+
+/// What a switch decides for a whole room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rule {
+    /// The list of who is here is only for those with rights.
+    Chooser,
+    /// Nobody takes photos.
+    Camera,
+    /// Nobody hands anybody anything, or puts it away.
+    HandItems,
+    /// Furniture that is there to be out of sight is not seen.
+    Unseen,
+    /// Nobody leaves by stepping onto the door.
+    DoorStop,
+    /// Whoever comes in is not shown the wired boxes.
+    HiddenWired,
+    /// Everybody may show everybody else out.
+    KickWars,
+    /// Wired does nothing.
+    WiredStop,
+}
+
+impl Rule {
+    fn of(behaviour: &str) -> Option<Self> {
+        let name = behaviour.strip_prefix("wf_").unwrap_or(behaviour);
+        Some(match name {
+            "conf_chooser_disable" => Self::Chooser,
+            "conf_camera_disable" => Self::Camera,
+            "conf_handitem_block" => Self::HandItems,
+            "conf_invis_control" => Self::Unseen,
+            "conf_doorkick_disable" => Self::DoorStop,
+            "conf_hidewired" => Self::HiddenWired,
+            "conf_kickwars_enable" => Self::KickWars,
+            "conf_wired_disable" => Self::WiredStop,
+            _ => return None,
+        })
+    }
 }
 
 /// What takes people somewhere else.
@@ -292,7 +334,7 @@ impl Nature {
             "pet_tree" => Self::ForPets(PetFixture::Tree),
             "pet_trampoline" => Self::ForPets(PetFixture::Trampoline),
             "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => Self::PetStop,
-            _ => return None,
+            _ => return Rule::of(behaviour).map(Self::Ruling),
         })
     }
 }
@@ -323,6 +365,8 @@ pub struct Kind {
     pub extra: i32,
     /// What wired may do with its state.
     pub yields: Yields,
+    /// Whether it stays with those who have rights in the room, where others may build a little.
+    pub needs_rights: bool,
 }
 
 /// What wired may do with the state of furniture, which may stand for something.
@@ -358,6 +402,7 @@ const PLAIN: Kind = Kind {
     is_one_high: false,
     extra: 1,
     yields: Yields::ALL,
+    needs_rights: false,
 };
 
 /// Furniture that does something of its own when it is used, which it does not do yet.
@@ -563,6 +608,7 @@ impl Kind {
         if WIRED_NAMES.iter().any(|start| behaviour.starts_with(start)) {
             return Self {
                 nature: Nature::Wired(BoxKind::named(behaviour)),
+                needs_rights: true,
                 ..WIRED
             };
         }
@@ -578,6 +624,11 @@ impl Kind {
                 to_change: kind.yields.to_change && !resists_wired(behaviour),
                 to_restoring: RESTORABLE.binary_search(&behaviour).is_ok(),
             },
+            needs_rights: matches!(
+                behaviour,
+                "ads_bg" | "background_toner" | "cannon" | "puzzle_box" | "roller"
+            ) || kind.helper.is_some_and(|helper| helper != Helper::Walk)
+                || matches!(kind.nature, Nature::Wired(_)),
             ..kind
         }
     }
@@ -809,7 +860,7 @@ fn controls(behaviour: &str) -> Option<Kind> {
         "effect_tile" | "effect_tile_group" => used_by(Usage::Nobody, trodden(Tread::Costume)),
         "gym_equipment" | "roller" | "wf_room_linker" => used_by(Usage::Nobody, hidden(FLAT)),
         "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => {
-            used_by(Usage::Rights, PLAIN)
+            used_by(Usage::Rights, doing(Conduct::Flip, PLAIN))
         }
         "wf_label" => WIRED,
         "guild_gate" => Kind {
@@ -818,7 +869,8 @@ fn controls(behaviour: &str) -> Option<Kind> {
         },
         "effect_giver" => working(Conduct::Serve(Goods::Effect), IDLE),
         "pet_toy" | "pet_trampoline" | "pet_tree" => hidden(IDLE),
-        name if is_room_control(name) => used_by(Usage::Rights, IDLE),
+        "conf_queue_speed" | "wf_conf_queue_speed" => used_by(Usage::Rights, IDLE),
+        name if is_room_control(name) => used_by(Usage::Rights, doing(Conduct::Flip, IDLE)),
         _ => return None,
     })
 }
@@ -836,7 +888,6 @@ fn is_room_control(behaviour: &str) -> bool {
             | "conf_hidewired"
             | "conf_invis_control"
             | "conf_kickwars_enable"
-            | "conf_queue_speed"
             | "conf_wired_disable"
     )
 }

@@ -28,6 +28,7 @@ const EFFECT: Header = Header::new(1167);
 const FLOOR_MODEL: Header = Header::new(1301);
 const TALK: Header = Header::new(1446);
 const HAND_ITEM: Header = Header::new(1474);
+const HANDED: Header = Header::new(354);
 const BOT_SETTING: Header = Header::new(1618);
 const ACTION: Header = Header::new(1631);
 const USER_STATUS: Header = Header::new(1640);
@@ -45,6 +46,10 @@ const LOCK_IS_AGREED: Header = Header::new(382);
 const LOCK_IS_DONE: Header = Header::new(770);
 const LOOKS: Header = Header::new(3920);
 const ROOM_MAKER: Header = Header::new(2064);
+const UNSEEN: Header = Header::new(5104);
+const HANDS_ARE_TIED: Header = Header::new(5105);
+const HIDDEN_AREA: Header = Header::new(6001);
+const RULES: Header = Header::new(1508);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
 
@@ -238,6 +243,111 @@ pub fn looks(profile: &Profile, unit: i32) -> Result<Packet, WriteError> {
     packet.write_i32(profile.pose.direction);
     packet.write_i32(profile.pose.offset_x);
     packet.write_i32(profile.pose.offset_y);
+    Packet::seal(packet)
+}
+
+/// Which furniture is not to be seen, if there is something on that hides it.
+///
+/// # Errors
+///
+/// [`WriteError`] when there is more of it than fits in a packet.
+pub fn unseen(room: i32, is_on: bool, items: &[ItemId]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(UNSEEN, 9 + items.len() * 4);
+    packet.write_i32(room);
+    packet.write_bool(is_on);
+    packet.write_i32(i32::try_from(items.len()).unwrap_or(i32::MAX));
+    for item in items {
+        packet.write_i32(item.get());
+    }
+    Packet::seal(packet)
+}
+
+/// Whether nobody can hand anybody anything in a room.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn hands_are_tied(room: i32, are_tied: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(HANDS_ARE_TIED, 5);
+    packet.write_i32(room);
+    packet.write_bool(are_tied);
+    Packet::seal(packet)
+}
+
+/// What rules a room for somebody.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own, and any goes with any"
+)]
+pub struct Ruling {
+    /// Nobody can hand anybody anything.
+    pub ties_hands: bool,
+    /// The list of who is here is only for those with rights.
+    pub hides_people: bool,
+    /// They may move furniture in any room.
+    pub moves_furniture: bool,
+    /// Furniture that is there to be out of sight is not seen.
+    pub hides_unseen: bool,
+    /// Nobody can take photos.
+    pub forbids_photos: bool,
+}
+
+/// What rules a room for somebody.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn ruling(ruling: &Ruling) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(RULES, 6);
+    packet.write_bool(ruling.ties_hands);
+    packet.write_bool(ruling.hides_people);
+    packet.write_bool(ruling.moves_furniture);
+    packet.write_bool(ruling.hides_unseen);
+    // The client reads this one and does nothing with it.
+    packet.write_bool(false);
+    packet.write_bool(ruling.forbids_photos);
+    Packet::seal(packet)
+}
+
+/// A part of a room that something hides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting of its own, and any goes with any"
+)]
+pub struct HiddenArea {
+    /// What hides it.
+    pub item: ItemId,
+    /// Whether it does.
+    pub is_on: bool,
+    /// The first of its squares.
+    pub root: (i32, i32),
+    /// How many squares it is wide and long.
+    pub size: (i32, i32),
+    /// Whether it is everything else that is hidden.
+    pub is_inverted: bool,
+    /// Whether what hangs on the walls is hidden as well.
+    pub hides_walls: bool,
+    /// Whether what is hidden is not seen at all.
+    pub is_unseen: bool,
+}
+
+/// Has a part of a room be hidden, or be seen again.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn hidden_area(area: &HiddenArea) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(HIDDEN_AREA, 24);
+    packet.write_i32(area.item.get());
+    packet.write_bool(area.is_on);
+    for number in [area.root.0, area.root.1, area.size.0, area.size.1] {
+        packet.write_i32(number);
+    }
+    packet.write_bool(area.is_inverted);
+    packet.write_bool(area.hides_walls);
+    packet.write_bool(area.is_unseen);
     Packet::seal(packet)
 }
 
@@ -524,6 +634,15 @@ pub fn effect(unit: i32, effect: i32) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of one size.
 pub fn hand_item(unit: i32, item: i32) -> Result<Packet, WriteError> {
     numbers(HAND_ITEM, &[unit, item])
+}
+
+/// A unit has given somebody what it held.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn handed(unit: i32, item: i32) -> Result<Packet, WriteError> {
+    numbers(HANDED, &[unit, item])
 }
 
 /// A unit does something once, such as laugh or wave.

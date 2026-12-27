@@ -17,6 +17,7 @@ mod pet_fidelity;
 mod pets;
 mod renting;
 mod revisions;
+mod ruling;
 mod running;
 mod stage;
 mod teleporters;

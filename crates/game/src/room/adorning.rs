@@ -1,6 +1,7 @@
 //! Furniture that shows something people put there: clothes, a colour, settings, or that two of them belong together.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::Room;
 use super::ledger::Entry;
@@ -9,10 +10,10 @@ use super::visitor::{Client, VisitId};
 use crate::furniture::details::{
     self, Details, Mannequin, Toner, Values, Votes, clothes_of, dressed,
 };
-use crate::furniture::{Item, ItemId, Shown};
+use crate::furniture::{Definition, Item, ItemId, Shown};
 
 /// What somebody does with such a piece other than using it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Adorning {
     /// They pick a colour for behind the room: its hue, saturation and brightness.
     Tint([i32; 3]),
@@ -37,6 +38,8 @@ pub enum Adorning {
         may_link: bool,
         /// The hosts pictures may come from, with a comma between each and the next. Nothing is any.
         hosts: String,
+        /// What marks for a moment how far an area reaches.
+        sign: Option<Arc<Definition>>,
     },
 }
 
@@ -79,6 +82,9 @@ pub(super) fn switched(item: &Item) -> Option<String> {
     match details_of(item)? {
         Details::Toner => Some(Toner::read(&item.state).switched().state()),
         Details::Votes => Some(Votes::read(&item.state).switched().state()),
+        Details::Values(values @ (Values::MuteArea | Values::HiddenArea)) => {
+            Some(values.read(&item.state).switched())
+        }
         _ => None,
     }
 }
@@ -89,6 +95,28 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.set_state(id, state);
         self.show_anew(id);
         self.save(id);
+        if let Some(item) = self.ground.arrangement.item(id).cloned() {
+            self.heed(&item);
+        }
+    }
+
+    /// Somebody says how far an area reaches, and who may build there.
+    fn set_area(
+        &mut self,
+        visit: VisitId,
+        id: ItemId,
+        state: Option<String>,
+        sign: Option<&Arc<Definition>>,
+    ) {
+        let was = self.ground.arrangement.floor_item(id).cloned();
+        let Some((was, state)) = was.zip(state) else {
+            return;
+        };
+        self.adorn_with(id, state);
+        self.close_area(&was);
+        if let Some(sign) = sign {
+            self.mark_area(visit, id, sign);
+        }
     }
 
     /// Somebody uses something. Whether it is such a piece.
@@ -115,6 +143,13 @@ impl<C: Client> Room<C> {
             Details::Votes if has_rights => {
                 let state = Votes::read(&item.state).switched().state();
                 self.adorn_with(id, state);
+            }
+            Details::Values(values @ (Values::MuteArea | Values::HiddenArea)) if has_rights => {
+                let state = values.read(&item.state).switched();
+                self.adorn_with(id, state);
+                if has_states && values == Values::MuteArea {
+                    self.notice_change(visit, id);
+                }
             }
             Details::Mannequin => self.put_on(visit, id),
             Details::Lock => self.propose(visit, id),
@@ -178,14 +213,18 @@ impl<C: Client> Room<C> {
                     may_advertise,
                     may_link,
                     hosts,
+                    sign,
                 },
             ) => match values {
                 Values::Advert if !may_advertise => {
                     return self.object(visit, Objection::MayNotAdvertise);
                 }
                 Values::Link if !may_link => return,
-                // What these stand for is not done yet.
-                Values::MuteArea | Values::BuildArea | Values::HiddenArea => return,
+                Values::MuteArea | Values::BuildArea => {
+                    let state = values.changed(&item.state, &said, &hosts);
+                    let state = state.filter(|_| !said.is_empty());
+                    return self.set_area(visit, id, state, sign.as_ref());
+                }
                 _ if said.is_empty() => return,
                 _ => match values.changed(&item.state, &said, &hosts) {
                     Some(state) => state,

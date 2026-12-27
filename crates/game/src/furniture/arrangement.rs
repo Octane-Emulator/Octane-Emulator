@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::crest::Crest;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
-use super::kind::{Helper, Nature};
+use super::kind::{Helper, Nature, Rule};
 use crate::floor::{Layout, Position, Tile, TileState};
 use crate::walking::{Cover, Rest, Seat, Surface};
 
@@ -196,6 +196,13 @@ impl Arrangement {
     pub(crate) fn stops_dice(&self) -> bool {
         self.floor_items().any(|item| {
             item.item.definition.kind.nature == Nature::DiceStop && item.item.state == "1"
+        })
+    }
+
+    /// Whether something in the room is on that decides this.
+    pub(crate) fn rules(&self, rule: Rule) -> bool {
+        self.floor_items().any(|item| {
+            item.item.definition.kind.nature == Nature::Ruling(rule) && item.item.state == "1"
         })
     }
 

@@ -46,6 +46,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             allows_walking,
             allows_sitting: false,
             allows_lying: false,
+            is_invisible: false,
             states,
             kind,
             service: polaris_game::furniture::Service::default(),
@@ -125,7 +126,7 @@ fn line(name: &str, is_known: bool) -> String {
     let height = if height.is_empty() { "-" } else { &height };
     write!(line, " {height} {extra}").unwrap();
     for state in ["0", "2", "abc", "3:4;1"] {
-        if matches!(kind.shown, Shown::Special | Shown::Gift) {
+        if matches!(kind.shown, Shown::Special | Shown::Details(_) | Shown::Gift) {
             line += " special";
             break;
         }

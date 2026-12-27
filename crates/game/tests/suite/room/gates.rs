@@ -22,10 +22,12 @@ const GUILD: i32 = 5;
 const MEMBER: Keys = Keys {
     is_in_club: true,
     opens_guild_gates: false,
+    moves_furniture: false,
 };
 const STAFF: Keys = Keys {
     is_in_club: false,
     opens_guild_gates: true,
+    moves_furniture: false,
 };
 
 fn crest(badge: &str) -> Arc<Crest> {
@@ -56,6 +58,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
                 allows_walking: true,
                 allows_sitting: false,
                 allows_lying: false,
+                is_invisible: false,
                 states: 2,
                 kind: Kind::named(kind),
                 service,

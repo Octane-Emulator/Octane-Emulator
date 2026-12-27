@@ -14,6 +14,8 @@ pub struct Keys {
     pub is_in_club: bool,
     /// The gates of every group open for them.
     pub opens_guild_gates: bool,
+    /// They may move furniture in any room.
+    pub moves_furniture: bool,
 }
 
 impl<C: Client> Room<C> {

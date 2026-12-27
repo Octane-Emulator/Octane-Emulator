@@ -25,6 +25,7 @@ fn hanging(state: &str) -> WallItem {
         allows_walking: false,
         allows_sitting: false,
         allows_lying: false,
+        is_invisible: false,
         kind: Kind::named("postit"),
         ..(*item.definition).clone()
     };

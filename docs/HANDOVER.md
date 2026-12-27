@@ -20,7 +20,13 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The height people build at, walking under what is put down, tiles that are set to a height, putting something exactly somewhere, and
+Furniture that shows what people put there (mannequins, love locks, the colour or picture behind a room and so on), and
+furniture that decides something for the room: switches, and areas in which nobody is heard, others may build or things are
+hidden ("Furniture" in ARCHITECTURE.md). With it, putting away what one holds and giving it to somebody. What is told of all that was
+compared with the emulator's own classes, the rest was read from the Java and tested. None of it was tried with a real
+client. Of furniture, rollers are next, and then what single pieces do.
+
+Before that the height people build at, walking under what is put down, tiles that are set to a height, putting something exactly somewhere, and
 what is rented: that it runs out, what it costs to keep it, and paying for that ("Furniture" in ARCHITECTURE.md). What is told of
 them was compared with the emulator's own classes, the rest was read from the Java and tested. None of it was tried with a real
 client.
@@ -70,9 +76,10 @@ variables and links (furniture falls once there are variables), bots, games and 
 rewards and chests, and the creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
-`crates/server/tests/golden/`. Then the `#[ignore]`s in the test of the same name go, and it takes the file with
+`crates/server/tests/golden/` (`details.txt` and `ruling.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
 `include_str!`, as `settings.rs` does. Until then the variable holds the test to a file anywhere:
 
+- `details.txt` and `ruling.txt`: `POLARIS_DETAILS_GOLDEN=<file> POLARIS_RULING_GOLDEN=<file> cargo test -p polaris-game --test suite -- --ignored`
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 - `money.txt`: the same with `POLARIS_MONEY_GOLDEN`.

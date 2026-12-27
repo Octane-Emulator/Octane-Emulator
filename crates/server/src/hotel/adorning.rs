@@ -1,5 +1,7 @@
 //! Furniture that shows something people put there: what the hotel has to say of it, and to know.
 
+use std::sync::Arc;
+
 use polaris_game::{Adorning, Command, ItemId, Objection, VisitId};
 use polaris_net::ConnectionId;
 
@@ -11,6 +13,9 @@ use crate::chat::shorten;
 use crate::command::packet::alert;
 use crate::date::DateFormat;
 use crate::navigator::trim;
+
+/// What marks for a moment how far an area reaches.
+const AREA_SIGN: &str = "mutearea_sign2";
 
 /// Who may put up a picture behind a room.
 const ADVERTISES: &str = "acc_ads_background";
@@ -63,6 +68,10 @@ impl Hotel {
             may_advertise,
             may_link,
             hosts: care.hosts.clone(),
+            sign: self
+                .catalogue
+                .called(AREA_SIGN)
+                .map(|article| Arc::clone(&article.definition)),
         };
         self.act(id, |visit| Command::Adorn(visit, item, adorning));
     }

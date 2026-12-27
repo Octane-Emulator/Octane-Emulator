@@ -33,6 +33,7 @@ fn hopper(kind: &str, id: ItemId, position: Position, states: i32) -> FloorItem 
                 allows_walking: false,
                 allows_sitting: false,
                 allows_lying: false,
+                is_invisible: false,
                 states,
                 kind: Kind::named(kind),
                 service: Service::default(),

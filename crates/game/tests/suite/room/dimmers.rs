@@ -31,6 +31,7 @@ fn dimmer(id: i32, state: &str) -> WallItem {
                 allows_walking: false,
                 allows_sitting: false,
                 allows_lying: false,
+                is_invisible: false,
                 states: 1,
                 kind: Kind::named("dimmer"),
                 service: polaris_game::furniture::Service::default(),

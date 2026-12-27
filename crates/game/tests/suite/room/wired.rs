@@ -48,6 +48,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 allows_walking: true,
                 allows_sitting: false,
                 allows_lying: false,
+                is_invisible: false,
                 states,
                 kind: Kind::named(kind),
                 service: polaris_game::furniture::Service::default(),
@@ -480,6 +481,29 @@ fn effects_wait_as_long_as_they_are_set_to() {
     let (_, other) = enter(&mut stage.room, 3);
     let heard = stage.ticks(5, &other).concat();
     assert_eq!(heard, ["1=2"]);
+}
+
+#[test]
+fn a_switch_has_wired_stand_still_and_what_waits_waits_on() {
+    let lamp = piece(LAMP, "default", 3, FURNITURE, 0.1);
+    let switch = piece(9, "wf_conf_wired_disable", 2, at(4, 0), 0.0);
+    let stack = [says("go"), after(2, toggle(&[LAMP]))];
+    let mut stage = Stage::around(vec![lamp, switch], &[&stack]);
+    let (visit, ear) = super::building::enter(&mut stage.room, 2, Rights::Given);
+    stage.say(visit, "go");
+    stage.ticks(1, &ear);
+
+    let switch = || Command::Use(visit, ItemId::new(9));
+    stage.room.apply(switch());
+    stage.say(visit, "go");
+    let heard = stage.ticks(6, &ear).concat();
+    assert!(!heard.iter().any(|word| word.contains("1=1")), "{heard:?}");
+
+    stage.room.apply(switch());
+    ear.take();
+    let expected: [&[&str]; 3] = [&[], &["1=1"], &[]];
+    let heard = stage.ticks(3, &ear);
+    assert_eq!(heard, expected, "what was said meanwhile was not heard");
 }
 
 #[test]

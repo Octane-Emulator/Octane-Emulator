@@ -14,11 +14,11 @@ use super::visitor::{Client, VisitId};
 use super::wired::{Cause, DARK, Event, Who, is_box};
 use super::{Room, packet as room_packet};
 use crate::floor::{Direction, Position, TileState};
-use crate::furniture::Teleporter;
+use crate::furniture::details::{Details, Values};
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::wired::Action;
 use crate::furniture::{
-    Conduct, FloorItem, Item, ItemId, Nature, Stage, WallItem, WallPlace, packet,
+    Conduct, FloorItem, Item, ItemId, Nature, Shown, Stage, Teleporter, WallItem, WallPlace, packet,
 };
 use crate::walking::{Occupied, Status};
 
@@ -67,7 +67,7 @@ impl<C: Client> Room<C> {
         rotation: Direction,
     ) -> Result<(), Refusal> {
         self.check_total()?;
-        self.check_floor(visit, position)?;
+        self.check_build(visit, item, None, position)?;
         let rotation = put_down(item, rotation);
         let z = self
             .site(&self.others(visit))
@@ -99,6 +99,7 @@ impl<C: Client> Room<C> {
         self.tell(packet::floor_item_added(&placed));
         self.settle_people(&squares);
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
+        self.heed(&placed.item);
         if is_box(&placed.item) {
             self.offer_box(visit, placed.item.id);
         }
@@ -149,7 +150,9 @@ impl<C: Client> Room<C> {
         let rotation = put_down(&moving.item, rotation);
         // The client has moved it already. Whoever may not is told, and where it still is.
         let moved = if self.ground.layout.holds(position) {
-            self.check_floor(visit, position).and_then(|()| {
+            let from = Some(moving.position);
+            let checked = self.check_build(visit, &moving.item, from, position);
+            checked.and_then(|()| {
                 self.site(&self.others(visit))
                     .shift(&moving, position, rotation)
             })
@@ -179,6 +182,7 @@ impl<C: Client> Room<C> {
         self.settle_people(&squares);
         self.moved_from_under(&moving, &moved);
         self.ledger.enter(Entry::Changed((&moved).into()));
+        self.close_area(&moving);
     }
 
     /// Hangs something on a wall somewhere else.
@@ -256,6 +260,7 @@ impl<C: Client> Room<C> {
         self.stop_work(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.see_gone(&taken, news(&taken));
+            self.miss(&taken);
             put_at_rest(&mut taken.item);
             return Some(taken.item);
         }
@@ -316,7 +321,7 @@ impl<C: Client> Room<C> {
             }
         }
 
-        let mut squares = Vec::new();
+        let (mut squares, mut missed) = (Vec::new(), Vec::new());
         for items in leaving.into_values() {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for id in items {
@@ -326,6 +331,7 @@ impl<C: Client> Room<C> {
                 if let Some(mut item) = self.ground.arrangement.take(id) {
                     squares.extend(item.footprint());
                     self.taken_from_under(&item);
+                    missed.push(item.clone());
                     put_at_rest(&mut item.item);
                     from_floor.push(id);
                     taken.push(item.item);
@@ -347,6 +353,22 @@ impl<C: Client> Room<C> {
         squares.dedup();
         self.tell_heights(&squares);
         self.settle_people(&squares);
+        for item in missed {
+            self.miss(&item);
+        }
+    }
+
+    /// Something that is gone from the floor decides nothing any more.
+    fn miss(&mut self, gone: &FloorItem) {
+        let is_on = gone.item.state == "1";
+        let is_rule = matches!(gone.item.definition.kind.nature, Nature::Ruling(_));
+        let is_area =
+            gone.item.definition.kind.shown == Shown::Details(Details::Values(Values::HiddenArea));
+        let is_hiding = is_area && Values::HiddenArea.read(&gone.item.state).number("state") == 1;
+        if (is_rule && is_on) || is_hiding {
+            self.heed(&gone.item);
+        }
+        self.close_area(gone);
     }
 
     /// Uses something: a lamp goes on, a gate opens.
@@ -508,7 +530,7 @@ impl<C: Client> Room<C> {
             | Conduct::Press
             | Conduct::PressFromAfar
             | Conduct::PressInCostume => used.item.definition.states,
-            Conduct::Gate => 2,
+            Conduct::Gate | Conduct::Flip => 2,
             Conduct::Lift => i32::try_from(used.item.definition.heights.len()).unwrap_or(i32::MAX),
         };
         if states <= 0 {
@@ -532,7 +554,12 @@ impl<C: Client> Room<C> {
             return;
         }
 
-        used.item.advance(states);
+        if conduct == Conduct::Flip {
+            let is_on = used.item.state == "1";
+            (if is_on { "0" } else { "1" }).clone_into(&mut used.item.state);
+        } else {
+            used.item.advance(states);
+        }
         self.ground
             .arrangement
             .set_state(used.item.id, used.item.state.clone());
@@ -547,6 +574,7 @@ impl<C: Client> Room<C> {
             self.lift_people(&used, &squares);
         }
         self.ledger.enter(Entry::Changed((&used).into()));
+        self.heed(&used.item);
         if states > 1 {
             self.notice_change(visit, used.item.id);
         }

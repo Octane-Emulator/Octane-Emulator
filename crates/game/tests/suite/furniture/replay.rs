@@ -285,6 +285,7 @@ fn definition(line: &str) -> Definition {
         allows_walking: allows(1),
         allows_sitting: allows(2),
         allows_lying: allows(3),
+        is_invisible: false,
         states: states.parse().unwrap(),
         kind: Kind::of(kind, name, name),
         service: polaris_game::furniture::Service::default(),

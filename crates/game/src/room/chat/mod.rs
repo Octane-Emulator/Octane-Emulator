@@ -90,6 +90,8 @@ pub struct Presence {
     pub carries: bool,
     /// Whether the room's filter leaves what they say alone.
     pub is_unfiltered: bool,
+    /// Whether they are heard where nobody else is.
+    pub is_always_heard: bool,
 }
 
 /// What holds for all chat in a room.
@@ -102,6 +104,8 @@ pub struct ChatRules {
     pub banned_words: Vec<String>,
     /// What is read in the place of a word somebody has [masked](Ears::masked) for themselves.
     pub mask: String,
+    /// Whether people may whisper where nobody is heard.
+    pub whispers_pass_silence: bool,
 }
 
 impl Default for ChatRules {
@@ -110,6 +114,7 @@ impl Default for ChatRules {
             distance: 50,
             banned_words: Vec::new(),
             mask: mask::MASK.to_owned(),
+            whispers_pass_silence: false,
         }
     }
 }

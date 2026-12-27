@@ -44,6 +44,8 @@ pub struct Definition {
     pub allows_sitting: bool,
     /// Whether it may be lain on.
     pub allows_lying: bool,
+    /// Whether it is there to be out of sight, which some rooms want to see it be.
+    pub is_invisible: bool,
     /// How many states it has.
     pub states: i32,
     /// How it behaves.

@@ -1,6 +1,6 @@
 //! Furniture that shows more than a number: a colour, a badge, clothes, names, or a list of settings.
 //!
-//! All of it is kept in the state of the piece, in a way of its own for each sort. [`write()`] is how a client is
+//! All of it is kept in the state of the piece, in a way of its own for each sort. `write()` is how a client is
 //! told of it.
 
 use polaris_protocol::{PacketWriter, WriteError};
@@ -310,7 +310,7 @@ impl Settings {
         settings
     }
 
-    fn get(&self, name: &str) -> Option<&str> {
+    pub(crate) fn get(&self, name: &str) -> Option<&str> {
         let found = self.0.iter().find(|(known, _)| known == name);
         found.map(|(_, value)| value.as_str())
     }
@@ -331,6 +331,13 @@ impl Settings {
     pub(crate) fn number(&self, name: &str) -> i32 {
         let number = self.get(name).and_then(|value| value.parse().ok());
         number.unwrap_or(0).max(0)
+    }
+
+    /// The state it comes to be in once it goes on or off.
+    pub(crate) fn switched(mut self) -> String {
+        let is_off = self.get("state") == Some("0");
+        self.set("state", i32::from(is_off).to_string());
+        self.saved()
     }
 
     /// Makes numbers of what has to be a number in what hides a part of the room.

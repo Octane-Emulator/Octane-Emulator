@@ -247,6 +247,7 @@ impl<C: Client> Room<C> {
                 self.lift_people(&item, &squares);
             }
             self.ledger.enter(Entry::Changed((&item).into()));
+            self.heed(&item.item);
         } else if let Some(item) = self.ground.arrangement.wall_item(id) {
             self.tell(if is_drawn_anew {
                 furniture_packet::wall_item_changed(item)
