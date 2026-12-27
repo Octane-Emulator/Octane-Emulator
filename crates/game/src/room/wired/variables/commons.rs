@@ -157,8 +157,8 @@ pub(in crate::room::wired) struct Commons {
     pub(in crate::room::wired) offers: Offers,
     /// What it has said last of what it offers itself, and of whom it goes by.
     declared: Option<(Arc<Offer>, Needs)>,
-    /// Which arrangement of the furniture that was of, and which settings of the boxes.
-    declared_at: (u64, u64),
+    /// Which arrangement of the furniture that was of, which settings of the boxes, and whose the room was.
+    declared_at: (u64, u64, i32),
     /// The boxes that have a variable of another room be one of this, by which that is.
     references: BTreeMap<(SharedId, Holder), BTreeSet<ItemId>>,
     /// How often it has told of something that has not come back yet.
@@ -343,7 +343,12 @@ impl<C: Client> Room<C> {
 
     /// Tells the hotel what the room offers others, and which it goes by itself, if any of that has changed.
     pub(in crate::room) fn declare(&mut self) {
-        let at = (self.ground.arrangement.changes(), self.wired.settings);
+        let owner = self.settings.owner.id;
+        let at = (
+            self.ground.arrangement.changes(),
+            self.wired.settings,
+            owner,
+        );
         if self.wired.commons.declared_at == at {
             return;
         }
@@ -352,7 +357,7 @@ impl<C: Client> Room<C> {
         let setups = self.wired.boxes.values().map(|placed| &placed.setup);
         let needs = Needs::of(room, setups.map(|setup| &**setup));
         let offer = Offer::of(
-            (room, self.settings.owner.id),
+            (room, owner),
             self.wired.boxes.keys().copied(),
             &self.ground.arrangement,
             |id| self.wired.setup(id).map(|setup| &**setup),
@@ -370,10 +375,16 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Only what is in the rooms of whoever has this one now counts for it.
+    pub(in crate::room) const fn settle_with_owner(&mut self) {
+        let owner = self.settings.owner.id;
+        self.wired.commons.offers.belong_to(owner);
+    }
+
     /// This is what others have that the room goes by.
     pub(in crate::room) fn borrow(&mut self, loan: Loan) {
+        self.settle_with_owner();
         let commons = &mut self.wired.commons;
-        commons.offers.belong_to(self.settings.owner.id);
         for offer in loan.offers {
             commons.offers.note(offer);
         }
@@ -385,7 +396,7 @@ impl<C: Client> Room<C> {
             !boxes.contains(&variable) || commons.is_underway((keeper, variable))
         });
         for (of, keeper, held) in loan.held {
-            self.take_over((of, keeper), Some(held));
+            self.take_note_of((of, keeper), Some(held));
         }
     }
 
@@ -430,12 +441,12 @@ impl<C: Client> Room<C> {
             is_awaited
         };
         if !is_awaited {
-            self.take_over((of, keeper), held);
+            self.take_note_of((of, keeper), held);
         }
     }
 
     /// What a variable is for something, as others say. Pets and bots have none of other rooms.
-    fn take_over(&mut self, (of, keeper): (SharedId, Keeper), held: Option<Held>) {
+    fn take_note_of(&mut self, (of, keeper): (SharedId, Keeper), held: Option<Held>) {
         if of.room != self.id.get() && matches!(keeper, Keeper::Somebody(..=0)) {
             return;
         }

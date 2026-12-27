@@ -7,18 +7,21 @@
 //! Nothing here waits for a client without a limit. One that opens a socket and says nothing, or
 //! that stops reading what it is sent, would otherwise hold its place for ever.
 
+use std::net::SocketAddr;
 use std::sync::mpsc::Sender;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use polaris_protocol::Packet;
+use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
+use tokio::sync::watch;
 use tokio::time::timeout;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
-use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Role, WebSocketConfig};
 use tokio_tungstenite::tungstenite::{Bytes, Error, Message, handshake::server as handshake};
 
 use crate::connection::{CloseReason, ConnectionEvent, ConnectionId, Outbound, Queue, Source};
@@ -27,6 +30,7 @@ use crate::policy::{self, CROSS_DOMAIN_POLICY, FirstByte};
 use crate::rate_limit::{GlobalLimit, RateLimiter, UnixSeconds, Verdict};
 use crate::server::ServerConfig;
 use crate::stream::{Packets, Received};
+use crate::web::{Head, Line, Manner, WebReply};
 
 /// Serves a client until it goes, telling `events` of everything it does.
 pub(crate) async fn serve<E: From<ConnectionEvent>>(
@@ -34,8 +38,9 @@ pub(crate) async fn serve<E: From<ConnectionEvent>>(
     stream: TcpStream,
     config: &ServerConfig,
     events: &Sender<E>,
+    is_closing: watch::Receiver<bool>,
 ) {
-    let Some((socket, source)) = shake_hands(id, stream, config).await else {
+    let Some((socket, source)) = shake_hands(id, stream, config, is_closing).await else {
         return;
     };
     let (outbound, queue) = Outbound::new(id, config.write_queue);
@@ -61,60 +66,138 @@ pub(crate) async fn serve<E: From<ConnectionEvent>>(
     }
 }
 
-/// Completes the WebSocket handshake with a client the hotel is open to.
+/// Answers whatever a web page asks, until the connection is to be a game connection.
+///
+/// Nobody else waits for this one, so it ends when the server closes, unless it is being answered.
 async fn shake_hands(
     id: ConnectionId,
     stream: TcpStream,
     config: &ServerConfig,
+    mut is_closing: watch::Receiver<bool>,
 ) -> Option<(WebSocketStream<TcpStream>, Source)> {
     // What a room says is small and has to arrive now, not once there is more to go with it.
     if let Err(error) = stream.set_nodelay(true) {
         tracing::debug!(%id, %error, "the socket will batch small packets");
     }
     let peer = stream.peer_addr().ok()?;
-    let mut source = Source {
+    let mut line = Line::new(stream);
+    let mut patience = config.patience;
+    loop {
+        let head = tokio::select! {
+            head = timeout(patience, line.head()) => head,
+            _ = is_closing.wait_for(|is_closing| *is_closing) => return None,
+        };
+        let Ok(Some(head)) = head else {
+            tracing::debug!(%id, "nothing was asked, or nothing that makes sense");
+            return None;
+        };
+        let source = source(peer, &head, config);
+        if head.asks_for_the_game() {
+            let upgraded = timeout(config.patience, upgrade(id, line, &head, config));
+            let socket = upgraded.await.ok().flatten()?;
+            return Some((socket, source));
+        }
+        if !answer(&mut line, head, source, config).await? {
+            return None;
+        }
+        patience = config.web_patience;
+    }
+}
+
+/// Where a request comes from.
+fn source(peer: SocketAddr, head: &Head, config: &ServerConfig) -> Source {
+    let passed_on = config.proxies.header().and_then(|name| {
+        // A header sent twice is one list, and the client may have sent the first.
+        let hops: Vec<&str> = head
+            .headers
+            .get_all(name)
+            .iter()
+            .map(|value| value.to_str().unwrap_or("?"))
+            .collect();
+        config.proxies.passed_on_by(peer.ip(), &hops.join(","))
+    });
+    Source {
         peer,
         is_proxy: config.proxies.trust(peer.ip()),
-        passed_on: None,
+        passed_on,
+    }
+}
+
+/// Answers a web page. Says whether it may ask something else.
+async fn answer(
+    line: &mut Line,
+    head: Head,
+    source: Source,
+    config: &ServerConfig,
+) -> Option<bool> {
+    let web = config.web.as_ref()?;
+    let mut manner = Manner::of(&head, &config.origins);
+    let body = timeout(config.web_patience, line.body(&head));
+    let bare = |status: StatusCode| WebReply {
+        status: status.as_u16(),
+        headers: Vec::new(),
+        body: Vec::new(),
     };
+    let reply = match body.await.ok()?? {
+        Err(status) => {
+            manner.goes_on = false;
+            bare(status)
+        }
+        // A browser that asks whether it may ask.
+        Ok(_) if head.method == "OPTIONS" => {
+            manner.goes_on = false;
+            bare(StatusCode::NO_CONTENT)
+        }
+        Ok(body) => {
+            let address = source.passed_on.unwrap_or_else(|| source.peer.ip());
+            let request = head.into_request(address.to_canonical(), body);
+            web.answer(request, config.patience).await
+        }
+    };
+    timeout(config.patience, line.reply(&reply, &manner))
+        .await
+        .ok()??;
+    Some(manner.goes_on)
+}
+
+/// Turns a connection into a game connection, for a page the hotel is open to.
+async fn upgrade(
+    id: ConnectionId,
+    mut line: Line,
+    head: &Head,
+    config: &ServerConfig,
+) -> Option<WebSocketStream<TcpStream>> {
+    let mut request = handshake::Request::new(());
+    request.method_mut().clone_from(&head.method.parse().ok()?);
+    *request.uri_mut() = head.target.parse().ok()?;
+    request.headers_mut().clone_from(&head.headers);
+
+    let origin = head.headers.get("origin");
+    let origin = origin.and_then(|origin| origin.to_str().ok());
+    let is_welcome = config.origins.allow(origin);
+    let mut answer = Vec::new();
+    if is_welcome {
+        let response = handshake::create_response(&request)
+            .inspect_err(|error| tracing::debug!(%id, %error, "the handshake failed"))
+            .ok()?;
+        handshake::write_response(&mut answer, &response).ok()?;
+    } else {
+        tracing::warn!(%id, ?origin, "a page the hotel is not open to");
+        answer.extend_from_slice(
+            b"HTTP/1.1 403 Forbidden\r\nVary: Origin\r\nConnection: close\r\n\
+              Content-Length: 16\r\n\r\nOrigin forbidden",
+        );
+    }
+    line.stream.write_all(&answer).await.ok()?;
+    if !is_welcome {
+        return None;
+    }
 
     let mut limits = WebSocketConfig::default();
     limits.max_message_size = Some(config.max_message);
     limits.max_frame_size = Some(config.max_message);
-    let admit = |request: &handshake::Request, response: handshake::Response| {
-        let origin = request.headers().get("Origin");
-        let origin = origin.and_then(|origin| origin.to_str().ok());
-        if !config.origins.allow(origin) {
-            tracing::warn!(%id, peer = %peer, ?origin, "a page the hotel is not open to");
-            let mut refusal = handshake::ErrorResponse::new(Some("Origin forbidden".to_owned()));
-            *refusal.status_mut() = StatusCode::FORBIDDEN;
-            return Err(refusal);
-        }
-        source.passed_on = config.proxies.header().and_then(|name| {
-            // A header sent twice is one list, and the client may have sent the first.
-            let hops: Vec<&str> = request
-                .headers()
-                .get_all(name)
-                .iter()
-                .map(|value| value.to_str().unwrap_or("?"))
-                .collect();
-            config.proxies.passed_on_by(peer.ip(), &hops.join(","))
-        });
-        Ok(response)
-    };
-
-    let shaken = tokio_tungstenite::accept_hdr_async_with_config(stream, admit, Some(limits));
-    match timeout(config.patience, shaken).await {
-        Ok(Ok(socket)) => Some((socket, source)),
-        Ok(Err(error)) => {
-            tracing::debug!(%id, %error, "the handshake failed");
-            None
-        }
-        Err(_) => {
-            tracing::debug!(%id, "the handshake took too long");
-            None
-        }
-    }
+    let (stream, unused) = (line.stream, line.unused);
+    Some(WebSocketStream::from_partially_read(stream, unused, Role::Server, Some(limits)).await)
 }
 
 /// An open connection.

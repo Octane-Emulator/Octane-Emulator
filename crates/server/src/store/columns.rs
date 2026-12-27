@@ -37,3 +37,10 @@ impl Columns {
         })
     }
 }
+
+/// A text for the end of a pattern, in which nothing means anything but itself.
+pub(crate) fn escaped(text: &str) -> String {
+    text.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}

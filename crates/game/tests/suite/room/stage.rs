@@ -7,8 +7,8 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
-    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
-    Pace, Position, Presence, Profile, Rights, Room, Settings, Understanding, VisitId, Voice,
+    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Keys, Layout, Ledger,
+    Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Understanding, VisitId, Voice,
     WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
@@ -19,7 +19,7 @@ pub(super) type Heard = Arc<Mutex<Vec<String>>>;
 
 /// A client that writes down what it hears.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Ear(pub(super) Heard);
+pub(super) struct Ear(pub(super) Heard, Arc<Mutex<Vec<String>>>);
 
 impl Ear {
     /// What it heard since last asked.
@@ -34,7 +34,22 @@ impl Ear {
 
 impl Client for Ear {
     fn send(&self, packet: &Packet) {
-        self.note(in_words(packet));
+        if let Some((words, is_usual)) = of_rules(packet) {
+            // Everybody who comes in is told what rules the room, which mostly is nothing.
+            let mut told = self.1.lock().unwrap();
+            let kind = packet.header().get().to_string();
+            let is_first = !told.contains(&kind);
+            told.push(kind);
+            if !(is_first && is_usual) {
+                self.note(words);
+            }
+            return;
+        }
+        let words = in_words(packet);
+        // Everybody who comes in is told which groups are shown there, which mostly is none.
+        if words != "groups:" {
+            self.note(words);
+        }
     }
 
     fn left(self, why: Departure) {
@@ -90,6 +105,132 @@ impl Ledger for NoLedger {
     }
 }
 
+/// What a packet says of what people put on, or on something.
+fn of_adornments(header: u16, body: &mut PacketReader<'_>) -> String {
+    match header {
+        3920 => {
+            let unit = body.read_i32().unwrap();
+            format!("{unit} looks like {}", body.read_string().unwrap())
+        }
+        3753 => {
+            let (id, is_first) = (body.read_i32().unwrap(), body.read_bool().unwrap());
+            format!("lock {id}? first: {is_first}")
+        }
+        382 => format!("{} is agreed", body.read_i32().unwrap()),
+        770 => format!("{} is done", body.read_i32().unwrap()),
+        _ => "make a room".to_owned(),
+    }
+}
+
+/// What a client is told of what rules the room, and whether it is that nothing does.
+fn of_rules(packet: &Packet) -> Option<(String, bool)> {
+    let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+        .unwrap()
+        .unwrap();
+    let mut body = PacketReader::new(frame.body);
+    Some(match packet.header().get() {
+        1508 => {
+            let on: Vec<u8> = (0..6)
+                .map(|_| u8::from(body.read_bool().unwrap()))
+                .collect();
+            (format!("rules: {on:?}"), on == [0; 6])
+        }
+        5104 => {
+            body.read_i32().unwrap();
+            let is_on = body.read_bool().unwrap();
+            let items: Vec<i32> = (0..body.read_i32().unwrap())
+                .map(|_| body.read_i32().unwrap())
+                .collect();
+            (format!("unseen: {is_on} {items:?}"), !is_on)
+        }
+        5105 => {
+            body.read_i32().unwrap();
+            let are_tied = body.read_bool().unwrap();
+            (format!("hands are tied: {are_tied}"), !are_tied)
+        }
+        354 => {
+            let (unit, item) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+            (format!("handed {item} by {unit}"), false)
+        }
+        6001 => {
+            let item = body.read_i32().unwrap();
+            let is_on = body.read_bool().unwrap();
+            let area: [i32; 4] = std::array::from_fn(|_| body.read_i32().unwrap());
+            let how: [bool; 3] = std::array::from_fn(|_| body.read_bool().unwrap());
+            (format!("{item} hides: {is_on} {area:?} {how:?}"), false)
+        }
+        _ => return None,
+    })
+}
+
+/// Why nothing came of something, or that it is a cannonball that is told of.
+fn refused(body: &mut PacketReader<'_>) -> String {
+    match &*body.read_string().unwrap() {
+        "cannon.png" => return "a cannonball".to_owned(),
+        "wired.error" => return "notice of wired.error".to_owned(),
+        _ => {}
+    }
+    body.read_i32().unwrap();
+    body.read_string().unwrap();
+    let why = body.read_string().unwrap();
+    let why = why.strip_prefix("builder.recolor.error.");
+    why.map_or_else(|| "refused".to_owned(), |why| format!("not painted: {why}"))
+}
+
+/// How many things are of which colour now.
+fn painted(body: &mut PacketReader<'_>) -> String {
+    assert_eq!(body.read_i32().unwrap(), 1);
+    let count = body.read_i32().unwrap();
+    for _ in 0..count {
+        body.read_i32().unwrap();
+    }
+    let parts = [(); 3].map(|()| body.read_i16().unwrap().to_string());
+    format!("{count} painted {}", parts.join(","))
+}
+
+/// What is told of a screen with videos.
+fn of_screen(header: u16, body: &mut PacketReader<'_>) -> String {
+    let screen = body.read_i32().unwrap();
+    match header {
+        1112 => {
+            let lists = (0..body.read_i32().unwrap()).map(|_| {
+                let texts = [(); 3].map(|()| body.read_string().unwrap().into_owned());
+                format!(" {}", texts.join("/"))
+            });
+            let lists: String = lists.collect();
+            let shown = body.read_string().unwrap();
+            format!("screen {screen} may show{lists} and shows '{shown}'")
+        }
+        1411 => {
+            let video = body.read_string().unwrap().into_owned();
+            let [at, lasts, runs] = [(); 3].map(|()| body.read_i32().unwrap());
+            format!("screen {screen} is at {at} of {lasts} of '{video}', {runs}")
+        }
+        _ => format!("screen {screen} goes to {}", body.read_i32().unwrap()),
+    }
+}
+
+/// What is told of a jukebox.
+fn of_music(header: u16, body: &mut PacketReader<'_>) -> String {
+    if header == 105 {
+        return "it is full".to_owned();
+    }
+    if header == 34 {
+        let lasts = body.read_i32().unwrap();
+        let discs = (0..body.read_i32().unwrap()).map(|_| {
+            let disc = body.read_i32().unwrap();
+            format!(" {disc}:{}", body.read_i32().unwrap())
+        });
+        return format!("discs of {lasts}{}", discs.collect::<String>());
+    }
+    match [(); 5].map(|()| body.read_i32().unwrap()) {
+        [-1, -1, -1, -1, -1] => "silence".to_owned(),
+        [song, place, next, then, at] => {
+            format!("plays {song} at {place}, then {next} at {then}, {at} on")
+        }
+    }
+}
+
 /// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
@@ -120,11 +261,13 @@ fn in_words(packet: &Packet) -> String {
             body.read_bytes(8).unwrap();
             format!("set to {}", body.read_string().unwrap())
         }
-        1992 => match &*body.read_string().unwrap() {
-            "furni_placement_error" => "refused".to_owned(),
-            notice => format!("notice of {notice}"),
-        },
+        1992 => refused(&mut body),
+        181 => painted(&mut body),
+        1112 | 1411 | 1554 => of_screen(packet.header().get(), &mut body),
+        34 | 105 | 469 => of_music(packet.header().get(), &mut body),
         558 => "heights have changed".to_owned(),
+        596 => "a box waits no more".to_owned(),
+        3201 => "a box waits".to_owned(),
         1301 => "floor".to_owned(),
         1369 => "things on the walls".to_owned(),
         1778 => "things on the floor".to_owned(),
@@ -184,24 +327,11 @@ fn in_words(packet: &Packet) -> String {
             let unit = body.read_i32().unwrap();
             format!("{unit} {what} {}", body.read_i32().unwrap())
         }
-        3207 => rolled(&mut body),
+        909 => format!("notice {}", body.read_i32().unwrap()),
         3801 => format!("told {}", body.read_string().unwrap()),
+        3920 | 3753 | 382 | 770 | 2064 => of_adornments(packet.header().get(), &mut body),
         other => of_pets(other, &mut body),
     }
-}
-
-/// Somebody or something gets somewhere as if from a roller.
-fn rolled(body: &mut PacketReader<'_>) -> String {
-    let [from_x, from_y, x, y, pieces] = std::array::from_fn(|_| body.read_i32().unwrap());
-    if pieces == 1 {
-        let id = body.read_i32().unwrap();
-        let [_, z] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
-        assert_eq!(body.read_i32().unwrap(), -1, "there is no roller");
-        return format!("{id} rolls to {x},{y} at {z}");
-    }
-    let [_, _, unit] = std::array::from_fn(|_| body.read_i32().unwrap());
-    let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
-    format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
 }
 
 /// Reads a packet about a pet, or about furniture that one has a use for.
@@ -223,6 +353,34 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
             let item = body.read_i32().unwrap();
             format!("item {item} is {}", body.read_i32().unwrap())
         }
+        3431 => {
+            let gate = body.read_i32().unwrap();
+            let is_open = body.read_i32().unwrap() == 1;
+            format!("gate {gate} {}", if is_open { "opens" } else { "shuts" })
+        }
+        2816 => {
+            let tile = body.read_i32().unwrap();
+            format!("tile {tile} is at {}", body.read_i32().unwrap())
+        }
+        3207 => {
+            let [from_x, from_y, x, y, pieces] = std::array::from_fn(|_| body.read_i32().unwrap());
+            if pieces == 1 {
+                let id = body.read_i32().unwrap();
+                let [from, to] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
+                let roller = body.read_i32().unwrap();
+                let by = if roller == -1 {
+                    String::new()
+                } else {
+                    format!(" on {roller}")
+                };
+                return format!(
+                    "{id} rolls from {from_x},{from_y} at {from} to {x},{y} at {to}{by}"
+                );
+            }
+            let [_, _, unit] = std::array::from_fn(|_| body.read_i32().unwrap());
+            let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
+            format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
+        }
         2788 => format!("scratched {} times", body.read_i32().unwrap()),
         2824 => {
             let unit = body.read_i32().unwrap();
@@ -231,7 +389,6 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
         }
         2901 => format!("about {}", body.read_i32().unwrap()),
         2913 => format!("pet refused: {}", body.read_i32().unwrap()),
-        3776 => format!("moved {}", body.read_i32().unwrap()),
         10301 => {
             body.read_i32().unwrap();
             format!("renamed: {}", body.read_i32().unwrap())
@@ -274,8 +431,36 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             })
             .collect::<Vec<_>>()
             .join(" "),
+        3208 => format!("{} hangs no more", body.read_string().unwrap()),
+        2009 | 2187 => {
+            let id = body.read_string().unwrap().into_owned();
+            let (_sprite, _place) = (body.read_i32(), body.read_string().unwrap().into_owned());
+            format!("{id} hangs there, {}", body.read_string().unwrap())
+        }
+        2202 => {
+            let id = body.read_string().unwrap().into_owned();
+            format!("{id} reads {}", body.read_string().unwrap())
+        }
+        2366 => format!("write on {}", body.read_i32().unwrap()),
+        2710 => {
+            let (_count, chosen) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+            format!("lights, {chosen} of them on")
+        }
         1534 => format!("put down {}", body.read_i32().unwrap()),
+        3776 => changed(body),
+        10303 => format!("linked: {}", body.read_i32().unwrap() == 0),
         2703 => format!("picked up {}", body.read_string().unwrap()),
+        2402 => {
+            let groups = (0..body.read_i32().unwrap()).map(|_| {
+                let id = body.read_i32().unwrap();
+                format!(" {id}={}", body.read_string().unwrap())
+            });
+            format!("groups:{}", groups.collect::<String>())
+        }
+        3403 => {
+            let [unit, group, _] = std::array::from_fn(|_| body.read_i32().unwrap());
+            format!("{unit} shows {group}: {}", body.read_string().unwrap())
+        }
         3999 => (0..body.read_i32().unwrap())
             .map(|_| {
                 let sort = body.read_i32().unwrap();
@@ -295,6 +480,63 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             .collect::<Vec<_>>()
             .join(", "),
         9493 => format!("opens link {}", body.read_i32().unwrap()),
+        1451 => format!("{} are picked up at once", body.read_i32().unwrap()),
+        _ => of_boxes(header, body),
+    }
+}
+
+/// Something on the floor looks otherwise, or is somewhere else.
+fn changed(body: &mut PacketReader<'_>) -> String {
+    let id = body.read_i32().unwrap();
+    // Its sprite, where it is and which way it is turned.
+    body.read_bytes(16).unwrap();
+    let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
+    let [_, form] = std::array::from_fn(|_| body.read_i32().unwrap());
+    // What belongs to a group says more than its state.
+    let more = if form == 2 {
+        body.read_i32().unwrap() - 1
+    } else {
+        0
+    };
+    let state = body.read_string().unwrap().into_owned();
+    for _ in 0..more {
+        body.read_string().unwrap();
+    }
+    // The time left, who may use it, and whose it is.
+    body.read_bytes(36).unwrap();
+    let leads_to = body.read_i32().unwrap();
+    match (leads_to, state.as_str()) {
+        (0, "" | "0") => format!("moved {id}"),
+        (0, state) => format!("item {id}: {state}"),
+        _ => format!("item {id}, to {leads_to}: {state}"),
+    }
+}
+
+/// Packets about boxes with a pet in them, and about horses.
+fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
+    match header {
+        546 => {
+            let [id, verdict] = std::array::from_fn(|_| body.read_i32().unwrap());
+            format!(
+                "box {id} is named: {verdict} {}",
+                body.read_string().unwrap()
+            )
+        }
+        2380 => {
+            let id = body.read_i32().unwrap();
+            // Which it is follows where the box says so.
+            let which = body.read_i32().map_or_else(
+                |_| String::new(),
+                |species| {
+                    let breed = body.read_i32().unwrap();
+                    let colour = body.read_string().unwrap().into_owned();
+                    body.read_bytes(8).unwrap();
+                    format!(": {species} {breed} {colour}")
+                },
+            );
+            format!("box {id} asks for a name{which}")
+        }
+        1924 => format!("horse {} looks otherwise", body.read_i32().unwrap()),
         other => panic!("a packet the tests do not know: {other}"),
     }
 }
@@ -367,24 +609,26 @@ fn profile(id: i32) -> Profile {
         favourite_group: None,
         group_role: GroupRole::None,
         groups: Vec::new(),
-        is_in_club: false,
         achievement_score: 0,
         badge_rank: None,
     }
 }
 
-pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
+pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C> {
     Arrival {
+        by: None,
         visit: VisitId::new(visit),
         profile: profile(user),
         rights: Rights::None,
         presence: Presence::default(),
         ears: Ears::default(),
         words: Words::default(),
+        keys: Keys::default(),
         wired: WiredPass::default(),
         understands: Understanding::default(),
         muted_until: 0,
         effect: 0,
+        effect_for: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),
         client: client.clone(),
@@ -426,5 +670,6 @@ pub(super) fn line(voice: Voice, text: &str) -> Line {
         emotion: Emotion::None,
         bubble: 0,
         colour: String::new(),
+        stirs: None,
     }
 }

@@ -237,6 +237,8 @@ pub enum Deed {
     Shuffle(Picks),
     /// It starts the clocks of the room again.
     ResetTimers,
+    /// Switches the dimmer of the room.
+    Dim,
     /// It shows people a message.
     Say {
         /// The message.
@@ -1221,6 +1223,15 @@ impl Deed {
         }
     }
 
+    /// Gives a variable that is not chosen yet.
+    fn give_nothing() -> Self {
+        Self::Give {
+            what: Subject::default(),
+            number: Operand::fresh(),
+            replaces: false,
+        }
+    }
+
     fn change_nothing() -> Self {
         Self::Change {
             what: Subject::default(),
@@ -1239,6 +1250,7 @@ impl Deed {
             },
             EffectKind::Shuffle => Self::Shuffle(picks),
             EffectKind::ResetTimers => Self::ResetTimers,
+            EffectKind::Dim => Self::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Self::Say {
                 message: Message::default(),
                 is_negative: kind == EffectKind::SayOtherwise,
@@ -1316,11 +1328,7 @@ impl Deed {
                 users,
                 resume: Resume::default(),
             },
-            EffectKind::Give => Self::Give {
-                what: Subject::default(),
-                number: Operand::fresh(),
-                replaces: false,
-            },
+            EffectKind::Give => Self::give_nothing(),
             EffectKind::Take => Self::Take(Subject::default()),
             EffectKind::Change => Self::change_nothing(),
             EffectKind::Message => Self::Message(Letter::fresh()),
@@ -1337,6 +1345,7 @@ impl Deed {
             Self::Toggle { .. } => EffectKind::Toggle,
             Self::Shuffle(_) => EffectKind::Shuffle,
             Self::ResetTimers => EffectKind::ResetTimers,
+            Self::Dim => EffectKind::Dim,
             Self::Say {
                 is_negative: false, ..
             } => EffectKind::Say,
@@ -1474,6 +1483,7 @@ impl Deed {
             Self::Message(letter) => letter.links.items.contains(&id),
             Self::Frame(frame) => frame.links.items.contains(&id) || frame.furni.contains(&id),
             Self::ResetTimers
+            | Self::Dim
             | Self::Say { .. }
             | Self::Kick { .. }
             | Self::Bid { .. }
@@ -1525,6 +1535,7 @@ impl Deed {
                 frame.furni.retain(|item| *item != id);
             }
             Self::ResetTimers
+            | Self::Dim
             | Self::Say { .. }
             | Self::Kick { .. }
             | Self::Bid { .. }

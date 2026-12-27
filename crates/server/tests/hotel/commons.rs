@@ -52,7 +52,7 @@ fn lay(tables: &mut Tables, (id, article, room): (i32, i32, i32), x: i32, setup:
 
 /// Rooms 1 and 3 belong to user 1. In both whoever says "more" has the till go up by one, and whoever says "what" is
 /// told what is in it. In room 1 they are told the news of the bank as well.
-fn shared(tables: &mut Tables) {
+pub(crate) fn shared(tables: &mut Tables) {
     rooms(tables);
     let mut bank = sample::room(BANK);
     (bank.owner_id, bank.name) = (1, "Bank".to_owned());
@@ -121,7 +121,7 @@ fn fill(tables: &mut Tables, number: i32) {
 }
 
 /// What somebody is told is in the till, and the news, once word has gone round.
-async fn told(client: &mut Client) -> String {
+pub(crate) async fn told(client: &mut Client) -> String {
     tokio::time::sleep(Duration::from_millis(250)).await;
     talk(client, "what").await;
     line(client, WHISPER).await.0

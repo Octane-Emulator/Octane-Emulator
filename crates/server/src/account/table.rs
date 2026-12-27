@@ -7,9 +7,18 @@ use polaris_game::room::profile::{Backdrop, Gender, Group, NameStyle, Pose};
 use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
-use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
+use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
+use crate::clothing::table as clothing;
+use crate::club::{Club, Membership, table as club};
+use crate::effect::{Owned, table as effects};
+use crate::friend::{FriendList, table as friends};
+use crate::guild::invitation::table as invitations;
+use crate::guild::table as guilds;
+use crate::moderation::records::Sanction;
+use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
+use crate::purse::{Purse, table as money};
 use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
 
@@ -18,8 +27,12 @@ type Conn = Prepared<PooledConn>;
 /// The columns of a rank `r`, under names no other table uses.
 const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
      r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
-     r.log_commands AS rank_logs_commands, r.max_rooms AS rank_rooms, \
-     r.max_favourite_rooms AS rank_favourites";
+     r.log_commands AS rank_logs_commands, r.room_effect AS rank_effect, r.max_rooms AS rank_rooms, \
+     r.max_favourite_rooms AS rank_favourites, r.max_friends AS rank_friends, \
+     COALESCE(r.auto_credits_amount, 0) AS rank_credits, \
+     COALESCE(r.auto_pixels_amount, 0) AS rank_duckets, \
+     COALESCE(r.auto_points_amount, 0) AS rank_points, \
+     COALESCE(r.auto_gotw_amount, 0) AS rank_week";
 
 /// Finds whose ticket this is, and spends it unless it is to be kept.
 ///
@@ -103,21 +116,28 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let rank = rank(conn, &mut row)?;
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
-    let account = account(&mut row, rank, chat, navigator)?;
-    Ok(Some(Account {
-        favourites: estate::favourites(conn, user)?,
-        groups: groups(conn, user)?,
-        ..account
-    }))
-}
-
-/// The groups somebody is in, and has not only asked to be.
-fn groups(conn: &mut Conn, user: i32) -> Result<Vec<i32>, StoreError> {
-    Ok(conn.exec(
-        "SELECT DISTINCT guild_id FROM guilds_members WHERE user_id = ? AND level_id < 3 \
-         ORDER BY guild_id LIMIT 100",
-        (user,),
-    )?)
+    let favourites = estate::favourites(conn, user)?;
+    let wardrobe = (clothing::of(conn, user)?, effects::of(conn, user)?);
+    let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
+    let clubs = [
+        club::membership(conn, user, Club::Habbo)?,
+        club::membership(conn, user, Club::Builders)?,
+    ];
+    let guilds = (guilds::of(conn, user)?, invitations::count(conn, user)?);
+    let purse = money::purse(conn, user, row.get("credits")?)?;
+    let known = Known {
+        purse,
+        rank,
+        favourites,
+        wardrobe,
+        navigator,
+        chat,
+        friends,
+        clubs,
+        guilds,
+        sanctions: moderation::sanctions(conn, user)?,
+    };
+    account(&mut row, known).map(Some)
 }
 
 /// One row of it all. The user comes first: a name that their settings use as well is then theirs.
@@ -126,18 +146,16 @@ fn groups(conn: &mut Conn, user: i32) -> Result<Vec<i32>, StoreError> {
 fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
     Ok(conn.exec_first(
         format!(
-            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, \
+            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, u.credits, \
                  u.account_created, u.last_online, \
              u.background_id, u.background_stand_id, u.background_overlay_id, \
              u.background_card_id, u.background_border_id, \
              u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
              s.*, \
              {RANK}, \
-             g.id AS group_id, g.name AS group_name, \
+             g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
+             g.state AS group_state, \
              i.icon_key, v.display_order, \
-             (SELECT MAX(c.timestamp_start + c.duration) FROM users_subscriptions c \
-              WHERE c.user_id = u.id AND c.subscription_type = 'HABBO_CLUB' AND c.active = 1) \
-                 AS club_until, \
              p.text AS prefix_text, p.color AS prefix_colour, p.icon AS prefix_icon, \
              p.effect AS prefix_effect, p.font AS prefix_font \
          FROM users u \
@@ -164,8 +182,16 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         prefix: row.get("rank_prefix")?,
         prefix_colour: row.get("rank_prefix_colour")?,
         logs_commands: row.flag("rank_logs_commands")?,
+        effect: row.get("rank_effect")?,
         most_rooms: row.get("rank_rooms")?,
         most_favourites: row.get("rank_favourites")?,
+        most_friends: row.get("rank_friends")?,
+        allowance: Allowance {
+            credits: row.get("rank_credits")?,
+            duckets: row.get("rank_duckets")?,
+            points: row.get("rank_points")?,
+            week: row.get("rank_week")?,
+        },
         permissions: permissions(conn, id)?,
     })
 }
@@ -237,12 +263,37 @@ pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result
     )?)
 }
 
-/// All of an account but the lists that go with it.
+/// What is known of somebody from other tables than their own.
+struct Known {
+    purse: Purse,
+    rank: Rank,
+    favourites: Vec<i32>,
+    /// The clothing they have that is sold, and their effects.
+    wardrobe: (Vec<i32>, Vec<Owned>),
+    navigator: Personal,
+    chat: ChatRecord,
+    friends: FriendList,
+    clubs: [Membership; 2],
+    /// The groups they are in, and how many they were asked to join.
+    guilds: (Vec<i32>, i32),
+    /// What was done to them.
+    sanctions: Vec<Sanction>,
+}
+
 fn account(
     row: &mut Columns,
-    rank: Rank,
-    chat: ChatRecord,
-    navigator: Personal,
+    Known {
+        purse,
+        rank,
+        favourites,
+        wardrobe: (clothing, effects),
+        navigator,
+        chat,
+        friends,
+        clubs: [club, builders],
+        guilds: (guilds, invitations),
+        sanctions,
+    }: Known,
 ) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
@@ -256,7 +307,9 @@ fn account(
         },
         rank,
         home_room: row.get("home_room")?,
-        favourites: Vec::new(),
+        favourites,
+        clothing,
+        effects,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
             background: row.get("background_id")?,
@@ -271,11 +324,11 @@ fn account(
             offset_y: row.get("profile_avatar_offset_y")?,
         },
         name_style: name_style(row)?,
-        favourite_group: row
-            .get::<Option<i32>>("group_id")?
-            .map(|id| row.get("group_name").map(|name| Group { id, name }))
-            .transpose()?,
-        groups: Vec::new(),
+        favourite_group: group(row)?,
+        guilds,
+        invitations,
+        purse,
+        space: (row.get("rent_space_id")?, row.get("rent_space_endtime")?),
         achievement_score: row.get("achievement_score")?,
         respect: Respect {
             received: row.get("respects_received")?,
@@ -285,15 +338,38 @@ fn account(
         },
         joined: row.get_or("account_created", 0)?,
         last_here: row.get("last_online")?,
-        club_until: row.get_or("club_until", 0)?,
+        club,
+        builders,
+        club_gifts: row.get_or("hc_gifts_claimed", 0)?,
         may_change_name: row.flag("allow_name_change")?,
         may_trade: row.flag("can_trade")?,
         has_earned_trading: row.flag("perk_trade")?,
         is_safety_locked: row.flag("safety_locked")?,
+        sanctions,
+        tool_window: [
+            row.get("modtool_window_x")?,
+            row.get("modtool_window_y")?,
+            row.get("modtool_window_width")?,
+            row.get("modtool_window_height")?,
+        ],
         preferences: preferences(row)?,
         navigator,
         chat,
+        friends,
     })
+}
+
+/// The group they show, if there still is one.
+fn group(row: &mut Columns) -> Result<Option<Group>, StoreError> {
+    let Some(id) = row.get("group_id")? else {
+        return Ok(None);
+    };
+    Ok(Some(Group {
+        id,
+        name: row.get("group_name")?,
+        badge: row.get("group_badge")?,
+        state: row.get("group_state")?,
+    }))
 }
 
 fn name_style(row: &mut Columns) -> Result<NameStyle, StoreError> {
@@ -348,6 +424,11 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
         ignores_bots: row.flag("ignore_bots")?,
         ignores_pets: row.flag("ignore_pets")?,
     })
+}
+
+/// Writes down what somebody looks like.
+pub(crate) fn dress(conn: &mut Conn, user: i32, figure: &str) -> Result<(), StoreError> {
+    Ok(conn.exec_drop("UPDATE users SET look = ? WHERE id = ?", (figure, user))?)
 }
 
 #[cfg(test)]

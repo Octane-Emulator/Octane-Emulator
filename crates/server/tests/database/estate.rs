@@ -78,7 +78,9 @@ fn a_new_room_is_as_its_owner_wants_it() {
     };
     let id = hotel.store.create_room(&new, 1_234).unwrap();
     assert_eq!(hotel.store.count_rooms(2).unwrap(), 1);
+    hotel.store.set_roller_speed(id, -1).unwrap();
     let (room, standing) = hotel.store.room(id, 2, 1_000).unwrap().unwrap();
+    assert_eq!(room.roller_speed, -1);
     assert!(standing.is_owner && !standing.may_like());
     assert_eq!((room.id, room.owner_id, room.score), (id, 2, 0));
     assert_eq!(

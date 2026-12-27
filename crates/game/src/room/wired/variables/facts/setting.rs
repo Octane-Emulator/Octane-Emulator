@@ -190,7 +190,7 @@ impl<C: Client> Room<C> {
         let (x, y) = (i32::from(from.x), i32::from(from.y));
         let to = square(stride.x.unwrap_or(x), stride.y.unwrap_or(y));
         let manner = Manner::plain(stride.is_still, stride.pace);
-        if !to.is_some_and(|to| self.put_at(&manner, who, to)) {
+        if !to.is_some_and(|to| self.put_somebody_at(&manner, who, to)) {
             return;
         }
         for (name, before) in [(COLUMN, stride.x.map(|_| x)), (ROW, stride.y.map(|_| y))] {
@@ -206,7 +206,8 @@ impl<C: Client> Room<C> {
         };
         let (id, at) = (unit.id(), unit.position());
         let manner = Manner::plain(manner.is_still, manner.pace);
-        let mut go = |to: Option<Position>| to.is_some_and(|to| self.put_at(&manner, who, to));
+        let mut go =
+            |to: Option<Position>| to.is_some_and(|to| self.put_somebody_at(&manner, who, to));
         match name {
             COLUMN => go(square(number, at.y.into())),
             ROW => go(square(at.x.into(), number)),
@@ -284,6 +285,7 @@ impl<C: Client> Room<C> {
             to,
             rotation,
             z: Some(z),
+            picked: None,
             slides: is_only_raised,
             escort: None,
         };
@@ -306,7 +308,7 @@ impl<C: Client> Room<C> {
         if item.state.trim() == state {
             return false;
         }
-        self.show_state(id, state, false);
+        self.show_new_state(id, state, false);
         true
     }
 

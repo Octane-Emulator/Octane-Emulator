@@ -2,12 +2,20 @@
 
 use std::sync::Arc;
 
+use super::adorning::Objection;
 use super::bot::BotEntry;
+use super::cracking::Broken;
+use super::curios::Endowment;
+use super::letting::Space;
+use super::mystery::Pair;
 use super::pet::PetEntry;
+use super::plants::Plant;
+use super::rights::Rights;
+use super::spending::End;
 use super::visitor::VisitId;
 use super::wired::{LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry};
 use crate::furniture::wired::{Family, Form, Offer, Setup};
-use crate::furniture::{Item, ItemId, Record};
+use crate::furniture::{Item, ItemId, Lights, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
 ///
@@ -16,6 +24,17 @@ use crate::furniture::{Item, ItemId, Record};
 pub trait Ledger: Send + 'static {
     /// Takes an entry. Must not wait: the whole room does, for as long as this takes.
     fn enter(&self, entry: Entry);
+}
+
+/// Somebody in the room, for whoever is looking for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Encounter {
+    /// As what the hotel knows them.
+    pub visit: VisitId,
+    /// The number they go by in the room.
+    pub unit: i32,
+    /// What they may do there.
+    pub rights: Rights,
 }
 
 /// Something that happened to a piece of furniture, a bot or a pet.
@@ -29,12 +48,82 @@ pub enum Entry {
     Changed(Record),
     /// It was taken out of the room by whom, and is back with its owner.
     PickedUp(VisitId, Box<Item>),
+    /// Somebody has given up what was theirs by [`Command::GiveUp`](super::Command::GiveUp). It is out
+    /// of the room, and nowhere else yet.
+    GivenUp(VisitId, Box<Item>),
+    /// It was torn off the wall, and is no more.
+    Discarded(ItemId),
+    /// Somebody has put on what a mannequin wears, and looks like this from now on.
+    Dressed(VisitId, String),
+    /// Whether everybody may show everybody else out now.
+    KickWars(bool),
+    /// Something was not done, which the hotel has words for.
+    Objected(VisitId, Objection),
+    /// Its rent has run out, and it is no more. This user had it.
+    RanOut(ItemId, i32),
+    /// Somebody wants to rent something of theirs for longer, or, if this is so, to have it for good. It is
+    /// a copy of this piece of furniture.
+    RentAsked(VisitId, ItemId, i32, bool),
+    /// Somebody has touched the pole for notes, and is to be told what it is for.
+    TouchedPole(VisitId),
+    /// Whoever's gift it is has opened it. What is in it is theirs from now on, and the box is no
+    /// more, though it may be seen in the room for a while yet.
+    Unwrapped(Box<Item>),
+    /// Somebody uses up something of theirs, for this. It is answered with
+    /// [`Command::Spent`](super::Command::Spent), and nobody takes it before.
+    UsedUp(VisitId, End, Box<Item>),
+    /// Something is broken, and is to be emptied. Once that is done it is answered with
+    /// [`Command::BreakUp`](super::Command::BreakUp).
+    Broken(Broken),
+    /// Two people have opened a box together, and are to have what is in it.
+    Unlocked(Pair),
+    /// Somebody wants to know who rents a space, and what it costs.
+    SpaceAsked(VisitId, Space),
+    /// Somebody wants to rent a space. Once it is paid for it is answered with
+    /// [`Command::LetSpace`](super::Command::LetSpace).
+    SpaceWanted(VisitId, Space),
+    /// This user does not rent this space any more. They have back what they had in it.
+    Vacated(ItemId, i32),
+    /// Somebody has come to a way out, which leads to the room of this number.
+    WayOut(VisitId, i32),
+    /// Somebody is to have an effect.
+    Endowed(VisitId, Endowment),
+    /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.
+    Met(Encounter, Option<Encounter>),
+    /// Everybody who is awake, as was asked for with this number.
+    Awake(u32, Vec<i32>),
+    /// Somebody has put a disc in this jukebox. It is in the room, and nobody has it.
+    DiscIn(VisitId, ItemId, ItemId),
+    /// A disc is out of this jukebox, and back with its owner.
+    DiscOut(ItemId, Box<Item>),
+    /// This is the jukebox of the room from now on. It is answered with
+    /// [`Command::LoadDiscs`](super::Command::LoadDiscs).
+    JukeboxIn(ItemId),
+    /// There is no jukebox in the room any more.
+    JukeboxOut,
+    /// The room closes. This disc plays, and is as many milliseconds along.
+    Played(Option<(ItemId, u32)>),
+    /// This is how far a plant is. `None` when it is no plant in the room any more.
+    Grown(ItemId, Option<Plant>),
     /// These were taken out all at once, and are back with their owner: they all have the same.
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
     /// Something got a variable that is for good, lost it, or it is another number now.
     Variable(VariableEntry),
+    /// Somebody is in a teleporter, and the room does not know where it leads. It is answered with
+    /// [`Command::Lead`](super::Command::Lead).
+    Boarded(VisitId, ItemId),
+    /// Somebody is in a hopper, which is of this kind of furniture. It is answered in the same way, with any other that
+    /// is.
+    Hopped(VisitId, ItemId, i32),
+    /// Somebody sets off for the other room that the teleporter they are in leads to.
+    Departed(VisitId),
+    /// Somebody has two teleporters of theirs lead to each other. Once that is written down it is answered with
+    /// [`Command::Link`](super::Command::Link).
+    Relinked(VisitId, ItemId, ItemId),
+    /// The room is lit otherwise.
+    Lit(Box<Lights>),
     /// Wired gives a user rights in the room, or takes them.
     Rights(i32, bool),
     /// A stack has sent something through a Link, for whatever hears that.
@@ -46,7 +135,7 @@ pub enum Entry {
     /// Something has become of a variable that several rooms go by.
     Shared(SharedNews),
     /// Somebody opens a box, or sends in a form for one of some family, that has something on it which the other rooms of
-    /// the owner offer. The room is to be told with [`Command::Consult`](super::Command::Consult) what that is.
+    /// the owner offer. The room is to be told with [`WiredCommand::Consult`](super::WiredCommand::Consult) what that is.
     Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
     /// Something that happened to a bot.
     Bot(BotEntry),

@@ -407,7 +407,7 @@ impl<C: Client> Room<C> {
                 ..event
             },
             (Parcel::Frame(texts), Trigger::Frame(intake)) => {
-                let scope = self.take_in(intake, texts, &mut arrival);
+                let scope = self.take_delivery_in(intake, texts, &mut arrival);
                 Event {
                     scope: Some(scope),
                     arrival: Some(Arc::new(arrival)),
@@ -419,7 +419,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Takes what a trigger wants out of a frame. What is to be a variable is one of the stack.
-    fn take_in(
+    fn take_delivery_in(
         &mut self,
         intake: &Intake,
         texts: &[(String, String)],

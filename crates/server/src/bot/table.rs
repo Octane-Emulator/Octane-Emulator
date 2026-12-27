@@ -1,5 +1,6 @@
 //! Everybody's bots, and what barkeepers have.
 
+use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, params};
 use polaris_game::floor::{Direction, Position};
 use polaris_game::furniture::Owner;
@@ -41,6 +42,15 @@ pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<Bot>, StoreError
     )?;
     let lodgers = lodgers(rows)?;
     Ok(lodgers.into_iter().map(|lodger| lodger.bot).collect())
+}
+
+/// One bot, if there is such a one and the hotel knows what it does.
+pub(crate) fn one<C: Queryable>(
+    conn: &mut Prepared<C>,
+    bot: i32,
+) -> Result<Option<Bot>, StoreError> {
+    let bots = lodgers(conn.exec(format!("{BOTS} WHERE b.id = ?"), (bot,))?)?;
+    Ok(bots.into_iter().next().map(|lodger| lodger.bot))
 }
 
 /// Writes down that a bot is in no room, and what has been made of it.

@@ -687,8 +687,8 @@ impl Source<'_> {
             | EffectKind::Change
             | EffectKind::Message
             | EffectKind::Frame => ("", 0),
-            // This one was its delay and nothing else.
-            EffectKind::ResetTimers => (self.old, LONGEST_DELAY),
+            // These were their delay and nothing else.
+            EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
             EffectKind::Say | EffectKind::SayOtherwise if rest.is_empty() => ("", 0),
             EffectKind::Toggle | EffectKind::Teleport | EffectKind::WalkTo => {
@@ -834,6 +834,7 @@ impl Source<'_> {
             EffectKind::ResetTimers => Deed::ResetTimers,
             EffectKind::Message => Deed::Message(self.letter()),
             EffectKind::Frame => Deed::Frame(self.frame()),
+            EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
@@ -897,11 +898,7 @@ impl Source<'_> {
                 users: self.users(),
                 push: self.push(),
             },
-            EffectKind::PushFar => Deed::PushFar {
-                users: self.users(),
-                push: self.push(),
-                squares: Push::squares(self.field(|text| &text.tile_count).unwrap_or_default()),
-            },
+            EffectKind::PushFar => self.push_far(),
             EffectKind::Freeze => Deed::Freeze {
                 users: self.users(),
                 freeze: self.freeze(),
@@ -921,6 +918,14 @@ impl Source<'_> {
         Effect {
             delay: self.delay(kind),
             deed,
+        }
+    }
+
+    fn push_far(&self) -> Deed {
+        Deed::PushFar {
+            users: self.users(),
+            push: self.push(),
+            squares: Push::squares(self.field(|text| &text.tile_count).unwrap_or_default()),
         }
     }
 
@@ -1520,6 +1525,7 @@ impl Text {
             | Deed::Chase(picks)
             | Deed::Flee(picks) => Self::with(picks),
             Deed::ResetTimers
+            | Deed::Dim
             | Deed::Give { .. }
             | Deed::Take(_)
             | Deed::Change { .. }

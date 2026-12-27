@@ -6,7 +6,9 @@
 use std::collections::{BTreeSet, HashMap};
 
 use polaris_game::furniture::Nature;
-use polaris_game::{Command, Delivery, Item, ItemId, LinkStanding, LinkWish, Shipment, VisitId};
+use polaris_game::{
+    Delivery, Item, ItemId, LinkStanding, LinkWish, Shipment, VisitId, WiredCommand,
+};
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
@@ -114,7 +116,10 @@ impl Hotel {
             rooms.extend(before.rooms());
         }
         for room in rooms {
-            self.tell_room(room, Command::ConnectLinks(user, networks.heard_in(room)));
+            self.tell_room(
+                room,
+                WiredCommand::ConnectLinks(user, networks.heard_in(room)).into(),
+            );
         }
         self.switchboard.networks.insert(user, networks);
     }
@@ -124,7 +129,7 @@ impl Hotel {
         for (&user, networks) in &self.switchboard.networks {
             let heard = networks.heard_in(room);
             if !heard.is_empty() {
-                self.tell_room(room, Command::ConnectLinks(user, heard));
+                self.tell_room(room, WiredCommand::ConnectLinks(user, heard).into());
             }
         }
     }
@@ -159,7 +164,7 @@ impl Hotel {
 
     /// Something has gone through a Link, and comes out of whatever hears that. In a room that is not open nothing hears
     /// anything, and there is nobody to tell later.
-    pub(super) fn deliver(&self, from: i32, shipment: &Shipment) {
+    pub(super) fn send_on(&self, from: i32, shipment: &Shipment) {
         let Some(networks) = self.switchboard.networks.get(&shipment.owner) else {
             return;
         };
@@ -169,7 +174,10 @@ impl Hotel {
                 shipment: shipment.clone(),
                 from,
             };
-            self.tell_room(receiver.room, Command::Deliver(Box::new(delivery)));
+            self.tell_room(
+                receiver.room,
+                WiredCommand::Deliver(Box::new(delivery)).into(),
+            );
         }
     }
 }

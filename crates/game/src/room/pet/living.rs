@@ -64,6 +64,13 @@ impl Clock {
     }
 }
 
+impl Clock {
+    /// It does not stroll for the next few seconds.
+    pub(super) const fn stand_about(&mut self) {
+        self.stand = Countdown::of(seconds(3));
+    }
+}
+
 impl Companion {
     /// Lets some cycles go by for a pet.
     pub(super) fn live(&mut self, cycles: u32, scene: &mut Scene<'_>) {

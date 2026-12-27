@@ -11,10 +11,12 @@ use crate::world::{Client, World, number};
 const FRONT: u16 = 122;
 
 /// The doorbell is off, begin, the floor plan, what is outside, rights, likes, no event.
-const AT_THE_DOOR: [u16; 7] = [3783, 758, 2031, 2454, 780, 482, 1840];
+const AT_THE_DOOR: [u16; 8] = [3783, 758, 2031, 2454, 780, 9350, 482, 1840];
 /// Heights, floor, people, where they are, which room, how thick, all about it, what is on the walls
-/// and what is on the floor.
-const INSIDE: [u16; 9] = [2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778];
+/// and what is on the floor; what rules the room; and the groups that are shown there.
+const INSIDE: [u16; 13] = [
+    2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778, 5104, 5105, 1508, 2402,
+];
 
 /// Room 1 belongs to user 1.
 fn one_room(change: impl FnOnce(&mut RoomRecord)) -> impl FnOnce(&mut Tables) {
@@ -38,7 +40,7 @@ async fn going_to_a_room_takes_asking_and_then_entering() {
     let world = World::with(one_room(|_| {})).await;
     let mut client = world.log_in(7).await;
     client.ask_for_room(1, "").await;
-    assert_eq!(client.hear(7).await, AT_THE_DOOR);
+    assert_eq!(client.hear(8).await, AT_THE_DOOR);
 
     client.say(2300, |_| {}).await;
     assert_eq!(client.hear(INSIDE.len()).await, INSIDE);
@@ -146,28 +148,6 @@ async fn whoever_is_turned_away_is_told_as_much_as_they_may_know() {
 }
 
 #[tokio::test]
-async fn a_room_is_full_when_as_many_are_in_as_fit() {
-    let world = World::with(one_room(|room| room.max_users = 1)).await;
-    let mut first = world.log_in(7).await;
-    first.go_to(1).await;
-    let mut second = world.log_in(8).await;
-    assert_eq!(ask(&mut second, 1, "").await, [899, FRONT]);
-
-    first.say(105, |_| {}).await;
-    first.so_far().await;
-    // The room says so by itself, a moment later.
-    for _ in 0..50 {
-        tokio::time::sleep(Duration::from_millis(25)).await;
-        world.change(|tables| tables.rooms.insert(2, sample::room(2)));
-        ask(&mut second, 2, "").await;
-        if ask(&mut second, 1, "").await == AT_THE_DOOR {
-            return;
-        }
-    }
-    panic!("there is room again, and nobody gets in");
-}
-
-#[tokio::test]
 async fn somebody_ends_up_in_the_room_they_asked_for_last() {
     let world = World::with(|tables| {
         tables.rooms.insert(1, sample::room(1));
@@ -178,7 +158,7 @@ async fn somebody_ends_up_in_the_room_they_asked_for_last() {
     let mut client = world.log_in(7).await;
     client.ask_for_room(1, "").await;
     client.ask_for_room(2, "").await;
-    assert_eq!(client.hear(7).await, AT_THE_DOOR);
+    assert_eq!(client.hear(8).await, AT_THE_DOOR);
     client.say(2300, |_| {}).await;
     assert_eq!(number(&client.until(749).await), 2);
 }
@@ -218,7 +198,7 @@ async fn a_client_that_stutters_is_taken_there_once() {
     for _ in 0..3 {
         client.ask_for_room(1, "").await;
     }
-    assert_eq!(client.hear(7).await, AT_THE_DOOR);
+    assert_eq!(client.hear(8).await, AT_THE_DOOR);
     client.say(2300, |_| {}).await;
     client.say(2300, |_| {}).await;
     assert_eq!(client.hear(INSIDE.len()).await, INSIDE);

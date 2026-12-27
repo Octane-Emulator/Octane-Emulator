@@ -9,7 +9,9 @@ use polaris_game::furniture::wired::{
     Selector, Setup, SharedId, Sorts, Sought, Subject, Trigger, UserSource, Variable,
     VariableWatch, Words, Written,
 };
-use polaris_game::{Command, Entry, Held, ItemId, Keeper, Loan, Needs, Settings, SharedNews, Told};
+use polaris_game::{
+    Command, Entry, Held, ItemId, Keeper, Loan, Needs, Settings, SharedNews, Told, WiredCommand,
+};
 use polaris_runtime::Room as _;
 
 use super::super::bots::{bot, standing};
@@ -187,7 +189,7 @@ fn told(stage: &Stage) -> Vec<SharedNews> {
 
 fn hears(stage: &mut Stage, of: SharedId, what: Told, is_own: bool) {
     let news = SharedNews { of, what };
-    stage.room.apply(Command::HearOf(news, is_own));
+    stage.room.apply(WiredCommand::HearOf(news, is_own).into());
 }
 
 /// The number something was said to have, if anything was.
@@ -313,7 +315,7 @@ impl Town {
             self.written.insert(keeper, held.number.unwrap());
         }
         for (place, letters) in self.letters.iter_mut().enumerate() {
-            letters.push_back(Command::HearOf(news, place == from));
+            letters.push_back(WiredCommand::HearOf(news, place == from).into());
         }
     }
 
@@ -434,7 +436,7 @@ fn a_shared_variable_that_was_not_for_good_for_a_while_goes_by_the_others_again(
             numbers: vec![availability],
             ..Form::default()
         };
-        let set = Command::SetBox(owner, own.item, Family::Maker, Some(Box::new(form)));
+        let set = WiredCommand::SetBox(owner, own.item, Family::Maker, Some(Box::new(form))).into();
         stage.room.apply(set);
     };
     stage.say(owner, "set");
@@ -471,7 +473,7 @@ fn others_hear_what_everybody_has_once_a_variable_is_shared() {
         ..Form::default()
     };
     let id = ItemId::new(BORROWED);
-    let set = Command::SetBox(owner, id, Family::Maker, Some(Box::new(form)));
+    let set = WiredCommand::SetBox(owner, id, Family::Maker, Some(Box::new(form))).into();
     stage.room.apply(set);
     assert_eq!(numbers(&told(&stage)), [Some(9)]);
 }
@@ -497,11 +499,11 @@ fn nobody_writes_to_what_is_still_being_looked_up() {
     };
     let neighbours = Arc::new([Neighbour::new("Bank", offer.clone())]);
     let form = Some((Family::Maker, Box::new(form("safe"))));
-    let set = Command::Consult(owner, id, form, neighbours);
+    let set = WiredCommand::Consult(owner, id, form, neighbours).into();
     stage.room.apply(set);
     stage
         .room
-        .apply(Command::NoteOffer(Arc::new(offer.clone())));
+        .apply(WiredCommand::NoteOffer(Arc::new(offer.clone())).into());
     stage.pages.take_all();
 
     stage.say(visit, "more");
@@ -512,7 +514,9 @@ fn nobody_writes_to_what_is_still_being_looked_up() {
         variables: [TILL].into(),
         held: Vec::new(),
     };
-    stage.room.apply(Command::Borrow(Box::new(older)));
+    stage
+        .room
+        .apply(WiredCommand::Borrow(Box::new(older)).into());
     stage.say(visit, "more");
     assert_eq!(told(&stage), []);
     let loan = Loan {
@@ -520,7 +524,9 @@ fn nobody_writes_to_what_is_still_being_looked_up() {
         variables: [safe].into(),
         held: vec![(safe, Keeper::Room, held(40))],
     };
-    stage.room.apply(Command::Borrow(Box::new(loan)));
+    stage
+        .room
+        .apply(WiredCommand::Borrow(Box::new(loan)).into());
     stage.say(visit, "more");
     assert_eq!(numbers(&told(&stage)), [Some(41)]);
     assert_eq!(answer(&mut stage, visit, &ear, "what"), ["41"]);
@@ -539,14 +545,16 @@ fn nobody_writes_to_what_is_only_read_or_no_longer_offered() {
         owner: OWNER.into(),
         ..Offer::default()
     };
-    stage.room.apply(Command::NoteOffer(Arc::new(nothing)));
+    stage
+        .room
+        .apply(WiredCommand::NoteOffer(Arc::new(nothing)).into());
     stage.say(visit, "set");
     assert_eq!(told(&stage), []);
     // What it was last is still known.
     assert_eq!(answer(&mut stage, visit, &ear, "what"), ["4"]);
 
     let again = Arc::new(bank(OWNER.into()));
-    stage.room.apply(Command::NoteOffer(again));
+    stage.room.apply(WiredCommand::NoteOffer(again).into());
     stage.say(visit, "set");
     assert_eq!(numbers(&told(&stage)), [Some(9)]);
     assert_eq!(answer(&mut stage, visit, &ear, "what"), ["9"]);
@@ -697,11 +705,13 @@ fn a_text_of_another_room_is_what_it_is_there_now() {
 
     let mut other = bank(OWNER.into());
     other.notices[0].1 = "open".to_owned();
-    stage.room.apply(Command::NoteOffer(Arc::new(other)));
+    stage
+        .room
+        .apply(WiredCommand::NoteOffer(Arc::new(other)).into());
     assert_eq!(answer(&mut stage, visit, &ear, "read"), ["open"]);
     // It belongs to somebody else now, or says nothing.
     let theirs = Arc::new(bank(99));
-    stage.room.apply(Command::NoteOffer(theirs));
+    stage.room.apply(WiredCommand::NoteOffer(theirs).into());
     assert_eq!(answer(&mut stage, visit, &ear, "read"), ["as it was"]);
 }
 
@@ -718,7 +728,7 @@ fn a_box_that_borrows_is_set_once_the_hotel_has_said_what_there_is() {
         ..Form::default()
     };
     stage.pages.take_all();
-    let set = Command::SetBox(owner, id, Family::Maker, Some(Box::new(form)));
+    let set = WiredCommand::SetBox(owner, id, Family::Maker, Some(Box::new(form))).into();
     stage.room.apply(set);
     assert_eq!(ear.take(), [""; 0], "it is not known yet");
     let asked = stage
@@ -732,13 +742,13 @@ fn a_box_that_borrows_is_set_once_the_hotel_has_said_what_there_is() {
     let (visit, item, form) = asked.unwrap();
     assert_eq!((visit, item), (owner, id));
 
-    let nobody = Command::Consult(visit, item, form.clone(), Arc::new([]));
+    let nobody = WiredCommand::Consult(visit, item, form.clone(), Arc::new([])).into();
     stage.room.apply(nobody);
     assert!(ear.take()[0].starts_with("not set: "));
     let neighbours = Arc::new([Neighbour::new("Bank", bank(OWNER.into()))]);
     stage
         .room
-        .apply(Command::Consult(visit, item, form, neighbours));
+        .apply(WiredCommand::Consult(visit, item, form, neighbours).into());
     assert_eq!(ear.take(), ["set"]);
     let entries = stage.pages.take_all();
     let is_kept = |entry: &Entry| {
@@ -758,7 +768,7 @@ fn a_guest_does_not_have_the_hotel_look_for_what_they_may_not_see() {
     let id = ItemId::new(BORROWED);
     stage.room.apply(Command::Use(guest, id));
     let form = Some(Box::new(Form::default()));
-    let set = Command::SetBox(guest, id, Family::Maker, form);
+    let set = WiredCommand::SetBox(guest, id, Family::Maker, form).into();
     stage.room.apply(set);
     let entries = stage.pages.take_all();
     assert!(!entries.iter().any(|e| matches!(e, Entry::Consulted(..))));

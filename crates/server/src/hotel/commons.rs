@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_game::furniture::wired::{Family, Form, Holder, Neighbour, Offer, SharedId};
-use polaris_game::{Command, ItemId, Loan, Needs, SharedNews, Told, VisitId};
+use polaris_game::{ItemId, Loan, Needs, SharedNews, Told, VisitId, WiredCommand};
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
@@ -188,8 +188,10 @@ impl Hotel {
             return;
         }
         match word {
-            Word::Offer(offer) => self.tell_room(room, Command::NoteOffer(offer)),
-            Word::News(news, is_own) => self.tell_room(room, Command::HearOf(news, is_own)),
+            Word::Offer(offer) => self.tell_room(room, WiredCommand::NoteOffer(offer).into()),
+            Word::News(news, is_own) => {
+                self.tell_room(room, WiredCommand::HearOf(news, is_own).into());
+            }
             Word::Gone(other) => {
                 let party = self.commons.parties.get(&room);
                 let variables = party.into_iter().flat_map(|party| &party.needs.variables);
@@ -199,14 +201,14 @@ impl Hotel {
                     for holder in [Holder::User, Holder::Room] {
                         let what = Told::Gone(holder);
                         let news = SharedNews { of, what };
-                        self.tell_room(room, Command::HearOf(news, false));
+                        self.tell_room(room, WiredCommand::HearOf(news, false).into());
                     }
                 }
                 let nothing = Offer {
                     room: other,
                     ..Offer::default()
                 };
-                self.tell_room(room, Command::NoteOffer(Arc::new(nothing)));
+                self.tell_room(room, WiredCommand::NoteOffer(Arc::new(nothing)).into());
             }
         }
     }
@@ -296,7 +298,7 @@ impl Hotel {
             Ok(loan) => {
                 // The room may have gone by something else for a while, and heard nothing of the rest meanwhile.
                 let loan = loan.only(&party.known);
-                self.tell_room(room, Command::Borrow(Box::new(loan)));
+                self.tell_room(room, WiredCommand::Borrow(Box::new(loan)).into());
                 self.catch_up(room);
                 self.look_around(room, now);
             }
@@ -317,6 +319,21 @@ impl Hotel {
         }
         if matches!(news.what, Told::Kept(..) | Told::Lost(_)) {
             self.pass_on(room, Word::News(news, true));
+        }
+    }
+
+    /// A room is somebody else's now. If it is open it says so itself, and otherwise it is looked up again by those that
+    /// go by it.
+    pub(super) fn has_changed_hands(&mut self, room: i32, now: Moment) {
+        if self.is_open(room) {
+            return;
+        }
+        for other in self.commons.those_by_room(room) {
+            if let Some(party) = self.commons.parties.get_mut(&other) {
+                party.known.rooms.remove(&room);
+                party.known.variables.retain(|of| of.room != room);
+            }
+            self.look_around(other, now);
         }
     }
 
@@ -374,7 +391,10 @@ impl Hotel {
         };
         for (visit, item, form) in asked {
             let neighbours = Arc::clone(&neighbours);
-            self.tell_room(room, Command::Consult(visit, item, form, neighbours));
+            self.tell_room(
+                room,
+                WiredCommand::Consult(visit, item, form, neighbours).into(),
+            );
         }
         if !since.is_empty() {
             let next = Inquiry {

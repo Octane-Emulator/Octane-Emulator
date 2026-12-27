@@ -154,6 +154,9 @@ impl<C: Client> Room<C> {
         if let Some(traveller) = self.wired.travellers.get_mut(&who) {
             traveller.is_bound_from = u64::MAX;
         }
+        if self.is_stepping_out(who) {
+            return;
+        }
         let Some(from) = self.unit_of(who).map(Unit::position) else {
             return;
         };
@@ -183,6 +186,8 @@ impl<C: Client> Room<C> {
         if let Some(item) = there.map(|item| item.item.id).filter(|_| walks_on) {
             self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
         }
+        self.tread(who, from, to);
+        self.bring_horses_at_once();
     }
 
     /// The square somebody gets to who is taken to another: that, or one beside it if there is no standing

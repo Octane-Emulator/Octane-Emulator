@@ -7,7 +7,7 @@ use polaris_game::furniture::wired::{
 };
 use polaris_game::{
     Command, Delivery, Entry, ItemId, LinkRules, LinkStanding, LinkWish, Rights, Settings,
-    Shipment, VisitId, WiredRules,
+    Shipment, VisitId, WiredCommand, WiredRules,
 };
 use polaris_runtime::Room as _;
 
@@ -48,7 +48,7 @@ fn opened(seed: u64, links: LinkRules, stacks: &[&[Setup]]) -> Stage {
     };
     let mut stage = Stage::opened(settings, things, stacks);
     let links = [NORTH, SOUTH].map(ItemId::new).to_vec();
-    let connect = Command::ConnectLinks(i32::from(OWNER), links);
+    let connect = WiredCommand::ConnectLinks(i32::from(OWNER), links).into();
     stage.room.apply(connect);
     stage
 }
@@ -126,7 +126,9 @@ fn deliver(stage: &mut Stage, link: i32, shipment: &Shipment) {
         shipment: shipment.clone(),
         from: 7,
     };
-    stage.room.apply(Command::Deliver(Box::new(delivery)));
+    stage
+        .room
+        .apply(WiredCommand::Deliver(Box::new(delivery)).into());
 }
 
 /// What people have been told in their ears.
@@ -152,7 +154,7 @@ fn a_message_goes_through_every_link_that_anything_hears() {
     let expected = [NORTH, SOUTH].map(|link| (link, owner, 1, message.clone()));
     assert_eq!(through, expected);
 
-    let connect = Command::ConnectLinks(owner, vec![ItemId::new(SOUTH)]);
+    let connect = WiredCommand::ConnectLinks(owner, vec![ItemId::new(SOUTH)]).into();
     stage.room.apply(connect);
     tick(&mut stage.room);
     stage.say(visit, "go");
@@ -454,7 +456,7 @@ fn an_effect_sends_through_as_many_links_as_can_be_picked() {
     let sends = effect(letter(&ids, "a"));
     let mut stage = Stage::around(links.collect(), &[&[says("go"), sends]]);
     let all = ids.iter().copied().map(ItemId::new).collect();
-    let connect = Command::ConnectLinks(i32::from(OWNER), all);
+    let connect = WiredCommand::ConnectLinks(i32::from(OWNER), all).into();
     stage.room.apply(connect);
     let (visit, _) = enter(&mut stage.room, 2);
     stage.say(visit, "go");
@@ -493,7 +495,7 @@ fn the_hotel_hears_whether_somebody_may_have_what_they_want_with_a_link() {
     let mut standing = |visit, link| {
         let link = ItemId::new(link);
         let wish = LinkWish::Found("home".to_owned());
-        let wants = Command::WishForLink(visit, link, wish.clone());
+        let wants = WiredCommand::WishForLink(visit, link, wish.clone()).into();
         stage.room.apply(wants);
         let entered = stage.pages.take_all();
         let [Entry::Wished(who, which, what, standing)] = &entered[..] else {
@@ -530,7 +532,7 @@ fn the_hotel_says_how_much_can_be_picked_and_how_long_an_effect_waits() {
     let links = [NORTH, SOUTH, 7].map(ItemId::new).to_vec();
     stage
         .room
-        .apply(Command::ConnectLinks(i32::from(OWNER), links));
+        .apply(WiredCommand::ConnectLinks(i32::from(OWNER), links).into());
     let (owner, ear) = stage.enter_owner();
     stage.say(owner, "go");
     let through: Vec<i32> = sent(&stage).iter().map(|sent| sent.link.get()).collect();
@@ -538,7 +540,7 @@ fn the_hotel_says_how_much_can_be_picked_and_how_long_an_effect_waits() {
 
     news(&ear);
     let id = ItemId::new(11);
-    stage.room.apply(Command::OpenBox(owner, id));
+    stage.room.apply(WiredCommand::OpenBox(owner, id).into());
     let told = news(&ear);
     assert!(told[0].starts_with("box 11 with [5] of 2: "), "{told:?}");
     let form = Form {
@@ -549,7 +551,7 @@ fn the_hotel_says_how_much_can_be_picked_and_how_long_an_effect_waits() {
         furni_sources: vec![100],
         ..Form::default()
     };
-    let set = Command::SetBox(owner, id, Family::Effect, Some(Box::new(form)));
+    let set = WiredCommand::SetBox(owner, id, Family::Effect, Some(Box::new(form))).into();
     stage.room.apply(set);
     let entered = stage.pages.take_all();
     let is_shortened = |entry: &Entry| {

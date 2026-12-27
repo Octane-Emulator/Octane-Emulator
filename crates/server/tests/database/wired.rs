@@ -47,6 +47,7 @@ fn what_a_box_is_set_to_is_kept_until_it_is_taken_away() {
     assert_eq!(data(10), "{\"delay\":2}", "it is no box as far as is known");
     taken.definition = Arc::new(Definition {
         kind: Kind::named("wf_act_kick_user"),
+        service: polaris_game::furniture::Service::default(),
         ..(*taken.definition).clone()
     });
     hotel.store.put_away(&taken).unwrap();

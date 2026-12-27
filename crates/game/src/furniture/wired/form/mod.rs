@@ -627,6 +627,7 @@ impl Reading<'_> {
             EffectKind::ResetTimers => Deed::ResetTimers,
             EffectKind::Message => Deed::Message(self.letter()?),
             EffectKind::Frame => Deed::Frame(self.frame()?),
+            EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
@@ -665,14 +666,7 @@ impl Reading<'_> {
                     gap: Deed::gap(gap),
                 }
             }
-            EffectKind::Shift => {
-                let [columns, rows] = self.demand_numbers(kind, 2)?;
-                Deed::Shift {
-                    picks: self.furni_as_said()?,
-                    columns: Deed::offset(columns),
-                    rows: Deed::offset(rows),
-                }
-            }
+            EffectKind::Shift => self.shift()?,
             EffectKind::Raise => self.raise()?,
             EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
             EffectKind::StepTogether => {
@@ -806,6 +800,15 @@ impl Reading<'_> {
             },
         };
         Ok(Deed::Gather { picks, onto })
+    }
+
+    fn shift(&self) -> Result<Deed, Fault> {
+        let [columns, rows] = self.demand_numbers(EffectKind::Shift, 2)?;
+        Ok(Deed::Shift {
+            picks: self.furni_as_said()?,
+            columns: Deed::offset(columns),
+            rows: Deed::offset(rows),
+        })
     }
 
     /// Raising furniture. Older clients have the height typed, and only the way it is meant as a number.

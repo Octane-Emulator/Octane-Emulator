@@ -53,6 +53,8 @@ pub struct Etiquette {
     pub mute_for_reported: i32,
     /// What is read in the place of a word somebody does not want to see.
     pub mask: String,
+    /// Whether people may whisper where furniture has nobody heard.
+    pub whispers_pass_silence: bool,
     /// How a rank is written before a name, with `%prefix%` and `%color%` in it.
     pub rank_format: String,
     /// Whether staff may be ignored like anybody else.
@@ -115,6 +117,7 @@ pub fn presence(account: &Account, etiquette: &Etiquette) -> Presence {
         }),
         carries: rank.holds("acc_chat_no_limit"),
         is_unfiltered: rank.holds("acc_chat_no_filter"),
+        is_always_heard: rank.holds("acc_nomute"),
     }
 }
 
@@ -127,6 +130,7 @@ pub fn ears(account: &Account) -> Ears {
         blocked: record.blocked.iter().copied().collect(),
         masked: record.masked_words.clone(),
         hears_whispers: account.rank.holds("acc_see_whispers"),
+        hears_tents: account.rank.holds("acc_see_tentchat"),
         draws_old_chat: account.preferences.old_chat,
         ignores_bots: account.preferences.ignores_bots,
         ignores_pets: account.preferences.ignores_pets,

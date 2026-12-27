@@ -165,6 +165,13 @@ impl<C: Client> Room<C> {
             })
             .collect();
         for (pet, teaching) in called {
+            if let Some(rider) = self.companion(pet).and_then(|c| c.rider) {
+                // It hears nothing but whoever is on it, who gets off.
+                if rider == visit && teaching.is_some() {
+                    self.dismount(visit, true);
+                }
+                continue;
+            }
             self.with_companion(pet, |companion, scene| match teaching {
                 // In a hotel where they obey nobody but their owners, they still know their names.
                 None if wish.is_empty() => {

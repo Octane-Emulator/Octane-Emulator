@@ -138,6 +138,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
             mount,
             sprite: 70,
             kind: Kind::of(behaviour, "", ""),
+            service: polaris_game::furniture::Service::default(),
             ..(*sample::article(article).definition).clone()
         }),
         owner: Owner {
@@ -148,6 +149,12 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
         limited: None,
         rented_for: -1,
         allows_underpass: false,
+        stage: polaris_game::furniture::Stage::default(),
+        leads_to: None,
+        crest: None,
+        colour: None,
+        video: None,
+        growth: None,
     }
 }
 
@@ -688,4 +695,34 @@ fn boxes_that_send_something_through_links_are_too() {
 #[test]
 fn boxes_about_more_than_one_room_are_too() {
     replay(COMMON);
+}
+
+#[test]
+fn a_box_that_switches_the_dimmer_is_shown_the_same() {
+    // The file has none of these. This is what the emulator's own classes write for one.
+    let setup = |delay| {
+        let kind = BoxKind::named("wf_act_toggle_moodlight").unwrap();
+        stored::read(kind, delay, &arrangement(&[])).unwrap()
+    };
+    for (written, theirs) in [
+        (
+            r#"{"delay":0}"#,
+            "1434 0000000500000000000000000000004600000203000000000001000000000000000000000000000000000000\
+             0001000000000000000000000000000000000000000000000000000000000000",
+        ),
+        (
+            r#"{"delay":7}"#,
+            "1434 0000000500000000000000000000004600000203000000000001000000070000000000000000000000000000\
+             0001000000070000000000000000000000000000000000000000000000000000",
+        ),
+    ] {
+        let setup = setup(written);
+        let shown = item(515, 70, "wf_act_toggle_moodlight", "0", Mount::Floor);
+        let shown = floor_item(shown, (3, 3), 0.0, 0);
+        let says = Setup::fresh(BoxKind::named("wf_trg_says_something").unwrap());
+        let around = Around::of(&setup, [&says], [&says]);
+        let ours = sheet::sheet(&shown, &setup, false, &around, &arrangement(&[]));
+        assert_eq!(line_of(&ours.unwrap()), theirs);
+        assert_eq!(stored::write(&setup), written);
+    }
 }
