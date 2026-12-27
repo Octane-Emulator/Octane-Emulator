@@ -19,6 +19,7 @@ use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Fauna, Whereabouts};
+use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
@@ -109,6 +110,10 @@ pub(crate) struct Tables {
     pub(crate) homes: BTreeMap<i32, i32>,
     /// How many people it was last told are in each room.
     pub(crate) people: BTreeMap<i32, i32>,
+    /// What users have who do not have what their account says, by user and currency.
+    pub(crate) money: BTreeMap<(i32, i32), i32>,
+    /// Every booking there was.
+    pub(crate) bookings: Vec<Booking>,
     /// Whether it answers at all.
     pub(crate) is_down: bool,
     /// Whoever came in and went out, in order.
@@ -146,6 +151,39 @@ impl Tables {
             facing: Direction::South,
         };
         self.pets.insert(lodging.pet.id, (room, lodging));
+    }
+}
+
+impl Tables {
+    /// What somebody has of a currency.
+    pub(crate) fn has(&self, user: i32, currency: i32) -> i32 {
+        let account = || {
+            let mut accounts = self.tickets.values();
+            let account = accounts.find(|account| account.id == user);
+            account.map(|account| account.purse.amount(Currency::new(currency)))
+        };
+        let money = self.money.get(&(user, currency)).copied();
+        money.or_else(account).unwrap_or(0)
+    }
+
+    fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
+        let mut lines = Vec::new();
+        let before = self.money.clone();
+        for (index, booking) in bookings.iter().enumerate() {
+            let currency = booking.currency.get();
+            let Some(after) = booking.applied_to(self.has(booking.user, currency)) else {
+                self.money = before;
+                return Verdict::Refused(index);
+            };
+            self.money.insert((booking.user, currency), after);
+            let line = self.bookings.len() + index + 1;
+            lines.push(Booked {
+                after,
+                line: line.try_into().unwrap(),
+            });
+        }
+        self.bookings.extend_from_slice(bookings);
+        Verdict::Done(lines)
     }
 }
 
@@ -335,6 +373,31 @@ impl Store for Memory {
             std::thread::sleep(slow);
         }
         Ok(found)
+    }
+
+    fn book(&self, bookings: &[Booking]) -> Result<Verdict, StoreError> {
+        let mut tables = self.tables.lock().unwrap();
+        Ok(tables.book_money(bookings))
+    }
+
+    fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError> {
+        let mut tables = self.tables.lock().unwrap();
+        let stored = tables.furniture.get(&item);
+        if stored.is_none_or(|stored| stored.owner != booking.user) {
+            return Ok(Verdict::Refused(0));
+        }
+        let verdict = tables.book_money(std::slice::from_ref(booking));
+        if verdict.first().is_some() {
+            tables.furniture.remove(&item);
+        }
+        Ok(verdict)
+    }
+
+    fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError> {
+        let tables = self.tables.lock().unwrap();
+        let mut accounts = tables.tickets.values();
+        let found = accounts.find(|account| account.name == name);
+        Ok(found.map(|account| (account.id, account.rank.id)))
     }
 
     fn catalogue(&self) -> Result<Vec<Article>, StoreError> {

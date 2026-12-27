@@ -13,7 +13,8 @@ use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle,
 use crate::chat::ChatRecord;
 use crate::friend::FriendList;
 use crate::navigator::Personal;
-pub use rank::{Grant, Rank};
+use crate::purse::Purse;
+pub use rank::{Allowance, Grant, Rank};
 pub use ranks::Ranks;
 
 /// An account, as it is when its user comes in.
@@ -49,6 +50,8 @@ pub struct Account {
     pub name_style: NameStyle,
     /// The group they show.
     pub favourite_group: Option<Group>,
+    /// Their money.
+    pub purse: Purse,
     /// Their achievement points.
     pub achievement_score: i32,
     /// Their respects.

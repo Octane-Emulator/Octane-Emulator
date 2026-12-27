@@ -9,11 +9,12 @@ use polaris_game::room::pet::{Looks, Needs, Pet, PetId, Species};
 use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
 use polaris_game::{Definition, Item, ItemId};
 
-use crate::account::{Account, Preferences, Rank, Respect};
+use crate::account::{Account, Allowance, Preferences, Rank, Respect};
 use crate::chat::ChatRecord;
 use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::navigator::Personal;
+use crate::purse::Purse;
 use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
 
 /// Somebody called `user-<id>`.
@@ -36,6 +37,7 @@ pub fn account(id: i32) -> Account {
             most_rooms: 0,
             most_favourites: 0,
             most_friends: 0,
+            allowance: Allowance::default(),
             permissions: BTreeMap::new(),
         },
         home_room: 0,
@@ -45,6 +47,7 @@ pub fn account(id: i32) -> Account {
         pose: Pose::default(),
         name_style: NameStyle::default(),
         favourite_group: None,
+        purse: Purse::default(),
         achievement_score: 0,
         respect: Respect::default(),
         joined: 0,

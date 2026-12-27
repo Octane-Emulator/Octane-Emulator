@@ -18,8 +18,8 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-Friends and what they write to each other (two sections of ARCHITECTURE.md). Before that
-the doorbell and the line before a full room ("Before the door of a room"), which was the last part of rooms.
+Money: what somebody has, being paid for being there, paying each other, what the staff give, and exchanging
+furniture for it ("Money" in ARCHITECTURE.md). Before that friends and what they write to each other.
 
 ## In progress
 
@@ -29,10 +29,11 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
+- `money.txt`: the same with `POLARIS_MONEY_GOLDEN`.
 
 ## Next, as proposed
 
-1. Money, the shop and trading. Everything that pays out waits for this.
+1. Trading, and then the shop. Whatever changes what somebody has goes through `Hotel::book`.
 2. Guilds and their forums (`badge` can draw theirs already).
 3. Moderation and housekeeping.
 4. The rest of furniture and wired, which is the largest by far, and then games.

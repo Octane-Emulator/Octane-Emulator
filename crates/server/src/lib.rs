@@ -39,6 +39,7 @@ mod inventory;
 pub mod knowledge;
 pub mod navigator;
 pub mod pet;
+pub mod purse;
 pub mod room;
 #[doc(hidden)]
 pub mod sample;

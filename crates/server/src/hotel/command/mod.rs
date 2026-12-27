@@ -7,11 +7,13 @@
 mod bots;
 mod doing;
 mod emptying;
+mod money;
 mod order;
 mod pets;
 mod running;
 mod telling;
 
+use money::{Crowd, Kind};
 use polaris_game::{Command, Order, Rights, VisitId};
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -172,6 +174,18 @@ impl Hotel {
             Verb::PetInfo => self.tell_pet(by, typed, now),
             Verb::MutePets => self.mute_pets(by),
             Verb::EmptyPets => return self.empty_pets(by, typed),
+
+            Verb::Credits => self.give_credits(by, typed),
+            Verb::Duckets => self.give_to_one(by, Kind::Duckets, typed),
+            Verb::Points => self.give_to_one(by, Kind::Points, typed),
+            Verb::RoomCredits => self.give_to_all(by, Kind::Credits, Crowd::Room, typed),
+            Verb::RoomDuckets => self.give_to_all(by, Kind::Duckets, Crowd::Room, typed),
+            Verb::RoomPoints => self.give_to_all(by, Kind::Points, Crowd::Room, typed),
+            Verb::MassCredits => self.give_to_all(by, Kind::Credits, Crowd::Hotel, typed),
+            Verb::MassDuckets => self.give_to_all(by, Kind::Duckets, Crowd::Hotel, typed),
+            Verb::MassPoints => self.give_to_all(by, Kind::Points, Crowd::Hotel, typed),
+            Verb::Pay => self.pay_somebody(by, typed),
+            Verb::Redeem => self.exchange_all(by.id),
 
             Verb::SetMax => self.set_max(by, typed, now),
             Verb::Diagonal => return self.toggle_diagonals(by),

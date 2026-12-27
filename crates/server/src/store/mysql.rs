@@ -21,6 +21,7 @@ use crate::friend::{
 use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Whereabouts, table as pets};
+use crate::purse::{Booking, Verdict, table as money};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
@@ -138,6 +139,21 @@ impl Store for MySqlStore {
         };
         let standing = rooms::standing(&mut conn, &room, user, now)?;
         Ok(Some((room, standing)))
+    }
+
+    fn book(&self, bookings: &[Booking]) -> Result<Verdict, StoreError> {
+        money::book(&mut self.database.conn()?, bookings)
+    }
+
+    fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError> {
+        money::exchange(&mut self.database.conn()?, item, booking)
+    }
+
+    fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError> {
+        Ok(self.database.conn()?.exec_first(
+            "SELECT id, `rank` FROM users WHERE username = ? LIMIT 1",
+            (name,),
+        )?)
     }
 
     fn catalogue(&self) -> Result<Vec<Article>, StoreError> {

@@ -1,5 +1,6 @@
 //! What can be asked of a room.
 
+use std::fmt;
 use std::sync::Arc;
 
 use polaris_protocol::Packet;
@@ -57,6 +58,26 @@ pub enum Placement {
     Wall(WallPlace),
 }
 
+/// What somebody gives something up for, which not everything will do for.
+pub struct Purpose(Box<dyn FnOnce(&Item) -> bool + Send>);
+
+impl Purpose {
+    /// One that takes what this is true of. It must not wait: the whole room does.
+    pub fn new(takes: impl FnOnce(&Item) -> bool + Send + 'static) -> Self {
+        Self(Box::new(takes))
+    }
+
+    pub(super) fn takes(self, item: &Item) -> bool {
+        (self.0)(item)
+    }
+}
+
+impl fmt::Debug for Purpose {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Purpose").finish_non_exhaustive()
+    }
+}
+
 /// What can be asked of a room. One that names a visit that is over is ignored.
 #[derive(Debug)]
 pub enum Command<C> {
@@ -89,6 +110,10 @@ pub enum Command<C> {
     MoveOnWall(VisitId, ItemId, WallPlace),
     /// Somebody picks something up.
     PickUp(VisitId, ItemId),
+    /// Somebody gives up something of theirs for good, if it is what they can give up for this.
+    GiveUp(VisitId, ItemId, Purpose),
+    /// Says who is awake, by [`Entry::Awake`](super::Entry::Awake) with the same number.
+    CountAwake(u32),
     /// Somebody uses something.
     Use(VisitId, ItemId),
     /// Somebody clicks something, whether they may use it or not.

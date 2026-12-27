@@ -208,6 +208,28 @@ CREATE TABLE `items_base` (
   KEY `idx_items_base_sprite_id` (`sprite_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `logs_economy` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `operation_id` varchar(96) NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  `actor_id` int(10) unsigned DEFAULT NULL,
+  `operation` varchar(64) NOT NULL,
+  `reason` varchar(96) NOT NULL DEFAULT 'legacy.unspecified',
+  `currency_type` int(11) NOT NULL,
+  `amount` int(11) NOT NULL,
+  `balance_before` int(11) NOT NULL,
+  `balance_after` int(11) NOT NULL,
+  `item_id` int(10) unsigned DEFAULT NULL,
+  `context` varchar(255) NOT NULL DEFAULT '',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_logs_economy_operation_id` (`operation_id`),
+  KEY `idx_logs_economy_user_created` (`user_id`,`created_at`),
+  KEY `idx_logs_economy_operation_created` (`operation`,`created_at`),
+  KEY `idx_logs_economy_actor_created` (`actor_id`,`created_at`),
+  KEY `idx_logs_economy_reason_created` (`reason`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `messenger_categories` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(25) NOT NULL,
@@ -462,12 +484,43 @@ CREATE TABLE `room_rights` (
   KEY `idx_room_rights_user_room` (`user_id`,`room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `room_trade_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_one_id` int(11) NOT NULL,
+  `user_two_id` int(11) NOT NULL,
+  `user_one_ip` varchar(45) NOT NULL,
+  `user_two_ip` varchar(45) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  `user_one_item_count` int(11) NOT NULL,
+  `user_two_item_count` int(11) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `user_one_id` (`user_one_id`) USING BTREE,
+  KEY `user_two_id` (`user_two_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `room_trade_log_items` (
+  `id` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  UNIQUE KEY `id` (`id`,`item_id`,`user_id`) USING BTREE,
+  KEY `user_id` (`user_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_votes` (
   `user_id` int(11) NOT NULL,
   `room_id` int(11) NOT NULL,
   KEY `idx_room_votes_user_room` (`user_id`,`room_id`),
   KEY `idx_room_votes_room_id` (`room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `room_wired_settings` (
+  `room_id` int(11) NOT NULL,
+  `inspect_mask` int(11) NOT NULL DEFAULT 0 COMMENT 'Bitmask for who can open and inspect Wired in the room. 1=everyone, 2=users with rights, 4=group members, 8=group admins.',
+  `modify_mask` int(11) NOT NULL DEFAULT 0 COMMENT 'Bitmask for who can modify Wired in the room. 2=users with rights, 4=group members, 8=group admins.',
+  `timezone` varchar(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`room_id`),
+  CONSTRAINT `fk_room_wired_settings_room_id` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `room_wordfilter` (
   `room_id` int(11) NOT NULL,
@@ -544,15 +597,6 @@ CREATE TABLE `rooms` (
   KEY `description` (`description`) USING BTREE,
   KEY `users` (`users`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
-
-CREATE TABLE `room_wired_settings` (
-  `room_id` int(11) NOT NULL,
-  `inspect_mask` int(11) NOT NULL DEFAULT 0 COMMENT 'Bitmask for who can open and inspect Wired in the room. 1=everyone, 2=users with rights, 4=group members, 8=group admins.',
-  `modify_mask` int(11) NOT NULL DEFAULT 0 COMMENT 'Bitmask for who can modify Wired in the room. 2=users with rights, 4=group members, 8=group admins.',
-  `timezone` varchar(64) NOT NULL DEFAULT '',
-  PRIMARY KEY (`room_id`),
-  CONSTRAINT `fk_room_wired_settings_room_id` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `special_enables` (
   `effect_id` int(11) NOT NULL,
@@ -673,6 +717,14 @@ CREATE TABLE `users_chat_styles` (
   PRIMARY KEY (`user_id`,`style_id`),
   KEY `style_id` (`style_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_currency` (
+  `user_id` int(11) NOT NULL,
+  `type` int(11) NOT NULL,
+  `amount` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`type`) USING BTREE,
+  KEY `amount` (`amount`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `users_favorite_rooms` (
   `user_id` int(11) NOT NULL,

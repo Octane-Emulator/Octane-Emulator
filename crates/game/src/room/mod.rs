@@ -54,7 +54,7 @@ use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
 
 pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
-pub use command::{Arrival, Command, Placement};
+pub use command::{Arrival, Command, Placement, Purpose};
 pub use idle::{IdleChoice, IdleRules};
 pub use ledger::{Entry, Ledger};
 pub use order::{Force, Order, Shove};
@@ -463,6 +463,13 @@ impl<C: Client> Room<C> {
         self.visitors.iter().find(|visitor| visitor.visit == visit)
     }
 
+    /// Writes down who is awake.
+    fn count_awake(&self, number: u32) {
+        let awake = self.visitors.iter().filter(|v| !v.idleness.is_asleep());
+        let awake = awake.map(|visitor| visitor.profile.id).collect();
+        self.ledger.enter(Entry::Awake(number, awake));
+    }
+
     fn tell_idle(&self, unit: i32, asleep: bool) {
         if let Some(packet) = self.sound(packet::user_idle(unit, asleep)) {
             self.broadcast(&packet);
@@ -525,6 +532,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Move(visit, item, to, rotation) => self.move_item(visit, item, to, rotation),
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
             Command::PickUp(visit, item) => self.pick_up(visit, item),
+            Command::GiveUp(visit, item, purpose) => self.give_up(visit, item, purpose),
+            Command::CountAwake(number) => self.count_awake(number),
             Command::Use(visit, item) => self.use_item(visit, item),
             Command::Click(visit, item) => self.click(visit, item),
             Command::OpenBox(visit, item) => self.open_box(visit, item),

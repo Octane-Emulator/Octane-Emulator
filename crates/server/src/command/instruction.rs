@@ -10,9 +10,11 @@ pub enum Verb {
     ChatColour,
     Commands,
     Coordinates,
+    Credits,
     Dance,
     Diagonal,
     Disconnect,
+    Duckets,
     EjectAll,
     EmptyBots,
     EmptyPets,
@@ -24,22 +26,31 @@ pub enum Verb {
     HotelAlert,
     HotelAlertLink,
     Lie,
+    MassCredits,
+    MassDuckets,
+    MassPoints,
     Moonwalk,
     Mute,
     MuteBots,
     MutePets,
+    Pay,
     PetInfo,
     PickAll,
     Ping,
+    Points,
     Pull,
     Push,
+    Redeem,
     ReloadRoom,
     RoomAlert,
+    RoomCredits,
     RoomDance,
+    RoomDuckets,
     RoomEffect,
     RoomItem,
     RoomKick,
     RoomMute,
+    RoomPoints,
     SayAll,
     Say,
     SetMax,
@@ -113,7 +124,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 64] = [
+pub(super) static ALL: [Instruction; 75] = [
     anybody(
         Verb::About,
         None,
@@ -147,6 +158,7 @@ pub(super) static ALL: [Instruction; 64] = [
         "coords;cordinates;coordinates;position",
         "CoordsCommand"
     ),
+    permitted!(Credits, "cmd_credits", "credits;coins", "CreditsCommand"),
     permitted!(Dance, "cmd_dance", "dance", "DanceCommand"),
     permitted!(
         Diagonal,
@@ -212,6 +224,24 @@ pub(super) static ALL: [Instruction; 64] = [
         "LayCommand",
     ),
     permitted!(
+        MassCredits,
+        "cmd_masscredits",
+        "mass_credits;masscredits",
+        "MassCreditsCommand"
+    ),
+    permitted!(
+        MassDuckets,
+        "cmd_massduckets",
+        "mass_duckets;massduckets;mass_pixels;masspixels",
+        "MassPixelsCommand"
+    ),
+    permitted!(
+        MassPoints,
+        "cmd_masspoints",
+        "mass_points;masspoints",
+        "MassPointsCommand"
+    ),
+    permitted!(
         Moonwalk,
         "cmd_moonwalk",
         "moonwalk;mj;moon_walk",
@@ -230,6 +260,13 @@ pub(super) static ALL: [Instruction; 64] = [
         "mutepets;ignorepets;mute_pets;ignore_pets",
         "MutePetsCommand",
     ),
+    Instruction {
+        verb: Verb::Pay,
+        permission: Some("cmd_pay"),
+        words_text: Some("essentials.cmd_pay.keys"),
+        words: "pay;transfer",
+        logged_as: "PayCommand",
+    },
     permitted!(
         PetInfo,
         "cmd_pet_info",
@@ -243,8 +280,11 @@ pub(super) static ALL: [Instruction; 64] = [
         "PickallCommand"
     ),
     permitted!(Ping, "cmd_ping", "ping", "PingCommand"),
+    permitted!(Duckets, "cmd_duckets", "pixels;duckets", "PixelCommand"),
+    permitted!(Points, "cmd_points", "diamonds;points", "PointsCommand"),
     permitted!(Pull, "cmd_pull", "pull", "PullCommand"),
     permitted!(Push, "cmd_push", "push", "PushCommand"),
+    permitted!(Redeem, "cmd_redeem", "redeem;exchange", "RedeemCommand"),
     permitted!(
         ReloadRoom,
         "cmd_reload_room",
@@ -256,6 +296,12 @@ pub(super) static ALL: [Instruction; 64] = [
         "cmd_roomalert",
         "roomalert;room_alert;ra",
         "RoomAlertCommand"
+    ),
+    permitted!(
+        RoomCredits,
+        "cmd_roomcredits",
+        "roomcredits;room_credits;roomcoins;room_coins",
+        "RoomCreditsCommand"
     ),
     permitted!(
         RoomDance,
@@ -286,6 +332,18 @@ pub(super) static ALL: [Instruction; 64] = [
         "cmd_roommute",
         "roommute;room_mute",
         "RoomMuteCommand"
+    ),
+    permitted!(
+        RoomDuckets,
+        "cmd_roompixels",
+        "roompixels;room_pixels;roomduckets;room_duckets",
+        "RoomPixelsCommand"
+    ),
+    permitted!(
+        RoomPoints,
+        "cmd_roompoints",
+        "roompoints;room_points",
+        "RoomPointsCommand"
     ),
     permitted!(SayAll, "cmd_say_all", "sayall;say_all", "SayAllCommand"),
     permitted!(Say, "cmd_say", "say;makesay", "SayCommand"),

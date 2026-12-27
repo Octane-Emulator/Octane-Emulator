@@ -17,6 +17,7 @@ mod friends;
 mod furniture;
 mod letters;
 mod memory;
+mod money;
 mod navigator;
 mod people;
 mod pets;

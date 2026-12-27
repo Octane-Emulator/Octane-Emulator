@@ -21,6 +21,7 @@ use crate::date::DateFormat;
 use crate::friend::FriendCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
+use crate::purse::{Currency, MoneyCare, Payout, Source};
 use crate::room::estate::EstateCare;
 use crate::wired::WiredCare;
 
@@ -144,6 +145,8 @@ pub struct House {
     pub estate: EstateCare,
     /// What holds for friends.
     pub friends: FriendCare,
+    /// What holds for money.
+    pub money: MoneyCare,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
 }
@@ -206,6 +209,7 @@ impl House {
             pets: pet_care(settings),
             wired: wired_care(settings),
             navigator: navigator_care(settings),
+            money: money_care(settings),
             reserved_tags: settings
                 .text("hotel.room.tags.staff", "")
                 .split(';')
@@ -353,6 +357,66 @@ fn navigator_care(settings: &Settings) -> NavigatorCare {
         staff_picks: settings.number("hotel.navigator.staffpicks.categoryid", 1),
         events: EventCategory::parse_all(&settings.text("navigator.eventcategories", "")),
         lobby: settings.number("hotel.room.nooblobby", 0),
+    }
+}
+
+fn money_care(settings: &Settings) -> MoneyCare {
+    let currency = |name: &str| settings.number(&format!("seasonal.currency.{name}"), -2);
+    let names: Vec<(String, i32)> = settings
+        .text("seasonal.currency.names", "")
+        .split(';')
+        .map(|name| trim(name).to_lowercase())
+        .filter(|name| !name.is_empty())
+        .map(|name| {
+            let number = currency(&name);
+            (name, number)
+        })
+        .collect();
+    let primary = Currency::new(settings.number("seasonal.primary.type", 0));
+
+    let week = trim(&settings.text("hotel.auto.gotwpoints.name", "")).to_owned();
+    let by_name = if week.is_empty() { -2 } else { currency(&week) };
+    let week = if by_name >= 0 {
+        by_name
+    } else {
+        settings.number("hotel.auto.gotwpoints.type", -1)
+    };
+    let sources = [
+        ("credits", Source::Credits, Currency::CREDITS),
+        ("pixels", Source::Duckets, Currency::DUCKETS),
+        ("points", Source::Points, primary),
+        ("gotwpoints", Source::Week, Currency::new(week)),
+    ];
+    let payouts = sources.into_iter().filter_map(|(name, source, currency)| {
+        let setting = |what: &str| format!("hotel.auto.{name}.{what}");
+        if !settings.flag(&setting("enabled"), false) {
+            return None;
+        }
+        if source == Source::Week && currency.get() < 0 {
+            tracing::warn!("nobody gets points for the game of the week: they are of no currency");
+            return None;
+        }
+        Some(Payout {
+            source,
+            currency,
+            every: Duration::from_secs(settings.number(&setting("interval"), 0).max(1)),
+            passes_over_the_front: settings.flag(&setting("ignore.hotelview"), false),
+            passes_over_the_idle: settings.flag(&setting("ignore.idled"), false),
+            in_club: settings.number(&setting("hc_modifier"), 1.0),
+        })
+    });
+    MoneyCare {
+        primary,
+        // Nothing behind the last sign is no currency.
+        shown: settings
+            .text("seasonal.types", "")
+            .trim_end_matches(';')
+            .split(';')
+            .map(str::to_owned)
+            .collect(),
+        names,
+        exchanges_cfc: settings.flag("hotel.furni.cfc.redeemable", true),
+        payouts: payouts.collect(),
     }
 }
 

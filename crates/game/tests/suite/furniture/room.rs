@@ -10,8 +10,8 @@ use polaris_game::furniture::{
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
-    ItemId, Layout, Ledger, Occupied, Pace, Placement, Position, Presence, Profile, Rights, Room,
-    Settings, VisitId,
+    ItemId, Layout, Ledger, Occupied, Pace, Placement, Position, Presence, Profile, Purpose,
+    Rights, Room, Settings, VisitId,
 };
 use polaris_protocol::{Packet, PacketReader, PacketWriter};
 use polaris_runtime::{Room as _, RoomId};
@@ -258,6 +258,28 @@ fn people_pick_up_what_is_theirs_and_owners_what_is_anybodys() {
     // It is gone, and is not picked up twice.
     room.apply(Command::PickUp(owner, ItemId::new(3)));
     assert_eq!(whose(pages.take()), []);
+}
+
+#[test]
+fn people_give_up_only_what_is_theirs_and_will_do() {
+    let there = Arrangement::new(
+        [1, 2].map(|owner| standing(item(owner, owner, crate_()), at(1, 1), 0.0)),
+        [],
+        false,
+    );
+    let (mut room, pages) = room_with(there, Limits::default());
+    let (visit, ear) = enter(&mut room, 1, Rights::Owner);
+    ear.take();
+
+    let give_up =
+        |item, will_do| Command::GiveUp(visit, ItemId::new(item), Purpose::new(move |_| will_do));
+    room.apply(give_up(2, true));
+    room.apply(give_up(1, false));
+    assert_eq!(pages.take(), []);
+    room.apply(give_up(1, true));
+    assert!(matches!(pages.take().as_slice(), [Entry::GivenUp(by, item)]
+        if *by == visit && item.id == ItemId::new(1)));
+    assert_eq!(ear.take(), [2703, 558], "it is gone for everybody");
 }
 
 /// A room of things on the floor and on a wall, some of them user 1's and some of them user 2's, and

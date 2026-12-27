@@ -26,6 +26,11 @@ pub enum Entry {
     Changed(Record),
     /// It was taken out of the room by whom, and is back with its owner.
     PickedUp(VisitId, Box<Item>),
+    /// Somebody has given up what was theirs by [`Command::GiveUp`](super::Command::GiveUp). It is out
+    /// of the room, and nowhere else yet.
+    GivenUp(VisitId, Box<Item>),
+    /// Everybody who is awake, as was asked for with this number.
+    Awake(u32, Vec<i32>),
     /// These were taken out all at once, and are back with their owner: they all have the same.
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.

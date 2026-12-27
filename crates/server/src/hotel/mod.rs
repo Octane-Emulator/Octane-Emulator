@@ -19,6 +19,7 @@ mod friends;
 mod furniture;
 mod ledger;
 mod letters;
+mod money;
 mod navigator;
 mod pets;
 mod regime;
@@ -60,6 +61,8 @@ pub use estate::Cleared;
 use friends::Searches;
 pub use letters::Answer;
 use letters::{BETWEEN_CLEANINGS, BroughtAlong};
+pub use money::{News, Remark, Sequel};
+use money::{Payday, paydays};
 pub use regime::{Decree, Roll};
 pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
@@ -266,6 +269,8 @@ pub enum Message {
         /// What.
         answer: Answer,
     },
+    /// Something has become of money.
+    Money(News),
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
         /// Which room.
@@ -397,6 +402,8 @@ pub struct Hotel {
     opened_at: Instant,
     /// When what is too old is thrown away.
     cleans_at: Instant,
+    /// When everybody is next given what for.
+    paydays: Vec<Payday>,
     /// When it closes by itself, if somebody has said that it is to.
     closes_at: Option<Instant>,
 }
@@ -431,6 +438,7 @@ impl Hotel {
             census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
             lines: Lines::new(house.holds_places_for),
+            paydays: paydays(&house.money.payouts, Instant::now()),
             house,
             inbox,
             sessions: HashMap::new(),
@@ -464,6 +472,7 @@ impl Hotel {
                 Next::Turn => {
                     self.take_turns(Moment::now());
                     self.clean_up(Moment::now());
+                    self.pay_out(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -501,6 +510,7 @@ impl Hotel {
             .into_iter()
             .chain(self.closes_at)
             .chain([self.cleans_at])
+            .chain(self.paydays.iter().map(|&(at, _)| at))
             .min();
         let message = match wakes_at {
             None => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),
@@ -564,6 +574,7 @@ impl Hotel {
                 kept,
             } => self.written((from, to), text, at, kept),
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
+            Message::Money(news) => self.money_moved(news),
             Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
@@ -718,6 +729,7 @@ impl Hotel {
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),
+            Request::Money(request) => self.see_to_money(id, request),
             Request::Navigator(request) => self.navigate(id, request, now),
         }
     }

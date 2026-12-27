@@ -16,6 +16,7 @@ mod estate;
 mod fixture;
 mod friends;
 mod letters;
+mod money;
 mod navigator;
 mod pets;
 mod regime;

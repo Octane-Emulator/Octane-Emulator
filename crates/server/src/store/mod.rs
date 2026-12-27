@@ -32,6 +32,7 @@ use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::{Article, StoredItem};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Whereabouts};
+use crate::purse::{Booking, Verdict};
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
@@ -129,6 +130,28 @@ pub trait Store: Send + Sync + 'static {
         user: i32,
         now: i64,
     ) -> Result<Option<(RoomRecord, Standing)>, StoreError>;
+
+    /// Does all of these to what people have, or none of them.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn book(&self, bookings: &[Booking]) -> Result<Verdict, StoreError>;
+
+    /// Takes a piece of furniture from somebody for good, and gives them this for it. It is refused
+    /// when it is not theirs to give up.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError>;
+
+    /// Which user is called this, and their rank.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError>;
 
     /// Every piece of furniture there is.
     ///

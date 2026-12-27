@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use tracing::error;
 
-use super::command::Placement;
+use super::command::{Placement, Purpose};
 use super::intent::Act;
 use super::ledger::Entry;
 use super::pet::is_filled;
@@ -177,6 +177,29 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        if let Some(item) = self.take_out(id) {
+            self.ledger.enter(Entry::PickedUp(visit, Box::new(item)));
+        }
+    }
+
+    /// Takes out what somebody gives up, if it is theirs and will do.
+    pub(super) fn give_up(&mut self, visit: VisitId, id: ItemId, purpose: Purpose) {
+        let Some(user) = self.visitor(visit).map(|visitor| visitor.profile.id) else {
+            return;
+        };
+        let arrangement = &self.ground.arrangement;
+        let item = arrangement
+            .floor_item(id)
+            .map(|item| &item.item)
+            .or_else(|| arrangement.wall_item(id).map(|item| &item.item));
+        let will_do = item.is_some_and(|item| item.owner.id == user && purpose.takes(item));
+        if will_do && let Some(item) = self.take_out(id) {
+            self.ledger.enter(Entry::GivenUp(visit, Box::new(item)));
+        }
+    }
+
+    /// Takes something out of the room, for everybody to see.
+    fn take_out(&mut self, id: ItemId) -> Option<Item> {
         self.free_fixture(id);
         self.wired.forget(id);
         if let Some(taken) = self.ground.arrangement.take(id) {
@@ -184,13 +207,11 @@ impl<C: Client> Room<C> {
             self.tell(packet::floor_item_removed(&taken));
             self.tell_heights(&squares);
             self.settle_people(&squares);
-            self.ledger
-                .enter(Entry::PickedUp(visit, Box::new(taken.item)));
-        } else if let Some(taken) = self.ground.arrangement.unhang(id) {
-            self.tell(packet::wall_item_removed(&taken));
-            self.ledger
-                .enter(Entry::PickedUp(visit, Box::new(taken.item)));
+            return Some(taken.item);
         }
+        let taken = self.ground.arrangement.unhang(id)?;
+        self.tell(packet::wall_item_removed(&taken));
+        Some(taken.item)
     }
 
     /// Clears the room of everything, if it is theirs, and otherwise of what is.

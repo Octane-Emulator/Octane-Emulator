@@ -45,6 +45,7 @@ impl Hotel {
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
             Entry::Pet(entry) => self.pet_entered(room, entry),
+            Entry::Awake(number, users) => self.are_awake(number, &users),
             entry => self.furniture_entered(entry),
         }
     }
@@ -103,7 +104,10 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.put_pet_away(&pet)
             });
         }
+        // Whoever has given something up is paid for it at the same time as it is taken from them.
         Entry::Refused(..)
+        | Entry::GivenUp(..)
+        | Entry::Awake(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
         | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}
     }

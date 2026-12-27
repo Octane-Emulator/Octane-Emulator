@@ -140,6 +140,19 @@ impl<T: Belonging> Inventory<T> {
         }
     }
 
+    /// Everything in it that is not on its way to a room, as far as is known.
+    pub(crate) fn look(&self) -> impl Iterator<Item = &T> {
+        let held = match self {
+            Self::Unread(_) => None,
+            Self::Read(held) => Some(held.values()),
+        };
+        let resting = held
+            .into_iter()
+            .flatten()
+            .filter(|held| held.going.is_none());
+        resting.map(|held| &held.thing)
+    }
+
     /// How much is in it, as far as is known.
     pub(crate) fn len(&self) -> usize {
         match self {

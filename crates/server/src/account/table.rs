@@ -7,10 +7,11 @@ use polaris_game::room::profile::{Backdrop, Gender, Group, NameStyle, Pose};
 use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
-use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
+use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
 use crate::friend::{FriendList, table as friends};
 use crate::navigator::{Personal, table as navigator};
+use crate::purse::{Purse, table as money};
 use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
 
@@ -20,7 +21,11 @@ type Conn = Prepared<PooledConn>;
 const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
      r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
      r.log_commands AS rank_logs_commands, r.max_rooms AS rank_rooms, \
-     r.max_favourite_rooms AS rank_favourites, r.max_friends AS rank_friends";
+     r.max_favourite_rooms AS rank_favourites, r.max_friends AS rank_friends, \
+     COALESCE(r.auto_credits_amount, 0) AS rank_credits, \
+     COALESCE(r.auto_pixels_amount, 0) AS rank_duckets, \
+     COALESCE(r.auto_points_amount, 0) AS rank_points, \
+     COALESCE(r.auto_gotw_amount, 0) AS rank_week";
 
 /// Finds whose ticket this is, and spends it unless it is to be kept.
 ///
@@ -106,7 +111,9 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
     let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
+    let purse = money::purse(conn, user, row.get("credits")?)?;
     let known = Known {
+        purse,
         rank,
         favourites,
         navigator,
@@ -122,7 +129,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
 fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
     Ok(conn.exec_first(
         format!(
-            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, \
+            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, u.credits, \
                  u.account_created, u.last_online, \
              u.background_id, u.background_stand_id, u.background_overlay_id, \
              u.background_card_id, u.background_border_id, \
@@ -163,6 +170,12 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         most_rooms: row.get("rank_rooms")?,
         most_favourites: row.get("rank_favourites")?,
         most_friends: row.get("rank_friends")?,
+        allowance: Allowance {
+            credits: row.get("rank_credits")?,
+            duckets: row.get("rank_duckets")?,
+            points: row.get("rank_points")?,
+            week: row.get("rank_week")?,
+        },
         permissions: permissions(conn, id)?,
     })
 }
@@ -236,6 +249,7 @@ pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result
 
 /// What is known of somebody from other tables than their own.
 struct Known {
+    purse: Purse,
     rank: Rank,
     favourites: Vec<i32>,
     navigator: Personal,
@@ -246,6 +260,7 @@ struct Known {
 fn account(
     row: &mut Columns,
     Known {
+        purse,
         rank,
         favourites,
         navigator,
@@ -284,6 +299,7 @@ fn account(
             .get::<Option<i32>>("group_id")?
             .map(|id| row.get("group_name").map(|name| Group { id, name }))
             .transpose()?,
+        purse,
         achievement_score: row.get("achievement_score")?,
         respect: Respect {
             received: row.get("respects_received")?,

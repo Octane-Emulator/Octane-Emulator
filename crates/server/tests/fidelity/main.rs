@@ -17,6 +17,7 @@ mod door;
 mod estate;
 mod friends;
 mod inventory;
+mod money;
 mod navigator;
 mod pets;
 mod regime;
