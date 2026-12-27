@@ -41,6 +41,7 @@ mod chore;
 mod clock;
 mod command;
 mod cracking;
+mod curios;
 mod dimming;
 mod furnishing;
 mod gate;
@@ -51,6 +52,7 @@ mod handing;
 mod intent;
 mod journey;
 mod ledger;
+mod neighbours;
 mod order;
 mod passage;
 mod renting;
@@ -78,6 +80,7 @@ pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use chore::Handling;
 pub use command::{Arrival, Command, Placement, Purpose};
 pub use cracking::Broken;
+pub use curios::Endowment;
 pub use dimming::Dimming;
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
@@ -142,6 +145,8 @@ pub struct Settings {
     pub furniture: Limits,
     /// How its rollers run.
     pub rollers: RollerRules,
+    /// How many seconds a pyramid stays as it is at most.
+    pub pyramids_wait: usize,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -172,6 +177,7 @@ impl Default for Settings {
             wall_height: -1,
             furniture: Limits::default(),
             rollers: RollerRules::default(),
+            pyramids_wait: 18,
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -207,6 +213,8 @@ pub struct Room<C> {
     /// Signs that people see for a moment.
     signs: Vec<ruling::Signs>,
     rollers: rolling::Rollers,
+    /// When its pyramids open or shut next.
+    tides: Vec<curios::Tide>,
     /// How long it has been since the rents were last gone through.
     rents: renting::RentClock,
     /// Who is on their way through a gate.
@@ -247,7 +255,7 @@ impl<C: Client> Room<C> {
         arrangement: Arrangement,
         ledger: impl Ledger,
     ) -> Self {
-        Self {
+        let mut room = Self {
             id,
             ledger: Box::new(ledger),
             ground: Ground::new(layout, arrangement, settings.walking),
@@ -264,6 +272,7 @@ impl<C: Client> Room<C> {
             locks: adorning::Locks::new(),
             signs: Vec::new(),
             rollers: rolling::Rollers::new(),
+            tides: Vec::new(),
             rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
@@ -271,7 +280,9 @@ impl<C: Client> Room<C> {
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
-        }
+        };
+        room.settle_water();
+        room
     }
 
     fn enter(&mut self, arrival: Arrival<C>) {
@@ -719,6 +730,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::BreakUp(item, prize) => self.break_up(item, prize.map(|prize| *prize)),
             Command::UseUp(visit, item, end) => self.use_up(visit, item, end),
             Command::Unpack(item, unpacked) => self.unpack(item, *unpacked),
+            Command::Endow(visit, endowment) => self.endow(visit, endowment),
             Command::Spent(item, is_gone) => self.spent(item, is_gone),
             Command::Lead(visit, lead) => self.lead(visit, lead),
             Command::Relink(visit, one, other) => self.relink(visit, one, other),

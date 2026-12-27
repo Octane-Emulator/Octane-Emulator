@@ -1,11 +1,12 @@
 //! What comes of stepping onto furniture and off it: plates go down, pools have people swim.
 
-use super::Room;
 use super::visitor::Client;
 use super::wired::{Cause, Event, Who};
+use super::{Room, packet};
 use crate::floor::Position;
-use crate::furniture::{Arrangement, Conduct, FloorItem, Gate, Goods, ItemId, Tread};
+use crate::furniture::{Arrangement, Conduct, FloorItem, Gate, Goods, ItemId, Nature, Tread};
 use crate::room::profile::Gender;
+use crate::walking::Status;
 
 /// The effect somebody comes to have who steps off something, which is that of what lies under it. `None` when
 /// nothing changes: it has no effect on them, or both have the same on men or on women.
@@ -104,10 +105,14 @@ impl<C: Client> Room<C> {
         };
         let tread = definition.kind.tread;
         let is_machine = matches!(definition.kind.conduct, Conduct::Vend(..));
+        let is_water = definition.kind.nature == Nature::Water;
         let gender = self.gender_of(who);
         let effect = gender.map_or(0, |gender| definition.service.effect_on(gender));
         if effect > 0 && !is_machine && self.effect_of(who) != effect {
             self.give(who, Goods::Effect, effect, None);
+        }
+        if is_water {
+            self.swim(who, true);
         }
         match tread {
             Tread::Plain => {}
@@ -130,6 +135,9 @@ impl<C: Client> Room<C> {
             return;
         };
         let tread = item.definition.kind.tread;
+        if item.definition.kind.nature == Nature::Water {
+            self.swim(who, false);
+        }
         if tread != Tread::Costume {
             self.lose_effect(who, id, from);
         }
@@ -144,6 +152,25 @@ impl<C: Client> Room<C> {
             Some(Tread::Count) => self.count(id, -1),
             Some(Tread::Gate(gate)) => self.shut_gate_later(id, gate),
             Some(Tread::Plain | Tread::Serve) | None => {}
+        }
+    }
+
+    /// A pet that can swim does so while it is in the water.
+    fn swim(&mut self, who: Who, is_in: bool) {
+        let Who::Pet(id) = who else { return };
+        let now = self.wired.now();
+        let pet = self.companions.iter_mut().find(|c| c.pet.id == id);
+        let Some(pet) = pet.filter(|companion| companion.pet.species.swims) else {
+            return;
+        };
+        if is_in {
+            pet.unit.set_status(Status::Swim, "");
+        } else {
+            pet.unit.clear_status(Status::Swim);
+        }
+        let news = (!pet.unit.is_walking()).then(|| pet.unit.report(now));
+        if let Some(news) = news.flatten() {
+            self.tell(packet::user_status(&[news]));
         }
     }
 

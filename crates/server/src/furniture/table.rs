@@ -299,6 +299,9 @@ pub(crate) fn wire(conn: &mut Conn, item: ItemId, setup: &str) -> Result<(), Sto
     )?)
 }
 
+/// How many milliseconds fireworks are going off, if it does not say.
+const BURNS_FOR: u32 = 5000;
+
 /// Whether the parameters of a piece say that it is there to be out of sight.
 fn is_out_of_sight(details: &str) -> bool {
     let details = details.to_lowercase();
@@ -367,6 +370,11 @@ fn article(row: &mut Columns, cracks: &mut HashMap<i32, Cracks>) -> Result<Artic
                     .filter(|_| behaviour.eq_ignore_ascii_case("effect_gate")),
                 cracks: cracks.remove(&id),
                 parcel: Parcel::of(&name, &details),
+                burns_for: if behaviour.eq_ignore_ascii_case("fireworks") {
+                    details.parse().unwrap_or(BURNS_FOR)
+                } else {
+                    0
+                },
             },
             drawing: Drawing::default(),
             name,

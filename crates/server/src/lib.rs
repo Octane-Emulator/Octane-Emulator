@@ -38,6 +38,7 @@ pub mod club;
 pub mod command;
 pub mod config;
 pub mod date;
+pub mod effect;
 pub mod friend;
 pub mod furniture;
 pub mod guild;

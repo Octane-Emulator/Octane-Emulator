@@ -6,8 +6,10 @@ use polaris_protocol::{Packet, WriteError};
 use tracing::error;
 
 use super::command::{Placement, Purpose};
+use super::curios::LOADED;
 use super::intent::Act;
 use super::ledger::Entry;
+use super::neighbours::{DRY, floats};
 use super::pet::is_filled;
 use super::rights::Rights;
 use super::visitor::{Client, VisitId};
@@ -18,7 +20,8 @@ use crate::furniture::details::{Details, Values};
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::wired::Action;
 use crate::furniture::{
-    Conduct, FloorItem, Item, ItemId, Nature, Shown, Stage, Teleporter, WallItem, WallPlace, packet,
+    Conduct, FloorItem, Item, ItemId, Nature, Shown, Stage, Teleporter, Totem, WallItem, WallPlace,
+    packet,
 };
 use crate::walking::{Occupied, Status};
 
@@ -84,6 +87,9 @@ impl<C: Client> Room<C> {
         if item.definition.kind.nature == Nature::Shuffled {
             item.state.clear();
         }
+        if item.definition.kind.conduct == Conduct::Explode {
+            LOADED.clone_into(&mut item.state);
+        }
         let placed = FloorItem {
             item,
             position,
@@ -94,6 +100,10 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.put(placed.clone());
 
         self.wire(placed.item.id, None);
+        self.stir(&placed.item);
+        // Water is in another state now for what is around it.
+        let there = self.ground.arrangement.floor_item(placed.item.id);
+        let placed = there.cloned().unwrap_or(placed);
 
         self.tell_heights(&squares);
         self.tell(packet::floor_item_added(&placed));
@@ -179,6 +189,11 @@ impl<C: Client> Room<C> {
         squares.sort_unstable();
         squares.dedup();
         self.ground.arrangement.put(moved.clone());
+        self.stir(&moved.item);
+        self.stack_totem(&moved, moving.position);
+        if let Some(there) = self.ground.arrangement.floor_item(id) {
+            moved = there.clone();
+        }
 
         self.close_passage(id);
         self.tell(packet::floor_item_changed(&moved));
@@ -270,6 +285,10 @@ impl<C: Client> Room<C> {
         self.spending.retain(|&other| other != id);
         self.stop_work(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
+            self.stir(&taken.item);
+            if floats(&taken.item) {
+                DRY.clone_into(&mut taken.item.state);
+            }
             self.see_gone(&taken, news(&taken));
             self.miss(&taken);
             put_at_rest(&mut taken.item);
@@ -411,7 +430,7 @@ impl<C: Client> Room<C> {
         if used.is_some_and(|used| used.definition.kind.nature == Nature::RoomMaker) {
             self.tell_one(visit, room_packet::room_maker());
         }
-        if self.use_adorned(visit, id) {
+        if self.use_adorned(visit, id) || self.use_curio(visit, id) {
             return;
         }
         let conduct = self.ground.arrangement.item(id);
@@ -434,6 +453,7 @@ impl<C: Client> Room<C> {
                 return self.crack(visit, id);
             }
             Some(Conduct::Press) => return self.press_switch(visit, id),
+            Some(Conduct::Explode) => return self.launch(visit, id),
             Some(Conduct::SwitchForTheClub) if !self.is_in_club(visit) => {
                 return self.tell_one(visit, room_packet::gate_is_for_the_club());
             }
@@ -560,6 +580,7 @@ impl<C: Client> Room<C> {
             | Conduct::SwitchForTheClub
             | Conduct::Feed
             | Conduct::Press
+            | Conduct::Explode
             | Conduct::PressFromAfar
             | Conduct::PressInCostume => used.item.definition.states,
             Conduct::Gate | Conduct::Flip => 2,
@@ -609,6 +630,9 @@ impl<C: Client> Room<C> {
         self.heed(&used.item);
         if states > 1 {
             self.notice_change(visit, used.item.id);
+        }
+        if used.item.definition.kind.nature == Nature::Totem(Totem::Legs) {
+            self.colour_heads(used.position, used.z);
         }
     }
 

@@ -20,6 +20,7 @@ mod commands;
 mod cracking;
 mod deals;
 mod door;
+mod effects;
 mod entrance;
 mod estate;
 mod forum_memory;

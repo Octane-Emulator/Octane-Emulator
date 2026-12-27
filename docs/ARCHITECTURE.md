@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 506 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 517 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 833 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 836 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1096,6 +1096,16 @@ and what that lies in. Whoever uses it is asked for a name, and its owner gives 
 there, the hotel draws which it is (`pet/parcel.rs`) and writes the box off and the pet and its nest down in one go, and
 then the room shows them. If a nest does not fit, its owner has it with them.
 
+**What goes by its neighbours** (`room/neighbours.rs`): pools of water have an edge wherever no other water of their kind is
+beside them, which is a bit in their state for each of the twelve squares around; what floats knows whether there is water
+everywhere under it; the head of a totem takes the colour of the legs it is on. It is looked at when a room opens and
+whenever such a piece comes, goes or is moved. A pet that can swim (`pet_actions.can_swim`) is seen to while it is in water.
+
+**With a trick of their own** (`room/curios.rs`): fireworks, which go off for whoever is beside them or has rights and are
+loaded again after as many milliseconds as `customparams` says; pyramids, which open and shut as rollers turn; the stone that
+its owner hews at in the helmet of a viking; a whole totem, and boxes with an effect. The last two let their owner *have* an
+effect: `effect/table.rs` writes it down, together with a box being gone, and then they wear it.
+
 Where this differs from the emulator, on purpose:
 
 | Thing | The emulator | Here |
@@ -1135,11 +1145,14 @@ Where this differs from the emulator, on purpose:
 | A set of clothing in the list that is no number | keeps the hotel from opening | is left out |
 | A box with a pet in it, when the database fails halfway | is gone or there twice | is as it was |
 | How rare a seed is that does not say so | is drawn when it is first read, and written down | follows from its number, as often each, and is the same without being written down |
+| Water that a roller moves | has the edges it has had where it was, until something beside it changes | has those of where it is now |
+| A box with an effect, when the database fails halfway | is gone, or there although they have the effect | is as it was |
+| An effect that has run out and is had again from a totem | is taken away, and has to be asked for once more | is there anew at once |
 | Clothing in a piece that is gone by then | is had all the same | is not |
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks and by the stone; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 

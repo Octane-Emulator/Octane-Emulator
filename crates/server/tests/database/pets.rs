@@ -190,8 +190,8 @@ fn what_is_known_of_animals_comes_from_all_over() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(
         r"
-INSERT INTO pet_actions (pet_type, pet_name, happy_actions, tired_actions, random_actions)
-    VALUES (1, 'Cat', '', '', ''), (0, 'Dog', 'jmp;wav', 'lay', 'sit;nonsense');
+INSERT INTO pet_actions (pet_type, pet_name, happy_actions, tired_actions, random_actions, can_swim)
+    VALUES (1, 'Cat', '', '', '', '0'), (0, 'Dog', 'jmp;wav', 'lay', 'sit;nonsense', '1');
 INSERT INTO pet_commands_data VALUES (1, 'sit', 2, 5, 3, 4), (2, 'free', 1, 0, 0, 0);
 INSERT INTO pet_commands VALUES (0, 1), (0, 2), (1, 2), (1, 9), (8, 1);
 INSERT INTO pet_vocals (pet_id, type, message) VALUES (-1, 'TIRED', 'Yawn'), (0, 'TIRED', 'Woof..'), (8, 'TIRED', 'Moo');
@@ -242,10 +242,12 @@ INSERT INTO pet_items (pet_id, item_id) VALUES (-1, 10), (0, 11), (0, 12), (0, 1
                 drinks: only(&[12]),
                 toys: only(&[13]),
             },
+            swims: true,
         }
     );
     let cat = &known[1];
     assert_eq!(cat.number, 1);
+    assert!(!cat.swims);
     assert_eq!(cat.tricks, [free]);
     assert_eq!(cat.uses.food, None, "it eats anything");
     assert_eq!(cat.uses.toys, only(&[14]));

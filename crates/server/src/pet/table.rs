@@ -206,12 +206,12 @@ pub(crate) fn delete(conn: &mut Conn, pets: &[PetId]) -> Result<(), StoreError> 
 /// Everything the hotel knows of animals.
 pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
     let mut species = BTreeMap::new();
-    let rows: Vec<(i32, String, String, String)> = conn.exec(
-        "SELECT pet_type, happy_actions, tired_actions, random_actions FROM pet_actions \
+    let rows: Vec<(i32, String, String, String, Option<String>)> = conn.exec(
+        "SELECT pet_type, happy_actions, tired_actions, random_actions, can_swim FROM pet_actions \
          ORDER BY pet_type",
         (),
     )?;
-    for (number, happy, sad, any) in rows {
+    for (number, happy, sad, any, swims) in rows {
         let moods = Moods {
             happy: statuses(&happy),
             sad: statuses(&sad),
@@ -222,6 +222,7 @@ pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
             Species {
                 number,
                 moods,
+                swims: swims.as_deref() == Some("1"),
                 ..Species::default()
             },
         );

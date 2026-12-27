@@ -56,6 +56,8 @@ pub enum Objection {
     IsNoAdvert,
     /// They have no rights in the room, which they need to have what is theirs in their wardrobe.
     MayNotRedeem,
+    /// The box is not theirs for good, so what is in it is not theirs.
+    BoxIsRented,
 }
 
 /// Two people about to lock something together, by their numbers.

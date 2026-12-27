@@ -237,6 +237,11 @@ impl Wired {
         }
     }
 
+    /// How many seconds the room has been open.
+    pub(super) const fn seconds(&self) -> u64 {
+        self.clock.cycle().div_euclid(2)
+    }
+
     /// The pulse it is.
     pub(super) const fn now(&self) -> u64 {
         self.clock.now()

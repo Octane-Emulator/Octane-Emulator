@@ -27,6 +27,7 @@ mod item;
 mod kind;
 mod parcel;
 mod service;
+mod totem;
 
 pub use arrangement::Arrangement;
 pub use crest::{Crest, CrestLook};
@@ -42,3 +43,4 @@ pub use kind::{
 };
 pub use parcel::{Figure, Parcel, rarity, seeded};
 pub use service::{Cracks, Membership, Service, Shuffle};
+pub use totem::{Totem, effect as totem_effect, next_head, set_on};

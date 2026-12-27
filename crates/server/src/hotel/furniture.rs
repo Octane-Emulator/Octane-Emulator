@@ -254,6 +254,7 @@ impl Hotel {
             | Entry::Dressed(..)
             | Entry::Objected(..)
             | Entry::Broken(_)
+            | Entry::Endowed(..)
             | Entry::UsedUp(..)
             | Entry::KickWars(_)
             | Entry::RentAsked(..)

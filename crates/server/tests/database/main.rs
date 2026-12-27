@@ -17,6 +17,7 @@ mod buying;
 mod clothing;
 mod club;
 mod cracking;
+mod effects;
 mod estate;
 mod fixture;
 mod friends;

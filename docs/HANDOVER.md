@@ -20,7 +20,12 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Boxes with a pet in them, and how rare seeds are ("Furniture" in ARCHITECTURE.md). Which furniture is such a box, what is
+Furniture that goes by its neighbours or has a trick of its own: water and what floats on it, totems, fireworks, pyramids,
+the stone for vikings, and boxes with an effect ("Furniture" in ARCHITECTURE.md). The edges of water and all of what totems
+do was compared with the emulator's own classes; the rest was read from the Java and tested. None of it was tried with a
+real client.
+
+Before that boxes with a pet in them, and how rare seeds are ("Furniture" in ARCHITECTURE.md). Which furniture is such a box, what is
 told of it and what a seed shows was compared with the emulator's own classes; naming the pet and what comes out of the
 box was read from the Java and tested. None of it was tried with a real client.
 
@@ -94,11 +99,12 @@ variables and links (furniture falls once there are variables), bots, games and 
 rewards and chests, and the creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
-`crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt` and `parcels.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
+`crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
 `include_str!`, as `settings.rs` does. Until then the variable holds the test to a file anywhere:
 
 - `details.txt`, `ruling.txt`, `rollers.txt` and `cracks.txt`: `POLARIS_CRACKS_GOLDEN=<file> POLARIS_DETAILS_GOLDEN=<file> POLARIS_RULING_GOLDEN=<file> POLARIS_ROLLERS_GOLDEN=<file> cargo test -p polaris-game --test suite -- --ignored`
 - `parcels.txt`: the same with `POLARIS_PARCELS_GOLDEN`.
+- `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 - `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.

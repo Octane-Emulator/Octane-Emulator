@@ -29,6 +29,8 @@ pub(super) enum Act {
     Vend(ItemId),
     /// Pressing a switch.
     Press(ItemId),
+    /// Setting off fireworks.
+    Launch(ItemId),
     /// Striking something until it breaks.
     Crack(ItemId),
     /// Stepping into a teleporter.
@@ -96,6 +98,7 @@ impl<C: Client> Room<C> {
             Act::Fill(bowl) => self.fill(bowl),
             Act::Vend(machine) => self.vend(visit, machine),
             Act::Press(switch) => self.press_switch(visit, switch),
+            Act::Launch(rocket) => self.launch(visit, rocket),
             Act::Crack(item) => self.crack(visit, item),
             Act::Board(booth) => self.board(visit, booth),
         }

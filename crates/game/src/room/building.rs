@@ -222,6 +222,11 @@ impl<C: Client> Room<C> {
         squares.sort_unstable();
         squares.dedup();
         self.ground.arrangement.put(moved.clone());
+        self.stir(&moved.item);
+        self.stack_totem(&moved, moving.position);
+        if let Some(there) = self.ground.arrangement.floor_item(moved.item.id) {
+            moved = there.clone();
+        }
         self.close_passage(moved.item.id);
         self.tell_heights(&squares);
         self.settle_people(&squares);

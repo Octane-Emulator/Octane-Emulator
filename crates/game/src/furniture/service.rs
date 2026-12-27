@@ -22,6 +22,8 @@ pub struct Service {
     pub cracks: Option<Cracks>,
     /// The pet that is in it, if it is a box with one.
     pub parcel: Option<Parcel>,
+    /// How long it is going off, in milliseconds, if it is fireworks.
+    pub burns_for: u32,
 }
 
 /// What it takes to break something, and what is in it.

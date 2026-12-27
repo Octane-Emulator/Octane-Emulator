@@ -958,6 +958,7 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
             speed: room.roller_speed,
             carries: house.rollers_carry,
         },
+        pyramids_wait: house.pyramids_wait,
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {

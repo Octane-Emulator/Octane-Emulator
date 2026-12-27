@@ -16,6 +16,7 @@ use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
 use polaris_server::command;
+use polaris_server::effect::{Gift as EffectGift, Given};
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
 use polaris_server::furniture::rental::{Extended, Extension, SLACK};
@@ -110,6 +111,8 @@ pub(crate) struct Tables {
     pub(crate) events: HashMap<i32, Event>,
     /// Which rooms users like best.
     pub(crate) favourites: Vec<(i32, i32)>,
+    /// Who has which effect.
+    pub(crate) effects: Vec<(i32, i32)>,
     /// The clothing that is sold as furniture.
     pub(crate) clothing: Vec<Cloth>,
     /// Who has had which of it put in their wardrobe.
@@ -988,6 +991,18 @@ impl Store for Memory {
 
     fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
         Ok(self.tables()?.clothing.clone())
+    }
+
+    fn give_effect(&self, gift: &EffectGift) -> Result<Given, StoreError> {
+        let mut tables = self.tables()?;
+        if tables.effects.contains(&(gift.user, gift.effect)) {
+            return Ok(Given::Known { lasts: 0, left: 0 });
+        }
+        if let Some(item) = gift.from {
+            tables.furniture.remove(&item);
+        }
+        tables.effects.push((gift.user, gift.effect));
+        Ok(Given::New)
     }
 
     fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError> {

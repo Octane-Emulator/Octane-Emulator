@@ -10,6 +10,7 @@ use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
 use super::chore::Handling;
+use super::curios::Endowment;
 use super::dimming::Dimming;
 use super::group::Keys;
 use super::journey::Lead;
@@ -173,6 +174,8 @@ pub enum Command<C> {
     /// The hotel has seen to something that was [used up](super::Entry::UsedUp). If this is so it is gone, and otherwise it
     /// stays what it was.
     Spent(ItemId, bool),
+    /// Somebody has an effect from now on, and wears it.
+    Endow(VisitId, Endowment),
     /// A box that was [opened](super::Entry::UsedUp) is empty: this was in it.
     Unpack(ItemId, Box<Unpacked>),
     /// Where a teleporter leads that somebody is in, as the room has [asked](super::Entry::Boarded).

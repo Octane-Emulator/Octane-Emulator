@@ -339,6 +339,7 @@ impl<C: Client> Room<C> {
         }
         // What has been told of them does not hold them up at the next turn.
         self.rollers.carried.clear();
+        self.turn_pyramids();
     }
 
     fn turn_roller(&mut self, id: ItemId, turn: &mut Turn, records: &mut Vec<StatusRecord>) {
@@ -574,7 +575,9 @@ impl<C: Client> Room<C> {
         let mut squares: Vec<Position> = was.footprint().chain(moved.footprint()).collect();
         squares.sort_unstable();
         squares.dedup();
-        self.ground.arrangement.put(moved);
+        self.ground.arrangement.put(moved.clone());
+        self.stir(&moved.item);
+        self.stack_totem(&moved, was.position);
         self.close_passage(id);
         self.close_area(was);
         self.tell_heights(&squares);

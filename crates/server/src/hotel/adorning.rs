@@ -123,6 +123,13 @@ impl Hotel {
                 let text = self.texts.say("hotel.error.roomads.nopermission", "");
                 self.tell(id, alert(&text));
             }
+            Objection::BoxIsRented => self.notify(
+                id,
+                self.texts.say(
+                    "furniture.effectbox.not_yours",
+                    "A rented or Builders Club effect box cannot be opened.",
+                ),
+            ),
             Objection::MayNotRedeem => self.notify(
                 id,
                 self.texts.say(

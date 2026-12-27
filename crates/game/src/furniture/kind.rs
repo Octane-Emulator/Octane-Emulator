@@ -9,6 +9,7 @@
 //! used; one with a wire format of its own ([`Shown::Special`]) is shown in its first state.
 
 use super::details::{Details, Values};
+use super::totem::Totem;
 use super::wired::BoxKind;
 
 /// Whether a piece of furniture can be walked on.
@@ -103,6 +104,8 @@ pub enum Conduct {
     SwitchForTheClub,
     /// It goes on to its next state for whoever is beside it. Others walk up to it.
     Press,
+    /// It goes off for whoever is beside it or has rights, and is loaded again after a while. Others walk up to it.
+    Explode,
     /// It goes on to its next state for anybody, and once more for whoever has rights.
     PressFromAfar,
     /// It goes on to its next state, up to the last, for whoever wears the effect it asks for.
@@ -252,6 +255,14 @@ pub enum Nature {
     RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
+    /// A piece of a totem.
+    Totem(Totem),
+    /// It opens and shuts by itself as long as nobody is in it.
+    Pyramid,
+    /// It has an effect for its owner in it.
+    EffectBox,
+    /// Whoever wears a helmet of a viking, and owns it, hews at it.
+    Runestone,
     /// It takes along whatever is on it.
     Roller,
     /// A wired box, or `None` for one that does nothing here yet.
@@ -372,6 +383,12 @@ impl Nature {
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
             "room_o_matic" => Self::RoomMaker,
             "antenna" => Self::Antenna,
+            "totem_head" => Self::Totem(Totem::Head),
+            "totem_leg" => Self::Totem(Totem::Legs),
+            "totem_planet" => Self::Totem(Totem::Planet),
+            "pyramid" => Self::Pyramid,
+            "fx_box" => Self::EffectBox,
+            "viking_cotie" => Self::Runestone,
             "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),
             "pet_food" => Self::ForPets(PetFixture::Food),
@@ -1061,9 +1078,10 @@ fn idle(behaviour: &str) -> Option<Kind> {
         "external_image" | "jukebox" | "wf_link" => SOLID,
         "musicdisc" => Kind { extra: 0, ..SOLID },
         "antenna" => PLAIN,
-        "fireworks" | "fx_box" | "mystery_box" | "mystery_key" | "nest" | "room_o_matic"
-        | "sticky_pole" | "tent" | "totem_head" | "totem_leg" | "totem_planet" | "viking_cotie"
-        | "water_can" | "wf_blob" => IDLE,
+        "fireworks" => doing(Conduct::Explode, IDLE),
+        "totem_leg" | "totem_planet" => doing(Conduct::Switch, IDLE),
+        "fx_box" | "mystery_box" | "mystery_key" | "nest" | "room_o_matic" | "sticky_pole"
+        | "tent" | "totem_head" | "viking_cotie" | "water_can" | "wf_blob" => IDLE,
         name if name.starts_with("wf_ui_") => SOLID,
         _ => return None,
     })

@@ -153,6 +153,8 @@ pub struct House {
     pub furniture: FurnitureLimits,
     /// How many people a roller takes along at a time.
     pub rollers_carry: usize,
+    /// How many seconds a pyramid stays as it is at most.
+    pub pyramids_wait: usize,
     /// How many cycles somebody may have rollers rest between two turns.
     pub slowest_rollers: i32,
     /// What may be put up behind rooms.
@@ -263,6 +265,7 @@ impl House {
             daily_respects: settings.number("hotel.daily.respect", 0),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
+            pyramids_wait: settings.number("pyramids.max.delay", 18),
             slowest_rollers: settings.number("hotel.rollers.speed.maximum", 100),
             adverts: AdvertCare {
                 hosts: settings.text("room.background.allowed_hosts", ""),

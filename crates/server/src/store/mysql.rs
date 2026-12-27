@@ -19,6 +19,7 @@ use crate::clothing::{Cloth, table as clothing};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
 use crate::command::{self, table as commands};
+use crate::effect::{Gift as EffectGift, Given, table as effect};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{
     Asker, Friend, Person, Prospect, Whom, post_table as letters, table as friends,
@@ -297,6 +298,10 @@ impl Store for MySqlStore {
 
     fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
         clothing::all(&mut self.database.conn()?)
+    }
+
+    fn give_effect(&self, gift: &EffectGift) -> Result<Given, StoreError> {
+        effect::give(&mut self.database.conn()?, gift)
     }
 
     fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError> {

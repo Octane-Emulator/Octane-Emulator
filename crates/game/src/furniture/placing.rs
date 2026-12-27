@@ -13,6 +13,9 @@ use crate::walking::Occupied;
 /// How high anything in a room may stand.
 pub(crate) const CEILING: f64 = 80.0;
 
+/// The water that goes on top of other things.
+const STACKABLE_WATER: &str = "stackable_water";
+
 /// How much furniture a room holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -349,13 +352,27 @@ impl Site<'_> {
         })
     }
 
-    /// Whether these squares have nothing on them, if that is what this takes. A roller goes on the floor itself.
+    /// Whether these squares have nothing on them, if that is what this takes. A roller goes on the floor itself, and
+    /// water on that or in other water.
     fn is_bare_for(&self, item: &Item, tiles: &[&Tile]) -> bool {
-        self.limits.rollers_are_free
-            || item.definition.kind.nature != Nature::Roller
+        let kind = &item.definition.kind;
+        let is_water = kind.nature == Nature::Water && !kind.has_heights;
+        let bears_water = |other: &Item| {
+            other.definition.kind.nature == Nature::Water && !other.definition.kind.has_heights
+        };
+        let needs_bare = if is_water {
+            !item.definition.name.eq_ignore_ascii_case(STACKABLE_WATER)
+        } else {
+            kind.nature == Nature::Roller && !self.limits.rollers_are_free
+        };
+        !needs_bare
             || tiles.iter().all(|tile| {
                 let mut there = self.arrangement.at(tile.position());
-                there.all(|other| other.item.id == item.id || self.is_passed(item, other))
+                there.all(|other| {
+                    other.item.id == item.id
+                        || self.is_passed(item, other)
+                        || is_water && bears_water(&other.item)
+                })
             })
     }
 

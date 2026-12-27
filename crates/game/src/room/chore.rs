@@ -5,6 +5,7 @@
 
 use super::Room;
 use super::clock::{Countdown, seconds};
+use super::curios::LOADED;
 use super::intent::Act;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
@@ -72,6 +73,10 @@ enum Task {
     ComeToRest,
     /// It comes to be in this state.
     Become(String),
+    /// It is loaded again.
+    Reload,
+    /// It is empty, and goes.
+    ClearAway,
     /// It hands something out to whom has asked for it.
     HandOut(VisitId),
     /// It is done.
@@ -119,6 +124,16 @@ impl<C: Client> Room<C> {
         if self.teleporter_of(id).is_some() {
             self.ground.arrangement.set_stage(id, Stage::Untouched);
         }
+    }
+
+    /// Fireworks are ready to go off again after so many milliseconds.
+    pub(super) fn reload_later(&mut self, id: ItemId, after: u32) {
+        self.plan(id, Task::Reload, cycles(after));
+    }
+
+    /// An empty box goes in a moment.
+    pub(super) fn clear_away_later(&mut self, id: ItemId) {
+        self.plan(id, Task::ClearAway, cycles(500));
     }
 
     /// The door of a teleporter shuts after some cycles.
@@ -359,6 +374,14 @@ impl<C: Client> Room<C> {
                 Task::Become(state) => {
                     self.ground.arrangement.set_state(id, state);
                     self.show_state(id);
+                }
+                Task::Reload => {
+                    self.ground.arrangement.set_state(id, LOADED.to_owned());
+                    self.save(id);
+                    self.show_state(id);
+                }
+                Task::ClearAway => {
+                    self.do_away_with(id);
                 }
                 Task::HandOut(visit) => self.hand_out(visit, id),
                 Task::Shut => self.shut_door(id),

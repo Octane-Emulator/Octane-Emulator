@@ -441,7 +441,7 @@ impl<C: Client> Room<C> {
 
         let has_gone = piece.position != moved.position || !is_as_high(piece.z, moved.z);
         let along: Vec<Who> = riders.iter().map(|rider| rider.who).collect();
-        self.settle_piece(&piece, moved.clone(), is_redrawn, &along);
+        self.settle_piece(&piece, &moved, is_redrawn, &along);
         let mut pace = manner.pace;
         let mut jump = 0;
         if !is_redrawn && !manner.is_usual {
@@ -591,7 +591,7 @@ impl<C: Client> Room<C> {
             let nobody = self.nobody();
             let site = self.whole_site(&nobody);
             if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, (z, None)) {
-                self.settle_piece(&piece, moved.clone(), is_redrawn, along);
+                self.settle_piece(&piece, &moved, is_redrawn, along);
                 if !is_redrawn {
                     self.wired.news.slide(&piece, &moved, pace);
                 }
@@ -603,15 +603,17 @@ impl<C: Client> Room<C> {
     fn settle_piece(
         &mut self,
         piece: &FloorItem,
-        moved: FloorItem,
+        moved: &FloorItem,
         is_redrawn: bool,
         along: &[Who],
     ) {
         let mut squares: Vec<Position> = piece.footprint().chain(moved.footprint()).collect();
         squares.sort_unstable();
         squares.dedup();
-        self.ledger.enter(Entry::Changed((&moved).into()));
-        self.ground.arrangement.put(moved);
+        self.ledger.enter(Entry::Changed(moved.into()));
+        self.ground.arrangement.put(moved.clone());
+        self.stir(&moved.item);
+        self.stack_totem(moved, piece.position);
         if is_redrawn {
             self.wired.news.redraw(piece.item.id);
         }

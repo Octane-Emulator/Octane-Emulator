@@ -58,6 +58,7 @@ impl Hotel {
             Entry::RentAsked(visit, item, article, is_for_good) => {
                 self.rent_asked(visit, room, (item, article), is_for_good, now);
             }
+            Entry::Endowed(visit, endowment) => self.endow(visit, endowment, now),
             Entry::Broken(broken) => self.broken(room, broken),
             Entry::UsedUp(visit, End::Clothes, item) => self.redeem_clothing(visit, &item),
             Entry::UsedUp(visit, End::Parcel(naming), item) => {
@@ -145,6 +146,7 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::KickWars(_)
         | Entry::Unwrapped(..)
         | Entry::Broken(_)
+        | Entry::Endowed(..)
         | Entry::UsedUp(..)
         | Entry::Awake(..)
         // It is answered once it is written down.

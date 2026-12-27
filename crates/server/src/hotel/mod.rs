@@ -21,6 +21,7 @@ mod command;
 mod cracking;
 mod deals;
 mod door;
+mod effects;
 mod entrance;
 mod estate;
 mod forums;
@@ -353,6 +354,8 @@ pub enum Message {
     Unpacked(Box<parcels::News>),
     /// Somebody has clothing in their wardrobe that came as furniture, or not.
     Redeemed(clothing::Redeeming, Result<bool, StoreError>),
+    /// Somebody has an effect, or not.
+    Endowed(effects::Endowing),
     /// Something has become of somebody's membership of a club.
     Club(Box<club::News>),
     /// The database has something to say of what the club gives.
@@ -754,6 +757,7 @@ impl Hotel {
             Message::Renewed(renewal) => self.renewed(*renewal, now),
             Message::Broken(news) => self.cracking_moved(*news, now),
             Message::Unpacked(news) => self.parcel_opened(*news, now),
+            Message::Endowed(endowing) => self.endowed(endowing),
             Message::Redeemed(redeeming, redeemed) => {
                 self.clothing_redeemed(&redeeming, redeemed);
             }

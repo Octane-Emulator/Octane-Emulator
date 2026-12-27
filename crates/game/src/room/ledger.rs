@@ -3,6 +3,7 @@
 use super::adorning::Objection;
 use super::bot::BotEntry;
 use super::cracking::Broken;
+use super::curios::Endowment;
 use super::pet::PetEntry;
 use super::rights::Rights;
 use super::spending::End;
@@ -68,6 +69,8 @@ pub enum Entry {
     /// Something is broken, and is to be emptied. Once that is done it is answered with
     /// [`Command::BreakUp`](super::Command::BreakUp).
     Broken(Broken),
+    /// Somebody is to have an effect.
+    Endowed(VisitId, Endowment),
     /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.
     Met(Encounter, Option<Encounter>),
     /// Everybody who is awake, as was asked for with this number.

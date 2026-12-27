@@ -31,6 +31,7 @@ use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
 use crate::command;
+use crate::effect::{Gift as EffectGift, Given};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::rental::{Extended, Extension};
@@ -388,6 +389,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when it is not done.
     fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError>;
+
+    /// Somebody has an effect from now on, unless they had it, and what it was in is gone.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot be asked. Nothing has changed then.
+    fn give_effect(&self, gift: &EffectGift) -> Result<Given, StoreError>;
 
     /// Every piece of furniture there is.
     ///
