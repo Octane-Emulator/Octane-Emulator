@@ -1,9 +1,10 @@
 //! The catalogue and everybody's furniture.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, params};
+use mysql::{PooledConn, TxOpts, params};
 use polaris_game::furniture::{
     Kind, Lights, Limited, Mount, Nature, Record, Service, Shuffle, Spot,
 };
@@ -47,19 +48,21 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
 
 /// The furniture in a room.
 pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, StoreError> {
-    stored(conn.exec(format!("{ITEMS} WHERE i.room_id = ?"), (room,))?)
+    let rows = conn.exec(format!("{ITEMS} WHERE i.room_id = ?"), (room,))?;
+    stored(rows, pairs(conn, "i.room_id = ?", room)?)
 }
 
 /// The furniture somebody has that is in no room. What they have on loan from a builders' club is
 /// not theirs.
 pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<StoredItem>, StoreError> {
-    stored(conn.exec(
+    let rows = conn.exec(
         format!(
             "{ITEMS} WHERE i.user_id = ? AND i.room_id = 0 \
              AND NOT EXISTS (SELECT 1 FROM builders_club_items b WHERE b.item_id = i.id)"
         ),
         (user,),
-    )?)
+    )?;
+    stored(rows, pairs(conn, "i.user_id = ? AND i.room_id = 0", user)?)
 }
 
 /// One copy, if there is such a one.
@@ -67,8 +70,59 @@ pub(crate) fn one<C: Queryable>(
     conn: &mut Prepared<C>,
     item: i32,
 ) -> Result<Option<StoredItem>, StoreError> {
-    let copies = stored(conn.exec(format!("{ITEMS} WHERE i.id = ?"), (item,))?)?;
+    let rows = conn.exec(format!("{ITEMS} WHERE i.id = ?"), (item,))?;
+    let copies = stored(rows, pairs(conn, "i.id = ?", item)?)?;
     Ok(copies.into_iter().next())
+}
+
+/// Which teleporters lead to which others, of those that are so.
+fn pairs<C: Queryable>(
+    conn: &mut Prepared<C>,
+    which: &str,
+    of: i32,
+) -> Result<Vec<(i32, i32)>, StoreError> {
+    let from = |one, other| {
+        format!(
+            "SELECT i.id, o.id FROM items i \
+             INNER JOIN items_teleports t ON t.teleport_{one}_id = i.id \
+             INNER JOIN items o ON o.id = t.teleport_{other}_id \
+             WHERE {which}"
+        )
+    };
+    let (there, back) = (from("one", "two"), from("two", "one"));
+    Ok(conn.exec(format!("{there} UNION ALL {back}"), (of, of))?)
+}
+
+/// The room and the number of the teleporter another leads to, if that is in a room.
+pub(crate) fn leads_to(conn: &mut Conn, item: i32) -> Result<Option<(i32, i32)>, StoreError> {
+    let Some((_, to)) = pairs(conn, "i.id = ?", item)?.into_iter().next() else {
+        return Ok(None);
+    };
+    let place: Option<(i32, i32)> =
+        conn.exec_first("SELECT room_id, id FROM items WHERE id = ?", (to,))?;
+    Ok(place.filter(|(room, _)| *room > 0))
+}
+
+/// Has two teleporters lead to each other, and says which ones led to either until now.
+pub(crate) fn relink(conn: &mut Conn, one: i32, other: i32) -> Result<Vec<i32>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let was: Vec<(i32, i32)> = work.exec(
+        "SELECT teleport_one_id, teleport_two_id FROM items_teleports \
+         WHERE teleport_one_id IN (?, ?) OR teleport_two_id IN (?, ?)",
+        (one, other, one, other),
+    )?;
+    work.exec_drop(
+        "DELETE FROM items_teleports \
+         WHERE teleport_one_id IN (?, ?) OR teleport_two_id IN (?, ?)",
+        (one, other, one, other),
+    )?;
+    work.exec_drop(
+        "INSERT INTO items_teleports (teleport_one_id, teleport_two_id) VALUES (?, ?)",
+        (one, other),
+    )?;
+    work.commit()?;
+    let all = was.into_iter().flat_map(|(from, to)| [from, to]);
+    Ok(all.filter(|&id| id != one && id != other).collect())
 }
 
 /// Writes down where in a room a copy is, and its state.
@@ -182,14 +236,21 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
     })
 }
 
-fn stored(rows: Vec<mysql::Row>) -> Result<Vec<StoredItem>, StoreError> {
+fn stored(rows: Vec<mysql::Row>, pairs: Vec<(i32, i32)>) -> Result<Vec<StoredItem>, StoreError> {
+    let mut leads: HashMap<i32, i32> = HashMap::new();
+    for (from, to) in pairs {
+        // Where one is in more than one pair, the first counts.
+        leads.entry(from).or_insert(to);
+    }
     rows.into_iter()
         .map(|row| {
             let mut row = Columns(row);
             let limited: String = row.get("limited_data")?;
             let expires: i64 = row.get("expires")?;
+            let id = row.get("id")?;
             Ok(StoredItem {
-                id: row.get("id")?,
+                id,
+                leads_to: leads.get(&id).copied(),
                 article: row.get_or("item_id", 0)?,
                 owner: row.get("user_id")?,
                 owner_name: row.get_or("owner_name", String::new())?,

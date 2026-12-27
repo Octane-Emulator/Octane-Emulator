@@ -12,6 +12,7 @@ const SPIN_WHEEL: Header = Header::new(2144);
 const SET_DIMMER: Header = Header::new(1648);
 const SWITCH_DIMMER: Header = Header::new(2296);
 const LOOK_AT_DIMMER: Header = Header::new(2813);
+const RELINK: Header = Header::new(10302);
 const PASS_THROUGH: Header = Header::new(2765);
 const SHUFFLE: Header = Header::new(3617);
 
@@ -20,6 +21,7 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         ROLL_DICE | SPIN_WHEEL | PASS_THROUGH => Some(Duration::from_millis(100)),
         SHUFFLE | SWITCH_DIMMER => Some(Duration::from_millis(500)),
+        RELINK => Some(Duration::from_secs(1)),
         _ => None,
     }
 }
@@ -29,6 +31,8 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
 pub enum FurnitureRequest {
     /// Somebody does something with it.
     Handle(ItemId, Handling),
+    /// Somebody wants two teleporters to lead to each other.
+    Relink(ItemId, ItemId),
     /// Somebody does something with the dimmer.
     Dim(Dimming),
 }
@@ -46,6 +50,10 @@ impl FurnitureRequest {
             PASS_THROUGH => Handling::PassThrough,
             // The state it is in follows, which the hotel knows.
             SHUFFLE => Handling::Shuffle,
+            RELINK => {
+                let (one, other) = (body.read_i32()?, body.read_i32()?);
+                return Ok(Some(Self::Relink(ItemId::new(one), ItemId::new(other))));
+            }
             LOOK_AT_DIMMER => return Ok(Some(Self::Dim(Dimming::Look))),
             SWITCH_DIMMER => return Ok(Some(Self::Dim(Dimming::Switch))),
             SET_DIMMER => return Ok(Some(Self::Dim(setting(body)?))),

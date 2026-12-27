@@ -120,7 +120,7 @@ pub(super) struct Visit {
     /// The connection they are on.
     pub(super) id: ConnectionId,
     /// Who they are.
-    user: i32,
+    pub(super) user: i32,
     /// Which room.
     pub(super) room: i32,
     /// When they came, in seconds since 1970.
@@ -326,6 +326,7 @@ impl Hotel {
         }
         guest.place = Place::Front;
         let invitation = guest.invitation.take();
+        let comes_by = guest.comes_by.take();
         let Some(found) = found else {
             session.send(hotel_view());
             return;
@@ -389,6 +390,7 @@ impl Hotel {
             return;
         };
         let rights = standing.rights(&room, &guest.account.rank);
+        guest.comes_by = comes_by;
         guest.place = Place::AtDoor(Box::new((room.clone(), standing)));
         session.send(packet::opened());
         session.send(packet::model(&room));
@@ -576,8 +578,10 @@ impl Hotel {
         // Where they may not hurry they stop doing so, for good.
         guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
 
+        let by = guest.comes_by.take().filter(|(to, _)| *to == room.id);
         let arrival = Arrival {
             visit,
+            by: by.map(|(_, teleporter)| teleporter),
             profile: guest.account.profile(standing.group_role()),
             rights,
             presence: chat::presence(&guest.account, &self.house.chat),
@@ -793,6 +797,8 @@ impl Hotel {
         let inside = self.whereabouts(id);
         if let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) {
             guest.place = Place::Front;
+            guest.comes_by = None;
+            guest.bound_for = None;
         }
         if let Some((room, visit)) = inside {
             self.tell_room(room, Command::Leave(visit));

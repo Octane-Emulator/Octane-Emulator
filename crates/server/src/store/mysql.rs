@@ -381,6 +381,16 @@ impl Store for MySqlStore {
         chat::bubbles(&mut self.database.conn()?)
     }
 
+    fn leads_to(&self, item: ItemId) -> Result<Option<(i32, ItemId)>, StoreError> {
+        let to = furniture::leads_to(&mut self.database.conn()?, item.get())?;
+        Ok(to.map(|(room, item)| (room, ItemId::new(item))))
+    }
+
+    fn relink(&self, one: ItemId, other: ItemId) -> Result<Vec<ItemId>, StoreError> {
+        let left = furniture::relink(&mut self.database.conn()?, one.get(), other.get())?;
+        Ok(left.into_iter().map(ItemId::new).collect())
+    }
+
     fn lights(&self, room: i32) -> Result<Lights, StoreError> {
         furniture::lights(&mut self.database.conn()?, room)
     }

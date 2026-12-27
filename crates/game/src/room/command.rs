@@ -9,6 +9,7 @@ use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::chat::{Ears, Line, Presence};
 use super::chore::Handling;
 use super::dimming::Dimming;
+use super::journey::Lead;
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
@@ -44,6 +45,8 @@ pub struct Arrival<C> {
     pub effect: i32,
     /// How fast they walk.
     pub pace: Pace,
+    /// The teleporter they come by. If it is not there they come by the door.
+    pub by: Option<ItemId>,
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,
@@ -131,6 +134,14 @@ pub enum Command<C> {
     Handle(VisitId, ItemId, Handling),
     /// Somebody does something with the dimmer of the room.
     Dim(VisitId, Dimming),
+    /// Where a teleporter leads that somebody is in, as the room has [asked](super::Entry::Boarded).
+    Lead(VisitId, Lead),
+    /// Somebody wants two teleporters to lead to each other.
+    Relink(VisitId, ItemId, ItemId),
+    /// They do, from now on.
+    Link(VisitId, ItemId, ItemId),
+    /// These teleporters lead nowhere any more, if they are here.
+    Unlink(Vec<ItemId>),
     /// Somebody wants to know what a box is set to.
     OpenBox(VisitId, ItemId),
     /// Somebody sets a box, with a form for one of some family, or one that could not be made out.

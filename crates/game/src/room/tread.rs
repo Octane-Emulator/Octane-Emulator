@@ -57,6 +57,7 @@ impl<C: Client> Room<C> {
         }
         if let Some(entered) = entered {
             self.step_on(who, entered);
+            self.step_onto_teleporter(who, entered);
         }
     }
 

@@ -1103,6 +1103,32 @@ impl Store for Memory {
         Ok(self.tables()?.bubbles.clone())
     }
 
+    fn leads_to(&self, item: ItemId) -> Result<Option<(i32, ItemId)>, StoreError> {
+        let furniture = &self.tables()?.furniture;
+        let to = furniture.get(&item.get()).and_then(|item| item.leads_to);
+        let to = to.and_then(|to| furniture.get(&to));
+        let to = to.filter(|to| to.place.room > 0);
+        Ok(to.map(|to| (to.place.room, ItemId::new(to.id))))
+    }
+
+    fn relink(&self, one: ItemId, other: ItemId) -> Result<Vec<ItemId>, StoreError> {
+        let mut tables = self.tables()?;
+        let pair = [one.get(), other.get()];
+        let mut left = Vec::new();
+        for item in tables.furniture.values_mut() {
+            if !pair.contains(&item.id) && item.leads_to.is_some_and(|to| pair.contains(&to)) {
+                item.leads_to = None;
+                left.push(ItemId::new(item.id));
+            }
+        }
+        for (from, to) in [(pair[0], pair[1]), (pair[1], pair[0])] {
+            if let Some(item) = tables.furniture.get_mut(&from) {
+                item.leads_to = Some(to);
+            }
+        }
+        Ok(left)
+    }
+
     fn lights(&self, room: i32) -> Result<Lights, StoreError> {
         let tables = self.tables()?;
         Ok(tables.lights.get(&room).cloned().unwrap_or_default())

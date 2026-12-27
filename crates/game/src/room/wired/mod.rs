@@ -53,7 +53,7 @@ use super::Room;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::{FormLimits, Setup};
-use crate::furniture::{Footing, ItemId};
+use crate::furniture::{Footing, ItemId, Teleporter};
 use crate::walking::Unit;
 
 /// How many things may wait for their turn while others are seen to.
@@ -446,7 +446,14 @@ impl<C: Client> Room<C> {
                 continue;
             }
             for (cause, item) in [(Cause::WalkedOff, left), (Cause::WalkedOn, entered)] {
-                if let Some(item) = item {
+                // It is not told of a tile that takes people somewhere, only of their stepping off it.
+                let is_silent = cause == Cause::WalkedOn
+                    && item
+                        .and_then(|item| self.teleporter_of(item))
+                        .is_some_and(|which| {
+                            matches!(which, Teleporter::Tile | Teleporter::ClubTile)
+                        });
+                if let Some(item) = item.filter(|_| !is_silent) {
                     self.happen(Event::new(cause, Some(who)).with(item));
                 }
             }

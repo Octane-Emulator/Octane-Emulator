@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 354 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 363 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 755 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 760 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -972,7 +972,7 @@ Where this differs from the emulator, on purpose:
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
-An empty room asks its shard to close it after half a minute. Not here yet: teleporters, signs, the place people have among those with
+An empty room asks its shard to close it after half a minute. Not here yet: signs, the place people have among those with
 most badges, which their client is told is none, and the reading of the client's own packets, which
 comes with joining this to `net` and `session`.
 
@@ -1005,6 +1005,13 @@ furniture. `room/dimming.rs` switches the dimmer, sets it and hangs it up, one t
 the light is checked by the hotel, which reports to moderators whatever its own window cannot send. What clients
 are told was compared with what the emulator's own classes write, and the rest was read from the Java.
 
+**A teleporter knows its partner, and the hotel knows where that is.** `room/journey.rs` takes people through booths,
+tiles and arrows, a step a cycle. If the partner is not in the room, the room asks the hotel by its `Ledger`;
+`hotel/teleporters.rs` looks it up behind whatever is still being written down of furniture, sees whether they may
+go there, and answers. When they set off the room says so again, and they go to the other room as anybody does who is asked to
+come, except that they come in on the teleporter. `hotel.teleport.locked.allowed` says whether locks count; where a hotel does not say,
+they do not, as in the settings the emulator comes with. All of this was read from the Java; the two were not run side by side.
+
 Where this differs from the emulator, on purpose:
 
 | Thing | The emulator | Here |
@@ -1017,9 +1024,15 @@ Where this differs from the emulator, on purpose:
 | Setting a dimmer | the first two presets change places each time the room is saved | they stay where they are |
 | Presets of a dimmer beyond the three | are told as well, in a packet that says there are three | are left out |
 | A preset with a number in it that is none | an error while the room is loaded | is as in a new room |
+| A teleporter whose partner is in nobody's room | clients are told that it leads nowhere, until it is told of again | clients are told of the partner |
+| Coming by a booth in another room | its door opens and shuts while the client still puts up the room | it does so once they are in |
+| An open booth | anybody can walk into it | only whoever opened it |
+| Leaving halfway through a teleporter | it may stay open or flashing | its door shuts |
+| Being taken by a booth onto a tile that takes people | it takes them on at once | it does so when somebody steps onto it |
+| How long a teleporter takes | as many half seconds, which begin at any time | whole cycles |
 | Putting down a one-way gate or something that changes at random | its state is told before clients have heard of it | only the piece itself is told |
 
-Not here yet: teleporters, gates for a club, group or costume, games, stickies, the height people
+Not here yet: gates and tiles for a club, group or costume, hoppers, games, stickies, the height people
 build at, and the countdown of what is rented.
 
 ## Talking

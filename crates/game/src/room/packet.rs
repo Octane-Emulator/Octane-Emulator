@@ -9,6 +9,7 @@ use super::bot::{Bot, BotId};
 use super::chat::{Line, Voice};
 use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
 use crate::floor::{Layout, Position, height};
+use crate::furniture::ItemId;
 use crate::walking::{StatusRecord, Unit};
 
 const BOT_SKILLS: Header = Header::new(69);
@@ -100,14 +101,14 @@ pub fn floor_model(layout: &Layout, wall_height: i32) -> Result<Packet, WriteErr
     Packet::seal(packet)
 }
 
-/// Who is in the room, or who has just come in.
+/// Who is in the room, or who has just come in, each with the teleporter they came by.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when somebody has a text too long to send, or there are too many of them.
 pub fn users<'a, People>(people: People) -> Result<Packet, WriteError>
 where
-    People: IntoIterator<Item = (&'a Profile, &'a Unit)>,
+    People: IntoIterator<Item = (&'a Profile, &'a Unit, Option<ItemId>)>,
     People::IntoIter: ExactSizeIterator + Clone,
 {
     let people = people.into_iter();
@@ -115,21 +116,21 @@ where
 
     let mut packet = PacketWriter::with_capacity(USERS, people.len() * 192);
     packet.write_i32(count);
-    for (profile, unit) in people.clone() {
-        user(&mut packet, profile, unit)?;
+    for (profile, unit, by) in people.clone() {
+        user(&mut packet, profile, unit, by)?;
     }
 
     // Added to the packet later than the rest, and so written after the last record: a client that
     // knows nothing of them reads what it knows and leaves these.
     packet.write_i32(count);
-    for (profile, unit) in people.clone() {
+    for (profile, unit, _) in people.clone() {
         packet.write_i32(unit.id());
         packet.write_i32(profile.pose.direction);
         packet.write_i32(profile.pose.offset_x);
         packet.write_i32(profile.pose.offset_y);
     }
     packet.write_i32(count);
-    for (profile, unit) in people {
+    for (profile, unit, _) in people {
         packet.write_i32(unit.id());
         packet.write_i32(role_number(profile.group_role));
     }
@@ -137,7 +138,12 @@ where
 }
 
 /// One user's record.
-fn user(packet: &mut PacketWriter, profile: &Profile, unit: &Unit) -> Result<(), WriteError> {
+fn user(
+    packet: &mut PacketWriter,
+    profile: &Profile,
+    unit: &Unit,
+    by: Option<ItemId>,
+) -> Result<(), WriteError> {
     packet.write_i32(profile.id);
     packet.write_string(&profile.name)?;
     packet.write_string(&profile.motto)?;
@@ -179,9 +185,9 @@ fn user(packet: &mut PacketWriter, profile: &Profile, unit: &Unit) -> Result<(),
     packet.write_string(&profile.name_style.order)?;
     packet.write_i32(profile.badge_rank.unwrap_or(-1));
 
-    // How they came in, and by which teleporter. Everybody comes by the door until there are items.
-    packet.write_string("door")?;
-    packet.write_i32(0);
+    // How they came in, and by which teleporter.
+    packet.write_string(if by.is_some() { "teleport" } else { "door" })?;
+    packet.write_i32(by.map_or(0, ItemId::get));
     packet.write_i32(profile.backdrop.border);
     Ok(())
 }

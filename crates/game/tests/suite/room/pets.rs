@@ -166,6 +166,7 @@ fn furniture(
             rented_for: -1,
             allows_underpass: false,
             stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
         },
         position,
         rotation: Direction::South,

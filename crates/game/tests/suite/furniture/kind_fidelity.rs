@@ -55,6 +55,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
         rented_for: -1,
         allows_underpass: false,
         stage: polaris_game::furniture::Stage::default(),
+        leads_to: None,
     }
 }
 

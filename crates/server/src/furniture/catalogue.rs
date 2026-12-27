@@ -147,6 +147,8 @@ pub struct StoredItem {
     pub place: Place,
     /// Its state.
     pub state: String,
+    /// The teleporter it leads to, if it is one that leads anywhere.
+    pub leads_to: Option<i32>,
     /// What it is set to, if it is a wired box that somebody has set.
     pub setup: String,
     /// Which copy of a limited edition it is, if it is one.
@@ -264,6 +266,7 @@ impl Catalogue {
             }),
             allows_underpass: stored.allows_underpass,
             stage: polaris_game::furniture::Stage::default(),
+            leads_to: stored.leads_to.map(ItemId::new),
         };
         Some((item, stored.place))
     }

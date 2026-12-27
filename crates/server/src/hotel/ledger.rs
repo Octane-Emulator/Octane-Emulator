@@ -48,6 +48,9 @@ impl Hotel {
             Entry::Pet(entry) => self.pet_entered(room, entry),
             Entry::Met(by, other) => self.met(by, other, now),
             Entry::Awake(number, users) => self.are_awake(number, &users),
+            Entry::Boarded(visit, item) => self.boarded(visit, item, now),
+            Entry::Departed(visit) => self.departed(visit, now),
+            Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             entry => self.furniture_entered(entry),
         }
     }
@@ -118,6 +121,10 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::GivenUp(..)
         | Entry::Unwrapped(..)
         | Entry::Awake(..)
+        // It is answered once it is written down.
+        | Entry::Boarded(..)
+        | Entry::Departed(_)
+        | Entry::Relinked(..)
         | Entry::Met(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
         | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}

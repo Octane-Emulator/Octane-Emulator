@@ -27,6 +27,8 @@ pub(super) enum Act {
     Vend(ItemId),
     /// Pressing a switch.
     Press(ItemId),
+    /// Stepping into a teleporter.
+    Board(ItemId),
 }
 
 impl<C: Client> Room<C> {
@@ -52,7 +54,8 @@ impl<C: Client> Room<C> {
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
-        let may_go = visitor.unit.may_walk() && visitor.cycles_to_go.is_none();
+        let may_go =
+            visitor.unit.may_walk() && visitor.cycles_to_go.is_none() && !visitor.is_travelling;
         if may_go {
             self.ground.drive(&mut visitor.unit, goal);
             if visitor.unit.goal() == goal {
@@ -88,6 +91,7 @@ impl<C: Client> Room<C> {
             Act::Fill(bowl) => self.fill(bowl),
             Act::Vend(machine) => self.vend(visit, machine),
             Act::Press(switch) => self.press_switch(visit, switch),
+            Act::Board(booth) => self.board(visit, booth),
         }
     }
 }

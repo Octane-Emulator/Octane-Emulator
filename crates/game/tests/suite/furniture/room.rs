@@ -54,6 +54,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         rented_for: -1,
         allows_underpass: false,
         stage: polaris_game::furniture::Stage::default(),
+        leads_to: None,
     }
 }
 
@@ -117,6 +118,7 @@ fn room_with(arrangement: Arrangement, furniture: Limits) -> (Room<Ear>, Pages) 
 fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
     let (visit, ear) = (VisitId::new(u64::from(user)), Ear::default());
     room.apply(Command::Enter(Box::new(Arrival {
+        by: None,
         visit,
         profile: Profile {
             id: i32::from(user),

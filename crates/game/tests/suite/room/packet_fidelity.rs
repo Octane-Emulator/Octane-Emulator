@@ -177,7 +177,8 @@ fn users_are_introduced_as_the_emulator_introduces_them() {
                 people.push((profile, unit));
             }
             "users" => {
-                let ours = packet::users(people.iter().map(|(profile, unit)| (profile, unit)));
+                let ours =
+                    packet::users(people.iter().map(|(profile, unit)| (profile, unit, None)));
                 assert_eq!(hex(&ours.unwrap()), line.text(), "{people:#?}");
                 people.clear();
                 rosters += 1;

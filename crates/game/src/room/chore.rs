@@ -10,7 +10,7 @@ use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
 use super::wired::{Cause, Event, Who};
 use crate::floor::{Direction, Position};
-use crate::furniture::{Conduct, FloorItem, Goods, ItemId, Nature, Reach, WallItem, packet};
+use crate::furniture::{Conduct, FloorItem, Goods, ItemId, Nature, Reach, Stage, WallItem, packet};
 use crate::walking::Status;
 
 /// The state of a dice that rolls and of a wheel that spins.
@@ -74,6 +74,8 @@ enum Task {
     HandOut(VisitId),
     /// It is done.
     Finish,
+    /// It is a teleporter, and its door shuts.
+    Shut,
     /// It gives something to somebody, if they are still on it.
     Offer(Who),
 }
@@ -109,6 +111,14 @@ impl<C: Client> Room<C> {
     pub(super) fn stop_work(&mut self, id: ItemId) {
         self.chores.retain(|chore| chore.item != id);
         self.close_passage(id);
+        if self.teleporter_of(id).is_some() {
+            self.ground.arrangement.set_stage(id, Stage::Untouched);
+        }
+    }
+
+    /// The door of a teleporter shuts after some cycles.
+    pub(super) fn shut_later(&mut self, id: ItemId, cycles: u32) {
+        self.plan(id, Task::Shut, cycles);
     }
 
     /// Whether somebody is on the square a piece has its corner on, or on one beside it.
@@ -337,6 +347,7 @@ impl<C: Client> Room<C> {
                     self.show_state(id);
                 }
                 Task::HandOut(visit) => self.hand_out(visit, id),
+                Task::Shut => self.shut_door(id),
                 Task::Finish => {
                     self.ground.arrangement.set_state(id, RESTING.to_owned());
                     self.show_anew(id);

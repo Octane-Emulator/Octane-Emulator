@@ -43,6 +43,7 @@ mod gift;
 mod ground;
 mod group;
 mod intent;
+mod journey;
 mod ledger;
 mod order;
 mod passage;
@@ -64,6 +65,7 @@ pub use chore::Handling;
 pub use command::{Arrival, Command, Placement, Purpose};
 pub use dimming::Dimming;
 pub use idle::{IdleChoice, IdleRules};
+pub use journey::Lead;
 pub use ledger::{Encounter, Entry, Ledger};
 pub use order::{Force, Order, Shove};
 pub use profile::Profile;
@@ -73,9 +75,9 @@ pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{Census, WiredPass, WiredRules};
 
-use crate::floor::{Layout, Position};
+use crate::floor::{Direction, Layout, Position};
 use crate::furniture::placing::Limits;
-use crate::furniture::{Arrangement, Lights, Owner, packet as furniture_packet};
+use crate::furniture::{Arrangement, Lights, Nature, Owner, packet as furniture_packet};
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
 use bot::{BotRules, Resident};
@@ -172,6 +174,8 @@ pub struct Room<C> {
     chores: Vec<chore::Chore>,
     /// Who is on their way through a gate.
     passages: Vec<passage::Passage>,
+    /// Who is on their way through a teleporter.
+    journeys: Vec<journey::Journey>,
     /// How long until the pets are written down again.
     pets_due: Countdown,
     /// The number the next unit gets. Never given out twice while the room is open, so that a client
@@ -217,6 +221,7 @@ impl<C: Client> Room<C> {
             gifts: Vec::new(),
             chores: Vec::new(),
             passages: Vec::new(),
+            journeys: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
@@ -228,19 +233,10 @@ impl<C: Client> Room<C> {
         let user = arrival.profile.id;
         self.show_out(Departure::Replaced, |visitor| visitor.profile.id == user);
 
-        let door = self.ground.layout.door();
-        let height = self
-            .ground
-            .layout
-            .tile(door)
-            .map(|tile| tile.stack_height());
-        let mut unit = Unit::new(
-            self.next_unit,
-            door,
-            height.unwrap_or_default(),
-            self.ground.layout.door_direction(),
-        )
-        .with_status(Status::FlatControl, arrival.rights.level().to_string());
+        let landing = arrival.by.and_then(|by| Some((by, self.landing_on(by)?)));
+        let (at, height, facing) = landing.map_or_else(|| self.at_the_door(), |(_, at)| at);
+        let mut unit = Unit::new(self.next_unit, at, height, facing)
+            .with_status(Status::FlatControl, arrival.rights.level().to_string());
         unit.set_pace(arrival.pace);
         let mut visitor = Visitor {
             visit: arrival.visit,
@@ -259,13 +255,15 @@ impl<C: Client> Room<C> {
             wired: arrival.wired,
             ration: Ration::default(),
             leaps: false,
+            by: landing.map(|(by, _)| by),
+            is_travelling: false,
             cycles_to_go: None,
             is_leaving: false,
         };
 
         // Put together before they are in: were they in a room that cannot describe them, nobody who
         // came in after them could be told who is there.
-        let introduction = packet::users([(&visitor.profile, &visitor.unit)]);
+        let introduction = packet::users([(&visitor.profile, &visitor.unit, visitor.by)]);
         let Some(introduction) = self.sound(introduction) else {
             visitor.client.left(Departure::Unpresentable);
             return;
@@ -281,21 +279,32 @@ impl<C: Client> Room<C> {
         }
 
         self.next_unit = self.next_unit.wrapping_add(1);
-        self.ground.occupied.insert(door);
+        self.ground.occupied.insert(at);
         self.visitors.push(visitor);
         self.empty_cycles = 0;
+        if let Some((by, _)) = landing {
+            self.come_out(arrival.visit, by);
+        }
         self.describe_to_newcomer(&arrival.welcome);
         self.tell_badges();
         self.meet_owner(arrival.visit);
         self.greet(user);
         let who = Who::Visitor(arrival.visit);
-        if let Some(item) = self.ground.arrangement.top(door, None).map(|i| i.item.id) {
+        if let Some(item) = self.ground.arrangement.top(at, None).map(|i| i.item.id) {
             self.step_on(who, item);
         }
         self.happen(Event::new(
             Cause::Entered,
             Some(Who::Visitor(arrival.visit)),
         ));
+    }
+
+    /// Where people come in, how high they stand there, and which way they face.
+    fn at_the_door(&self) -> (Position, f64, Direction) {
+        let layout = &self.ground.layout;
+        let door = layout.door();
+        let height = layout.tile(door).map(|tile| tile.stack_height());
+        (door, height.unwrap_or_default(), layout.door_direction())
     }
 
     /// Tells the last to come in what the room looks like and who is in it, themselves included, and
@@ -317,7 +326,7 @@ impl<C: Client> Room<C> {
             ));
         }
         packets.push(packet::users(
-            self.visitors.iter().map(|v| (&v.profile, &v.unit)),
+            self.visitors.iter().map(|v| (&v.profile, &v.unit, v.by)),
         ));
 
         // Between cycles nobody is on their way from one square to the next, so telling one client
@@ -444,7 +453,13 @@ impl<C: Client> Room<C> {
                 if visitor.idleness.stir() {
                     news.push(packet::user_idle(unit, false));
                 }
+                let top = self.ground.arrangement.top(now_at, None);
+                let is_by_teleporter = top.is_some_and(|top| {
+                    matches!(top.item.definition.kind.nature, Nature::Teleporter(_))
+                });
                 visitor.is_leaving |= self.settings.leave_by_door
+                    && !is_by_teleporter
+                    && !Self::is_in_doorway(&self.journeys, visitor.visit)
                     && now_at == self.ground.layout.door()
                     && !Self::is_passing(&self.passages, visitor.visit);
             }
@@ -617,6 +632,14 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Click(visit, item) => self.click(visit, item),
             Command::Handle(visit, item, handling) => self.handle(visit, item, handling),
             Command::Dim(visit, dimming) => self.dim(visit, &dimming),
+            Command::Lead(visit, lead) => self.lead(visit, lead),
+            Command::Relink(visit, one, other) => self.relink(visit, one, other),
+            Command::Link(visit, one, other) => self.link(visit, one, other),
+            Command::Unlink(items) => {
+                for item in items {
+                    self.ground.arrangement.link(item, None);
+                }
+            }
             Command::OpenBox(visit, item) => self.open_box(visit, item),
             Command::SetBox(visit, item, family, form) => {
                 self.set_box(visit, item, family, form.as_deref());
@@ -669,6 +692,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_wired(cycles);
         self.burst_gifts(cycles);
         self.run_chores(cycles);
+        self.run_journeys(cycles);
         let before = self.whereabouts_now();
         let records = self.take_turns(cycles);
         self.notice_steps(&before);

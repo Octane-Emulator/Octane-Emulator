@@ -6,6 +6,7 @@ use std::time::Duration;
 use polaris_game::furniture::{Kind, Lights, Mount};
 use polaris_protocol::PacketReader;
 use polaris_server::furniture::StoredItem;
+use polaris_server::room::Access;
 use polaris_server::sample;
 
 use crate::memory::Tables;
@@ -15,6 +16,9 @@ const FRONT: u16 = 122;
 const INVENTORY: u16 = 994;
 const LIGHTS: u16 = 2710;
 const REFUSED: u16 = 1992;
+const USERS: u16 = 374;
+const FURNITURE_CHANGED: u16 = 3776;
+const LINKED: u16 = 10303;
 
 /// Rooms 1 and 2 belong to users 1 and 2, and each of these is a box somebody has.
 fn boxes(boxes: impl IntoIterator<Item = StoredItem>) -> impl FnOnce(&mut Tables) {
@@ -408,4 +412,144 @@ async fn light_the_client_does_not_have_is_reported() {
         assert_eq!(calls, [(1, fault)]);
         assert_eq!(tables.furniture[&5].state, "1,1,2,#000000,255");
     });
+}
+
+/// Users 1 and 2 each have a booth in their room, two squares from the door, and these lead to each other.
+fn booths(change: impl FnOnce(&mut Tables)) -> impl FnOnce(&mut Tables) {
+    move |tables| {
+        let booth = |id, room, to| {
+            let mut booth = in_room(sample::stored(id, room), room, 2, 1);
+            booth.place.rotation = 4;
+            booth.leads_to = Some(to);
+            booth
+        };
+        boxes([booth(5, 1, 6), booth(6, 2, 5)])(tables);
+        tables.catalogue.clear();
+        let mut article = sample::article(1);
+        Arc::make_mut(&mut article.definition).kind = Kind::named("teleport");
+        tables.catalogue.push(article);
+        change(tables);
+    }
+}
+
+/// Puts a password on room 2.
+fn lock(tables: &mut Tables) {
+    let room = tables.rooms.get_mut(&2).unwrap();
+    room.access = Access::Password;
+    "secret".clone_into(&mut room.password);
+}
+
+async fn press(client: &mut Client, item: i32) {
+    client
+        .say(99, |body| {
+            body.write_i32(item);
+            body.write_i32(0);
+        })
+        .await;
+}
+
+async fn relink(client: &mut Client, one: i32, other: i32) -> bool {
+    client
+        .say(10302, |body| {
+            body.write_i32(one);
+            body.write_i32(other);
+        })
+        .await;
+    number(&client.until(LINKED).await) == 0
+}
+
+/// Whether a packet about people says that somebody has come by this booth.
+fn is_by(told: &[u8], booth: i32) -> bool {
+    let words = [b"\0\x08teleport".as_slice(), &booth.to_be_bytes()].concat();
+    told.windows(words.len()).any(|part| part == words)
+}
+
+/// Goes into a room that the hotel has them go to.
+async fn arrive(client: &mut Client) -> Vec<u8> {
+    client.until(1840).await;
+    client.say(2300, |_| {}).await;
+    client.until(USERS).await
+}
+
+#[tokio::test]
+async fn a_booth_leads_to_another_room() {
+    let world = World::with(booths(|tables| {
+        // It leads through a locked door too.
+        lock(tables);
+    }))
+    .await;
+    let mut other = world.log_in(2).await;
+    other.go_to(2).await;
+    other.so_far().await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    press(&mut guest, 5).await;
+    assert!(is_by(&arrive(&mut guest).await, 6));
+    assert!(is_by(&other.until(USERS).await, 6));
+    world.people_in(1, 0).await;
+    world.people_in(2, 2).await;
+
+    // And back.
+    pause().await;
+    pause().await;
+    pause().await;
+    press(&mut guest, 6).await;
+    assert!(is_by(&arrive(&mut guest).await, 5));
+    world.people_in(2, 1).await;
+}
+
+#[tokio::test]
+async fn a_booth_leads_nowhere_one_may_not_go() {
+    let world = World::with(booths(|tables| {
+        tables.standing(2, 3).is_banned = true;
+    }))
+    .await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    press(&mut guest, 5).await;
+    // It opens again, and they are where they were.
+    for _ in 0..2 {
+        assert_eq!(number(&guest.until(FURNITURE_CHANGED).await), 5);
+    }
+    world.people_in(1, 1).await;
+}
+
+#[tokio::test]
+async fn a_locked_room_is_as_good_as_shut_where_the_hotel_says_so() {
+    let mut house = World::house();
+    house.teleporters_pass_locks = false;
+    let world = World::open(
+        house,
+        booths(|tables| {
+            lock(tables);
+        }),
+    )
+    .await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    press(&mut guest, 5).await;
+    guest.until(FRONT).await;
+    world.people_in(1, 0).await;
+}
+
+#[tokio::test]
+async fn people_have_booths_of_theirs_lead_to_each_other() {
+    let world = World::with(booths(|tables| {
+        let mut third = in_room(sample::stored(7, 1), 1, 3, 1);
+        third.place.rotation = 4;
+        tables.furniture.insert(7, third);
+    }))
+    .await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    assert!(!relink(&mut owner, 5, 6).await, "the other is not here");
+    pause().await;
+    pause().await;
+    assert!(relink(&mut owner, 5, 7).await);
+    world
+        .wait_for(|tables| {
+            let leads = |id: i32| tables.furniture[&id].leads_to;
+            [leads(5), leads(6), leads(7)] == [Some(7), None, Some(5)]
+        })
+        .await;
 }

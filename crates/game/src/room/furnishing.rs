@@ -14,6 +14,7 @@ use super::visitor::{Client, VisitId};
 use super::wired::{Cause, DARK, Event, Who, is_box};
 use super::{Room, packet as room_packet};
 use crate::floor::{Direction, Position, TileState};
+use crate::furniture::Teleporter;
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::{
     Conduct, FloorItem, Item, ItemId, Nature, Stage, WallItem, WallPlace, packet,
@@ -337,6 +338,13 @@ impl<C: Client> Room<C> {
         }
         let conduct = self.ground.arrangement.item(id);
         let conduct = conduct.map(|item| item.definition.kind.conduct);
+        if let Some(which) = self.teleporter_of(id) {
+            // There is nothing to do with an arrow but to walk onto it.
+            if which != Teleporter::Linker {
+                self.board(visit, id);
+                return;
+            }
+        }
         match conduct {
             Some(Conduct::Vend(..)) => return self.vend(visit, id),
             Some(Conduct::Serve(_)) => return self.ask_for(visit, id),

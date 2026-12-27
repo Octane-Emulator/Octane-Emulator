@@ -61,6 +61,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
         rented_for: -1,
         allows_underpass: false,
         stage: polaris_game::furniture::Stage::default(),
+        leads_to: None,
     }
 }
 

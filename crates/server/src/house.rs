@@ -107,6 +107,8 @@ pub struct House {
     pub maintenance: Maintenance,
     /// Whether nobody but those of the highest rank may use the staff's own window.
     pub is_locked_down: bool,
+    /// Whether teleporters lead into rooms that are locked.
+    pub teleporters_pass_locks: bool,
     /// Whether a dimmer may be set to colours the client does not have.
     pub lights_in_any_colour: bool,
     /// Whether tickets stay good after they have been used.
@@ -235,6 +237,7 @@ impl House {
                 leave_after: settings.number("hotel.roomuser.idle.cycles.kick", 480),
             },
             max_step_height: settings.number("pathfinder.step.maximum.height", 1.1),
+            teleporters_pass_locks: settings.flag("hotel.teleport.locked.allowed", true),
             lights_in_any_colour: !settings.flag("moodlight.color_check.enabled", true),
             allows_falling: settings.flag("pathfinder.step.allow.falling", true),
             allows_tight_corners: settings.flag("pathfinder.retro-style.diagonals", false),

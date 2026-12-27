@@ -607,6 +607,7 @@ fn copies_are_found_where_they_are() {
             wall: String::new(),
         },
         state: "1".to_owned(),
+        leads_to: None,
         setup: String::new(),
         limited: Some(Limited { number: 3, of: 50 }),
         rented_until: Some(5000),
@@ -629,6 +630,45 @@ fn copies_are_found_where_they_are() {
     let theirs = hotel.store.furniture_of(7).unwrap();
     let theirs: Vec<i32> = theirs.iter().map(|item| item.id).collect();
     assert_eq!(theirs, [12], "the rest is in rooms, or on loan");
+}
+
+#[test]
+fn teleporters_lead_to_each_other() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(FURNITURE);
+    // One of a pair is gone, which leaves the other leading nowhere.
+    hotel.run(
+        "INSERT INTO items_teleports (teleport_one_id, teleport_two_id)
+             VALUES (10, 14), (12, 11), (13, 99);",
+    );
+    let leads = |id| hotel.store.leads_to(ItemId::new(id)).unwrap();
+    assert_eq!(leads(10), Some((2, ItemId::new(14))));
+    assert_eq!(leads(14), Some((1, ItemId::new(10))));
+    assert_eq!(leads(11), None, "the other is in no room");
+    assert_eq!(leads(13), None);
+    let kept = |items: Vec<StoredItem>| {
+        let mut all: Vec<_> = items.iter().map(|item| (item.id, item.leads_to)).collect();
+        all.sort_unstable();
+        all
+    };
+    let in_room = hotel.store.furniture_in(1).unwrap();
+    assert_eq!(kept(in_room), [(10, Some(14)), (11, Some(12))]);
+    let theirs = hotel.store.furniture_of(7).unwrap();
+    assert_eq!(kept(theirs), [(12, Some(11))]);
+
+    let left = hotel
+        .store
+        .relink(ItemId::new(10), ItemId::new(11))
+        .unwrap();
+    let mut left: Vec<i32> = left.into_iter().map(ItemId::get).collect();
+    left.sort_unstable();
+    assert_eq!(left, [12, 14]);
+    assert_eq!(leads(10), Some((1, ItemId::new(11))));
+    assert_eq!(leads(14), None);
+    let pairs = "SELECT GROUP_CONCAT(teleport_one_id, ' ', teleport_two_id ORDER BY 1) \
+         FROM items_teleports";
+    assert_eq!(hotel.ask(pairs), "10 11,13 99");
 }
 
 #[test]

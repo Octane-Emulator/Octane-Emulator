@@ -152,6 +152,9 @@ impl<C: Client> Room<C> {
         if let Some(traveller) = self.wired.travellers.get_mut(&who) {
             traveller.is_bound_from = u64::MAX;
         }
+        if self.is_stepping_out(who) {
+            return;
+        }
         let Some(from) = self.unit_of(who).map(Unit::position) else {
             return;
         };

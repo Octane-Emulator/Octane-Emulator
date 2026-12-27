@@ -11,7 +11,7 @@ use polaris_net::ConnectionId;
 use super::{Hotel, Moment};
 use crate::furniture::packet;
 use crate::room::occupant::Occupant;
-use crate::session::Session;
+use crate::session::{FurnitureRequest, Session};
 
 impl Hotel {
     /// A client wants to know what furniture somebody has.
@@ -76,6 +76,24 @@ impl Hotel {
         }
     }
 
+    /// A client asks something of a piece of furniture other than to use it.
+    pub(super) fn with_furniture(
+        &mut self,
+        id: ConnectionId,
+        request: FurnitureRequest,
+        now: Moment,
+    ) {
+        match request {
+            FurnitureRequest::Handle(item, how) => {
+                self.act(id, |visit| Command::Handle(visit, item, how));
+            }
+            FurnitureRequest::Relink(one, other) => {
+                self.act(id, |visit| Command::Relink(visit, one, other));
+            }
+            FurnitureRequest::Dim(dimming) => self.dim(id, dimming, now),
+        }
+    }
+
     /// Somebody does something with the dimmer of the room they are in.
     pub(super) fn dim(&self, id: ConnectionId, dimming: Dimming, now: Moment) {
         let Dimming::Set(light, _) = &dimming else {
@@ -130,6 +148,9 @@ impl Hotel {
             | Entry::Met(..)
             | Entry::Wired(..)
             | Entry::Lit(_)
+            | Entry::Boarded(..)
+            | Entry::Departed(_)
+            | Entry::Relinked(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
             Entry::Unwrapped(gift) => self.unwrap(&gift),

@@ -518,6 +518,20 @@ pub trait Store:
     /// [`StoreError`] when the database cannot say.
     fn bubbles(&self) -> Result<Vec<Bubble>, StoreError>;
 
+    /// The room and the number of the teleporter another leads to, if that is in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn leads_to(&self, item: ItemId) -> Result<Option<(i32, ItemId)>, StoreError>;
+
+    /// Has two teleporters lead to each other, and says which ones led to either until now.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing has changed then.
+    fn relink(&self, one: ItemId, other: ItemId) -> Result<Vec<ItemId>, StoreError>;
+
     /// How a room is lit.
     ///
     /// # Errors

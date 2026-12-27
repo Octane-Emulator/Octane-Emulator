@@ -26,7 +26,7 @@ use std::net::IpAddr;
 use std::time::Instant;
 
 use polaris_game::room::pet::Words;
-use polaris_game::{Bot, Item, Pet, Rights, VisitId};
+use polaris_game::{Bot, Item, ItemId, Pet, Rights, VisitId};
 use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
@@ -120,6 +120,10 @@ pub(crate) struct Guest {
     pub(crate) waits_at: Option<i32>,
     /// Where they are asked to come.
     pub(crate) invitation: Option<Invitation>,
+    /// The teleporter in another room that the one they are in leads to.
+    pub(crate) bound_for: Option<Bound>,
+    /// The room they come to by a teleporter, and which.
+    pub(crate) comes_by: Option<(i32, ItemId)>,
     /// When they last looked for people.
     pub(crate) searched_at: Option<Instant>,
     /// When they last began a trade, or else came in.
@@ -154,6 +158,8 @@ impl Guest {
             walks_fast: false,
             waits_at: None,
             invitation: None,
+            bound_for: None,
+            comes_by: None,
             searched_at: None,
             traded_at: Instant::now(),
             wrote_at: None,
@@ -228,6 +234,17 @@ pub(crate) enum Place {
     AtOpening(Box<(RoomRecord, Standing)>),
     /// In a room.
     Inside(Stay),
+}
+
+/// Where a teleporter takes somebody.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Bound {
+    /// The visit they are on.
+    pub(crate) visit: VisitId,
+    /// The room they go to.
+    pub(crate) room: i32,
+    /// The teleporter they come out of.
+    pub(crate) to: ItemId,
 }
 
 /// Somebody's stay in a room.

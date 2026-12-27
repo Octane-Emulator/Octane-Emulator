@@ -166,6 +166,8 @@ pub enum Nature {
     Note,
     /// What sets the light in the room.
     Dimmer,
+    /// It leads to another like it.
+    Teleporter(Teleporter),
     /// Something pets have a use for.
     ForPets(PetFixture),
     /// A switch that keeps the pets of the room from strolling about while it is on.
@@ -176,6 +178,21 @@ pub enum Nature {
     DiceStop,
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
+}
+
+/// What takes people somewhere else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Teleporter {
+    /// A booth with a door, which one steps into.
+    Booth,
+    /// A tile that takes whoever steps onto it.
+    Tile,
+    /// The same for whoever is in the club, which does nothing here yet.
+    ClubTile,
+    /// An arrow that takes whoever walks no further.
+    Arrow,
+    /// What wired goes by to send people to another room, which does nothing here yet.
+    Linker,
 }
 
 /// What pets use a piece of furniture for.
@@ -211,6 +228,11 @@ impl Nature {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
             "dimmer" => Self::Dimmer,
+            "teleport" => Self::Teleporter(Teleporter::Booth),
+            "teleporttile" => Self::Teleporter(Teleporter::Tile),
+            "club_teleporttile" => Self::Teleporter(Teleporter::ClubTile),
+            "arrow" => Self::Teleporter(Teleporter::Arrow),
+            "wf_room_linker" => Self::Teleporter(Teleporter::Linker),
             "random_state" => Self::Shuffled,
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
             "nest" => Self::ForPets(PetFixture::Nest),

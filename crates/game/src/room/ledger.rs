@@ -52,6 +52,14 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// Somebody is in a teleporter, and the room does not know where it leads. It is answered with
+    /// [`Command::Lead`](super::Command::Lead).
+    Boarded(VisitId, ItemId),
+    /// Somebody sets off for the other room that the teleporter they are in leads to.
+    Departed(VisitId),
+    /// Somebody has two teleporters of theirs lead to each other. Once that is written down it is answered with
+    /// [`Command::Link`](super::Command::Link).
+    Relinked(VisitId, ItemId, ItemId),
     /// The room is lit otherwise.
     Lit(Box<Lights>),
     /// Something that happened to a bot.

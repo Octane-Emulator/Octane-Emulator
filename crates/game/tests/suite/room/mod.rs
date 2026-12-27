@@ -13,4 +13,5 @@ mod pets;
 mod revisions;
 mod running;
 mod stage;
+mod teleporters;
 mod wired;

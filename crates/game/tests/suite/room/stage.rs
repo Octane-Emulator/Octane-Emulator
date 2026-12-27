@@ -227,7 +227,6 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
         }
         2901 => format!("about {}", body.read_i32().unwrap()),
         2913 => format!("pet refused: {}", body.read_i32().unwrap()),
-        3776 => format!("moved {}", body.read_i32().unwrap()),
         10301 => {
             body.read_i32().unwrap();
             format!("renamed: {}", body.read_i32().unwrap())
@@ -277,6 +276,22 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             format!("lights, {chosen} of them on")
         }
         1534 => format!("put down {}", body.read_i32().unwrap()),
+        3776 => {
+            let id = body.read_i32().unwrap();
+            // Its sprite, where it is and which way it is turned.
+            body.read_bytes(16).unwrap();
+            let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
+            body.read_bytes(8).unwrap();
+            let state = body.read_string().unwrap().into_owned();
+            // The time left, who may use it, and whose it is.
+            body.read_bytes(36).unwrap();
+            let leads_to = body.read_i32().unwrap();
+            if leads_to == 0 {
+                return format!("moved {id}");
+            }
+            format!("item {id}, to {leads_to}: {state}")
+        }
+        10303 => format!("linked: {}", body.read_i32().unwrap() == 0),
         2703 => format!("picked up {}", body.read_string().unwrap()),
         2402 => {
             let groups = (0..body.read_i32().unwrap()).map(|_| {
@@ -358,6 +373,7 @@ fn profile(id: i32) -> Profile {
 
 pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
     Arrival {
+        by: None,
         visit: VisitId::new(visit),
         profile: profile(user),
         rights: Rights::None,

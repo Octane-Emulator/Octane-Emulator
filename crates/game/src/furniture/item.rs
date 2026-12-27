@@ -69,16 +69,20 @@ pub struct Limited {
     pub of: i32,
 }
 
-/// How far somebody is with a gift.
+/// What is going on with a copy that is not saved: how far somebody is with a gift, or through a teleporter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Stage {
-    /// It is not a gift, or nobody has touched it.
+    /// Nothing.
     #[default]
     Untouched,
     /// It is a box that bursts open.
     Bursting,
     /// It has come out of a box, and has not been put down since.
     Unwrapped,
+    /// It is a teleporter whose door is open.
+    Open,
+    /// It is a teleporter that flashes, for somebody goes through it.
+    Busy,
 }
 
 /// One copy of a piece of furniture.
@@ -99,8 +103,10 @@ pub struct Item {
     /// Whether people may walk under it where it is high enough, in a room that does not allow it
     /// everywhere.
     pub allows_underpass: bool,
-    /// How far its owner is with it, if it is a gift or was in one.
+    /// What is going on with it.
     pub stage: Stage,
+    /// The teleporter it leads to, if it is one that leads anywhere.
+    pub leads_to: Option<ItemId>,
 }
 
 impl Item {
@@ -110,7 +116,7 @@ impl Item {
     pub const fn shown_id(&self) -> i32 {
         match self.stage {
             Stage::Unwrapped => self.id.get().wrapping_neg(),
-            Stage::Untouched | Stage::Bursting => self.id.get(),
+            Stage::Untouched | Stage::Bursting | Stage::Open | Stage::Busy => self.id.get(),
         }
     }
 

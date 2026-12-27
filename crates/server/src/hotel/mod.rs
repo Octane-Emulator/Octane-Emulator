@@ -39,6 +39,7 @@ mod rooms;
 mod sanctions;
 mod settings;
 mod shop;
+mod teleporters;
 mod tickets;
 mod trade;
 mod voucher;
@@ -50,7 +51,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use polaris_game::room::bot::Serve;
-use polaris_game::{Census, Command, Departure, Entry, Room, VisitId};
+use polaris_game::{Census, Command, Departure, Entry, ItemId, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
@@ -76,7 +77,7 @@ use crate::room::estate::Founding;
 use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
-use crate::session::{FurnitureRequest, Guest, Latency, Request, Session, packet};
+use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::shop::Shop;
 use crate::store::{Desk, Login, Store, StoreError};
 use crate::trade::Trade;
@@ -96,6 +97,7 @@ pub use regime::{Decree, Roll};
 pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
 pub use settings::Change;
+pub use teleporters::Way;
 
 /// How many threads ask the database. What waits there waits for the network, not for a processor.
 const CLERKS: usize = 8;
@@ -107,6 +109,22 @@ pub enum Message {
     Connection(ConnectionEvent),
     /// The reception has to know something, for a web page.
     Asked(Enquiry),
+    /// It has been looked up where a teleporter leads that somebody is in.
+    TeleporterLeads {
+        /// The visit they are on.
+        visit: VisitId,
+        /// The other one and its room, with what they are to that. `None` is nowhere.
+        to: Result<Option<Way>, StoreError>,
+    },
+    /// Two teleporters have been written down as leading to each other.
+    TeleportersLinked {
+        /// The visit of whoever has asked.
+        visit: VisitId,
+        /// Which two.
+        pair: (ItemId, ItemId),
+        /// Which ones led to either until now.
+        left: Result<Vec<ItemId>, StoreError>,
+    },
     /// The ticket on a connection has been looked up.
     TicketChecked {
         /// Which connection.
@@ -660,6 +678,10 @@ impl Hotel {
             Message::Connection(event) => self.connection(event, now),
             Message::TicketChecked { id, login } => self.ticket_checked(id, login, now),
             Message::MachineChecked { id, ban } => self.machine_checked(id, ban, now),
+            Message::TeleporterLeads { visit, to } => self.teleporter_leads(visit, to, now),
+            Message::TeleportersLinked { visit, pair, left } => {
+                self.teleporters_linked(visit, pair, left);
+            }
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
@@ -819,10 +841,7 @@ impl Hotel {
             }
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
             Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
-            Request::Furniture(FurnitureRequest::Handle(item, how)) => {
-                self.act(id, |visit| Command::Handle(visit, item, how));
-            }
-            Request::Furniture(FurnitureRequest::Dim(dimming)) => self.dim(id, dimming, now),
+            Request::Furniture(request) => self.with_furniture(id, request, now),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
             Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),

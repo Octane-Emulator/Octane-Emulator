@@ -26,6 +26,7 @@ const WALL_ITEMS_REMOVED: Header = Header::new(2204);
 const ITEM_STATE: Header = Header::new(2376);
 const ITEM_STATE_NUMBER: Header = Header::new(3431);
 const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
+const RELINKED: Header = Header::new(10303);
 const LIGHTS: Header = Header::new(2710);
 const WALL_ITEM_REMOVED: Header = Header::new(3208);
 const FLOOR_ITEM_CHANGED: Header = Header::new(3776);
@@ -249,6 +250,17 @@ pub fn item_state_number(id: ItemId, state: i32) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// Whether somebody has had two teleporters lead to each other.
+///
+/// # Errors
+///
+/// None in practice: there is no text in it.
+pub fn relinked(is_done: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(RELINKED, 4);
+    packet.write_i32(i32::from(!is_done));
+    Packet::seal(packet)
+}
+
 /// How a room is lit, and its dimmer, if it has one.
 ///
 /// # Errors
@@ -383,8 +395,7 @@ fn abilities(packet: &mut PacketWriter, item: &Item) {
     packet.write_i32(i32::from(definition.allows_walking));
     packet.write_i32(i32::from(definition.width));
     packet.write_i32(i32::from(definition.length));
-    // Where a teleporter leads to.
-    packet.write_i32(0);
+    packet.write_i32(item.leads_to.map_or(0, ItemId::get));
 }
 
 /// The state of a piece as the client draws it, and its number in a limited edition.
@@ -398,6 +409,8 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         Shown::Number if item.state.parse::<i32>().is_ok() => item.state.as_str(),
         Shown::BeforeSemicolon => item.state.split(';').next().unwrap_or_default(),
         Shown::Lamp if item.state == "1" => "1",
+        Shown::Nothing if item.stage == Stage::Open => "1",
+        Shown::Nothing if item.stage == Stage::Busy => "2",
         Shown::Nothing | Shown::Number | Shown::Lamp | Shown::Special | Shown::Gift => "0",
     };
     let limited = if item.limited.is_some() {

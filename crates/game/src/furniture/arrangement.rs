@@ -132,7 +132,14 @@ impl Arrangement {
         }
     }
 
-    /// Has the box of a gift burst open, or not.
+    /// Has a teleporter lead to another, or nowhere.
+    pub(crate) fn link(&mut self, id: ItemId, to: Option<ItemId>) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.leads_to = to;
+        }
+    }
+
+    /// Has the box of a gift burst open, the door of a teleporter open, or neither.
     pub(crate) fn set_stage(&mut self, id: ItemId, stage: Stage) {
         if let Some(item) = self.floor.get_mut(&id) {
             item.item.stage = stage;
