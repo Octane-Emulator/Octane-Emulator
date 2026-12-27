@@ -106,9 +106,11 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.put_pet_away(&pet)
             });
         }
-        // Whoever has given something up is paid for it at the same time as it is taken from them.
+        // Whoever has given something up is paid for it at the same time as it is taken from them,
+        // and what is in a gift goes to somebody when its box goes.
         Entry::Refused(..)
         | Entry::GivenUp(..)
+        | Entry::Unwrapped(..)
         | Entry::Awake(..)
         | Entry::Met(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))

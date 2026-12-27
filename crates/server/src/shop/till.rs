@@ -3,7 +3,11 @@
 use mysql::{PooledConn, Transaction, TxOpts, params};
 use polaris_persistence::Prepared;
 
+use polaris_game::furniture::Gift;
+
+use super::parcel::{Addressee, Parcel, Unwrapped};
 use super::purchase::{Effect, Good, NewBadge, Order, Outcome, Receipt, Refusal, Way};
+use crate::chat::shorten;
 use crate::pet::Fauna;
 use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency, Verdict};
@@ -14,6 +18,11 @@ type Work<'a> = Prepared<Transaction<'a>>;
 
 /// What anybody has bought before this long ago does not count for a day, in seconds.
 const A_DAY: i64 = 86_400;
+
+/// Whose it is what nobody has yet.
+const NOBODY: i32 = 0;
+/// How long the state of a box may be.
+const LONGEST_STATE: usize = 1000;
 
 /// Gives somebody all of what they buy and takes what it costs, or neither.
 pub(crate) fn buy(
@@ -50,19 +59,12 @@ pub(crate) fn buy_within(
 
     let mut receipt = Receipt::default();
     for good in &order.goods {
-        if !hand_over(work, order, good, fauna, &mut receipt)? {
+        if !hand_over(work, (order, order.user), good, fauna, &mut receipt)? {
             return Ok(Outcome::Refused(Refusal::Impossible));
         }
     }
-    if let (Some(edition), Some(first)) = (order.edition, receipt.furniture.first()) {
-        let sold = work.exec_iter(
-            "UPDATE catalog_items_limited SET user_id = ?, timestamp = ?, item_id = ? \
-             WHERE catalog_item_id = ? AND number = ? AND user_id = 0 LIMIT 1",
-            (order.user, order.now, first.id, order.offer, edition.number),
-        )?;
-        if sold.affected_rows() != 1 {
-            return Ok(Outcome::Refused(Refusal::Impossible));
-        }
+    if !take_number(work, order, &receipt)? {
+        return Ok(Outcome::Refused(Refusal::Impossible));
     }
     if order.bubble > 0 {
         let given = work.exec_iter(
@@ -78,6 +80,157 @@ pub(crate) fn buy_within(
         write_down(work, order, &receipt)?;
     }
     Ok(Outcome::Done(Box::new(receipt)))
+}
+
+/// Writes down that the copy of an edition is had that an order is for. Says whether it was free.
+fn take_number(work: &mut Work<'_>, order: &Order, receipt: &Receipt) -> Result<bool, StoreError> {
+    let (Some(edition), Some(first)) = (order.edition, receipt.furniture.first()) else {
+        return Ok(true);
+    };
+    let sold = work.exec_iter(
+        "UPDATE catalog_items_limited SET user_id = ?, timestamp = ?, item_id = ? \
+         WHERE catalog_item_id = ? AND number = ? AND user_id = 0 LIMIT 1",
+        (order.user, order.now, first.id, order.offer, edition.number),
+    )?;
+    Ok(sold.affected_rows() == 1)
+}
+
+/// Has somebody pay for something that somebody else gets in a box, or neither. What is in the box is
+/// nobody's until it is opened. The receipt is for the box.
+pub(crate) fn give(
+    conn: &mut Prepared<PooledConn>,
+    order: &Order,
+    parcel: &Parcel,
+    fauna: &Fauna,
+) -> Result<Outcome, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let outcome = give_within(&mut work, order, parcel, fauna)?;
+    match outcome {
+        Outcome::Done(_) => work.commit()?,
+        Outcome::Refused(_) => work.rollback()?,
+    }
+    Ok(outcome)
+}
+
+fn give_within(
+    work: &mut Work<'_>,
+    order: &Order,
+    parcel: &Parcel,
+    fauna: &Fauna,
+) -> Result<Outcome, StoreError> {
+    let impossible = Ok(Outcome::Refused(Refusal::Impossible));
+    let who: Option<i32> = work.exec_first(
+        "SELECT id FROM users WHERE id = ? FOR UPDATE",
+        (order.user,),
+    )?;
+    if who.is_none() {
+        return impossible;
+    }
+    if let Some(refusal) = refusal(work, order)? {
+        return Ok(Outcome::Refused(refusal));
+    }
+    let mut receipt = Receipt::default();
+    if !pay(work, order, &mut receipt)? {
+        return Ok(Outcome::Refused(Refusal::TooPoor));
+    }
+    for good in &order.goods {
+        if !hand_over(work, (order, NOBODY), good, fauna, &mut receipt)? {
+            return impossible;
+        }
+    }
+    if receipt.furniture.is_empty() || !take_number(work, order, &receipt)? {
+        return impossible;
+    }
+    let contents = receipt.furniture.iter().map(|item| item.id).collect();
+    let card = Gift {
+        contents: Some(contents),
+        ..parcel.card.clone()
+    };
+    let parcel = id_of(&work.exec_iter(
+        "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, '0:0')",
+        (
+            parcel.to,
+            parcel.wrapping,
+            shorten(&card.write(), LONGEST_STATE),
+        ),
+    )?);
+    receipt.furniture = furniture::table::one(work, parcel)?.into_iter().collect();
+    Ok(Outcome::Done(Box::new(receipt)))
+}
+
+/// Who somebody is that is to get a gift: they themselves, whether they want nothing of `sender`, and
+/// whether they have one of these badges.
+pub(crate) fn addressee(
+    conn: &mut Prepared<PooledConn>,
+    name: &str,
+    sender: i32,
+    badges: &[String],
+) -> Result<Option<Addressee>, StoreError> {
+    let found: Option<(i32, bool)> = conn.exec_first(
+        "SELECT id, EXISTS(SELECT 1 FROM users_blocked b \
+             WHERE b.user_id = users.id AND b.target_id = ?) \
+         FROM users WHERE username = ? LIMIT 1",
+        (sender, name),
+    )?;
+    let Some((id, blocks_sender)) = found else {
+        return Ok(None);
+    };
+    let mut has_badge = false;
+    for badge in badges {
+        let known: Option<i32> = conn.exec_first(
+            "SELECT id FROM users_badges WHERE user_id = ? AND badge_code = ? LIMIT 1",
+            (id, badge),
+        )?;
+        has_badge |= known.is_some();
+    }
+    Ok(Some(Addressee {
+        id,
+        blocks_sender,
+        has_badge,
+    }))
+}
+
+/// Gives somebody what is in a gift of theirs, and is rid of the box. `None` when there is no such box.
+pub(crate) fn unwrap(
+    conn: &mut Prepared<PooledConn>,
+    gift: i32,
+    owner: i32,
+    contents: &[i32],
+    money: Option<&Booking>,
+) -> Result<Option<Unwrapped>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let gone = work
+        .exec_iter(
+            "DELETE FROM items WHERE id = ? AND user_id = ?",
+            (gift, owner),
+        )?
+        .affected_rows();
+    if gone != 1 {
+        work.rollback()?;
+        return Ok(None);
+    }
+    let mut unwrapped = Unwrapped::default();
+    for &item in contents.iter().filter(|&&item| item != 0) {
+        // What has been given to somebody since is not in it any more.
+        let is_in_it: Option<i32> = work.exec_first(
+            "SELECT id FROM items WHERE id = ? AND room_id = 0 AND user_id IN (?, ?) FOR UPDATE",
+            (item, NOBODY, owner),
+        )?;
+        if is_in_it.is_none() {
+            continue;
+        }
+        work.exec_drop("UPDATE items SET user_id = ? WHERE id = ?", (owner, item))?;
+        unwrapped
+            .furniture
+            .extend(furniture::table::one(&mut work, item)?);
+    }
+    if let Some(booking) = money
+        && let Verdict::Done(lines) = book_within(&mut work, std::slice::from_ref(booking))?
+    {
+        unwrapped.money = lines.into_iter().next();
+    }
+    work.commit()?;
+    Ok(Some(unwrapped))
 }
 
 /// Why somebody may not have it, if there is anything.
@@ -133,10 +286,10 @@ fn has_badge(work: &mut Work<'_>, user: i32, code: &str) -> Result<bool, StoreEr
     Ok(has.is_some())
 }
 
-/// Makes one of the things that are in it. Says whether that can be done.
+/// Makes one of the things that are in it for somebody, who need not be who pays. Says whether that can be done.
 fn hand_over(
     work: &mut Work<'_>,
-    order: &Order,
+    (order, owner): (&Order, i32),
     good: &Good,
     fauna: &Fauna,
     receipt: &mut Receipt,
@@ -153,9 +306,9 @@ fn hand_over(
                 Some((code, otherwise)) if !has_badge(work, order.user, code)? => otherwise,
                 _ => state,
             };
-            let first = furnish(work, order, *article, state)?;
+            let first = furnish(work, (order, owner), *article, state)?;
             if *is_pair {
-                let second = furnish(work, order, *article, state)?;
+                let second = furnish(work, (order, owner), *article, state)?;
                 work.exec_drop(
                     "INSERT INTO items_teleports (teleport_one_id, teleport_two_id) VALUES (?, ?)",
                     (first, second),
@@ -234,7 +387,7 @@ pub(crate) fn id_of<P: mysql::prelude::Protocol>(
 /// Makes a copy of a piece for somebody, and says its number.
 fn furnish(
     work: &mut Work<'_>,
-    order: &Order,
+    (order, owner): (&Order, i32),
     article: i32,
     state: &str,
 ) -> Result<i32, StoreError> {
@@ -244,7 +397,7 @@ fn furnish(
     );
     let item = id_of(&work.exec_iter(
         "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, ?)",
-        (order.user, article, state, limited),
+        (owner, article, state, limited),
     )?);
     if let Some(until) = order.rented_until {
         work.exec_drop("UPDATE items SET expires = ? WHERE id = ?", (until, item))?;

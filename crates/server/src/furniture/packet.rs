@@ -1,11 +1,13 @@
 //! What a client is told about the furniture somebody has.
 
-use polaris_game::furniture::{Mount, packet as furniture};
+use polaris_game::furniture::{Gift, Mount, packet as furniture};
 use polaris_game::{Item, ItemId};
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Article, Catalogue, Category};
+use crate::purse::Currency;
 
+const UNWRAPPED: Header = Header::new(56);
 const ITEM_CHANGED: Header = Header::new(104);
 const ITEM_REMOVED: Header = Header::new(159);
 const ITEMS: Header = Header::new(994);
@@ -77,14 +79,62 @@ pub fn item_changed(item: &Item, article: &Article) -> Result<Packet, WriteError
     Packet::seal(packet)
 }
 
-/// Something somebody had is gone.
+/// Something somebody had is gone, by the number their client knows it by.
 ///
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn item_removed(id: ItemId) -> Result<Packet, WriteError> {
+pub fn item_removed(shown_id: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(ITEM_REMOVED);
-    packet.write_i32(id.get());
+    packet.write_i32(shown_id);
+    Packet::seal(packet)
+}
+
+/// Somebody has opened a gift, and this was in it.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is called more than fits in a packet.
+pub fn unwrapped(item: &Item) -> Result<Packet, WriteError> {
+    let definition = &item.definition;
+    let mount = match definition.mount {
+        Mount::Floor => "s",
+        Mount::Wall => "i",
+    };
+    let mut packet = PacketWriter::new(UNWRAPPED);
+    packet.write_string(mount)?;
+    packet.write_i32(definition.sprite);
+    packet.write_string(&definition.name)?;
+    packet.write_i32(item.id.get());
+    packet.write_string(mount)?;
+    // Whether it comes from the recycler.
+    packet.write_bool(false);
+    packet.write_string("")?;
+    Packet::seal(packet)
+}
+
+/// Somebody has opened a gift with nothing but money in it.
+///
+/// # Errors
+///
+/// Never.
+pub fn money_unwrapped(currency: Currency, amount: i32) -> Result<Packet, WriteError> {
+    let name = if currency == Currency::CREDITS {
+        "Credits".to_owned()
+    } else if currency == Currency::DUCKETS {
+        "Duckets".to_owned()
+    } else {
+        format!("ActivityPoints_{}", currency.get())
+    };
+    let mut packet = PacketWriter::new(UNWRAPPED);
+    packet.write_string("c")?;
+    packet.write_i32(currency.get());
+    packet.write_string(&name)?;
+    packet.write_i32(0);
+    packet.write_string("")?;
+    packet.write_bool(false);
+    packet.write_string("")?;
+    packet.write_i32(amount);
     Packet::seal(packet)
 }
 
@@ -138,7 +188,7 @@ fn write_item(
     is_rented: bool,
 ) -> Result<(), WriteError> {
     let definition = &item.definition;
-    packet.write_i32(item.id.get());
+    packet.write_i32(item.shown_id());
     packet.write_string(match definition.mount {
         Mount::Floor => "S",
         Mount::Wall => "I",
@@ -195,6 +245,7 @@ pub(crate) fn write_offered(
 fn extra(item: &Item, article: &Article) -> i32 {
     match article.category {
         Category::Song => song(&item.state),
+        Category::Present => Gift::read(&item.state).look(),
         _ => 1,
     }
 }

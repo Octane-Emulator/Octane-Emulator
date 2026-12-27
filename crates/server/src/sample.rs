@@ -171,6 +171,7 @@ pub fn item(id: i32, owner: i32) -> Item {
         limited: None,
         rented_for: -1,
         allows_underpass: false,
+        stage: polaris_game::furniture::Stage::default(),
     }
 }
 

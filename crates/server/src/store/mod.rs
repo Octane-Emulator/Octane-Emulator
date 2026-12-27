@@ -38,7 +38,7 @@ use crate::purse::{Booking, Verdict};
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
-use crate::shop::{Assortment, Order, Outcome};
+use crate::shop::{Addressee, Assortment, Order, Outcome, Parcel, Unwrapped};
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 
@@ -164,6 +164,40 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn buy(&self, order: &Order, fauna: &Fauna) -> Result<Outcome, StoreError>;
+
+    /// Has somebody pay for what somebody else gets in a box, or neither. The receipt is for the box.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn give(&self, order: &Order, parcel: &Parcel, fauna: &Fauna) -> Result<Outcome, StoreError>;
+
+    /// Who is called this, for somebody who wants to give them something, and whether they have one
+    /// of these badges.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn addressee(
+        &self,
+        name: &str,
+        sender: i32,
+        badges: &[String],
+    ) -> Result<Option<Addressee>, StoreError>;
+
+    /// Gives somebody what is in a gift of theirs, and is rid of the box. `None` when they have no
+    /// such box.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn unwrap_gift(
+        &self,
+        gift: i32,
+        owner: i32,
+        contents: &[i32],
+        money: Option<&Booking>,
+    ) -> Result<Option<Unwrapped>, StoreError>;
 
     /// Has somebody pay for a club and be in it, or neither.
     ///

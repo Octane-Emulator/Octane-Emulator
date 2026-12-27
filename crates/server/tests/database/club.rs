@@ -44,6 +44,7 @@ fn column(hotel: &Fixture, column: &str, order: &str, table: &str) -> String {
 fn joining(user: i32, now: i64) -> Joining {
     Joining {
         user,
+        payer: user,
         club: Club::Habbo,
         bill: Bill {
             days: 1,
@@ -53,7 +54,7 @@ fn joining(user: i32, now: i64) -> Joining {
             currency: Currency::new(5),
         },
         is_spared: (false, false),
-        limits: IN_CLUB,
+        limits: Some(IN_CLUB),
         counts_from: 900,
         now,
     }
@@ -111,6 +112,26 @@ fn whoever_is_in_the_club_stays_longer_and_whoever_is_not_comes_in() {
     assert_eq!(
         column(&hotel, "user_id", "id", "users_subscriptions"),
         "1,1,1"
+    );
+}
+
+#[test]
+fn somebody_is_in_the_club_for_the_money_of_another() {
+    let Some(hotel) = hotel() else { return };
+    let given = Joining {
+        payer: 1,
+        limits: None,
+        ..joining(2, 200)
+    };
+    let Joined::Done { is_new, .. } = hotel.store.join_club(&given).unwrap() else {
+        panic!("the other has the money");
+    };
+    assert!(is_new);
+    assert_eq!(column(&hotel, "credits", "id", "users"), "60,1");
+    assert_eq!(
+        column(&hotel, "max_friends", "user_id", "users_settings"),
+        "300,300",
+        "they were not in the hotel"
     );
 }
 

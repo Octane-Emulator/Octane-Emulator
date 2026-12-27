@@ -14,7 +14,7 @@ use polaris_game::{
     Rights, Room, Settings, VisitId,
 };
 use polaris_protocol::{Packet, PacketReader, PacketWriter};
-use polaris_runtime::{Room as _, RoomId};
+use polaris_runtime::{Room as _, RoomId, Tick};
 
 fn at(x: u16, y: u16) -> Position {
     Position::new(x, y)
@@ -52,6 +52,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         limited: None,
         rented_for: -1,
         allows_underpass: false,
+        stage: polaris_game::furniture::Stage::default(),
     }
 }
 
@@ -280,6 +281,89 @@ fn people_give_up_only_what_is_theirs_and_will_do() {
     assert!(matches!(pages.take().as_slice(), [Entry::GivenUp(by, item)]
         if *by == visit && item.id == ItemId::new(1)));
     assert_eq!(ear.take(), [2703, 558], "it is gone for everybody");
+}
+
+fn gift(id: i32, name: &str) -> FloorItem {
+    let mut gift = item(
+        id,
+        1,
+        Definition {
+            name: name.to_owned(),
+            kind: Kind::named("gift"),
+            ..crate_()
+        },
+    );
+    "1\t9\t3\t10\t1\tfor you\tBea\thd-180-1\t0".clone_into(&mut gift.state);
+    standing(gift, at(1, 1), 0.0)
+}
+
+fn run(room: &mut Room<Ear>, cycles: u32) {
+    for _ in 0..cycles {
+        room.tick(Tick {
+            count: 0,
+            skipped: 0,
+        });
+    }
+}
+
+#[test]
+fn a_wrapped_gift_bursts_before_it_is_open() {
+    let there = Arrangement::new([gift(5, "present_wrap*1")], [], false);
+    let (mut room, pages) = room_with(there, Limits::default());
+    let (visit, ear) = enter(&mut room, 1, Rights::Owner);
+    let (other, _) = enter(&mut room, 2, Rights::Given);
+    let id = ItemId::new(5);
+    ear.take();
+
+    room.apply(Command::Unwrap(other, id));
+    assert_eq!(ear.take(), [], "it is not theirs");
+    room.apply(Command::Unwrap(visit, id));
+    assert_eq!(ear.take(), [3776, 558], "it bursts");
+    room.apply(Command::Unwrap(visit, id));
+    room.apply(Command::PickUp(visit, id));
+    room.apply(Command::PickAll(visit));
+    run(&mut room, 1);
+    assert_eq!(ear.take(), []);
+    assert_eq!(pages.take(), []);
+
+    run(&mut room, 1);
+    assert!(matches!(pages.take().as_slice(), [Entry::Unwrapped(gift)] if gift.id == id));
+    room.apply(Command::Unwrap(visit, id));
+    run(&mut room, 9);
+    assert_eq!(ear.take(), [], "the box is still there");
+    run(&mut room, 1);
+    assert_eq!(ear.take(), [2703, 558], "and now it is not");
+    assert_eq!(pages.take(), []);
+}
+
+#[test]
+fn any_other_gift_is_open_at_once() {
+    let there = Arrangement::new([gift(5, "present_gen1")], [], false);
+    let (mut room, pages) = room_with(there, Limits::default());
+    let (visit, ear) = enter(&mut room, 1, Rights::None);
+    ear.take();
+    room.apply(Command::Unwrap(visit, ItemId::new(5)));
+    assert_eq!(pages.take(), [], "they may not do anything here");
+    room.apply(Command::Entitle(
+        visit,
+        Rights::Given,
+        polaris_game::WiredPass::default(),
+    ));
+    ear.take();
+    room.apply(Command::Unwrap(visit, ItemId::new(5)));
+    assert!(matches!(pages.take().as_slice(), [Entry::Unwrapped(_)]));
+    assert_eq!(ear.take(), [2703, 558]);
+}
+
+#[test]
+fn a_gift_nobody_can_read_stays_closed() {
+    let mut broken = gift(5, "present_gen1");
+    "x\t9\t3\t10\t1\tm".clone_into(&mut broken.item.state);
+    let (mut room, pages) = room_with(Arrangement::new([broken], [], false), Limits::default());
+    let (visit, ear) = enter(&mut room, 1, Rights::Owner);
+    ear.take();
+    room.apply(Command::Unwrap(visit, ItemId::new(5)));
+    assert_eq!((ear.take().len(), pages.take().len()), (0, 0));
 }
 
 #[test]

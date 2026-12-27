@@ -14,6 +14,7 @@ mod offer;
 mod order;
 pub mod packet;
 mod page;
+mod parcel;
 mod purchase;
 pub(crate) mod table;
 pub(crate) mod till;
@@ -24,7 +25,9 @@ pub use offer::{Offer, StoredOffer};
 use order::Slots;
 use page::Trait;
 pub use page::{Layout, Mode, Page, StoredPage, Wing};
+pub use parcel::{Addressee, Parcel, Unwrapped};
 
+pub(crate) use purchase::piece;
 pub use purchase::{
     Buyer, Effect, Good, NewBadge, Order, Outcome, PetWish, Receipt, Refusal, Way, pack,
 };
@@ -81,6 +84,8 @@ pub struct ShopCare {
     pub draws_after: Option<u64>,
     /// How long may be what is written on a trophy, in the client's way of counting.
     pub longest_engraving: usize,
+    /// How long may be what is written on the card of a gift, in the same way.
+    pub longest_card: usize,
 }
 
 impl Default for ShopCare {
@@ -102,6 +107,7 @@ impl Default for ShopCare {
             daily: None,
             draws_after: None,
             longest_engraving: 300,
+            longest_card: 300,
         }
     }
 }

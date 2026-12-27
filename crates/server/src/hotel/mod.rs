@@ -19,6 +19,7 @@ mod entrance;
 mod estate;
 mod friends;
 mod furniture;
+mod gifts;
 mod ledger;
 mod letters;
 mod member;
@@ -296,6 +297,8 @@ pub enum Message {
         /// What came of it.
         verdict: Result<Verdict, StoreError>,
     },
+    /// Something has become of what somebody gives somebody.
+    Gift(Box<gifts::News>),
     /// Something has become of somebody's membership of a club.
     Club(Box<club::News>),
     /// The database has something to say of what the club gives.
@@ -639,6 +642,7 @@ impl Hotel {
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Money(news) => self.money_moved(news),
             Message::Buying(news) => self.buying_moved(*news, now),
+            Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
@@ -753,6 +757,7 @@ impl Hotel {
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
             Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
+            Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
             Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
             Request::SetBox(item, family, form) => self.set_box(id, item, family, form, now),
             // Nowhere there is.

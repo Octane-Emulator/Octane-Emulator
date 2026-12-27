@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::item::{FloorItem, Item, ItemId, WallItem};
+use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature};
 use crate::floor::{Layout, Position, Tile, TileState};
 use crate::walking::{Cover, Rest, Seat, Surface};
@@ -129,6 +129,13 @@ impl Arrangement {
             item.item.state = state;
         } else if let Some(item) = self.walls.get_mut(&id) {
             item.item.state = state;
+        }
+    }
+
+    /// Has the box of a gift burst open, or not.
+    pub(crate) fn set_stage(&mut self, id: ItemId, stage: Stage) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.stage = stage;
         }
     }
 

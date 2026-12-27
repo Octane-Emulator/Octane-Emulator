@@ -76,15 +76,19 @@ pub(crate) fn membership<C: Queryable>(
 pub(crate) fn join(conn: &mut Conn, joining: &Joining) -> Result<Joined, StoreError> {
     let mut work = conn.transaction(TxOpts::default())?;
     let Joining {
-        user, club, bill, ..
+        user,
+        payer,
+        club,
+        bill,
+        ..
     } = *joining;
     let price = Price {
         credits: if joining.is_spared.0 { 0 } else { bill.credits },
         points: if joining.is_spared.1 { 0 } else { bill.points },
         currency: bill.currency,
     };
-    let name = format!("catalog-payment:{user}");
-    let Some(paid) = take(&mut work, user, price, &name, true)? else {
+    let name = format!("catalog-payment:{payer}");
+    let Some(paid) = take(&mut work, payer, price, &name, true)? else {
         work.rollback()?;
         return Ok(Joined::TooPoor);
     };
@@ -110,8 +114,7 @@ pub(crate) fn join(conn: &mut Conn, joining: &Joining) -> Result<Joined, StoreEr
              VALUES (?, ?, ?, ?, 1)",
             (user, club.name(), joining.now, within(joining.now, seconds)),
         )?;
-        if club == Club::Habbo {
-            let Limits { friends, rooms } = joining.limits;
+        if let Some(Limits { friends, rooms }) = joining.limits.filter(|_| club == Club::Habbo) {
             work.exec_drop(
                 "UPDATE users_settings SET max_friends = ?, max_rooms = ?, last_hc_payday = ? \
                  WHERE user_id = ?",

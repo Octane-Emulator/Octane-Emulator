@@ -9,7 +9,7 @@
 //! 1. Whoever stepped onto the door in the last cycle leaves. That is the half second the client
 //!    needs to draw the step.
 //! 2. What [wired](crate::furniture::wired) has waited with happens, and it goes off where it has waited
-//!    for a time.
+//!    for a time. Gifts that somebody has opened burst.
 //! 3. Everybody is taken in turn, in the order they came in, and the [bots](bot) and [pets](pet)
 //!    after them: they grow idle, which bots and pets do not, and take a step. The others move out of
 //!    the way or into it as it happens, so somebody may step where the one before them has just left.
@@ -37,6 +37,7 @@ mod chance;
 mod clock;
 mod command;
 mod furnishing;
+mod gift;
 mod ground;
 mod intent;
 mod ledger;
@@ -155,6 +156,8 @@ pub struct Room<C> {
     /// The pets, in the order they came in.
     companions: Vec<Companion>,
     wired: Wired,
+    /// The gifts that somebody is opening.
+    gifts: Vec<gift::Opening>,
     /// How long until the pets are written down again.
     pets_due: Countdown,
     /// The number the next unit gets. Never given out twice while the room is open, so that a client
@@ -197,6 +200,7 @@ impl<C: Client> Room<C> {
             residents: Vec::new(),
             companions: Vec::new(),
             wired: Wired::none(),
+            gifts: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
@@ -569,6 +573,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
             Command::PickUp(visit, item) => self.pick_up(visit, item),
             Command::GiveUp(visit, item, purpose) => self.give_up(visit, item, purpose),
+            Command::Unwrap(visit, item) => self.unwrap_gift(visit, item),
             Command::CountAwake(number) => self.count_awake(number),
             Command::Meet(visit, unit) => self.meet(visit, unit),
             Command::Trade(visit, is_trading) => self.show_trading(visit, is_trading),
@@ -620,6 +625,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.show_out(Departure::Door, |visitor| visitor.is_leaving);
 
         self.run_wired(cycles);
+        self.burst_gifts(cycles);
         let before = self.whereabouts_now();
         let records = self.take_turns(cycles);
         self.notice_steps(&before);

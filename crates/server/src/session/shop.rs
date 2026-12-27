@@ -14,6 +14,7 @@ const PRODUCTS: Header = Header::new(10081);
 const BREEDS: Header = Header::new(1756);
 const CHECK_NAME: Header = Header::new(2109);
 const BUY: Header = Header::new(3492);
+const GIVE: Header = Header::new(1411);
 const HAND_IN: Header = Header::new(339);
 const RUNTIME: Header = Header::new(10082);
 
@@ -23,11 +24,15 @@ const MOST_AT_ONCE: i32 = 100;
 /// How long the name may be that a client asks something under.
 const LONGEST_NAME: usize = 64;
 
+/// How long may be what is said to something that is given to somebody, and their name.
+const LONGEST_TEXT: usize = 256;
+const LONGEST_USER_NAME: usize = 32;
+
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         PRODUCTS | RUNTIME | BUY => Some(Duration::from_millis(250)),
-        BREEDS | HAND_IN => Some(Duration::from_millis(500)),
+        BREEDS | HAND_IN | GIVE => Some(Duration::from_millis(500)),
         _ => None,
     }
 }
@@ -50,6 +55,8 @@ pub enum ShopRequest {
     Find(i32),
     /// Somebody wants to buy something.
     Buy(Wish),
+    /// Somebody wants to buy something for somebody.
+    Give(Wish, Wrap),
     /// Somebody hands in a code.
     HandIn(String),
     /// Which breeds there are of the pet of this name.
@@ -95,6 +102,23 @@ pub struct Wish {
     pub amount: i32,
 }
 
+/// How somebody wants a gift to be wrapped, and for whom it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wrap {
+    /// The name of whoever it is for.
+    pub to: String,
+    /// What its card is to say.
+    pub message: String,
+    /// What it goes into, by how that looks.
+    pub paper: i32,
+    /// The colour of the box.
+    pub colour: i32,
+    /// The ribbon around it.
+    pub ribbon: i32,
+    /// Whether the card says whom it is from.
+    pub is_signed: bool,
+}
+
 impl ShopRequest {
     /// Reads a request. `None` is one for something else.
     pub(super) fn read(
@@ -115,6 +139,23 @@ impl ShopRequest {
                 text: body.read_string()?.into_owned(),
                 amount: body.read_i32()?.clamp(1, MOST_AT_ONCE),
             }),
+            GIVE => {
+                let wish = Wish {
+                    page: body.read_i32()?,
+                    offer: body.read_i32()?,
+                    text: cut(&body.read_string()?, LONGEST_TEXT),
+                    amount: 1,
+                };
+                let wrap = Wrap {
+                    to: cut(&body.read_string()?, LONGEST_USER_NAME),
+                    message: body.read_string()?.into_owned(),
+                    paper: body.read_i32()?,
+                    colour: body.read_i32()?,
+                    ribbon: body.read_i32()?,
+                    is_signed: body.read_bool()?,
+                };
+                Self::Give(wish, wrap)
+            }
             HAND_IN => Self::HandIn(body.read_string()?.into_owned()),
             BREEDS => Self::Breeds(body.read_string()?.into_owned()),
             CHECK_NAME => Self::CheckName(body.read_string()?.into_owned()),
@@ -134,6 +175,10 @@ impl ShopRequest {
             _ => return Ok(None),
         }))
     }
+}
+
+fn cut(text: &str, longest: usize) -> String {
+    crate::chat::shorten(text, longest).to_owned()
 }
 
 /// The name a client asks something under, which it is told again with the answer.

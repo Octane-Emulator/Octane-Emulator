@@ -1,8 +1,8 @@
 //! What is bought, in the database.
 
-use polaris_game::furniture::Limited;
-use polaris_server::purse::Currency;
-use polaris_server::shop::{Effect, Good, Order, Outcome, Receipt, Refusal, Way};
+use polaris_game::furniture::{Gift, Limited};
+use polaris_server::purse::{Booking, Currency};
+use polaris_server::shop::{Effect, Good, Order, Outcome, Parcel, Receipt, Refusal, Way};
 use polaris_server::store::Store;
 
 use crate::fixture::Fixture;
@@ -251,5 +251,114 @@ fn a_bubble_comes_once() {
     assert_eq!(
         hotel.ask("SELECT SUBSTRING_INDEX(operation_id, ':', 2) FROM logs_economy LIMIT 1"),
         "catalog-payment:1"
+    );
+}
+
+fn parcel() -> Parcel {
+    Parcel {
+        to: 2,
+        wrapping: 1,
+        costs: 2,
+        card: Gift {
+            message: "for you".to_owned(),
+            ..Gift::default()
+        },
+    }
+}
+
+#[test]
+fn what_is_in_a_gift_is_nobodys_until_it_is_opened() {
+    let Some(hotel) = hotel() else { return };
+    let fauna = hotel.store.fauna().unwrap();
+    let doors = Good::Furniture {
+        article: 1,
+        state: "door".to_owned(),
+        badge: None,
+        is_pair: true,
+        is_hopper: false,
+    };
+    let order = Order {
+        edition: Some(Limited { number: 2, of: 2 }),
+        ..order(Way::Mixed, vec![doors])
+    };
+    let given = done(hotel.store.give(&order, &parcel(), &fauna).unwrap());
+    let [gift] = given.furniture.as_slice() else {
+        panic!("one box: {given:?}");
+    };
+    assert_eq!((gift.owner, gift.limited), (2, None));
+    let contents = Gift::read(&gift.state).contents.unwrap();
+    assert_eq!(contents.len(), 2);
+    assert_eq!(
+        hotel.ask("SELECT GROUP_CONCAT(user_id, extra_data, limited_data ORDER BY id SEPARATOR ' ') FROM items WHERE extra_data = 'door'"),
+        "0door2:2 0door2:2"
+    );
+    assert_eq!(
+        hotel.ask(
+            "SELECT CONCAT_WS(' ', user_id, item_id) FROM catalog_items_limited WHERE number = 2"
+        ),
+        format!("1 {}", contents[0]),
+        "it is sold to who pays"
+    );
+    assert_eq!(
+        hotel.ask("SELECT CONCAT(credits, '') FROM users WHERE id = 1"),
+        "70"
+    );
+    assert_eq!(
+        hotel.ask("SELECT CONCAT(COUNT(*), '') FROM logs_shop_purchases"),
+        "0"
+    );
+
+    // One of them has got away since.
+    hotel.run(&format!(
+        "UPDATE items SET user_id = 1 WHERE id = {}",
+        contents[1]
+    ));
+    let money = Booking::grant(2, Currency::CREDITS, 9, "economy.gift.credits");
+    let open = |owner| {
+        hotel
+            .store
+            .unwrap_gift(gift.id, owner, &contents, Some(&money))
+    };
+    assert_eq!(open(1).unwrap(), None, "it is not theirs");
+    let unwrapped = open(2).unwrap().unwrap();
+    assert_eq!(unwrapped.furniture.len(), 1);
+    assert_eq!(unwrapped.furniture[0].owner_name, "two");
+    assert_eq!(unwrapped.money.map(|line| line.after), Some(10));
+    assert_eq!(open(2).unwrap(), None, "it is opened once");
+}
+
+#[test]
+fn a_gift_nobody_can_pay_for_is_not_made() {
+    let Some(hotel) = hotel() else { return };
+    let fauna = hotel.store.fauna().unwrap();
+    let poor = Order {
+        user: 2,
+        ..order(Way::Mixed, vec![furniture("")])
+    };
+    let given = hotel.store.give(&poor, &parcel(), &fauna).unwrap();
+    assert_eq!(given, Outcome::Refused(Refusal::TooPoor));
+    let empty = order(Way::Mixed, vec![]);
+    let given = hotel.store.give(&empty, &parcel(), &fauna).unwrap();
+    assert_eq!(given, Outcome::Refused(Refusal::Impossible));
+    assert_eq!(hotel.ask("SELECT CONCAT(COUNT(*), '') FROM items"), "0");
+}
+
+#[test]
+fn whom_a_gift_is_for_is_looked_up() {
+    let Some(hotel) = hotel() else { return };
+    let badges = ["has".to_owned(), "other".to_owned()];
+    let them = |name| hotel.store.addressee(name, 2, &badges).unwrap();
+    assert_eq!(them("nobody"), None);
+    let one = them("one").unwrap();
+    assert_eq!((one.id, one.blocks_sender, one.has_badge), (1, false, true));
+    hotel.run("INSERT INTO users_blocked (user_id, target_id) VALUES (1, 2)");
+    assert!(them("one").unwrap().blocks_sender);
+    assert!(
+        !hotel
+            .store
+            .addressee("two", 1, &badges)
+            .unwrap()
+            .unwrap()
+            .has_badge
     );
 }

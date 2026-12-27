@@ -34,7 +34,7 @@ const PAYS_NO_POINTS: &str = "acc_infinite_points";
 /// Whoever holds this may have a bot of the kind that keeps order.
 const HAS_FRANK: &str = "acc_bot_frank";
 /// What is written on what shows a badge when somebody does not have that.
-const MOCKERY: &str = "UMAD";
+pub(super) const MOCKERY: &str = "UMAD";
 /// How the date is written on a trophy.
 const ENGRAVED_DATE: &str = "d-M-yyyy";
 /// The page of what somebody has looked up.
@@ -98,20 +98,13 @@ impl Hotel {
     /// Somebody wants to buy something.
     pub(super) fn buy(&mut self, id: ConnectionId, wish: Wish, now: Moment) {
         let pause = self.house.shop.pause;
-        let closes_in = self.closes_at.map(|at| {
-            let left = at.saturating_duration_since(now.instant).as_secs();
-            u16::try_from(left.div_euclid(60)).unwrap_or(u16::MAX)
-        });
+        let closes_in = self.closes_in(now);
+        if self.is_locked(id) {
+            return;
+        }
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
-        if guest.account.is_safety_locked {
-            let text = self.texts.say(
-                "hotel.safety_lock.purchase_blocked",
-                "Your account has a safety lock. Unlock it before you buy anything.",
-            );
-            return self.refuse_with(id, &text);
-        }
         if now.seconds().saturating_sub(guest.bought_at) < pause {
             return self.tell(id, notice::setback(Setback::Failure));
         }
@@ -157,6 +150,29 @@ impl Hotel {
             .meant(page, wish.offer, &self.house.shop)
             .map(|offer| offer.record.id);
         self.buy_offer(id, offer, &wish, now);
+    }
+
+    /// In how many minutes the hotel closes, if it does.
+    pub(super) fn closes_in(&self, now: Moment) -> Option<u16> {
+        self.closes_at.map(|at| {
+            let left = at.saturating_duration_since(now.instant).as_secs();
+            u16::try_from(left.div_euclid(60)).unwrap_or(u16::MAX)
+        })
+    }
+
+    /// Whether somebody may buy nothing for the lock on their account. They are told.
+    pub(super) fn is_locked(&self, id: ConnectionId) -> bool {
+        let is_locked = self
+            .guest(id)
+            .is_some_and(|guest| guest.account.is_safety_locked);
+        if is_locked {
+            let text = self.texts.say(
+                "hotel.safety_lock.purchase_blocked",
+                "Your account has a safety lock. Unlock it before you buy anything.",
+            );
+            self.refuse_with(id, &text);
+        }
+        is_locked
     }
 
     /// Something has become of what somebody buys.
@@ -270,7 +286,7 @@ impl Hotel {
         true
     }
 
-    fn articles_of(&self, offer: &Offer) -> impl Iterator<Item = &Article> {
+    pub(super) fn articles_of(&self, offer: &Offer) -> impl Iterator<Item = &Article> {
         let articles = offer.articles.iter();
         articles.filter_map(|&article| self.catalogue.article(article))
     }
@@ -537,7 +553,7 @@ impl Hotel {
     }
 
     /// What is written on a trophy: by whom, when and what.
-    fn engraving(&self, name: &str, text: &str, now: Moment) -> String {
+    pub(super) fn engraving(&self, name: &str, text: &str, now: Moment) -> String {
         let date = DateFormat::new(ENGRAVED_DATE).write(now.seconds(), &self.house.timezone);
         format!("{name}\t{date}\t{text}")
     }

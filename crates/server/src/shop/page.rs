@@ -282,6 +282,12 @@ impl Page {
         crate::club::window::on(self.layout.name)
     }
 
+    /// Whether it has the gifts that the club gives, which are not for sale.
+    #[must_use]
+    pub fn has_club_gifts(&self) -> bool {
+        self.layout.name == "club_gifts"
+    }
+
     /// Whether what is on it is bought like anything else. The club's own pages, gifts for it and
     /// whole rooms are not.
     #[must_use]

@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::item::{FloorItem, Item, ItemId, WallItem};
+use super::gift::Gift;
+use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::Shown;
 use super::placing::Refusal;
 use crate::floor::{Tile, height};
@@ -31,6 +32,9 @@ const ITEMS_IN_A_PACKET: usize = 250;
 
 /// How many squares one packet tells of: it counts them in a byte.
 const SQUARES_IN_A_PACKET: usize = 127;
+
+/// What says that a state is made up of names and what each stands for.
+const NAMED: i32 = 1;
 
 /// The flag on a state that says the piece is one of a limited edition.
 const LIMITED_FLAG: i32 = 256;
@@ -125,11 +129,24 @@ pub fn floor_item_changed(item: &FloorItem) -> Result<Packet, WriteError> {
 ///
 /// None that can happen: the packet is of a few bytes.
 pub fn floor_item_removed(item: &FloorItem) -> Result<Packet, WriteError> {
+    floor_item_gone(item, item.item.owner.id)
+}
+
+/// The box of a gift is gone that has been opened. It goes to nobody.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub fn box_removed(item: &FloorItem) -> Result<Packet, WriteError> {
+    floor_item_gone(item, 0)
+}
+
+fn floor_item_gone(item: &FloorItem, to: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(FLOOR_ITEM_REMOVED, 24);
     packet.write_string(&item.item.id.to_string())?;
     // Whether it ran out, as something rented does.
     packet.write_bool(false);
-    packet.write_i32(item.item.owner.id);
+    packet.write_i32(to);
     // How long the client waits before it takes it away.
     packet.write_i32(0);
     packet.write_bool(false);
@@ -292,6 +309,7 @@ fn floor_item(
 
     // Most furniture has nothing to say here, and says so with another number once it is known.
     packet.write_i32(match definition.kind.extra {
+        _ if definition.kind.shown == Shown::Gift => Gift::read(&item.state).look(),
         1 if !is_new => 0,
         extra => extra,
     });
@@ -338,17 +356,48 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         Shown::Number if item.state.parse::<i32>().is_ok() => item.state.as_str(),
         Shown::BeforeSemicolon => item.state.split(';').next().unwrap_or_default(),
         Shown::Lamp if item.state == "1" => "1",
-        Shown::Nothing | Shown::Number | Shown::Lamp | Shown::Special => "0",
+        Shown::Nothing | Shown::Number | Shown::Lamp | Shown::Special | Shown::Gift => "0",
     };
-    packet.write_i32(if item.limited.is_some() {
+    let limited = if item.limited.is_some() {
         LIMITED_FLAG
     } else {
         0
-    });
-    packet.write_string(shown)?;
+    };
+    if item.definition.kind.shown == Shown::Gift {
+        packet.write_i32(NAMED | limited);
+        card(packet, item)?;
+    } else {
+        packet.write_i32(limited);
+        packet.write_string(shown)?;
+    }
     if let Some(limited) = item.limited {
         packet.write_i32(limited.number);
         packet.write_i32(limited.of);
+    }
+    Ok(())
+}
+
+/// What the card of a gift says, and whether the box bursts open.
+fn card(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
+    let gift = Gift::read(&item.state);
+    let is_bursting = item.stage == Stage::Bursting;
+    let said = [
+        ("EXTRA_PARAM", ""),
+        ("MESSAGE", &gift.message),
+        ("PURCHASER_NAME", &gift.sender.0),
+        ("PURCHASER_FIGURE", &gift.sender.1),
+        ("PRODUCT_CODE", ""),
+        ("state", if is_bursting { "1" } else { "0" }),
+        // The client warns of what is written on any other.
+        (
+            "TRUSTED_SENDER",
+            if gift.is_trusted { "true" } else { "false" },
+        ),
+    ];
+    packet.write_i32(length(said.len()));
+    for (name, value) in said {
+        packet.write_string(name)?;
+        packet.write_string(value)?;
     }
     Ok(())
 }

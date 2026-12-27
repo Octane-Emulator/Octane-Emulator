@@ -263,6 +263,7 @@ impl Catalogue {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)
             }),
             allows_underpass: stored.allows_underpass,
+            stage: polaris_game::furniture::Stage::default(),
         };
         Some((item, stored.place))
     }

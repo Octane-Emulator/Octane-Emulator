@@ -81,10 +81,14 @@ impl Hotel {
         match entry {
             Entry::Placed(_, record) => {
                 if let Some(session) = self.session_of(record.owner) {
-                    session.send(packet::item_removed(record.id));
-                    if let Some(guest) = session.guest() {
+                    let known = session.guest().and_then(|guest| {
+                        let shown = guest.furniture.get(record.id).map(Item::shown_id);
                         guest.furniture.remove(record.id);
-                    }
+                        shown
+                    });
+                    session.send(packet::item_removed(
+                        known.unwrap_or_else(|| record.id.get()),
+                    ));
                 }
             }
             Entry::Refused(visit, item) => {
@@ -101,6 +105,7 @@ impl Hotel {
             | Entry::Wired(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
+            Entry::Unwrapped(gift) => self.unwrap(&gift),
             Entry::GivenUp(_, item) => self.given_up(*item),
             Entry::PickedUp(visit, item) => self.picked_up(visit, *item),
             Entry::Cleared(items) => self.given_back(items),

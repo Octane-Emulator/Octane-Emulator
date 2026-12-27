@@ -349,14 +349,22 @@ fn good(
     if article.sort == Sort::Badge {
         return Some(Some(Good::Badge(name.to_owned())));
     }
+    if matches!(article.make, Make::Guild | Make::Disc) {
+        return None;
+    }
+    Some(Some(piece(article, buyer)))
+}
+
+/// A copy of a piece of furniture for somebody, with what they say to it.
+pub(crate) fn piece(article: &Article, buyer: &Buyer<'_>) -> Good {
+    let name = article.definition.name.as_str();
     let state = match article.make {
         Make::Engraved | Make::BadgeDisplay => buyer.engraved,
-        Make::Guild | Make::Disc => return None,
         _ => buyer.text,
     };
     let state = shorten(state, LONGEST_STATE);
     let mocked = || shorten(buyer.mocked, LONGEST_STATE).to_owned();
-    Some(Some(Good::Furniture {
+    Good::Furniture {
         article: article.definition.id,
         state: if article.make == Make::Coloured {
             coloured(name, state)
@@ -366,7 +374,7 @@ fn good(
         badge: (article.make == Make::BadgeDisplay).then(|| (buyer.text.to_owned(), mocked())),
         is_pair: article.make == Make::Pair,
         is_hopper: article.make == Make::Hopper,
-    }))
+    }
 }
 
 /// The bot an offer describes.

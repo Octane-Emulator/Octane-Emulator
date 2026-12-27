@@ -402,19 +402,22 @@ pub struct Limits {
     pub rooms: i32,
 }
 
-/// Somebody who pays for a club.
+/// Somebody who is to be in a club, for money.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Joining {
-    /// Who.
+    /// Who gets to be in it.
     pub user: i32,
+    /// Who pays: they themselves, or somebody who gives it to them.
+    pub payer: i32,
     /// Which club.
     pub club: Club,
     /// For how long and how much.
     pub bill: Bill,
-    /// Whether they do not have to pay credits or the other currency, for they have no end of them.
+    /// Whether who pays does not have to pay credits or the other currency, having no end of them.
     pub is_spared: (bool, bool),
-    /// What they may have if they were not in the club until now.
-    pub limits: Limits,
+    /// What they may have if they were not in the club until now. `None` when they are not in the
+    /// hotel: then nothing is written down of it.
+    pub limits: Option<Limits>,
     /// Since when it counts what they spend, for the next payday, if they were not.
     pub counts_from: i64,
     /// When, in seconds since 1970.

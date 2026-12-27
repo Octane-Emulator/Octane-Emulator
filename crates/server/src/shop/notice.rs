@@ -9,6 +9,7 @@ const SOLD_OUT: Header = Header::new(377);
 const BOUGHT: Header = Header::new(869);
 const DRAWN_LATER: Header = Header::new(933);
 const FAILED: Header = Header::new(1404);
+const NOBODY_THERE: Header = Header::new(1517);
 const NOTICE: Header = Header::new(1992);
 const DRAWN: Header = Header::new(2316);
 const BADGE: Header = Header::new(2493);
@@ -162,6 +163,35 @@ pub fn badge_notice(code: &str, text: &str) -> Result<Packet, WriteError> {
             ("message", text),
         ],
     )
+}
+
+/// Somebody has got a gift from somebody, or time in the club if it says so.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn gift_notice(is_club: bool, text: &str) -> Result<Packet, WriteError> {
+    notice(
+        if is_club {
+            "received.gift"
+        } else {
+            "received.badge"
+        },
+        &[
+            ("image", "${image.library.url}notifications/gift.gif"),
+            ("display", "BUBBLE"),
+            ("message", text),
+        ],
+    )
+}
+
+/// Nobody is called by the name somebody wants to give something to, or they want nothing of them.
+///
+/// # Errors
+///
+/// Never.
+pub fn nobody_there() -> Result<Packet, WriteError> {
+    Packet::seal(PacketWriter::with_capacity(NOBODY_THERE, 0))
 }
 
 /// Something in a bubble at the side.

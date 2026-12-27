@@ -61,6 +61,8 @@ pub enum Shown {
     BeforeSemicolon,
     /// Whether it is lit: `1` if that is its state, and `0` if it is anything else.
     Lamp,
+    /// The card on a gift.
+    Gift,
     /// Something in a format of its own, which is not written yet.
     Special,
 }
@@ -578,8 +580,9 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
         },
         "crackable_master" | "crackable_subscription_box" => used_by(Usage::Nobody, special(SOLID)),
         "gift" => Kind {
+            shown: Shown::Gift,
             extra: 0,
-            ..special(SOLID)
+            ..SOLID
         },
         "information_terminal" => used_by(Usage::Everybody, special(SOLID)),
         "background_toner" => used_by(Usage::Rights, special(IDLE)),

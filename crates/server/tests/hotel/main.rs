@@ -17,6 +17,7 @@ mod entrance;
 mod estate;
 mod friends;
 mod furniture;
+mod gifts;
 mod letters;
 mod memory;
 mod money;

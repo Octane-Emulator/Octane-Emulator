@@ -16,11 +16,13 @@ pub mod wired;
 mod arrangement;
 mod definition;
 mod furnished;
+mod gift;
 mod item;
 mod kind;
 
 pub use arrangement::Arrangement;
 pub use definition::{Definition, Mount};
 pub use furnished::FurnishedFloor;
-pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, WallItem, WallPlace};
+pub use gift::Gift;
+pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace};
 pub use kind::{Conduct, Footing, Helper, Kind, Nature, PetFixture, Shown, Usage};

@@ -530,6 +530,7 @@ fn shop(settings: &Settings) -> ShopCare {
                     .number("hotel.catalog.ltd.raffle.seconds", 10)
                     .max(1)
             }),
+        longest_card: settings.number("hotel.gifts.length.max", usual.longest_card),
         longest_engraving: settings.number("hotel.trophies.length.max", usual.longest_engraving),
         recycler_slots: settings.number("recycler.value", 8).clamp(1, 12),
         wrapping_costs: settings.number("hotel.gifts.special.price", 2),

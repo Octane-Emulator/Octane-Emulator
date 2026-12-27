@@ -41,6 +41,9 @@ pub enum Entry {
     /// Somebody has given up what was theirs by [`Command::GiveUp`](super::Command::GiveUp). It is out
     /// of the room, and nowhere else yet.
     GivenUp(VisitId, Box<Item>),
+    /// Whoever's gift it is has opened it. What is in it is theirs from now on, and the box is no
+    /// more, though it may be seen in the room for a while yet.
+    Unwrapped(Box<Item>),
     /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.
     Met(Encounter, Option<Encounter>),
     /// Everybody who is awake, as was asked for with this number.

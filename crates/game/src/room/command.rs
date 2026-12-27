@@ -112,6 +112,8 @@ pub enum Command<C> {
     PickUp(VisitId, ItemId),
     /// Somebody gives up something of theirs for good, if it is what they can give up for this.
     GiveUp(VisitId, ItemId, Purpose),
+    /// Somebody opens a gift of theirs. The box may take its time to burst.
+    Unwrap(VisitId, ItemId),
     /// Says who is awake, by [`Entry::Awake`](super::Entry::Awake) with the same number.
     CountAwake(u32),
     /// Looks for whoever goes by a number in the room, who is not who asks, and says what both are to

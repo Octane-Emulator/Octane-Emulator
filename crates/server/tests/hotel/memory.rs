@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use polaris_game::furniture::{Record, Spot};
+use polaris_game::furniture::{Gift, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
@@ -26,7 +26,9 @@ use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
-use polaris_server::shop::{Assortment, Good, NewBadge, Order, Outcome, Receipt, Refusal};
+use polaris_server::shop::{
+    Addressee, Assortment, Good, NewBadge, Order, Outcome, Parcel, Receipt, Refusal, Unwrapped,
+};
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
@@ -121,6 +123,8 @@ pub(crate) struct Tables {
     pub(crate) assortment: Assortment,
     /// The breeds of animals the shop has.
     pub(crate) breeds: Vec<Breed>,
+    /// Who has blocked whom.
+    pub(crate) blocked: Vec<(i32, i32)>,
     /// The badges users have.
     pub(crate) badges: Vec<(i32, String)>,
     /// Everything that was sold.
@@ -538,7 +542,7 @@ impl Store for Memory {
         .into_iter()
         .filter(|(_, price)| *price > 0)
         .map(|(currency, price)| {
-            Booking::purchase(joining.user, currency, price, ("the club", "part"), true)
+            Booking::purchase(joining.payer, currency, price, ("the club", "part"), true)
         })
         .collect();
         let Verdict::Done(lines) = tables.book_money(&bookings) else {
@@ -560,6 +564,75 @@ impl Store for Memory {
                 .map(|(booking, line)| (booking.currency, booking.amount, line))
                 .collect(),
         })
+    }
+
+    fn give(&self, order: &Order, parcel: &Parcel, fauna: &Fauna) -> Result<Outcome, StoreError> {
+        let outcome = self.buy(order, fauna)?;
+        let Outcome::Done(mut receipt) = outcome else {
+            return Ok(outcome);
+        };
+        let mut tables = self.tables()?;
+        let contents: Vec<i32> = receipt.furniture.iter().map(|item| item.id).collect();
+        for item in &contents {
+            tables.furniture.get_mut(item).unwrap().owner = 0;
+        }
+        let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+        let card = Gift {
+            contents: Some(contents),
+            ..parcel.card.clone()
+        };
+        let gift = StoredItem {
+            article: parcel.wrapping,
+            state: card.write(),
+            ..sample::stored(id, parcel.to)
+        };
+        tables.furniture.insert(id, gift.clone());
+        receipt.furniture = vec![gift];
+        Ok(Outcome::Done(receipt))
+    }
+
+    fn addressee(
+        &self,
+        name: &str,
+        sender: i32,
+        badges: &[String],
+    ) -> Result<Option<Addressee>, StoreError> {
+        let tables = self.tables()?;
+        // As it is spelled, which is how the older structure compares.
+        let id = name.strip_prefix("user-").and_then(|id| id.parse().ok());
+        Ok(id.map(|id| Addressee {
+            id,
+            blocks_sender: tables.blocked.contains(&(id, sender)),
+            has_badge: badges
+                .iter()
+                .any(|badge| tables.badges.contains(&(id, badge.clone()))),
+        }))
+    }
+
+    fn unwrap_gift(
+        &self,
+        gift: i32,
+        owner: i32,
+        contents: &[i32],
+        money: Option<&Booking>,
+    ) -> Result<Option<Unwrapped>, StoreError> {
+        let mut tables = self.tables()?;
+        if tables.furniture.remove(&gift).is_none() {
+            return Ok(None);
+        }
+        let mut unwrapped = Unwrapped::default();
+        for item in contents {
+            if let Some(item) = tables.furniture.get_mut(item) {
+                item.owner = owner;
+                unwrapped.furniture.push(item.clone());
+            }
+        }
+        if let Some(booking) = money
+            && let Verdict::Done(lines) = tables.book_money(std::slice::from_ref(booking))
+        {
+            unwrapped.money = lines.into_iter().next();
+        }
+        Ok(Some(unwrapped))
     }
 
     fn leave_club(&self, user: i32, limits: Limits, _: i64) -> Result<(), StoreError> {

@@ -18,6 +18,7 @@ mod commands;
 mod door;
 mod estate;
 mod friends;
+mod gifts;
 mod inventory;
 mod money;
 mod navigator;

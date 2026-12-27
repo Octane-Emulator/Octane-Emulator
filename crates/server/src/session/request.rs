@@ -28,6 +28,7 @@ const MOVE_WALL_ITEM: Header = Header::new(168);
 const USE_WALL_ITEM: Header = Header::new(210);
 const MOVE_ITEM: Header = Header::new(248);
 const USER_DATA: Header = Header::new(357);
+const UNWRAP: Header = Header::new(3558);
 const OPEN_BOX: Header = Header::new(768);
 const CHOOSE_BUBBLE: Header = Header::new(1030);
 const IGNORE_IN_ROOM: Header = Header::new(1117);
@@ -179,6 +180,8 @@ pub enum Request {
     Click(ItemId),
     /// Somebody wants to know what a wired box is set to.
     OpenBox(ItemId),
+    /// Somebody opens a gift.
+    Unwrap(ItemId),
     /// Somebody sets a wired box, with a form for one of some family. `None` is no form at all.
     SetBox(ItemId, Family, Option<Form>),
     /// It wants to know what bots somebody has that are in no room.
@@ -316,6 +319,7 @@ impl Request {
             // What follows is for things that do something else for each way they are clicked. The
             // client has the number of what is on a wall negated.
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
+            UNWRAP => Self::Unwrap(ItemId::new(body.read_i32()?)),
             OPEN_BOX => Self::OpenBox(ItemId::new(body.read_i32()?)),
             SET_TRIGGER => form(&mut body, Family::Trigger)?,
             SET_EFFECT => form(&mut body, Family::Effect)?,

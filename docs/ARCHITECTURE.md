@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 318 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers and the club, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 531 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club and gifts, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 541 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -543,7 +543,7 @@ somebody has changes only when it says so. The number of a limited copy is taken
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
 Not here yet: buying a whole room, furniture for guilds, discs with songs, clothes that are worn at once, icons of
-one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; gifts and offers made to somebody in particular; how a member of the
+one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; offers made to somebody in particular; how a member of the
 builders' club stands, which follows their index; a page that sells a room, which shows what is in that room; what
 the recycler and the marketplace are told after `:update_catalogue`; and the warning to staff when somebody asks for
 a page that is hidden from them.
@@ -577,6 +577,32 @@ its code, and what it is good for is given in one transaction with the line that
 Not here yet: anything that comes of being in the builders' club, whose offers are shown and not sold; clothes that are
 only for the club, which stay on when it is over; achievements and the badge for being in it; the window for what
 people have earned, in which a payday waits when `earnings.enabled` is on.
+
+## Gifts
+
+Somebody buys something for somebody else. It is an order like any other ([`gifts.rs`](../crates/server/src/hotel/gifts.rs)),
+but what is made goes into a box ([`parcel.rs`](../crates/server/src/shop/parcel.rs)) and belongs to nobody until that is
+opened. What is in the box, how it looks and what its card says is its state
+([`gift.rs`](../crates/game/src/furniture/gift.rs)). Whom it is for is looked up in the database, so whether they can be
+given it is only known then; what does not depend on them is told before. Time in the club is not wrapped: whoever gets
+it is in the club at once.
+
+A box is opened in a room ([`room/gift.rs`](../crates/game/src/room/gift.rs)). One called `present_wrap` bursts for a
+second and is seen for five more, and any other is gone at once. The room only says that it is open. The database then
+takes the box away and gives what is in it to its owner, in one transaction. The first thing that comes out has its
+number negated for the client, until it is put down.
+
+| | The emulator | Here |
+|---|---|---|
+| What wrapping costs when `hotel.gifts.special.price` is not set | is shown as 2, and is 0 | is 2, as is shown |
+| The pause between two purchases | is one for buying and giving | is one for each |
+| What comes out of a gift first | is any of what is in it | is what was put in first |
+| What is in a gift, and its box | are saved one by one, so both or neither may be left | change hands in one transaction |
+| A gift whose number of things cannot be read | fails when it is opened, and is stuck after that | is not opened, and can be picked up |
+
+Not here yet: achievements for giving and getting; boxes of the recycler, which open by the same request; gifts from
+the commands and from outside the hotel; what `gifts` cannot hold because it is not in the hotel at all, which is
+furniture of a guild and the builders' club.
 
 ## The database of a hotel that already exists
 
@@ -778,7 +804,7 @@ Where this differs from the emulator, on purpose:
 | A piece turned to a direction in between | all of its squares count for some rules, its corner for others | always all of them |
 | Picking something up | the heights of its squares are sent twice | once |
 
-Not here yet: dimmers, vending machines, teleporters, gifts, games, stickies, the height people build at,
+Not here yet: dimmers, vending machines, teleporters, games, stickies, the height people build at,
 and the countdown of what is rented.
 
 ## Talking

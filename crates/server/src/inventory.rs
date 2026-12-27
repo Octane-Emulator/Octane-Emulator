@@ -128,6 +128,14 @@ impl<T: Belonging> Inventory<T> {
         }
     }
 
+    /// One of the things in it, even if it is being put down.
+    pub(crate) fn get(&self, id: T::Id) -> Option<&T> {
+        match self {
+            Self::Unread(changes) => changes.things.get(&id)?.as_ref(),
+            Self::Read(held) => held.get(&id).map(|held| &held.thing),
+        }
+    }
+
     /// Everything in it, for a client that asks. Without an answer the client is to have it as soon
     /// as it has been read.
     pub(crate) fn list(&mut self) -> Option<Vec<&T>> {

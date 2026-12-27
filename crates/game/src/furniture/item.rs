@@ -69,6 +69,18 @@ pub struct Limited {
     pub of: i32,
 }
 
+/// How far somebody is with a gift.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Stage {
+    /// It is not a gift, or nobody has touched it.
+    #[default]
+    Untouched,
+    /// It is a box that bursts open.
+    Bursting,
+    /// It has come out of a box, and has not been put down since.
+    Unwrapped,
+}
+
 /// One copy of a piece of furniture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
@@ -87,9 +99,21 @@ pub struct Item {
     /// Whether people may walk under it where it is high enough, in a room that does not allow it
     /// everywhere.
     pub allows_underpass: bool,
+    /// How far its owner is with it, if it is a gift or was in one.
+    pub stage: Stage,
 }
 
 impl Item {
+    /// The number a client knows it by that has it in an inventory. What has just come out of a gift
+    /// has its own negated.
+    #[must_use]
+    pub const fn shown_id(&self) -> i32 {
+        match self.stage {
+            Stage::Unwrapped => self.id.get().wrapping_neg(),
+            Stage::Untouched | Stage::Bursting => self.id.get(),
+        }
+    }
+
     /// How high it is in the state it is in.
     #[must_use]
     pub fn height(&self) -> f64 {

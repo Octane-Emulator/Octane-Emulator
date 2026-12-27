@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use polaris_protocol::{Packet, WriteError};
 use tracing::error;
 
 use super::command::{Placement, Purpose};
@@ -14,7 +15,9 @@ use super::wired::{Cause, DARK, Event, Who, is_box};
 use super::{Room, packet as room_packet};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::{Refusal, Site};
-use crate::furniture::{Conduct, FloorItem, Item, ItemId, Nature, WallItem, WallPlace, packet};
+use crate::furniture::{
+    Conduct, FloorItem, Item, ItemId, Nature, Stage, WallItem, WallPlace, packet,
+};
 use crate::walking::{Occupied, Status};
 
 /// What every poster is called. Its state is which one it is, and using it would make it another.
@@ -57,6 +60,7 @@ impl<C: Client> Room<C> {
         let mut item = item.clone();
         // It is up to whoever puts it down again whether people may walk under it.
         item.allows_underpass = false;
+        item.stage = Stage::Untouched;
         if is_box(&item) {
             DARK.clone_into(&mut item.state);
         }
@@ -93,10 +97,9 @@ impl<C: Client> Room<C> {
             return Err(Refusal::RoomFull);
         }
 
-        let placed = WallItem {
-            item: item.clone(),
-            place,
-        };
+        let mut item = item.clone();
+        item.stage = Stage::Untouched;
+        let placed = WallItem { item, place };
         self.tell(packet::wall_item_added(&placed));
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
         self.ground.arrangement.hang(placed);
@@ -173,7 +176,7 @@ impl<C: Client> Room<C> {
         let may_take = self.visitor(visit).is_some_and(|visitor| {
             visitor.rights == Rights::Owner || Some(visitor.profile.id) == owner
         });
-        if !may_take {
+        if !may_take || self.is_opening(id) {
             return;
         }
 
@@ -203,15 +206,20 @@ impl<C: Client> Room<C> {
         self.free_fixture(id);
         self.wired.forget(id);
         if let Some(taken) = self.ground.arrangement.take(id) {
-            let squares: Vec<Position> = taken.footprint().collect();
-            self.tell(packet::floor_item_removed(&taken));
-            self.tell_heights(&squares);
-            self.settle_people(&squares);
+            self.see_gone(&taken, packet::floor_item_removed(&taken));
             return Some(taken.item);
         }
         let taken = self.ground.arrangement.unhang(id)?;
         self.tell(packet::wall_item_removed(&taken));
         Some(taken.item)
+    }
+
+    /// Has everybody see that something is gone from the floor.
+    pub(super) fn see_gone(&mut self, taken: &FloorItem, news: Result<Packet, WriteError>) {
+        let squares: Vec<Position> = taken.footprint().collect();
+        self.tell(news);
+        self.tell_heights(&squares);
+        self.settle_people(&squares);
     }
 
     /// Clears the room of everything, if it is theirs, and otherwise of what is.
@@ -238,7 +246,7 @@ impl<C: Client> Room<C> {
         self.clear(|item| item.owner.id == user);
     }
 
-    /// Takes everything out that `whether` is true of, but for the notes on the walls. It goes back
+    /// Takes everything out that `whether` is true of, but for the notes on the walls and gifts that burst. It goes back
     /// to its owners, one after the other.
     fn clear(&mut self, whether: impl Fn(&Item) -> bool) {
         let arrangement = &self.ground.arrangement;
@@ -246,7 +254,8 @@ impl<C: Client> Room<C> {
         let walls = arrangement.wall_items().map(|item| &item.item);
         let mut leaving: BTreeMap<i32, Vec<ItemId>> = BTreeMap::new();
         for item in floor.chain(walls) {
-            if item.definition.kind.nature != Nature::Note && whether(item) {
+            let stays = item.definition.kind.nature == Nature::Note || self.is_opening(item.id);
+            if !stays && whether(item) {
                 leaving.entry(item.owner.id).or_default().push(item.id);
             }
         }
@@ -483,7 +492,7 @@ impl<C: Client> Room<C> {
         self.check_rights(visit)
     }
 
-    fn check_rights(&self, visit: VisitId) -> Result<(), Refusal> {
+    pub(super) fn check_rights(&self, visit: VisitId) -> Result<(), Refusal> {
         let has_rights = self
             .visitor(visit)
             .is_some_and(|visitor| visitor.rights != Rights::None);

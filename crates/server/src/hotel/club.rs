@@ -18,8 +18,8 @@ use crate::store::StoreError;
 /// Something has become of somebody's membership of a club.
 #[derive(Debug)]
 pub struct News {
-    joining: Joining,
-    joined: Result<Joined, StoreError>,
+    pub(super) joining: Joining,
+    pub(super) joined: Result<Joined, StoreError>,
 }
 
 impl Hotel {
@@ -168,10 +168,11 @@ impl Hotel {
         }
         let joining = Joining {
             user: account.id,
+            payer: account.id,
             club,
             bill,
             is_spared: super::buying::is_spared(account),
-            limits,
+            limits: Some(limits),
             counts_from,
             now: now.seconds(),
         };
@@ -184,7 +185,7 @@ impl Hotel {
     }
 
     /// How many friends and rooms anybody has in the club, or out of it.
-    const fn limits_in_club(&self, is_in: bool) -> Limits {
+    pub(super) const fn limits_in_club(&self, is_in: bool) -> Limits {
         let (friends, rooms) = (&self.house.friends, &self.house.estate);
         if is_in {
             Limits {
@@ -202,13 +203,15 @@ impl Hotel {
     /// The database is done with somebody who pays for the club.
     pub(super) fn club_moved(&mut self, news: News, now: Moment) {
         let News { joining, joined } = news;
+        if let Some(guest) = self.guest_called(joining.payer) {
+            guest.is_buying = false;
+        }
+        if joining.payer != joining.user {
+            return self.plan_given(&joining, joined, now);
+        }
         let Some(&id) = self.connections.get(&joining.user) else {
             return;
         };
-        let Some(guest) = self.guest_mut(id) else {
-            return;
-        };
-        guest.is_buying = false;
         let (membership, is_new, paid) = match joined {
             Ok(Joined::Done {
                 membership,
@@ -226,23 +229,48 @@ impl Hotel {
                 return self.tell(id, notice::setback(Setback::Failure));
             }
         };
-        guest.account.club = membership;
-        if is_new {
-            guest.account.friends.most = joining.limits.friends;
-        }
-        for (currency, _, line) in &paid {
-            guest.account.purse.settle(*currency, line);
+        self.settle_price(id, paid);
+        self.let_in(id, &joining, (membership, is_new), now);
+        self.tell_standing(id, Club::Habbo.name(), Occasion::Purchase, now);
+        self.tell(id, notice::done());
+        self.tell(id, out_of_date());
+    }
+
+    /// Somebody has paid this much of each currency.
+    pub(super) fn settle_price(
+        &mut self,
+        id: ConnectionId,
+        paid: Vec<(Currency, i32, crate::purse::Booked)>,
+    ) {
+        if let Some(guest) = self.guest_mut(id) {
+            for (currency, _, line) in &paid {
+                guest.account.purse.settle(*currency, line);
+            }
         }
         for (currency, amount, _) in paid {
             self.tell_price(id, currency, amount);
+        }
+    }
+
+    /// Somebody is in the club from now on, or for longer, and may not have been before.
+    pub(super) fn let_in(
+        &mut self,
+        id: ConnectionId,
+        joining: &Joining,
+        (membership, is_new): (crate::club::Membership, bool),
+        now: Moment,
+    ) {
+        let Some(guest) = self.guest_mut(id) else {
+            return;
+        };
+        guest.account.club = membership;
+        if let Some(limits) = joining.limits.filter(|_| is_new) {
+            guest.account.friends.most = limits.friends;
         }
         if is_new {
             self.tell_gifts_wait(id, now);
         }
         self.tell_changed(id, now);
-        self.tell_standing(id, Club::Habbo.name(), Occasion::Purchase, now);
-        self.tell(id, notice::done());
-        self.tell(id, out_of_date());
     }
 
     /// When it is next looked who is out of the club.

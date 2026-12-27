@@ -28,7 +28,7 @@ use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
-use crate::shop::{Assortment, Order, Outcome, table as shop, till};
+use crate::shop::{Addressee, Assortment, Order, Outcome, Parcel, Unwrapped, table as shop, till};
 use crate::trade::{self, Deal};
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
 
@@ -200,6 +200,29 @@ impl Store for MySqlStore {
 
     fn buy(&self, order: &Order, fauna: &Fauna) -> Result<Outcome, StoreError> {
         till::buy(&mut self.database.conn()?, order, fauna)
+    }
+
+    fn give(&self, order: &Order, parcel: &Parcel, fauna: &Fauna) -> Result<Outcome, StoreError> {
+        till::give(&mut self.database.conn()?, order, parcel, fauna)
+    }
+
+    fn addressee(
+        &self,
+        name: &str,
+        sender: i32,
+        badges: &[String],
+    ) -> Result<Option<Addressee>, StoreError> {
+        till::addressee(&mut self.database.conn()?, name, sender, badges)
+    }
+
+    fn unwrap_gift(
+        &self,
+        gift: i32,
+        owner: i32,
+        contents: &[i32],
+        money: Option<&Booking>,
+    ) -> Result<Option<Unwrapped>, StoreError> {
+        till::unwrap(&mut self.database.conn()?, gift, owner, contents, money)
     }
 
     fn see_newest(&self, user: i32, offer: i32) -> Result<(), StoreError> {

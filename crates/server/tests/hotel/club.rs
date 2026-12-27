@@ -359,7 +359,11 @@ fn with_gifts(tables: &mut Tables) {
     let offers = &mut tables.assortment.offers;
     offers.push(gift(41, "early", "31"));
     offers.push(gift(42, "late", "62"));
-    with(tables, 1, |one| one.club = member_for(300 * DAY));
+    with(tables, 1, |one| {
+        one.club = member_for(300 * DAY);
+        // In the middle of a day, so that it is the same day a moment later.
+        one.club.since += 12 * 3600;
+    });
 }
 
 async fn choose(client: &mut Client, name: &str) {
