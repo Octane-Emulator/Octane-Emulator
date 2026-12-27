@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 581 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 596 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -650,6 +650,10 @@ again at the rights of those in the group's room.
 Which groups are shown in a room, and what everybody there is in its own group, is the room's to say
 ([`room/group.rs`](../crates/game/src/room/group.rs)).
 
+Asking others to join is in [`guild/invitation`](../crates/server/src/guild/invitation/mod.rs), with the window that
+lists the groups there are. Whoever was asked joins however the group is set. How often somebody may ask, and be
+asked, is only remembered while the hotel is up.
+
 What looks odd and is the emulator's: colours a group cannot have are refused as if its name were wrong; whoever runs
 every group in the hotel still has to be in one to put somebody out of it; whoever is put out while they are not
 in the hotel goes on showing it; and whoever is refused by a group that is full is shown it once more.
@@ -660,9 +664,11 @@ in the hotel goes on showing it; and whoever is refused by a group that is full 
 | Paying for a group, making it and giving it its room | are one after the other, and the money may be gone for nothing | are one transaction |
 | Two who do something about a group at once | may both be let into the last place, or undo each other's change | go one after the other |
 | A badge from long ago whose code has parts of four digits | cannot be changed any more, as the window for it does not open | is taken apart like the others |
+| Somebody asks twice at once whom they may ask only once | may both go through | go one after the other, so the second is told that they have been asked |
+| Putting somebody out of a group whose room is closed | opens the room to give them back their furniture | leaves it there |
 | A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
 
-Not here yet: asking others to join and the list of groups to look through; forums; furniture of a group and its
+Not here yet: being asked by wired; forums; furniture of a group and its
 colours; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
 is in a group; and what plugins may do about any of it.
 

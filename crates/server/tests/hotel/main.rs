@@ -22,6 +22,8 @@ mod furniture;
 mod gifts;
 mod guild_memory;
 mod guilds;
+mod invitation_memory;
+mod invitations;
 mod letters;
 mod memory;
 mod money;

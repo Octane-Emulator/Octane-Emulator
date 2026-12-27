@@ -3,6 +3,7 @@
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::badge::{self, PartKind, Parts};
+use super::invitation::Invited;
 use super::{Candidate, Guild, Leaf, MOST_MEMBERS, Member, PER_PAGE, Tie};
 use crate::date::DateFormat;
 
@@ -299,6 +300,32 @@ pub fn members(
             .rank()
             .map(|_| format.write(member.since, timezone));
         packet.write_string(&since.unwrap_or_default())?;
+    }
+    sign(&mut packet, leaf, is_run_by_them)?;
+    Packet::seal(packet)
+}
+
+/// A page of those who were asked to join a group.
+///
+/// # Errors
+///
+/// [`WriteError`] when they do not fit.
+pub fn invited(
+    guild: &Guild,
+    (invited, count): (&[Invited], i32),
+    leaf: &Leaf,
+    is_run_by_them: bool,
+    timezone: &str,
+) -> Result<Packet, WriteError> {
+    let mut packet = roster(guild, count, invited.len())?;
+    let format = DateFormat::new("d/M/yyyy");
+    for asked in invited {
+        packet.write_i32(5);
+        packet.write_i32(asked.invitation.user);
+        packet.write_string(&asked.name)?;
+        packet.write_string(&asked.figure)?;
+        packet.write_string(&format.write(asked.invitation.since, timezone))?;
+        packet.write_i32(asked.invitation.id);
     }
     sign(&mut packet, leaf, is_run_by_them)?;
     Packet::seal(packet)

@@ -147,19 +147,36 @@ fn found(work: &mut Work<'_>, charter: &Charter, now: i64) -> Result<Option<Made
 }
 
 fn one<C: Queryable>(conn: &mut Prepared<C>, id: i32) -> Result<Option<Guild>, StoreError> {
-    let row = conn.exec_first(
-        "SELECT g.id, g.name, g.description, g.state, g.room_id, r.name AS room_name, g.user_id, \
-             u.username, g.color_one, g.color_two, g.badge, g.date_created, g.rights, g.forum, \
-             g.allow_private_invitations, \
-             (SELECT COUNT(*) FROM guilds_members WHERE guild_id = g.id AND level_id < 3) \
-                 AS members, \
-             (SELECT COUNT(*) FROM guilds_members WHERE guild_id = g.id AND level_id = 3) \
-                 AS asking \
-         FROM guilds g JOIN users u ON u.id = g.user_id JOIN rooms r ON r.id = g.room_id \
-         WHERE g.id = ? LIMIT 1",
-        (id,),
+    Ok(several(conn, &[id])?.pop())
+}
+
+/// Those of these groups that have an owner and a room, in this order.
+fn several<C: Queryable>(conn: &mut Prepared<C>, ids: &[i32]) -> Result<Vec<Guild>, StoreError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let marks = vec!["?"; ids.len()].join(", ");
+    let rows = conn.exec(
+        format!(
+            "SELECT g.id, g.name, g.description, g.state, g.room_id, r.name AS room_name, \
+                 g.user_id, u.username, g.color_one, g.color_two, g.badge, g.date_created, \
+                 g.rights, g.forum, g.allow_private_invitations, \
+                 (SELECT COUNT(*) FROM guilds_members WHERE guild_id = g.id AND level_id < 3) \
+                     AS members, \
+                 (SELECT COUNT(*) FROM guilds_members WHERE guild_id = g.id AND level_id = 3) \
+                     AS asking \
+             FROM guilds g JOIN users u ON u.id = g.user_id JOIN rooms r ON r.id = g.room_id \
+             WHERE g.id IN ({marks})"
+        ),
+        ids.to_vec(),
     )?;
-    row.map(|row| guild(&mut Columns(row))).transpose()
+    let guilds: Result<Vec<Guild>, StoreError> = rows
+        .into_iter()
+        .map(|row| guild(&mut Columns(row)))
+        .collect();
+    let mut guilds = guilds?;
+    guilds.sort_by_key(|guild| ids.iter().position(|&id| id == guild.id));
+    Ok(guilds)
 }
 
 /// Deletes what goes with a group, or a part of it, or nothing.
@@ -195,6 +212,10 @@ impl GuildRecords for MySqlStore {
             })
         });
         Ok(parts.collect())
+    }
+
+    fn guilds(&self, guilds: &[i32]) -> Result<Vec<Guild>, StoreError> {
+        several(&mut self.conn()?, guilds)
     }
 
     fn guild(&self, guild: i32) -> Result<Option<Guild>, StoreError> {

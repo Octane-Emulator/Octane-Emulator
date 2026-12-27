@@ -36,7 +36,7 @@ const CREDITS: u16 = 3475;
 const MANAGED: u16 = 3965;
 const REFUSED: u16 = 3988;
 
-fn house() -> House {
+pub(crate) fn house() -> House {
     House {
         guilds: GuildCare {
             price: 10,
@@ -75,7 +75,7 @@ fn hotel(tables: &mut Tables) {
 }
 
 /// The same with group 3 of user 1, for room 1. User 7 is in it.
-fn with_guild(tables: &mut Tables) {
+pub(crate) fn with_guild(tables: &mut Tables) {
     hotel(tables);
     let guild = Guild {
         id: 3,
@@ -93,7 +93,7 @@ fn with_guild(tables: &mut Tables) {
     tie(tables, 7, Tie::Member);
 }
 
-fn tie(tables: &mut Tables, user: i32, tie: Tie) {
+pub(crate) fn tie(tables: &mut Tables, user: i32, tie: Tie) {
     tables.ties.insert((3, user), (tie, 1000 + i64::from(user)));
     tables.standing(1, user).group = tie.rank();
     if tie.rank().is_some() {
@@ -101,7 +101,7 @@ fn tie(tables: &mut Tables, user: i32, tie: Tie) {
     }
 }
 
-async fn ask(client: &mut Client, header: u16, numbers: &[i32]) {
+pub(crate) async fn ask(client: &mut Client, header: u16, numbers: &[i32]) {
     client
         .say(header, |body| {
             for &number in numbers {
@@ -123,7 +123,10 @@ async fn found(client: &mut Client, name: &str, numbers: &[i32]) {
         .await;
 }
 
-async fn enter<const COUNT: usize>(world: &World, users: [i32; COUNT]) -> [Client; COUNT] {
+pub(crate) async fn enter<const COUNT: usize>(
+    world: &World,
+    users: [i32; COUNT],
+) -> [Client; COUNT] {
     let mut clients = Vec::new();
     for user in users {
         let mut client = world.log_in(user).await;
@@ -137,7 +140,7 @@ async fn enter<const COUNT: usize>(world: &World, users: [i32; COUNT]) -> [Clien
 }
 
 /// What a client is told it is to a group: its number, and whether it runs it.
-fn info(body: &[u8]) -> (i32, String, i32, i32) {
+pub(crate) fn info(body: &[u8]) -> (i32, String, i32, i32) {
     let mut body = PacketReader::new(body);
     let id = body.read_i32().unwrap();
     body.read_bool().unwrap();

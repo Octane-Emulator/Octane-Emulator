@@ -23,6 +23,7 @@ mod friends;
 mod furniture;
 mod gifts;
 mod guilds;
+mod invitations;
 mod ledger;
 mod letters;
 mod member;
@@ -56,6 +57,7 @@ use crate::command::Vocabulary;
 use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
 use crate::guild::badge::Parts;
+use crate::guild::invitation::Throttle;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::navigator::{Directory, Results, Saved};
@@ -449,6 +451,8 @@ pub struct Hotel {
     reloads: HashMap<i32, Instant>,
     /// What the badges of groups can be made of.
     guild_parts: Parts,
+    /// Who was asked of late to join which group.
+    throttle: Throttle,
     /// When a group was last given another badge, or, where that is said, a forum or none.
     guild_changes: HashMap<(i32, bool), Instant>,
     tries: PasswordTries,
@@ -524,6 +528,7 @@ impl Hotel {
             reloads: HashMap::new(),
             guild_parts: knowledge.guild_parts,
             guild_changes: HashMap::new(),
+            throttle: Throttle::default(),
             tries: PasswordTries::default(),
             searches: Searches::new(),
             brought_along: BroughtAlong::new(),
@@ -824,6 +829,7 @@ impl Hotel {
             Request::Estate(request) => self.see_to_rooms(id, request, now),
             Request::Door(request) => self.at_door(id, request, now),
             Request::Guild(request) => self.see_to_guilds(id, request, now),
+            Request::Invitation(request) => self.see_to_invitations(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),

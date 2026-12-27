@@ -8,6 +8,7 @@ use crate::account::{Account, Ban, packet as account_packet};
 use crate::club::Club;
 use crate::club::packet::Occasion;
 use crate::friend::Friend;
+use crate::guild::invitation::packet as invitation;
 use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Stage};
@@ -151,6 +152,9 @@ impl Hotel {
         self.tell_friends(id);
         self.read_belongings(id, user, now);
         self.hold_out_deal(id, now);
+        if let Some(guest) = self.guest(id) {
+            self.tell(id, invitation::count(guest.account.invitations));
+        }
     }
 
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.

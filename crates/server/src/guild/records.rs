@@ -19,6 +19,13 @@ pub trait GuildRecords {
     /// [`StoreError`] when the database cannot say.
     fn guild_parts(&self) -> Result<Vec<Part>, StoreError>;
 
+    /// Those of these groups that have an owner and a room, in this order.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn guilds(&self, guilds: &[i32]) -> Result<Vec<Guild>, StoreError>;
+
     /// A group, if there is such a one with an owner and a room.
     ///
     /// # Errors

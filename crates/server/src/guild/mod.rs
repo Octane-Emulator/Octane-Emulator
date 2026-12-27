@@ -2,6 +2,7 @@
 
 pub mod affairs;
 pub mod badge;
+pub mod invitation;
 pub mod packet;
 pub mod records;
 pub(crate) mod table;

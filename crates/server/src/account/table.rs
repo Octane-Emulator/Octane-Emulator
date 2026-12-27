@@ -11,6 +11,7 @@ use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, R
 use crate::chat::{ChatRecord, table as chat};
 use crate::club::{Club, Membership, table as club};
 use crate::friend::{FriendList, table as friends};
+use crate::guild::invitation::table as invitations;
 use crate::guild::table as guilds;
 use crate::navigator::{Personal, table as navigator};
 use crate::purse::{Purse, table as money};
@@ -117,7 +118,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         club::membership(conn, user, Club::Habbo)?,
         club::membership(conn, user, Club::Builders)?,
     ];
-    let guilds = guilds::of(conn, user)?;
+    let guilds = (guilds::of(conn, user)?, invitations::count(conn, user)?);
     let purse = money::purse(conn, user, row.get("credits")?)?;
     let known = Known {
         purse,
@@ -263,7 +264,8 @@ struct Known {
     chat: ChatRecord,
     friends: FriendList,
     clubs: [Membership; 2],
-    guilds: Vec<i32>,
+    /// The groups they are in, and how many they were asked to join.
+    guilds: (Vec<i32>, i32),
 }
 
 fn account(
@@ -276,7 +278,7 @@ fn account(
         chat,
         friends,
         clubs: [club, builders],
-        guilds,
+        guilds: (guilds, invitations),
     }: Known,
 ) -> Result<Account, StoreError> {
     Ok(Account {
@@ -308,6 +310,7 @@ fn account(
         name_style: name_style(row)?,
         favourite_group: group(row)?,
         guilds,
+        invitations,
         purse,
         achievement_score: row.get("achievement_score")?,
         respect: Respect {

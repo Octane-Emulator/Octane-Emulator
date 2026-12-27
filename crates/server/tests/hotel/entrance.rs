@@ -69,7 +69,7 @@ async fn a_ticket_is_good_once() {
     .await;
     let mut first = world.connect().await;
     first.offer("ticket").await;
-    first.until(954).await;
+    first.until(1937).await;
 
     let mut second = world.connect().await;
     second.offer("ticket").await;

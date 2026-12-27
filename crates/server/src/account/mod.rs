@@ -53,6 +53,8 @@ pub struct Account {
     pub favourite_group: Option<Group>,
     /// The groups they are in, by their numbers.
     pub guilds: Vec<i32>,
+    /// How many groups they have been asked to join.
+    pub invitations: i32,
     /// Their money.
     pub purse: Purse,
     /// Their achievement points.

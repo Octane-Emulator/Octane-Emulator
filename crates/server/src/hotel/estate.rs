@@ -19,6 +19,8 @@ use super::{Hotel, Message, Moment};
 use crate::account::packet::home;
 use crate::command::packet::alert;
 use crate::furniture::Catalogue;
+use crate::guild::affairs::raze;
+use crate::guild::invitation::Withdrawn;
 use crate::pet::Fauna;
 use crate::room::estate::{Fault, Founding, NewRoom, Wish, may_classify, packet};
 use crate::room::{RoomRecord, Standing};
@@ -31,7 +33,7 @@ pub struct Cleared {
     /// What was in it, and is back with its owners.
     pub belongings: Belongings,
     /// The group whose room it was, which is gone with it.
-    pub guild: Option<i32>,
+    pub guild: Option<(i32, Vec<Withdrawn>)>,
     /// Why the room is still there, if it is.
     pub error: Option<StoreError>,
 }
@@ -270,8 +272,8 @@ impl Hotel {
             self.pet_entered(room, PetEntry::MovedOut(Box::new(pet)));
         }
 
-        if let Some(guild) = cleared.guild {
-            self.forget_guild(guild, false, now);
+        if let Some((guild, withdrawn)) = cleared.guild {
+            self.forget_guild(guild, withdrawn, false, now);
         }
         if let Some(error) = cleared.error {
             tracing::error!(room, %error, "it could not be deleted");
@@ -437,8 +439,7 @@ fn clear_away(
         belongings.pets.push(lodging.pet);
     }
     if let Some((_, guild)) = store.guild_of_room(room)?.filter(|&(_, guild)| guild > 0) {
-        store.delete_guild(guild)?;
-        cleared.guild = Some(guild);
+        cleared.guild = Some((guild, raze(store, guild)?));
     }
     store.delete_room(room)
 }

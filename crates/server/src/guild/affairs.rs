@@ -3,6 +3,7 @@
 //! All of this asks the database, so the hotel has it done at its desk. Nothing else changes a group
 //! meanwhile: it is done one after the other.
 
+use super::invitation::{Invited, Withdrawn, affairs as invitations};
 use super::packet::{Missed, Unjoined};
 use super::{
     Actor, Charter, Flaw, Founded, Guild, Leaf, MOST_ASKING, MOST_JOINED, MOST_LET_IN,
@@ -26,6 +27,8 @@ pub struct Page {
     pub guild: Guild,
     /// Who.
     pub members: Vec<Member>,
+    /// Those who were asked to join, when it is those they want to see.
+    pub invited: Option<Vec<Invited>>,
     /// How many there are on all pages.
     pub count: i32,
     /// Which page it is.
@@ -43,6 +46,8 @@ pub struct Joined {
     pub why_not: Option<Unjoined>,
     /// Whether they are shown the group.
     pub is_shown: bool,
+    /// That they had been asked, which has nothing left to do.
+    pub withdrawn: Option<Withdrawn>,
 }
 
 /// Why somebody who had asked did not get into a group.
@@ -98,6 +103,15 @@ pub struct Ranked {
     pub member: Option<Member>,
 }
 
+/// A group is gone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Deleted {
+    /// The group.
+    pub guild: Guild,
+    /// Those who were asked to join it.
+    pub withdrawn: Vec<Withdrawn>,
+}
+
 /// Something about a group that is to be otherwise.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
@@ -137,10 +151,13 @@ pub struct Changed {
     pub tie: Option<Tie>,
 }
 
+/// The level of those who were asked to join.
+const INVITED: i32 = 4;
+
 type Answer<T> = Result<Option<T>, StoreError>;
 
 /// What somebody is to a group, as far as anybody is told: whoever may not come back is nothing to it.
-fn tie(store: &dyn Store, guild: i32, user: i32) -> Answer<Member> {
+pub(super) fn tie(store: &dyn Store, guild: i32, user: i32) -> Answer<Member> {
     let member = store.tie(guild, user)?;
     Ok(member.filter(|member| member.tie != Tie::Blocked))
 }
@@ -180,10 +197,17 @@ pub fn members(store: &dyn Store, guild: i32, mut leaf: Leaf, actor: Actor) -> A
     if leaf.level >= 2 && !is_run_by_them {
         leaf.level = 0;
     }
-    let (members, count) = store.guild_members(guild.id, &leaf)?;
+    let (members, invited, count) = if leaf.level == INVITED {
+        let (invited, count) = store.invited(guild.id, &leaf)?;
+        (Vec::new(), Some(invited), count)
+    } else {
+        let (members, count) = store.guild_members(guild.id, &leaf)?;
+        (members, None, count)
+    };
     Ok(Some(Page {
         guild,
         members,
+        invited,
         count,
         leaf,
         is_run_by_them,
@@ -246,6 +270,7 @@ pub fn join(store: &dyn Store, guild: i32, user: i32, now: i64) -> Answer<Joined
             look: Look { guild, tie: None },
             why_not: Some(Unjoined::Closed),
             is_shown: false,
+            withdrawn: None,
         }));
     }
     let is_exclusive = guild.openness == Openness::Exclusive;
@@ -261,6 +286,7 @@ pub fn join(store: &dyn Store, guild: i32, user: i32, now: i64) -> Answer<Joined
     } else {
         None
     };
+    let mut withdrawn = None;
     if why_not.is_none() && member.is_none() {
         let tie = if is_exclusive {
             Tie::Asking
@@ -268,11 +294,15 @@ pub fn join(store: &dyn Store, guild: i32, user: i32, now: i64) -> Answer<Joined
             Tie::Member
         };
         store.enter_guild(guild.id, user, tie, now)?;
+        if tie == Tie::Member {
+            withdrawn = invitations::withdraw(store, guild.id, user)?;
+        }
     }
     Ok(look(store, guild.id, user)?.map(|look| Joined {
         look,
         why_not,
         is_shown: true,
+        withdrawn,
     }))
 }
 
@@ -554,12 +584,26 @@ pub fn change(
 /// # Errors
 ///
 /// [`StoreError`] when the database does not take it.
-pub fn delete(store: &dyn Store, guild: i32, actor: Actor) -> Answer<Guild> {
+pub fn delete(store: &dyn Store, guild: i32, actor: Actor) -> Answer<Deleted> {
     let Some(guild) = store.guild(guild)?.filter(|g| g.is_ruled_by(actor)) else {
         return Ok(None);
     };
-    store.delete_guild(guild.id)?;
-    Ok(Some(guild))
+    let withdrawn = raze(store, guild.id)?;
+    Ok(Some(Deleted { guild, withdrawn }))
+}
+
+/// Deletes a group, whoever wants that. Gives back what those are to hear who were asked to join it.
+///
+/// # Errors
+///
+/// [`StoreError`] when the database does not take it.
+pub fn raze(store: &dyn Store, guild: i32) -> Result<Vec<Withdrawn>, StoreError> {
+    let asked = store.asked_to_join(guild)?;
+    store.delete_guild(guild)?;
+    let gone = asked.into_iter();
+    Ok(gone
+        .map(|(id, user)| invitations::gone(store, id, guild, user))
+        .collect())
 }
 
 /// How much furniture somebody would have back who is put out of a group, for those who may know.

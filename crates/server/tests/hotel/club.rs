@@ -324,6 +324,7 @@ async fn a_code_that_cannot_be_taken_is_not_used_up() {
 const ALERT: u16 = 3801;
 const GIFTS: u16 = 619;
 const GIFT_TAKEN: u16 = 659;
+const INVITATIONS: u16 = 1937;
 const GIFTS_WAIT: u16 = 2188;
 const CENTRE: u16 = 3277;
 
@@ -434,8 +435,8 @@ async fn people_are_paid_on_payday() {
         tables.spent.insert(1, 59);
     })
     .await;
-    let mut one = world.log_in(1).await;
-    assert_eq!(one.hear(1).await, [GIFTS_WAIT]);
+    let mut one = world.let_in(1).await;
+    assert_eq!(one.hear(2).await, [GIFTS_WAIT, INVITATIONS]);
     one.say(869, |_| {}).await;
     let centre = one.until(CENTRE).await;
     assert_eq!(

@@ -49,6 +49,7 @@ pub fn account(id: i32) -> Account {
         name_style: NameStyle::default(),
         favourite_group: None,
         guilds: Vec::new(),
+        invitations: 0,
         purse: Purse::default(),
         achievement_score: 0,
         respect: Respect::default(),

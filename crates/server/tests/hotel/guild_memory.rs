@@ -19,7 +19,7 @@ fn member(tables: &Tables, guild: i32, user: i32) -> Option<Member> {
     })
 }
 
-fn guild(tables: &Tables, id: i32) -> Option<Guild> {
+pub(crate) fn guild(tables: &Tables, id: i32) -> Option<Guild> {
     let guild = tables.guilds.get(&id)?;
     let count = |which: fn(Tie) -> bool| {
         let ties = tables
@@ -44,6 +44,11 @@ impl GuildRecords for Memory {
 
     fn guild(&self, id: i32) -> Result<Option<Guild>, StoreError> {
         Ok(guild(&*self.tables()?, id))
+    }
+
+    fn guilds(&self, guilds: &[i32]) -> Result<Vec<Guild>, StoreError> {
+        let tables = self.tables()?;
+        Ok(guilds.iter().filter_map(|&id| guild(&tables, id)).collect())
     }
 
     fn guilds_of(&self, user: i32) -> Result<Vec<i32>, StoreError> {
@@ -197,6 +202,7 @@ impl GuildRecords for Memory {
         let mut tables = self.tables()?;
         tables.guilds.remove(&guild);
         tables.ties.retain(|&(of, _), _| of != guild);
+        tables.invitations.retain(|asked| asked.guild != guild);
         for room in tables.rooms.values_mut() {
             if room.group.as_ref().is_some_and(|group| group.id == guild) {
                 room.group = None;

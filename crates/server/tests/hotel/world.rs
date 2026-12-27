@@ -103,8 +103,15 @@ impl World {
         client
     }
 
-    /// A client that has logged in as this user, with everything it is told on doing so read.
+    /// Logs somebody in, up to the last thing they are told of that.
     pub(crate) async fn log_in(&self, user: i32) -> Client {
+        let mut client = self.let_in(user).await;
+        client.until(1937).await;
+        client
+    }
+
+    /// Logs somebody in, and leaves what they are told once they are.
+    pub(crate) async fn let_in(&self, user: i32) -> Client {
         let ticket = format!("a-ticket-for-{user}");
         self.change(|tables| {
             tables

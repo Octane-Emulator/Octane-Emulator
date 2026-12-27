@@ -2,6 +2,8 @@
 
 use polaris_server::guild::affairs;
 use polaris_server::guild::badge::PartKind;
+use polaris_server::guild::invitation::records::InvitationRecords;
+use polaris_server::guild::invitation::{Invitation, Openness as MayAsk, Search};
 use polaris_server::guild::records::GuildRecords;
 use polaris_server::guild::{Actor, Charter, Founded, Leaf, Openness, Tie};
 
@@ -205,4 +207,114 @@ fn a_hotel_knows_what_badges_are_made_of() {
             PartKind::BackgroundColour
         ]
     );
+}
+
+/// What somebody looks for in the window with groups.
+fn search(shelf: i32, query: &str) -> Search {
+    Search {
+        request: 1,
+        shelf,
+        chunk: 0,
+        query: query.to_owned(),
+        order: -1,
+    }
+}
+
+#[test]
+fn people_are_asked_to_join_and_do() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let id = found(&hotel);
+    let ask = |user: i32, now: i64| Invitation {
+        id: 0,
+        guild: id,
+        user,
+        inviter: 1,
+        inviter_name: String::new(),
+        room: 5,
+        since: now,
+    };
+    let first = store.invite(&ask(2, 1000)).unwrap();
+    let second = store.invite(&ask(3, 1001)).unwrap();
+    assert_eq!(store.asked_to_join(id).unwrap(), [(first, 2), (second, 3)]);
+    let mut asked = store.invitation_to(id, 2).unwrap().unwrap();
+    assert_eq!((asked.id, asked.room, asked.since), (first, 5, 1000));
+    asked.since = 2000;
+    store.renew_invitation(&asked).unwrap();
+    let of_them = store.invitations_of(2).unwrap();
+    assert_eq!(of_them.len(), 1);
+    assert_eq!(
+        (of_them[0].since, of_them[0].inviter_name.as_str()),
+        (2000, "Ada")
+    );
+
+    let (invited, count) = store.invited(id, &leaf(0, 4, "")).unwrap();
+    let names: Vec<_> = invited.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!((names, count), (vec!["Bo", "Zoe"], 2));
+    assert_eq!(store.invited(id, &leaf(0, 4, "Zo")).unwrap().1, 1);
+
+    // Whoever had asked by themselves is let in with the same row.
+    store.enter_guild(id, 3, Tie::Asking, 1500).unwrap();
+    let asked = store.invitation(second).unwrap().unwrap();
+    store
+        .accept_invitation(&asked, Some(Tie::Asking), 3000)
+        .unwrap();
+    let asked = store.invitation(first).unwrap().unwrap();
+    store.accept_invitation(&asked, None, 3001).unwrap();
+    let ties = store.ties_of(3).unwrap();
+    assert_eq!(ties, [(id, Tie::Member, 3000)]);
+    assert_eq!(store.tie(id, 2).unwrap().unwrap().since, 3001);
+    assert_eq!(store.count_invitations(2).unwrap(), 0);
+
+    store.invite(&ask(4, 1)).unwrap();
+    store.drop_invitations_of(4).unwrap();
+    let last = store.invite(&ask(4, 1)).unwrap();
+    assert!(store.drop_invitation(last).unwrap());
+    assert!(!store.drop_invitation(last).unwrap());
+}
+
+#[test]
+fn a_hotel_knows_who_may_ask_whom() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    assert_eq!(store.may_be_invited(2).unwrap(), MayAsk::Friends);
+    assert!(store.set_may_be_invited(2, MayAsk::Close).unwrap());
+    assert!(store.set_may_be_invited(2, MayAsk::Close).unwrap());
+    assert!(!store.set_may_be_invited(99, MayAsk::Close).unwrap());
+    assert_eq!(store.may_be_invited(2).unwrap(), MayAsk::Close);
+    hotel.run(
+        "INSERT INTO messenger_friendships (user_one_id, user_two_id, relation)
+             VALUES (1, 2, 0), (2, 1, 3);
+         INSERT INTO users_blocked (user_id, target_id) VALUES (3, 1)",
+    );
+    assert!(store.is_close(2, 1).unwrap());
+    assert!(!store.is_close(1, 2).unwrap());
+    assert!(store.is_blocked(1, 3).unwrap() && store.is_blocked(3, 1).unwrap());
+    assert!(!store.is_blocked(1, 2).unwrap());
+}
+
+#[test]
+fn groups_are_found_by_how_new_and_how_popular_they_are() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    hotel.run(
+        "INSERT INTO guilds (id, user_id, name, room_id, rights, badge, date_created) VALUES
+             (1, 1, 'One', 5, '1', 'b', 30), (2, 1, 'Two', 6, '1', 'b', 10),
+             (3, 2, 'Three_', 7, '1', 'b', 30);
+         INSERT INTO guilds_members (guild_id, user_id, level_id, member_since) VALUES
+             (1, 1, 0, 500), (2, 1, 0, 500), (2, 2, 2, 600), (3, 2, 0, 100), (3, 3, 3, 600)",
+    );
+    let store = &hotel.store;
+    assert_eq!(store.newest(&search(5, "")).unwrap(), (vec![3, 1, 2], 3));
+    assert_eq!(store.newest(&search(5, "_")).unwrap(), (vec![3], 1));
+    let trending = store.trending(&search(4, ""), 400).unwrap();
+    assert_eq!(trending, (vec![(2, 2), (1, 1)], 2));
+    let guilds = store.guilds(&[2, 99, 1]).unwrap();
+    let guilds: Vec<_> = guilds.iter().map(|guild| guild.id).collect();
+    assert_eq!(guilds, [2, 1]);
 }

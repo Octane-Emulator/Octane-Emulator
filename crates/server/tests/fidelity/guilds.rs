@@ -4,12 +4,34 @@ use polaris_game::room::packet::{favourite_group, group_badges};
 use polaris_game::room::profile::Group;
 use polaris_protocol::{Packet, WriteError};
 use polaris_server::guild::badge::{Part, PartKind, Parts, code, pieces};
+use polaris_server::guild::invitation::packet::{self as invitation, Deed, Report};
+use polaris_server::guild::invitation::{
+    Extra, Found, Invitation, Invited, Openness as MayAsk, Outcome, Row, Search, Withdrawn,
+};
 use polaris_server::guild::packet::{self, Missed, Refusal, Unjoined, View};
 use polaris_server::guild::{Candidate, Guild, Leaf, Member, Openness, Tie};
 
 use super::hex;
 
 const NOW: i64 = 1_790_000_000;
+const OUTCOMES: [Outcome; 16] = [
+    Outcome::Done,
+    Outcome::InvitationGone,
+    Outcome::GroupGone,
+    Outcome::NotAllowed,
+    Outcome::GroupFull,
+    Outcome::InTooMany,
+    Outcome::Nonsense,
+    Outcome::TryAgain,
+    Outcome::IsIn,
+    Outcome::NotHere,
+    Outcome::NotWanted,
+    Outcome::WasAsked,
+    Outcome::NoFriend,
+    Outcome::TooMany,
+    Outcome::Blocked,
+    Outcome::OwnerOnly,
+];
 const TIMEZONE: &str = "Europe/Amsterdam";
 
 /// The answers, which only somebody who works on the hotel can put beside the others.
@@ -146,6 +168,151 @@ fn managed(which: i32) -> Guild {
     guild(which + 1, badge, which % 5, flags)
 }
 
+/// Two invitations: one of the owner in the room of the group, and one that was wired.
+fn invitations() -> [Invitation; 2] {
+    [
+        Invitation {
+            id: 11,
+            guild: 1,
+            user: 8,
+            inviter: 7,
+            inviter_name: "Owner_ë".to_owned(),
+            room: 41,
+            since: NOW,
+        },
+        Invitation {
+            id: 12,
+            guild: 2,
+            user: 8,
+            inviter: 0,
+            inviter_name: String::new(),
+            room: 0,
+            since: NOW - 90_000_000,
+        },
+    ]
+}
+
+/// The answer to what somebody did about an invitation, by its number, with what they are to the
+/// group.
+fn answer(deed: i32, role: i32) -> Result<Packet, WriteError> {
+    let guild = guild(1, "b001020", 0, [true, false, false]);
+    let tie = [None, Some(Tie::Member), Some(Tie::Admin), Some(Tie::Owner)];
+    invitation::result(Report {
+        invitation: 11,
+        guild: 1,
+        deed: [Deed::Accept, Deed::Reject, Deed::Cancel, Deed::RejectAll]
+            [usize::try_from(deed).unwrap()],
+        outcome: if deed == 0 {
+            Outcome::Done
+        } else {
+            Outcome::InvitationGone
+        },
+        is_there: deed == 1,
+        left: (deed != 2).then_some(5),
+        group: (deed == 0).then(|| (&guild, tie[usize::try_from(role).unwrap()])),
+    })
+}
+
+/// What is told of the groups that are popular or new. Which those are is the database's to say.
+fn found(shelf: i32, chunk: i32, query: &str) -> Result<Packet, WriteError> {
+    let named = |id: i32, name: &str, members: i32| Guild {
+        name: name.to_owned(),
+        members: 12 + members,
+        ..guild(id, "b001020", (id - 1) % 3, [false; 3])
+    };
+    let row = |guild: Guild, tie, joined| Row {
+        extra: if shelf == 4 {
+            Extra::Joined(joined)
+        } else {
+            Extra::Made(guild.made)
+        },
+        guild,
+        tie,
+    };
+    let (count, rows) = if shelf == 4 {
+        let (zed, beta) = (named(5, "Zed", 0), named(1, "beta", 0));
+        let ties = (Some(Tie::Member), Some(Tie::Owner));
+        (103, vec![row(zed, ties.0, 12), row(beta, ties.1, 3)])
+    } else {
+        let (new, old) = (named(7, "_x", 2), named(3, "ÉTÉ", 2));
+        (7, vec![row(new, None, 0), row(old, Some(Tie::Member), 0)])
+    };
+    let search = Search {
+        request: 77,
+        shelf,
+        chunk,
+        query: query.to_owned(),
+        order: -1,
+    };
+    invitation::found(
+        &Found {
+            search: search.trimmed(),
+            outcome: Outcome::Done,
+            count,
+            rows,
+        },
+        TIMEZONE,
+    )
+}
+
+/// What is told about invitations.
+fn of_invitations(what: &str) -> Option<Result<Packet, WriteError>> {
+    let (first, second) = (
+        guild(1, "b001020", 0, [true, false, false]),
+        guild(2, "b003", 1, [false, true, false]),
+    );
+    let [asked, wired] = invitations();
+    let gone = |asked: &Invitation, left| Withdrawn {
+        id: asked.id,
+        guild: asked.guild,
+        user: asked.user,
+        left,
+    };
+    Some(match what {
+        "invitations" => invitation::count(4),
+        "may ask 0" => invitation::settings(Outcome::Done, MayAsk::Friends),
+        "may ask 1" => invitation::settings(Outcome::Nonsense, MayAsk::Close),
+        "may ask 2" => invitation::settings(Outcome::Done, MayAsk::Nobody),
+        "asked" => invitation::invited(&asked, &first, 3),
+        "asked by nobody" => invitation::invited(&wired, &second, 1),
+        "withdrawn" => invitation::withdrawn(gone(&asked, 2)),
+        "withdrawn of unknown" => invitation::withdrawn(gone(&wired, -1)),
+        "invited" => {
+            let invited = [(asked, "Zoë", "hd-1"), (wired, "Bo", "hd-2")];
+            let invited = invited.map(|(invitation, name, figure)| Invited {
+                invitation,
+                name: name.to_owned(),
+                figure: figure.to_owned(),
+            });
+            let leaf = Leaf {
+                page: 1,
+                level: 4,
+                query: "o".to_owned(),
+            };
+            packet::invited(&first, (&invited, 16), &leaf, true, TIMEZONE)
+        }
+        _ => {
+            let (what, rest) = what.split_once(' ')?;
+            match what {
+                "sent" => {
+                    let outcome = OUTCOMES.iter().find(|o| o.number().to_string() == rest);
+                    invitation::sent(3, 8, *outcome?)
+                }
+                "answer" => {
+                    let (deed, role) = rest.split_once('/')?;
+                    answer(deed.parse().ok()?, role.parse().ok()?)
+                }
+                "found" => {
+                    let [shelf, _, chunk, query] =
+                        rest.splitn(4, '/').collect::<Vec<_>>().try_into().ok()?;
+                    found(shelf.parse().ok()?, chunk.parse().ok()?, query)
+                }
+                _ => return None,
+            }
+        }
+    })
+}
+
 /// What is told about somebody, or something, by its number.
 fn numbered(what: &str, number: i32) -> Option<Result<Packet, WriteError>> {
     let (first, second) = (
@@ -180,6 +347,9 @@ fn numbered(what: &str, number: i32) -> Option<Result<Packet, WriteError>> {
 }
 
 fn told(what: &str) -> Result<Packet, WriteError> {
+    if let Some(told) = of_invitations(what) {
+        return told;
+    }
     let (first, second) = (
         guild(1, "b001020", 0, [true, false, false]),
         guild(2, "b003", 1, [false, true, false]),
@@ -236,6 +406,12 @@ fn groups_are_told_of_as_by_the_emulator() {
     let answers = golden.lines().filter(|line| !line.starts_with('#'));
     for answer in answers {
         let (what, theirs) = answer.split_once('\t').unwrap();
+        // What somebody is to a group, and in which order they are listed, is the hotel's own test's.
+        if what.starts_with("found") && !["found 4", "found 5"].iter().any(|s| what.starts_with(s))
+            || what.starts_with("found") && what.contains("/-1/-1/")
+        {
+            continue;
+        }
         if let Some(numbers) = what.strip_prefix("code ") {
             let numbers: Vec<i32> = numbers
                 .trim_matches(['[', ']'])
