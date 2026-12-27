@@ -5,7 +5,7 @@ use std::sync::Arc;
 use polaris_game::furniture::Mount;
 use polaris_game::furniture::packet as room_packet;
 use polaris_game::furniture::placing::Refusal;
-use polaris_game::{Command, Entry, Item, ItemId, Placement, VisitId};
+use polaris_game::{Command, Dimming, Entry, Item, ItemId, Placement, Rights, VisitId};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment};
@@ -76,6 +76,32 @@ impl Hotel {
         }
     }
 
+    /// Somebody does something with the dimmer of the room they are in.
+    pub(super) fn dim(&self, id: ConnectionId, dimming: Dimming, now: Moment) {
+        let Dimming::Set(light, _) = &dimming else {
+            self.act(id, |visit| Command::Dim(visit, dimming));
+            return;
+        };
+        let Some((guest, stay)) = self
+            .guest(id)
+            .and_then(|guest| Some((guest, guest.stay()?)))
+        else {
+            return;
+        };
+        // Only whoever may set it is held to what they ask.
+        let may_set = self.open.get(&stay.room).is_some_and(|open| {
+            let rights = stay.standing.rights(&open.record, &guest.account.rank);
+            rights != Rights::None
+        });
+        if !may_set {
+            return;
+        }
+        match light.fault(self.house.lights_in_any_colour) {
+            Some(fault) => self.report_words(id, fault, now),
+            None => self.act(id, |visit| Command::Dim(visit, dimming)),
+        }
+    }
+
     /// Something has become of a copy in a room.
     pub(super) fn furniture_entered(&mut self, entry: Entry) {
         match entry {
@@ -103,6 +129,7 @@ impl Hotel {
             | Entry::Awake(..)
             | Entry::Met(..)
             | Entry::Wired(..)
+            | Entry::Lit(_)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
             Entry::Unwrapped(gift) => self.unwrap(&gift),

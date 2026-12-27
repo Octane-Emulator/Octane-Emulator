@@ -5,7 +5,7 @@ use super::pet::PetEntry;
 use super::rights::Rights;
 use super::visitor::VisitId;
 use crate::furniture::wired::Setup;
-use crate::furniture::{Item, ItemId, Record};
+use crate::furniture::{Item, ItemId, Lights, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
 ///
@@ -52,6 +52,8 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// The room is lit otherwise.
+    Lit(Box<Lights>),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

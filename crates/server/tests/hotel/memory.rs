@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use polaris_game::furniture::{Gift, Record, Spot};
+use polaris_game::furniture::{Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
@@ -90,6 +90,8 @@ pub(crate) struct Tables {
     pub(crate) words: Vec<Word>,
     /// The bubbles it has listed.
     pub(crate) bubbles: Vec<Bubble>,
+    /// How rooms are lit.
+    pub(crate) lights: HashMap<i32, Lights>,
     /// The words rooms do not allow.
     pub(crate) banned_words: HashMap<i32, Vec<String>>,
     /// The ranks there are.
@@ -1099,6 +1101,16 @@ impl Store for Memory {
 
     fn bubbles(&self) -> Result<Vec<Bubble>, StoreError> {
         Ok(self.tables()?.bubbles.clone())
+    }
+
+    fn lights(&self, room: i32) -> Result<Lights, StoreError> {
+        let tables = self.tables()?;
+        Ok(tables.lights.get(&room).cloned().unwrap_or_default())
+    }
+
+    fn light(&self, room: i32, lights: &Lights) -> Result<(), StoreError> {
+        self.tables()?.lights.insert(room, lights.clone());
+        Ok(())
     }
 
     fn banned_words(&self, room: i32) -> Result<Vec<String>, StoreError> {

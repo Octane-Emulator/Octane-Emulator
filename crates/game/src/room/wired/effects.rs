@@ -76,6 +76,7 @@ impl<C: Client> Room<C> {
                     self.put_in_any_state(item, scene.event.who);
                 }
             }
+            Deed::Dim => self.switch_by_wired(scene.event.who),
             Deed::ResetTimers => self.wired.reset_timers(),
             Deed::Say { message, .. } => self.show(message, scene),
             Deed::Teleport {
@@ -160,7 +161,13 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts something in a state, and tells everybody: of the whole piece, or of the state alone.
-    fn put_in_state(&mut self, id: ItemId, state: String, who: Option<Who>, is_drawn_anew: bool) {
+    pub(in crate::room) fn put_in_state(
+        &mut self,
+        id: ItemId,
+        state: String,
+        who: Option<Who>,
+        is_drawn_anew: bool,
+    ) {
         self.ground.arrangement.set_state(id, state);
         if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
             if is_drawn_anew || item.item.limited.is_some() {

@@ -822,6 +822,7 @@ impl Hotel {
             Request::Furniture(FurnitureRequest::Handle(item, how)) => {
                 self.act(id, |visit| Command::Handle(visit, item, how));
             }
+            Request::Furniture(FurnitureRequest::Dim(dimming)) => self.dim(id, dimming, now),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
             Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),

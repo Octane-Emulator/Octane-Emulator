@@ -74,6 +74,12 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.wire(item, &setup)
             });
         }
+        Entry::Lit(lights) => {
+            let lights = lights.clone();
+            desk.note(MOVABLES, "how a room is lit", move |store| {
+                store.light(room, &lights)
+            });
+        }
         Entry::Cleared(items) => {
             let items = items.clone();
             desk.note(MOVABLES, "whose furniture is", move |store| {

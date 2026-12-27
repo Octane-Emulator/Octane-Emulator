@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::dimmer::{Light, Lights};
 use super::gift::Gift;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::Shown;
@@ -25,6 +26,7 @@ const WALL_ITEMS_REMOVED: Header = Header::new(2204);
 const ITEM_STATE: Header = Header::new(2376);
 const ITEM_STATE_NUMBER: Header = Header::new(3431);
 const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
+const LIGHTS: Header = Header::new(2710);
 const WALL_ITEM_REMOVED: Header = Header::new(3208);
 const FLOOR_ITEM_CHANGED: Header = Header::new(3776);
 
@@ -244,6 +246,33 @@ pub fn item_state_number(id: ItemId, state: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ITEM_STATE_NUMBER, 8);
     packet.write_i32(id.get());
     packet.write_i32(state);
+    Packet::seal(packet)
+}
+
+/// How a room is lit, and its dimmer, if it has one.
+///
+/// # Errors
+///
+/// [`WriteError`] when a colour is too long to send.
+pub fn lights(lights: &Lights, dimmer: Option<&Item>) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LIGHTS, 104);
+    let told = lights.in_order();
+    packet.write_i32(length(told.len()));
+    packet.write_i32(lights.that_is_on().map_or(1, |light| light.number));
+    for light in told {
+        packet.write_i32(light.number);
+        packet.write_i32(if light.is_behind { 2 } else { 1 });
+        packet.write_string(&light.colour)?;
+        packet.write_i32(light.brightness);
+    }
+    let shining = dimmer.and_then(|dimmer| Light::read(&dimmer.state));
+    packet.write_bool(shining.is_some_and(|light| light.is_on));
+    packet.write_i32(dimmer.map_or(0, |dimmer| dimmer.id.get()));
+    // Only the hotel's own client reads on from here.
+    packet.write_i32(length(told.len()));
+    for light in told {
+        packet.write_bool(light.spares_lamps);
+    }
     Packet::seal(packet)
 }
 

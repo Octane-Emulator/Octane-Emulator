@@ -14,7 +14,7 @@ mod mysql;
 use std::collections::HashMap;
 use std::net::IpAddr;
 
-use polaris_game::furniture::Record;
+use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::{Item, ItemId};
@@ -517,6 +517,20 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn bubbles(&self) -> Result<Vec<Bubble>, StoreError>;
+
+    /// How a room is lit.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn lights(&self, room: i32) -> Result<Lights, StoreError>;
+
+    /// Has a room be lit otherwise.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn light(&self, room: i32, lights: &Lights) -> Result<(), StoreError>;
 
     /// The words a room does not allow.
     ///

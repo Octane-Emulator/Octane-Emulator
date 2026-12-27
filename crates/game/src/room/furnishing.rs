@@ -106,13 +106,21 @@ impl<C: Client> Room<C> {
         if self.ground.arrangement.wall_items().len() >= self.settings.furniture.walls {
             return Err(Refusal::RoomFull);
         }
+        let is_dimmer = item.definition.kind.nature == Nature::Dimmer;
+        if is_dimmer && self.has_dimmer() {
+            return Err(Refusal::SecondDimmer);
+        }
 
         let mut item = item.clone();
         item.stage = Stage::Untouched;
         let placed = WallItem { item, place };
         self.tell(packet::wall_item_added(&placed));
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
+        let id = placed.item.id;
         self.ground.arrangement.hang(placed);
+        if is_dimmer {
+            self.light_anew(id);
+        }
         Ok(())
     }
 

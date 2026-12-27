@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, params};
-use polaris_game::furniture::{Kind, Limited, Mount, Nature, Record, Service, Shuffle, Spot};
+use polaris_game::furniture::{
+    Kind, Lights, Limited, Mount, Nature, Record, Service, Shuffle, Spot,
+};
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
@@ -226,6 +228,21 @@ fn limited_of(text: &str) -> Option<Limited> {
     let (of, number) = text.split_once(':')?;
     let (of, number) = (of.parse().ok()?, number.parse().ok()?);
     (of > 0).then_some(Limited { number, of })
+}
+
+/// How a room is lit.
+pub(crate) fn lights(conn: &mut Conn, room: i32) -> Result<Lights, StoreError> {
+    let text: Option<String> =
+        conn.exec_first("SELECT moodlight_data FROM rooms WHERE id = ?", (room,))?;
+    Ok(Lights::read(&text.unwrap_or_default()))
+}
+
+/// Has a room be lit otherwise.
+pub(crate) fn light(conn: &mut Conn, room: i32, lights: &Lights) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE rooms SET moodlight_data = ? WHERE id = ?",
+        (lights.to_string(), room),
+    )?)
 }
 
 #[cfg(test)]

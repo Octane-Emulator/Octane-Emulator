@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Kind;
+use polaris_game::furniture::{Kind, Lights, Mount};
 use polaris_protocol::PacketReader;
 use polaris_server::furniture::StoredItem;
 use polaris_server::sample;
@@ -13,6 +13,7 @@ use crate::world::{Client, World, number};
 
 const FRONT: u16 = 122;
 const INVENTORY: u16 = 994;
+const LIGHTS: u16 = 2710;
 const REFUSED: u16 = 1992;
 
 /// Rooms 1 and 2 belong to users 1 and 2, and each of these is a box somebody has.
@@ -325,4 +326,86 @@ async fn furniture_that_is_no_mere_box_is_handled_and_used() {
     let told = guest.until(1474).await;
     let mut body = PacketReader::new(&told);
     assert_eq!((body.read_i32(), body.read_i32()), (Ok(0), Ok(7)));
+}
+
+/// Room 1 of user 1 with a dimmer in it, by number 5.
+fn dimmed(tables: &mut Tables) {
+    boxes([])(tables);
+    let mut article = sample::article(1);
+    let definition = Arc::make_mut(&mut article.definition);
+    definition.kind = Kind::named("dimmer");
+    definition.mount = Mount::Wall;
+    tables.catalogue = vec![article];
+    let mut item = in_room(sample::stored(5, 1), 1, 0, 0);
+    ":w=1,1 l=1,1 l".clone_into(&mut item.place.wall);
+    "1,1,2,#000000,255".clone_into(&mut item.state);
+    tables.furniture.insert(5, item);
+    let lights = Lights::read("1,1,2,#74F5F5,100;1,2,2,#000000,255;1,3,2,#000000,255");
+    tables.lights.insert(1, lights);
+}
+
+/// Somebody sets the first light of the dimmer, and applies it.
+async fn set_light(client: &mut Client, colour: &str, brightness: i32) {
+    client
+        .say(1648, |body| {
+            body.write_i32(1);
+            body.write_i32(1);
+            body.write_string(colour).unwrap();
+            body.write_i32(brightness);
+            body.write_bool(true);
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn the_owner_lights_the_room_and_it_stays_so() {
+    let world = World::with(dimmed).await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    owner.say(2813, |_| {}).await;
+    let told = owner.until(LIGHTS).await;
+    let mut body = PacketReader::new(&told);
+    assert_eq!((body.read_i32(), body.read_i32()), (Ok(3), Ok(1)));
+
+    set_light(&mut owner, "#EA4532", 90).await;
+    owner.until(LIGHTS).await;
+    world
+        .wait_for(|tables| {
+            let kept = "2,1,1,#EA4532,90;1,2,2,#000000,255;1,3,2,#000000,255;";
+            tables.lights[&1].to_string() == kept
+                && tables.furniture[&5].state == "2,1,1,#EA4532,90"
+        })
+        .await;
+
+    owner.say(2296, |_| {}).await;
+    let is_out = |tables: &Tables| tables.furniture[&5].state == "1,1,1,#EA4532,90";
+    world.wait_for(is_out).await;
+}
+
+#[tokio::test]
+async fn light_the_client_does_not_have_is_reported() {
+    let mut house = World::house();
+    house.watch.reports_forgery = true;
+    let world = World::open(house, dimmed).await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    set_light(&mut guest, "#123456", 90).await;
+    guest.say(2813, |_| {}).await;
+    guest.until(LIGHTS).await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    set_light(&mut owner, "#EA4532", 75).await;
+
+    world.wait_for(|tables| !tables.calls.is_empty()).await;
+    world.change(|tables| {
+        // The guest may not set it at all, and nobody is told of that.
+        let calls: Vec<_> = tables
+            .calls
+            .iter()
+            .map(|call| (call.reported.0, &*call.text))
+            .collect();
+        let fault = "User tried to set a moodlight's brightness to out-of-bounds ([76, 255]): 75";
+        assert_eq!(calls, [(1, fault)]);
+        assert_eq!(tables.furniture[&5].state, "1,1,2,#000000,255");
+    });
 }

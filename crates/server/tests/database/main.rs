@@ -35,7 +35,9 @@ mod wired;
 
 use std::sync::Barrier;
 
-use polaris_game::furniture::{Kind, Limited, Mount, Record, Service, Shuffle, Spot, WallPlace};
+use polaris_game::furniture::{
+    Kind, Lights, Limited, Mount, Record, Service, Shuffle, Spot, WallPlace,
+};
 use polaris_game::room::profile::{Gender, Group};
 use polaris_game::{Direction, ItemId, Position};
 use polaris_server::account::Grant;
@@ -667,6 +669,22 @@ fn where_furniture_is_is_written_down() {
     away.state = "1".to_owned();
     hotel.store.put_away(&away).unwrap();
     assert_eq!(item(12), "8 0 5 6 0.300000 6 1  -1 1 ");
+}
+
+#[test]
+fn how_a_room_is_lit_is_kept() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO rooms (id, owner_id, owner_name, name) VALUES (5, 7, 'Ada', 'Five'), (6, 7, 'Ada', 'Six');",
+    );
+    let new = "2,1,1,#000000,255;2,2,2,#000000,255;2,3,1,#000000,255;";
+    assert_eq!(hotel.store.lights(5).unwrap().to_string(), new);
+    let lit = "1,1,2,#74F5F5,100;2,2,1,#0053F7,76,1;1,3,1,#E759DE,200;";
+    hotel.store.light(5, &Lights::read(lit)).unwrap();
+    assert_eq!(hotel.store.lights(5).unwrap().to_string(), lit);
+    assert_eq!(hotel.store.lights(6).unwrap().to_string(), new);
+    let none = hotel.store.lights(9).unwrap();
+    assert_eq!(none, Lights::default(), "there is no such room");
 }
 
 #[test]

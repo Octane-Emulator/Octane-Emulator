@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::Owner;
 use polaris_game::furniture::wired::Setup;
+use polaris_game::furniture::{Lights, Owner};
 use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
@@ -108,6 +108,8 @@ pub struct Interior {
     pub bots: Vec<Lodger>,
     /// The pets in it.
     pub pets: Vec<Lodging>,
+    /// How it is lit.
+    pub lights: Lights,
     /// The words it does not allow.
     pub banned_words: Vec<String>,
 }
@@ -453,6 +455,7 @@ impl Hotel {
                     arrangement,
                     bots: store.bots_in(room)?,
                     pets: store.pets_in(room, &fauna)?,
+                    lights: store.lights(room)?,
                     banned_words: store.banned_words(room)?,
                 }))
             },
@@ -618,6 +621,7 @@ impl Hotel {
                 bots: self.bot_rules(),
                 pets: self.pet_rules(room),
                 wired: self.wired_rules(),
+                lights: interior.lights,
                 seed: seed(room.id, now),
                 ..settings(room, interior.banned_words, &self.house)
             },
@@ -925,6 +929,8 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
         idling: Some(house.idling.with_choice(room.idling.choice())),
         wall_height: room.wall_height,
         furniture: house.furniture,
+        // It comes with what is in it.
+        lights: Lights::default(),
         chat: ChatRules {
             distance: room.chat.distance,
             banned_words,

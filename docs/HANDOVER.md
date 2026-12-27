@@ -18,7 +18,8 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-The rest of the client's own page: a mailed link for a forgotten password, another password, name or address for mail,
+Dimmers, with the wired box that switches them ("Furniture" in ARCHITECTURE.md). Before that
+the rest of the client's own page: a mailed link for a forgotten password, another password, name or address for mail,
 and Turnstile ("Logging in on a web page" in ARCHITECTURE.md). Before that logging in there and making an account.
 Before that furniture that people use or step on: dice, colour wheels, machines, switches, plates, effect tiles and one-way
 gates ("Furniture" in ARCHITECTURE.md). It was read from the Java and tested, not run beside it. Before that
@@ -52,7 +53,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 ## Next, as proposed
 
-1. The rest of furniture (dimmers and teleporters first, then gates that only let some people through, and
+1. The rest of furniture (teleporters first, then gates that only let some people through, and
    stickies) and of wired, which is the largest by far, and then games.
 2. What is left: quests, achievements, camera, marketplace, crafting and so on.
 

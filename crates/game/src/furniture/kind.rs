@@ -164,6 +164,8 @@ pub enum Nature {
     Water,
     /// A note that somebody has left. It stays when a room is cleared of everything else.
     Note,
+    /// What sets the light in the room.
+    Dimmer,
     /// Something pets have a use for.
     ForPets(PetFixture),
     /// A switch that keeps the pets of the room from strolling about while it is on.
@@ -208,6 +210,7 @@ impl Nature {
         Some(match behaviour {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
+            "dimmer" => Self::Dimmer,
             "random_state" => Self::Shuffled,
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
             "nest" => Self::ForPets(PetFixture::Nest),

@@ -7,7 +7,7 @@ use polaris_game::furniture::wired::{
     FurniSource, Keyword, Looks, Matching, Message, Picks, Quantifier, Setup, Snapshot, Tally,
     Trigger, UserSource, Watch,
 };
-use polaris_game::furniture::{FloorItem, Kind, Mount, Owner};
+use polaris_game::furniture::{FloorItem, Kind, Mount, Owner, WallPlace};
 use polaris_game::{
     Arrangement, Census, Command, Definition, Direction, Entry, Item, ItemId, Placement, Position,
     Rights, Room, Settings, VisitId, Voice, WiredPass,
@@ -877,4 +877,37 @@ fn what_is_picked_up_is_forgotten() {
     assert_eq!(news(&ear), ["put down 10", "may open 10"]);
     stage.room.apply(Command::OpenBox(owner, trigger));
     assert_eq!(ear.take(), ["box 10 with []: "], "nobody has set it");
+}
+
+#[test]
+fn a_word_puts_the_dimmer_out() {
+    let mut stage = Stage::with(&[&[says("dark"), effect(Deed::Dim)]]);
+    let (visit, ear) = stage.enter_owner();
+    stage.say(visit, "dark");
+    assert_eq!(news(&ear), ["10=1 11=1", "0 says dark"], "there is none");
+
+    let mut dimmer = piece(5, "dimmer", 1, FURNITURE, 0.0).item;
+    let mut definition = (*dimmer.definition).clone();
+    definition.mount = Mount::Wall;
+    dimmer.definition = Arc::new(definition);
+    let wall = WallPlace::parse(":w=1,1 l=1,1 l").unwrap();
+    let place = Placement::Wall(wall);
+    stage
+        .room
+        .apply(Command::Place(visit, Box::new(dimmer), place));
+    stage.ticks(1, &ear);
+    stage.pages.take_all();
+
+    stage.say(visit, "dark");
+    let out = "1,2,2,#000000,255";
+    let heard = news(&ear);
+    assert!(
+        heard.contains(&format!("5 hangs there, {out}")),
+        "{heard:?}"
+    );
+    let entered = stage.pages.take_all();
+    assert!(
+        matches!(&entered[..], [Entry::Changed(record)] if record.state == out),
+        "{entered:?}"
+    );
 }

@@ -37,6 +37,7 @@ mod chance;
 mod chore;
 mod clock;
 mod command;
+mod dimming;
 mod furnishing;
 mod gift;
 mod ground;
@@ -61,6 +62,7 @@ use tracing::error;
 pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use chore::Handling;
 pub use command::{Arrival, Command, Placement, Purpose};
+pub use dimming::Dimming;
 pub use idle::{IdleChoice, IdleRules};
 pub use ledger::{Encounter, Entry, Ledger};
 pub use order::{Force, Order, Shove};
@@ -73,7 +75,7 @@ pub use wired::{Census, WiredPass, WiredRules};
 
 use crate::floor::{Layout, Position};
 use crate::furniture::placing::Limits;
-use crate::furniture::{Arrangement, Owner, packet as furniture_packet};
+use crate::furniture::{Arrangement, Lights, Owner, packet as furniture_packet};
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
 use bot::{BotRules, Resident};
@@ -113,6 +115,8 @@ pub struct Settings {
     pub wall_height: i32,
     /// How much furniture it holds.
     pub furniture: Limits,
+    /// How it is lit.
+    pub lights: Lights,
     /// What holds for its chat.
     pub chat: ChatRules,
     /// What holds for its bots.
@@ -140,6 +144,7 @@ impl Default for Settings {
             is_public: false,
             wall_height: -1,
             furniture: Limits::default(),
+            lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
             pets: PetRules::default(),
@@ -611,6 +616,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Use(visit, item) => self.use_item(visit, item),
             Command::Click(visit, item) => self.click(visit, item),
             Command::Handle(visit, item, handling) => self.handle(visit, item, handling),
+            Command::Dim(visit, dimming) => self.dim(visit, &dimming),
             Command::OpenBox(visit, item) => self.open_box(visit, item),
             Command::SetBox(visit, item, family, form) => {
                 self.set_box(visit, item, family, form.as_deref());

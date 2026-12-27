@@ -242,14 +242,6 @@ impl Hotel {
         let Some(account) = self.guest(id).map(|guest| &guest.account) else {
             return;
         };
-        tracing::warn!(
-            user = account.id,
-            what = text,
-            "asks for what is not theirs"
-        );
-        if !self.house.watch.reports_forgery {
-            return;
-        }
         let mut text = self
             .texts
             .say(text, "")
@@ -257,7 +249,16 @@ impl Hotel {
         for (sign, value) in with {
             text = text.replace(sign, value);
         }
-        self.report_by_itself(id, "Scripter", text, now);
+        self.report_words(id, text, now);
+    }
+
+    /// The same, in words that are not the hotel's to choose.
+    pub(super) fn report_words(&self, id: ConnectionId, text: String, now: Moment) {
+        let user = self.guest(id).map(|guest| guest.account.id);
+        tracing::warn!(user, what = text, "asks for what is not theirs");
+        if self.house.watch.reports_forgery {
+            self.report_by_itself(id, "Scripter", text, now);
+        }
     }
 
     /// Makes a call for help about somebody that nobody has made.

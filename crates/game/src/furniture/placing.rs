@@ -48,6 +48,8 @@ pub enum Refusal {
     NoSpace,
     /// The room holds as much as it can.
     RoomFull,
+    /// The room has a dimmer already.
+    SecondDimmer,
 }
 
 impl Refusal {
@@ -58,6 +60,7 @@ impl Refusal {
             Self::NoRights => "${room.error.cant_set_not_owner}",
             Self::NoSpace => "${room.error.cant_set_item}",
             Self::RoomFull => "${room.error.max_furniture}",
+            Self::SecondDimmer => "${room.error.max_dimmers}",
         }
     }
 }

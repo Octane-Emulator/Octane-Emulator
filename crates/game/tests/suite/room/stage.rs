@@ -266,6 +266,16 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             })
             .collect::<Vec<_>>()
             .join(" "),
+        3208 => format!("{} hangs no more", body.read_string().unwrap()),
+        2009 | 2187 => {
+            let id = body.read_string().unwrap().into_owned();
+            let (_sprite, _place) = (body.read_i32(), body.read_string().unwrap().into_owned());
+            format!("{id} hangs there, {}", body.read_string().unwrap())
+        }
+        2710 => {
+            let (_count, chosen) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+            format!("lights, {chosen} of them on")
+        }
         1534 => format!("put down {}", body.read_i32().unwrap()),
         2703 => format!("picked up {}", body.read_string().unwrap()),
         2402 => {

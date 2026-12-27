@@ -15,6 +15,7 @@ pub mod wired;
 
 mod arrangement;
 mod definition;
+mod dimmer;
 mod furnished;
 mod gift;
 mod item;
@@ -23,6 +24,7 @@ mod service;
 
 pub use arrangement::Arrangement;
 pub use definition::{Definition, Mount};
+pub use dimmer::{Light, Lights};
 pub use furnished::FurnishedFloor;
 pub use gift::Gift;
 pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace};

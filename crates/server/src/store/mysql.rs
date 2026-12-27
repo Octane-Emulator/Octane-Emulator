@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use ::mysql::PooledConn;
-use polaris_game::furniture::Record;
+use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::{Item, ItemId};
@@ -379,6 +379,14 @@ impl Store for MySqlStore {
 
     fn bubbles(&self) -> Result<Vec<Bubble>, StoreError> {
         chat::bubbles(&mut self.database.conn()?)
+    }
+
+    fn lights(&self, room: i32) -> Result<Lights, StoreError> {
+        furniture::lights(&mut self.database.conn()?, room)
+    }
+
+    fn light(&self, room: i32, lights: &Lights) -> Result<(), StoreError> {
+        furniture::light(&mut self.database.conn()?, room, lights)
     }
 
     fn banned_words(&self, room: i32) -> Result<Vec<String>, StoreError> {
