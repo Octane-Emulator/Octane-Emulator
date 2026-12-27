@@ -82,6 +82,14 @@ impl Editor {
         self.filter.replace(text)
     }
 
+    /// What is left of something written to a friend, and for how many seconds each word that was taken
+    /// out is muted for.
+    pub(crate) fn reword(&self, text: &str) -> (String, Vec<i32>) {
+        let (text, found) = self.filter.replace_and_find(text);
+        let mutes = found.into_iter().map(|word| word.mute_for);
+        (text, mutes.filter(|&seconds| seconds > 0).collect())
+    }
+
     /// The same for what is written by somebody who may be allowed any word.
     #[must_use]
     pub fn censor_for(&self, text: &str, author: &Account) -> String {

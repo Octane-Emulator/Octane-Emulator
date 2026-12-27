@@ -3,10 +3,13 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Limited, Mount, Owner, WallItem, WallPlace};
+use polaris_game::furniture::details::{Details, coloured};
+use polaris_game::furniture::{
+    Crest, FloorItem, Limited, Mount, Owner, Shown, WallItem, WallPlace, rarity, seeded,
+};
 use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
-use super::Category;
+use super::{Category, Make};
 
 /// A piece of furniture as a hotel has it: what a room has to know of it, and what may be done with
 /// a copy of it outside one.
@@ -18,6 +21,8 @@ use super::Category;
 pub struct Article {
     /// What it is.
     pub definition: Arc<Definition>,
+    /// What people call it.
+    pub title: String,
     /// What an inventory shows it among.
     pub category: Category,
     /// Whether it may be traded.
@@ -28,6 +33,85 @@ pub struct Article {
     pub is_sellable: bool,
     /// Whether an inventory shows copies of it as one pile.
     pub is_stackable: bool,
+    /// Whether it may be given to somebody.
+    pub is_giftable: bool,
+    /// Whether it is made for a guild.
+    pub is_of_a_guild: bool,
+    /// What sort of thing it is.
+    pub sort: Sort,
+    /// What else there is to know of it, such as which poster it is.
+    pub details: String,
+    /// The effect that it is on a man, or 0.
+    pub effect: i32,
+    /// The effect that it is on a woman, or 0.
+    pub effect_on_women: i32,
+    /// How a new copy of it is made.
+    pub make: Make,
+}
+
+/// What sort of thing there is to have. Not all of it is furniture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sort {
+    /// Something for the floor.
+    #[default]
+    Floor,
+    /// Something for a wall.
+    Wall,
+    /// An effect on whoever has it.
+    Effect,
+    /// A badge.
+    Badge,
+    /// A bot.
+    Robot,
+    /// Membership of the club.
+    Club,
+    /// A pet.
+    Pet,
+}
+
+impl Sort {
+    /// The sort a letter stands for, which is something for the floor if there is none.
+    #[must_use]
+    pub fn of(letter: &str) -> Self {
+        match letter.to_ascii_lowercase().as_str() {
+            "i" => Self::Wall,
+            "e" => Self::Effect,
+            "b" => Self::Badge,
+            "r" => Self::Robot,
+            "h" => Self::Club,
+            "p" => Self::Pet,
+            _ => Self::Floor,
+        }
+    }
+
+    /// The letter a client knows it by.
+    #[must_use]
+    pub const fn letter(self) -> &'static str {
+        match self {
+            Self::Floor => "s",
+            Self::Wall => "i",
+            Self::Effect => "e",
+            Self::Badge => "b",
+            Self::Robot => "r",
+            Self::Club => "h",
+            Self::Pet => "p",
+        }
+    }
+}
+
+impl Article {
+    /// Whether it is a pet and no furniture.
+    #[must_use]
+    pub fn is_pet(&self) -> bool {
+        self.definition.name.to_lowercase().starts_with("a0 pet")
+    }
+
+    /// Whether it is a bot and no furniture.
+    #[must_use]
+    pub fn is_bot(&self) -> bool {
+        let name = &self.definition.name;
+        name.starts_with("bot_") || name.starts_with("rentable_bot_")
+    }
 }
 
 /// Every piece of furniture there is.
@@ -66,6 +150,10 @@ pub struct StoredItem {
     pub place: Place,
     /// Its state.
     pub state: String,
+    /// The teleporter it leads to, if it is one that leads anywhere.
+    pub leads_to: Option<i32>,
+    /// The group it belongs to, if it belongs to one.
+    pub crest: Option<Arc<Crest>>,
     /// What it is set to, if it is a wired box that somebody has set.
     pub setup: String,
     /// Which copy of a limited edition it is, if it is one.
@@ -87,11 +175,35 @@ impl FromIterator<Article> for Catalogue {
     }
 }
 
+/// A number that has nothing to do with the number of a copy, but is always the same for it.
+fn luck(item: i32) -> u64 {
+    let mut mixed = u64::from(item.unsigned_abs()).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    mixed ^ (mixed >> 31)
+}
+
 impl Catalogue {
     /// A piece, by its number.
     #[must_use]
     pub fn article(&self, id: i32) -> Option<&Article> {
         self.0.get(&id)
+    }
+
+    /// A piece, by what it is called, in whatever letters. Of several the first counts.
+    #[must_use]
+    pub fn called(&self, name: &str) -> Option<&Article> {
+        let name = name.to_lowercase();
+        let called = self.0.values();
+        called
+            .filter(|article| article.definition.name.to_lowercase() == name)
+            .min_by_key(|article| article.definition.id)
+    }
+
+    /// The number of the first piece whose name begins like this.
+    pub(crate) fn first_like(&self, start: &str) -> Option<i32> {
+        let alike = self.0.values().map(|article| &article.definition);
+        let alike = alike.filter(|piece| piece.name.to_lowercase().starts_with(start));
+        alike.map(|piece| piece.id).min()
     }
 
     /// How many pieces there are.
@@ -165,10 +277,21 @@ impl Catalogue {
         let name = names
             .entry(stored.owner)
             .or_insert_with(|| stored.owner_name.into());
-        let state = if stored.state.is_empty() {
+        let is_seed = article.definition.kind.shown == Shown::Details(Details::Rarity);
+        let state = if is_seed && rarity(&stored.state).is_none() {
+            // It is never written down, and so has to be the same whenever anybody asks.
+            seeded(&article.definition.name, luck(stored.id))
+        } else if stored.state.is_empty() {
             "0".to_owned()
         } else {
             article.definition.kind.begins_in(stored.state)
+        };
+        let is_colourable = article.definition.kind.shown == Shown::Details(Details::Colour);
+        let (state, colour) = if is_colourable {
+            let (state, colour) = coloured(&state);
+            (state.to_owned(), colour)
+        } else {
+            (state, None)
         };
         let item = Item {
             id: ItemId::new(stored.id),
@@ -178,11 +301,17 @@ impl Catalogue {
                 name: Arc::clone(name),
             },
             state,
+            colour,
+            video: None,
+            growth: None,
             limited: stored.limited,
             rented_for: stored.rented_until.map_or(-1, |until| {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)
             }),
             allows_underpass: stored.allows_underpass,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: stored.leads_to.map(ItemId::new),
+            crest: stored.crest.filter(|_| article.is_of_a_guild),
         };
         Some((item, stored.place))
     }

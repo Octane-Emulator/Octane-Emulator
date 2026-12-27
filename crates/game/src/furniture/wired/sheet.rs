@@ -349,10 +349,19 @@ impl Sheet {
     fn of(setup: &Setup) -> Self {
         match setup {
             Setup::Trigger(trigger) => Self::of_trigger(trigger),
-            Setup::Effect(effect) => Self {
-                delay: effect.delay.number(),
-                ..Self::of_deed(&effect.deed)
-            },
+            Setup::Effect(effect) => {
+                let delay = effect.delay.number();
+                let sheet = Self::of_deed(&effect.deed);
+                Self {
+                    delay,
+                    // This one says it twice.
+                    numbers: match effect.deed {
+                        Deed::Dim => vec![delay],
+                        _ => sheet.numbers,
+                    },
+                    ..sheet
+                }
+            }
             Setup::Condition(condition) => Self::of_check(&condition.check, condition.is_negated),
             Setup::Extra(extra) => Self::of_extra(extra),
             Setup::Selector(selector) => Self::of_selector(selector),
@@ -443,7 +452,7 @@ impl Sheet {
             | Deed::Call { picks, .. }
             | Deed::Chase(picks)
             | Deed::Flee(picks) => Self::with(picks),
-            Deed::ResetTimers => Self::default(),
+            Deed::ResetTimers | Deed::Dim => Self::default(),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,

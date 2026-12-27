@@ -1,13 +1,24 @@
 //! The catalogue and everybody's furniture.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use mysql::{PooledConn, params};
-use polaris_game::furniture::{Drawing, Kind, Limited, Mount, Nature, Record, Spot};
-use polaris_game::{Definition, Item, ItemId};
+use mysql::prelude::Queryable;
+use mysql::{PooledConn, TxOpts, params};
+use polaris_game::furniture::{
+    Cracks, Crest, CrestLook, Drawing, Kind, Lights, Limited, Membership, Mount, Nature, Parcel,
+    Record, Service, Shuffle, Spot,
+};
+use polaris_game::{Definition, Item, ItemId, Lease};
 use polaris_persistence::Prepared;
 
-use super::{Article, Category, Place, StoredItem};
+use super::letting::{Hindrance, Let, Tenancy};
+use super::plants;
+use super::rental::{self, Extended, Extension};
+use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
+use crate::pet::attire::attire;
+use crate::purse::{Verdict, table::book_within};
+use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -16,47 +27,230 @@ type Conn = Prepared<PooledConn>;
 /// it, and too little to see.
 const HARDLY_ANY_HEIGHT: f64 = 1e-6;
 
-/// Copies, with the names of their owners. What they are to be of follows.
+/// Copies, with the names of their owners and what the groups they belong to look like. What they are to be of follows.
 const ITEMS: &str = "\
     SELECT i.id, i.item_id, i.user_id, i.room_id, i.x, i.y, i.z, i.rot, i.wall_pos, i.extra_data, \
-        i.wired_data, i.limited_data, i.expires, i.allow_underpass, u.username AS owner_name \
-    FROM items i LEFT JOIN users u ON u.id = i.user_id ";
+        i.wired_data, i.limited_data, i.expires, i.allow_underpass, u.username AS owner_name, \
+        i.guild_id, g.badge AS guild_badge, s.firstvalue AS guild_colour, \
+        b.firstvalue AS guild_ground \
+    FROM items i LEFT JOIN users u ON u.id = i.user_id \
+    LEFT JOIN (guilds g INNER JOIN users o ON o.id = g.user_id INNER JOIN rooms r ON r.id = g.room_id) \
+        ON g.id = i.guild_id \
+    LEFT JOIN guilds_elements s ON s.id = g.color_one AND s.type = 'symbol_color' \
+    LEFT JOIN guilds_elements b ON b.id = g.color_two AND b.type = 'background_color' ";
 
 /// The whole catalogue. A piece that cannot be read is reported, and is not in it.
 pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
     let rows: Vec<mysql::Row> = conn.exec(
         "SELECT id, sprite_id, public_name, item_name, type, width, length, stack_height, \
              allow_stack, allow_walk, allow_sit, allow_lay, allow_trade, allow_recycle, \
-             allow_marketplace_sell, allow_inventory_stack, interaction_type, \
-             interaction_modes_count, multiheight \
+             allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, effect_id_female, \
+             interaction_type, interaction_modes_count, multiheight, customparams, vending_ids \
          FROM items_base",
         (),
     )?;
+    let mut cracks = cracks(conn)?;
+    let plants = plants::sorts(conn)?;
     Ok(rows
         .into_iter()
         .filter_map(|row| {
-            article(&mut Columns(row))
+            article(&mut Columns(row), &mut cracks, &plants)
                 .inspect_err(|error| tracing::error!(%error, "a piece of furniture is left out"))
                 .ok()
         })
         .collect())
 }
 
+/// What it takes to break some pieces, and what is in them. What the table gives last of a piece counts, as an
+/// old hotel may have several rows of one.
+fn cracks(conn: &mut Conn) -> Result<HashMap<i32, Cracks>, StoreError> {
+    type Row = (i32, i32, String, i32, Option<i32>, Option<String>);
+    let rows: Vec<Row> = conn.exec(
+        "SELECT item_id, count, prizes, required_effect, subscription_duration, subscription_type \
+         FROM items_crackable",
+        (),
+    )?;
+    let cracks = |(item, blows, prizes, costume, days, club): Row| {
+        let club = match club.as_deref() {
+            Some("hc") => Some(Membership::Club),
+            Some("bc") => Some(Membership::Builders),
+            _ => None,
+        };
+        let cracks = Cracks {
+            blows,
+            costume,
+            prizes: Cracks::prizes(&prizes),
+            membership: club.zip(days),
+        };
+        (item, cracks)
+    };
+    Ok(rows.into_iter().map(cracks).collect())
+}
+
+/// Gives somebody what was in something that is broken, and is rid of it if it is gone, or neither. `None` when it
+/// was gone already.
+pub(crate) fn empty(
+    conn: &mut Conn,
+    remains: &Remains,
+) -> Result<Option<Vec<StoredItem>>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    if remains.is_gone {
+        let gone = work
+            .exec_iter("DELETE FROM items WHERE id = ?", (remains.item,))?
+            .affected_rows();
+        if gone != 1 {
+            work.rollback()?;
+            return Ok(None);
+        }
+    }
+    let mut prize = Vec::new();
+    if let Some(article) = remains.prize {
+        let id = id_of(&work.exec_iter(
+            "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, '0:0')",
+            (remains.finder, article, &remains.state),
+        )?);
+        prize.extend(one(&mut work, id)?);
+    }
+    work.commit()?;
+    Ok(Some(prize))
+}
+
+/// What may be in a box of some colour, or of none, that two people open: what the shop sells, and how likely each is.
+pub(crate) fn mysteries(
+    conn: &mut Conn,
+    colour: Option<&str>,
+) -> Result<Vec<(i32, i32)>, StoreError> {
+    Ok(conn.exec(
+        "SELECT catalog_item_id, weight FROM mystery_box_prizes \
+         WHERE enabled = 1 AND (colour = ? OR colour = '')",
+        (colour.unwrap_or_default(),),
+    )?)
+}
+
+/// Uses up a box and its key, and gives both people what they get, or nothing of it. `None` when one was gone already.
+pub(crate) fn share_out(
+    conn: &mut Conn,
+    haul: &Haul,
+) -> Result<Option<[Vec<StoredItem>; 2]>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    for spent in haul.spent {
+        let gone = work
+            .exec_iter("DELETE FROM items WHERE id = ? AND user_id = ?", spent)?
+            .affected_rows();
+        if gone != 1 {
+            work.rollback()?;
+            return Ok(None);
+        }
+    }
+    let mut shares = [Vec::new(), Vec::new()];
+    let people = haul.spent.iter().map(|&(_, user)| user);
+    for ((user, prizes), share) in people.zip(&haul.prizes).zip(&mut shares) {
+        for &article in prizes {
+            let id = id_of(&work.exec_iter(
+                "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
+                (user, article),
+            )?);
+            share.extend(one(&mut work, id)?);
+        }
+    }
+    work.commit()?;
+    Ok(Some(shares))
+}
+
 /// The furniture in a room.
 pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, StoreError> {
-    stored(conn.exec(format!("{ITEMS} WHERE i.room_id = ?"), (room,))?)
+    let rows = conn.exec(format!("{ITEMS} WHERE i.room_id = ?"), (room,))?;
+    stored(rows, pairs(conn, "i.room_id = ?", room)?)
 }
 
 /// The furniture somebody has that is in no room. What they have on loan from a builders' club is
 /// not theirs.
 pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<StoredItem>, StoreError> {
-    stored(conn.exec(
+    let rows = conn.exec(
         format!(
             "{ITEMS} WHERE i.user_id = ? AND i.room_id = 0 \
              AND NOT EXISTS (SELECT 1 FROM builders_club_items b WHERE b.item_id = i.id)"
         ),
         (user,),
+    )?;
+    stored(rows, pairs(conn, "i.user_id = ? AND i.room_id = 0", user)?)
+}
+
+/// One copy, if there is such a one.
+pub(crate) fn one<C: Queryable>(
+    conn: &mut Prepared<C>,
+    item: i32,
+) -> Result<Option<StoredItem>, StoreError> {
+    let rows = conn.exec(format!("{ITEMS} WHERE i.id = ?"), (item,))?;
+    let copies = stored(rows, pairs(conn, "i.id = ?", item)?)?;
+    Ok(copies.into_iter().next())
+}
+
+/// Which teleporters lead to which others, of those that are so.
+fn pairs<C: Queryable>(
+    conn: &mut Prepared<C>,
+    which: &str,
+    of: i32,
+) -> Result<Vec<(i32, i32)>, StoreError> {
+    let from = |one, other| {
+        format!(
+            "SELECT i.id, o.id FROM items i \
+             INNER JOIN items_teleports t ON t.teleport_{one}_id = i.id \
+             INNER JOIN items o ON o.id = t.teleport_{other}_id \
+             WHERE {which}"
+        )
+    };
+    let (there, back) = (from("one", "two"), from("two", "one"));
+    Ok(conn.exec(format!("{there} UNION ALL {back}"), (of, of))?)
+}
+
+/// The room and the number of the teleporter another leads to, if that is in a room.
+pub(crate) fn leads_to(conn: &mut Conn, item: i32) -> Result<Option<(i32, i32)>, StoreError> {
+    let Some((_, to)) = pairs(conn, "i.id = ?", item)?.into_iter().next() else {
+        return Ok(None);
+    };
+    let place: Option<(i32, i32)> =
+        conn.exec_first("SELECT room_id, id FROM items WHERE id = ?", (to,))?;
+    Ok(place.filter(|(room, _)| *room > 0))
+}
+
+/// The room and the number of any hopper but this one, of those that are of a kind of furniture and in a room open to
+/// everybody.
+pub(crate) fn another_hopper(
+    conn: &mut Conn,
+    item: i32,
+    kind: i32,
+) -> Result<Option<(i32, i32)>, StoreError> {
+    Ok(conn.exec_first(
+        "SELECT i.room_id, i.id FROM items_hoppers h \
+         INNER JOIN items i ON i.id = h.item_id \
+         INNER JOIN rooms r ON r.id = i.room_id \
+         WHERE h.base_item = ? AND i.id != ? AND i.room_id > 0 AND r.state = 'open' \
+         ORDER BY RAND() LIMIT 1",
+        (kind, item),
     )?)
+}
+
+/// Has two teleporters lead to each other, and says which ones led to either until now.
+pub(crate) fn relink(conn: &mut Conn, one: i32, other: i32) -> Result<Vec<i32>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let was: Vec<(i32, i32)> = work.exec(
+        "SELECT teleport_one_id, teleport_two_id FROM items_teleports \
+         WHERE teleport_one_id IN (?, ?) OR teleport_two_id IN (?, ?)",
+        (one, other, one, other),
+    )?;
+    work.exec_drop(
+        "DELETE FROM items_teleports \
+         WHERE teleport_one_id IN (?, ?) OR teleport_two_id IN (?, ?)",
+        (one, other, one, other),
+    )?;
+    work.exec_drop(
+        "INSERT INTO items_teleports (teleport_one_id, teleport_two_id) VALUES (?, ?)",
+        (one, other),
+    )?;
+    work.commit()?;
+    let all = was.into_iter().flat_map(|(from, to)| [from, to]);
+    Ok(all.filter(|&id| id != one && id != other).collect())
 }
 
 /// Writes down where in a room a copy is, and its state.
@@ -98,8 +292,110 @@ pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
         "UPDATE items SET user_id = ?, room_id = 0, extra_data = ?, \
              wired_data = IF(?, '', wired_data) \
          WHERE id = ?",
-        (item.owner.id, &item.state, is_wired, item.id.get()),
+        (
+            item.owner.id,
+            item.saved_state().into_owned(),
+            is_wired,
+            item.id.get(),
+        ),
     )?)
+}
+
+/// Has somebody rent a copy of theirs for longer, or have it for good, and pay for it. Nothing comes of it when
+/// it has run out or they cannot pay.
+pub(crate) fn extend_rent(
+    conn: &mut Conn,
+    extension: &Extension,
+) -> Result<Option<Extended>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let before: Option<i64> = work.exec_first(
+        "SELECT expires FROM items WHERE id = ? AND user_id = ? FOR UPDATE",
+        (extension.item.get(), extension.user),
+    )?;
+    let Some(before) = before.filter(|&before| before > extension.now) else {
+        work.rollback()?;
+        return Ok(None);
+    };
+    let Verdict::Done(lines) = book_within(&mut work, &extension.bookings)? else {
+        work.rollback()?;
+        return Ok(None);
+    };
+    let until = extension.until(before);
+    work.exec_drop(
+        "UPDATE items SET expires = ? WHERE id = ?",
+        (until.unwrap_or(-1), extension.item.get()),
+    )?;
+    work.commit()?;
+    Ok(Some(Extended { until, lines }))
+}
+
+/// Has somebody rent a space in a room, and pay for it. Nothing comes of it when somebody rents it by now, when they rent
+/// another, or when they cannot pay.
+pub(crate) fn let_space(conn: &mut Conn, tenancy: &Tenancy) -> Result<Let, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let (item, lease) = (tenancy.item, tenancy.lease);
+    let state: Option<String> = work.exec_first(
+        "SELECT extra_data FROM items WHERE id = ? FOR UPDATE",
+        (item,),
+    )?;
+    let other: Option<i32> = work.exec_first(
+        "SELECT rent_space_id FROM users_settings \
+         WHERE user_id = ? AND rent_space_endtime >= ? AND rent_space_id <> ? FOR UPDATE",
+        (lease.tenant, tenancy.now, item),
+    )?;
+    let hindrance = if state.is_none_or(|state| Lease::read(&state).holds(tenancy.now)) {
+        Some(Hindrance::Taken)
+    } else {
+        other.map(|_| Hindrance::HasAnother)
+    };
+    if let Some(hindrance) = hindrance {
+        work.rollback()?;
+        return Ok(Err(hindrance));
+    }
+    let mut line = None;
+    if let Some(booking) = &tenancy.booking {
+        let Verdict::Done(lines) = book_within(&mut work, std::slice::from_ref(booking))? else {
+            work.rollback()?;
+            return Ok(Err(Hindrance::TooDear));
+        };
+        line = lines.first().copied();
+    }
+    work.exec_drop(
+        "UPDATE items SET extra_data = ? WHERE id = ?",
+        (lease.state(), item),
+    )?;
+    work.exec_drop(
+        "UPDATE users_settings SET rent_space_id = ?, rent_space_endtime = ? WHERE user_id = ?",
+        (item, lease.until, lease.tenant),
+    )?;
+    work.commit()?;
+    Ok(Ok(line))
+}
+
+/// Somebody does not rent a space any more.
+pub(crate) fn vacate(conn: &mut Conn, item: i32, tenant: i32) -> Result<(), StoreError> {
+    conn.exec_drop(
+        "UPDATE items SET extra_data = '0:0' WHERE id = ? AND extra_data LIKE ?",
+        (item, format!("{tenant}:%")),
+    )?;
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET rent_space_id = 0, rent_space_endtime = 0 \
+         WHERE user_id = ? AND rent_space_id = ?",
+        (tenant, item),
+    )?)
+}
+
+/// Deletes a copy whose rent has run out, unless it has been rented for longer meanwhile.
+pub(crate) fn discard_run_out(conn: &mut Conn, item: i32, now: i64) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "DELETE FROM items WHERE id = ? AND expires > 0 AND expires <= ?",
+        (item, now.saturating_add(rental::SLACK)),
+    )?)
+}
+
+/// Deletes a copy.
+pub(crate) fn discard(conn: &mut Conn, item: i32) -> Result<(), StoreError> {
+    Ok(conn.exec_drop("DELETE FROM items WHERE id = ?", (item,))?)
 }
 
 /// Writes down what a box is set to.
@@ -110,22 +406,50 @@ pub(crate) fn wire(conn: &mut Conn, item: ItemId, setup: &str) -> Result<(), Sto
     )?)
 }
 
-fn article(row: &mut Columns) -> Result<Article, StoreError> {
+/// How many milliseconds fireworks are going off, if it does not say.
+const BURNS_FOR: u32 = 5000;
+
+/// Whether the parameters of a piece say that it is there to be out of sight.
+fn is_out_of_sight(details: &str) -> bool {
+    let details = details.to_lowercase();
+    let is_of_word = |sign: char| sign.is_ascii_lowercase() || sign.is_ascii_digit() || sign == '_';
+    details
+        .split(|sign| !is_of_word(sign))
+        .any(|word| word == "is_invisible")
+}
+
+fn article(
+    row: &mut Columns,
+    cracks: &mut HashMap<i32, Cracks>,
+    plants: &HashMap<String, (i32, i32)>,
+) -> Result<Article, StoreError> {
+    let id = row.get("id")?;
     let name: String = row.get("item_name")?;
     let public_name: String = row.get("public_name")?;
     let behaviour: String = row.get_or("interaction_type", String::new())?;
     let mount: String = row.get("type")?;
     let height: f64 = row.get("stack_height")?;
     let heights: String = row.get_or("multiheight", String::new())?;
+    let details: String = row.get_or("customparams", String::new())?;
+    let hands_out: String = row.get_or("vending_ids", String::new())?;
+    let (effect_on_men, effect_on_women) =
+        (row.get("effect_id_male")?, row.get("effect_id_female")?);
 
     Ok(Article {
+        title: public_name.clone(),
         category: Category::of(&behaviour, &name),
         is_tradable: row.flag("allow_trade")?,
         is_recyclable: row.flag("allow_recycle")?,
         is_sellable: row.flag("allow_marketplace_sell")?,
         is_stackable: row.flag("allow_inventory_stack")?,
+        is_giftable: row.flag("allow_gift")?,
+        is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
+        sort: Sort::of(&mount),
+        effect: effect_on_men,
+        effect_on_women,
+        make: Make::of(&behaviour, &name),
         definition: Arc::new(Definition {
-            id: row.get("id")?,
+            id,
             sprite: row.get("sprite_id")?,
             // There are other letters than these two, for what is no furniture at all.
             mount: if mount.eq_ignore_ascii_case("i") {
@@ -145,23 +469,67 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
             allows_walking: row.flag("allow_walk")?,
             allows_sitting: row.flag("allow_sit")?,
             allows_lying: row.flag("allow_lay")?,
+            is_invisible: is_out_of_sight(&details),
             states: row.get("interaction_modes_count")?,
             kind: Kind::of(&behaviour, &public_name, &name),
+            service: Service {
+                hands_out: Service::hands_out(&hands_out),
+                effect_on_men,
+                effect_on_women,
+                shuffle: Shuffle::parse(&details),
+                costumes: Service::costumes(&details)
+                    .filter(|_| behaviour.eq_ignore_ascii_case("effect_gate")),
+                cracks: cracks.remove(&id),
+                colours: if Make::of(&behaviour, &name) == Make::Coloured {
+                    palette(&name)
+                } else {
+                    Vec::new()
+                },
+                attire: attire(id, &name, &details),
+                grows: plants.get(&name.to_lowercase()).copied(),
+                parcel: Parcel::of(&name, &details),
+                burns_for: if behaviour.eq_ignore_ascii_case("fireworks") {
+                    details.parse().unwrap_or(BURNS_FOR)
+                } else {
+                    0
+                },
+            },
             drawing: Drawing::default(),
             name,
             title: public_name,
         }),
+        details,
     })
 }
 
-fn stored(rows: Vec<mysql::Row>) -> Result<Vec<StoredItem>, StoreError> {
+/// The group a copy belongs to. One without an owner or a room is none.
+fn crest(row: &mut Columns) -> Result<Option<Arc<Crest>>, StoreError> {
+    let guild = row.get_or("guild_id", 0)?;
+    let badge: Option<String> = row.get("guild_badge")?;
+    let colours = (
+        row.get_or("guild_colour", String::new())?,
+        row.get_or("guild_ground", String::new())?,
+    );
+    let look = badge.map(|badge| CrestLook { badge, colours });
+    Ok((guild > 0).then(|| Arc::new(Crest { guild, look })))
+}
+
+fn stored(rows: Vec<mysql::Row>, pairs: Vec<(i32, i32)>) -> Result<Vec<StoredItem>, StoreError> {
+    let mut leads: HashMap<i32, i32> = HashMap::new();
+    for (from, to) in pairs {
+        // Where one is in more than one pair, the first counts.
+        leads.entry(from).or_insert(to);
+    }
     rows.into_iter()
         .map(|row| {
             let mut row = Columns(row);
             let limited: String = row.get("limited_data")?;
             let expires: i64 = row.get("expires")?;
+            let id = row.get("id")?;
             Ok(StoredItem {
-                id: row.get("id")?,
+                id,
+                leads_to: leads.get(&id).copied(),
+                crest: crest(&mut row)?,
                 article: row.get_or("item_id", 0)?,
                 owner: row.get("user_id")?,
                 owner_name: row.get_or("owner_name", String::new())?,
@@ -202,11 +570,26 @@ fn limited_of(text: &str) -> Option<Limited> {
     (of > 0).then_some(Limited { number, of })
 }
 
+/// How a room is lit.
+pub(crate) fn lights(conn: &mut Conn, room: i32) -> Result<Lights, StoreError> {
+    let text: Option<String> =
+        conn.exec_first("SELECT moodlight_data FROM rooms WHERE id = ?", (room,))?;
+    Ok(Lights::read(&text.unwrap_or_default()))
+}
+
+/// Has a room be lit otherwise.
+pub(crate) fn light(conn: &mut Conn, room: i32, lights: &Lights) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE rooms SET moodlight_data = ? WHERE id = ?",
+        (lights.to_string(), room),
+    )?)
+}
+
 #[cfg(test)]
 mod tests {
     use polaris_game::furniture::Limited;
 
-    use super::{heights_of, limited_of};
+    use super::{heights_of, is_out_of_sight, limited_of};
 
     #[test]
     fn heights_come_in_lists() {
@@ -221,6 +604,21 @@ mod tests {
         assert_eq!(limited_of("50:3"), Some(Limited { number: 3, of: 50 }));
         for none in ["0:0", "", "3", "a:b"] {
             assert_eq!(limited_of(none), None, "{none:?}");
+        }
+    }
+
+    #[test]
+    fn what_is_out_of_sight_says_so_as_a_word_of_its_own() {
+        for says_so in [
+            "is_invisible",
+            "a=1;IS_INVISIBLE;b",
+            "x-is_invisible!",
+            "éis_invisible",
+        ] {
+            assert!(is_out_of_sight(says_so), "{says_so}");
+        }
+        for does_not in ["", "is_invisible2", "xis_invisible", "is_invisible_"] {
+            assert!(!is_out_of_sight(does_not), "{does_not}");
         }
     }
 }

@@ -5,17 +5,18 @@
 //! reads what they have been told.
 
 use polaris_game::room::packet::hotel_view;
-use polaris_game::{Command, Order, Rights};
+use polaris_game::{Command, Order, Rights, Tool};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
+use super::furniture::may_build_high;
 use super::rooms::{Lookup, OpenRoom};
 use super::{Hotel, Message, Moment};
 use crate::chat::packet::muted;
 use crate::command::packet::kicked;
 use crate::room::packet::{self as room_packet, Refusal};
 use crate::room::regime::{AMBASSADOR, Named, Party, Sentence, Spared, UNKICKABLE, packet};
-use crate::room::{RoomRecord, Standing};
+use crate::room::{GroupRank, Moderation, RoomRecord, Standing};
 use crate::session::{RegimeRequest, Session, Stay};
 use crate::store::{Store, StoreError};
 
@@ -69,7 +70,16 @@ pub enum Decree {
 pub(super) struct Amendment {
     has_rights: Option<bool>,
     banned_until: Option<i64>,
+    /// What they are in the group of the room, if that is something else.
+    enlisted: Option<Enlisted>,
 }
+
+/// What somebody is in the group of a room, if they are in it.
+type Enlisted = Result<GroupRank, NotInIt>;
+
+/// Somebody is not in the group of a room.
+#[derive(Debug, Clone, Copy)]
+struct NotInIt;
 
 impl OpenRoom {
     /// Puts right what somebody is to the room, as it was looked up.
@@ -79,6 +89,9 @@ impl OpenRoom {
         };
         if let Some(has_rights) = amendment.has_rights {
             standing.has_rights = has_rights;
+        }
+        if let Some(enlisted) = amendment.enlisted {
+            standing.group = enlisted.ok();
         }
         match amendment.banned_until {
             Some(PARDONED) => standing.is_banned = false,
@@ -348,6 +361,22 @@ impl Hotel {
         }
     }
 
+    /// Notes what somebody has come to be in the group of a room.
+    pub(super) fn enlist(&mut self, room: i32, user: i32, rank: Option<GroupRank>) {
+        self.amendment(room, user, |of| of.enlisted = Some(rank.ok_or(NotInIt)));
+    }
+
+    /// Those who had rights in a room that is open have none any more, because it is a group's.
+    pub(super) fn dismiss(&mut self, room: i32, users: &[i32], now: Moment) {
+        for &user in users {
+            self.amendment(room, user, |of| of.has_rights = Some(false));
+            self.tell_room(room, Command::ReturnTo(user));
+        }
+        for id in self.people_in(room) {
+            self.refresh_rights(id, now);
+        }
+    }
+
     fn rights_given(&mut self, room: i32, user: i32, name: Option<String>, now: Moment) {
         self.amendment(room, user, |of| of.has_rights = Some(true));
         let there = self.user_in(room, user);
@@ -401,7 +430,7 @@ impl Hotel {
     }
 
     /// Has somebody in a room, their client and the room itself know what they may do there now.
-    fn refresh_rights(&mut self, id: ConnectionId, now: Moment) {
+    pub(super) fn refresh_rights(&mut self, id: ConnectionId, now: Moment) {
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -419,6 +448,7 @@ impl Hotel {
         open.amend(user, &mut standing, now.seconds());
         let rights = standing.rights(&open.record, &account.rank);
         let wired = self.house.wired.pass(&open.record, standing, account);
+        let may_build = may_build_high(&account.rank, rights);
         if let Some(stay) = guest.stay_mut() {
             (stay.standing, stay.rights) = (standing, rights);
         }
@@ -427,9 +457,29 @@ impl Hotel {
             session.send(room_packet::is_owner());
         }
         session.send(room_packet::rights(rights));
+        session.send(room_packet::build_height(may_build, self.house.building));
         self.tell_room(stay.room, Command::Entitle(stay.visit, rights, wired));
+        if !may_build {
+            self.tell_room(stay.room, Command::Build(stay.visit, Tool::Height(None)));
+        }
+        self.hand_keys(id, now);
+        self.watch_bell(stay.room);
         if rights == Rights::Owner {
             self.read_roll(id, stay.room, Roll::Rights, now);
+        }
+    }
+
+    /// Everybody in a room may show everybody else out from now on, or no longer.
+    pub(super) fn kick_wars(&mut self, room: i32, is_on: bool, now: Moment) {
+        let Some(open) = self.open.get_mut(&room) else {
+            return;
+        };
+        open.kicks_by = is_on.then_some(Moderation::EVERYBODY);
+        let record = open.record.clone();
+        for visit in self.visits.values().filter(|visit| visit.room == room) {
+            if let Some(stay) = self.guest(visit.id).and_then(|guest| guest.stay()) {
+                self.tell_of_room(visit.id, &record, stay.standing, false, now);
+            }
         }
     }
 
@@ -444,7 +494,9 @@ impl Hotel {
         let (Some(by), Some(other)) = (self.party(id), self.party(whom)) else {
             return;
         };
-        match by.may_kick(other, open.record.moderation) {
+        let mut moderation = open.record.moderation;
+        moderation.kick = open.kicks_by.unwrap_or(moderation.kick);
+        match by.may_kick(other, moderation) {
             Ok(()) => {
                 self.tell(whom, kicked());
                 self.have(whom, Order::GetOut);
@@ -614,6 +666,7 @@ impl Hotel {
             return;
         };
         open.is_muted = !open.is_muted;
+        self.office.mutes.remove(&room);
         let told = packet::room_muted(open.is_muted);
         self.tell_each(self.people_in(room), &told);
     }

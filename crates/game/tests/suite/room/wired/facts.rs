@@ -130,7 +130,7 @@ fn furniture_goes_where_its_column_and_its_height_say() {
     stage.say(visit, "go");
     let told = [
         "1=2 10=1 11=1 12=1 13=1",
-        "moved 1",
+        "item 1: 2",
         "1 slides to 3,1 at 1.5 in 500",
         "0 says go",
     ];
@@ -199,7 +199,10 @@ fn an_effect_that_waits_alone_is_told_as_it_goes() {
         news(&ear);
         stage.ticks(2, &ear).concat()
     };
-    assert_eq!(told(&[says("go"), raised()]), ["1 rolls to 2,1 at 1.0"]);
+    assert_eq!(
+        told(&[says("go"), raised()]),
+        ["1 rolls from 2,1 at 0.1 to 2,1 at 1.0"]
+    );
     let two = [says("go"), raised(), after(1, tells("done"))];
     let together = ["1 slides to 2,1 at 1.0 in 500", "0 whispers done"];
     assert_eq!(told(&two), together);

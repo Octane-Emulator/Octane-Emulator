@@ -257,7 +257,7 @@ impl Hotel {
             return;
         };
         if what == "random_friending_room" {
-            self.find_meeting_place(id, now);
+            self.find_meeting_place(id, false, now);
         } else if what.eq_ignore_ascii_case("predefined_noob_lobby") {
             session.send(forward(self.house.navigator.lobby));
         } else {
@@ -265,7 +265,8 @@ impl Hotel {
         }
     }
 
-    fn find_meeting_place(&self, id: ConnectionId, now: Moment) {
+    /// Looks for a room to meet people in. `is_told` is whether they hear as well that there is one.
+    pub(super) fn find_meeting_place(&self, id: ConnectionId, is_told: bool, now: Moment) {
         let Some(guest) = self.guest(id) else {
             return;
         };
@@ -281,7 +282,7 @@ impl Hotel {
         self.desk.ask(
             key(user),
             move |store| store.welcoming(&rooms, &categories, user, now.seconds()),
-            move |room| Message::MeetingPlaceFound { id, room },
+            move |room| Message::MeetingPlaceFound { id, is_told, room },
         );
     }
 
@@ -289,14 +290,18 @@ impl Hotel {
     pub(super) fn meeting_place_found(
         &self,
         id: ConnectionId,
+        is_told: bool,
         room: Result<Option<i32>, StoreError>,
     ) {
         let room = room.unwrap_or_else(|error| {
             tracing::error!(%error, "nobody knows where to meet people");
             None
         });
-        if let Some(session) = self.sessions.get(&id) {
-            session.send(room.map_or_else(packet::no_room_to_meet_in, forward));
+        if is_told || room.is_none() {
+            self.tell(id, packet::meeting_place(room.is_some()));
+        }
+        if let Some(room) = room {
+            self.tell(id, forward(room));
         }
     }
 }

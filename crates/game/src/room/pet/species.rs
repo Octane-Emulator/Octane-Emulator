@@ -22,6 +22,8 @@ pub struct Species {
     pub vocals: BTreeMap<Vocal, Vec<String>>,
     /// The furniture it has a use for.
     pub uses: Uses,
+    /// Whether it can swim.
+    pub swims: bool,
 }
 
 /// What an animal is seen doing, one of them at a time.

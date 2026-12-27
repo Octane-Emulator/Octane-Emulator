@@ -19,17 +19,41 @@ pub(super) struct Intent {
 pub(super) enum Act {
     /// Scratching a pet.
     Scratch(PetId),
+    /// Getting on a horse.
+    Mount(PetId),
     /// Giving a pet what they hold.
     HandOver(PetId),
+    /// Giving somebody else what they hold.
+    HandTo(VisitId),
     /// Filling a bowl with water.
     Fill(ItemId),
+    /// Using a machine.
+    Vend(ItemId),
+    /// Pressing a switch.
+    Press(ItemId),
+    /// Setting off fireworks.
+    Launch(ItemId),
+    /// Striking something until it breaks.
+    Crack(ItemId),
+    /// Stepping into a teleporter.
+    Board(ItemId),
+}
+
+impl Intent {
+    pub(super) const fn new(goal: Position, act: Act) -> Self {
+        Self { goal, act }
+    }
+
+    pub(super) const fn act(self) -> Act {
+        self.act
+    }
 }
 
 impl<C: Client> Room<C> {
     /// Has somebody walk up to a square for something. If they are beside it already they do it at
     /// once, and if there is no way there, not at all.
     pub(super) fn approach(&mut self, visit: VisitId, target: Position, act: Act) {
-        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+        let Some(visitor) = self.visitor(visit) else {
             return;
         };
         let from = visitor.unit.position();
@@ -40,12 +64,25 @@ impl<C: Client> Room<C> {
             self.perform(visit, act);
             return;
         }
-        let may_go = visitor.unit.may_walk() && visitor.cycles_to_go.is_none();
-        if may_go {
+        self.go_and(visit, goal, act);
+    }
+
+    /// Sends somebody to a square, to do something there.
+    pub(super) fn go_and(&mut self, visit: VisitId, goal: Position, act: Act) {
+        self.send(visit, goal);
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
+            && visitor.may_be_sent()
+            && visitor.unit.goal() == goal
+        {
+            visitor.intent = Some(Intent { goal, act });
+        }
+    }
+
+    /// Sends somebody to a square, if they can go anywhere.
+    pub(super) fn send(&mut self, visit: VisitId, goal: Position) {
+        let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
+        if let Some(visitor) = visitor.filter(|visitor| visitor.may_be_sent()) {
             self.ground.drive(&mut visitor.unit, goal);
-            if visitor.unit.goal() == goal {
-                visitor.intent = Some(Intent { goal, act });
-            }
         }
     }
 
@@ -72,8 +109,15 @@ impl<C: Client> Room<C> {
     fn perform(&mut self, visit: VisitId, act: Act) {
         match act {
             Act::Scratch(pet) => self.reach_pet(visit, pet),
+            Act::Mount(horse) => self.mount(visit, horse),
             Act::HandOver(pet) => self.give_pet(visit, pet),
+            Act::HandTo(whom) => self.hand_to(visit, whom),
             Act::Fill(bowl) => self.fill(bowl),
+            Act::Vend(machine) => self.vend(visit, machine),
+            Act::Press(switch) => self.press_switch(visit, switch),
+            Act::Launch(rocket) => self.launch(visit, rocket),
+            Act::Crack(item) => self.crack(visit, item),
+            Act::Board(booth) => self.board(visit, booth),
         }
     }
 }

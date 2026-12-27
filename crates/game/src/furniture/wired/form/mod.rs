@@ -611,6 +611,7 @@ impl Reading<'_> {
             },
             EffectKind::Shuffle => Deed::Shuffle(self.furni_present()?),
             EffectKind::ResetTimers => Deed::ResetTimers,
+            EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,

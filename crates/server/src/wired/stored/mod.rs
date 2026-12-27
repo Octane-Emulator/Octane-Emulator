@@ -669,8 +669,8 @@ impl Source<'_> {
             | EffectKind::Give
             | EffectKind::Take
             | EffectKind::Change => ("", 0),
-            // This one was its delay and nothing else.
-            EffectKind::ResetTimers => (self.old, LONGEST_DELAY),
+            // These were their delay and nothing else.
+            EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
             EffectKind::Say | EffectKind::SayOtherwise if rest.is_empty() => ("", 0),
             EffectKind::Toggle | EffectKind::Teleport | EffectKind::WalkTo => {
@@ -809,6 +809,7 @@ impl Source<'_> {
             EffectKind::Take => self.take(),
             EffectKind::Change => self.change(),
             EffectKind::ResetTimers => Deed::ResetTimers,
+            EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
@@ -1488,9 +1489,11 @@ impl Text {
             | Deed::Call { picks, .. }
             | Deed::Chase(picks)
             | Deed::Flee(picks) => Self::with(picks),
-            Deed::ResetTimers | Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } => {
-                Self::default()
-            }
+            Deed::ResetTimers
+            | Deed::Dim
+            | Deed::Give { .. }
+            | Deed::Take(_)
+            | Deed::Change { .. } => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,

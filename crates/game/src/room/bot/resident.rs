@@ -6,6 +6,7 @@ use crate::floor::Position;
 use crate::room::bearing::Bearing;
 use crate::room::chance::Chance;
 use crate::room::clock::{Countdown, seconds};
+use crate::room::gate::Caller;
 use crate::room::ground::Ground;
 use crate::room::visitor::Client;
 use crate::room::{Room, Who};
@@ -44,7 +45,7 @@ pub(in crate::room) struct Resident {
 
 impl Resident {
     pub(super) fn new(bot: Bot, unit: Unit) -> Self {
-        let mut bearing = Bearing::wearing(bot.effect);
+        let mut bearing = Bearing::wearing(bot.effect, None);
         bearing.set_dance(bot.dance);
         Self {
             home: unit.position(),
@@ -61,7 +62,7 @@ impl Resident {
     }
 
     /// The bot as it is to be written down.
-    pub(super) fn lodger(&self) -> Lodger {
+    pub(in crate::room) fn lodger(&self) -> Lodger {
         Lodger {
             bot: Bot {
                 dance: self.bearing.dancing(),
@@ -144,6 +145,12 @@ impl<C: Client> Room<C> {
                 lines.push((resident.bot.id, resident.bot.name.clone(), line));
             }
             let was_seated = resident.is_seated();
+            let caller = Caller {
+                keys: None,
+                gender: Some(resident.bot.gender),
+                effect: resident.bearing.effect(),
+            };
+            caller.look_ahead(&self.ground.arrangement, &mut resident.unit);
             if self.ground.step(&mut resident.unit) {
                 moved.push(Who::Bot(resident.bot.id));
             }

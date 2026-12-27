@@ -28,8 +28,6 @@ pub struct Profile {
     pub group_role: GroupRole,
     /// The numbers of all the groups they are in.
     pub groups: Vec<i32>,
-    /// Whether they are in the club.
-    pub is_in_club: bool,
     /// Their achievement score.
     pub achievement_score: i32,
     /// Their place on the leaderboard of badges, if they are on it.
@@ -43,6 +41,17 @@ pub enum Gender {
     Male,
     /// `F`.
     Female,
+}
+
+impl Gender {
+    /// The letter it goes by.
+    #[must_use]
+    pub const fn letter(self) -> &'static str {
+        match self {
+            Self::Male => "M",
+            Self::Female => "F",
+        }
+    }
 }
 
 /// What a profile picture is dressed up with, each by its number; zero is nothing.
@@ -115,12 +124,16 @@ impl Default for NameStyle {
 }
 
 /// A group, as shown with a user.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Group {
     /// The group's id.
     pub id: i32,
     /// Its name; empty for a group that has been deleted since.
     pub name: String,
+    /// The code of its badge.
+    pub badge: String,
+    /// Who may join it, by the client's number for that.
+    pub state: i32,
 }
 
 /// Somebody's place in the group a room belongs to.

@@ -69,6 +69,14 @@ pub(crate) fn allow_diagonals(
     )?)
 }
 
+/// Writes down how fast rollers go in a room.
+pub(crate) fn set_roller_speed(conn: &mut Conn, room: i32, speed: i32) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE rooms SET roller_speed = ? WHERE id = ?",
+        (speed, room),
+    )?)
+}
+
 /// What a user is to a room.
 pub(crate) fn standing(
     conn: &mut Conn,
@@ -219,6 +227,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         },
         allows_walkthrough: row.flag("allow_walkthrough")?,
         allows_diagonals: row.flag("move_diagonally")?,
+        roller_speed: row.get("roller_speed")?,
         allows_underpass: row.flag("allow_underpass")?,
         leaves_by_door: row.flag("leave_on_door_tile")?,
         idling: Idling {

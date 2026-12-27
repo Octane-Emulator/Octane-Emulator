@@ -7,9 +7,12 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{FULL, Looks, Pet, PetId, TOP_LEVEL};
 use crate::floor::height;
+use crate::furniture::{Figure, ItemId};
 use crate::room::packet::{KIND_PET, USERS, length, numbers};
 use crate::walking::Unit;
 
+const PARCEL_NAMED: Header = Header::new(546);
+const PARCEL: Header = Header::new(2380);
 const GROWN_UP: Header = Header::new(859);
 const TRICKS: Header = Header::new(1164);
 const PLEASED: Header = Header::new(1907);
@@ -21,6 +24,7 @@ const INFORMATION: Header = Header::new(2901);
 const REFUSED: Header = Header::new(2913);
 const REMOVED: Header = Header::new(3253);
 const INVENTORY: Header = Header::new(3522);
+const HORSE: Header = Header::new(1924);
 const TOO_YOUNG: Header = Header::new(9470);
 const RENAMED: Header = Header::new(10301);
 
@@ -74,7 +78,7 @@ fn write_in_room(packet: &mut PacketWriter, pet: &Pet, unit: &Unit) -> Result<()
     packet.write_bool(matches!(&pet.looks, Looks::Horse(horse) if horse.saddle.is_some()));
     // Whether it is ridden, and whether it can have offspring, be harvested, be revived and breed.
     // The second of those is said of every pet.
-    for flag in [false, false, true, false, false] {
+    for flag in [unit.is_ridden(), false, true, false, false] {
         packet.write_bool(flag);
     }
     packet.write_i32(pet.level());
@@ -85,6 +89,44 @@ fn write_in_room(packet: &mut PacketWriter, pet: &Pet, unit: &Unit) -> Result<()
     packet.write_i32(0);
     packet.write_i32(0);
     Ok(())
+}
+
+/// How a horse looks from now on. Of any other pet there is nothing to tell but its breed and colour.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes, and a colour is short.
+pub fn horse(pet: &Pet, unit: &Unit) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(HORSE);
+    for number in [unit.id(), pet.id.get(), pet.species.number, pet.breed] {
+        packet.write_i32(number);
+    }
+    packet.write_string(&pet.colour.to_lowercase())?;
+    let saddle = if let Looks::Horse(horse) = &pet.looks {
+        // How many parts there are besides the first, how many there are, and each: a layer, a part and a palette.
+        let count = if horse.saddle.is_some() { 2 } else { 1 };
+        packet.write_i32(count);
+        packet.write_i32(count + 1);
+        for layer in [2, 3] {
+            packet.write_i32(layer);
+            packet.write_i32(horse.mane);
+            packet.write_i32(horse.mane_colour);
+        }
+        horse.saddle
+    } else {
+        packet.write_i32(0);
+        packet.write_i32(0);
+        None
+    };
+    if let Some(saddle) = saddle {
+        packet.write_i32(4);
+        packet.write_i32(saddle.part);
+        packet.write_i32(saddle.palette);
+    }
+    packet.write_bool(saddle.is_some());
+    // The client hides the saddle of one that is.
+    packet.write_bool(unit.is_ridden());
+    Packet::seal(packet)
 }
 
 /// What a pet looks like, as the client reads it.
@@ -174,7 +216,7 @@ fn write_kept(packet: &mut PacketWriter, pet: &Pet) -> Result<(), WriteError> {
 /// # Errors
 ///
 /// [`WriteError`] when it has a name too long to send.
-pub fn information(pet: &Pet, now: i64, may_ride: bool) -> Result<Packet, WriteError> {
+pub fn information(pet: &Pet, now: i64, may_ride: bool, rides: bool) -> Result<Packet, WriteError> {
     let is_for_all = matches!(&pet.looks, Looks::Horse(horse) if horse.is_for_all);
     let mut packet = PacketWriter::new(INFORMATION);
     packet.write_i32(pet.id.get());
@@ -197,7 +239,8 @@ pub fn information(pet: &Pet, now: i64, may_ride: bool) -> Result<Packet, WriteE
     packet.write_string(&pet.owner.name)?;
     packet.write_i32(0);
     packet.write_bool(may_ride);
-    packet.write_bool(false);
+    // Whether it is they who are on it.
+    packet.write_bool(rides);
     packet.write_i32(0);
     packet.write_i32(i32::from(is_for_all));
     // What there is to say of plants: whether they breed, are grown and are dead, how rare they are,
@@ -328,6 +371,42 @@ pub fn refused(why: PetRefusal) -> Result<Packet, WriteError> {
     numbers(REFUSED, &[number])
 }
 
+/// Asks somebody what the pet is to be called that is in a box, and shows which it is where the box says so.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub fn parcel(id: ItemId, figure: Option<&Figure>) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(PARCEL);
+    packet.write_i32(id.get());
+    if let Some(figure) = figure {
+        packet.write_i32(figure.species);
+        packet.write_i32(figure.breed);
+        packet.write_string(&figure.colour)?;
+        packet.write_i32(0);
+        packet.write_i32(0);
+    }
+    Packet::seal(packet)
+}
+
+/// Whether the pet in a box may be called something, and what there is to say of that. If it may, the box needs no name
+/// any more.
+///
+/// # Errors
+///
+/// [`WriteError`] when what is said is too long to send.
+pub fn parcel_named(
+    id: ItemId,
+    verdict: Result<(), NameFault>,
+    detail: &str,
+) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(PARCEL_NAMED);
+    packet.write_i32(id.get());
+    packet.write_i32(verdict.map_or_else(NameFault::number, |()| 0));
+    packet.write_string(detail)?;
+    Packet::seal(packet)
+}
+
 /// What is wrong with a name for a pet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NameFault {
@@ -341,6 +420,19 @@ pub enum NameFault {
     Unseemly,
     /// The pet is somebody else's.
     NotYours,
+}
+
+impl NameFault {
+    /// What the client knows it as for a new pet. For one that has a name already the numbers are others.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::TooLong => 1,
+            Self::TooShort => 2,
+            Self::BadCharacters => 3,
+            Self::Unseemly | Self::NotYours => 4,
+        }
+    }
 }
 
 /// Tells somebody what became of renaming a pet.
