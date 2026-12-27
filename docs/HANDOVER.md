@@ -135,7 +135,9 @@ Files with the emulator's answers that are made and agree, and that somebody who
 ## Next, as proposed
 
 1. The rest of wired, as above.
-2. The rest of furniture, one behaviour at a time, and then games.
+2. Games, with the furniture that belongs to them. What else is left of furniture waits for another subject: seeds for monster
+   plants, chests and the key to press for wired, emeralds for collectibles, statues with a promise for achievements, and
+   checking sold clothing for changing one's looks.
 3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for
