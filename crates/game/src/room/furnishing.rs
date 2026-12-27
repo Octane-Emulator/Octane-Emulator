@@ -396,6 +396,9 @@ impl<C: Client> Room<C> {
             self.approach(visit, bowl.position, Act::Fill(id));
             return;
         }
+        if self.offer_parcel(visit, id) {
+            return;
+        }
         let used = self.ground.arrangement.floor_item(id);
         if used.is_some_and(|used| is_box(&used.item)) {
             self.touch_box(visit, id);
@@ -718,7 +721,7 @@ impl<C: Client> Room<C> {
         self.tell_one(visit, packet::refusal(why));
     }
 
-    fn check_total(&self) -> Result<(), Refusal> {
+    pub(super) fn check_total(&self) -> Result<(), Refusal> {
         let arrangement = &self.ground.arrangement;
         let count = arrangement.floor_items().len() + arrangement.wall_items().len();
         if count >= self.settings.furniture.total {

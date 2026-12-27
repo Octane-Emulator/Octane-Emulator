@@ -236,7 +236,15 @@ impl<C: Client> Room<C> {
             _ => drop(self.do_away_with(id)),
         }
         if let Some((item, at)) = prize.zip(at) {
-            self.put_out(item, at);
+            let tile = self.ground.layout.tile(at);
+            let prize = FloorItem {
+                item,
+                position: at,
+                rotation: Direction::North,
+                z: tile.map_or(0.0, |tile| tile.stack_height()),
+            };
+            self.tell(crate::furniture::packet::floor_item_changed(&prize));
+            self.put_out(&prize);
         }
     }
 
@@ -266,22 +274,14 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts something in the room that nobody has put there.
-    fn put_out(&mut self, item: Item, position: Position) {
-        let tile = self.ground.layout.tile(position);
-        let placed = FloorItem {
-            item,
-            position,
-            rotation: Direction::North,
-            z: tile.map_or(0.0, |tile| tile.stack_height()),
-        };
+    pub(super) fn put_out(&mut self, placed: &FloorItem) {
         let squares: Vec<Position> = placed.footprint().collect();
         self.ground.arrangement.put(placed.clone());
         self.wire(placed.item.id, None);
-        self.tell(crate::furniture::packet::floor_item_changed(&placed));
-        self.tell(crate::furniture::packet::floor_item_added(&placed));
+        self.tell(crate::furniture::packet::floor_item_added(placed));
         self.tell_heights(&squares);
         self.settle_people(&squares);
-        self.ledger.enter(Entry::Changed((&placed).into()));
+        self.ledger.enter(Entry::Changed(placed.into()));
         self.heed(&placed.item);
     }
 }

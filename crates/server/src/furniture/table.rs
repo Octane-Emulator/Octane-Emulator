@@ -6,8 +6,8 @@ use std::sync::Arc;
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, TxOpts, params};
 use polaris_game::furniture::{
-    Cracks, Crest, CrestLook, Drawing, Kind, Lights, Limited, Membership, Mount, Nature, Record,
-    Service, Shuffle, Spot,
+    Cracks, Crest, CrestLook, Drawing, Kind, Lights, Limited, Membership, Mount, Nature, Parcel,
+    Record, Service, Shuffle, Spot,
 };
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
@@ -366,6 +366,7 @@ fn article(row: &mut Columns, cracks: &mut HashMap<i32, Cracks>) -> Result<Artic
                 costumes: Service::costumes(&details)
                     .filter(|_| behaviour.eq_ignore_ascii_case("effect_gate")),
                 cracks: cracks.remove(&id),
+                parcel: Parcel::of(&name, &details),
             },
             drawing: Drawing::default(),
             name,

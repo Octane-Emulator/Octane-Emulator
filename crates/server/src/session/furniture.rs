@@ -22,6 +22,7 @@ const PASS_THROUGH: Header = Header::new(2765);
 const SHUFFLE: Header = Header::new(3617);
 const TINT: Header = Header::new(2880);
 const DRESS: Header = Header::new(2209);
+const NAME_PARCEL: Header = Header::new(3698);
 const REDEEM: Header = Header::new(3374);
 const NAME_CLOTHES: Header = Header::new(2850);
 const PUT_AWAY: Header = Header::new(2814);
@@ -86,6 +87,8 @@ pub enum FurnitureRequest {
     Tint(ItemId, [i32; 3]),
     /// Somebody has a mannequin wear what they do.
     Dress(ItemId),
+    /// Somebody opens a box with a pet in it, and calls that this.
+    NameParcel(ItemId, String),
     /// Somebody wants the clothing in it in their wardrobe.
     Redeem(ItemId),
     /// Somebody gives what a mannequin wears a name.
@@ -138,6 +141,13 @@ impl FurnitureRequest {
             ROLL_DICE => Handling::Roll,
             PUT_DICE_BACK => Handling::PutBack,
             SPIN_WHEEL => Handling::Spin,
+            NAME_PARCEL => {
+                let item = ItemId::new(body.read_i32()?);
+                return Ok(Some(Self::NameParcel(
+                    item,
+                    body.read_string()?.into_owned(),
+                )));
+            }
             REDEEM => return Ok(Some(Self::Redeem(ItemId::new(body.read_i32()?)))),
             PUT_AWAY => return Ok(Some(Self::PutAway)),
             HAND_TO => return Ok(Some(Self::HandTo(body.read_i32()?))),

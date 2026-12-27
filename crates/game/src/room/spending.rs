@@ -2,16 +2,46 @@
 
 use super::Room;
 use super::adorning::Objection;
+use super::command::Placement;
 use super::ledger::Entry;
+use super::pet::packet::{self as pet_packet, NameFault, PetRefusal};
+use super::pet::{Pet, PetEntry};
+use super::rights::{Licence, Rights};
 use super::visitor::{Client, VisitId};
-use crate::furniture::ItemId;
+use crate::floor::Direction;
+use crate::furniture::{FloorItem, Item, ItemId};
 
 /// What somebody uses something up for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum End {
     /// To have what is in it in their wardrobe.
     Clothes,
+    /// To have the pet that is in it, and call it something.
+    Parcel(Box<Naming>),
 }
+
+/// What somebody calls the pet that is in a box.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Naming {
+    /// The name.
+    pub name: String,
+    /// What the hotel has against it, and what there is to say of that.
+    pub fault: Option<(NameFault, String)>,
+    /// What they may do that others may not.
+    pub licence: Licence,
+}
+
+/// What was in a box.
+#[derive(Debug)]
+pub struct Unpacked {
+    /// The pet.
+    pub pet: Pet,
+    /// What it lies in.
+    pub nest: Option<Item>,
+}
+
+/// Which way a pet lies in what was in the box with it.
+const NEST_FACES: Direction = Direction::South;
 
 impl<C: Client> Room<C> {
     /// Whether the hotel is seeing to what something becomes. It stays where it is until then.
@@ -26,6 +56,10 @@ impl<C: Client> Room<C> {
 
     /// Somebody uses up something of theirs, which is theirs for good.
     pub(super) fn use_up(&mut self, visit: VisitId, id: ItemId, end: End) {
+        if let End::Parcel(naming) = &end {
+            self.open_parcel(visit, id, naming);
+            return;
+        }
         let Some(user) = self.visitor(visit).map(|visitor| visitor.profile.id) else {
             return;
         };
@@ -44,6 +78,108 @@ impl<C: Client> Room<C> {
         self.ledger
             .enter(Entry::UsedUp(visit, end, Box::new(item.clone())));
         self.spending.push(id);
+    }
+
+    /// Somebody opens a box of theirs with a pet in it, which is called this from now on.
+    fn open_parcel(&mut self, visit: VisitId, id: ItemId, naming: &Naming) {
+        let Some((user, rights)) = self.visitor(visit).map(|v| (v.profile.id, v.rights)) else {
+            return;
+        };
+        let item = self.ground.arrangement.item(id);
+        let is_theirs = |item: &&Item| item.owner.id == user && item.rented_for < 0;
+        let Some(item) = item.filter(is_theirs).cloned() else {
+            self.tell_one(visit, pet_packet::parcel_named(id, Ok(()), ""));
+            return;
+        };
+        let is_welcome =
+            rights == Rights::Owner || naming.licence.anywhere || self.settings.pets.welcomes_all;
+        if !is_welcome {
+            self.tell_one(visit, pet_packet::refused(PetRefusal::NotWelcome));
+            return;
+        }
+        if let Some((fault, detail)) = &naming.fault {
+            self.tell_one(visit, pet_packet::parcel_named(id, Err(*fault), detail));
+            return;
+        }
+        let is_full = self.companions.len() >= self.settings.pets.limit;
+        if is_full && !naming.licence.without_limit {
+            self.tell_one(visit, pet_packet::refused(PetRefusal::TooMany));
+            return;
+        }
+        if !self.is_going(id) {
+            let end = End::Parcel(Box::new(naming.clone()));
+            self.ledger.enter(Entry::UsedUp(visit, end, Box::new(item)));
+            self.spending.push(id);
+        }
+    }
+
+    /// Somebody uses a box with a pet in it, and is asked what to call that. Whether it is one, and there is room for
+    /// another pet.
+    pub(super) fn offer_parcel(&self, visit: VisitId, id: ItemId) -> bool {
+        let Some(item) = self.ground.arrangement.item(id) else {
+            return false;
+        };
+        let parcel = item.definition.service.parcel.as_ref();
+        let Some(parcel) = parcel.filter(|parcel| parcel.opens) else {
+            return false;
+        };
+        if self.companions.len() >= self.settings.pets.limit {
+            return false;
+        }
+        let figure = parcel.figure(&item.state);
+        self.tell_one(visit, pet_packet::parcel(id, figure.as_ref()));
+        true
+    }
+
+    /// A box is open: it makes way for what was in it.
+    pub(super) fn unpack(&mut self, id: ItemId, unpacked: Unpacked) {
+        let Unpacked { pet, nest } = unpacked;
+        let known = self.spending.len();
+        self.spending.retain(|&other| other != id);
+        let was = self.ground.arrangement.floor_item(id).cloned();
+        let Some(was) = was.filter(|_| self.spending.len() < known) else {
+            // It is nowhere to come out of.
+            self.ledger
+                .enter(Entry::Pet(PetEntry::MovedOut(Box::new(pet))));
+            if let Some(nest) = nest {
+                self.ledger.enter(Entry::Cleared(vec![nest]));
+            }
+            return;
+        };
+        self.take_out(id);
+        if let Some(nest) = nest {
+            self.lay_out(nest, &was);
+        }
+        self.bring_out(pet, was.position, was.z);
+    }
+
+    /// Puts what a pet lies in where its box was, or gives it to whoever's it is if it does not fit.
+    ///
+    /// It stands there as if they had put it down themselves.
+    fn lay_out(&mut self, mut nest: Item, was: &FloorItem) {
+        let at = was.position;
+        let by = self.visit_by(nest.owner.id);
+        let z = self.check_total().and_then(|()| {
+            let occupied = &self.ground.occupied;
+            let others = by.map_or_else(|| occupied.clone(), |by| self.others(by));
+            self.site(&others).place(&nest, at, NEST_FACES)
+        });
+        let z = z.map(|z| match by {
+            Some(by) => {
+                nest.allows_underpass = self.tools_of(by).allows_underpass;
+                self.built_at(by, &Placement::Floor(at, NEST_FACES), z)
+            }
+            None => z,
+        });
+        match z {
+            Ok(z) => self.put_out(&FloorItem {
+                item: nest,
+                position: at,
+                rotation: NEST_FACES,
+                z,
+            }),
+            Err(_) => self.ledger.enter(Entry::Cleared(vec![nest])),
+        }
     }
 
     /// The hotel has seen to it: something is used up, or stays what it was.

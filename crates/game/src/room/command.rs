@@ -18,7 +18,7 @@ use super::pet::{Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
-use super::spending::End;
+use super::spending::{End, Unpacked};
 use super::sticking::Writing;
 use super::survey::Question;
 use super::visitor::VisitId;
@@ -173,6 +173,8 @@ pub enum Command<C> {
     /// The hotel has seen to something that was [used up](super::Entry::UsedUp). If this is so it is gone, and otherwise it
     /// stays what it was.
     Spent(ItemId, bool),
+    /// A box that was [opened](super::Entry::UsedUp) is empty: this was in it.
+    Unpack(ItemId, Box<Unpacked>),
     /// Where a teleporter leads that somebody is in, as the room has [asked](super::Entry::Boarded).
     Lead(VisitId, Lead),
     /// Somebody wants two teleporters to lead to each other.

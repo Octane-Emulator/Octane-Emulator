@@ -8,7 +8,7 @@ use polaris_game::room::pet::{
 };
 use polaris_game::walking::Status;
 use polaris_game::{Direction, Pet, PetId, Position};
-use polaris_server::pet::{Fauna, Whereabouts};
+use polaris_server::pet::{Fauna, Newborn, Unpacking, Whereabouts};
 use polaris_server::sample;
 use polaris_server::store::Store;
 
@@ -266,4 +266,43 @@ fn a_pet_to_test_with_is_one() {
     pet.born = kept.born;
     let fauna = Fauna::default();
     assert_eq!(hotel.store.pets_of(7, &fauna).unwrap()[0], pet);
+}
+
+#[test]
+fn a_pet_comes_out_of_a_box_only_when_there_is_one() {
+    let Some(hotel) = hotel_with_pets() else {
+        return;
+    };
+    hotel.run(
+        "INSERT INTO items (id, user_id, room_id, item_id, extra_data) VALUES (700, 7, 5, 90, ''), (701, 7, 5, 90, '');\n",
+    );
+    let unpacking = |item, owner| Unpacking {
+        item,
+        owner,
+        name: "Bo".to_owned(),
+        pet: Newborn {
+            species: 26,
+            breed: 0,
+            colour: "FFFFFF".to_owned(),
+            looks: Some("5 0 -1 0".to_owned()),
+        },
+        nest: (item == 700).then_some(90),
+        now: 1_000,
+    };
+    let fauna = Fauna::default();
+    let unpack = |item, owner| hotel.store.unpack(&unpacking(item, owner), &fauna).unwrap();
+    assert!(unpack(700, 8).is_none(), "not theirs");
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM users_pets"), "6");
+
+    let (pet, nest) = unpack(700, 7).unwrap();
+    assert_eq!((&*pet.name, pet.owner.id, pet.born), ("Bo", 7, 1_000));
+    assert_eq!(pet.looks, Looks::Gnome("5 0 -1 0".to_owned()));
+    let nest = nest.unwrap();
+    assert_eq!((nest.article, nest.owner, nest.place.room), (90, 7, 0));
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM items WHERE id = 700"), "0");
+    assert!(unpack(700, 7).is_none(), "it is gone");
+
+    let (_, nest) = unpack(701, 7).unwrap();
+    assert_eq!(nest, None);
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM items"), "1");
 }

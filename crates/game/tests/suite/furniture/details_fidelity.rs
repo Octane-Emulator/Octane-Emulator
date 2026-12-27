@@ -20,7 +20,7 @@ fn golden() -> String {
     std::fs::read_to_string(path).unwrap()
 }
 
-fn hex(packet: &Packet) -> String {
+pub(super) fn hex(packet: &Packet) -> String {
     use std::fmt::Write;
     packet.frame().iter().fold(String::new(), |mut hex, byte| {
         write!(hex, "{byte:02x}").unwrap();
@@ -28,7 +28,7 @@ fn hex(packet: &Packet) -> String {
     })
 }
 
-fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
+pub(super) fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
     let item = Item {
         id: ItemId::new(77),
         definition: Arc::new(Definition {

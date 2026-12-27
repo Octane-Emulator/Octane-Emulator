@@ -82,6 +82,18 @@ impl<C: Client> Room<C> {
         self.show_pet(id);
     }
 
+    /// Has a pet come out of something that stood here.
+    pub(in crate::room) fn bring_out(&mut self, pet: Pet, position: Position, height: f64) {
+        let id = pet.id;
+        self.house(pet, position, height, Direction::North);
+        if let Some(companion) = self.companions.last() {
+            let lodging = companion.lodging();
+            self.ledger
+                .enter(Entry::Pet(PetEntry::Changed(Box::new(lodging))));
+        }
+        self.show_pet(id);
+    }
+
     /// Where a pet goes, and where whoever brings it is.
     fn check_pet(
         &self,

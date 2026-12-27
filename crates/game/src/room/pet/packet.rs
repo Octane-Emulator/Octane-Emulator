@@ -7,9 +7,12 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{FULL, Looks, Pet, PetId, TOP_LEVEL};
 use crate::floor::height;
+use crate::furniture::{Figure, ItemId};
 use crate::room::packet::{KIND_PET, USERS, length, numbers};
 use crate::walking::Unit;
 
+const PARCEL_NAMED: Header = Header::new(546);
+const PARCEL: Header = Header::new(2380);
 const GROWN_UP: Header = Header::new(859);
 const TRICKS: Header = Header::new(1164);
 const PLEASED: Header = Header::new(1907);
@@ -328,6 +331,42 @@ pub fn refused(why: PetRefusal) -> Result<Packet, WriteError> {
     numbers(REFUSED, &[number])
 }
 
+/// Asks somebody what the pet is to be called that is in a box, and shows which it is where the box says so.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub fn parcel(id: ItemId, figure: Option<&Figure>) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(PARCEL);
+    packet.write_i32(id.get());
+    if let Some(figure) = figure {
+        packet.write_i32(figure.species);
+        packet.write_i32(figure.breed);
+        packet.write_string(&figure.colour)?;
+        packet.write_i32(0);
+        packet.write_i32(0);
+    }
+    Packet::seal(packet)
+}
+
+/// Whether the pet in a box may be called something, and what there is to say of that. If it may, the box needs no name
+/// any more.
+///
+/// # Errors
+///
+/// [`WriteError`] when what is said is too long to send.
+pub fn parcel_named(
+    id: ItemId,
+    verdict: Result<(), NameFault>,
+    detail: &str,
+) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(PARCEL_NAMED);
+    packet.write_i32(id.get());
+    packet.write_i32(verdict.map_or_else(NameFault::number, |()| 0));
+    packet.write_string(detail)?;
+    Packet::seal(packet)
+}
+
 /// What is wrong with a name for a pet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NameFault {
@@ -341,6 +380,19 @@ pub enum NameFault {
     Unseemly,
     /// The pet is somebody else's.
     NotYours,
+}
+
+impl NameFault {
+    /// What the client knows it as for a new pet. For one that has a name already the numbers are others.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::TooLong => 1,
+            Self::TooShort => 2,
+            Self::BadCharacters => 3,
+            Self::Unseemly | Self::NotYours => 4,
+        }
+    }
 }
 
 /// Tells somebody what became of renaming a pet.

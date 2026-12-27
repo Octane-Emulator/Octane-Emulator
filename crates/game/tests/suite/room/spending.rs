@@ -61,7 +61,7 @@ fn what_somebody_uses_up_stays_until_the_hotel_has_seen_to_it() {
 #[test]
 fn only_what_is_somebodys_own_for_good_is_used_up() {
     for (user, rights, rented_for, right) in [
-        (1, Rights::Controller, -1, &["used up 5"][..]),
+        (1, Rights::Given, -1, &["used up 5"][..]),
         (1, Rights::None, -1, &["may not"]),
         (1, Rights::None, 60, &["may not"]),
         (1, Rights::Owner, 60, &[]),

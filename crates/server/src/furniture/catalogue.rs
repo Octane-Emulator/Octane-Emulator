@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Crest, FloorItem, Limited, Mount, Owner, WallItem, WallPlace};
+use polaris_game::furniture::details::Details;
+use polaris_game::furniture::{
+    Crest, FloorItem, Limited, Mount, Owner, Shown, WallItem, WallPlace, rarity, seeded,
+};
 use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
 use super::{Category, Make};
@@ -172,6 +175,13 @@ impl FromIterator<Article> for Catalogue {
     }
 }
 
+/// A number that has nothing to do with the number of a copy, but is always the same for it.
+fn luck(item: i32) -> u64 {
+    let mut mixed = u64::from(item.unsigned_abs()).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    mixed ^ (mixed >> 31)
+}
+
 impl Catalogue {
     /// A piece, by its number.
     #[must_use]
@@ -260,7 +270,11 @@ impl Catalogue {
         let name = names
             .entry(stored.owner)
             .or_insert_with(|| stored.owner_name.into());
-        let state = if stored.state.is_empty() {
+        let is_seed = article.definition.kind.shown == Shown::Details(Details::Rarity);
+        let state = if is_seed && rarity(&stored.state).is_none() {
+            // It is never written down, and so has to be the same whenever anybody asks.
+            seeded(&article.definition.name, luck(stored.id))
+        } else if stored.state.is_empty() {
             "0".to_owned()
         } else {
             article.definition.kind.begins_in(stored.state)

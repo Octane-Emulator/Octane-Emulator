@@ -25,6 +25,7 @@ mod furnished;
 mod gift;
 mod item;
 mod kind;
+mod parcel;
 mod service;
 
 pub use arrangement::Arrangement;
@@ -39,4 +40,5 @@ pub use kind::{
     Conduct, Crackable, Footing, Gate, Goods, Helper, Kind, Nature, PetFixture, Reach, Rule, Shown,
     Teleporter, Tread, Usage, Yields,
 };
+pub use parcel::{Figure, Parcel, rarity, seeded};
 pub use service::{Cracks, Membership, Service, Shuffle};

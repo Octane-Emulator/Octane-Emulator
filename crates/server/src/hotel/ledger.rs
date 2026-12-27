@@ -60,6 +60,9 @@ impl Hotel {
             }
             Entry::Broken(broken) => self.broken(room, broken),
             Entry::UsedUp(visit, End::Clothes, item) => self.redeem_clothing(visit, &item),
+            Entry::UsedUp(visit, End::Parcel(naming), item) => {
+                self.open_parcel(visit, *naming, &item, now);
+            }
             Entry::Departed(visit) => self.departed(visit, now),
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             entry => self.furniture_entered(entry),

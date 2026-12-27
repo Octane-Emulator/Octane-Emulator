@@ -2,6 +2,8 @@
 
 use super::super::room::profile::Gender;
 
+use super::parcel::Parcel;
+
 /// What a piece of furniture does for people, as the catalogue lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Service {
@@ -18,6 +20,8 @@ pub struct Service {
     pub costumes: Option<Vec<i32>>,
     /// What it takes to break it, and what is in it, if it is something that breaks.
     pub cracks: Option<Cracks>,
+    /// The pet that is in it, if it is a box with one.
+    pub parcel: Option<Parcel>,
 }
 
 /// What it takes to break something, and what is in it.

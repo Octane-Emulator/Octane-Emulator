@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Row, params};
+use mysql::{PooledConn, Row, TxOpts, params};
 use polaris_game::floor::{Direction, Position};
 use polaris_game::furniture::Owner;
 use polaris_game::room::pet::{
@@ -13,7 +13,9 @@ use polaris_game::walking::Status;
 use polaris_game::{Pet, PetId};
 use polaris_persistence::Prepared;
 
-use super::{Breed, Fauna, Whereabouts};
+use super::{Breed, Fauna, Unpacking, Whereabouts};
+use crate::furniture::{StoredItem, table as furniture};
+use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -76,6 +78,58 @@ pub(crate) fn one<C: Queryable>(
     let row: Option<Row> = conn.exec_first(format!("{PETS} WHERE p.id = ?"), (pet,))?;
     row.map(|row| Ok(lodging(&mut Columns(row), fauna)?.pet))
         .transpose()
+}
+
+/// Has a pet come out of a box, which is gone then, and a piece it lies in. `None` when there is no such box of theirs.
+pub(crate) fn unpack(
+    conn: &mut Conn,
+    unpacking: &Unpacking,
+    fauna: &Fauna,
+) -> Result<Option<(Pet, Option<StoredItem>)>, StoreError> {
+    let Unpacking {
+        item,
+        owner,
+        name,
+        pet,
+        nest,
+        now,
+    } = unpacking;
+    let mut work = conn.transaction(TxOpts::default())?;
+    let gone = work
+        .exec_iter(
+            "DELETE FROM items WHERE id = ? AND user_id = ?",
+            (item, owner),
+        )?
+        .affected_rows();
+    if gone != 1 {
+        work.rollback()?;
+        return Ok(None);
+    }
+    let born = id_of(&work.exec_iter(
+        "INSERT INTO users_pets (user_id, room_id, name, race, type, color, experience, \
+             energy, respect, created) VALUES (?, 0, ?, ?, ?, ?, 0, 100, 0, ?)",
+        (owner, name, pet.breed, pet.species, &pet.colour, now),
+    )?);
+    if let Some(looks) = &pet.looks {
+        work.exec_drop(
+            "UPDATE users_pets SET gnome_data = ? WHERE id = ?",
+            (looks, born),
+        )?;
+    }
+    let Some(born) = one(&mut work, born, fauna)? else {
+        work.rollback()?;
+        return Ok(None);
+    };
+    let mut lies_in = None;
+    if let Some(article) = nest {
+        let nest = id_of(&work.exec_iter(
+            "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
+            (owner, article),
+        )?);
+        lies_in = furniture::one(&mut work, nest)?;
+    }
+    work.commit()?;
+    Ok(Some((born, lies_in)))
 }
 
 /// Where the pets of somebody are that are in a room.

@@ -26,7 +26,7 @@ use crate::friend::{
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Remains, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
-use crate::pet::{Fauna, Whereabouts, table as pets};
+use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
 use crate::purse::{Booking, Verdict, table as money};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
@@ -373,6 +373,14 @@ impl Store for MySqlStore {
 
     fn pets_of(&self, user: i32, fauna: &Fauna) -> Result<Vec<Pet>, StoreError> {
         pets::of_user(&mut self.database.conn()?, user, fauna)
+    }
+
+    fn unpack(
+        &self,
+        unpacking: &Unpacking,
+        fauna: &Fauna,
+    ) -> Result<Option<(Pet, Option<StoredItem>)>, StoreError> {
+        pets::unpack(&mut self.database.conn()?, unpacking, fauna)
     }
 
     fn pets_out(&self, user: i32) -> Result<Vec<Whereabouts>, StoreError> {

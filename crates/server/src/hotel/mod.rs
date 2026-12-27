@@ -37,6 +37,7 @@ mod moderation;
 mod money;
 mod navigator;
 mod notes;
+mod parcels;
 mod pets;
 mod reception;
 mod regime;
@@ -348,6 +349,8 @@ pub enum Message {
     Gift(Box<gifts::News>),
     /// Something has become of what somebody has broken.
     Broken(Box<cracking::News>),
+    /// A box with a pet in it is open, or not.
+    Unpacked(Box<parcels::News>),
     /// Somebody has clothing in their wardrobe that came as furniture, or not.
     Redeemed(clothing::Redeeming, Result<bool, StoreError>),
     /// Something has become of somebody's membership of a club.
@@ -750,6 +753,7 @@ impl Hotel {
             Message::Buying(news) => self.buying_moved(*news, now),
             Message::Renewed(renewal) => self.renewed(*renewal, now),
             Message::Broken(news) => self.cracking_moved(*news, now),
+            Message::Unpacked(news) => self.parcel_opened(*news, now),
             Message::Redeemed(redeeming, redeemed) => {
                 self.clothing_redeemed(&redeeming, redeemed);
             }

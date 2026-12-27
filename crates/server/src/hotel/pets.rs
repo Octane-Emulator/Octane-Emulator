@@ -9,6 +9,7 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
+use crate::account::Rank;
 use crate::command::packet::alert;
 use crate::furniture::packet::out_of_date;
 use crate::pet::{Whereabouts, packet::whereabouts};
@@ -21,6 +22,14 @@ const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
 const DECORATES: &str = "acc_placefurni";
 /// Whoever holds this may have as many as they like, in a room and of their own.
 pub(super) const HAS_ANY_NUMBER: &str = "acc_unlimited_pets";
+
+/// What people of a rank may do with pets they bring into a room.
+pub(super) fn placing_licence(rank: &Rank) -> Licence {
+    Licence {
+        anywhere: rank.holds(OWNS_ANY_ROOM) || rank.holds(DECORATES),
+        without_limit: rank.holds(HAS_ANY_NUMBER),
+    }
+}
 
 impl Hotel {
     /// A client wants to know what pets somebody has.
@@ -51,11 +60,7 @@ impl Hotel {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
-        let rank = &guest.account.rank;
-        let licence = Licence {
-            anywhere: rank.holds(OWNS_ANY_ROOM) || rank.holds(DECORATES),
-            without_limit: rank.holds(HAS_ANY_NUMBER),
-        };
+        let licence = placing_licence(&guest.account.rank);
         if let Some(pet) = guest.pets.send(pet, visit) {
             // The hotel may have learnt something about animals since it was last in a room.
             let pet = Pet {

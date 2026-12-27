@@ -128,6 +128,7 @@ impl Hotel {
                 self.act(id, |visit| Command::Adorn(visit, item, Adorning::Dress));
             }
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
+            FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
             FurnitureRequest::Redeem(item) => {
                 self.act(id, |visit| Command::UseUp(visit, item, End::Clothes));
             }

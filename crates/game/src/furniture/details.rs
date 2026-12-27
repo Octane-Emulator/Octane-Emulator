@@ -6,6 +6,7 @@
 use polaris_protocol::{PacketWriter, WriteError};
 
 use super::packet::length;
+use super::parcel::rarity;
 
 /// What says that a state is made up of names and what each stands for, a list of texts, one text with a
 /// number, or a list of numbers.
@@ -25,6 +26,8 @@ pub enum Details {
     Mannequin,
     /// Clothes that are still packed.
     Clothing,
+    /// How rare the plant is that grows from it.
+    Rarity,
     /// Who have locked it together, how they looked and when it was.
     Lock,
     /// Its state, and the colour it has been given.
@@ -596,6 +599,10 @@ pub(super) fn write(
             named(packet, &all)
         }
         Details::Clothing => listed(packet, &[""]),
+        Details::Rarity => {
+            let rarity = rarity(state).unwrap_or(0).to_string();
+            named(packet, &[("rarity", &rarity)])
+        }
         Details::Lock => match *parts(state, '\t').as_slice() {
             [_, one, other, look, other_look, since] => {
                 listed(packet, &["1", one, other, look, other_look, since])

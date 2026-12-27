@@ -88,7 +88,7 @@ pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use rolling::RollerRules;
-pub use spending::End;
+pub use spending::{End, Naming, Unpacked};
 pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
@@ -718,6 +718,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Dim(visit, dimming) => self.dim(visit, &dimming),
             Command::BreakUp(item, prize) => self.break_up(item, prize.map(|prize| *prize)),
             Command::UseUp(visit, item, end) => self.use_up(visit, item, end),
+            Command::Unpack(item, unpacked) => self.unpack(item, *unpacked),
             Command::Spent(item, is_gone) => self.spent(item, is_gone),
             Command::Lead(visit, lead) => self.lead(visit, lead),
             Command::Relink(visit, one, other) => self.relink(visit, one, other),

@@ -752,7 +752,14 @@ impl Hotel {
         let care = &self.house.pets;
         let censor = |name: &str| self.editor.censor_for(name, &guest.account);
         let verdict = care.check_name(name, censor);
-        let detail = match verdict {
+        let detail = self.name_remark(name, verdict);
+        self.tell(id, breeds::name_checked(verdict, &detail));
+    }
+
+    /// What there is to say of a verdict on a name for a pet: what is wrong with it.
+    pub(super) fn name_remark(&self, name: &str, verdict: Result<(), NameFault>) -> String {
+        let care = &self.house.pets;
+        match verdict {
             Ok(()) => name.to_owned(),
             Err(NameFault::TooLong) => care.name_length.end().to_string(),
             Err(NameFault::TooShort) => care.name_length.start().to_string(),
@@ -766,7 +773,6 @@ impl Hotel {
                 signs
             }
             Err(NameFault::Unseemly | NameFault::NotYours) => String::new(),
-        };
-        self.tell(id, breeds::name_checked(verdict, &detail));
+        }
     }
 }

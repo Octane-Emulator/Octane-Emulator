@@ -1003,7 +1003,7 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
         "vimeo" => showing(Details::Values(Values::Vimeo), SOLID),
         "vote_counter" => showing(Details::Votes, SOLID),
         "youtube" => showing(Details::Video, SOLID),
-        "monsterplant_seed" => special(SOLID),
+        "monsterplant_seed" => showing(Details::Rarity, SOLID),
         "conf_area_hide" | "wf_conf_area_hide" => used_by(
             Usage::Rights,
             showing(Details::Values(Values::HiddenArea), SOLID),

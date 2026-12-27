@@ -265,7 +265,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The visit of whoever has this number in the hotel, if they are here.
-    fn visit_by(&self, user: i32) -> Option<VisitId> {
+    pub(super) fn visit_by(&self, user: i32) -> Option<VisitId> {
         let found = self.visitors.iter().find(|v| v.profile.id == user);
         found.map(|visitor| visitor.visit)
     }

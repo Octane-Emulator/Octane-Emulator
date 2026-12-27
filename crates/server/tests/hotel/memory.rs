@@ -30,7 +30,7 @@ use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
-use polaris_server::pet::{Breed, Fauna, Whereabouts};
+use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
@@ -1149,6 +1149,33 @@ impl Store for Memory {
     fn pets_of(&self, user: i32, fauna: &Fauna) -> Result<Vec<Pet>, StoreError> {
         let pets = self.pets_in(0, fauna)?.into_iter().map(|l| l.pet);
         Ok(pets.filter(|pet| pet.owner.id == user).collect())
+    }
+
+    fn unpack(
+        &self,
+        unpacking: &Unpacking,
+        fauna: &Fauna,
+    ) -> Result<Option<(Pet, Option<StoredItem>)>, StoreError> {
+        let mut tables = self.tables()?;
+        let last = tables.furniture.keys().max().copied().unwrap_or(0);
+        if tables.furniture.remove(&unpacking.item).is_none() {
+            return Ok(None);
+        }
+        let pet = Pet {
+            name: unpacking.name.clone(),
+            species: fauna.species(unpacking.pet.species),
+            breed: unpacking.pet.breed,
+            ..sample::pet(tables.pets.len().try_into().unwrap(), unpacking.owner)
+        };
+        tables.shelter(pet.clone(), 0, 0, 0);
+        let nest = unpacking.nest.map(|article| StoredItem {
+            article,
+            ..sample::stored(last + 1, unpacking.owner)
+        });
+        if let Some(nest) = &nest {
+            tables.furniture.insert(nest.id, nest.clone());
+        }
+        Ok(Some((pet, nest)))
     }
 
     fn pets_out(&self, user: i32) -> Result<Vec<Whereabouts>, StoreError> {

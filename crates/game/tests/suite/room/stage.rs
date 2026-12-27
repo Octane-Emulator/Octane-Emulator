@@ -422,6 +422,34 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             .collect::<Vec<_>>()
             .join(", "),
         1451 => format!("{} are picked up at once", body.read_i32().unwrap()),
+        _ => of_boxes(header, body),
+    }
+}
+
+/// Packets about boxes with a pet in them.
+fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
+    match header {
+        546 => {
+            let [id, verdict] = std::array::from_fn(|_| body.read_i32().unwrap());
+            format!(
+                "box {id} is named: {verdict} {}",
+                body.read_string().unwrap()
+            )
+        }
+        2380 => {
+            let id = body.read_i32().unwrap();
+            // Which it is follows where the box says so.
+            let which = body.read_i32().map_or_else(
+                |_| String::new(),
+                |species| {
+                    let breed = body.read_i32().unwrap();
+                    let colour = body.read_string().unwrap().into_owned();
+                    body.read_bytes(8).unwrap();
+                    format!(": {species} {breed} {colour}")
+                },
+            );
+            format!("box {id} asks for a name{which}")
+        }
         other => panic!("a packet the tests do not know: {other}"),
     }
 }

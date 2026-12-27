@@ -58,13 +58,7 @@ pub fn breeds(pet: &str, breeds: &[&Breed]) -> Result<Packet, WriteError> {
 /// [`WriteError`] when what is said is too long to send.
 pub fn name_checked(verdict: Result<(), NameFault>, detail: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(NAME_CHECKED);
-    packet.write_i32(match verdict {
-        Ok(()) => 0,
-        Err(NameFault::TooLong) => 1,
-        Err(NameFault::TooShort) => 2,
-        Err(NameFault::BadCharacters) => 3,
-        Err(NameFault::Unseemly | NameFault::NotYours) => 4,
-    });
+    packet.write_i32(verdict.map_or_else(NameFault::number, |()| 0));
     packet.write_string(detail)?;
     Packet::seal(packet)
 }

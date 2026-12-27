@@ -41,7 +41,7 @@ use crate::guild::records::GuildRecords;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::moderation::records::ModerationRecords;
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
-use crate::pet::{Fauna, Whereabouts};
+use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::purse::{Booking, Verdict};
 use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
@@ -516,6 +516,18 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn pets_of(&self, user: i32, fauna: &Fauna) -> Result<Vec<Pet>, StoreError>;
+
+    /// Has a pet come out of a box, which is gone then, and a piece it lies in. `None` when there is no such box of
+    /// theirs.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn unpack(
+        &self,
+        unpacking: &Unpacking,
+        fauna: &Fauna,
+    ) -> Result<Option<(Pet, Option<StoredItem>)>, StoreError>;
 
     /// The pets a user has that are in rooms, and in which.
     ///
