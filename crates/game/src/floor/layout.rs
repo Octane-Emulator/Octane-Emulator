@@ -233,6 +233,28 @@ impl Layout {
         self.tile(self.step(from, direction, 0)?)
     }
 
+    /// Whether a square leads up to one beside it, corners included, that is one higher.
+    pub(crate) fn is_step(&self, position: Position) -> bool {
+        self.tile(position).is_some_and(|tile| {
+            let around = (0..8).map(Direction::from_rotation);
+            around
+                .filter_map(|side| self.tile_in_front(position, side))
+                .any(|beside| beside.model_height() == tile.model_height().saturating_add(1))
+        })
+    }
+
+    /// How high the floor itself is in the middle of a square: half as high again as the square where it is a step.
+    pub(crate) fn altitude(&self, position: Position) -> f64 {
+        let height = self
+            .tile(position)
+            .map_or(0.0, |tile| f64::from(tile.model_height()));
+        if self.is_step(position) {
+            height + 0.5
+        } else {
+            height
+        }
+    }
+
     /// Where a number of steps in a direction lands, if it lands on the floor.
     ///
     /// `offset` is how many squares to skip, so zero is the next square along.

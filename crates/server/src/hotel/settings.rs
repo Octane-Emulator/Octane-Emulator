@@ -67,6 +67,16 @@ impl Hotel {
                         "wants a room under a category that is not theirs to choose"
                     );
                 }
+                // Only one there is can be somebody else's to choose.
+                let mut categories = self.directory.categories.iter();
+                if let Some(category) = categories
+                    .find(|category| category.id == form.category)
+                    .filter(|_| revised.has_to_choose)
+                {
+                    let about = [("%category%", category.caption.as_str())];
+                    let text = "scripter.warning.roomsettings.category.permission";
+                    self.report_forgery(id, text, &about, now);
+                }
                 let written = revised.room.clone();
                 self.change_room(id, Change::Settings(Box::new(revised)), move |store| {
                     store.set_room(&written)
@@ -109,6 +119,7 @@ impl Hotel {
         id: ConnectionId,
         change: Change,
         written: Result<(), StoreError>,
+        now: Moment,
     ) {
         if let Err(error) = written {
             tracing::error!(%error, "a room could not be changed");
@@ -122,6 +133,10 @@ impl Hotel {
             }
             Change::Settings(revised) => {
                 let room = &revised.room;
+                let more_fit_in = self
+                    .open
+                    .get(&room.id)
+                    .is_some_and(|open| open.record.max_users < room.max_users);
                 self.revise(room);
                 let people = self.people_in(room.id);
                 for told in [
@@ -132,6 +147,9 @@ impl Hotel {
                     self.tell_each(people.iter().copied(), &told);
                 }
                 self.tell(id, estate::packet::saved(room.id));
+                if more_fit_in {
+                    self.take_turn(room.id, now);
+                }
                 if revised.has_to_choose {
                     self.tell(id, packet::choose_category());
                 }
@@ -140,7 +158,7 @@ impl Hotel {
     }
 
     /// Has a room be as it is set now, for those who are in it and those at its door.
-    fn revise(&mut self, room: &RoomRecord) {
+    pub(super) fn revise(&mut self, room: &RoomRecord) {
         for session in self.sessions.values_mut() {
             if let Some(guest) = session.guest() {
                 guest.place.revise(room);

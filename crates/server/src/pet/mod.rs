@@ -6,7 +6,9 @@
 
 pub mod packet;
 
+pub(crate) mod attire;
 mod fauna;
+mod parcel;
 pub(crate) mod table;
 
 use std::ops::RangeInclusive;
@@ -15,7 +17,8 @@ use polaris_game::PetId;
 use polaris_game::room::pet::Temper;
 use polaris_game::room::pet::packet::NameFault;
 
-pub use fauna::Fauna;
+pub use fauna::{Breed, Fauna};
+pub use parcel::{Newborn, Unpacking};
 
 /// The hotel's rules for pets.
 #[derive(Debug, Clone, PartialEq, Eq)]

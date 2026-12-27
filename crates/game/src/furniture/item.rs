@@ -1,8 +1,10 @@
 //! One copy of a piece of furniture, on its own and with a place in a room.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
+use super::crest::Crest;
 use super::definition::Definition;
 use super::kind::{Footing, Usage};
 use crate::floor::{Direction, Position};
@@ -69,6 +71,22 @@ pub struct Limited {
     pub of: i32,
 }
 
+/// What is going on with a copy that is not saved: how far somebody is with a gift, or through a teleporter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Stage {
+    /// Nothing.
+    #[default]
+    Untouched,
+    /// It is a box that bursts open.
+    Bursting,
+    /// It has come out of a box, and has not been put down since.
+    Unwrapped,
+    /// It is a teleporter whose door is open.
+    Open,
+    /// It is a teleporter that flashes, for somebody goes through it.
+    Busy,
+}
+
 /// One copy of a piece of furniture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
@@ -82,14 +100,54 @@ pub struct Item {
     pub state: String,
     /// Which copy of a limited edition it is, if it is one.
     pub limited: Option<Limited>,
-    /// How many seconds it is still rented for, or `-1` if it is not rented.
+    /// How many seconds it is still rented for, or `-1` if it is not rented. Whoever has it counts them down.
     pub rented_for: i32,
     /// Whether people may walk under it where it is high enough, in a room that does not allow it
     /// everywhere.
     pub allows_underpass: bool,
+    /// What is going on with it.
+    pub stage: Stage,
+    /// The teleporter it leads to, if it is one that leads anywhere.
+    pub leads_to: Option<ItemId>,
+    /// The group it belongs to, if it is furniture of one.
+    pub crest: Option<Arc<Crest>>,
+    /// The colour somebody has given it, if it comes in any of several.
+    pub colour: Option<[u8; 3]>,
+    /// The video that is on, if it is a screen. That is not written down.
+    pub video: Option<String>,
+    /// How long it still has, if it is a plant in a room. The room counts that down.
+    pub growth: Option<Growth>,
+}
+
+/// How long a plant still has, in seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Growth {
+    /// Until it takes water.
+    pub thirsty_in: i32,
+    /// Until it dies, or `-1` if it has.
+    pub dies_in: i32,
 }
 
 impl Item {
+    /// Its state as it is written down: with its colour, if it has one.
+    #[must_use]
+    pub fn saved_state(&self) -> Cow<'_, str> {
+        match self.colour {
+            Some([red, green, blue]) => Cow::Owned(format!("{}|{red},{green},{blue}", self.state)),
+            None => Cow::Borrowed(&self.state),
+        }
+    }
+
+    /// The number a client knows it by that has it in an inventory. What has just come out of a gift
+    /// has its own negated.
+    #[must_use]
+    pub const fn shown_id(&self) -> i32 {
+        match self.stage {
+            Stage::Unwrapped => self.id.get().wrapping_neg(),
+            Stage::Untouched | Stage::Bursting | Stage::Open | Stage::Busy => self.id.get(),
+        }
+    }
+
     /// How high it is in the state it is in.
     #[must_use]
     pub fn height(&self) -> f64 {
@@ -292,7 +350,7 @@ impl From<&FloorItem> for Record {
                 rotation: floor.rotation,
                 z: floor.z,
             },
-            state: floor.item.state.clone(),
+            state: floor.item.saved_state().into_owned(),
             allows_underpass: floor.item.allows_underpass,
         }
     }
@@ -304,7 +362,7 @@ impl From<&WallItem> for Record {
             id: wall.item.id,
             owner: wall.item.owner.id,
             spot: Spot::Wall(wall.place.clone()),
-            state: wall.item.state.clone(),
+            state: wall.item.saved_state().into_owned(),
             allows_underpass: wall.item.allows_underpass,
         }
     }

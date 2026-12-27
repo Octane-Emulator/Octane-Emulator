@@ -9,7 +9,7 @@
 pub(super) const PULSES: u64 = 10;
 
 /// How many thousandths of a second a pulse is.
-const PULSE: u32 = 50;
+pub(in crate::room) const PULSE: u32 = 50;
 
 /// So many thousandths of a second in pulses: one at least.
 pub(super) fn pulses(thousandths: u32) -> u64 {

@@ -11,7 +11,7 @@ const BED_LENGTH: u32 = 2;
 /// How often somebody who may go anywhere looks for a square to go to before they let it be.
 const TRIES: u32 = 10;
 
-/// The ways to come up to somebody. Of two squares as near, the first is taken.
+/// The ways to come up to somebody, the straight ones first. Of two squares as near, the first is taken.
 const SIDES: [Direction; 8] = [
     Direction::South,
     Direction::North,
@@ -71,7 +71,8 @@ impl Ground {
     }
 
     fn set_off(&mut self, unit: &mut Unit, to: Position) -> bool {
-        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied);
+        let floor =
+            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
         let goal = match self
             .arrangement
             .free_pillow(to, |pillow| self.occupied.contains(pillow))
@@ -80,11 +81,16 @@ impl Ground {
             Some(Some(pillow)) => pillow.position,
             Some(None) => return false,
         };
+        let is_over = unit.goes_over();
+        let fence = self.arrangement.fence(goal).filter(|_| is_over.is_some());
+        let is_beside_bar = fence.is_some_and(|fence| !fence.is_bar);
         let is_goal = self.layout.tile(goal).is_some_and(|tile| {
             // A hole in the floor passes here for a place to go to, being bare. There is no way to
             // it, so whoever is about to set off somewhere else stays where they are instead.
             let is_something_else = self.arrangement.surface(tile).cover == Cover::Other;
-            tile.is_walkable() || (!is_something_else && !self.occupied.contains(goal))
+            tile.is_walkable()
+                || is_beside_bar
+                || (!is_something_else && !self.occupied.contains(goal))
         });
         if is_goal {
             unit.send_to(&mut self.search, &floor, &self.rules, goal);
@@ -95,7 +101,8 @@ impl Ground {
     /// Has a unit set off for a square it did not choose itself, by whatever way there is.
     pub(super) fn drive(&mut self, unit: &mut Unit, to: Position) {
         self.occupied.remove(unit.position());
-        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied);
+        let floor =
+            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
         unit.send_to(&mut self.search, &floor, &self.rules, to);
         self.occupied.insert(unit.position());
     }
@@ -107,7 +114,7 @@ impl Ground {
         self.occupied.remove(unit.position());
         unit.leap(to, height);
         self.occupied.insert(to);
-        Some(height)
+        Some(unit.height())
     }
 
     /// Some square of the floor, whether somebody is on it or not. In a room with little floor there may
@@ -148,9 +155,39 @@ impl Ground {
     /// The square beside another that is nearest to whoever comes from elsewhere. Nobody else is on
     /// it: it may be the one they are on already.
     pub(super) fn square_beside(&self, other: Position, from: Position) -> Option<Position> {
-        SIDES
-            .into_iter()
-            .filter_map(|side| self.layout.step(other, side, 0))
+        self.nearest_beside(&SIDES, other, from)
+    }
+
+    /// The nearest square straight beside another where somebody can go, if there is one.
+    pub(super) fn square_straight_beside(
+        &self,
+        other: Position,
+        from: Position,
+    ) -> Option<Position> {
+        let straight = SIDES.split_at_checked(4)?.0;
+        self.nearest_beside(straight, other, from)
+    }
+
+    /// The first square around another where somebody can go, beginning in the north.
+    pub(super) fn first_beside(&self, other: Position) -> Option<Position> {
+        (0..8)
+            .filter_map(|turn| self.layout.step(other, Direction::from_rotation(turn), 0))
+            .find(|&square| {
+                let tile = self.layout.tile(square);
+                let is_open = tile.is_some_and(|tile| tile.state() == TileState::Open);
+                is_open && !self.occupied.contains(square)
+            })
+    }
+
+    fn nearest_beside(
+        &self,
+        sides: &[Direction],
+        other: Position,
+        from: Position,
+    ) -> Option<Position> {
+        sides
+            .iter()
+            .filter_map(|&side| self.layout.step(other, side, 0))
             .filter(|&square| {
                 let is_free = self.layout.tile(square).is_some_and(|t| t.is_walkable());
                 is_free && (square == from || !self.occupied.contains(square))
@@ -173,6 +210,18 @@ impl Ground {
             .is_none_or(|top| top.item.definition.kind.nature != Nature::Water)
     }
 
+    /// Whether somebody may stand on a square, or sit there.
+    pub(super) fn may_stand_or_sit(&self, square: Position) -> bool {
+        self.layout
+            .tile(square)
+            .is_some_and(|tile| matches!(tile.state(), TileState::Open | TileState::Sit))
+    }
+
+    /// Whether somebody may be on a square in any way.
+    pub(super) fn may_stand_or_lie(&self, square: Position) -> bool {
+        self.layout.tile(square).is_some_and(may_go_to)
+    }
+
     /// Whether people may walk diagonally from now on.
     pub(super) const fn allow_diagonals(&mut self, allowed: bool) {
         self.rules.diagonals = allowed;
@@ -187,7 +236,8 @@ impl Ground {
     /// One cycle of a unit. Says whether the clients have to be told of it.
     pub(super) fn step(&mut self, unit: &mut Unit) -> bool {
         self.occupied.remove(unit.position());
-        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied);
+        let floor =
+            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
         let changed = unit.tick(&floor, &self.rules);
         self.occupied.insert(unit.position());
         changed

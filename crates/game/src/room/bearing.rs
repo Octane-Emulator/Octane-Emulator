@@ -13,16 +13,19 @@ pub(super) struct Bearing {
     item: i32,
     /// For how many cycles they have held it.
     held_for: u32,
+    /// For how many more cycles they wear the effect, or `None` for as long as they get no other.
+    worn_for: Option<u32>,
 }
 
 /// The effects of somebody swimming: the two ways to swim, and the ring.
 const SWIMMING: [i32; 3] = [29, 30, 185];
 
 impl Bearing {
-    /// Somebody who comes in wearing an effect.
-    pub(super) fn wearing(effect: i32) -> Self {
+    /// Somebody who comes in wearing an effect, for some cycles or until there is another.
+    pub(super) fn wearing(effect: i32, lasts: Option<u32>) -> Self {
         Self {
             effect,
+            worn_for: lasts,
             ..Self::default()
         }
     }
@@ -76,8 +79,30 @@ impl Bearing {
 
     /// Has them wear an effect.
     pub(super) fn wear(&mut self, unit: i32, effect: i32) -> Result<Packet, WriteError> {
+        self.wear_for(unit, effect, None)
+    }
+
+    /// Puts on an effect for some cycles, or until there is another.
+    pub(super) fn wear_for(
+        &mut self,
+        unit: i32,
+        effect: i32,
+        lasts: Option<u32>,
+    ) -> Result<Packet, WriteError> {
         self.effect = effect;
+        self.worn_for = lasts;
         packet::effect(unit, effect)
+    }
+
+    /// Lets some cycles go by. An effect that is to be over is.
+    pub(super) fn pass_effect(
+        &mut self,
+        unit: i32,
+        cycles: u32,
+    ) -> Option<Result<Packet, WriteError>> {
+        let left = self.worn_for?.saturating_sub(cycles);
+        self.worn_for = Some(left);
+        (left == 0).then(|| self.wear(unit, 0))
     }
 
     /// Puts something in their hand.

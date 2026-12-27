@@ -7,7 +7,8 @@ use super::teleport::GLOW;
 use super::{Job, clock::PULSES};
 use crate::floor::Position;
 use crate::furniture::wired::{Deed, Message, UserSource};
-use crate::furniture::{Item, ItemId, Nature, packet as furniture_packet};
+use crate::furniture::{Conduct, Item, ItemId, Nature, packet as furniture_packet};
+use crate::room::adorning::switched;
 use crate::room::chat::{Emotion, Line, Voice};
 use crate::room::ledger::Entry;
 use crate::room::profile::NameStyle;
@@ -76,6 +77,7 @@ impl<C: Client> Room<C> {
                     self.put_in_any_state(item, scene.event.who);
                 }
             }
+            Deed::Dim => self.switch_by_wired(scene.event.who),
             Deed::ResetTimers => self.wired.reset_timers(),
             Deed::Say { message, .. } => self.show(message, scene),
             Deed::Teleport {
@@ -176,12 +178,21 @@ impl<C: Client> Room<C> {
             self.flash(id);
             return;
         }
+        if definition.kind.conduct == Conduct::SetPace {
+            self.turn_dial(id, backwards, true);
+            self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
+            return;
+        }
         let states = definition.states;
         if states <= 1
             || !definition.kind.yields.to_change
             || is_one_of(item, &NEVER_TOGGLED)
             || self.is_held_down(id)
         {
+            return;
+        }
+        if let Some(state) = switched(item) {
+            self.put_in_state(id, state, who, true);
             return;
         }
         let state = if item.state.is_empty() {
@@ -230,7 +241,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts something in a state, and tells everybody: of the whole piece, or of the state alone.
-    pub(super) fn put_in_state(
+    pub(in crate::room) fn put_in_state(
         &mut self,
         id: ItemId,
         state: String,
@@ -250,6 +261,7 @@ impl<C: Client> Room<C> {
                 self.lift_people(&item, &squares);
             }
             self.ledger.enter(Entry::Changed((&item).into()));
+            self.heed(&item.item);
         } else if let Some(item) = self.ground.arrangement.wall_item(id) {
             self.tell(if is_drawn_anew {
                 furniture_packet::wall_item_changed(item)
@@ -333,6 +345,7 @@ impl<C: Client> Room<C> {
             emotion: Emotion::None,
             bubble,
             colour: String::new(),
+            stirs: None,
         };
         let packet = packet::line_as_wide(&line, reader.unit.id(), &NameStyle::default(), width);
         let packet = self.sound(packet)?;

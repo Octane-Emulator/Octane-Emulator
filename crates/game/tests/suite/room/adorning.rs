@@ -1,0 +1,266 @@
+//! Furniture that shows what people put there: colours, clothes, settings and vows.
+
+use polaris_game::furniture::placing::Limits;
+use polaris_game::furniture::{FloorItem, Item, ItemId};
+use polaris_game::{
+    Adorning, Arrangement, Command, Direction, Entry, Objection, Position, Rights, Room, Settings,
+    VisitId,
+};
+
+use polaris_runtime::Room as _;
+
+use super::building::{enter, item};
+use super::stage::{Ear, Pages, at, furnished, settle};
+
+const THING: ItemId = ItemId::new(5);
+const DATE: &str = "3-4-2026";
+
+fn room_with(item: Item, settings: Settings) -> (Room<Ear>, Pages) {
+    let thing = FloorItem {
+        item,
+        position: at(2, 1),
+        rotation: Direction::North,
+        z: 0.0,
+    };
+    furnished(settings, Arrangement::new([thing], [], false))
+}
+
+fn room(kind: &str, state: &str) -> (Room<Ear>, Pages) {
+    room_with(item(kind, THING, state), Settings::default())
+}
+
+/// Lets somebody in and has them stand somewhere.
+fn come(room: &mut Room<Ear>, user: i32, rights: Rights, to: Position) -> (VisitId, Ear) {
+    let (visit, ear) = enter(room, user, rights);
+    settle(room, visit, to);
+    ear.take();
+    (visit, ear)
+}
+
+/// The states that were written down, and what was not done.
+fn kept(pages: &Pages) -> Vec<String> {
+    let words = |entry| match entry {
+        Entry::Changed(record) => record.state,
+        Entry::Objected(visit, why) => format!("{visit:?} {why:?}"),
+        Entry::Dressed(_, figure) => format!("wears {figure}"),
+        other => panic!("nothing else happens here: {other:?}"),
+    };
+    pages.take_all().into_iter().map(words).collect()
+}
+
+fn vow(accepts: bool) -> Adorning {
+    Adorning::Vow {
+        accepts,
+        date: DATE.to_owned(),
+    }
+}
+
+fn setting(name: &str, value: &str, is_staff: bool) -> Adorning {
+    Adorning::Set {
+        values: vec![(name.to_owned(), value.to_owned())],
+        may_advertise: is_staff,
+        may_link: is_staff,
+        hosts: String::new(),
+        sign: None,
+    }
+}
+
+#[test]
+fn the_colour_behind_a_room_is_for_those_with_rights() {
+    let (mut room, pages) = room("background_toner", "0");
+    let (one, _) = enter(&mut room, 1, Rights::Given);
+    let (two, ear) = enter(&mut room, 2, Rights::None);
+    room.apply(Command::Use(two, THING));
+    assert_eq!(
+        kept(&pages),
+        [format!("{two:?} {:?}", Objection::NotTheirToner)]
+    );
+    room.apply(Command::Adorn(two, THING, Adorning::Tint([1, 2, 3])));
+    assert_eq!(kept(&pages), [""; 0]);
+
+    ear.take();
+    room.apply(Command::Use(one, THING));
+    room.apply(Command::Adorn(one, THING, Adorning::Tint([1, 2, 259])));
+    assert_eq!(kept(&pages), ["1:126:126:126", "1:1:2:3"]);
+    assert_eq!(
+        ear.take(),
+        [
+            "moved 5",
+            "heights have changed",
+            "moved 5",
+            "heights have changed"
+        ]
+    );
+}
+
+#[test]
+fn a_mannequin_is_dressed_named_and_undressed_again() {
+    let (mut room, pages) = room("mannequin", "0");
+    let (one, _) = enter(&mut room, 1, Rights::Owner);
+    let (two, ear) = enter(&mut room, 2, Rights::None);
+    room.apply(Command::Use(two, THING));
+    room.apply(Command::Adorn(two, THING, Adorning::Dress));
+    assert_eq!(kept(&pages), [""; 0], "it wears nothing, and is not theirs");
+
+    // They have nothing on but a head.
+    room.apply(Command::Adorn(one, THING, Adorning::Dress));
+    room.apply(Command::Adorn(
+        one,
+        THING,
+        Adorning::Name("Bare".to_owned()),
+    ));
+    assert_eq!(kept(&pages), ["f::My look", "f::Bare"]);
+    ear.take();
+
+    let (mut room, pages) = self::room("mannequin", "F:ch-1-2.hd-9:Red");
+    let (two, ear) = enter(&mut room, 2, Rights::None);
+    room.apply(Command::Use(two, THING));
+    assert_eq!(kept(&pages), ["wears hd-180-1.ch-1-2"]);
+    assert_eq!(ear.take(), ["0 looks like hd-180-1.ch-1-2"]);
+
+    let (mut room, pages) = self::room("mannequin", "m:ch-1-2:Red");
+    let (two, _) = enter(&mut room, 2, Rights::None);
+    room.apply(Command::Use(two, THING));
+    assert_eq!(kept(&pages), [""; 0], "it is not for them");
+}
+
+#[test]
+fn two_people_lock_something_together() {
+    let (mut room, pages) = room("love_lock", "0");
+    let (one, ear) = come(&mut room, 1, Rights::None, at(1, 0));
+    let (two, other_ear) = come(&mut room, 2, Rights::None, at(3, 0));
+    ear.take();
+    room.apply(Command::Use(one, THING));
+    assert_eq!(ear.take(), ["lock 5? first: true"]);
+    // Nobody is there yet to have said yes to.
+    room.apply(Command::Adorn(one, THING, vow(true)));
+    room.apply(Command::Use(two, THING));
+    assert_eq!(ear.take(), ["lock 5? first: true"]);
+    assert_eq!(other_ear.take(), ["lock 5? first: false"]);
+
+    room.apply(Command::Adorn(two, THING, vow(true)));
+    assert_eq!(ear.take(), ["5 is agreed"]);
+    assert_eq!(kept(&pages), [""; 0]);
+    room.apply(Command::Adorn(one, THING, vow(true)));
+    let names = "1\tuser 1\tuser 2\thd-180-1\thd-180-1\t3-4-2026";
+    assert_eq!(kept(&pages), [names]);
+    let told = ["item 5: 1", "heights have changed", "5 is done"];
+    assert_eq!(ear.take(), told);
+    assert_eq!(other_ear.take(), told);
+
+    // It is for good.
+    room.apply(Command::Use(one, THING));
+    assert_eq!(ear.take(), [""; 0]);
+}
+
+#[test]
+fn whoever_says_no_or_walks_away_leaves_it_open() {
+    let (mut room, pages) = room("love_lock", "0");
+    let (one, ear) = come(&mut room, 1, Rights::None, at(1, 0));
+    let (two, other_ear) = come(&mut room, 2, Rights::None, at(3, 0));
+    ear.take();
+    room.apply(Command::Use(one, THING));
+    room.apply(Command::Use(two, THING));
+    ear.take();
+    room.apply(Command::Adorn(two, THING, vow(false)));
+    assert_eq!(ear.take(), ["5 is done"]);
+    room.apply(Command::Adorn(one, THING, vow(true)));
+
+    // Whoever is too far away at the end has locked nothing.
+    room.apply(Command::Use(one, THING));
+    room.apply(Command::Use(two, THING));
+    room.apply(Command::Adorn(one, THING, vow(true)));
+    settle(&mut room, two, at(4, 0));
+    ear.take();
+    other_ear.take();
+    room.apply(Command::Adorn(two, THING, vow(true)));
+    assert_eq!((ear.take(), other_ear.take()), (Vec::new(), Vec::new()));
+    room.apply(Command::Use(two, THING));
+    assert_eq!(other_ear.take(), [""; 0], "they are not beside it");
+
+    // Once the first is gone, the next to come is the first.
+    room.apply(Command::Use(one, THING));
+    room.apply(Command::Leave(one));
+    settle(&mut room, two, at(3, 0));
+    other_ear.take();
+    room.apply(Command::Use(two, THING));
+    assert_eq!(other_ear.take(), ["lock 5? first: true"]);
+    assert_eq!(kept(&pages), [""; 0]);
+}
+
+#[test]
+fn a_hotel_may_have_an_owner_present_at_a_lock() {
+    let settings = Settings {
+        furniture: Limits {
+            locks_need_owner: true,
+            ..Limits::default()
+        },
+        ..Settings::default()
+    };
+    let (mut room, pages) = room_with(item("love_lock", THING, "0"), settings);
+    let (two, _) = come(&mut room, 2, Rights::None, at(1, 0));
+    let (three, ear) = come(&mut room, 3, Rights::None, at(3, 0));
+    room.apply(Command::Use(two, THING));
+    ear.take();
+    room.apply(Command::Use(three, THING));
+    let refused = [format!("{three:?} {:?}", Objection::OwnerIsMissing)];
+    assert_eq!(kept(&pages), refused);
+    assert_eq!(ear.take(), [""; 0]);
+    let (one, owner) = come(&mut room, 1, Rights::None, at(2, 0));
+    room.apply(Command::Use(one, THING));
+    assert_eq!(owner.take(), ["lock 5? first: false"]);
+}
+
+#[test]
+fn settings_are_for_those_who_may() {
+    let (mut room, pages) = room("ads_bg", "0");
+    let (one, _) = enter(&mut room, 1, Rights::Owner);
+    let (two, _) = enter(&mut room, 2, Rights::None);
+    let set = |room: &mut Room<Ear>, visit, value, is_staff| {
+        let setting = setting("clickUrl", value, is_staff);
+        room.apply(Command::Adorn(visit, THING, setting));
+    };
+    set(&mut room, two, "http://a.nl", true);
+    assert_eq!(kept(&pages), [""; 0]);
+    set(&mut room, one, "http://a.nl", false);
+    set(&mut room, one, "a.nl", true);
+    set(&mut room, one, "http://a.nl", true);
+    assert_eq!(
+        kept(&pages),
+        [
+            format!("{one:?} {:?}", Objection::MayNotAdvertise),
+            format!("{one:?} {:?}", Objection::IsNoAdvert),
+            "clickUrl=http://a.nl;offsetX=0;scale=100;offsetZ=0;offsetY=0;imageUrl=;".to_owned(),
+        ]
+    );
+
+    let (mut room, pages) = self::room("step_link", "0");
+    let (one, _) = enter(&mut room, 1, Rights::Owner);
+    for is_staff in [false, true] {
+        let setting = setting("internalLink", "7", is_staff);
+        room.apply(Command::Adorn(one, THING, setting));
+    }
+    assert_eq!(kept(&pages), ["internalLink=7;"]);
+}
+
+#[test]
+fn a_vote_is_opened_and_closed_by_those_with_rights() {
+    let (mut room, pages) = room("vote_counter", "0,7");
+    let (one, _) = enter(&mut room, 1, Rights::Given);
+    let (two, _) = enter(&mut room, 2, Rights::None);
+    for visit in [two, one, one] {
+        room.apply(Command::Use(visit, THING));
+    }
+    assert_eq!(kept(&pages), ["1,7", "0,0"]);
+}
+
+#[test]
+fn what_makes_rooms_opens_a_window() {
+    let (mut room, _) = room("room_o_matic", "0");
+    let (_, other) = enter(&mut room, 1, Rights::Owner);
+    let (two, ear) = enter(&mut room, 2, Rights::None);
+    other.take();
+    room.apply(Command::Use(two, THING));
+    assert_eq!(ear.take(), ["make a room"]);
+    assert_eq!(other.take(), [""; 0]);
+}

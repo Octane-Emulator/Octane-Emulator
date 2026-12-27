@@ -1,0 +1,52 @@
+# Lessons
+
+What went wrong while porting, why, and what to do instead. Each of these cost time once. Read it before starting on
+a feature, and add to it when something tricky is solved: what was seen, what it was, what to do.
+
+What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), and where the work stands in
+[HANDOVER.md](HANDOVER.md).
+
+## Tests that say less than they seem to
+
+- **Green can mean that nothing ran.** Database tests are skipped without a server, a name that matches nothing runs none,
+  and a test file without its `mod` line is never compiled. The tests of `room/spending.rs` did not run for a while
+  because of that. Look at how many ran, not only at the colour.
+- **A test that fails now and then has a cause.** So far it was one of these:
+  - It looked into the store before a clerk had written the thing down. Use `world.keeps(…)`, which waits.
+  - It waited for packets in another order than they come in. `client.until(header)` drops all that came before.
+  - It asked for something out of the inventory before that was loaded. Ask with 3150 and wait for 994 first.
+  - The hotel itself told of two things in changing order. That is a bug, and not one of the test: the room has to
+    show what has changed before it tells the hotel that something is used up.
+- **The store of the tests has to do as the real one does.** It was stricter once, and a right feature failed. When a method
+  of `Store` gets a test in `tests/hotel/`, give the SQL behind it one in `tests/database/` as well.
+- **Expect what the emulator does, not what seems likely.** Pets of a guest go home when the guest does. A test of riding
+  took it for a bug that the horse was gone.
+
+## The database
+
+- **Try every query on both structures.** The older one lacks columns and keys, and has `NULL` where the newer has a value.
+  A column without a default there fails on an insert that leaves it out.
+- **Change numbers in the database by how much, not to how much** where two things may write to them, and say in the `WHERE`
+  what it was. Effects are ended that way, so that one is never ended twice.
+
+## Rooms
+
+- **Give a thing one owner of the truth.** A horse knows its rider, and nobody else keeps that. Putting it under the rider once a
+  cycle covers walking, rollers and wired at once, where the emulator does it in each place by itself.
+- **Look for every way in.** People move by walking, leaping, rollers, wired, teleporters and by being shown out. A new
+  rule about where they are has to hold for all of them.
+- **Odd behaviour is often what the emulator does.** Whoever stops at the bar of a fence is only sent on if the square beyond is
+  no part of the fence. Read the Java twice before tidying it.
+
+## Working on it
+
+- **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes
+  about ten minutes, and the next piece can be begun meanwhile. Push when both are through.
+- **Clippy is not all of it.** A public doc comment that links to something private only fails in the documentation step
+  of `check.sh`.
+- **Format before editing by script.** `cargo fmt` moves lines, and a replacement that looks for the old ones stops halfway. Look
+  at what was changed before going on.
+- **Golden files are the owner's to upload.** Make the answers with the emulator's classes, keep them elsewhere, and hand
+  them over.
+- **Say what was compared.** "Read from the Java and tested" is less than "compared with the emulator's own classes", and
+  neither is "tried in a client". Write down which it is.
