@@ -28,6 +28,8 @@ mod invitation_memory;
 mod invitations;
 mod letters;
 mod memory;
+mod moderation;
+mod moderation_memory;
 mod money;
 mod navigator;
 mod people;

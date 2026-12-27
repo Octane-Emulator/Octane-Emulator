@@ -4,7 +4,7 @@ use polaris_game::floor::Position;
 use polaris_game::{Command, Question};
 
 use super::{Hotel, Moment, Outcome, Typist, key, number};
-use crate::account::{Rank, packet as account};
+use crate::account::packet as account;
 use crate::command::{Statistics, Typed, Words, about, describe, packet};
 
 /// Whoever holds this reads what is written to all the staff.
@@ -296,25 +296,19 @@ impl Hotel {
             );
             return;
         }
-        let holders = |permission: &str| {
-            let holds = |rank: &Rank| rank.holds(permission);
-            let mut people = self.everybody();
-            people.retain(|&id| {
-                self.guest(id)
-                    .is_some_and(|guest| holds(&guest.account.rank))
-            });
-            people
-        };
         let title = self.texts.say(
             "commands.generic.cmd_staffalert.title",
             "<b>Staff Alert:</b>",
         );
         let message = typed.text(0);
         let text = format!("{title}\r\n{message}\r\n-{}", by.name);
-        self.tell_each(holders(ALERTS_STAFF), &packet::alert(&text));
+        self.tell_holders(ALERTS_STAFF, &packet::alert(&text));
 
         if let Some(author) = self.guest(by.id).map(|guest| &guest.account) {
-            let readers = holders(STAFF_CHAT).into_iter().filter(|&id| id != by.id);
+            let readers = self
+                .holders(STAFF_CHAT)
+                .into_iter()
+                .filter(|&id| id != by.id);
             self.tell_each(
                 readers,
                 &packet::staff_chat(&message, author.id, &author.name, &author.figure),

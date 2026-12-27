@@ -154,7 +154,16 @@ impl Hotel {
     }
 
     fn open_page(&self, id: ConnectionId, number: i32, first: i32, shop: String, now: Moment) {
-        let Some(page) = self.page_for(id, Mode::of(&shop).wing(), number, now) else {
+        let wing = Mode::of(&shop).wing();
+        let Some(page) = self.page_for(id, wing, number, now) else {
+            let hidden = self
+                .shop
+                .page(wing, number)
+                .filter(|page| number > 0 && !page.record.is_visible);
+            if let Some(page) = hidden {
+                let about = [("%pagename%", page.record.caption.as_str())];
+                self.report_forgery(id, "scripter.warning.catalog.page", &about, now);
+            }
             return;
         };
         if page.record.sells_room() && Mode::of(&shop).wing() == Wing::Normal {

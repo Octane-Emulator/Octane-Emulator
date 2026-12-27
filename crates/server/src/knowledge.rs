@@ -9,6 +9,7 @@ use crate::account::Ranks;
 use crate::chat::{Bubble, Word};
 use crate::furniture::Catalogue;
 use crate::guild::badge::Parts;
+use crate::moderation::{Manual, Ticket};
 use crate::navigator::Directory;
 use crate::pet::Fauna;
 use crate::shop::Assortment;
@@ -37,6 +38,10 @@ pub struct Knowledge {
     pub assortment: Assortment,
     /// What the badges of groups can be made of.
     pub guild_parts: Parts,
+    /// What those who look after the hotel go by.
+    pub manual: Manual,
+    /// The calls for help nobody has seen to yet.
+    pub tickets: Vec<Ticket>,
 }
 
 impl Knowledge {
@@ -57,6 +62,8 @@ impl Knowledge {
             directory: store.directory()?,
             assortment: store.assortment()?,
             guild_parts: store.guild_parts()?.into_iter().collect(),
+            manual: store.manual()?,
+            tickets: store.open_tickets()?,
         })
     }
 }

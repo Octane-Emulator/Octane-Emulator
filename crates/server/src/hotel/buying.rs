@@ -473,7 +473,7 @@ impl Hotel {
             return None;
         }
         let amount = if offer.is_limited() { 1 } else { amount };
-        let amount = self.sound_amount(id, offer, amount)?;
+        let amount = self.sound_amount(id, offer, amount, now)?;
 
         let payable = if offer.has_discount {
             self.house.shop.discount.payable(amount)
@@ -533,7 +533,13 @@ impl Hotel {
 
     /// How many times an offer is bought by somebody who wants this many. `None` when that cannot be,
     /// and they have been told.
-    fn sound_amount(&self, id: ConnectionId, offer: &Offer, amount: i32) -> Option<i32> {
+    fn sound_amount(
+        &self,
+        id: ConnectionId,
+        offer: &Offer,
+        amount: i32,
+        now: Moment,
+    ) -> Option<i32> {
         if amount <= 1 || amount == offer.record.amount {
             return Some(1);
         }
@@ -548,7 +554,8 @@ impl Hotel {
             return None;
         }
         if !offer.has_discount {
-            tracing::warn!(offer = offer.record.id, amount, "not sold in quantity");
+            let about = [("%itemname%", offer.record.name.as_str())];
+            self.report_forgery(id, "scripter.warning.catalog.amount", &about, now);
             self.tell(id, notice::setback(Setback::Forbidden));
             return None;
         }

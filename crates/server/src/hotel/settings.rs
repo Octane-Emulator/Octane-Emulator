@@ -67,6 +67,16 @@ impl Hotel {
                         "wants a room under a category that is not theirs to choose"
                     );
                 }
+                // Only one there is can be somebody else's to choose.
+                let mut categories = self.directory.categories.iter();
+                if let Some(category) = categories
+                    .find(|category| category.id == form.category)
+                    .filter(|_| revised.has_to_choose)
+                {
+                    let about = [("%category%", category.caption.as_str())];
+                    let text = "scripter.warning.roomsettings.category.permission";
+                    self.report_forgery(id, text, &about, now);
+                }
                 let written = revised.room.clone();
                 self.change_room(id, Change::Settings(Box::new(revised)), move |store| {
                     store.set_room(&written)
@@ -148,7 +158,7 @@ impl Hotel {
     }
 
     /// Has a room be as it is set now, for those who are in it and those at its door.
-    fn revise(&mut self, room: &RoomRecord) {
+    pub(super) fn revise(&mut self, room: &RoomRecord) {
         for session in self.sessions.values_mut() {
             if let Some(guest) = session.guest() {
                 guest.place.revise(room);

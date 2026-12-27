@@ -22,6 +22,8 @@ use polaris_server::guild::badge::Part;
 use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
+use polaris_server::moderation::records::Sanction;
+use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
@@ -187,6 +189,16 @@ pub(crate) struct Tables {
     pub(crate) guild_parts: Vec<Part>,
     /// What users have come to show, by user.
     pub(crate) worn: BTreeMap<i32, i32>,
+    /// What those who look after the hotel go by.
+    pub(crate) manual: Manual,
+    /// Every call for help there was.
+    pub(crate) calls: Vec<CallForHelp>,
+    /// What was done to whom.
+    pub(crate) sanctions: Vec<(i32, Sanction)>,
+    /// What was said wherever moderators look.
+    pub(crate) said: Vec<Line>,
+    /// What else moderators had written down.
+    pub(crate) watch_book: Vec<String>,
     /// Whether it answers at all.
     pub(crate) is_down: bool,
     /// Whoever came in and went out, in order.

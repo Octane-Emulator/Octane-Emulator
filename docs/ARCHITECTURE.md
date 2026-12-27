@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 606 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 638 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -329,7 +329,6 @@ with a wish is not answered at all, since a client would not have let it be aske
 | What somebody calls home | is written down when they leave | at once |
 | A room whose group is gone | cannot be deleted | can be |
 | A room without any floor plan | can be deleted | cannot be: it is not a room to this hotel |
-| Trying to delete a room of somebody else | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
 
 Not here yet: quests and plugins that hear of a new room.
 
@@ -355,7 +354,7 @@ once something on it changes; and turning pets away sends home all but the owner
 |---|---|---|
 | A room the emulator does not have at hand | cannot be looked at or set | can be, like any other |
 | A room whose group is gone | still tells its number, and has admins to choose | has no group |
-| A category that is not theirs | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
+| The ticket about a category that is not theirs | names the category by where it is in the emulator's memory | by what it is called |
 | Whoever did nothing for longer than the new time | never falls asleep | falls asleep at once |
 
 Whether the pets of others may eat is kept and shown, and does nothing in the emulator either.
@@ -511,7 +510,7 @@ otherwise; and confirming looks the same to the client as accepting.
 | A trade that cannot be finished, while one of the two leaves | the room waits for it | they are gone, and what is theirs is there when they come back |
 | `:tradelock` on somebody who is in the hotel | is saved when they leave | is saved at once |
 
-Not here yet: trades with chests and by contract, which are wired, and locks that a sanction puts on somebody.
+Not here yet: trades with chests and by contract, which are wired.
 
 ## The shop
 
@@ -544,9 +543,8 @@ comes of it. What somebody who buys something is told is held to the emulator's 
 
 Not here yet: furniture for guilds, discs with songs, clothes that are worn at once, icons of
 one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; how a member of the
-builders' club stands, which follows their index; what
-the recycler and the marketplace are told after `:update_catalogue`; and the warning to staff when somebody asks for
-a page that is hidden from them.
+builders' club stands, which follows their index; and
+what the recycler and the marketplace are told after `:update_catalogue`.
 
 ## The club and vouchers
 
@@ -682,6 +680,42 @@ where only members may, and then cannot.
 Not here yet: being asked by wired; reporting what is written in a forum; furniture of a group and its
 colours, with the one that opens its forum; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
 is in a group; and what plugins may do about any of it.
+
+## Looking after the hotel
+
+Whoever is bothered calls for help, and moderators see to it. [`moderation/`](../crates/server/src/moderation/mod.rs)
+knows what a call is, what moderators go by, and what is due to whom; `hotel/tickets.rs` has the calls, `hotel/sanctions.rs`
+what is done to people, and `hotel/moderation.rs` what is looked up.
+
+The calls nobody is done with are read once and kept by the hotel, so two moderators can never take the same one.
+What somebody is to be done to is looked up first, whether they are in the hotel or not, and is only judged once their
+rank is known. What was done is written down by the clerk who writes about them, so whoever looks at their records at once finds it.
+
+There are two ways to what is due. A topic names a preset: a warning, a mute or a ban. In a hotel with
+`hotel.sanctions.enabled` it gets worse step by step instead, for as long as somebody is on probation. Somebody who
+comes in has what is still left of it. A call about something that is not for moderators is answered by itself after half a
+minute, unless one of them has taken it.
+
+A client that asks for what it has no button for makes a call for help about its own user, by "Scripter". So does a
+word that is to be reported, by "Automatic WordFilter".
+
+What looks odd and is the emulator's: nobody is told that a kick or a warning failed because of the other's rank, but only
+that it was not done; a warning needs somebody who is here, where a mute does not; a step's mute is a second short;
+and what was said is marked as evidence only when it really is in the log.
+
+`watch.txt` holds what the emulator's own classes write of all of this.
+
+| | The emulator | Here |
+|---|---|---|
+| The text of a call that is longer than its column | the call is lost when the hotel restarts | is cut to what fits |
+| Whoever is at the highest step | is told nothing, since the next is not there | is told that the next is the same |
+| How somebody stands in a hotel without steps | an empty packet | nothing is sent |
+| Reporting a bully, and topics for guardians | go to guardians | are calls for help like others, since there are none yet |
+| A second call while the first is being written down | makes two | is ignored |
+
+Not here yet: guardians and helpers; calls about photos, which wait for the camera; the quiz about safety; what
+moderators do with commands, such as `:ban`; and the calls that moodlights, the background toner, notes, badge
+displays and furniture put where there is no floor make by themselves.
 
 ## The database of a hotel that already exists
 
@@ -916,8 +950,8 @@ Where this differs from the emulator, on purpose:
 | A line cut to length in the middle of an emoji | ends in half of one | ends before it |
 | A copy with somebody's own words taken out | loses the line's colour | keeps it |
 
-Not here yet: mentions; furniture that listens; tents and places that mute; the ticket and the notice to staff
-that a reported word raises; and changing the words of a room or one's own.
+Not here yet: mentions; furniture that listens; tents and places that mute; the notice to staff that a
+reported word raises; and changing the words of a room or one's own.
 
 ## Commands
 

@@ -62,6 +62,12 @@ impl Hotel {
             at: now.seconds(),
         };
         let mute_for = self.house.chat.mute_for_reported;
+        if wording.is_reported {
+            self.report_by_itself(id, "Automatic WordFilter", said.text.clone(), now);
+        }
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
         if wording.is_reported && mute(session, &self.desk, mute_for, now) {
             self.write_down_said(entry);
             return;

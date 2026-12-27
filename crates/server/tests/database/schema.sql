@@ -377,6 +377,21 @@ CREATE TABLE `guilds_members` (
   KEY `member_since` (`member_since`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `housekeeping_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `timestamp` int(11) NOT NULL,
+  `actor_id` int(11) NOT NULL,
+  `actor_name` varchar(64) NOT NULL DEFAULT '',
+  `target_type` varchar(16) NOT NULL DEFAULT 'user',
+  `target_id` int(11) NOT NULL DEFAULT 0,
+  `target_label` varchar(128) NOT NULL DEFAULT '',
+  `action` varchar(64) NOT NULL DEFAULT '',
+  `detail` varchar(500) NOT NULL DEFAULT '',
+  `success` tinyint(4) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  KEY `timestamp` (`timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `items` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL DEFAULT 0,
@@ -874,11 +889,120 @@ CREATE TABLE `rooms` (
   KEY `users` (`users`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `sanction_levels` (
+  `level` int(11) NOT NULL,
+  `type` enum('ALERT','BAN','MUTE') NOT NULL,
+  `hour_length` int(11) NOT NULL,
+  `probation_days` int(11) NOT NULL,
+  PRIMARY KEY (`level`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `sanctions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `habbo_id` int(11) NOT NULL DEFAULT 0,
+  `sanction_level` int(11) NOT NULL DEFAULT 0,
+  `probation_timestamp` int(11) NOT NULL DEFAULT 0,
+  `reason` varchar(255) NOT NULL DEFAULT '',
+  `trade_locked_until` int(11) NOT NULL DEFAULT 0,
+  `is_muted` tinyint(1) NOT NULL DEFAULT 0,
+  `mute_duration` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_sanctions_habbo_id` (`habbo_id`,`id`),
+  KEY `idx_sanctions_habbo_trade_lock` (`habbo_id`,`trade_locked_until`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `special_enables` (
   `effect_id` int(11) NOT NULL,
   `min_rank` int(11) NOT NULL,
   UNIQUE KEY `effect_id` (`effect_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `support_cfh_categories` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name_internal` varchar(255) DEFAULT NULL,
+  `name_external` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `support_cfh_topics` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `category_id` int(11) DEFAULT NULL,
+  `name_internal` varchar(255) DEFAULT NULL,
+  `name_external` varchar(255) DEFAULT NULL,
+  `action` enum('mods','auto_ignore','auto_reply') DEFAULT 'mods',
+  `ignore_target` enum('0','1') NOT NULL DEFAULT '0',
+  `auto_reply` mediumtext DEFAULT NULL,
+  `default_sanction` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `support_issue_categories` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL DEFAULT 'PII',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `support_issue_presets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `category` int(11) NOT NULL DEFAULT 1,
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `message` varchar(300) NOT NULL DEFAULT '',
+  `reminder` varchar(100) NOT NULL,
+  `ban_for` int(11) NOT NULL DEFAULT 0 COMMENT '100000 = perm ban',
+  `mute_for` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `support_presets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `type` enum('user','room') NOT NULL DEFAULT 'user',
+  `preset` varchar(200) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `support_tickets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `state` int(11) NOT NULL DEFAULT 0,
+  `type` int(11) NOT NULL DEFAULT 1,
+  `timestamp` int(11) NOT NULL DEFAULT 0,
+  `score` int(11) NOT NULL DEFAULT 0,
+  `sender_id` int(11) NOT NULL DEFAULT 0,
+  `reported_id` int(11) NOT NULL DEFAULT 0,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `mod_id` int(11) NOT NULL DEFAULT 0,
+  `issue` varchar(500) NOT NULL DEFAULT '',
+  `category` int(11) NOT NULL DEFAULT 0,
+  `group_id` int(11) NOT NULL,
+  `thread_id` int(11) NOT NULL,
+  `comment_id` int(11) NOT NULL,
+  `photo_item_id` int(11) NOT NULL DEFAULT -1,
+  `closed_timestamp` int(11) NOT NULL DEFAULT 0,
+  `sanctioned` tinyint(1) NOT NULL DEFAULT 0,
+  `sanction_auto` tinyint(1) NOT NULL DEFAULT 0,
+  `appeal_state` tinyint(4) NOT NULL DEFAULT 0,
+  `appeal_timestamp` int(11) NOT NULL DEFAULT 0,
+  `appeal_resolved_timestamp` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `state` (`state`) USING BTREE,
+  KEY `type` (`type`) USING BTREE,
+  KEY `timestamp` (`timestamp`) USING BTREE,
+  KEY `user_data` (`sender_id`,`reported_id`) USING BTREE,
+  KEY `room_id` (`room_id`) USING BTREE,
+  KEY `issue` (`issue`) USING BTREE,
+  KEY `sender_timestamp` (`sender_id`,`timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `user_cautions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `staff_id` int(11) NOT NULL DEFAULT 0,
+  `type` varchar(16) NOT NULL DEFAULT 'ALERT',
+  `reason` varchar(255) NOT NULL DEFAULT '',
+  `length_hours` int(11) NOT NULL DEFAULT 0,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_user_cautions_user` (`user_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `user_nick_icons` (
   `id` int(11) NOT NULL AUTO_INCREMENT,

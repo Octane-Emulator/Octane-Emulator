@@ -60,6 +60,8 @@ pub fn account(id: i32) -> Account {
         club_gifts: 0,
         may_change_name: false,
         may_trade: true,
+        sanctions: Vec::new(),
+        tool_window: [0; 4],
         has_earned_trading: false,
         is_safety_locked: false,
         preferences: Preferences::default(),

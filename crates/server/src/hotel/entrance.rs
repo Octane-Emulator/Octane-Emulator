@@ -9,6 +9,7 @@ use crate::club::Club;
 use crate::club::packet::Occasion;
 use crate::friend::Friend;
 use crate::guild::invitation::packet as invitation;
+use crate::moderation;
 use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Stage};
@@ -128,6 +129,7 @@ impl Hotel {
             packet::ping(),
             packet::notices(self.house.notices),
             account_packet::achievement_score(&account),
+            moderation::packet::topics(&self.watch.book),
             estate::favourites(
                 &account.favourites,
                 self.house.estate.favourites_for(&account.rank),
@@ -148,6 +150,7 @@ impl Hotel {
             store.came_in(user, &caller, now.seconds())
         });
         self.tell_standing(id, Club::Habbo.name(), Occasion::Arrival, now);
+        self.hand_out_tools(id, now);
         self.greet_member(id, now);
         self.tell_friends(id);
         self.read_belongings(id, user, now);
@@ -155,6 +158,7 @@ impl Hotel {
         if let Some(guest) = self.guest(id) {
             self.tell(id, invitation::count(guest.account.invitations));
         }
+        self.pick_up_where_left(id, now);
     }
 
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.

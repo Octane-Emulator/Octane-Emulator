@@ -45,7 +45,7 @@ fn charter(price: i32) -> Charter {
 fn found(hotel: &Fixture) -> i32 {
     match affairs::found(&hotel.store, &charter(10), None, 1000).unwrap() {
         Founded::Done { guild, .. } => guild.id,
-        Founded::Refused(flaw) => panic!("{flaw:?}"),
+        refused => panic!("{refused:?}"),
     }
 }
 

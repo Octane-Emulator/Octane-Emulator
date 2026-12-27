@@ -305,6 +305,8 @@ pub enum Founded {
     },
     /// There is no group, for this reason.
     Refused(Flaw),
+    /// There is no group, for the room is somebody else's. It is called this.
+    NotTheirs(String),
 }
 
 /// Why somebody has no group made.
@@ -314,8 +316,6 @@ pub enum Flaw {
     NoRoom,
     /// The room has a group.
     RoomIsTaken,
-    /// It is somebody else's room.
-    NotTheirRoom,
     /// There are no such colours.
     Colours,
     /// There is no such badge.

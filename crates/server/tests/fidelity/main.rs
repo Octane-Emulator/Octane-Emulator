@@ -23,6 +23,7 @@ mod friends;
 mod gifts;
 mod guilds;
 mod inventory;
+mod moderation;
 mod money;
 mod navigator;
 mod pets;

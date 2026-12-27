@@ -13,6 +13,8 @@ use crate::club::{Club, Membership, table as club};
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
 use crate::guild::table as guilds;
+use crate::moderation::records::Sanction;
+use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
 use crate::purse::{Purse, table as money};
 use crate::room::estate::table as estate;
@@ -129,6 +131,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         friends,
         clubs,
         guilds,
+        sanctions: moderation::sanctions(conn, user)?,
     };
     account(&mut row, known).map(Some)
 }
@@ -266,6 +269,8 @@ struct Known {
     clubs: [Membership; 2],
     /// The groups they are in, and how many they were asked to join.
     guilds: (Vec<i32>, i32),
+    /// What was done to them.
+    sanctions: Vec<Sanction>,
 }
 
 fn account(
@@ -279,6 +284,7 @@ fn account(
         friends,
         clubs: [club, builders],
         guilds: (guilds, invitations),
+        sanctions,
     }: Known,
 ) -> Result<Account, StoreError> {
     Ok(Account {
@@ -328,6 +334,13 @@ fn account(
         may_trade: row.flag("can_trade")?,
         has_earned_trading: row.flag("perk_trade")?,
         is_safety_locked: row.flag("safety_locked")?,
+        sanctions,
+        tool_window: [
+            row.get("modtool_window_x")?,
+            row.get("modtool_window_y")?,
+            row.get("modtool_window_width")?,
+            row.get("modtool_window_height")?,
+        ],
         preferences: preferences(row)?,
         navigator,
         chat,

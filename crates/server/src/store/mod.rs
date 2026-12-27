@@ -36,6 +36,7 @@ use crate::furniture::{Article, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
+use crate::moderation::records::ModerationRecords;
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Whereabouts};
 use crate::purse::{Booking, Verdict};
@@ -94,7 +95,9 @@ impl From<::mysql::Error> for StoreError {
 }
 
 /// The questions. Each waits for the database. `now` is seconds since 1970.
-pub trait Store: GuildRecords + InvitationRecords + ForumRecords + Send + Sync + 'static {
+pub trait Store:
+    GuildRecords + InvitationRecords + ForumRecords + ModerationRecords + Send + Sync + 'static
+{
     /// Finds whose ticket this is and lets nobody use it again.
     ///
     /// # Errors

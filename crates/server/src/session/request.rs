@@ -16,6 +16,7 @@ use super::friends::{self, FriendRequest};
 use super::guilds::{self, GuildRequest};
 use super::invitations::{self, InvitationRequest};
 use super::letters::{self, LetterRequest};
+use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
@@ -113,6 +114,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
         RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
         _ => first([
             navigator::pause_after(header),
+            moderation::pause_after(header),
             regime::pause_after(header),
             friends::pause_after(header),
             letters::pause_after(header),
@@ -250,6 +252,8 @@ pub enum Request {
     Friends(FriendRequest),
     /// Something about what friends write to each other.
     Letters(LetterRequest),
+    /// Something for, or by, those who look after the hotel.
+    Moderation(ModerationRequest),
     /// It asks something about who may do what in a room.
     Regime(RegimeRequest),
     /// Something about a trade.
@@ -411,6 +415,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = GuildRequest::read(header, body)? {
         return Ok(Some(Request::Guild(request)));
+    }
+    if let Some(request) = ModerationRequest::read(header, body)? {
+        return Ok(Some(Request::Moderation(request)));
     }
     if let Some(request) = RegimeRequest::read(header, body)? {
         return Ok(Some(Request::Regime(request)));

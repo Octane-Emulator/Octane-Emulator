@@ -28,13 +28,16 @@ mod invitations;
 mod ledger;
 mod letters;
 mod member;
+mod moderation;
 mod money;
 mod navigator;
 mod pets;
 mod regime;
 mod rooms;
+mod sanctions;
 mod settings;
 mod shop;
+mod tickets;
 mod trade;
 mod voucher;
 mod wired;
@@ -61,6 +64,7 @@ use crate::guild::badge::Parts;
 use crate::guild::invitation::Throttle;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
+use crate::moderation::Handbook;
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
 use crate::purse::Verdict;
@@ -80,6 +84,7 @@ pub use estate::Cleared;
 use friends::Searches;
 pub use letters::Answer;
 use letters::{BETWEEN_CLEANINGS, BroughtAlong};
+use moderation::Watch;
 pub use money::{News, Remark, Sequel};
 use money::{Payday, paydays};
 pub use regime::{Decree, Roll};
@@ -316,6 +321,8 @@ pub enum Message {
     Bundle(Box<bundles::News>),
     /// Something has come of what somebody asked about groups, if anything has.
     Guild(ConnectionId, Box<guilds::Answer>),
+    /// Something has become of what somebody asked who looks after the hotel, or who needs them.
+    Moderation(ConnectionId, Box<moderation::News>),
     /// Something has become of a deal.
     Deal(Box<deals::News>),
     /// Something has become of the furniture in a room, or of its bots or pets.
@@ -415,6 +422,8 @@ pub struct Hotel {
     deal: i32,
     /// When the shop was last read again.
     restocked_at: Option<Instant>,
+    /// What those who look after the hotel go by, and have to see to.
+    watch: Watch,
     editor: Editor,
     texts: Texts,
     /// By which words people type what.
@@ -501,6 +510,15 @@ impl Hotel {
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
+            watch: Watch {
+                book: Handbook::new(knowledge.manual),
+                tickets: knowledge
+                    .tickets
+                    .into_iter()
+                    .map(|ticket| (ticket.id, ticket))
+                    .collect(),
+                ..Watch::default()
+            },
             editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
             vocabulary: Vocabulary::new(&knowledge.texts),
             texts: knowledge.texts,
@@ -562,6 +580,7 @@ impl Hotel {
                     self.pay_out(Moment::now());
                     self.draw_lots(Moment::now());
                     self.close_clubs(Moment::now());
+                    self.answer_calls(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -601,6 +620,7 @@ impl Hotel {
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at])
             .chain(self.clubs_at)
+            .chain(self.watch.answers.front().map(|answer| answer.at))
             .chain(self.paydays.iter().map(|&(at, _)| at))
             .min();
         let message = match wakes_at {
@@ -671,6 +691,7 @@ impl Hotel {
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),
             Message::Guild(id, answer) => self.guild_moved(id, *answer, now),
+            Message::Moderation(id, news) => self.moderation_moved(id, *news, now),
             Message::Bundle(news) => self.bundle_moved(*news, now),
             Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
@@ -737,6 +758,12 @@ impl Hotel {
         self.sessions.insert(id, session);
     }
 
+    fn is_of_release(&mut self, id: ConnectionId, release: String) {
+        if let Some(session) = self.sessions.get_mut(&id) {
+            session.release = release;
+        }
+    }
+
     fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
         let may_ask = self
             .sessions
@@ -750,11 +777,7 @@ impl Hotel {
         };
 
         match request {
-            Request::Release(release) => {
-                if let Some(session) = self.sessions.get_mut(&id) {
-                    session.release = release;
-                }
-            }
+            Request::Release(release) => self.is_of_release(id, release),
             Request::Echo(number) => self.tell(id, packet::echo(number)),
             Request::Disconnect => {
                 self.check_out(id, now);
@@ -828,6 +851,7 @@ impl Hotel {
             Request::Guild(request) => self.see_to_guilds(id, request, now),
             Request::Forum(request) => self.see_to_forums(id, request, now),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),
+            Request::Moderation(request) => self.look_after(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),

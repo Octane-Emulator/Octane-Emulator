@@ -234,7 +234,11 @@ pub fn found(
     let flaw = match room {
         None => Some(Flaw::NoRoom),
         Some((_, guild)) if guild != 0 => Some(Flaw::RoomIsTaken),
-        Some((owner, _)) if owner != charter.user => Some(Flaw::NotTheirRoom),
+        Some((owner, _)) if owner != charter.user => {
+            let room = store.room(charter.room, 0, now)?;
+            let name = room.map(|(room, _)| room.name);
+            return Ok(Founded::NotTheirs(name.unwrap_or_default()));
+        }
         Some(_) => flaw,
     };
     if let Some(flaw) = flaw {

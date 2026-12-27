@@ -218,6 +218,15 @@ pub(crate) fn in_map_order(numbers: Vec<i32>) -> Vec<i32> {
     order::put(numbers)
 }
 
+/// The same for the maps it keeps offers in, among other things. None of the numbers is 0.
+pub(crate) fn in_open_map_order(numbers: impl IntoIterator<Item = i32>) -> Vec<i32> {
+    let mut slots = Slots::default();
+    for number in numbers {
+        slots.put(number);
+    }
+    slots.all()
+}
+
 impl Shop {
     /// Puts what is stored on its shelves.
     #[must_use]

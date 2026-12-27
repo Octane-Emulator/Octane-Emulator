@@ -20,6 +20,7 @@ mod fixture;
 mod friends;
 mod guilds;
 mod letters;
+mod moderation;
 mod money;
 mod navigator;
 mod pets;

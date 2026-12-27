@@ -13,6 +13,7 @@ use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle,
 use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::friend::FriendList;
+use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
 use crate::purse::Purse;
 pub use rank::{Allowance, Grant, Rank};
@@ -79,6 +80,11 @@ pub struct Account {
     pub has_earned_trading: bool,
     /// Whether they have locked their account against being emptied.
     pub is_safety_locked: bool,
+    /// What was done to them, the oldest first. It is seen to when they come in.
+    pub sanctions: Vec<Sanction>,
+    /// Where the window with the calls for help is, for those who have one: how far from the left and
+    /// the top, and how wide and high.
+    pub tool_window: [i32; 4],
     /// How they like their client.
     pub preferences: Preferences,
     /// How they have their navigator.

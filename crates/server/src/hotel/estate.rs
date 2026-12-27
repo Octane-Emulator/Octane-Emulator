@@ -184,11 +184,11 @@ impl Hotel {
         };
         let account = &guest.account;
         if standing.rights(room, &account.rank) != Rights::Owner {
-            tracing::info!(
-                user = account.id,
-                room = room.id,
-                "wants to be rid of a room of somebody else"
-            );
+            let about = [
+                ("%roomname%", room.name.as_str()),
+                ("%roomowner%", &room.owner_name),
+            ];
+            self.report_forgery(id, "scripter.warning.room.delete", &about, now);
             return;
         }
 

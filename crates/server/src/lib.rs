@@ -40,6 +40,7 @@ pub mod hotel;
 pub mod house;
 mod inventory;
 pub mod knowledge;
+pub mod moderation;
 pub mod navigator;
 pub mod pet;
 pub mod purse;

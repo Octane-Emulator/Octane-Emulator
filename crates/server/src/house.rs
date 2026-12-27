@@ -22,6 +22,7 @@ use crate::club::payday::Payday;
 use crate::date::DateFormat;
 use crate::friend::FriendCare;
 use crate::guild::GuildCare;
+use crate::moderation::WatchCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
@@ -156,6 +157,8 @@ pub struct House {
     pub shop: ShopCare,
     /// How groups are gone about.
     pub guilds: GuildCare,
+    /// How it is looked after.
+    pub watch: WatchCare,
     /// How the club is run.
     pub club: ClubCare,
     /// When and how the club pays people.
@@ -201,6 +204,7 @@ impl House {
                 && settings.flag("hotel.trading.requires.perk", false),
             shop: shop(settings),
             guilds: guilds(settings),
+            watch: watch(settings),
             club: club(settings),
             payday: payday(settings),
             trading: TradeCare {
@@ -498,6 +502,16 @@ fn club(settings: &Settings) -> ClubCare {
         looks_every: settings
             .flag("subscriptions.scheduler.enabled", true)
             .then(|| settings.number("subscriptions.scheduler.interval", 10)),
+    }
+}
+
+/// How the hotel is looked after.
+fn watch(settings: &Settings) -> WatchCare {
+    WatchCare {
+        has_steps: settings.flag("hotel.sanctions.enabled", false),
+        reports_forgery: settings.flag("scripter.modtool.tickets", true),
+        rules: settings.text("hotel.habboway.url", ""),
+        what_people_are: settings.text("hotel.player.name", ""),
     }
 }
 

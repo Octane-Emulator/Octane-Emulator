@@ -129,6 +129,17 @@ impl World {
         change(&mut self.store.tables.lock().unwrap())
     }
 
+    /// Waits until this is so in the database.
+    pub(crate) async fn wait_for(&self, is_so: impl Fn(&Tables) -> bool) {
+        for _ in 0..200 {
+            if self.change(|tables| is_so(tables)) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("it is still not so in the database");
+    }
+
     /// What was written down, once there is as much of it as this.
     pub(crate) async fn book(&self, entries: usize) -> Vec<String> {
         for _ in 0..500 {

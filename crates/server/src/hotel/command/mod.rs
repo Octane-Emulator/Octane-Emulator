@@ -226,7 +226,7 @@ impl Hotel {
     }
 
     /// Everybody in the hotel, in the order they have first come to it, ever.
-    fn everybody(&self) -> Vec<ConnectionId> {
+    pub(in crate::hotel) fn everybody(&self) -> Vec<ConnectionId> {
         let mut people: Vec<(i32, ConnectionId)> = self
             .connections
             .iter()
@@ -281,6 +281,25 @@ impl Hotel {
 
     pub(in crate::hotel) fn notify(&self, id: ConnectionId, text: String) {
         self.act(id, |visit| Command::Notify(visit, text));
+    }
+
+    /// Everybody whose rank holds a permission.
+    pub(super) fn holders(&self, permission: &str) -> Vec<ConnectionId> {
+        let mut people = self.everybody();
+        people.retain(|&id| {
+            self.guest(id)
+                .is_some_and(|guest| guest.account.rank.holds(permission))
+        });
+        people
+    }
+
+    /// Sends the same to each of them.
+    pub(in crate::hotel) fn tell_holders(
+        &self,
+        permission: &str,
+        packet: &Result<Packet, WriteError>,
+    ) {
+        self.tell_each(self.holders(permission), packet);
     }
 
     /// Sends the same to each of these.

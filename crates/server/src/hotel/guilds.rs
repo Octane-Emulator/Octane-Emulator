@@ -460,6 +460,11 @@ impl Hotel {
                 dismissed,
             } => (guild, paid, dismissed),
             Founded::Refused(flaw) => return self.guild_refused(id, flaw),
+            Founded::NotTheirs(room) => {
+                let about = [("%roomname%", room.as_str())];
+                self.report_forgery(id, "scripter.warning.guild.buy.owner", &about, now);
+                return;
+            }
         };
         self.settle_price(id, paid);
         if let Some(guest) = self.guest_mut(id) {
@@ -494,10 +499,6 @@ impl Hotel {
             Flaw::RoomIsTaken => Refusal::RoomIsTaken,
             Flaw::Colours => Refusal::Name,
             Flaw::InTooMany => Refusal::InTooMany,
-            Flaw::NotTheirRoom => {
-                tracing::warn!(connection = id.get(), "asks for a group for another's room");
-                return;
-            }
             Flaw::Locked => {
                 self.refuse_with(id, &self.lock_text());
                 return self.tell(id, notice::setback(Unsold::Failure));
