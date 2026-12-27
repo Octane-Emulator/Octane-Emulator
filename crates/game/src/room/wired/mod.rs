@@ -31,7 +31,7 @@
 //! done in a second and how often one person may set something off all have [limits](meter); what goes
 //! beyond them does not happen.
 
-mod clock;
+pub(super) mod clock;
 mod conditions;
 mod effects;
 mod event;
@@ -71,7 +71,7 @@ use super::Room;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::{FormLimits, Setup};
-use crate::furniture::{Footing, ItemId};
+use crate::furniture::{Footing, ItemId, Rule, Teleporter};
 use crate::walking::Unit;
 
 /// How many things may wait for their turn while others are seen to.
@@ -237,6 +237,11 @@ impl Wired {
         }
     }
 
+    /// How many seconds the room has been open.
+    pub(super) const fn seconds(&self) -> u64 {
+        self.clock.cycle().div_euclid(2)
+    }
+
     /// The pulse it is.
     pub(super) const fn now(&self) -> u64 {
         self.clock.now()
@@ -331,6 +336,14 @@ impl Wired {
         self.next_plan += 1;
     }
 
+    /// Has everything that is planned happen this much later.
+    fn put_off(&mut self, pulses: u64) {
+        let planned = std::mem::take(&mut self.planned).into_iter();
+        self.planned = planned
+            .map(|((due, order), job)| ((due.saturating_add(pulses), order), job))
+            .collect();
+    }
+
     /// The next thing that is due by now.
     fn next_due(&mut self) -> Option<Job> {
         let first = self.planned.first_entry()?;
@@ -345,7 +358,7 @@ pub(super) struct Whereabouts(Vec<(Who, Position)>);
 impl<C: Client> Room<C> {
     /// Something has happened. Says whether a line that did it is not to be heard.
     pub(super) fn happen(&mut self, event: Event) -> bool {
-        if !self.wired.waits_for(event.cause) {
+        if !self.wired.waits_for(event.cause) || self.rules(Rule::WiredStop) {
             return false;
         }
         if self.wired.is_busy {
@@ -438,6 +451,11 @@ impl<C: Client> Room<C> {
     /// Lets some cycles go by: what has waited happens, and triggers go off that wait for a time.
     pub(super) fn run_wired(&mut self, cycles: u32) {
         let pulses = self.wired.clock.advance(cycles);
+        if self.rules(Rule::WiredStop) {
+            self.wired.put_off(pulses.end.saturating_sub(pulses.start));
+            self.wired.clock.come_to(pulses.end - 1);
+            return;
+        }
         let is_anybody_there = !self.visitors.is_empty() || !self.residents.is_empty();
         let runs_on_time = is_anybody_there && self.wired.waits_for(Cause::Time);
         if !runs_on_time && self.wired.planned.is_empty() {
@@ -496,16 +514,14 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Where everybody is, if any trigger waits for people to walk about.
+    /// Where everybody is.
     pub(super) fn whereabouts_now(&self) -> Whereabouts {
-        if !self.wired.waits_for(Cause::WalkedOn) && !self.wired.waits_for(Cause::WalkedOff) {
-            return Whereabouts::default();
-        }
         let people = self.visitors.iter();
         let people = people.map(|v| (Who::Visitor(v.visit), v.unit.position()));
         let bots = self.residents.iter();
         let bots = bots.map(|r| (Who::Bot(r.bot.id), r.unit.position()));
-        let pets = self.companions.iter();
+        // A horse with somebody on it does not count as walking.
+        let pets = self.companions.iter().filter(|c| c.rider.is_none());
         let pets = pets.map(|c| (Who::Pet(c.pet.id), c.unit.position()));
         Whereabouts(people.chain(bots).chain(pets).collect())
     }
@@ -517,8 +533,15 @@ impl<C: Client> Room<C> {
             let Some(to) = self.unit_of(who).map(Unit::position) else {
                 continue;
             };
+            let turned_away = self.unit_of_mut(who).and_then(Unit::take_turned_away);
             if to == from {
+                if let Some(gate) = turned_away {
+                    self.turn_away(who, from, gate);
+                }
                 continue;
+            }
+            if let Who::Visitor(visit) = who {
+                self.ride_over(visit, from, to);
             }
             let arrangement = &self.ground.arrangement;
             let left = arrangement.top(from, None);
@@ -531,16 +554,46 @@ impl<C: Client> Room<C> {
             if left == entered {
                 continue;
             }
-            for (cause, item) in [(Cause::WalkedOff, left), (Cause::WalkedOn, entered)] {
-                if let Some(item) = item {
-                    self.happen(Event::new(cause, Some(who)).with(item));
-                }
+            self.tell_of_steps(who, left, entered);
+            self.tread(who, from, to);
+        }
+    }
+
+    /// Lets wired know that somebody is off something, or on something else, or both.
+    fn tell_of_steps(&mut self, who: Who, left: Option<ItemId>, entered: Option<ItemId>) {
+        for (cause, item) in [(Cause::WalkedOff, left), (Cause::WalkedOn, entered)] {
+            // It is not told of a tile that takes people somewhere, only of their stepping off it.
+            let is_silent = cause == Cause::WalkedOn
+                && item
+                    .and_then(|item| self.teleporter_of(item))
+                    .is_some_and(|which| matches!(which, Teleporter::Tile | Teleporter::ClubTile));
+            // Nor of what leaves them alone, and never of getting out of a trap.
+            let is_silent = is_silent
+                || item.is_some_and(|item| match cause {
+                    Cause::WalkedOff => self.is_trap(item),
+                    _ => self.is_harmless(who, item),
+                });
+            if let Some(item) = item.filter(|_| !is_silent) {
+                self.happen(Event::new(cause, Some(who)).with(item));
             }
         }
     }
 
+    /// Somebody who has not walked has come off something, and onto something else.
+    pub(super) fn cross(
+        &mut self,
+        who: Who,
+        from: Position,
+        left: Option<ItemId>,
+        entered: Option<ItemId>,
+    ) {
+        self.wired.clock.begin();
+        self.tell_of_steps(who, left, entered);
+        self.change_footing(who, from, left, entered);
+    }
+
     /// Whoever it is, as they walk about the room.
-    fn unit_of(&self, who: Who) -> Option<&Unit> {
+    pub(super) fn unit_of(&self, who: Who) -> Option<&Unit> {
         match who {
             Who::Visitor(visit) => self.visitor(visit).map(|visitor| &visitor.unit),
             Who::Bot(bot) => {
@@ -554,7 +607,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn unit_of_mut(&mut self, who: Who) -> Option<&mut Unit> {
+    pub(super) fn unit_of_mut(&mut self, who: Who) -> Option<&mut Unit> {
         match who {
             Who::Visitor(visit) => {
                 let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
@@ -572,7 +625,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The effect somebody wears, by the client's number.
-    fn effect_of(&self, who: Who) -> i32 {
+    pub(super) fn effect_of(&self, who: Who) -> i32 {
         let bearing = match who {
             Who::Visitor(visit) => self.visitor(visit).map(|visitor| visitor.bearing),
             Who::Bot(bot) => {

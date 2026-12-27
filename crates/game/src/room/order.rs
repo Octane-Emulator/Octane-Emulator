@@ -179,6 +179,20 @@ impl<C: Client> Room<C> {
     /// Has somebody do something.
     pub(super) fn order(&mut self, visit: VisitId, order: Order) {
         let is_to_go = order == Order::GetOut;
+        let is_not_for_riders = matches!(
+            order,
+            Order::Sit
+                | Order::SitDown
+                | Order::Stand
+                | Order::LieDown
+                | Order::Wear(_)
+                | Order::PutOnOrOff(_)
+                | Order::Go(_)
+                | Order::Leap(_)
+        );
+        if is_not_for_riders && self.rides(visit) {
+            return;
+        }
         let now = self.wired.now();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;

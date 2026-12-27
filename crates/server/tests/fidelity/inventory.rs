@@ -52,9 +52,11 @@ fn piece(line: &mut Fields) -> (Article, Item) {
                 Mount::Floor
             },
             kind: Kind::of(&behaviour, &name, &name),
+            service: polaris_game::furniture::Service::default(),
             name,
             ..Definition::clone(&plain.definition)
         }),
+        ..plain.clone()
     };
     let item = Item {
         definition: Arc::clone(&article.definition),
@@ -90,7 +92,7 @@ fn what_is_said_of_any_piece_is_the_same() {
         let ours = match name.as_str() {
             "empty" => packet::inventory(&[], &Catalogue::default()).map(|mut list| list.remove(0)),
             "added" => packet::items_are_new([id].into_iter()),
-            "removed" => packet::item_removed(id),
+            "removed" => packet::item_removed(id.get()),
             "stale" => packet::out_of_date(),
             other => panic!("nothing is known of {other}"),
         };

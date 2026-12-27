@@ -19,4 +19,5 @@ pub use rules::Rules;
 pub use search::{Ending, Search};
 pub use status::Status;
 pub use surface::{Cover, Rest, Seat, Surface};
-pub use unit::{Pace, StatusRecord, Unit};
+pub(crate) use unit::IN_THE_SADDLE;
+pub use unit::{Bond, Pace, StatusRecord, Unit};

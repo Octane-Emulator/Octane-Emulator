@@ -6,12 +6,15 @@
 
 use super::arrangement::Arrangement;
 use super::item::{FloorItem, Item, ItemId, footprint};
-use super::kind::Helper;
+use super::kind::{Helper, Nature};
 use crate::floor::{Direction, Layout, Position, Tile, TileState, height};
 use crate::walking::Occupied;
 
 /// How high anything in a room may stand.
 pub(crate) const CEILING: f64 = 80.0;
+
+/// The water that goes on top of other things.
+const STACKABLE_WATER: &str = "stackable_water";
 
 /// How much furniture a room holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,8 +25,14 @@ pub struct Limits {
     pub floor: usize,
     /// On the walls.
     pub walls: usize,
+    /// Notes on the walls, which count for nothing else.
+    pub notes: usize,
     /// Whether what people can be on top of may be put down where somebody stands.
     pub under_people: bool,
+    /// Whether what two people lock together has to belong to one of them.
+    pub locks_need_owner: bool,
+    /// Whether rollers may go on top of things and under them, and lift what they take along.
+    pub rollers_are_free: bool,
 }
 
 impl Default for Limits {
@@ -33,7 +42,10 @@ impl Default for Limits {
             total: 8000,
             floor: 4000,
             walls: 4000,
+            notes: 200,
             under_people: false,
+            locks_need_owner: false,
+            rollers_are_free: false,
         }
     }
 }
@@ -48,6 +60,10 @@ pub enum Refusal {
     NoSpace,
     /// The room holds as much as it can.
     RoomFull,
+    /// The room has a dimmer already.
+    SecondDimmer,
+    /// There are as many notes on the walls as there can be.
+    NotesFull,
 }
 
 impl Refusal {
@@ -58,6 +74,8 @@ impl Refusal {
             Self::NoRights => "${room.error.cant_set_not_owner}",
             Self::NoSpace => "${room.error.cant_set_item}",
             Self::RoomFull => "${room.error.max_furniture}",
+            Self::SecondDimmer => "${room.error.max_dimmers}",
+            Self::NotesFull => "${room.error.max_stickies}",
         }
     }
 }
@@ -156,7 +174,7 @@ impl Site<'_> {
             tiles.push(tile);
         }
 
-        if self.is_stopped(item, &tiles) {
+        if self.is_stopped(item, &tiles) || !self.is_bare_for(item, &tiles) {
             return Some(Obstacle::NoRoom);
         }
 
@@ -176,7 +194,8 @@ impl Site<'_> {
     }
 
     /// Something as it is once it has been moved to a square, or turned, and put at some height there.
-    /// People are not in its way.
+    /// People are not in its way. Whoever has picked how far above the floor they build has it stand there, once
+    /// it is found to be able to go where they asked.
     ///
     /// # Errors
     ///
@@ -186,7 +205,7 @@ impl Site<'_> {
         moving: &FloorItem,
         position: Position,
         rotation: Direction,
-        z: f64,
+        (z, picked): (f64, Option<f64>),
     ) -> Result<FloorItem, Refusal> {
         let is_in_the_way = self.obstacle(moving, position, rotation) == Some(Obstacle::NoRoom);
         let tiles = self.tiles(&moving.item, position, rotation)?;
@@ -196,7 +215,7 @@ impl Site<'_> {
         }
         let z = match moving.item.definition.kind.helper {
             Some(Helper::StackAndWalk) => self.builders_height(&moving.item, position, &tiles),
-            _ => z,
+            _ => picked.map_or(z, |picked| f64::from(floor) + picked),
         };
         Ok(put_down(moving, position, rotation, z.min(CEILING), floor))
     }
@@ -218,6 +237,9 @@ impl Site<'_> {
         let tiles = self.tiles(item, position, rotation)?;
 
         if item.definition.kind.helper.is_none() {
+            if !self.is_bare_for(item, &tiles) {
+                return Err(Refusal::NoSpace);
+            }
             for tile in &tiles {
                 self.check_free(item, tile)?;
                 let top = self.arrangement.top(tile.position(), None);
@@ -261,7 +283,7 @@ impl Site<'_> {
                     self.check_room_on(item, tile)?;
                 }
             }
-            if self.is_stopped(item, &tiles) {
+            if self.is_stopped(item, &tiles) || !self.is_bare_for(item, &tiles) {
                 return Err(Refusal::NoSpace);
             }
         }
@@ -328,6 +350,30 @@ impl Site<'_> {
         self.passage.is_some_and(|passage| {
             id != moving.id && passage.through.has(id) && !passage.stopped_by.has(id)
         })
+    }
+
+    /// Whether these squares have nothing on them, if that is what this takes. A roller goes on the floor itself, and
+    /// water on that or in other water.
+    fn is_bare_for(&self, item: &Item, tiles: &[&Tile]) -> bool {
+        let kind = &item.definition.kind;
+        let is_water = kind.nature == Nature::Water && !kind.has_heights;
+        let bears_water = |other: &Item| {
+            other.definition.kind.nature == Nature::Water && !other.definition.kind.has_heights
+        };
+        let needs_bare = if is_water {
+            !item.definition.name.eq_ignore_ascii_case(STACKABLE_WATER)
+        } else {
+            kind.nature == Nature::Roller && !self.limits.rollers_are_free
+        };
+        !needs_bare
+            || tiles.iter().all(|tile| {
+                let mut there = self.arrangement.at(tile.position());
+                there.all(|other| {
+                    other.item.id == item.id
+                        || self.is_passed(item, other)
+                        || is_water && bears_water(&other.item)
+                })
+            })
     }
 
     /// Whether there is something on any of these squares that a piece cannot be on a square with.

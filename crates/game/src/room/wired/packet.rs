@@ -63,6 +63,15 @@ pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, Writ
     Packet::seal(packet)
 }
 
+/// One piece slides by itself, told the way furniture on a roller is.
+///
+/// # Errors
+///
+/// None that can come of a few numbers.
+pub(super) fn rolled(slide: &Slide) -> Result<Packet, WriteError> {
+    crate::room::packet::rolled(slide.id, slide.from, slide.to, None)
+}
+
 /// Somebody turns, wherever they are.
 ///
 /// # Errors
@@ -105,4 +114,25 @@ fn write_way(
     }
     packet.write_string(&height::text(from_z))?;
     packet.write_string(&height::text(to_z))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Slide, rolled};
+    use crate::{Direction, ItemId, Position};
+
+    #[test]
+    fn a_piece_that_slides_alone_is_told_as_the_emulator_tells_it() {
+        let slide = Slide {
+            id: ItemId::new(77),
+            from: (Position::new(1, 2), 0.5),
+            to: (Position::new(3, 4), 1.25),
+            rotation: Direction::North,
+            pace: 500,
+        };
+        // Written by the emulator's own class.
+        let right = b"\x00\x00\x00\x29\x0c\x87\0\0\0\x01\0\0\0\x02\0\0\0\x03\0\0\0\x04\
+            \0\0\0\x01\0\0\0\x4d\0\x030.5\0\x041.25\xff\xff\xff\xff";
+        assert!(rolled(&slide).is_ok_and(|packet| packet.frame() == right));
+    }
 }

@@ -6,19 +6,20 @@ What of the Polaris emulator is here, and what is not. The reference is its `dev
 
 ## In short
 
-The core is finished, and so is most of what happens in a room. Nearly everything around the rooms is still to
-be done: friends, the shop, guilds, moderation, games. It is a hotel to try things out in, and not one to open.
+The core is finished, and so is most of what happens in a room and of what is around the rooms: friends, money, the
+shop, trading, guilds and moderation. The rest of wired, games, achievements and quests are still to be done. It is
+a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 91 | 719 | 13% |
-| `:commands` | 63 | 145 | 43% |
-| Wired boxes | 82 | 317 | 26% |
+| Requests of a client that are read | 295 | 719 | 41% |
+| `:commands` | 72 | 145 | 50% |
+| Wired boxes | 83 | 317 | 26% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 963 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1690 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -29,22 +30,22 @@ There are 963 tests. Those named `fidelity` hold the Rust to what the emulator's
 | ✅ | Protocol | frames, reading and writing packets | |
 | ✅ | Runtime | rooms spread over workers, a cycle every half second | |
 | 🟡 | Network | WebSocket, limits, keepalive | TLS and the client's own encryption |
+| ✅ | Logging in on a web page | making an account, a forgotten password, changing name, password or address, Turnstile | |
 | 🟡 | Sessions | logging in with a ticket, limits for each visitor | taking up a session after a lost connection |
 | ✅ | Database access | the pool, the migrations, both structures there are | |
-| 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes | doorbell, queue, word filter, wallpaper, promotions |
+| 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue | word filter, wallpaper, promotions |
 | 🟡 | Navigator | searching, categories, favourites, saved searches | the lists older clients ask for, staff picks |
-| ✅ | Walking | finding the way, sitting, lying | riding, which comes with pets |
-| 🟡 | Furniture | putting down, moving, turning, using, picking up | dimmers, teleporters, vending machines, gifts, stickies, games |
-| 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions, tents |
-| 🟡 | Commands | 63 of them | those that need what is not here yet |
-| 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations, buying one |
-| 🟡 | Pets | tricks, needs, levels, toys | riding, breeding, monster plants, buying one |
+| ✅ | Walking | finding the way, sitting, lying | |
+| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, chests and keys to press for wired, seeds, and what is achieved with furniture |
+| 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions |
+| 🟡 | Commands | 72 of them | those that need what is not here yet |
+| 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
+| 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding | breeding, monster plants |
 | 🟡 | Wired | see below | see below |
-| 🟡 | Guild badges | drawing them | everything else about guilds |
-| ⬜ | Friends and messages | | |
-| ⬜ | Money, the shop, marketplace, trading | | |
-| ⬜ | Guilds and their forums | | |
-| ⬜ | Moderation, housekeeping, help | | |
+| ✅ | Friends and messages | asking, accepting, writing to each other, following | |
+| 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading | marketplace, the builders' club's own shop |
+| 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
+| 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | reporting photos |
 | ⬜ | Games: Battle Banzai, Freeze, football | | |
 | ⬜ | Achievements, quests, reward tracks | | |
 | ⬜ | Camera, crafting, collectibles, soundboard, polls and the rest | | |
@@ -54,7 +55,7 @@ There are 963 tests. Those named `fidelity` hold the Rust to what the emulator's
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 15 | 45 |
-| 🟡 | Effects | 21 | 123 |
+| 🟡 | Effects | 22 | 123 |
 | 🟡 | Conditions | 15 | 90 |
 | 🟡 | Extras | 13 | 39 |
 | 🟡 | Selectors | 18 | 20 |
@@ -75,13 +76,8 @@ Still to come, in this order:
 ## What comes next
 
 1. The rest of wired, as above
-2. The rest of rooms: the doorbell and the queue
-3. Friends and messages
-4. Money, the shop and trading, for which everything that pays out is waiting
-5. Guilds and their forums
-6. Moderation and housekeeping
-7. The rest of furniture, and then games
-8. Quests, achievements, camera, marketplace, crafting and what else there is
+2. The rest of furniture, and then games
+3. Quests, achievements, camera, marketplace, crafting and what else there is
 
 ## More
 

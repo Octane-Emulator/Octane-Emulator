@@ -4,6 +4,7 @@
 //! What goes on inside is [`polaris_game::Room`]'s.
 
 pub mod estate;
+pub mod line;
 pub mod packet;
 pub mod regime;
 pub mod settings;

@@ -20,8 +20,20 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Selectors, the filters beside them, the condition that counts what they find, and signals ("Wired" in
-ARCHITECTURE.md). Before that furniture that wired moves in groups, in a curve or as if it were thrown.
+The rest of furniture that stands on its own. What each piece does and where it differs is in "Furniture" and "Pets" of
+ARCHITECTURE.md; the last pieces, latest first:
+
+- the effects somebody has, and wearing one (`effect/closet.rs` in `server`)
+- riding (`room/pet/riding.rs`), the fences that horses jump over (`room/fence.rs`) and what horses wear (`room/pet/attire.rs`)
+- tents and furniture that talks, plants to water, screens with videos, the jukebox
+- furniture in any colour, spaces to rent, mystery boxes
+
+All of these were read from the Java and tested, not compared with the emulator's own classes. Nothing of furniture was tried
+with a real client. How each earlier piece was checked is in the older versions of this file and in the commits.
+
+What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
+
+## Known of wired
 
 A box can name a variable already (`furniture/wired/variable/`), but variables are worth nothing yet. Where a
 curve, a throw or a filter goes by one, it goes as if the variable were not there. The two selectors that go by
@@ -36,15 +48,40 @@ Wired, a block at a time and each in a pull request of its own. The next is what
 variables and links (furniture falls once there are variables), bots, games and scores,
 rewards and chests, and the creator tools.
 
+Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
+`crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
+`include_str!`, as `settings.rs` does. Until then the variable holds the test to a file anywhere:
+
+- `details.txt`, `ruling.txt`, `rollers.txt` and `cracks.txt`: `POLARIS_CRACKS_GOLDEN=<file> POLARIS_DETAILS_GOLDEN=<file> POLARIS_RULING_GOLDEN=<file> POLARIS_ROLLERS_GOLDEN=<file> cargo test -p polaris-game --test suite -- --ignored`
+- `parcels.txt`: the same with `POLARIS_PARCELS_GOLDEN`.
+- `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
+- `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
+- `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
+- `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.
+- `money.txt`: the same with `POLARIS_MONEY_GOLDEN`.
+- `notes.txt`: the same with `POLARIS_NOTES_GOLDEN`.
+- `trade.txt`: the same with `POLARIS_TRADE_GOLDEN`.
+- `building.txt`: the same with `POLARIS_BUILDING_GOLDEN`. It holds what it costs to rent as well.
+- `buy.txt`: the same with `POLARIS_BUY_GOLDEN`.
+- `club.txt`: the same with `POLARIS_CLUB_GOLDEN`. It holds what is told of vouchers as well.
+- `bundles.txt`: the same with `POLARIS_BUNDLES_GOLDEN`.
+- `deals.txt`: the same with `POLARIS_DEALS_GOLDEN`.
+- `forums.txt`: `POLARIS_FORUMS_GOLDEN`, with `--test hotel everybody_is_answered -- --ignored`.
+- `gates.txt`: the same with `POLARIS_GATES_GOLDEN`.
+- `gifts.txt`: the same with `POLARIS_GIFTS_GOLDEN`.
+- `guilds.txt`: the same with `POLARIS_GUILDS_GOLDEN`. It holds invitations as well, and
+  `--test hotel groups_are_listed -- --ignored` reads the lists of groups in it.
+- `house.txt`: the same with `POLARIS_HOUSE_GOLDEN`. It is what the staff's own window is told.
+- `watch.txt`: the same with `POLARIS_WATCH_GOLDEN`. It is what moderators are told.
+- `shop.txt`: `POLARIS_SHOP_GOLDEN`, and it is a database test: `--test database a_shop_is -- --ignored`.
+
 ## Next, as proposed
 
-1. The rest of rooms: the doorbell and the queue.
-2. Friends and messages.
-3. Money, the shop and trading. Everything that pays out waits for this.
-4. Guilds and their forums (`badge` can draw theirs already).
-5. Moderation and housekeeping.
-6. The rest of furniture, and then games.
-7. What is left: quests, achievements, camera, marketplace, crafting and so on.
+1. The rest of wired, as above.
+2. Games, with the furniture that belongs to them. What else is left of furniture waits for another subject: seeds for monster
+   plants, chests and the key to press for wired, emeralds for collectibles, statues with a promise for achievements, and
+   checking sold clothing for changing one's looks.
+3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for
 

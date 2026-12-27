@@ -5,13 +5,15 @@
 
 use polaris_protocol::Packet;
 
-use super::moves::Slide;
+use super::moves::{Manner, Move, Slide};
 use super::{Wired, packet as wired_packet, selection};
 use crate::floor::{Direction, Position};
-use crate::furniture::wired::Bend;
+use crate::furniture::placing::Refusal;
+use crate::furniture::wired::{Bend, Extra};
 use crate::furniture::{FloorItem, ItemId, packet};
 use crate::room::Room;
 use crate::room::bot::BotId;
+use crate::room::building::Tools;
 use crate::room::visitor::{Client, VisitId};
 
 /// What there is to tell.
@@ -303,6 +305,51 @@ impl<C: Client> Room<C> {
             self.tell(wired_packet::movements(&slides, &rides));
         }
         self.tell_words(news.lines);
+    }
+
+    /// Has somebody who builds raise something where it is, or lower it, with whatever is on it. It goes the way
+    /// wired has things go.
+    pub(in crate::room) fn raise_in_place(
+        &mut self,
+        piece: &FloorItem,
+        z: f64,
+        tools: Tools,
+    ) -> Result<(), Refusal> {
+        let mut marked = piece.clone();
+        marked.item.allows_underpass |= tools.allows_underpass;
+        self.ground.arrangement.put(marked);
+        // What wired has to tell comes at its own time.
+        let others = std::mem::take(&mut self.wired.news);
+        let step = Move {
+            z: Some(z),
+            picked: tools.height,
+            ..Move::slide(piece, piece.position)
+        };
+        let has_gone = self.go(&Manner::usual(), piece.item.id, step);
+        if has_gone {
+            let (slides, rides) = self.wired.news.movements();
+            if let ([alone], []) = (&*slides, &*rides) {
+                self.tell(wired_packet::rolled(alone));
+            } else if !slides.is_empty() {
+                self.tell(wired_packet::movements(&slides, &rides));
+            }
+        } else {
+            self.ground.arrangement.put(piece.clone());
+        }
+        self.wired.news = others;
+        has_gone.then_some(()).ok_or(Refusal::NoSpace)
+    }
+
+    /// Has everybody see something slide where somebody has put it.
+    pub(in crate::room) fn show_slide(&mut self, was: &FloorItem, is: &FloorItem) {
+        let slide = Slide {
+            id: is.item.id,
+            from: (was.position, was.z),
+            to: (is.position, is.z),
+            rotation: is.rotation,
+            pace: Extra::USUAL_PACE,
+        };
+        self.tell(wired_packet::movements(&[slide], &[]));
     }
 
     /// A line has been heard. Tells people what it had stacks write that it reached through a signal.
