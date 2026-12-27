@@ -1,7 +1,7 @@
 //! How furniture gets to where it is moved: along a curve, or thrown.
 
 use super::source::{FurniSource, Picks, UserSource};
-use super::variable::{Holder, Variable};
+use super::variable::{Holder, Subject, Variable};
 use crate::floor::{Direction, Position};
 use crate::furniture::{Facings, ItemId};
 
@@ -113,8 +113,28 @@ impl Curve {
         }
     }
 
-    /// How a piece is to move that slides along it. Nobody has any variables yet, and a jump that is as high
-    /// as one of them says is as high as was typed.
+    /// What says how high a jump is, if a variable does.
+    pub(crate) fn height_by(&self) -> Option<Subject> {
+        let is_variable = self.is_variable && self.shape == Shape::Jump;
+        is_variable.then(|| Subject {
+            variable: self.variable.clone(),
+            holder: self.holder,
+            furni: self.furni.clone(),
+            users: self.users,
+        })
+    }
+
+    /// The same with a jump as high as a variable says, or as near to that as can be.
+    #[must_use]
+    pub(crate) fn as_high_as(&self, strength: i32) -> Self {
+        let strength = strength.clamp(-STRONGEST, STRONGEST);
+        Self {
+            strength: i16::try_from(strength).unwrap_or_default(),
+            ..self.clone()
+        }
+    }
+
+    /// How a piece is to move that slides along it.
     #[must_use]
     pub fn bend(&self) -> Bend {
         Bend {
@@ -226,7 +246,14 @@ enum Place {
     DistanceHolder = 17,
     /// How high it goes on its way.
     Strength = 18,
-    // In between is where the holders of the two variables are found, which nothing asks for yet.
+    /// The people who have the variable for how long a square takes.
+    TimeUsers = 19,
+    /// The furniture that has it.
+    TimeFurni = 20,
+    /// The people who have the one for how many squares.
+    DistanceUsers = 21,
+    /// The furniture that has it.
+    DistanceFurni = 22,
     /// Whoever throws it.
     Shooter = 23,
 }
@@ -375,6 +402,47 @@ impl Throw {
         ]
     }
 
+    /// What says how long a square takes, and what how many squares it goes, as far as variables do.
+    pub(crate) fn numbers_by(&self) -> [Option<Subject>; 2] {
+        let sources = [
+            (Place::TimeUsers, Place::TimeFurni),
+            (Place::DistanceUsers, Place::DistanceFurni),
+        ];
+        let mut variables = self.variables().into_iter().zip(sources);
+        std::array::from_fn(|_| {
+            let (variable, (users, furni)) = variables.next()?;
+            let (holder, variable) = variable?;
+            Some(Subject {
+                variable: Some(variable.clone()),
+                holder,
+                furni: Picks {
+                    source: FurniSource::of(self.number(furni)).unwrap_or_default(),
+                    items: self.items.clone(),
+                },
+                users: UserSource::of(self.number(users)).unwrap_or_default(),
+            })
+        })
+    }
+
+    /// The same throw with what variables say in place of what was typed, or as near to that as can be. If
+    /// nothing says how long a square takes it is as was typed, and if nothing says how many squares it is
+    /// seen to go no further than it does.
+    #[must_use]
+    pub(crate) fn going_by(mut self, time: Option<i32>, distance: Option<i32>) -> Self {
+        for (place, number) in [(Place::Time, time), (Place::Distance, distance)] {
+            let span = SPANS.get(place as usize);
+            let own = self.numbers.get_mut(place as usize);
+            if let (Some(span), Some(own), Some(number)) = (span, own, number) {
+                *own = span.nearest(number);
+            }
+        }
+        let is_variable = self.numbers.get_mut(Place::DistanceIsVariable as usize);
+        if let Some(is_variable) = is_variable.filter(|_| distance.is_some()) {
+            *is_variable = 0;
+        }
+        self
+    }
+
     /// Which of the variables that tell how a flight goes there are, a bit for each. The order of them was
     /// another before the third form of the text a box is stored as.
     #[must_use]
@@ -439,8 +507,7 @@ impl Throw {
         }
     }
 
-    /// How long a piece takes, in thousandths of a second, or nothing if it takes as long as always. Nobody
-    /// has any variables yet, and where one says how long a square takes it is as was typed.
+    /// How long a piece takes, in thousandths of a second, or nothing if it takes as long as always.
     #[must_use]
     pub fn time(&self, from: (Position, f64), to: (Position, f64)) -> Option<u16> {
         if !self.is_ticked(Place::IsTimed) {
@@ -474,8 +541,8 @@ impl Throw {
         Some(thousandths(total))
     }
 
-    /// How many squares a piece is seen to go further than it does. Where a variable says how many, it is
-    /// none: nobody has any yet.
+    /// How many squares a piece is seen to go further than it does. Where a variable
+    /// says how many, and nothing has it, it is none.
     #[must_use]
     pub fn beyond(&self, from: Position, to: Position) -> i8 {
         let range = self.number(Place::Range);

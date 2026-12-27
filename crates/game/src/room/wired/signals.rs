@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 use super::event::{Event, Who};
 use super::stack::{self, Scene};
+use super::variables::scopes::ScopeId;
+use crate::floor::Position;
 use crate::furniture::wired::{FurniSource, Listening, Picks, Signal};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
@@ -41,6 +43,18 @@ pub(super) struct Carried {
     /// The signals that it belongs with, for they come of the same thing. One that somebody sends by
     /// touching an antenna belongs with no others.
     chain: Option<u64>,
+    /// The variables of the stack that sent it.
+    pub(super) scope: Option<ScopeId>,
+    /// How much furniture and how many people it was sent for, whatever became of them.
+    pub(super) sent: (usize, usize),
+}
+
+impl Carried {
+    /// Nothing goes along with it any more.
+    pub(super) fn lose_all(&mut self) {
+        self.furni.clear();
+        self.people.clear();
+    }
 }
 
 /// Counts the signals that triggers receive.
@@ -106,6 +120,14 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        let sent = (
+            furni.len(),
+            match people.len() {
+                0 => usize::from(origin.is_some()),
+                many => many,
+            },
+        );
+
         // What each signal is about, and the people and the furniture that go along with it.
         let about: Vec<(Option<Who>, Vec<Who>)> = if signal.for_each_person {
             self.chance.shuffle(&mut people);
@@ -126,8 +148,9 @@ impl<C: Client> Room<C> {
         let chain = chain.filter(|_| !self.is_delayed(effect));
         let chain = chain.unwrap_or_else(|| self.wired.reception.next_chain());
         for &antenna in &antennas {
-            self.flip_antenna(antenna);
+            self.flip(antenna);
         }
+        let glossary = self.glossary(scene);
         let mut left = MOST_AT_ONCE;
         for (who, people) in &about {
             for furni in &along {
@@ -137,9 +160,14 @@ impl<C: Client> Room<C> {
                     origin,
                     depth: scene.depth,
                     chain: Some(chain),
+                    scope: scene.scope,
+                    sent,
                 });
                 for &antenna in antennas.iter().take(left) {
-                    let event = Event::signal(antenna, *who, Arc::clone(&carried));
+                    let event = Event {
+                        glossary: Arc::clone(&glossary),
+                        ..Event::signal(antenna, *who, Arc::clone(&carried))
+                    };
                     self.happen(event.by_wired());
                 }
                 left = left.saturating_sub(antennas.len());
@@ -158,7 +186,7 @@ impl<C: Client> Room<C> {
         if !picked.is_empty() {
             return picked;
         }
-        let found = scene.selection.furni.sought().unwrap_or_default();
+        let found = scene.selection.ask_for_furni();
         let found = found.iter().copied().filter(is_antenna);
         found.take(MOST_FOUND).collect()
     }
@@ -176,16 +204,26 @@ impl<C: Client> Room<C> {
         effect.is_some_and(|effect| effect.delay.is_some())
     }
 
-    /// Shows that an antenna sends something.
-    fn flip_antenna(&mut self, id: ItemId) {
-        let Some(antenna) = self.ground.arrangement.floor_item(id) else {
-            return;
-        };
-        if antenna.item.definition.states > 1 {
-            let state = if antenna.item.state == "1" { "0" } else { "1" };
-            self.ground.arrangement.set_state(id, state.to_owned());
+    /// Shows that an antenna or a Link sends something.
+    pub(super) fn flip(&mut self, id: ItemId) {
+        if let Some(squares) = self.turn_over(id) {
             self.wired.news.state(id);
+            self.tell_at_once(true);
+            self.tell_heights(&squares);
         }
+    }
+
+    /// Puts something in the other of its first two states without telling anybody, and says which squares it is
+    /// on. It is nothing if it has no other.
+    pub(super) fn turn_over(&mut self, id: ItemId) -> Option<Vec<Position>> {
+        let item = self.ground.arrangement.floor_item(id)?;
+        if item.item.definition.states <= 1 {
+            return None;
+        }
+        let state = if item.item.state == "1" { "0" } else { "1" };
+        let squares = item.footprint().collect();
+        self.ground.arrangement.set_state(id, state.to_owned());
+        Some(squares)
     }
 
     /// Somebody with rights touches an antenna, which sends a signal about them.
@@ -197,6 +235,8 @@ impl<C: Client> Room<C> {
             origin: who,
             depth: 0,
             chain: None,
+            scope: None,
+            sent: (0, 0),
         };
         self.happen(Event::signal(antenna, who, Arc::new(carried)));
     }

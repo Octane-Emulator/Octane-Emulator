@@ -6,7 +6,9 @@ use super::event::Event;
 use super::meter::CALL;
 use super::selection::Selection;
 use super::stack::{self, Laid, Scene, Stack};
-use super::{Job, Late};
+use super::variables::folds::Fold;
+use super::wording::Caught;
+use super::{Job, Late, order};
 use crate::furniture::wired::{Deed, FurniSource, Picks, UserSource};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
@@ -25,56 +27,89 @@ const REST_AFTER_CALL: u64 = 5;
 const REST_AFTER_STEP: u64 = 10;
 
 impl<C: Client> Room<C> {
-    /// Has the stack of a trigger go off that has got what it waits for, or that another has called. Says
-    /// whether it did.
-    pub(super) fn go_off(&mut self, mut scene: Scene) -> bool {
+    /// Has the stack of a trigger go off that has got what it waits for, or that another has called. `caught` is
+    /// what has been caught of the line that did it.
+    pub(super) fn go_off(&mut self, mut scene: Scene, caught: &Caught) {
         if self.wired.chain.is_at_an_end() {
-            return false;
+            return;
         }
         let arrangement = &self.ground.arrangement;
         let setup = self.wired.setup(scene.trigger).map(Arc::clone);
         let (Some(setup), Some(lies)) = (setup, arrangement.floor_item(scene.trigger)) else {
-            return false;
+            return;
         };
         let Some(trigger) = stack::trigger(&setup) else {
-            return false;
+            return;
         };
         let needs_somebody = !scene.is_called && trigger.needs_somebody();
         if needs_somebody && !self.is_somebody_there(&scene.event) {
-            return false;
+            return;
         }
         let stack = Stack::at(lies.position, arrangement, &self.wired);
         if !stack.acts() && !trigger.hides_line() {
-            return false;
+            return;
         }
+        scene.scope = Some(self.wired.scopes.open(scene.scope));
+        self.keep_caught(&scene, caught);
         if !scene.is_called {
             self.flash(scene.trigger);
         }
         let work = stack.work(scene.depth);
         if !self.may_run(&stack) || !self.wired.meter.has_time_for(work) {
-            return false;
+            return;
         }
         let looked = stack.acts().then(|| self.select(&stack, &mut scene));
         if looked.as_ref().is_some_and(|looked| !looked.suffices) {
-            return false;
+            return;
         }
 
         let is_met = self.weigh(&stack, &scene) != scene.is_negated;
         let effects = stack.effects_if(is_met);
         if effects.is_empty() && !(is_met && trigger.hides_line()) {
-            return false;
+            return;
         }
         let found = &scene.selection;
         let work = work.saturating_add(found.work(&scene.event));
         if !self.wired.chain.admits(found.size(&scene.event)) || !self.wired.meter.admits_work(work)
         {
-            return false;
+            return;
         }
         self.light_up(&scene, &stack, looked.map(|looked| looked.selectors));
-        self.wired.news.begin(!stack.is_in_order());
+        let is_at_once = !stack.is_in_order();
+        self.wired.news.begin(is_at_once);
+        if is_at_once {
+            self.wired.folds.push(Fold::default());
+        }
+        self.begin_strides();
         self.set_going(&scene, &stack, effects);
+        self.end_strides();
         self.wired.news.end();
-        true
+        if is_at_once {
+            self.close_fold();
+        }
+    }
+
+    /// Whether the stack of a trigger would go off for a line if its conditions were looked at now. Its selectors
+    /// look for that, and have not rested yet when it does.
+    pub(super) fn would_go_off(&mut self, mut scene: Scene, caught: &Caught) -> bool {
+        let arrangement = &self.ground.arrangement;
+        let Some(lies) = arrangement.floor_item(scene.trigger) else {
+            return false;
+        };
+        let stack = Stack::at(lies.position, arrangement, &self.wired);
+        scene.scope = Some(self.wired.scopes.open(scene.scope));
+        self.keep_caught(&scene, caught);
+        if stack.acts() && !self.select(&stack, &mut scene).suffices {
+            return false;
+        }
+        self.weigh(&stack, &scene) && self.may_run(&stack)
+    }
+
+    /// The effects that go off at once have. What they want done with numbers is done now.
+    fn close_fold(&mut self) {
+        if let Some(fold) = self.wired.folds.pop() {
+            self.unfold(fold);
+        }
     }
 
     /// Has the extras of a stack light up that goes off, and the selectors that have looked for it, unless
@@ -120,23 +155,30 @@ impl<C: Client> Room<C> {
     }
 
     /// Whether whoever did it is in the room.
-    fn is_somebody_there(&self, event: &Event) -> bool {
+    pub(super) fn is_somebody_there(&self, event: &Event) -> bool {
         event.who.is_some_and(|who| self.unit_of(who).is_some())
     }
 
     /// Has effects go off: all of them, or as many as the extras leave, those that wait later.
+    ///
+    /// In a stack that goes off as it lies, all those that wait equally long go off together, and with the
+    /// first of them. In any other only those do that come right after one another.
     fn set_going(&mut self, scene: &Scene, stack: &Stack, effects: Vec<Laid>) {
         let mut effects = self.leave(stack, effects);
         let is_somebody_there = self.is_somebody_there(&scene.event);
-        effects.retain(|(_, setup)| {
-            let effect = stack::effect(setup);
-            effect.is_some_and(|effect| is_somebody_there || !effect.deed.needs_somebody())
-        });
+        effects.retain(|&(id, _)| is_somebody_there || !self.needs_somebody(id));
 
         let delay_of = |(_, setup): &Laid| {
             let effect = stack::effect(setup);
             effect.map_or(0, |effect| effect.delay.pulses())
         };
+        if stack.is_in_order() {
+            let delays: Vec<u64> = effects.iter().map(delay_of).collect();
+            effects.sort_by_cached_key(|laid| {
+                let delay = delay_of(laid);
+                delays.iter().position(|&other| other == delay)
+            });
+        }
         for together in effects.chunk_by(|one, other| delay_of(one) == delay_of(other)) {
             let delay = together.first().map_or(0, delay_of);
             if delay == 0 {
@@ -151,7 +193,11 @@ impl<C: Client> Room<C> {
             }
             let due = self.wired.clock.after(delay);
             let late = Late {
-                scene: scene.clone(),
+                looks_again: scene.selection.is_open(),
+                scene: scene.put_off(),
+                luggage: self.wired.scopes.pack(scene.scope),
+                folds: !stack.is_in_order() && ids.len() > 1,
+                is_alone: !stack.is_in_order() && ids.len() == 1,
                 effects: ids,
                 needs: stack.essentials(),
             };
@@ -176,7 +222,7 @@ impl<C: Client> Room<C> {
             let next = memory.and_then(|memory| memory.next_unseen(&ids));
             next.into_iter().collect()
         } else {
-            messages_last(&mut effects);
+            order::arrange(&mut effects);
             return effects;
         };
         chosen
@@ -186,24 +232,57 @@ impl<C: Client> Room<C> {
     }
 
     /// Has effects go off that have waited for it. They have lit up already.
-    pub(super) fn act_late(&mut self, scene: &Scene, effects: &[ItemId]) {
+    ///
+    /// Clients are told of what they do before anything is done with numbers.
+    pub(super) fn act_late(&mut self, late: Late) {
+        let mut scene = late.scene;
+        scene.scope = Some(self.wired.scopes.unpack(None, late.luggage));
+        // Whoever throws something then turns to it again.
+        scene.firing = self.wired.next_firing();
+        if late.looks_again
+            && let Some(lies) = self.ground.arrangement.floor_item(scene.trigger)
+        {
+            let stack = Stack::at(lies.position, &self.ground.arrangement, &self.wired);
+            self.look_otherwise(&stack, &mut scene);
+        }
+        let scene = &scene;
         let is_somebody_there = self.is_somebody_there(&scene.event);
+        if late.is_alone {
+            self.wired.news.is_told_at_once(true);
+        } else {
+            self.wired.news.open();
+        }
         self.wired.news.begin(false);
-        for &id in effects {
-            let needs_somebody = self
-                .wired
-                .setup(id)
-                .and_then(|setup| stack::effect(setup))
-                .is_some_and(|effect| effect.deed.needs_somebody());
-            if is_somebody_there || !needs_somebody {
+        if late.folds {
+            self.wired.folds.push(Fold::default());
+        }
+        let are_together = late.effects.len() > 1;
+        if are_together {
+            self.begin_strides();
+        }
+        for id in late.effects {
+            if is_somebody_there || !self.needs_somebody(id) {
                 self.act(scene, id, false);
             }
         }
+        if are_together {
+            self.end_strides();
+        }
         self.wired.news.end();
+        if late.is_alone {
+            self.wired.news.is_told_at_once(false);
+        } else {
+            self.publish();
+        }
+        if late.folds {
+            self.close_fold();
+        }
     }
 
     /// Has an effect go off, unless it has just done so.
     fn act(&mut self, scene: &Scene, id: ItemId, lights_up: bool) {
+        let errand = self.errand();
+        let now = self.wired.clock.now();
         let Some(placed) = self.wired.boxes.get_mut(&id) else {
             return;
         };
@@ -216,10 +295,12 @@ impl<C: Client> Room<C> {
             deed if deed.is_step() => REST_AFTER_STEP,
             _ => 0,
         };
-        if !placed.memory.may_act(&self.wired.clock, rest) {
+        if !placed.memory.may_act(errand, now, rest) {
             return;
         }
+        let other = self.wired.acting.replace(id);
         self.carry_out(scene, id, &effect.deed);
+        self.wired.acting = other;
         if lights_up {
             self.flash(id);
         }
@@ -259,11 +340,11 @@ impl<C: Client> Room<C> {
 
         let found = &scene.selection;
         let furni = found
-            .furni
+            .furni_now()
             .sought()
             .map_or(FurniSource::Trigger, |_| FurniSource::Selector);
         let people = found
-            .people
+            .people_now()
             .sought()
             .map_or(UserSource::Trigger, |_| UserSource::Selector);
         let furni = if furni == FurniSource::Trigger && scene.event.item.is_none() {
@@ -272,41 +353,25 @@ impl<C: Client> Room<C> {
             self.furniture_from(furni, [].into_iter(), scene)
         };
         let selection = Selection::passed_on(furni, self.people_for(people, scene));
+        let glossary = self.glossary(scene);
         for trigger in triggers {
             if !self.wired.meter.admits_call() || !self.wired.meter.admits_work(CALL) {
                 return;
             }
-            let event = Event::new(scene.event.cause, scene.event.who).by_wired();
+            let event = Event {
+                glossary: Arc::clone(&glossary),
+                ..Event::new(scene.event.cause, scene.event.who).by_wired()
+            };
             let firing = self.wired.next_firing();
-            self.go_off(Scene {
+            let theirs = Scene {
                 is_called: true,
                 is_negated,
                 depth: scene.depth + 1,
                 selection: selection.clone(),
+                scope: scene.scope,
                 ..Scene::new(trigger, event, firing)
-            });
+            };
+            self.go_off(theirs, &Caught::default());
         }
     }
-}
-
-/// Puts messages after what is toggled at the same time, so that they say what has come of it.
-fn messages_last(effects: &mut Vec<Laid>) {
-    let does = |laid: &Laid, what: fn(&Deed) -> bool| {
-        stack::effect(&laid.1).is_some_and(|effect| what(&effect.deed))
-    };
-    let delay = |laid: &Laid| stack::effect(&laid.1).map(|effect| effect.delay);
-    let is_toggled_with = |message: &Laid, other: &Laid| {
-        does(other, |deed| matches!(deed, Deed::Toggle { .. })) && delay(other) == delay(message)
-    };
-    let mut slots = Vec::with_capacity(effects.len());
-    for (index, laid) in effects.iter().enumerate() {
-        let is_message = does(laid, |deed| matches!(deed, Deed::Say { .. }));
-        let last = effects
-            .iter()
-            .rposition(|other| is_toggled_with(laid, other));
-        let last = last.filter(|&last| is_message && last > index);
-        slots.push(((last.unwrap_or(index), last.is_some()), laid.clone()));
-    }
-    slots.sort_by_key(|&(slot, _)| slot);
-    *effects = slots.into_iter().map(|(_, laid)| laid).collect();
 }

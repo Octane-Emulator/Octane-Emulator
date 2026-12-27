@@ -30,7 +30,7 @@ async fn ignoring(client: &mut Client) -> (i32, i32) {
 async fn what_somebody_says_is_heard_and_written_down() {
     let world = World::open(careful(), |tables| {
         rooms(tables);
-        with(tables, 2, |two| two.club_until = i64::MAX);
+        with(tables, 2, |two| two.club.until = i64::MAX);
     })
     .await;
     let [mut one, mut two] = together(&world).await;
@@ -343,7 +343,9 @@ async fn a_bubble_is_worn_by_those_who_may() {
         tables.bubbles = vec![Bubble {
             number: 2000,
             permission: String::new(),
-            is_sold: true,
+            sold_by: 1,
+            stirs_furniture: true,
+            gives_way: true,
         }];
         with(tables, 2, |two| {
             two.chat.owned_bubbles = [2000].into();

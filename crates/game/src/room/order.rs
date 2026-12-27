@@ -156,6 +156,7 @@ impl<C> Visitor<C> {
     }
 
     fn lie_down(&mut self, ground: &Ground) {
+        self.leave_the_floor(ground);
         // The way they will face once they lie.
         let facing = Direction::from_rotation(i32::from(self.unit.body().rotation() & !1));
         let has_room = (0..LYING_ROOM).all(|offset| {
@@ -170,7 +171,16 @@ impl<C> Visitor<C> {
         }
     }
 
-    fn can_rest(&self, ground: &Ground) -> bool {
+    /// Has them sit no more if they do so on something that is not to sit on. On the bare floor they stay.
+    pub(super) fn leave_the_floor(&mut self, ground: &Ground) {
+        let top = ground.arrangement.top(self.unit.position(), None);
+        if top.is_some_and(|top| !top.item.definition.allows_sitting) {
+            self.unit.leave_the_seat();
+        }
+    }
+
+    /// Whether they could sit or lie down where they are, be there room or not.
+    pub(super) fn can_rest(&self, ground: &Ground) -> bool {
         !self.bearing.is_swimming() && ground.is_dry(self.unit.position())
     }
 }
@@ -179,6 +189,20 @@ impl<C: Client> Room<C> {
     /// Has somebody do something.
     pub(super) fn order(&mut self, visit: VisitId, order: Order) {
         let is_to_go = order == Order::GetOut;
+        let is_not_for_riders = matches!(
+            order,
+            Order::Sit
+                | Order::SitDown
+                | Order::Stand
+                | Order::LieDown
+                | Order::Wear(_)
+                | Order::PutOnOrOff(_)
+                | Order::Go(_)
+                | Order::Leap(_)
+        );
+        if is_not_for_riders && self.rides(visit) {
+            return;
+        }
         let now = self.wired.now();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;

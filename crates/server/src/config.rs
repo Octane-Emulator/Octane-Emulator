@@ -328,11 +328,16 @@ mod tests {
     /// Reads the names out of the source, so that a setting that is added there is missed here.
     #[test]
     fn the_example_has_every_setting_there_is_and_no_other() {
-        let source = include_str!("house.rs")
-            .split("#[cfg(test)]")
-            .next()
-            .unwrap();
-        let source: String = source.split_whitespace().collect();
+        let sources = [
+            include_str!("house.rs"),
+            include_str!("reception/care.rs"),
+            include_str!("reception/mail.rs"),
+        ];
+        let source: String = sources
+            .iter()
+            .filter_map(|source| source.split("#[cfg(test)]").next())
+            .flat_map(str::split_whitespace)
+            .collect();
         let asks = [
             "number(",
             "number::<u16>(",
@@ -341,6 +346,8 @@ mod tests {
             "numbers(",
             "seconds(",
             "cycles(",
+            "list(",
+            "settings.read(",
         ];
         let known: BTreeSet<&str> = asks
             .iter()

@@ -1,9 +1,11 @@
 //! Whether what a condition looks at is as it wants it.
 
+use super::event::Who;
 use super::stack::Scene;
 use crate::floor::Position;
 use crate::furniture::wired::{
-    Aspects, Check, Condition, FurniSource, Looks, Picks, Quantifier, Snapshot, Source, UserSource,
+    Aspects, Being, Check, Condition, FurniSource, Looks, Picks, Quantifier, Snapshot, Source,
+    UserSource,
 };
 use crate::furniture::{Item, ItemId};
 use crate::room::Room;
@@ -12,7 +14,11 @@ use crate::walking::Unit;
 
 impl Quantifier {
     /// Whether something is so for enough of these. For none of them it is so for all.
-    fn holds<T>(self, of: impl IntoIterator<Item = T>, is_so: impl FnMut(T) -> bool) -> bool {
+    pub(super) fn holds<T>(
+        self,
+        of: impl IntoIterator<Item = T>,
+        is_so: impl FnMut(T) -> bool,
+    ) -> bool {
         let mut of = of.into_iter();
         match self {
             Self::All => of.all(is_so),
@@ -29,6 +35,14 @@ impl<C: Client> Room<C> {
     pub(super) fn is_met(&self, condition: &Condition, scene: &Scene) -> bool {
         let wants = !condition.is_negated;
         match &condition.check {
+            Check::Has { what, quantifier } => self.is_had(what, *quantifier, scene) == wants,
+            Check::Compares {
+                what,
+                order,
+                with,
+                quantifier,
+            } => self.compares(what, *order, with, *quantifier, scene),
+            Check::Aged(age) => self.is_aged(age, scene),
             Check::Matches(snapshot) => self.is_as_it_was(snapshot, scene) == wants,
             Check::Stands {
                 picks,
@@ -84,6 +98,37 @@ impl<C: Client> Room<C> {
                 };
                 comparison.is_met(count.cmp(&usize::from(*quantity))) == wants
             }
+            // Nobody faces none of the ways, not even if there is nobody.
+            Check::People {
+                are: Being::Facing(0),
+                ..
+            } => false,
+            Check::People {
+                are,
+                users,
+                quantifier,
+            } => {
+                let people = self.people_for(*users, scene);
+                quantifier.holds(people, |who| self.is_so_of(who, *are)) == wants
+            }
+        }
+    }
+
+    /// Whether something is so of somebody.
+    fn is_so_of(&self, who: Who, are: Being) -> bool {
+        // Zero stands for anything there is.
+        let is_it = |has: i32, wanted: u16| match wanted {
+            0 => has != 0,
+            wanted => has == i32::from(wanted),
+        };
+        match are {
+            Being::Frozen(_) => matches!(who, Who::Visitor(visit) if self.is_frozen(visit)),
+            Being::Wearing(effect) => is_it(self.bearing_of(who).effect(), effect),
+            Being::Holding(item) => is_it(self.bearing_of(who).holding(), item),
+            Being::Facing(ways) => {
+                let way = self.unit_of(who).map(|unit| unit.body().rotation());
+                way.is_some_and(|way| (ways >> way) & 1 == 1)
+            }
         }
     }
 
@@ -133,16 +178,8 @@ impl<C: Client> Room<C> {
                 .filter_map(|&id| self.ground.arrangement.item(id));
             items.map(|item| item.definition.id).collect()
         };
-        // The second lot is what was picked as such, and picked as the second for the client only.
-        let others = Picks {
-            source: match others.source {
-                FurniSource::SecondPicks => FurniSource::Picked,
-                source => source,
-            },
-            items: others.items.clone(),
-        };
         let sort_of_these = sorts(self.furniture_for(picks, scene));
-        let sort_of_others = sorts(self.furniture_for(&others, scene));
+        let sort_of_others = sorts(self.others_for(others, scene));
         if sort_of_these.is_empty() {
             return quantifier == Quantifier::All;
         }

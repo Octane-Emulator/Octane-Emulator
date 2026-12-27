@@ -4,7 +4,7 @@ use polaris_game::furniture::wired::{
     Aspects, Course, Deed, Detour, Extra, Family, Form, FurniSource, Heading, Looks, Patrol,
     Quantifier, Setup, Snapshot, Trigger, Turn,
 };
-use polaris_game::{Command, Direction, Entry, ItemId, VisitId};
+use polaris_game::{Command, Direction, Entry, ItemId, VisitId, WiredCommand};
 use polaris_runtime::Room as _;
 
 use super::super::stage::{Ear, at, enter, settle, tick};
@@ -262,12 +262,9 @@ fn a_box_that_is_set_anew_sends_furniture_out_anew() {
         ..Form::default()
     };
     let effect = ItemId::new(11);
-    stage.room.apply(Command::SetBox(
-        owner,
-        effect,
-        Family::Effect,
-        Some(Box::new(form)),
-    ));
+    stage
+        .room
+        .apply(WiredCommand::SetBox(owner, effect, Family::Effect, Some(Box::new(form))).into());
     let told = ["1 slides to 4,1 at 0.0 in 500"];
     assert_eq!(go(&mut stage, visit, &ear), told);
 }

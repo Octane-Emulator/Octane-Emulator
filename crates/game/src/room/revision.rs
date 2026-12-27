@@ -1,15 +1,17 @@
 //! Changing how a room is set up while people are in it.
 
-use super::{Client, IdleRules, Rights, Room, VisitId, WiredPass};
-use crate::walking::Status;
+use super::{Client, IdleRules, Rights, Room, Understanding, VisitId, WiredPass};
+use crate::furniture::Owner;
 
-/// What the owner of a room may change about it with people in it, as it is from now on.
+/// What may change about a room with people in it, as it is from now on.
 #[derive(Debug, Clone, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "they are that many switches in the room settings"
 )]
 pub struct Revision {
+    /// Whose it is, which only the hotel's staff change.
+    pub owner: Owner,
     /// What the room is called.
     pub name: String,
     /// Whether people may walk through each other.
@@ -29,13 +31,25 @@ pub struct Revision {
 }
 
 impl<C: Client> Room<C> {
+    /// Somebody's client understands more or less from now on.
+    pub(super) fn understand(&mut self, visit: VisitId, what: Understanding) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.understands = what;
+        }
+    }
+
     /// Has somebody hold other rights. Everybody sees it, by what they carry.
     pub(super) fn entitle(&mut self, visit: VisitId, rights: Rights, wired: WiredPass) {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
-            visitor.rights = rights;
             visitor.wired = wired;
-            let level = rights.level().to_string();
-            visitor.unit.set_status(Status::FlatControl, level);
+            visitor.entitle(rights);
+        }
+    }
+
+    /// Notes until when somebody may say nothing.
+    pub(super) fn mute(&mut self, visit: VisitId, until: i64) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.muted_until = until;
         }
     }
 
@@ -44,6 +58,7 @@ impl<C: Client> Room<C> {
         self.ground
             .revise(revision.allows_walkthrough, revision.allows_underpass);
         let settings = &mut self.settings;
+        settings.owner = revision.owner;
         settings.name = revision.name;
         settings.leave_by_door = revision.leave_by_door;
         settings.idling = revision.idling;
@@ -53,5 +68,6 @@ impl<C: Client> Room<C> {
         if !revision.welcomes_pets {
             self.turn_out_strays();
         }
+        self.settle_with_owner();
     }
 }

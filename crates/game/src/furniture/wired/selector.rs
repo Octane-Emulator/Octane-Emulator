@@ -10,7 +10,7 @@ use super::drawing;
 use super::kind::SelectorKind;
 use super::setup::{self, Lift, LiftWay};
 use super::source::{FurniSource, Picks, Source};
-use super::variable::Holder;
+use super::variable::{Having, Holder};
 use crate::furniture::ItemId;
 
 /// A selector.
@@ -90,6 +90,8 @@ pub enum Sought {
         /// Boxes in the stacks. One stays picked though it leaves the room.
         items: Vec<ItemId>,
     },
+    /// Whoever or whatever has a variable.
+    Having(Having),
 }
 
 /// Part of a room, from a square to the right and down. As they are stored these can be any numbers.
@@ -502,6 +504,8 @@ impl Sought {
                 count: 0,
                 items: Vec::new(),
             },
+            SelectorKind::FurniHaving => Self::Having(Having::fresh(Holder::Furni)),
+            SelectorKind::PeopleHaving => Self::Having(Having::fresh(Holder::User)),
         }
     }
 
@@ -526,6 +530,8 @@ impl Sought {
             Self::Holding(_) => SelectorKind::Holding,
             Self::Members { .. } => SelectorKind::Members,
             Self::Elsewhere { .. } => SelectorKind::Elsewhere,
+            Self::Having(having) if matches!(having.of, Holder::Furni) => SelectorKind::FurniHaving,
+            Self::Having(_) => SelectorKind::PeopleHaving,
         }
     }
 
@@ -565,14 +571,29 @@ impl Sought {
 
     /// Whether it is about what the selectors beside it find.
     pub(crate) fn is_about_found(&self) -> bool {
-        let picks = self.picks();
-        picks.is_some_and(|picks| picks.source == FurniSource::Selector)
+        match self {
+            Self::OnFurni { picks, .. } | Self::PeopleOnFurni(picks) => {
+                picks.source == FurniSource::Selector
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether it goes by whoever set the trigger off, and finds nothing if nobody did.
+    pub(crate) const fn needs_somebody(&self) -> bool {
+        match self {
+            Self::Having(having) => {
+                having.by_number && having.with.is_variable && having.with.what.needs_somebody()
+            }
+            _ => false,
+        }
     }
 
     /// The furniture that has to be in the room to be picked for it.
     pub(super) const fn picks(&self) -> Option<&Picks> {
         match self {
             Self::OnFurni { picks, .. } | Self::PeopleOnFurni(picks) => Some(picks),
+            Self::Having(having) => Some(&having.with.what.furni),
             _ => None,
         }
     }
@@ -580,6 +601,7 @@ impl Sought {
     pub(super) const fn picks_mut(&mut self) -> Option<&mut Picks> {
         match self {
             Self::OnFurni { picks, .. } | Self::PeopleOnFurni(picks) => Some(picks),
+            Self::Having(having) => Some(&mut having.with.what.furni),
             _ => None,
         }
     }

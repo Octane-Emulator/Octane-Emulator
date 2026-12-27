@@ -1,0 +1,58 @@
+//! What there is to know of what set a stack off.
+
+use crate::room::wired::event::Cause;
+use crate::room::wired::stack::Scene;
+
+/// What stands for how something was said if nothing was.
+const UNSAID: i32 = -1;
+
+/// The number of something about what set a stack off.
+pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
+    let count = |many: usize| i64::try_from(many).unwrap_or(i64::MAX);
+    let event = &scene.event;
+    let signal = event.signal.as_deref();
+    let sent = signal.map(|signal| signal.sent).unwrap_or_default();
+    let (furni, people) = scene.selection.counts(event, scene.is_selecting);
+    if let Some(name) = name.strip_prefix("@event.variable_update.") {
+        return fact_of_change(name, scene);
+    }
+    Some(match name {
+        "@selector_furni_count" => count(furni),
+        "@selector_user_count" => count(people),
+        "@signal_furni_count" => count(sent.0),
+        "@signal_user_count" => count(sent.1),
+        "@antenna_id" => {
+            let antenna = event.item.filter(|_| event.cause == Cause::Signalled);
+            antenna.map_or(0, |id| id.get().into())
+        }
+        "@chat_type" => event.speech.map_or(UNSAID, |(voice, _)| voice).into(),
+        "@chat_style" => event.speech.map_or(UNSAID, |(_, bubble)| bubble).into(),
+        "@event.link.source_room_id" => event
+            .arrival
+            .as_ref()
+            .map_or(0, |arrival| arrival.from)
+            .into(),
+        _ => return None,
+    })
+}
+
+/// The number of something about a variable that has changed.
+fn fact_of_change(name: &str, scene: &Scene) -> Option<i64> {
+    const CREATED: i64 = 0;
+    const CHANGED: i64 = 1;
+    const DELETED: i64 = 2;
+    let varied = scene.event.varied.as_ref()?;
+    let (old, new) = varied.numbers;
+    Some(match name {
+        "box_id" => scene.trigger.get().into(),
+        "change_type" if varied.is_new() => CREATED,
+        "change_type" if varied.is_lost() => DELETED,
+        "change_type" => CHANGED,
+        "old_value" => old.into(),
+        "new_value" => new.into(),
+        "difference" => i64::from(new) - i64::from(old),
+        // It is always wired in this room that has done it.
+        "change_origin" => 0,
+        _ => return None,
+    })
+}

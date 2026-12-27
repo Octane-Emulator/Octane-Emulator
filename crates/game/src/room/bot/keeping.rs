@@ -9,6 +9,7 @@ use crate::room::ledger::Entry;
 use crate::room::packet::{self, BotRefusal};
 use crate::room::rights::{Licence, Rights};
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::Who;
 use crate::walking::Unit;
 
 /// How many dances there are.
@@ -131,7 +132,17 @@ impl<C: Client> Room<C> {
         }
 
         let resident = self.residents.remove(index);
-        self.ground.occupied.remove(resident.unit.position());
+        self.leave_variables(self.keeper_of(Who::Bot(id)));
+        let last_at = resident.unit.position();
+        self.ground.occupied.remove(last_at);
+        if let Some(item) = self
+            .ground
+            .arrangement
+            .top(last_at, None)
+            .map(|i| i.item.id)
+        {
+            self.lighten(item);
+        }
         self.tell(packet::user_removed(resident.unit.id()));
         let bot = Bot {
             dance: 0,
@@ -171,7 +182,7 @@ impl<C: Client> Room<C> {
         resident.unit.place(to, tile.stack_height());
         resident.unit.turn_to(facing);
         resident.home = to;
-        if let Some(status) = resident.unit.report(self.wired.now()) {
+        if let Some(status) = resident.unit.report(self.wired.seen()) {
             self.tell(packet::user_status(&[status]));
         }
         self.write_down(id);
@@ -234,7 +245,7 @@ impl<C: Client> Room<C> {
             Lesson::Turn => {
                 let rotation = i32::from(resident.unit.body().rotation()) + TURN;
                 resident.unit.turn_to(Direction::from_rotation(rotation));
-                let status = resident.unit.report(self.wired.now());
+                let status = resident.unit.report(self.wired.seen());
                 status.map(|status| packet::user_status(&[status]))
             }
         };

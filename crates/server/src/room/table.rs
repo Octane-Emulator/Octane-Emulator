@@ -30,7 +30,7 @@ pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, Sto
              COALESCE(own.heightmap, plan.heightmap) AS heightmap, \
              g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
              g.rights AS group_rights, \
-             w.inspect_mask, w.modify_mask \
+             w.inspect_mask, w.modify_mask, w.timezone AS wired_timezone \
          FROM rooms r \
          LEFT JOIN room_models_custom own ON own.id = r.id AND r.override_model = '1' \
          LEFT JOIN room_models plan ON plan.name = r.model \
@@ -66,6 +66,14 @@ pub(crate) fn allow_diagonals(
     Ok(conn.exec_drop(
         "UPDATE rooms SET move_diagonally = ? WHERE id = ?",
         (if are_allowed { "1" } else { "0" }, room),
+    )?)
+}
+
+/// Writes down how fast rollers go in a room.
+pub(crate) fn set_roller_speed(conn: &mut Conn, room: i32, speed: i32) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE rooms SET roller_speed = ? WHERE id = ?",
+        (speed, room),
     )?)
 }
 
@@ -219,6 +227,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         },
         allows_walkthrough: row.flag("allow_walkthrough")?,
         allows_diagonals: row.flag("move_diagonally")?,
+        roller_speed: row.get("roller_speed")?,
         allows_underpass: row.flag("allow_underpass")?,
         leaves_by_door: row.flag("leave_on_door_tile")?,
         idling: Idling {
@@ -228,6 +237,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
             leaves_after: row.get("idle_autokick_timeout_seconds")?,
         },
         is_locked_for_loans: row.flag("builders_club_trial_locked")?,
+        timezone: row.get_or("wired_timezone", String::new())?,
         wired: masks(row)?,
     }))
 }

@@ -68,7 +68,10 @@ impl Source<'_> {
             },
             SelectorKind::PeopleOnFurni => Sought::PeopleOnFurni(self.plain_picks()),
             SelectorKind::These => Sought::These(picked),
-            SelectorKind::FurniSignalled => Sought::FurniSignalled,
+            // Those that go by a variable have a text of their own, and are read by it.
+            SelectorKind::FurniSignalled
+            | SelectorKind::FurniHaving
+            | SelectorKind::PeopleHaving => Sought::FurniSignalled,
             SelectorKind::PeopleSignalled => Sought::PeopleSignalled,
             SelectorKind::Sorts => Sought::Sorts(Sorts::of(number(text.entity_type))),
             SelectorKind::Players => Sought::Players(Sought::team(number(text.team_type))),
@@ -286,7 +289,8 @@ impl Text {
                 picked_furni_ids: Some(numbers(items)),
                 ..Self::default()
             },
-            Sought::FurniSignalled | Sought::PeopleSignalled => Self::default(),
+            // One that goes by a variable has a text of its own.
+            Sought::FurniSignalled | Sought::PeopleSignalled | Sought::Having(_) => Self::default(),
             Sought::Sorts(sorts) => Self {
                 entity_type: Some(sorts.number()),
                 ..Self::default()

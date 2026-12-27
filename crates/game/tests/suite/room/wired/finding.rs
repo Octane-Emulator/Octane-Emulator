@@ -173,7 +173,7 @@ fn a_selector_finds_what_those_in_another_stack_do() {
     ]);
     stage.say(visit, "go");
     // Those over there do not light up, for theirs has not gone off.
-    assert_eq!(news(&ear), ["10=1 11=1 3=1 12=1", "0 says go"]);
+    assert_eq!(news(&ear), ["3=1 10=1 11=1 12=1", "0 says go"]);
 }
 
 #[test]
@@ -191,6 +191,6 @@ fn a_selector_has_lights_of_its_own() {
         stage.ticks(1, &ear);
         heard
     };
-    assert_eq!(lights(), "10=1 11=1 12=4 1=1 13=1");
-    assert_eq!(lights(), "10=0 11=2 12=5 1=2 13=0");
+    assert_eq!(lights(), "1=1 10=1 11=1 12=4 13=1");
+    assert_eq!(lights(), "1=2 10=0 11=2 12=5 13=0");
 }

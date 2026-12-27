@@ -15,7 +15,7 @@ use crate::furniture::FloorItem;
 use crate::furniture::wired::{Bend, Extra, Shape};
 use crate::room::visitor::Client;
 use crate::room::{Room, packet};
-use crate::walking::{Status, Unit};
+use crate::walking::{IN_THE_SADDLE, Status, Unit};
 
 /// How far above or below a piece somebody may be who is said to be on it.
 const REACH: f64 = 0.1;
@@ -27,7 +27,8 @@ const GRACE: u32 = 250;
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Rider {
     pub(super) who: Who,
-    from: (Position, f64),
+    /// Where they were.
+    pub(super) from: (Position, f64),
     place: Place,
 }
 
@@ -132,7 +133,7 @@ impl<C: Client> Room<C> {
     /// Whether somebody is on a piece, and not on something that lies on it.
     fn is_right_on(&self, piece: &FloorItem, unit: &Unit) -> bool {
         let top = self.ground.arrangement.top(unit.position(), None);
-        let z = unit.height();
+        let z = unit.foot();
         top.is_some_and(|top| top.item.id == piece.item.id)
             || (z - surface(piece, unit, z)).abs() <= REACH
     }
@@ -155,6 +156,18 @@ impl<C: Client> Room<C> {
             .collect()
     }
 
+    /// Whoever has a piece right under them, be they pets.
+    pub(super) fn right_above(&self, piece: &FloorItem) -> Vec<Rider> {
+        let is_above = |unit: &Unit| {
+            let top = self.ground.arrangement.top(unit.position(), None);
+            covers(piece, unit) && top.is_some_and(|top| top.item.id == piece.item.id)
+        };
+        self.everybody()
+            .filter(|(_, unit)| is_above(unit))
+            .map(|(who, unit)| Rider::on(piece, who, unit))
+            .collect()
+    }
+
     /// The people and bots that sit or lie in a piece.
     fn resting_in<'a>(&'a self, piece: &'a FloorItem) -> impl Iterator<Item = (Who, &'a Unit)> {
         self.everybody().filter(|(who, unit)| {
@@ -171,6 +184,8 @@ impl<C: Client> Room<C> {
     /// down with.
     fn standing_on(&self, piece: &FloorItem, foot: &FloorItem) -> Vec<Rider> {
         let is_held_up = |who: Who, unit: &Unit| match who {
+            // It goes along with whoever is on it.
+            Who::Pet(_) if unit.is_ridden() => false,
             Who::Pet(_) => {
                 let top = self.ground.arrangement.top(unit.position(), None);
                 top.is_some_and(|top| top.item.id == piece.item.id)
@@ -225,7 +240,7 @@ impl<C: Client> Room<C> {
             }
         }
 
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let mut records = Vec::new();
         for who in resting {
             records.extend(self.unit_of_mut(who).and_then(|unit| unit.report(now)));
@@ -274,7 +289,7 @@ impl<C: Client> Room<C> {
     /// Has somebody slide along with a piece.
     fn slide_along(&mut self, rider: &Rider, to: Position, z: f64, pace: u16) {
         let least = u32::from(pace.max(Extra::USUAL_PACE));
-        let until = self.wired.clock.after(pulses(least + GRACE));
+        let until = self.wired.seen() + pulses(least + GRACE);
         let is_stepping = matches!(rider.place, Place::Stepping { .. });
         let Some(unit) = self.unit_of_mut(rider.who) else {
             return;
@@ -294,12 +309,27 @@ impl<C: Client> Room<C> {
             unit.hold_back(until);
             self.ride(rider.who, to, z);
         }
+        let horse = match rider.who {
+            Who::Visitor(visit) => self.horse_of(visit),
+            _ => None,
+        };
+        if let Some(horse) = horse {
+            let under = |(at, z): (Position, f64)| (at, z - IN_THE_SADDLE);
+            let (from, to) = (under(ride.from), under(ride.to));
+            let unit = horse.unit.id();
+            self.wired.news.ride(Ride {
+                unit,
+                from,
+                to,
+                ..ride
+            });
+        }
         self.wired.news.ride(ride);
     }
 
     /// Has somebody be where a piece has gone, without anything sliding.
     fn put_along(&mut self, rider: &Rider, to: Position, z: f64) {
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let is_stepping = matches!(rider.place, Place::Stepping { .. });
         if is_stepping {
             if let Some(unit) = self.unit_of_mut(rider.who) {
@@ -333,7 +363,8 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts somebody somewhere with what they are on.
-    fn ride(&mut self, who: Who, to: Position, z: f64) {
+    pub(in crate::room) fn ride(&mut self, who: Who, to: Position, z: f64) {
+        self.rollers.carry(who);
         let Some(unit) = self.unit_of_mut(who) else {
             return;
         };

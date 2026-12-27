@@ -123,6 +123,11 @@ pub struct Moderation {
     pub ban: i32,
 }
 
+impl Moderation {
+    /// The client's number for whoever is there.
+    pub const EVERYBODY: i32 = 2;
+}
+
 /// What the owner of a room chose about people who do nothing. A time stays known while it is switched
 /// off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -225,6 +230,8 @@ pub struct RoomRecord {
     pub allows_walkthrough: bool,
     /// Whether they walk diagonally.
     pub allows_diagonals: bool,
+    /// How many cycles its rollers rest between two turns, or `-1` for them to stand still.
+    pub roller_speed: i32,
     /// Whether they walk under whatever is high enough.
     pub allows_underpass: bool,
     /// Whether stepping onto the door leaves.
@@ -233,6 +240,8 @@ pub struct RoomRecord {
     pub idling: Idling,
     /// Whether it is hidden for what is in it on loan from a builders' club.
     pub is_locked_for_loans: bool,
+    /// By which clocks its wired boxes go, by the name of the place, or nothing for the hotel's.
+    pub timezone: String,
     /// Whom its owner lets at its wired boxes, if they have said so.
     pub wired: Option<Masks>,
 }

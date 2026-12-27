@@ -6,8 +6,9 @@ use super::stack::Scene;
 use super::teleport::GLOW;
 use super::{Job, clock::PULSES};
 use crate::floor::Position;
-use crate::furniture::wired::{Deed, Message, UserSource};
-use crate::furniture::{Item, ItemId, Nature, packet as furniture_packet};
+use crate::furniture::wired::{Deed, Lift, Message, Picks, UserSource};
+use crate::furniture::{Conduct, Item, ItemId, Nature, packet as furniture_packet};
+use crate::room::adorning::switched;
 use crate::room::chat::{Emotion, Line, Voice};
 use crate::room::ledger::Entry;
 use crate::room::profile::NameStyle;
@@ -76,6 +77,7 @@ impl<C: Client> Room<C> {
                     self.put_in_any_state(item, scene.event.who);
                 }
             }
+            Deed::Dim => self.switch_by_wired(scene.event.who),
             Deed::ResetTimers => self.wired.reset_timers(),
             Deed::Say { message, .. } => self.show(message, scene),
             Deed::Teleport {
@@ -89,13 +91,13 @@ impl<C: Client> Room<C> {
             }
             Deed::Kick { users, message } => {
                 for who in self.people_for(*users, scene) {
-                    if let Who::Visitor(visit) = who {
-                        self.show_to_the_door(visit, message);
-                    }
+                    self.show_to_the_door(who, message, scene);
                 }
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
             Deed::Signal { signal, .. } => self.send_signal(scene, id, signal),
+            Deed::Message(letter) => self.send_letter(scene, id, letter),
+            Deed::Frame(frame) => self.send_frame(scene, id, frame),
             Deed::Restore(was) => {
                 let picked = was.looks.iter().map(|looks| looks.id);
                 let furniture = self.furniture_from(was.source, picked, scene);
@@ -136,11 +138,7 @@ impl<C: Client> Room<C> {
                 let manner = self.manner_of(id, scene);
                 self.shift(&manner, furniture, *columns, *rows);
             }
-            Deed::Raise { picks, lift } => {
-                let furniture = self.furniture_for(picks, scene);
-                let manner = self.manner_of(id, scene);
-                self.raise(&manner, furniture, *lift);
-            }
+            Deed::Raise { picks, lift } => self.raise_from(scene, id, picks, *lift),
             Deed::MoveTogether(flock) => self.move_together(id, flock, scene),
             Deed::StepTogether { picks, way } => {
                 let furniture = self.furniture_for(picks, scene);
@@ -154,7 +152,25 @@ impl<C: Client> Room<C> {
                     self.join(id, &manner, item, &beside, *side, *gap);
                 }
             }
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } => {
+                self.deal_with_variables(scene, id, deed);
+            }
+            Deed::WalkTo { .. }
+            | Deed::Bid { .. }
+            | Deed::Push { .. }
+            | Deed::PushFar { .. }
+            | Deed::Freeze { .. }
+            | Deed::Thaw(_)
+            | Deed::Bring { .. }
+            | Deed::PutOn { .. }
+            | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
         }
+    }
+
+    fn raise_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, lift: Lift) {
+        let furniture = self.furniture_for(picks, scene);
+        let manner = self.manner_of(id, scene);
+        self.raise(&manner, furniture, lift);
     }
 
     /// Puts something in its next state, or the one before. A box that is toggled lights up.
@@ -167,12 +183,21 @@ impl<C: Client> Room<C> {
             self.flash(id);
             return;
         }
+        if definition.kind.conduct == Conduct::SetPace {
+            self.turn_dial(id, backwards, true);
+            self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
+            return;
+        }
         let states = definition.states;
         if states <= 1
             || !definition.kind.yields.to_change
             || is_one_of(item, &NEVER_TOGGLED)
             || self.is_held_down(id)
         {
+            return;
+        }
+        if let Some(state) = switched(item) {
+            self.put_in_state(id, state, who, true);
             return;
         }
         let state = if item.state.is_empty() {
@@ -221,19 +246,26 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts something in a state, and tells everybody: of the whole piece, or of the state alone.
-    pub(super) fn put_in_state(
+    pub(in crate::room) fn put_in_state(
         &mut self,
         id: ItemId,
         state: String,
         who: Option<Who>,
         is_drawn_anew: bool,
     ) {
+        self.show_new_state(id, state, is_drawn_anew);
+        self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
+    }
+
+    /// The same, where no trigger hears of it that waits for something to be in another state.
+    pub(super) fn show_new_state(&mut self, id: ItemId, state: String, is_drawn_anew: bool) {
         self.ground.arrangement.set_state(id, state);
         if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
             if is_drawn_anew || item.item.limited.is_some() {
                 self.tell(furniture_packet::floor_item_changed(&item));
             } else {
                 self.wired.news.state(id);
+                self.tell_at_once(true);
             }
             let squares: Vec<Position> = item.footprint().collect();
             self.tell_heights(&squares);
@@ -241,6 +273,7 @@ impl<C: Client> Room<C> {
                 self.lift_people(&item, &squares);
             }
             self.ledger.enter(Entry::Changed((&item).into()));
+            self.heed(&item.item);
         } else if let Some(item) = self.ground.arrangement.wall_item(id) {
             self.tell(if is_drawn_anew {
                 furniture_packet::wall_item_changed(item)
@@ -249,7 +282,6 @@ impl<C: Client> Room<C> {
             });
             self.ledger.enter(Entry::Changed(item.into()));
         }
-        self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
     }
 
     /// Shows people a message, or has a bot say it.
@@ -262,19 +294,16 @@ impl<C: Client> Room<C> {
             Who::Visitor(visit) => self.visitor(*visit).map(|v| v.profile.name.clone()),
             Who::Bot(_) | Who::Pet(_) => None,
         };
-        let cycle = self.wired.clock.cycle();
-        let is_signalled = scene.event.signal.is_some();
+        let now = self.wired.clock.now();
         if message.to_everybody {
             if about.is_empty() && message.users != UserSource::Trigger {
                 return;
             }
             let name = about.iter().chain(&scene.event.who).find_map(named);
             if let Some(Who::Bot(bot)) = about.first() {
-                if self.wired.ration.admits(cycle) {
+                if self.wired.ration.admits(now) {
                     let text = self.filled_in(message, &name.unwrap_or_default(), scene);
-                    self.wired
-                        .news
-                        .words(Words::Speech(*bot, text), is_signalled);
+                    self.wired.news.words(Words::Speech(*bot, text));
                 }
                 return;
             }
@@ -293,18 +322,18 @@ impl<C: Client> Room<C> {
 
     /// Shows one person a message, about somebody by that name or else about themselves.
     fn show_one(&mut self, visit: VisitId, message: &Message, about: Option<&str>, scene: &Scene) {
-        let cycle = self.wired.clock.cycle();
+        let now = self.wired.clock.now();
         let Some(reader) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
-        if reader.ears.ignores_wired || !reader.ration.admits(cycle) {
+        if reader.ears.ignores_wired || !reader.ration.admits(now) {
             return;
         }
         let name = about.unwrap_or(&reader.profile.name).to_owned();
         let text = self.filled_in(message, &name, scene);
-        let is_signalled = scene.event.signal.is_some();
         if let Some(words) = self.whisper(visit, text, message.bubble, message.width) {
-            self.wired.news.words(words, is_signalled);
+            self.wired.news.words(words);
+            self.tell_at_once(true);
         }
     }
 
@@ -324,6 +353,7 @@ impl<C: Client> Room<C> {
             emotion: Emotion::None,
             bubble,
             colour: String::new(),
+            stirs: None,
         };
         let packet = packet::line_as_wide(&line, reader.unit.id(), &NameStyle::default(), width);
         let packet = self.sound(packet)?;
@@ -331,19 +361,24 @@ impl<C: Client> Room<C> {
     }
 
     /// The text of a message with everything filled in.
-    fn filled_in(&self, message: &Message, name: &str, scene: &Scene) -> String {
+    fn filled_in(&mut self, message: &Message, name: &str, scene: &Scene) -> String {
+        let text = self.counted_in(&message.text, name);
+        self.worded(text, scene)
+    }
+
+    /// A text with somebody's name filled in, and how many people and rooms there are in the hotel.
+    pub(super) fn counted_in(&self, text: &str, name: &str) -> String {
         let census = &self.wired.census;
-        let said = scene.event.said.as_deref().unwrap_or_default();
-        message
-            .text
-            .replace("%user%", name)
+        text.replace("%user%", name)
             .replace("%online_count%", &census.people().to_string())
             .replace("%room_count%", &census.rooms().to_string())
-            .replace("$(trigger_text)", said)
     }
 
     /// Tells somebody goodbye and has them gone in a moment, unless they cannot be.
-    fn show_to_the_door(&mut self, visit: VisitId, message: &str) {
+    fn show_to_the_door(&mut self, who: Who, message: &str, scene: &Scene) {
+        let Who::Visitor(visit) = who else {
+            return;
+        };
         let Some(visitor) = self.visitor(visit) else {
             return;
         };
@@ -355,22 +390,22 @@ impl<C: Client> Room<C> {
             is_owner.then(|| rules.owner_unkickable.clone())
         };
         if let Some(why_not) = why_not {
-            self.remark(visit, why_not);
+            self.let_know(visit, why_not);
             return;
         }
 
+        // They read an empty line where there is nothing to say.
+        let message = self.worded(message.to_owned(), scene);
+        self.let_know(visit, message);
         let due = self.wired.clock.after(UNTIL_KICKED);
         self.wired.plan(due, Job::Kick(visit));
         self.glow(Who::Visitor(visit), GLOW, due);
-        if !message.is_empty() {
-            self.remark(visit, message.to_owned());
-        }
     }
 
-    /// Has somebody read what is said about their being shown out.
-    fn remark(&mut self, visit: VisitId, text: String) {
+    /// Has somebody read what is said about what is done with them, before anybody hears of what else a stack does.
+    pub(super) fn let_know(&mut self, visit: VisitId, text: String) {
         if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
-            self.wired.news.words(words, false);
+            self.tell_words(vec![words]);
         }
     }
 }

@@ -2,6 +2,7 @@
 
 use polaris_protocol::Packet;
 
+use super::furniture::Tent;
 use super::{Ears, Emotion, Line, Presence, Voice, mask};
 use crate::floor::{Direction, Position};
 use crate::room::profile::NameStyle;
@@ -10,8 +11,9 @@ use crate::room::wired::{Cause, Event, Who};
 use crate::room::{Rights, Room, packet};
 use crate::walking::Status;
 
-/// How many cycles somebody looks at whoever has said something: five seconds.
-const GLANCE_CYCLES: u32 = 10;
+/// How many cycles somebody looks at whoever has said something. It is five seconds, and whoever speaks does so
+/// between two cycles, so that the first of them does not take all of its time.
+const GLANCE_CYCLES: u32 = 11;
 
 /// The bubble the hotel's notices are shown in.
 const NOTICE_BUBBLE: i32 = 1;
@@ -66,6 +68,10 @@ struct Spoken {
 impl<C: Client> Room<C> {
     /// Somebody says something.
     pub(in crate::room) fn say(&mut self, visit: VisitId, mut line: Line) {
+        let is_silenced = |speaker: &Visitor<C>| self.is_silenced(speaker, line.voice);
+        if self.visitor(visit).is_some_and(is_silenced) {
+            return;
+        }
         if let Voice::Whisper(to) = line.voice
             && !self.visitors.iter().any(|v| v.profile.id == to)
         {
@@ -90,27 +96,38 @@ impl<C: Client> Room<C> {
             line.text.push(' ');
         }
 
+        // Wired may take them out of the tent they have said it in.
+        let is_whispered = matches!(line.voice, Voice::Whisper(_));
+        let tent = self.tent_of(visit).filter(|_| !is_whispered);
+        let stirs = line.stirs.filter(|_| !is_whispered);
         // Wired does not hear what is whispered.
-        if !matches!(line.voice, Voice::Whisper(_))
+        if !is_whispered
             && self.wired.waits_for(Cause::Said)
-            && self.happen(Event::said(Who::Visitor(visit), &heard))
+            && self.answer(&Event::said(
+                Who::Visitor(visit),
+                &heard,
+                line.voice,
+                line.bubble,
+            ))
         {
             self.keep_to_oneself(visit, line);
             self.tell_replies();
             self.overhear(visit, &said);
             self.command_pets(visit, &said);
+            stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
             return;
         }
-        let is_heard = self.utter(visit, line);
+        let is_heard = self.utter(visit, line, tent.as_ref());
         self.tell_replies();
         if is_heard {
             self.overhear(visit, &said);
             self.command_pets(visit, &said);
+            stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
         }
     }
 
     /// Lets everybody hear a line who can. Says whether bots and pets may hear it as well.
-    fn utter(&mut self, visit: VisitId, line: Line) -> bool {
+    fn utter(&mut self, visit: VisitId, line: Line, tent: Option<&Tent>) -> bool {
         let Some(speaker) = self.visitor(visit) else {
             return false;
         };
@@ -119,12 +136,17 @@ impl<C: Client> Room<C> {
         };
         let mut hearers = Vec::new();
         for (index, listener) in self.visitors.iter().enumerate() {
-            if self.reaches(speaker, listener, line.voice)
+            let is_outside = tent.is_some_and(|tent| !tent.contains(&listener.unit.position()));
+            if !is_outside
+                && self.reaches(speaker, listener, line.voice)
                 && !listener.ears.are_shut_to(speaker.profile.id)
             {
                 self.deliver(speaker, listener, &line, &spoken);
                 hearers.push(index);
             }
+        }
+        if let Some(tent) = tent {
+            self.tell_of_tent(speaker, &line, tent);
         }
         if let Voice::Whisper(to) = line.voice {
             self.repeat_whisper(speaker, to, line);
@@ -180,6 +202,7 @@ impl<C: Client> Room<C> {
             emotion: Emotion::None,
             bubble: NOTICE_BUBBLE,
             colour: String::new(),
+            stirs: None,
         };
         let packet = packet::line(&notice, visitor.unit.id(), &NameStyle::default());
         self.tell_one(visit, packet);

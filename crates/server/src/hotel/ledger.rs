@@ -7,9 +7,9 @@ use std::sync::mpsc::Sender;
 
 use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
-use polaris_game::{Entry, Ledger};
+use polaris_game::{End, Entry, Ledger};
 
-use super::{Hotel, Message};
+use super::{Hotel, Message, Moment};
 use crate::store::Desk;
 use crate::wired::stored;
 
@@ -40,11 +40,63 @@ impl Ledger for Books {
 
 impl Hotel {
     /// A room has written something down.
-    pub(super) fn entered(&mut self, room: i32, entry: Entry) {
+    pub(super) fn entered(&mut self, room: i32, entry: Entry, now: Moment) {
+        // Everything in a room that is deleted is about to go back to its owners, or has done so.
+        if self.deleted.contains(&room) && !self.is_open(room) {
+            return;
+        }
         write_down(&self.desk, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
             Entry::Pet(entry) => self.pet_entered(room, entry),
+            Entry::Met(by, other) => self.met(by, other, now),
+            Entry::Awake(number, users) => self.are_awake(number, &users),
+            Entry::Boarded(visit, item) => self.boarded(visit, item, now),
+            Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
+            Entry::TouchedPole(visit) => self.explain_pole(visit),
+            Entry::Dressed(visit, figure) => self.dressed(visit, figure),
+            Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
+            Entry::Objected(visit, why) => self.objected(visit, why, now),
+            Entry::RanOut(item, owner) => self.ran_out(item, owner, now),
+            Entry::RentAsked(visit, item, article, is_for_good) => {
+                self.rent_asked(visit, room, (item, article), is_for_good, now);
+            }
+            Entry::SpaceAsked(visit, space) => self.space_asked(visit, space, now),
+            Entry::SpaceWanted(visit, space) => self.space_wanted(visit, room, space, now),
+            Entry::Vacated(item, tenant) => self.vacated(item, tenant),
+            Entry::Unlocked(pair) => self.unlocked(room, pair),
+            Entry::WayOut(visit, room) => self.way_out(visit, room, now),
+            Entry::Endowed(visit, endowment) => self.endow(visit, endowment, now),
+            Entry::Broken(broken) => self.broken(room, broken),
+            Entry::UsedUp(visit, End::Clothes, item) => self.redeem_clothing(visit, &item),
+            Entry::UsedUp(visit, End::Parcel(naming), item) => {
+                self.open_parcel(visit, *naming, &item, now);
+            }
+            Entry::Departed(visit) => self.departed(visit, now),
+            Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
+            Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
+            Entry::DiscOut(_, disc) => self.disc_out(room, *disc),
+            Entry::Placed(visit, record) => {
+                let held = self.guest_called(record.owner);
+                let held = held.and_then(|guest| guest.furniture.get(record.id));
+                let article = held.map(|item| item.definition.id);
+                self.furniture_entered(Entry::Placed(visit, record));
+                self.disc_moved(room, article);
+            }
+            Entry::PickedUp(visit, item) => {
+                let article = item.definition.id;
+                self.furniture_entered(Entry::PickedUp(visit, item));
+                self.disc_moved(room, Some(article));
+            }
+            Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
+            Entry::Rights(user, has_rights) => self.rights_entered(room, user, has_rights),
+            Entry::Sent(shipment) => self.send_on(room, &shipment),
+            Entry::Wished(visit, link, wish, standing) => {
+                self.link_wished(room, visit, link, wish, standing);
+            }
+            Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
+            Entry::Shared(news) => self.share(room, news),
+            Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
             entry => self.furniture_entered(entry),
         }
     }
@@ -65,10 +117,43 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.put_away(&item)
             });
         }
+        &Entry::Discarded(item) => {
+            desk.note(MOVABLES, "what is torn off a wall", move |store| {
+                store.discard(item)
+            });
+        }
         Entry::Wired(item, setup) => {
             let (item, setup) = (*item, stored::write(setup));
             desk.note(MOVABLES, "what a box is set to", move |store| {
                 store.wire(item, &setup)
+            });
+        }
+        Entry::Variable(entry) => {
+            let entry = *entry;
+            desk.note(MOVABLES, "what a variable is", move |store| {
+                store.note_variable(room, entry)
+            });
+        }
+        Entry::Shared(news) => {
+            if let Some(entry) = news.entry() {
+                let room = news.of.room;
+                desk.note(MOVABLES, "what a variable is", move |store| {
+                    store.note_variable(room, entry)
+                });
+            }
+        }
+        &Entry::Grown(plant, is) => {
+            desk.note(MOVABLES, "how far a plant is", move |store| {
+                store.keep_plant(plant, is)
+            });
+        }
+        Entry::DiscIn(..) | Entry::DiscOut(..) | Entry::JukeboxOut | Entry::Played(_) => {
+            write_down_music(desk, room, entry);
+        }
+        Entry::Lit(lights) => {
+            let lights = lights.clone();
+            desk.note(MOVABLES, "how a room is lit", move |store| {
+                store.light(room, &lights)
             });
         }
         Entry::Cleared(items) => {
@@ -77,34 +162,110 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 items.iter().try_for_each(|item| store.put_away(item))
             });
         }
-        Entry::Bot(BotEntry::MovedIn(_, lodger) | BotEntry::Changed(lodger)) => {
+        Entry::Bot(entry) => write_down_bot(desk, room, entry),
+        Entry::Pet(entry) => write_down_pet(desk, room, entry),
+        // Who may do what in a room is for the hotel to see to, and where something goes.
+        Entry::Rights(..)
+        | Entry::Sent(_)
+        | Entry::Wished(..)
+        | Entry::Declared(..)
+        | Entry::Consulted(..)
+        // Whoever has given something up is paid for it at the same time as it is taken from them,
+        // and what is in a gift goes to somebody when its box goes.
+        | Entry::Refused(..)
+        | Entry::GivenUp(..)
+        | Entry::RentAsked(..)
+        | Entry::RanOut(..)
+        | Entry::Dressed(..)
+        | Entry::Objected(..)
+        | Entry::KickWars(_)
+        | Entry::Unwrapped(..)
+        | Entry::Broken(_)
+        | Entry::Endowed(..)
+        | Entry::WayOut(..)
+        | Entry::Unlocked(..)
+        | Entry::SpaceAsked(..)
+        | Entry::SpaceWanted(..)
+        | Entry::Vacated(..)
+        | Entry::JukeboxIn(_)
+        | Entry::UsedUp(..)
+        | Entry::Awake(..)
+        // It is answered once it is written down.
+        | Entry::Boarded(..)
+        | Entry::Hopped(..)
+        | Entry::TouchedPole(_)
+        | Entry::Departed(_)
+        | Entry::Relinked(..)
+        | Entry::Met(..) => {}
+    }
+}
+
+/// The same for a bot.
+fn write_down_bot(desk: &Desk, room: i32, entry: &BotEntry) {
+    match entry {
+        BotEntry::MovedIn(_, lodger) | BotEntry::Changed(lodger) => {
             let lodger = lodger.clone();
             desk.note(MOVABLES, "where a bot is", move |store| {
                 store.put_bot(room, &lodger)
             });
         }
-        Entry::Bot(BotEntry::MovedOut(bot)) => {
+        BotEntry::MovedOut(bot) => {
             let bot = bot.clone();
             desk.note(MOVABLES, "whose a bot is", move |store| {
                 store.put_bot_away(&bot)
             });
         }
-        Entry::Pet(
-            PetEntry::MovedIn(_, lodging) | PetEntry::Changed(lodging) | PetEntry::Grew(lodging),
-        ) => {
+        BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_) => {}
+    }
+}
+
+/// The same for a pet.
+fn write_down_pet(desk: &Desk, room: i32, entry: &PetEntry) {
+    match entry {
+        PetEntry::MovedIn(_, lodging) | PetEntry::Changed(lodging) | PetEntry::Grew(lodging) => {
             let lodging = lodging.clone();
             desk.note(MOVABLES, "where a pet is", move |store| {
                 store.put_pet(room, &lodging)
             });
         }
-        Entry::Pet(PetEntry::MovedOut(pet)) => {
+        PetEntry::MovedOut(pet) => {
             let pet = pet.clone();
             desk.note(MOVABLES, "whose a pet is", move |store| {
                 store.put_pet_away(&pet)
             });
         }
-        Entry::Refused(..)
-        | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
-        | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}
+        PetEntry::Refused(..)
+        | PetEntry::Kept(_)
+        | PetEntry::Reached(..)
+        | PetEntry::WornOut(..)
+        | PetEntry::SaddleOff(..) => {}
+    }
+}
+
+/// The same for its jukebox.
+fn write_down_music(desk: &Desk, room: i32, entry: &Entry) {
+    match entry {
+        &Entry::DiscIn(_, jukebox, disc) => {
+            desk.note(MOVABLES, "a disc in a jukebox", move |store| {
+                store.put_disc(jukebox, disc)
+            });
+        }
+        Entry::DiscOut(jukebox, disc) => {
+            let (jukebox, disc) = (*jukebox, disc.id);
+            desk.note(MOVABLES, "a disc out of a jukebox", move |store| {
+                store.take_disc(jukebox, disc)
+            });
+        }
+        Entry::JukeboxOut => {
+            desk.note(MOVABLES, "that a room has no jukebox", move |store| {
+                store.set_jukebox(room, None)
+            });
+        }
+        &Entry::Played(playing) => {
+            desk.note(MOVABLES, "what a jukebox plays", move |store| {
+                store.keep_song(room, playing)
+            });
+        }
+        _ => {}
     }
 }

@@ -70,9 +70,13 @@ fn a_signal_has_what_listens_go_off() {
     let (visit, ear) = enter(&mut stage.room, 2);
     stage.say(visit, "go");
     // The antenna shows that something has gone through it.
-    let lit = "10=1 5=1 11=1 20=1 1=1 21=1 22=1";
+    let sent = "5=1 10=1 11=1";
+    let received = "1=1 20=1 21=1 22=1";
     // What a signal has others say follows the line that had it sent.
-    assert_eq!(news(&ear), [lit, "0 says go", "0 whispers heard"]);
+    assert_eq!(
+        news(&ear),
+        [sent, received, "0 says go", "0 whispers heard"]
+    );
     stage.ticks(1, &ear);
     stage.say(visit, "go");
     assert!(news(&ear)[0].contains("5=0"));

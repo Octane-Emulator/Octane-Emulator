@@ -20,6 +20,18 @@
 //! Some [effects](movers) have furniture go somewhere, and it may run into people on its way, which is
 //! another thing a trigger can wait for. How a piece [gets there](moves) is the same for all of them.
 //!
+//! # People on the move
+//!
+//! Others have [people](bidding) go somewhere. They are [pushed](pushing) or put on furniture, or furniture
+//! [comes to them](following) and goes along as they walk. Some are [held](freezing) where they are, and go
+//! nowhere by themselves until they are let go.
+//!
+//! # Variables
+//!
+//! People, furniture and the room can have [variables], which effects change and conditions look
+//! at, and a trigger can wait for that. Messages can [say](wording) what they are, and what somebody says
+//! can be one.
+//!
 //! # Time
 //!
 //! Effects can wait, and triggers wait for a time. Both count in [pulses](clock) of a twentieth of a
@@ -31,16 +43,24 @@
 //! done in a second and how often one person may set something off all have [limits](meter); what goes
 //! beyond them does not happen.
 
-mod clock;
+mod bidding;
+pub(super) mod clock;
+mod command;
 mod conditions;
 mod effects;
 mod event;
+mod following;
+mod freezing;
+mod gravity;
+mod links;
 mod memory;
 mod meter;
 mod movers;
 mod moves;
 mod news;
+mod order;
 mod packet;
+mod pushing;
 mod riders;
 mod run;
 mod seek;
@@ -51,27 +71,44 @@ mod sources;
 mod stack;
 mod teleport;
 mod triggers;
+mod variables;
+mod wording;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use clock::Clock;
+pub use command::WiredCommand;
 pub(super) use event::{Cause, Event, Who};
+use following::Follower;
+use gravity::Gravity;
+use jiff::tz::TimeZone;
+use links::Links;
+pub use links::{Delivery, Errand, LinkRules, LinkStanding, LinkWish, Shipment};
 use memory::Memory;
 pub(super) use meter::Ration;
 use meter::{Chain, Meter};
 use news::News;
+use pushing::{Arrival, Departing};
 pub(super) use setting::{DARK, is_box};
 use signals::Reception;
-use stack::Scene;
+use stack::{Laid, Scene};
 use teleport::Traveller;
+use variables::commons::Commons;
+pub use variables::commons::{Loan, Needs, SharedNews, Told};
+use variables::folds::Fold;
+use variables::scopes::{Luggage, Scopes};
+pub use variables::{Held, Keeper, VariableEntry};
+use variables::{Strides, Values};
+use wording::Caught;
 
 use super::Room;
+use super::bearing::Bearing;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
-use crate::furniture::wired::{FormLimits, Setup};
-use crate::furniture::{Footing, ItemId};
+use crate::furniture::wired::{FormLimits, Freeze, Setup};
+use crate::furniture::{FloorItem, Footing, ItemId, Nature, Rule, Teleporter};
 use crate::walking::Unit;
 
 /// How many things may wait for their turn while others are seen to.
@@ -89,6 +126,10 @@ pub struct WiredRules {
     pub unkickable: String,
     /// What the owner of the room reads then.
     pub owner_unkickable: String,
+    /// By which clocks boxes go that ask what time it is.
+    pub zone: TimeZone,
+    /// How much may go through its Links.
+    pub links: LinkRules,
 }
 
 impl Default for WiredRules {
@@ -97,8 +138,22 @@ impl Default for WiredRules {
             limits: FormLimits::default(),
             unkickable: "I'm unkickable".to_owned(),
             owner_unkickable: "I'm the room owner".to_owned(),
+            zone: TimeZone::UTC,
+            links: LinkRules::default(),
         }
     }
+}
+
+/// What somebody may set the boxes in a room to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sway {
+    /// Nothing: they may not set them.
+    #[default]
+    Nothing,
+    /// Anything but who has rights in the room.
+    Most,
+    /// Anything.
+    Everything,
 }
 
 /// What somebody may do with wired in a room, and it with them.
@@ -106,8 +161,8 @@ impl Default for WiredRules {
 pub struct WiredPass {
     /// Whether they may see what the boxes are set to.
     pub may_look: bool,
-    /// Whether they may set them.
-    pub may_set: bool,
+    /// Whether they may set them, and to what.
+    pub may_set: Sway,
     /// Whether it cannot show them out.
     pub is_unkickable: bool,
 }
@@ -167,6 +222,15 @@ struct Placed {
 #[derive(Debug)]
 struct Late {
     scene: Scene,
+    /// Whether its selectors look again, for they could not when it was set off and no box has asked since what they
+    /// would have found.
+    looks_again: bool,
+    /// The variables they have with them.
+    luggage: Luggage,
+    /// Whether what they do to the same number is put together.
+    folds: bool,
+    /// Whether there is only one, of a stack that does not go in order. It does what it does by itself.
+    is_alone: bool,
     effects: Vec<ItemId>,
     /// The boxes without which none of them does anything any more.
     needs: Vec<ItemId>,
@@ -178,13 +242,27 @@ enum Job {
     /// Effects go off that have waited.
     Act(Box<Late>),
     /// Somebody who is about to be taken somewhere stands still.
-    Halt(Who, Position),
-    /// They are there.
-    Land(Who, Position),
+    Halt(Who),
+    /// What is where they are taken to counts as walked onto, though they are not there yet.
+    WalkAhead(Who, Position),
+    /// They are there. Whether they have walked onto what is there is only said now.
+    Land(Who, Position, bool),
+    /// What nothing holds up falls.
+    Fall,
     /// Somebody stops glowing.
     Fade(Who),
     /// Somebody is shown out.
     Kick(VisitId),
+    /// Somebody has got where they were moved to.
+    Arrive(Arrival),
+    /// Clients hear that they are there.
+    ComeToRest(Who, Position),
+    /// Clients hear once more how they sit or lie there.
+    ShowResting(Who, Position),
+    /// Somebody goes on to where they were walking before they were moved.
+    WalkOn(Departing),
+    /// Somebody is let go who was held where they were.
+    Thaw(VisitId),
 }
 
 /// The wired of a room.
@@ -197,6 +275,9 @@ pub(super) struct Wired {
     meter: Meter,
     chain: Chain,
     reception: Reception,
+    links: Links,
+    /// What is being done because something has come out of a Link.
+    errand: Option<Errand>,
     /// What is planned, by the pulse it is due in and then the order it was planned in.
     planned: BTreeMap<(u64, u64), Job>,
     next_plan: u64,
@@ -205,13 +286,40 @@ pub(super) struct Wired {
     is_busy: bool,
     /// Whether a signal arrives as soon as it is sent, which it does if time had something go off.
     is_prompt: bool,
+    /// Whether effects go off that have waited. What they have signalled while something else that comes of
+    /// them is seen to is heard when all of them are done.
+    is_late: bool,
+    /// The effect that is just doing something, if one is.
+    acting: Option<ItemId>,
     news: News,
     /// How many times a stack has gone off, or tried to.
     last_firing: u64,
     travellers: BTreeMap<Who, Traveller>,
+    /// Who is held where they are, and how.
+    frozen: BTreeMap<VisitId, Freeze>,
+    /// Who has been put somewhere in this cycle, and does not walk away again by a click they made before
+    /// they saw it.
+    deafened: BTreeSet<VisitId>,
+    /// The furniture that goes along with people who walk.
+    followers: Vec<Follower>,
+    /// The cycle people last took steps in.
+    stepped_in: u64,
     /// How much the bots of the room have said for it.
     ration: Ration,
     census: Arc<Census>,
+    values: Values,
+    commons: Commons,
+    /// How often a box has been set, put down or taken away.
+    settings: u64,
+    /// The variables of the stacks that are going off.
+    scopes: Scopes,
+    /// What those of them want done with numbers whose effects go off at once, the innermost last.
+    folds: Vec<Fold>,
+    /// How many things are being seen to in the middle of one another.
+    nesting: u32,
+    gravity: Gravity,
+    /// Where people are to be once the effects are done that say so.
+    strides: Strides,
 }
 
 impl Wired {
@@ -224,17 +332,38 @@ impl Wired {
             meter: Meter::default(),
             chain: Chain::default(),
             reception: Reception::default(),
+            links: Links::default(),
+            errand: None,
             planned: BTreeMap::new(),
             next_plan: 0,
             waiting: VecDeque::new(),
             is_busy: false,
             is_prompt: false,
+            is_late: false,
+            acting: None,
             news: News::default(),
             last_firing: 0,
             travellers: BTreeMap::new(),
+            frozen: BTreeMap::new(),
+            deafened: BTreeSet::new(),
+            followers: Vec::new(),
+            stepped_in: 0,
             ration: Ration::default(),
             census: Arc::default(),
+            values: Values::default(),
+            commons: Commons::default(),
+            settings: 0,
+            scopes: Scopes::default(),
+            folds: Vec::new(),
+            nesting: 0,
+            gravity: Gravity::default(),
+            strides: Strides::default(),
         }
+    }
+
+    /// How many seconds the room has been open.
+    pub(super) const fn seconds_open(&self) -> u64 {
+        self.clock.cycle().div_euclid(2)
     }
 
     /// The pulse it is.
@@ -242,9 +371,43 @@ impl Wired {
         self.clock.now()
     }
 
+    /// The pulse it is as far as what clients see goes. What somebody does between two cycles counts as done when
+    /// the first of them began.
+    pub(super) const fn seen(&self) -> u64 {
+        self.clock.seen()
+    }
+
+    /// The pulse this cycle began with.
+    pub(super) const fn cycle_began(&self) -> u64 {
+        self.clock.cycle_began()
+    }
+
     /// Somebody is about to do something.
     pub(super) const fn interrupt(&mut self) {
         self.clock.interrupt();
+    }
+
+    /// Everybody has had their turn to take a step.
+    pub(super) const fn have_stepped(&mut self) {
+        self.stepped_in = self.clock.cycle();
+    }
+
+    /// Somebody does not walk anywhere by the next click they make in this cycle.
+    fn deafen(&mut self, visit: VisitId) {
+        self.deafened.insert(visit);
+    }
+
+    /// Whether a click of somebody comes to nothing. The next one does not.
+    pub(super) fn swallows_click(&mut self, visit: VisitId) -> bool {
+        self.deafened.remove(&visit)
+    }
+
+    /// Somebody has left the room.
+    pub(super) fn part_with(&mut self, visit: VisitId) {
+        self.frozen.remove(&visit);
+        self.deafened.remove(&visit);
+        let who = Who::Visitor(visit);
+        self.followers.retain(|follower| follower.who != who);
     }
 
     /// Whether any trigger waits for something of this sort.
@@ -276,7 +439,12 @@ impl Wired {
 
     /// Puts a box in the room, or sets it.
     fn install(&mut self, id: ItemId, setup: Setup, is_fresh: bool) {
+        self.settings = self.settings.wrapping_add(1);
         self.stop_listening(id);
+        self.stop_referring(id);
+        if let Setup::Reference(reference) = &setup {
+            self.commons.refer(id, reference);
+        }
         if let Some(trigger) = stack::trigger(&setup) {
             let listening = self.listening.entry(trigger.cause()).or_default();
             listening.insert(id);
@@ -292,6 +460,14 @@ impl Wired {
         placed.is_fresh = is_fresh;
     }
 
+    fn stop_referring(&mut self, id: ItemId) {
+        if let Some(placed) = self.boxes.get(&id)
+            && let Setup::Reference(reference) = &*placed.setup
+        {
+            self.commons.refer_no_more(id, reference);
+        }
+    }
+
     fn stop_listening(&mut self, id: ItemId) {
         for triggers in self.listening.values_mut() {
             triggers.remove(&id);
@@ -301,8 +477,13 @@ impl Wired {
     /// Something has left the room. If it was a box it is gone, and if it was picked for others they do
     /// without it.
     pub(super) fn forget(&mut self, id: ItemId) {
+        self.settings = self.settings.wrapping_add(1);
+        self.stop_referring(id);
         self.boxes.remove(&id);
+        self.gravity.let_go(id);
         self.stop_listening(id);
+        self.followers
+            .retain(|follower| follower.item != id && follower.effect != id);
         for placed in self.boxes.values_mut() {
             placed.memory.forget(id);
             if placed.setup.mentions(id) {
@@ -331,6 +512,20 @@ impl Wired {
         self.next_plan += 1;
     }
 
+    /// Has every effect that waits go off this much later. What has begun already comes to its end all the same.
+    fn put_off(&mut self, pulses: u64) {
+        let planned = std::mem::take(&mut self.planned).into_iter();
+        let later = planned.map(|((due, order), job)| {
+            let by = if matches!(job, Job::Act(..)) {
+                pulses
+            } else {
+                0
+            };
+            ((due.saturating_add(by), order), job)
+        });
+        self.planned = later.collect();
+    }
+
     /// The next thing that is due by now.
     fn next_due(&mut self) -> Option<Job> {
         let first = self.planned.first_entry()?;
@@ -343,103 +538,174 @@ impl Wired {
 pub(super) struct Whereabouts(Vec<(Who, Position)>);
 
 impl<C: Client> Room<C> {
-    /// Something has happened. Says whether a line that did it is not to be heard.
-    pub(super) fn happen(&mut self, event: Event) -> bool {
-        if !self.wired.waits_for(event.cause) {
-            return false;
+    /// Something has happened.
+    pub(super) fn happen(&mut self, event: Event) {
+        if !self.wired.waits_for(event.cause) || self.rules(Rule::WiredStop) {
+            return;
         }
         if self.wired.is_busy {
             if self.wired.is_prompt && event.signal.is_some() {
                 self.wired.is_prompt = false;
+                self.wired.nesting += 1;
                 let chain = self.wired.chain;
-                self.see_through(&event);
+                self.see_through(|room| {
+                    room.set_off(&event);
+                });
                 self.wired.chain = chain;
+                self.wired.nesting -= 1;
                 self.wired.is_prompt = true;
             } else if self.wired.waiting.len() < MOST_WAITING {
                 self.wired.waiting.push_back(event);
             }
+            return;
+        }
+        self.see_to(|room| room.set_off(&event));
+    }
+
+    /// Somebody has said something. Says whether nobody else is to hear it, which is settled before anything comes
+    /// of it.
+    pub(super) fn answer(&mut self, line: &Event) -> bool {
+        if self.rules(Rule::WiredStop) {
             return false;
         }
-        self.wired.news.answers(event.cause == Cause::Said);
-        let hides_line = self.see_to(|room| room.set_off(&event));
+        self.wired.news.answers(true);
+        let is_hidden = self.see_to(|room| {
+            let is_hidden = room.hides(line);
+            room.set_off(line);
+            is_hidden
+        });
         self.wired.news.answers(false);
-        hides_line
+        is_hidden
+    }
+
+    /// Whether any trigger keeps a line from being heard.
+    fn hides(&mut self, line: &Event) -> bool {
+        self.triggers_for(line.cause)
+            .into_iter()
+            .any(|(id, setup)| {
+                let Some(trigger) = stack::trigger(&setup).filter(|trigger| trigger.hides_line())
+                else {
+                    return false;
+                };
+                let Some(caught) = self.awaits(id, trigger, line) else {
+                    return false;
+                };
+                let firing = self.wired.next_firing();
+                self.would_go_off(Scene::new(id, line.clone(), firing), &caught)
+            })
     }
 
     /// Sees to one thing, and to all that comes of it. Then everybody is told.
     fn see_to<T>(&mut self, what: impl FnOnce(&mut Self) -> T) -> T {
         self.wired.is_busy = true;
+        self.wired.nesting = 1;
         self.wired.chain = Chain::default();
         let outcome = what(self);
         self.wired.is_prompt = false;
+        self.wired.is_late = false;
+        self.wired.nesting = 1;
         while let Some(event) = self.wired.waiting.pop_front() {
             if event.signal.is_some() {
-                self.see_through(&event);
+                self.wired.news.is_signalled(true);
+                self.see_through(|room| {
+                    room.set_off(&event);
+                });
+                self.wired.news.is_signalled(false);
             } else {
                 self.set_off(&event);
             }
         }
         self.wired.is_busy = false;
         self.wired.reception.forget_chains();
+        self.wired.scopes.clear();
         if self.wired.has_news() {
             self.tell_news();
         }
         outcome
     }
 
-    /// Sees to a signal, and to all that comes of it before anything that waits already.
-    fn see_through(&mut self, signal: &Event) {
-        let others = std::mem::take(&mut self.wired.waiting);
-        self.set_off(signal);
+    /// Sees to something, and to all that comes of it before anything that waits already.
+    fn see_through(&mut self, what: impl FnOnce(&mut Self)) {
+        let mut others = std::mem::take(&mut self.wired.waiting);
+        what(self);
         while let Some(event) = self.wired.waiting.pop_front() {
-            self.set_off(&event);
+            if self.wired.is_late && event.signal.is_some() {
+                others.push_back(event);
+            } else {
+                self.set_off(&event);
+            }
         }
         self.wired.waiting = others;
     }
 
-    /// Has every trigger go off that has waited for this. Says whether one of them keeps a line from being
-    /// heard.
-    fn set_off(&mut self, event: &Event) -> bool {
-        let meter = &mut self.wired.meter;
-        meter.come_to(self.wired.clock.cycle());
+    /// Has every trigger go off that has waited for this.
+    fn set_off(&mut self, event: &Event) {
+        let (meter, clock) = (&mut self.wired.meter, &self.wired.clock);
+        meter.come_to(clock.cycle());
         if let Some(Who::Visitor(visit)) = event.who
             && !event.is_by_wired
-            && !meter.admits_person(visit, event.cause)
+            && !meter.admits_person((visit, event.cause), clock.now())
         {
-            return false;
+            return;
         }
         if !meter.admits(event.cause, event.is_by_wired) {
-            return false;
+            return;
         }
-        let waiting = self.wired.listening.get(&event.cause);
-        let waiting: Vec<ItemId> = waiting.into_iter().flatten().copied().collect();
-        let mut hides_line = false;
-        for id in waiting {
+        self.wired.news.open();
+        self.rouse(event);
+        self.publish();
+    }
+
+    /// Something has been seen to. Everybody is told of all that came of it at once, unless it is part of
+    /// something else.
+    pub(super) fn publish(&mut self) {
+        if self.wired.news.close() && self.wired.has_news() {
+            self.tell_news();
+        }
+    }
+
+    /// The same, however often anything has gone off already.
+    fn rouse(&mut self, event: &Event) {
+        for (id, _) in self.triggers_for(event.cause) {
+            // It may have been set to something else by now, or be gone.
             let Some(setup) = self.wired.setup(id).map(Arc::clone) else {
                 continue;
             };
             let Some(trigger) = stack::trigger(&setup) else {
                 continue;
             };
-            if self.is_awaited(id, trigger, event) {
-                hides_line |= self.start(id, event.clone()) && trigger.hides_line();
+            if let Some(caught) = self.awaits(id, trigger, event) {
+                self.start(id, event.clone(), &caught);
             }
         }
-        hides_line
+    }
+
+    /// The triggers that wait for something of some sort, and what they are set to.
+    fn triggers_for(&self, cause: Cause) -> Vec<Laid> {
+        let waiting = self.wired.listening.get(&cause);
+        let waiting = waiting.into_iter().flatten();
+        let set = waiting.filter_map(|&id| Some((id, Arc::clone(self.wired.setup(id)?))));
+        set.collect()
     }
 
     /// Has the stack of a trigger go off by itself.
-    fn start(&mut self, trigger: ItemId, event: Event) -> bool {
+    fn start(&mut self, trigger: ItemId, event: Event, caught: &Caught) {
         self.wired.chain = Chain::default();
         let firing = self.wired.next_firing();
-        self.go_off(Scene::new(trigger, event, firing))
+        self.go_off(Scene::new(trigger, event, firing), caught);
     }
 
     /// Lets some cycles go by: what has waited happens, and triggers go off that wait for a time.
     pub(super) fn run_wired(&mut self, cycles: u32) {
         let pulses = self.wired.clock.advance(cycles);
+        self.wired.deafened.clear();
+        let is_stopped = self.rules(Rule::WiredStop);
+        if is_stopped {
+            // By as much as it takes for none of them to be due now, if cycles were left out.
+            self.wired.put_off(u64::from(cycles) * clock::PULSES);
+        }
         let is_anybody_there = !self.visitors.is_empty() || !self.residents.is_empty();
-        let runs_on_time = is_anybody_there && self.wired.waits_for(Cause::Time);
+        let runs_on_time = !is_stopped && is_anybody_there && self.wired.waits_for(Cause::Time);
         if !runs_on_time && self.wired.planned.is_empty() {
             self.wired.clock.come_to(pulses.end - 1);
             return;
@@ -469,7 +735,7 @@ impl<C: Client> Room<C> {
             if is_due && self.wired.meter.admits(Cause::Time, false) {
                 self.see_to(|room| {
                     room.wired.is_prompt = true;
-                    room.start(id, Event::new(Cause::Time, None))
+                    room.start(id, Event::new(Cause::Time, None), &Caught::default());
                 });
             }
         }
@@ -483,29 +749,36 @@ impl<C: Client> Room<C> {
                 if is_there(&late.scene.trigger) && late.needs.iter().all(is_there) {
                     self.see_to(|room| {
                         room.wired.is_prompt = true;
-                        room.act_late(&late.scene, &late.effects);
+                        room.wired.is_late = true;
+                        room.wired.nesting = 0;
+                        room.act_late(*late);
                     });
                 }
             }
-            Job::Halt(who, to) => self.halt_traveller(who, to),
-            Job::Land(who, to) => self.land(who, to),
+            Job::Halt(who) => self.tell_where(who),
+            Job::WalkAhead(who, to) => self.walk_ahead(who, to),
+            Job::Land(who, to, walks_on) => self.land(who, to, walks_on),
+            Job::Fall => self.have_fall(),
             Job::Fade(who) => self.fade(who),
             Job::Kick(visit) => {
                 self.show_out(Departure::Kicked, |visitor| visitor.visit == visit);
             }
+            Job::Arrive(arrival) => self.get_there(arrival),
+            Job::ComeToRest(who, at) => self.arrive_by_wired(who, at),
+            Job::ShowResting(who, at) => self.show_resting(who, at),
+            Job::WalkOn(departing) => self.walk_on(departing),
+            Job::Thaw(visit) => self.thaw(visit),
         }
     }
 
-    /// Where everybody is, if any trigger waits for people to walk about.
+    /// Where everybody is.
     pub(super) fn whereabouts_now(&self) -> Whereabouts {
-        if !self.wired.waits_for(Cause::WalkedOn) && !self.wired.waits_for(Cause::WalkedOff) {
-            return Whereabouts::default();
-        }
         let people = self.visitors.iter();
         let people = people.map(|v| (Who::Visitor(v.visit), v.unit.position()));
         let bots = self.residents.iter();
         let bots = bots.map(|r| (Who::Bot(r.bot.id), r.unit.position()));
-        let pets = self.companions.iter();
+        // A horse with somebody on it does not count as walking.
+        let pets = self.companions.iter().filter(|c| c.rider.is_none());
         let pets = pets.map(|c| (Who::Pet(c.pet.id), c.unit.position()));
         Whereabouts(people.chain(bots).chain(pets).collect())
     }
@@ -513,12 +786,22 @@ impl<C: Client> Room<C> {
     /// Sees who has walked off something or onto it since.
     pub(super) fn notice_steps(&mut self, before: &Whereabouts) {
         self.wired.clock.begin();
-        for &(who, from) in &before.0 {
-            let Some(to) = self.unit_of(who).map(Unit::position) else {
-                continue;
-            };
+        // What comes of one of these steps may move others, who have not walked anywhere.
+        let places = before.0.iter().filter_map(|&(who, from)| {
+            let to = self.unit_of(who)?.position();
+            Some((who, from, to))
+        });
+        let places: Vec<_> = places.collect();
+        for (who, from, to) in places {
+            let turned_away = self.unit_of_mut(who).and_then(Unit::take_turned_away);
             if to == from {
+                if let Some(gate) = turned_away {
+                    self.turn_away(who, from, gate);
+                }
                 continue;
+            }
+            if let Who::Visitor(visit) = who {
+                self.ride_over(visit, from, to);
             }
             let arrangement = &self.ground.arrangement;
             let left = arrangement.top(from, None);
@@ -526,21 +809,88 @@ impl<C: Client> Room<C> {
                 // Whoever slips through a gate as it shuts has not walked onto it.
                 item.item.definition.kind.footing != Footing::WhenOpen || item.item.is_walkable()
             });
+            let is_new = entered.is_some_and(|item| item.item.definition.kind.noticed.begins_again);
             let left = left.map(|item| item.item.id);
             let entered = entered.map(|item| item.item.id);
             if left == entered {
+                self.notice_footing(who, None, entered.filter(|_| is_new));
                 continue;
             }
-            for (cause, item) in [(Cause::WalkedOff, left), (Cause::WalkedOn, entered)] {
-                if let Some(item) = item {
-                    self.happen(Event::new(cause, Some(who)).with(item));
-                }
+            self.notice_footing(who, left, entered);
+            self.tread(who, from, to);
+        }
+    }
+
+    /// Lets wired know that somebody is off something, or on something else, or both.
+    fn notice_footing(&mut self, who: Who, left: Option<ItemId>, entered: Option<ItemId>) {
+        for (cause, item) in [(Cause::WalkedOff, left), (Cause::WalkedOn, entered)] {
+            // It is not told of a tile that takes people somewhere, only of their stepping off it.
+            let is_silent = cause == Cause::WalkedOn
+                && item
+                    .and_then(|item| self.teleporter_of(item))
+                    .is_some_and(|which| matches!(which, Teleporter::Tile | Teleporter::ClubTile));
+            // Nor of what leaves them alone, and never of getting out of a trap.
+            let is_silent = is_silent
+                || item.is_some_and(|item| match cause {
+                    Cause::WalkedOff => self.is_trap(item),
+                    _ => self.is_harmless(who, item),
+                });
+            if let Some(item) = item.filter(|_| !is_silent) {
+                self.happen(Event::new(cause, Some(who)).with(item));
             }
         }
     }
 
+    /// A piece has been moved. Whoever was on it and is not any more has walked off it, though they stand
+    /// where they stood.
+    ///
+    /// The emulator goes by the squares from the piece's own on, as many as it is long one way and wide the
+    /// other, however it is turned.
+    pub(super) fn notice_moved_away(&mut self, piece: &FloorItem, to: Position) {
+        let definition = &piece.item.definition;
+        let from = piece.position;
+        if from == to
+            || !definition.kind.noticed.ends_when_moved
+            || !self.wired.waits_for(Cause::WalkedOff)
+        {
+            return;
+        }
+        let is_roller = |item: &FloorItem| item.item.definition.kind.nature == Nature::Roller;
+        if self.ground.arrangement.at(from).any(is_roller) {
+            return;
+        }
+        let (along_x, along_y) = (definition.length, definition.width);
+        let is_within = |at: u16, start: u16, size: u16| {
+            at.checked_sub(start).is_some_and(|steps| steps < size)
+        };
+        let is_on = |at: Position, corner: Position| {
+            is_within(at.x, corner.x, along_x) && is_within(at.y, corner.y, along_y)
+        };
+        let left = self.everybody().filter_map(|(who, unit)| {
+            let at = unit.position();
+            (is_on(at, from) && !is_on(at, to)).then_some(who)
+        });
+        let left: Vec<Who> = left.collect();
+        for who in left {
+            self.happen(Event::new(Cause::WalkedOff, Some(who)).with(piece.item.id));
+        }
+    }
+
+    /// Somebody who has not walked has come off something, and onto something else.
+    pub(super) fn cross(
+        &mut self,
+        who: Who,
+        from: Position,
+        left: Option<ItemId>,
+        entered: Option<ItemId>,
+    ) {
+        self.wired.clock.begin();
+        self.notice_footing(who, left, entered);
+        self.change_footing(who, from, left, entered);
+    }
+
     /// Whoever it is, as they walk about the room.
-    fn unit_of(&self, who: Who) -> Option<&Unit> {
+    pub(super) fn unit_of(&self, who: Who) -> Option<&Unit> {
         match who {
             Who::Visitor(visit) => self.visitor(visit).map(|visitor| &visitor.unit),
             Who::Bot(bot) => {
@@ -554,7 +904,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn unit_of_mut(&mut self, who: Who) -> Option<&mut Unit> {
+    pub(super) fn unit_of_mut(&mut self, who: Who) -> Option<&mut Unit> {
         match who {
             Who::Visitor(visit) => {
                 let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
@@ -572,16 +922,42 @@ impl<C: Client> Room<C> {
     }
 
     /// The effect somebody wears, by the client's number.
-    fn effect_of(&self, who: Who) -> i32 {
+    pub(super) fn effect_of(&self, who: Who) -> i32 {
+        self.bearing_of(who).effect()
+    }
+
+    /// What somebody wears and holds. Pets do neither unless wired has them.
+    fn bearing_of(&self, who: Who) -> Bearing {
         let bearing = match who {
             Who::Visitor(visit) => self.visitor(visit).map(|visitor| visitor.bearing),
             Who::Bot(bot) => {
                 let resident = self.residents.iter().find(|r| r.bot.id == bot);
                 resident.map(|resident| resident.bearing)
             }
-            Who::Pet(_) => None,
+            Who::Pet(pet) => {
+                let companion = self.companions.iter().find(|c| c.pet.id == pet);
+                companion.map(|companion| companion.bearing)
+            }
         };
-        bearing.map_or(0, super::bearing::Bearing::effect)
+        bearing.unwrap_or_default()
+    }
+
+    /// The same, where it can be changed.
+    fn bearing_of_mut(&mut self, who: Who) -> Option<&mut Bearing> {
+        match who {
+            Who::Visitor(visit) => {
+                let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
+                visitor.map(|visitor| &mut visitor.bearing)
+            }
+            Who::Bot(bot) => {
+                let resident = self.residents.iter_mut().find(|r| r.bot.id == bot);
+                resident.map(|resident| &mut resident.bearing)
+            }
+            Who::Pet(pet) => {
+                let companion = self.companions.iter_mut().find(|c| c.pet.id == pet);
+                companion.map(|companion| &mut companion.bearing)
+            }
+        }
     }
 
     /// Wakes somebody, if they were asleep.

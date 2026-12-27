@@ -140,6 +140,7 @@ fn furniture(
         id: id.get(),
         sprite: 10,
         name: behaviour.to_owned(),
+        title: String::new(),
         mount: Mount::Floor,
         width: 1,
         length: 1,
@@ -149,8 +150,10 @@ fn furniture(
         allows_walking: true,
         allows_sitting: false,
         allows_lying: false,
+        is_invisible: false,
         states,
         kind: Kind::named(behaviour),
+        service: polaris_game::furniture::Service::default(),
         drawing: Drawing::default(),
     };
     FloorItem {
@@ -165,6 +168,12 @@ fn furniture(
             limited: None,
             rented_for: -1,
             allows_underpass: false,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
+            crest: None,
+            colour: None,
+            video: None,
+            growth: None,
         },
         position,
         rotation: Direction::South,
@@ -434,12 +443,16 @@ fn pets_go_home_from_a_room_that_no_longer_welcomes_them() {
     let (guest, _) = enter(&mut room, GUEST);
     pages.take_pets();
     ear.take();
-    room.apply(Command::Revise(Box::new(revision())));
+    let as_it_is = Revision {
+        owner: settings().owner,
+        ..revision()
+    };
+    room.apply(Command::Revise(Box::new(as_it_is.clone())));
     assert_eq!(pages.take_pets().0, []);
 
     let revised = Revision {
         welcomes_pets: false,
-        ..revision()
+        ..as_it_is
     };
     room.apply(Command::Revise(Box::new(revised)));
     assert_eq!(ear.take(), ["removed 1"]);
@@ -1258,8 +1271,10 @@ fn a_pet_with_a_saddle_does_not_lie_down() {
             mane: 1,
             mane_colour: 1,
             saddle: Some(Saddle {
+                article: 0,
                 part: 9,
                 palette: 0,
+                effect: 77,
             }),
             is_for_all: false,
         }),

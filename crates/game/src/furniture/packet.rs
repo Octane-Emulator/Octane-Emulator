@@ -2,18 +2,25 @@
 //!
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::item::{FloorItem, Item, ItemId, WallItem};
-use super::kind::Shown;
+use super::details::{self, Details};
+use super::dimmer::{Light, Lights};
+use super::gift::Gift;
+use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
+use super::kind::{Helper, Nature, Shown};
+use super::note;
 use super::placing::Refusal;
 use crate::floor::{Tile, height};
+use crate::room::has_many;
 
 const STACK_HEIGHTS: Header = Header::new(558);
 const WALL_ITEMS: Header = Header::new(1369);
 const FLOOR_ITEMS_REMOVED: Header = Header::new(1451);
+const RECOLOURED: Header = Header::new(181);
 const ITEM_STATES: Header = Header::new(1453);
 const FLOOR_ITEM_ADDED: Header = Header::new(1534);
 const FLOOR_ITEMS: Header = Header::new(1778);
@@ -22,7 +29,11 @@ const WALL_ITEM_CHANGED: Header = Header::new(2009);
 const WALL_ITEM_ADDED: Header = Header::new(2187);
 const WALL_ITEMS_REMOVED: Header = Header::new(2204);
 const ITEM_STATE: Header = Header::new(2376);
+const ITEM_STATE_NUMBER: Header = Header::new(3431);
 const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
+const RELINKED: Header = Header::new(10303);
+const NOTE: Header = Header::new(2202);
+const LIGHTS: Header = Header::new(2710);
 const WALL_ITEM_REMOVED: Header = Header::new(3208);
 const FLOOR_ITEM_CHANGED: Header = Header::new(3776);
 
@@ -31,6 +42,15 @@ const ITEMS_IN_A_PACKET: usize = 250;
 
 /// How many squares one packet tells of: it counts them in a byte.
 const SQUARES_IN_A_PACKET: usize = 127;
+
+/// What says that a state is a list of texts.
+const LISTED: i32 = 2;
+
+/// What says that two numbers come after the state: how far something is from breaking, or how long a plant still has.
+const TWO_NUMBERS: i32 = 7;
+
+/// What says that a state is made up of names and what each stands for.
+const NAMED: i32 = 1;
 
 /// The flag on a state that says the piece is one of a limited edition.
 const LIMITED_FLAG: i32 = 256;
@@ -125,11 +145,25 @@ pub fn floor_item_changed(item: &FloorItem) -> Result<Packet, WriteError> {
 ///
 /// None that can happen: the packet is of a few bytes.
 pub fn floor_item_removed(item: &FloorItem) -> Result<Packet, WriteError> {
+    floor_item_gone(item, item.item.owner.id)
+}
+
+/// Something is gone from the floor that goes to nobody: the box of a gift that has been opened, or what was
+/// only rented.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub fn box_removed(item: &FloorItem) -> Result<Packet, WriteError> {
+    floor_item_gone(item, 0)
+}
+
+fn floor_item_gone(item: &FloorItem, to: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(FLOOR_ITEM_REMOVED, 24);
     packet.write_string(&item.item.id.to_string())?;
     // Whether it ran out, as something rented does.
     packet.write_bool(false);
-    packet.write_i32(item.item.owner.id);
+    packet.write_i32(to);
     // How long the client waits before it takes it away.
     packet.write_i32(0);
     packet.write_bool(false);
@@ -191,6 +225,18 @@ pub fn wall_item_changed(item: &WallItem) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// What a note says, for somebody who reads it.
+///
+/// # Errors
+///
+/// [`WriteError`] when that is too long to send.
+pub fn note(item: &Item) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NOTE, 128);
+    packet.write_string(&item.id.to_string())?;
+    packet.write_string(&item.state)?;
+    Packet::seal(packet)
+}
+
 /// Something was taken off a wall.
 ///
 /// # Errors
@@ -214,6 +260,56 @@ pub fn item_state(id: ItemId, state: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ITEM_STATE, 8);
     packet.write_i32(id.get());
     packet.write_i32(state.parse().unwrap_or(0));
+    Packet::seal(packet)
+}
+
+/// Something is shown in another state than its own.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn item_state_number(id: ItemId, state: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ITEM_STATE_NUMBER, 8);
+    packet.write_i32(id.get());
+    packet.write_i32(state);
+    Packet::seal(packet)
+}
+
+/// Whether somebody has had two teleporters lead to each other.
+///
+/// # Errors
+///
+/// None in practice: there is no text in it.
+pub fn relinked(is_done: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(RELINKED, 4);
+    packet.write_i32(i32::from(!is_done));
+    Packet::seal(packet)
+}
+
+/// How a room is lit, and its dimmer, if it has one.
+///
+/// # Errors
+///
+/// [`WriteError`] when a colour is too long to send.
+pub fn lights(lights: &Lights, dimmer: Option<&Item>) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LIGHTS, 104);
+    let told = lights.in_order();
+    packet.write_i32(length(told.len()));
+    packet.write_i32(lights.that_is_on().map_or(1, |light| light.number));
+    for light in told {
+        packet.write_i32(light.number);
+        packet.write_i32(if light.is_behind { 2 } else { 1 });
+        packet.write_string(&light.colour)?;
+        packet.write_i32(light.brightness);
+    }
+    let shining = dimmer.and_then(|dimmer| Light::read(&dimmer.state));
+    packet.write_bool(shining.is_some_and(|light| light.is_on));
+    packet.write_i32(dimmer.map_or(0, |dimmer| dimmer.id.get()));
+    // Only the hotel's own client reads on from here.
+    packet.write_i32(length(told.len()));
+    for light in told {
+        packet.write_bool(light.spares_lamps);
+    }
     Packet::seal(packet)
 }
 
@@ -259,11 +355,42 @@ pub fn stack_heights(tiles: &[Tile]) -> Result<Vec<Packet>, WriteError> {
 ///
 /// None that can happen: the packet is of a few dozen bytes.
 pub fn refusal(why: Refusal) -> Result<Packet, WriteError> {
+    objection(why.text())
+}
+
+/// Something has not been given another colour, for a reason that has this name in the client's texts.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub fn not_recoloured(why: &str) -> Result<Packet, WriteError> {
+    objection(&format!("builder.recolor.error.{why}"))
+}
+
+fn objection(text: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(BUBBLE_ALERT, 80);
     packet.write_string("furni_placement_error")?;
     packet.write_i32(1);
     packet.write_string("message")?;
-    packet.write_string(why.text())?;
+    packet.write_string(text)?;
+    Packet::seal(packet)
+}
+
+/// These are all of another colour now.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few thousand bytes at most.
+pub fn recoloured(items: &[ItemId], colour: [u8; 3]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(RECOLOURED, 14 + items.len() * 4);
+    packet.write_i32(1);
+    packet.write_i32(length(items.len()));
+    for item in items {
+        packet.write_i32(item.get());
+    }
+    for part in colour {
+        packet.write_i16(part.into());
+    }
     Packet::seal(packet)
 }
 
@@ -292,7 +419,9 @@ fn floor_item(
 
     // Most furniture has nothing to say here, and says so with another number once it is known.
     packet.write_i32(match definition.kind.extra {
+        _ if definition.kind.shown == Shown::Gift => Gift::read(&item.state).look(),
         1 if !is_new => 0,
+        _ if definition.kind.helper == Some(Helper::Walk) => has_many(floor).into(),
         extra => extra,
     });
     state(packet, item)?;
@@ -306,7 +435,11 @@ fn wall_item(packet: &mut PacketWriter, wall: &WallItem) -> Result<(), WriteErro
     packet.write_string(&item.id.to_string())?;
     packet.write_i32(item.definition.sprite);
     packet.write_string(wall.place.as_str())?;
-    packet.write_string(&item.state)?;
+    packet.write_string(if item.definition.kind.nature == Nature::Note {
+        note::seen(&item.state)
+    } else {
+        &item.state
+    })?;
     packet.write_i32(item.rented_for);
     abilities(packet, item);
     Ok(())
@@ -323,8 +456,7 @@ fn abilities(packet: &mut PacketWriter, item: &Item) {
     packet.write_i32(i32::from(definition.allows_walking));
     packet.write_i32(i32::from(definition.width));
     packet.write_i32(i32::from(definition.length));
-    // Where a teleporter leads to.
-    packet.write_i32(0);
+    packet.write_i32(item.leads_to.map_or(0, ItemId::get));
 }
 
 /// The state of a piece as the client draws it, and its number in a limited edition.
@@ -333,19 +465,70 @@ fn abilities(packet: &mut PacketWriter, item: &Item) {
 ///
 /// [`WriteError`] when the state is too long to send.
 pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
+    let without_tabs;
     let shown = match item.definition.kind.shown {
+        Shown::AsSaved if item.definition.kind.nature == Nature::Note => {
+            without_tabs = item.state.replace('\t', "");
+            &*without_tabs
+        }
         Shown::AsSaved => item.state.as_str(),
         Shown::Number if item.state.parse::<i32>().is_ok() => item.state.as_str(),
         Shown::BeforeSemicolon => item.state.split(';').next().unwrap_or_default(),
-        Shown::Lamp if matches!(item.state.as_str(), "1" | "2" | "3" | "4" | "5") => &item.state,
-        Shown::Nothing | Shown::Number | Shown::Lamp | Shown::Special => "0",
+        Shown::Lamp if matches!(item.state.as_bytes(), [b'0'..=b'9']) => &item.state,
+        Shown::Nothing if item.stage == Stage::Open => "1",
+        Shown::Nothing if item.stage == Stage::Busy => "2",
+        Shown::Nothing
+        | Shown::Number
+        | Shown::Lamp
+        | Shown::Special
+        | Shown::Details(_)
+        | Shown::Cracks
+        | Shown::Gift => "0",
     };
-    packet.write_i32(if item.limited.is_some() {
+    let limited = if item.limited.is_some() {
         LIMITED_FLAG
     } else {
         0
-    });
-    packet.write_string(shown)?;
+    };
+    let crest = item.crest.as_ref();
+    let crest = crest.and_then(|crest| Some((crest.guild, crest.look.as_ref()?)));
+    if let Some(growth) = item.growth {
+        packet.write_i32(TWO_NUMBERS | limited);
+        packet.write_string(&item.state)?;
+        packet.write_i32(growth.thirsty_in);
+        packet.write_i32(growth.dies_in);
+    } else if let Shown::Details(details) = item.definition.kind.shown {
+        let state = match (details, &item.video) {
+            (Details::Video, Some(video)) => Cow::Owned(details::poster(video)),
+            (Details::Video, None) => Cow::Borrowed(""),
+            _ => item.saved_state(),
+        };
+        details::write(packet, details, &state, limited)?;
+    } else if item.definition.kind.shown == Shown::Cracks {
+        let definition = &item.definition;
+        let blows = item.state.parse().unwrap_or(0);
+        let cracks = definition.service.cracks.as_ref();
+        packet.write_i32(TWO_NUMBERS | limited);
+        let look = cracks.map(|cracks| cracks.look(blows, definition.states));
+        packet.write_string(look.as_deref().unwrap_or("0"))?;
+        packet.write_i32(blows);
+        packet.write_i32(cracks.map_or(0, |cracks| cracks.blows));
+    } else if item.definition.kind.shown == Shown::Gift {
+        packet.write_i32(NAMED | limited);
+        card(packet, item)?;
+    } else if let Some((guild, look)) = crest {
+        packet.write_i32(LISTED | limited);
+        let guild = guild.to_string();
+        let (first, second) = &look.colours;
+        let said = [shown, &guild, &look.badge, first, second];
+        packet.write_i32(length(said.len()));
+        for text in said {
+            packet.write_string(text)?;
+        }
+    } else {
+        packet.write_i32(limited);
+        packet.write_string(shown)?;
+    }
     if let Some(limited) = item.limited {
         packet.write_i32(limited.number);
         packet.write_i32(limited.of);
@@ -353,8 +536,33 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
     Ok(())
 }
 
+/// What the card of a gift says, and whether the box bursts open.
+fn card(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
+    let gift = Gift::read(&item.state);
+    let is_bursting = item.stage == Stage::Bursting;
+    let said = [
+        ("EXTRA_PARAM", ""),
+        ("MESSAGE", &gift.message),
+        ("PURCHASER_NAME", &gift.sender.0),
+        ("PURCHASER_FIGURE", &gift.sender.1),
+        ("PRODUCT_CODE", ""),
+        ("state", if is_bursting { "1" } else { "0" }),
+        // The client warns of what is written on any other.
+        (
+            "TRUSTED_SENDER",
+            if gift.is_trusted { "true" } else { "false" },
+        ),
+    ];
+    packet.write_i32(length(said.len()));
+    for (name, value) in said {
+        packet.write_string(name)?;
+        packet.write_string(value)?;
+    }
+    Ok(())
+}
+
 /// A count as the wire has it. One too large for it is a packet too large to send in any case.
-fn length(count: usize) -> i32 {
+pub(super) fn length(count: usize) -> i32 {
     i32::try_from(count).unwrap_or(i32::MAX)
 }
 

@@ -2,31 +2,69 @@
 
 pub mod packet;
 
+mod club;
+mod door;
+mod effects;
 mod estate;
+mod forums;
+mod friends;
+mod furniture;
+mod guilds;
+mod horses;
+mod housekeeping;
+mod invitations;
 mod latency;
+mod letters;
+mod link;
+mod moderation;
+mod money;
+mod music;
 mod navigator;
 mod regime;
 mod request;
+mod screens;
+mod shop;
+mod trade;
+mod wired;
 
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::time::Instant;
 
 use polaris_game::room::pet::Words;
-use polaris_game::{Bot, Item, Pet, Rights, Understanding, VisitId};
+use polaris_game::{Bot, Item, ItemId, Pet, Rights, Understanding, VisitId};
 use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
-use polaris_session::Visitor;
+use polaris_session::{Ticket, Visitor};
 
+pub use club::ClubRequest;
+pub use door::DoorRequest;
+pub use effects::EffectRequest;
 pub use estate::EstateRequest;
+pub use forums::ForumRequest;
+pub use friends::FriendRequest;
+pub use furniture::FurnitureRequest;
+pub use guilds::GuildRequest;
+pub use horses::HorseRequest;
+pub use housekeeping::{HousekeepingRequest, RoomWish};
+pub use invitations::InvitationRequest;
 pub use latency::Latency;
+pub use letters::LetterRequest;
+pub use moderation::{About, Call, ModerationRequest, Order, Pick, Term};
+pub use money::MoneyRequest;
+pub use music::MusicRequest;
 pub use navigator::NavigatorRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
+pub use screens::ScreenRequest;
+pub use shop::{ShopRequest, Wish, Wrap};
+pub use trade::TradeRequest;
+pub use wired::WiredRequest;
 
 use crate::account::Account;
 use crate::chat::Pace;
+use crate::effect::Closet;
 use crate::inventory::Inventory;
 use crate::room::{RoomRecord, Standing};
 use crate::store::Caller;
@@ -44,6 +82,8 @@ pub(crate) struct Session {
     pub(crate) caller: Caller,
     /// How far it has got.
     pub(crate) stage: Stage,
+    /// The ticket it came with, until a web page has asked whose it was.
+    pub(crate) ticket: Option<Ticket>,
     /// How long it takes to answer, once it has.
     pub(crate) latency: Option<Latency>,
     /// When it last asked what it may not ask again right away.
@@ -74,6 +114,8 @@ pub(crate) struct Guest {
     pub(crate) place: Place,
     /// The furniture they have that is in no room.
     pub(crate) furniture: Inventory<Item>,
+    /// Until when the time has gone by for what of it is rented, in seconds since 1970.
+    pub(crate) rents_at: i64,
     /// The bots they have that are in no room.
     pub(crate) bots: Inventory<Bot>,
     /// The pets they have that are in no room.
@@ -86,21 +128,47 @@ pub(crate) struct Guest {
     pub(crate) last_asked: Option<(i32, Instant)>,
     /// How much they have been saying.
     pub(crate) pace: Pace,
-    /// The effect they have put on, which they wear from room to room. Zero is none.
+    /// The effects they have, and the one of those that they wear from room to room.
+    pub(crate) closet: Closet,
+    /// The effect they have on by a command, which goes before that one. Zero is none.
     pub(crate) effect: i32,
     /// Whether they walk fast, wherever they may.
     pub(crate) walks_fast: bool,
+    /// The room whose bell they have rung, or for a place in which they wait.
+    pub(crate) waits_at: Option<i32>,
     /// Where they are asked to come.
     pub(crate) invitation: Option<Invitation>,
+    /// The teleporter in another room that the one they are in leads to.
+    pub(crate) bound_for: Option<Bound>,
+    /// The room they come to by a teleporter, and which.
+    pub(crate) comes_by: Option<(i32, ItemId)>,
+    /// When they last looked for people.
+    pub(crate) searched_at: Option<Instant>,
+    /// When they last began a trade, or else came in.
+    pub(crate) traded_at: Instant,
+    /// When they last wrote to a friend.
+    pub(crate) wrote_at: Option<Instant>,
+    /// When they last bought something, in seconds since 1970.
+    pub(crate) bought_at: i64,
+    /// When they last gave somebody something, likewise.
+    pub(crate) gave_at: i64,
+    /// Whether they are buying something, and it is not known what comes of it.
+    pub(crate) is_buying: bool,
+    /// When they were last told how they stand with the club, in seconds since 1970.
+    pub(crate) club_told_at: i64,
+    /// When they came, in seconds since 1970.
+    pub(crate) came_at: i64,
 }
 
 impl Guest {
     /// Somebody who has just come in.
     pub(crate) fn new(account: Account) -> Self {
         Self {
+            closet: Closet::default(),
             account,
             place: Place::Front,
             furniture: Inventory::default(),
+            rents_at: 0,
             bots: Inventory::default(),
             pets: Inventory::default(),
             words: Words::default(),
@@ -109,7 +177,18 @@ impl Guest {
             pace: Pace::default(),
             effect: 0,
             walks_fast: false,
+            waits_at: None,
             invitation: None,
+            bound_for: None,
+            comes_by: None,
+            searched_at: None,
+            traded_at: Instant::now(),
+            wrote_at: None,
+            bought_at: 0,
+            gave_at: 0,
+            is_buying: false,
+            club_told_at: 0,
+            came_at: 0,
         }
     }
 
@@ -155,6 +234,8 @@ pub(crate) struct Invitation {
     pub(crate) room: i32,
     /// Until when. A client that is told to go there does so at once.
     pub(crate) until: Instant,
+    /// Whether they are, because they have rung its bell.
+    pub(crate) is_by_bell: bool,
 }
 
 /// Where in the hotel somebody is.
@@ -174,6 +255,19 @@ pub(crate) enum Place {
     AtOpening(Box<(RoomRecord, Standing)>),
     /// In a room.
     Inside(Stay),
+}
+
+/// Where a teleporter takes somebody.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Bound {
+    /// The visit they are on.
+    pub(crate) visit: VisitId,
+    /// The room they go to.
+    pub(crate) room: i32,
+    /// The teleporter they come out of.
+    pub(crate) to: ItemId,
+    /// Whether that room lets them in even if it is locked by then.
+    pub(crate) passes_locks: bool,
 }
 
 /// Somebody's stay in a room.
@@ -200,6 +294,7 @@ pub(crate) struct Stay {
 impl Session {
     pub(crate) fn new(visitor: Option<Visitor>, address: IpAddr, outbound: Outbound) -> Self {
         Self {
+            ticket: None,
             visitor,
             is_counted: true,
             release: String::new(),
@@ -219,6 +314,7 @@ impl Session {
         let Some(pause) = pause_after(what) else {
             return true;
         };
+        let what = link::counted_as(what);
         let is_too_soon = self
             .asked
             .get(&what)

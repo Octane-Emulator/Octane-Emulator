@@ -26,6 +26,9 @@ INSERT INTO room_votes (room_id, user_id) VALUES (5, 2), (6, 2);
 INSERT INTO room_bans (room_id, user_id, ends) VALUES (5, 2, 9), (6, 2, 9);
 INSERT INTO room_wordfilter (room_id, word) VALUES (5, 'x'), (6, 'x');
 INSERT INTO users_favorite_rooms (user_id, room_id) VALUES (2, 6), (2, 5), (1, 5);
+INSERT INTO room_furni_wired_variables (room_id, furni_id, variable_item_id) VALUES (5, 1, 2), (6, 1, 2);
+INSERT INTO room_user_wired_variables (room_id, user_id, variable_item_id) VALUES (5, 7, 2), (6, 7, 2);
+INSERT INTO room_wired_variables (room_id, variable_item_id) VALUES (5, 2), (6, 2);
 INSERT INTO room_competition_entries (id, competition_id, room_id, user_id)
     VALUES (50, 1, 5, 1), (51, 2, 5, 1), (60, 1, 6, 2);
 INSERT INTO room_competition_votes (competition_id, entry_id, user_id)
@@ -75,7 +78,9 @@ fn a_new_room_is_as_its_owner_wants_it() {
     };
     let id = hotel.store.create_room(&new, 1_234).unwrap();
     assert_eq!(hotel.store.count_rooms(2).unwrap(), 1);
+    hotel.store.set_roller_speed(id, -1).unwrap();
     let (room, standing) = hotel.store.room(id, 2, 1_000).unwrap().unwrap();
+    assert_eq!(room.roller_speed, -1);
     assert!(standing.is_owner && !standing.may_like());
     assert_eq!((room.id, room.owner_id, room.score), (id, 2, 0));
     assert_eq!(
@@ -123,6 +128,9 @@ fn nothing_is_left_of_a_room_and_everything_of_the_others() {
         "room_wordfilter",
         "users_favorite_rooms",
         "room_competition_entries",
+        "room_furni_wired_variables",
+        "room_user_wired_variables",
+        "room_wired_variables",
     ] {
         let left = hotel.ask(&format!("SELECT GROUP_CONCAT(room_id) FROM {table}"));
         assert_eq!(left, "6", "{table}");

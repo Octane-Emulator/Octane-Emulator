@@ -37,6 +37,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             id: 1,
             sprite: 1,
             name: "thing".to_owned(),
+            title: String::new(),
             mount: Mount::Floor,
             width: 1,
             length: 1,
@@ -46,8 +47,10 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             allows_walking,
             allows_sitting: false,
             allows_lying: false,
+            is_invisible: false,
             states,
             kind,
+            service: polaris_game::furniture::Service::default(),
             drawing: Drawing::default(),
         }),
         owner: Owner {
@@ -58,6 +61,12 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
         limited: None,
         rented_for: -1,
         allows_underpass: false,
+        stage: polaris_game::furniture::Stage::default(),
+        leads_to: None,
+        crest: None,
+        colour: None,
+        video: None,
+        growth: None,
     }
 }
 
@@ -113,13 +122,18 @@ fn line(name: &str, is_known: bool) -> String {
         Conduct::Lift => "lift",
         Conduct::Feed => "feed",
         Conduct::Fill => "fill",
+        // The recording has these for `other`.
+        _ => "of its own",
     };
 
     let (height, extra, _) = told(item(kind, false, 1, "0"));
     let height = if height.is_empty() { "-" } else { &height };
     write!(line, " {height} {extra}").unwrap();
     for state in ["0", "2", "abc", "3:4;1"] {
-        if kind.shown == Shown::Special {
+        if matches!(
+            kind.shown,
+            Shown::Special | Shown::Details(_) | Shown::Gift | Shown::Cracks
+        ) {
             line += " special";
             break;
         }
