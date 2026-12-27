@@ -20,77 +20,20 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The list of effects somebody has, and putting one on (`effect/closet.rs` in `server`), and before that riding (`room/pet/riding.rs`) and the fences that horses jump over (`room/fence.rs`), and before that what horses wear (`room/pet/attire.rs`), and before that tents and furniture that talks (`room/chat/furniture.rs`), and before that plants that people water (`room/plants.rs`), and before that screens with videos of YouTube (`room/screens/` and `video/` in `server`), and before that the jukebox and its discs (`room/music/` and `music/` in `server`), and before that giving furniture another colour (`room/colouring.rs`), spaces that people rent (`room/letting.rs`) and mystery boxes and mystery trophies (`room/mystery.rs`). All of it is read from the Java and tested, not compared with the emulator's own
-classes, and not tried with a real client.
+The rest of furniture that stands on its own. What each piece does and where it differs is in "Furniture" and "Pets" of
+ARCHITECTURE.md; the last pieces, latest first:
 
-Before that furniture that does something with people: traps, slopes, equipment to work out on, tiles that give an effect, ways out,
-puzzle boxes and cannons (`room/snares.rs` and `room/heavy.rs`). Read from the Java and tested, not compared with the
-emulator's own classes, and not tried with a real client.
+- the effects somebody has, and wearing one (`effect/closet.rs` in `server`)
+- riding (`room/pet/riding.rs`), the fences that horses jump over (`room/fence.rs`) and what horses wear (`room/pet/attire.rs`)
+- tents and furniture that talks, plants to water, screens with videos, the jukebox
+- furniture in any colour, spaces to rent, mystery boxes
 
-Before that furniture that goes by its neighbours or has a trick of its own: water and what floats on it, totems, fireworks, pyramids,
-the stone for vikings, and boxes with an effect ("Furniture" in ARCHITECTURE.md). The edges of water and all of what totems
-do was compared with the emulator's own classes; the rest was read from the Java and tested. None of it was tried with a
-real client.
+All of these were read from the Java and tested, not compared with the emulator's own classes. Nothing of furniture was tried
+with a real client. How each earlier piece was checked is in the older versions of this file and in the commits.
 
-Before that boxes with a pet in them, and how rare seeds are ("Furniture" in ARCHITECTURE.md). Which furniture is such a box, what is
-told of it and what a seed shows was compared with the emulator's own classes; naming the pet and what comes out of the
-box was read from the Java and tested. None of it was tried with a real client.
+What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-Before that clothing that comes as furniture and goes into a wardrobe ("Furniture" in ARCHITECTURE.md). What is told of it, and what
-the list of it gets from the furniture, was compared with the emulator's own classes; the rest was read from the Java and
-tested. None of it was tried with a real client.
-
-Before that things that people strike until they break, with what `items_crackable` says is in them ("Furniture" in ARCHITECTURE.md). What
-is told of them, and how that table is read, was compared with the emulator's own classes; the rest was read from the
-Java and tested. None of it was tried with a real client. The achievements for it wait for achievements.
-
-Before that rollers, the switch for how fast they go, and `:setspeed` ("Furniture" in ARCHITECTURE.md). One turn in each of 1500 rooms
-made up at random was compared with the emulator's own class, packets and places alike: all agree but one, which the emulator
-leaves to chance (see the table there); the switch, stepping on things
-afterwards and saving were read from the Java and tested. None of it was tried with a real client. Of furniture, what single pieces do
-is next.
-
-Before that furniture that shows what people put there (mannequins, love locks, the colour or picture behind a room and so on), and
-furniture that decides something for the room: switches, and areas in which nobody is heard, others may build or things are
-hidden ("Furniture" in ARCHITECTURE.md). With it, putting away what one holds and giving it to somebody. What is told of all that was
-compared with the emulator's own classes, the rest was read from the Java and tested. None of it was tried with a real
-client.
-
-Before that the height people build at, walking under what is put down, tiles that are set to a height, putting something exactly somewhere, and
-what is rented: that it runs out, what it costs to keep it, and paying for that ("Furniture" in ARCHITECTURE.md). What is told of
-them was compared with the emulator's own classes, the rest was read from the Java and tested. None of it was tried with a real
-client.
-
-Before that notes on the walls: sticking, writing, reading and tearing them off, the pole at which visitors leave one, and `:multi` ("Furniture"
-in ARCHITECTURE.md). What is told of them was compared with the emulator's own classes, the rest was read from the Java
-and tested. None of it was tried with a real client. The achievements for leaving and getting notes wait for achievements.
-
-Before that hoppers: the plain one, the one for the club and the one for a costume, within a room and to another ("Furniture" in
-ARCHITECTURE.md). Read from the Java and tested, not run beside it, and not tried with a real client. The achievement for using
-one in costume waits for achievements.
-
-Before that gates that only open for the club, for a group or for who wears a costume, the tile for the club, and furniture of a
-group: it shows its badge and colours, and is sold to its members ("Furniture" in ARCHITECTURE.md). What is told of it was
-compared with the emulator's own classes; walking through gates was read from the Java. None of it was tried with a real
-client.
-
-Before that two lines of work were joined, which had gone on side by side: what is around the rooms, with the furniture
-that people use, and wired.
-
-Of the first: teleporters: booths, tiles and arrows, within a room and to another, and having two lead to each other
-("Furniture" in ARCHITECTURE.md). Read from the Java and tested, not run beside it, and not tried with a real client. Before that dimmers, with the wired box that switches them ("Furniture" in ARCHITECTURE.md). Before that
-the rest of the client's own page: a mailed link for a forgotten password, another password, name or address for mail,
-and Turnstile ("Logging in on a web page" in ARCHITECTURE.md). Before that logging in there and making an account.
-Before that furniture that people use or step on: dice, colour wheels, machines, switches, plates, effect tiles and one-way
-gates ("Furniture" in ARCHITECTURE.md). It was read from the Java and tested, not run beside it. Before that
-housekeeping: the staff's own window in the client, closing for maintenance, and `:maintenance` ("The staff's own
-window" in ARCHITECTURE.md). Before that the moderation tool: calls for help, what is done to people, and what moderators look up ("Looking after the
-hotel" in ARCHITECTURE.md). Before that groups, with asking others to join, the window that lists them, and forums ("Groups"), rooms that are sold with
-what is in them, deals, gifts, vouchers and the club with its gifts and payday, the shop and buying in it, trading, money, and friends
-with what they write to each other.
-
-Of the second: selectors, the filters beside them, the condition that counts what they find, and signals ("Wired" in
-ARCHITECTURE.md). Before that furniture that wired moves in groups, in a curve or as if it were thrown.
+## Known of wired
 
 A box can name a variable already (`furniture/wired/variable/`), but variables are worth nothing yet. Where a
 curve, a throw or a filter goes by one, it goes as if the variable were not there. The two selectors that go by

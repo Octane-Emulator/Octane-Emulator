@@ -598,7 +598,7 @@ once. What is in the offer is made into a list of [`Good`](../crates/server/src/
 somebody has changes only when it says so. The number of a limited copy is taken before that and put back if nothing
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
-Not here yet: furniture for guilds, clothes that are worn at once, icons of
+Not here yet: clothes that are worn at once, icons of
 one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; how a member of the
 builders' club stands, which follows their index; and
 what the recycler and the marketplace are told after `:update_catalogue`.
