@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::Wired;
 use super::event::Event;
 use super::selection::Selection;
+use super::variables::scopes::ScopeId;
 use crate::floor::Position;
 use crate::furniture::wired::{
     Bend, Condition, Effect, Extra, Family, Physics, Reach, Setup, Shape, Tally, Throw, Trigger,
@@ -32,6 +33,8 @@ pub(super) struct Scene {
     pub(super) firing: u64,
     /// What the selectors beside it have found.
     pub(super) selection: Selection,
+    /// The variables it has with it. Those of what had it go off, until it does.
+    pub(super) scope: Option<ScopeId>,
 }
 
 impl Scene {
@@ -40,6 +43,7 @@ impl Scene {
         let depth = event.signal.as_ref().map_or(0, |signal| signal.depth);
         Self {
             trigger,
+            scope: event.scope,
             event,
             is_called: false,
             is_negated: false,
@@ -48,9 +52,20 @@ impl Scene {
             selection: Selection::default(),
         }
     }
+
+    /// The same for effects that wait. By the time they go off it is forgotten what a signal had with it, and
+    /// only whoever it was about is left. What selectors have found is not.
+    pub(super) fn put_off(&self) -> Self {
+        let mut scene = self.clone();
+        if let Some(carried) = &mut scene.event.signal {
+            Arc::make_mut(carried).lose_all();
+        }
+        scene
+    }
 }
 
-/// The selectors, the conditions, the effects and the extras on one square, from the floor up.
+/// The selectors, the conditions, the effects and the extras on one square, from the floor up. What makes a
+/// variable goes for an extra that says nothing.
 #[derive(Debug, Default)]
 pub(super) struct Stack {
     pub(super) selectors: Vec<Laid>,
@@ -76,7 +91,7 @@ impl Stack {
                 Family::Selector => &mut stack.selectors,
                 Family::Condition => &mut stack.conditions,
                 Family::Effect => &mut stack.effects,
-                Family::Extra => &mut stack.extras,
+                Family::Extra | Family::Maker => &mut stack.extras,
             };
             boxes.push((item.item.id, Arc::clone(setup)));
         }

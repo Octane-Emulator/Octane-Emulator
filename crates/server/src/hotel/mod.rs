@@ -552,9 +552,6 @@ impl Hotel {
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
             Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
-            Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
-            Request::Understand(what) => self.understand(id, what),
-            Request::SetBox(item, family, form) => self.set_box(id, item, family, form, now),
             // Nowhere there is.
             Request::Walk(None)
             | Request::Look(None)
@@ -596,6 +593,7 @@ impl Hotel {
             Request::LeaveRoom => self.leave_room(id),
             Request::Estate(request) => self.see_to_rooms(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
+            Request::Wired(request) => self.see_to_wired(id, request, now),
             Request::Navigator(request) => self.navigate(id, request, now),
         }
     }

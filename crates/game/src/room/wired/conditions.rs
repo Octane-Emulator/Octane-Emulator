@@ -14,7 +14,11 @@ use crate::walking::Unit;
 
 impl Quantifier {
     /// Whether something is so for enough of these. For none of them it is so for all.
-    fn holds<T>(self, of: impl IntoIterator<Item = T>, is_so: impl FnMut(T) -> bool) -> bool {
+    pub(super) fn holds<T>(
+        self,
+        of: impl IntoIterator<Item = T>,
+        is_so: impl FnMut(T) -> bool,
+    ) -> bool {
         let mut of = of.into_iter();
         match self {
             Self::All => of.all(is_so),
@@ -31,6 +35,14 @@ impl<C: Client> Room<C> {
     pub(super) fn is_met(&self, condition: &Condition, scene: &Scene) -> bool {
         let wants = !condition.is_negated;
         match &condition.check {
+            Check::Has { what, quantifier } => self.is_had(what, *quantifier, scene) == wants,
+            Check::Compares {
+                what,
+                order,
+                with,
+                quantifier,
+            } => self.compares(what, *order, with, *quantifier, scene),
+            Check::Aged(age) => self.is_aged(age, scene),
             Check::Matches(snapshot) => self.is_as_it_was(snapshot, scene) == wants,
             Check::Stands {
                 picks,

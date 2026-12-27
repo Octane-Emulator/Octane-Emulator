@@ -10,7 +10,7 @@ use polaris_game::furniture::wired::{
 use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner};
 use polaris_game::{
     Arrangement, Census, Command, Definition, Direction, Entry, Item, ItemId, Placement, Position,
-    Rights, Room, Settings, VisitId, Voice, WiredPass,
+    Rights, Room, Settings, Sway, VisitId, Voice, WiredPass,
 };
 use polaris_runtime::Room as _;
 
@@ -19,6 +19,7 @@ mod moves;
 mod people;
 mod riders;
 mod signals;
+mod variables;
 
 use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
 
@@ -211,7 +212,7 @@ impl Stage {
         arrival.rights = Rights::Owner;
         arrival.wired = WiredPass {
             may_look: true,
-            may_set: true,
+            may_set: Sway::Everything,
             is_unkickable: false,
         };
         self.room.apply(Command::Enter(Box::new(arrival)));

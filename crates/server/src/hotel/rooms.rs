@@ -38,7 +38,7 @@ use crate::room::settings::SettingsForm;
 use crate::room::{RoomRecord, Standing};
 use crate::session::{Invitation, Place, Session, Stage, Stay};
 use crate::store::{Desk, StoreError};
-use crate::wired;
+use crate::wired::{self, Remembered};
 
 /// Whoever holds this owns every room.
 const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
@@ -104,6 +104,8 @@ pub struct Interior {
     pub arrangement: Arrangement,
     /// What its wired boxes are set to.
     pub setups: HashMap<ItemId, Setup>,
+    /// The variables that whoever and whatever has them has for good.
+    pub variables: Vec<Remembered>,
     /// The bots in it.
     pub bots: Vec<Lodger>,
     /// The pets in it.
@@ -412,6 +414,7 @@ impl Hotel {
                 let arrangement = catalogue.arrange(stored, now.seconds());
                 Ok(Box::new(Interior {
                     setups: wired::setups(&texts, &arrangement),
+                    variables: store.variables_in(room)?,
                     arrangement,
                     bots: store.bots_in(room)?,
                     pets: store.pets_in(room, &fauna)?,
@@ -581,7 +584,8 @@ impl Hotel {
         )
         .with_bots(interior.bots)
         .with_pets(interior.pets)
-        .with_wired(interior.setups, Arc::clone(&self.census));
+        .with_wired(interior.setups, Arc::clone(&self.census))
+        .with_variables(interior.variables, now.millis);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
             return false;

@@ -63,7 +63,7 @@ pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
-pub use wired::{Census, Understanding, WiredPass, WiredRules};
+pub use wired::{Census, Held, Keeper, Sway, Understanding, VariableEntry, WiredPass, WiredRules};
 
 use crate::floor::{Layout, Position};
 use crate::furniture::placing::Limits;
@@ -474,8 +474,10 @@ impl<C: Client> Room<C> {
             let Some(index) = self.visitors.iter().position(|v| v.visit == who) else {
                 continue;
             };
+            let keeper = self.keeper_of(Who::Visitor(who));
             let visitor = self.visitors.remove(index);
             self.wired.part_with(who);
+            self.leave_variables(keeper);
             self.ground.occupied.remove(visitor.unit.position());
             if let Some(packet) = self.sound(packet::user_removed(visitor.unit.id())) {
                 self.broadcast(&packet);
@@ -567,6 +569,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::SetBox(visit, item, family, form) => {
                 self.set_box(visit, item, family, form.as_deref());
             }
+            Command::SumUpVariables(visit) => self.sum_up_variables(visit),
+            Command::CompareVariables(visit, known) => self.compare_variables(visit, &known),
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnTo(user) => self.return_to(user),

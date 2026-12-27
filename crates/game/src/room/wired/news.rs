@@ -218,10 +218,15 @@ impl News {
     }
 }
 
+/// One state unless it is that already, and then the other.
+fn turning(lit: &'static str, out: &'static str) -> impl FnOnce(&str) -> &'static str {
+    move |state| if state == lit { out } else { lit }
+}
+
 impl<C: Client> Room<C> {
     /// Has a box light up, or go out again.
     pub(super) fn flash(&mut self, id: ItemId) {
-        self.light(id, "1", "0");
+        self.light(id, turning("1", "0"));
     }
 
     /// Has a selector light up that has looked, or go out again. One that leaves some of what the others have
@@ -230,21 +235,21 @@ impl<C: Client> Room<C> {
         let setup = self.wired.setup(id);
         let selector = setup.and_then(|setup| selection::selector(setup));
         if selector.is_some_and(|selector| selector.narrows) {
-            self.light(id, "4", "5");
+            self.light(id, turning("4", "5"));
         } else {
-            self.light(id, "1", "2");
+            self.light(id, turning("1", "2"));
         }
     }
 
-    fn light(&mut self, id: ItemId, lit: &str, out: &str) {
-        let cycle = self.wired.clock.cycle();
+    /// Has a box show what `next` makes of the state it is in, unless it has just shown something else.
+    pub(super) fn light(&mut self, id: ItemId, next: impl FnOnce(&str) -> &'static str) {
+        let clock = self.wired.clock.clone();
         let Some(memory) = self.wired.memory(id) else {
             return;
         };
-        if memory.may_flash(cycle) {
+        if memory.may_flash(&clock) {
             let item = self.ground.arrangement.item(id);
-            let is_lit = item.is_some_and(|item| item.state == lit);
-            let state = if is_lit { out } else { lit };
+            let state = next(item.map_or("", |item| item.state.as_str()));
             self.ground.arrangement.set_state(id, state.to_owned());
             self.wired.news.state(id);
         }

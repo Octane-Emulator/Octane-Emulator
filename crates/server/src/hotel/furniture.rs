@@ -95,7 +95,11 @@ impl Hotel {
                     guest.furniture.keep(item);
                 }
             }
-            Entry::Changed(_) | Entry::Wired(..) | Entry::Bot(_) | Entry::Pet(_) => {}
+            Entry::Changed(_)
+            | Entry::Wired(..)
+            | Entry::Variable(_)
+            | Entry::Bot(_)
+            | Entry::Pet(_) => {}
             Entry::PickedUp(visit, item) => self.picked_up(visit, *item),
             Entry::Cleared(items) => self.given_back(items),
         }

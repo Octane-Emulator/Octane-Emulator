@@ -6,6 +6,8 @@
 pub mod form;
 pub mod stored;
 
+pub(crate) mod table;
+
 mod access;
 
 pub use access::{Access, Masks};
@@ -14,7 +16,7 @@ use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{Form, FormLimits, Message, Setup};
-use polaris_game::{Arrangement, ItemId, Rights, WiredPass};
+use polaris_game::{Arrangement, Held, ItemId, Keeper, Rights, Sway, WiredPass};
 
 use crate::account::Account;
 use crate::chat::{Editor, shorten};
@@ -29,6 +31,9 @@ const UNKICKABLE: &str = "acc_unkickable";
 
 /// The first number of the bubbles that are for whoever draws them to give out.
 const FREE_BUBBLES: i32 = 200;
+
+/// Something in a room that has a variable for good, the box that makes it, and what it is.
+pub type Remembered = (Keeper, ItemId, Held);
 
 /// What holds for boxes.
 #[derive(Debug, Clone)]
@@ -55,7 +60,11 @@ impl WiredCare {
         let access = masks.access(standing, is_owner);
         WiredPass {
             may_look: access.inspect,
-            may_set: access.modify,
+            may_set: match (access.modify, is_owner) {
+                (false, _) => Sway::Nothing,
+                (true, false) => Sway::Most,
+                (true, true) => Sway::Everything,
+            },
             is_unkickable: account.rank.holds(UNKICKABLE),
         }
     }

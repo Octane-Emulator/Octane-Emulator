@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use super::event::{Event, Who};
 use super::stack::{self, Scene};
+use super::variables::scopes::ScopeId;
 use crate::furniture::wired::{FurniSource, Listening, Picks, Signal};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
@@ -41,6 +42,16 @@ pub(super) struct Carried {
     /// The signals that it belongs with, for they come of the same thing. One that somebody sends by
     /// touching an antenna belongs with no others.
     chain: Option<u64>,
+    /// The variables of the stack that sent it.
+    pub(super) scope: Option<ScopeId>,
+}
+
+impl Carried {
+    /// Nothing goes along with it any more.
+    pub(super) fn lose_all(&mut self) {
+        self.furni.clear();
+        self.people.clear();
+    }
 }
 
 /// Counts the signals that triggers receive.
@@ -137,6 +148,7 @@ impl<C: Client> Room<C> {
                     origin,
                     depth: scene.depth,
                     chain: Some(chain),
+                    scope: scene.scope,
                 });
                 for &antenna in antennas.iter().take(left) {
                     let event = Event::signal(antenna, *who, Arc::clone(&carried));
@@ -197,6 +209,7 @@ impl<C: Client> Room<C> {
             origin: who,
             depth: 0,
             chain: None,
+            scope: None,
         };
         self.happen(Event::signal(antenna, who, Arc::new(carried)));
     }

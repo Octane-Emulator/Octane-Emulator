@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use polaris_game::furniture::Record;
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId};
+use polaris_game::{Item, ItemId, VariableEntry};
 use polaris_persistence::Database;
 use polaris_session::Ticket;
 
@@ -21,6 +21,7 @@ use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
+use crate::wired::{Remembered, table as wired};
 
 /// Answers from the hotel's database.
 #[derive(Debug, Clone)]
@@ -158,6 +159,14 @@ impl Store for MySqlStore {
 
     fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError> {
         furniture::wire(&mut self.database.conn()?, item, setup)
+    }
+
+    fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError> {
+        wired::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {
+        wired::note(&mut self.database.conn()?, room, entry)
     }
 
     fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {

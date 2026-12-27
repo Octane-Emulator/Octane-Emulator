@@ -9,6 +9,7 @@ use crate::room::ledger::Entry;
 use crate::room::packet::{self, BotRefusal};
 use crate::room::rights::{Licence, Rights};
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::Who;
 use crate::walking::Unit;
 
 /// How many dances there are.
@@ -131,6 +132,7 @@ impl<C: Client> Room<C> {
         }
 
         let resident = self.residents.remove(index);
+        self.leave_variables(self.keeper_of(Who::Bot(id)));
         self.ground.occupied.remove(resident.unit.position());
         self.tell(packet::user_removed(resident.unit.id()));
         let bot = Bot {

@@ -7,6 +7,7 @@ mod latency;
 mod navigator;
 mod regime;
 mod request;
+mod wired;
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -24,6 +25,7 @@ pub use navigator::NavigatorRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
+pub use wired::WiredRequest;
 
 use crate::account::Account;
 use crate::chat::Pace;

@@ -1,0 +1,322 @@
+//! The variables of a running room: who has which, and what it is for them.
+//!
+//! A [box](crate::furniture::wired::Maker) makes a variable, and as long as it is in the room, people,
+//! furniture and the room itself can have it. Effects [change](changes) what they have, and all that does
+//! with a variable what depends on another [reads](reading) it here. What goes with an occasion is had by the
+//! [stacks](scopes) that go off then, and is gone when they are done.
+//!
+//! # At once
+//!
+//! A trigger that waits for a variable has its stack go off in the middle of what changes it, and not when
+//! that is done, as with anything else that comes of an effect. What a stack does to the same number more than
+//! once is [put together](folds) first.
+//!
+//! # For good
+//!
+//! What a box makes for good is entered in the room's ledger whenever it changes, and handed back to the room
+//! when it opens again.
+
+pub(super) mod changes;
+pub(super) mod folds;
+mod listing;
+pub(super) mod reading;
+pub(super) mod scopes;
+
+use std::collections::BTreeMap;
+
+use super::event::Who;
+use super::{Wired, clock};
+use crate::furniture::ItemId;
+use crate::furniture::wired::{Holder, Maker, Moments, Setup};
+use crate::room::Room;
+use crate::room::ledger::Entry;
+use crate::room::visitor::Client;
+
+/// How many variables one of them can have.
+const MOST_HELD: usize = 200;
+
+/// Something that can have a variable for longer than an occasion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Keeper {
+    /// Somebody, by the number people, pets and bots are told apart by: people have their own, pets twice
+    /// theirs below zero, and bots one less than that.
+    Somebody(i32),
+    /// Some furniture.
+    Piece(ItemId),
+    /// The room.
+    Room,
+}
+
+impl Keeper {
+    /// What sort of thing it is.
+    #[must_use]
+    pub const fn holder(self) -> Holder {
+        match self {
+            Self::Somebody(_) => Holder::User,
+            Self::Piece(_) => Holder::Furni,
+            Self::Room => Holder::Room,
+        }
+    }
+
+    /// A pet, if it has a number that fits.
+    fn pet(id: i32) -> Option<Self> {
+        let number = id.checked_mul(-2).filter(|_| id > 0)?;
+        Some(Self::Somebody(number))
+    }
+
+    /// A bot, if it has a number that fits.
+    fn bot(id: i32) -> Option<Self> {
+        let number = id.checked_mul(-2).filter(|_| id > 0)?;
+        Some(Self::Somebody(number.checked_sub(1)?))
+    }
+}
+
+/// What a variable is for something that has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Held {
+    /// The number, if one goes with it.
+    pub number: Option<i32>,
+    /// When it was got, in seconds since 1970. The room has always had its own, so there is no saying.
+    pub since: i32,
+    /// When it changed last, in the same.
+    pub changed: i32,
+}
+
+/// What has to be remembered of the variables of a room for when it is closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VariableEntry {
+    /// Something has a variable, by the box that makes it, and this is what it is.
+    Kept(Keeper, ItemId, Held),
+    /// It has it no more.
+    Lost(Keeper, ItemId),
+    /// Nothing has it any more.
+    Gone(ItemId, Holder),
+}
+
+/// What has become of a variable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Varied {
+    pub(super) variable: ItemId,
+    pub(super) holder: Holder,
+    pub(super) became: Moments,
+}
+
+/// Something, and a variable that it may have.
+pub(super) type Place = (Keeper, ItemId);
+
+/// What has which variables.
+#[derive(Debug, Default)]
+pub(super) struct Values {
+    held: BTreeMap<Keeper, BTreeMap<ItemId, Held>>,
+    /// When the room opened, in thousandths of a second since 1970.
+    opened_at: i64,
+    /// Whether a variable is just being given to something, and what comes of that done.
+    is_giving: bool,
+}
+
+impl Values {
+    pub(super) fn get(&self, (keeper, variable): Place) -> Option<&Held> {
+        self.held.get(&keeper)?.get(&variable)
+    }
+
+    fn count(&self, keeper: Keeper) -> usize {
+        self.held.get(&keeper).map_or(0, BTreeMap::len)
+    }
+
+    fn put(&mut self, (keeper, variable): Place, held: Held) {
+        self.held.entry(keeper).or_default().insert(variable, held);
+    }
+
+    fn take(&mut self, (keeper, variable): Place) -> Option<Held> {
+        let held = self.held.get_mut(&keeper)?;
+        let taken = held.remove(&variable);
+        if held.is_empty() {
+            self.held.remove(&keeper);
+        }
+        taken
+    }
+
+    /// Lets go of whatever `whether` is not true of.
+    fn retain(&mut self, mut whether: impl FnMut(Keeper, ItemId) -> bool) {
+        self.held.retain(|&keeper, held| {
+            held.retain(|&variable, _| whether(keeper, variable));
+            !held.is_empty()
+        });
+    }
+
+    /// What has a variable, and what it is for them, in the order of their numbers.
+    fn of(&self, variable: ItemId) -> impl Iterator<Item = (Keeper, Held)> {
+        let held = self.held.iter();
+        held.filter_map(move |(&keeper, held)| Some((keeper, *held.get(&variable)?)))
+    }
+}
+
+impl Wired {
+    /// The variable a box makes for some sort of thing, if there is such a box and it has been named.
+    pub(super) fn maker(&self, id: ItemId, holder: Holder) -> Option<&Maker> {
+        match &**self.setup(id)? {
+            Setup::Maker(maker) if maker.of == holder && maker.is_named() => Some(maker),
+            _ => None,
+        }
+    }
+
+    /// Whether what a box makes for some sort of thing is remembered for good.
+    fn is_kept(&self, id: ItemId, holder: Holder) -> bool {
+        let maker = self.maker(id, holder);
+        maker.is_some_and(|maker| maker.lasts.is_kept())
+    }
+
+    /// What time it is, in thousandths of a second since 1970, as far as the room can tell.
+    pub(super) fn time(&self) -> i64 {
+        let gone_by = i64::try_from(clock::thousandths(self.clock.now()));
+        let opened_at = self.values.opened_at;
+        opened_at.saturating_add(gone_by.unwrap_or(i64::MAX))
+    }
+
+    /// The same in seconds.
+    pub(super) fn seconds(&self) -> i32 {
+        i32::try_from(self.time().div_euclid(1_000)).unwrap_or(i32::MAX)
+    }
+}
+
+impl<C: Client> Room<C> {
+    /// The room with the variables that were remembered when it closed, `now` being the time in thousandths of
+    /// a second since 1970. The boxes have to be [in it](Self::with_wired).
+    ///
+    /// Those whose box is gone, or does not make them for good any more, are forgotten, and so are those of
+    /// furniture that is gone.
+    #[must_use]
+    pub fn with_variables(
+        mut self,
+        kept: impl IntoIterator<Item = (Keeper, ItemId, Held)>,
+        now: i64,
+    ) -> Self {
+        self.wired.values.opened_at = now;
+        for (keeper, variable, held) in kept {
+            let is_there = match keeper {
+                Keeper::Piece(id) => self.ground.arrangement.item(id).is_some(),
+                Keeper::Somebody(_) | Keeper::Room => true,
+            };
+            if is_there && self.wired.is_kept(variable, keeper.holder()) {
+                self.wired.values.put((keeper, variable), held);
+            } else if !(is_there && self.is_unset(variable)) {
+                self.note(VariableEntry::Lost(keeper, variable));
+            }
+        }
+        self
+    }
+
+    /// Whether a box is in the room, but nobody has set it as far as the room could tell.
+    fn is_unset(&self, id: ItemId) -> bool {
+        let placed = self.wired.boxes.get(&id);
+        placed.is_some_and(|placed| placed.is_fresh)
+    }
+
+    fn note(&self, entry: VariableEntry) {
+        self.ledger.enter(Entry::Variable(entry));
+    }
+
+    /// What somebody keeps their variables under.
+    pub(in crate::room) fn keeper_of(&self, who: Who) -> Option<Keeper> {
+        match who {
+            Who::Visitor(visit) => {
+                let id = self.visitor(visit)?.profile.id;
+                (id > 0).then_some(Keeper::Somebody(id))
+            }
+            Who::Bot(bot) => Keeper::bot(bot.get()),
+            Who::Pet(pet) => Keeper::pet(pet.get()),
+        }
+    }
+
+    /// Whoever keeps theirs under this, if they are in the room.
+    fn who_is(&self, keeper: Keeper) -> Option<Who> {
+        let people = self.visitors.iter().map(|v| Who::Visitor(v.visit));
+        let bots = self.residents.iter().map(|r| Who::Bot(r.bot.id));
+        let pets = self.companions.iter().map(|c| Who::Pet(c.pet.id));
+        let mut all = people.chain(bots).chain(pets);
+        all.find(|&who| self.keeper_of(who) == Some(keeper))
+    }
+
+    /// Somebody has left. The room remembers what they have for good, for when they come back.
+    pub(in crate::room) fn leave_variables(&mut self, keeper: Option<Keeper>) {
+        let Some(keeper) = keeper else {
+            return;
+        };
+        let mut values = std::mem::take(&mut self.wired.values);
+        values.retain(|other, variable| {
+            other != keeper || self.wired.is_kept(variable, Holder::User)
+        });
+        self.wired.values = values;
+    }
+
+    /// Some furniture is about to be taken out of the room. What it has goes, and if it makes a variable,
+    /// nothing has that any more. No trigger hears of it.
+    pub(in crate::room) fn drop_variables(&mut self, id: ItemId) {
+        let mut values = std::mem::take(&mut self.wired.values);
+        values.retain(|keeper, variable| {
+            let is_its_own = keeper == Keeper::Piece(id);
+            if is_its_own && self.wired.is_kept(variable, Holder::Furni) {
+                self.note(VariableEntry::Lost(keeper, variable));
+            }
+            !is_its_own && variable != id
+        });
+        self.wired.values = values;
+        if let Some(Setup::Maker(maker)) = self.wired.setup(id).map(|setup| &**setup)
+            && maker.lasts.is_kept()
+        {
+            self.note(VariableEntry::Gone(id, maker.of));
+        }
+    }
+
+    /// A box that makes a variable has been set. What has it keeps it, for good or not as the box says now.
+    pub(super) fn settle_variable(&mut self, id: ItemId) {
+        let Some(Setup::Maker(maker)) = self.wired.setup(id).map(|setup| &**setup) else {
+            return;
+        };
+        let holder = maker.of;
+        if maker.lasts.is_kept() {
+            for (keeper, held) in self.wired.values.of(id) {
+                self.note(VariableEntry::Kept(keeper, id, held));
+            }
+            return;
+        }
+        self.note(VariableEntry::Gone(id, holder));
+        let mut values = std::mem::take(&mut self.wired.values);
+        values.retain(|keeper, variable| {
+            variable != id || holder != Holder::User || self.who_is(keeper).is_some()
+        });
+        self.wired.values = values;
+    }
+
+    /// What has a variable, by number, and what it is for them.
+    pub(super) fn holders_of(&self, id: ItemId) -> Vec<(i32, Option<i32>)> {
+        let holders = self.wired.values.of(id);
+        let present = holders.filter(|&(keeper, _)| match keeper {
+            Keeper::Somebody(_) => self.who_is(keeper).is_some(),
+            Keeper::Piece(_) | Keeper::Room => true,
+        });
+        let numbered = present.map(|(keeper, held)| {
+            let number = match keeper {
+                Keeper::Somebody(number) => number,
+                Keeper::Piece(piece) => piece.get(),
+                Keeper::Room => 0,
+            };
+            (number, held.number)
+        });
+        numbered.collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Keeper;
+
+    #[test]
+    fn people_pets_and_bots_are_told_apart() {
+        assert_eq!(Keeper::pet(3), Some(Keeper::Somebody(-6)));
+        assert_eq!(Keeper::bot(3), Some(Keeper::Somebody(-7)));
+        assert_eq!(Keeper::pet(0), None);
+        assert_eq!(Keeper::bot(-1), None);
+        assert_eq!(Keeper::pet(i32::MAX), None);
+    }
+}

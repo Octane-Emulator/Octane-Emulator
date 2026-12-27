@@ -3,16 +3,15 @@
 use std::time::Duration;
 
 use polaris_game::furniture::WallPlace;
-use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::room::pet::Words;
-use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
+use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::estate::{self, EstateRequest};
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
+use super::wired::{self, WiredRequest};
 use crate::chat::{Said, Tone};
-use crate::wired::form;
 
 const USE_FLOOR_ITEM: Header = Header::new(99);
 const PONG_ASKED: Header = Header::new(295);
@@ -21,24 +20,20 @@ const MOVE_WALL_ITEM: Header = Header::new(168);
 const USE_WALL_ITEM: Header = Header::new(210);
 const MOVE_ITEM: Header = Header::new(248);
 const USER_DATA: Header = Header::new(357);
-const OPEN_BOX: Header = Header::new(768);
 const CHOOSE_BUBBLE: Header = Header::new(1030);
 const IGNORE_IN_ROOM: Header = Header::new(1117);
 const PLACE_ITEM: Header = Header::new(1258);
 const TALK: Header = Header::new(1314);
 const STOP_TYPING: Header = Header::new(1474);
 const WHISPER: Header = Header::new(1543);
-const SET_TRIGGER: Header = Header::new(1520);
 const PLACE_BOT: Header = Header::new(1592);
 const PICK_UP_PET: Header = Header::new(1581);
 const START_TYPING: Header = Header::new(1597);
-const SET_EXTRA: Header = Header::new(1883);
 const BOT_SETTING: Header = Header::new(1986);
 const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
 const ASK_PET: Header = Header::new(2161);
 const ROOM_DATA: Header = Header::new(2230);
-const SET_EFFECT: Header = Header::new(2281);
 const ROOM_FLOOR: Header = Header::new(2300);
 const LOAD_ROOM: Header = Header::new(2312);
 const LOG_IN: Header = Header::new(2419);
@@ -51,7 +46,6 @@ const INSPECT_PET: Header = Header::new(2934);
 const PETS: Header = Header::new(3095);
 const INVENTORY: Header = Header::new(3150);
 const SCRATCH_PET: Header = Header::new(3202);
-const SET_CONDITION: Header = Header::new(3203);
 const LOOK: Header = Header::new(3301);
 const IGNORE: Header = Header::new(3314);
 const WALK: Header = Header::new(3320);
@@ -62,13 +56,11 @@ const PICK_UP: Header = Header::new(3456);
 const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
 const BOTS: Header = Header::new(3848);
 const IGNORED_USERS: Header = Header::new(3878);
-const SET_SELECTOR: Header = Header::new(3883);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
 const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
 const CLICK: Header = Header::new(6002);
 const MOVE_BOT: Header = Header::new(9498);
-const UNDERSTAND: Header = Header::new(10029);
 const LET_PET_GO: Header = Header::new(10030);
 const RENAME_PET: Header = Header::new(10300);
 const FIND_PETS: Header = Header::new(10306);
@@ -94,18 +86,26 @@ const COLOUR_LENGTH: usize = 32;
 pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
-        TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR => {
-            Some(Duration::from_millis(200))
-        }
-        OPEN_BOX => Some(Duration::from_millis(250)),
-        INVENTORY | INVENTORY_FROM_OUTSIDE | LET_PET_GO | NAME_TRICKS | UNDERSTAND => {
+        TEACH_BOT => Some(Duration::from_millis(200)),
+        INVENTORY | INVENTORY_FROM_OUTSIDE | LET_PET_GO | NAME_TRICKS => {
             Some(Duration::from_millis(500))
         }
         RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
-        _ => match (navigator::pause_after(header), regime::pause_after(header)) {
-            (None, None) => estate::pause_after(header),
-            (Some(pause), _) | (None, Some(pause)) => Some(pause),
-        },
+        _ => {
+            let elsewhere = [
+                navigator::pause_after(header),
+                regime::pause_after(header),
+                wired::pause_after(header),
+                estate::pause_after(header),
+            ];
+            match elsewhere {
+                [Some(pause), ..]
+                | [_, Some(pause), ..]
+                | [_, _, Some(pause), _]
+                | [.., Some(pause)] => Some(pause),
+                _ => None,
+            }
+        }
     }
 }
 
@@ -162,10 +162,6 @@ pub enum Request {
     Use(ItemId),
     /// Somebody has clicked something, whether they may use it or not.
     Click(ItemId),
-    /// Somebody wants to know what a wired box is set to.
-    OpenBox(ItemId),
-    /// Somebody sets a wired box, with a form for one of some family. `None` is no form at all.
-    SetBox(ItemId, Family, Option<Form>),
     /// It wants to know what bots somebody has that are in no room.
     Bots,
     /// Somebody puts a bot of theirs in the room. `None` is no square that any floor has.
@@ -196,8 +192,6 @@ pub enum Request {
     InspectPet(PetId),
     /// Somebody wants to know what a pet can do.
     AskPet(PetId),
-    /// It says what it understands of what wired does.
-    Understand(Understanding),
     /// It has other words for what pets can do.
     NameTricks(Words),
     /// Somebody calls a pet something else.
@@ -224,6 +218,8 @@ pub enum Request {
     Estate(EstateRequest),
     /// It asks something about who may do what in a room.
     Regime(RegimeRequest),
+    /// It asks something about wired.
+    Wired(WiredRequest),
     /// It wants something for its navigator.
     Navigator(NavigatorRequest),
     /// It is going.
@@ -289,10 +285,6 @@ impl Request {
             // What follows is for things that do something else for each way they are clicked. The
             // client has the number of what is on a wall negated.
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
-            OPEN_BOX => Self::OpenBox(ItemId::new(body.read_i32()?)),
-            SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR => {
-                form(&mut body, family(header))?
-            }
             BOTS => Self::Bots,
             PLACE_BOT => Self::PlaceBot(bot(&mut body)?, position(&mut body)?),
             MOVE_BOT => Self::MoveBot(
@@ -323,7 +315,6 @@ impl Request {
             GIVE_PET => Self::GivePet(pet(&mut body)?),
             INSPECT_PET => Self::InspectPet(pet(&mut body)?),
             ASK_PET => Self::AskPet(pet(&mut body)?),
-            UNDERSTAND => Self::Understand(understanding(&mut body)?),
             NAME_TRICKS => Self::NameTricks(Words::parse(&body.read_string()?)),
             RENAME_PET => Self::RenamePet(pet(&mut body)?, body.read_string()?.into_owned()),
             LET_PET_GO => Self::LetPetGo(pet(&mut body)?),
@@ -360,24 +351,10 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some(request) = RegimeRequest::read(header, body)? {
         return Ok(Some(Request::Regime(request)));
     }
-    Ok(EstateRequest::read(header, body)?.map(Request::Estate))
-}
-
-/// Which boxes the form is for that comes in a packet.
-const fn family(header: Header) -> Family {
-    match header {
-        SET_TRIGGER => Family::Trigger,
-        SET_CONDITION => Family::Condition,
-        SET_EXTRA => Family::Extra,
-        SET_SELECTOR => Family::Selector,
-        _ => Family::Effect,
+    if let Some(request) = WiredRequest::read(header, body)? {
+        return Ok(Some(Request::Wired(request)));
     }
-}
-
-/// A form for a wired box, after which box it is for.
-fn form(body: &mut PacketReader<'_>, family: Family) -> Result<Request, ReadError> {
-    let item = ItemId::new(body.read_i32()?);
-    Ok(Request::SetBox(item, family, form::read(body, family)))
+    Ok(EstateRequest::read(header, body)?.map(Request::Estate))
 }
 
 /// Something said, of which the words come first, and in them, for some, whom it is said to.
@@ -411,19 +388,6 @@ fn position(body: &mut PacketReader<'_>) -> Result<Option<Position>, ReadError> 
 /// A bot, which a client knows by a number below zero once it is in a room.
 fn bot(body: &mut PacketReader<'_>) -> Result<BotId, ReadError> {
     Ok(BotId::new(body.read_i32()?.checked_abs().unwrap_or(0)))
-}
-
-/// What a client understands of what wired does: the version of what it goes by, which is none if that is
-/// below one, and a bit for each thing.
-fn understanding(body: &mut PacketReader<'_>) -> Result<Understanding, ReadError> {
-    const BENDS: i32 = 2;
-    const JUMPS: i32 = 4;
-    let (version, things) = (body.read_i32()?, body.read_i32()?);
-    let has = |thing: i32| version > 0 && things > 0 && things & thing != 0;
-    Ok(Understanding {
-        bends: has(BENDS),
-        jumps: has(JUMPS),
-    })
 }
 
 fn pet(body: &mut PacketReader<'_>) -> Result<PetId, ReadError> {
@@ -460,7 +424,7 @@ mod tests {
     use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
     use polaris_protocol::{Header, PacketWriter, frame};
 
-    use super::{NOWHERE, Request};
+    use super::{NOWHERE, Request, WiredRequest};
     use crate::chat::{Said, Tone};
 
     /// Reads a packet with this body, as a client would have sent it.
@@ -517,7 +481,8 @@ mod tests {
             });
             request.unwrap()
         };
-        let understands = |bends, jumps| Request::Understand(Understanding { bends, jumps });
+        let understands =
+            |bends, jumps| Request::Wired(WiredRequest::Understand(Understanding { bends, jumps }));
         assert_eq!(said(1, 7), understands(true, true));
         assert_eq!(said(1, 2), understands(true, false));
         assert_eq!(said(2, 5), understands(false, true));

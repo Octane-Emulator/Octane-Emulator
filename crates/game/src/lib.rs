@@ -26,7 +26,8 @@ pub use room::bot::{Bot, BotId};
 pub use room::pet::{Pet, PetId};
 pub use room::{
     Answer, Arrival, Census, ChatRules, Client, Command, Departure, Ears, Emotion, Entry, Force,
-    IdleChoice, IdleRules, Ledger, Licence, Line, Order, Placement, Presence, Profile, Question,
-    Rights, Room, Settings, Shove, Survey, Understanding, VisitId, Voice, WiredPass, WiredRules,
+    Held, IdleChoice, IdleRules, Keeper, Ledger, Licence, Line, Order, Placement, Presence,
+    Profile, Question, Rights, Room, Settings, Shove, Survey, Sway, Understanding, VariableEntry,
+    VisitId, Voice, WiredPass, WiredRules,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

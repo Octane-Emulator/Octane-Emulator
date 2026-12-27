@@ -26,6 +26,11 @@
 //! [comes to them](following) and goes along as they walk. Some are [held](freezing) where they are, and go
 //! nowhere by themselves until they are let go.
 //!
+//! # Variables
+//!
+//! People, furniture and the room can have [variables], which effects change and conditions look
+//! at, and a trigger can wait for that.
+//!
 //! # Time
 //!
 //! Effects can wait, and triggers wait for a time. Both count in [pulses](clock) of a twentieth of a
@@ -49,6 +54,7 @@ mod meter;
 mod movers;
 mod moves;
 mod news;
+mod order;
 mod packet;
 mod pushing;
 mod riders;
@@ -61,6 +67,7 @@ mod sources;
 mod stack;
 mod teleport;
 mod triggers;
+mod variables;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -78,6 +85,10 @@ pub(super) use setting::{DARK, is_box};
 use signals::Reception;
 use stack::Scene;
 use teleport::Traveller;
+use variables::Values;
+use variables::folds::Fold;
+use variables::scopes::{Luggage, Scopes};
+pub use variables::{Held, Keeper, VariableEntry};
 
 use super::Room;
 use super::bearing::Bearing;
@@ -114,13 +125,25 @@ impl Default for WiredRules {
     }
 }
 
+/// What somebody may set the boxes in a room to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sway {
+    /// Nothing: they may not set them.
+    #[default]
+    Nothing,
+    /// Anything but who has rights in the room.
+    Most,
+    /// Anything.
+    Everything,
+}
+
 /// What somebody may do with wired in a room, and it with them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct WiredPass {
     /// Whether they may see what the boxes are set to.
     pub may_look: bool,
-    /// Whether they may set them.
-    pub may_set: bool,
+    /// Whether they may set them, and to what.
+    pub may_set: Sway,
     /// Whether it cannot show them out.
     pub is_unkickable: bool,
 }
@@ -180,6 +203,10 @@ struct Placed {
 #[derive(Debug)]
 struct Late {
     scene: Scene,
+    /// The variables they have with them.
+    luggage: Luggage,
+    /// Whether what they do to the same number is put together.
+    folds: bool,
     effects: Vec<ItemId>,
     /// The boxes without which none of them does anything any more.
     needs: Vec<ItemId>,
@@ -230,6 +257,9 @@ pub(super) struct Wired {
     is_busy: bool,
     /// Whether a signal arrives as soon as it is sent, which it does if time had something go off.
     is_prompt: bool,
+    /// Whether effects go off that have waited. What they have signalled while something else that comes of
+    /// them is seen to is heard when all of them are done.
+    is_late: bool,
     news: News,
     /// How many times a stack has gone off, or tried to.
     last_firing: u64,
@@ -246,6 +276,13 @@ pub(super) struct Wired {
     /// How much the bots of the room have said for it.
     ration: Ration,
     census: Arc<Census>,
+    values: Values,
+    /// The variables of the stacks that are going off.
+    scopes: Scopes,
+    /// What those of them want done with numbers whose effects go off at once, the innermost last.
+    folds: Vec<Fold>,
+    /// How many things are being seen to in the middle of one another.
+    nesting: u32,
 }
 
 impl Wired {
@@ -263,6 +300,7 @@ impl Wired {
             waiting: VecDeque::new(),
             is_busy: false,
             is_prompt: false,
+            is_late: false,
             news: News::default(),
             last_firing: 0,
             travellers: BTreeMap::new(),
@@ -272,6 +310,10 @@ impl Wired {
             stepped_in: 0,
             ration: Ration::default(),
             census: Arc::default(),
+            values: Values::default(),
+            scopes: Scopes::default(),
+            folds: Vec::new(),
+            nesting: 0,
         }
     }
 
@@ -414,9 +456,13 @@ impl<C: Client> Room<C> {
         if self.wired.is_busy {
             if self.wired.is_prompt && event.signal.is_some() {
                 self.wired.is_prompt = false;
+                self.wired.nesting += 1;
                 let chain = self.wired.chain;
-                self.see_through(&event);
+                self.see_through(|room| {
+                    room.set_off(&event);
+                });
                 self.wired.chain = chain;
+                self.wired.nesting -= 1;
                 self.wired.is_prompt = true;
             } else if self.wired.waiting.len() < MOST_WAITING {
                 self.wired.waiting.push_back(event);
@@ -432,30 +478,40 @@ impl<C: Client> Room<C> {
     /// Sees to one thing, and to all that comes of it. Then everybody is told.
     fn see_to<T>(&mut self, what: impl FnOnce(&mut Self) -> T) -> T {
         self.wired.is_busy = true;
+        self.wired.nesting = 1;
         self.wired.chain = Chain::default();
         let outcome = what(self);
         self.wired.is_prompt = false;
+        self.wired.is_late = false;
+        self.wired.nesting = 1;
         while let Some(event) = self.wired.waiting.pop_front() {
             if event.signal.is_some() {
-                self.see_through(&event);
+                self.see_through(|room| {
+                    room.set_off(&event);
+                });
             } else {
                 self.set_off(&event);
             }
         }
         self.wired.is_busy = false;
         self.wired.reception.forget_chains();
+        self.wired.scopes.clear();
         if self.wired.has_news() {
             self.tell_news();
         }
         outcome
     }
 
-    /// Sees to a signal, and to all that comes of it before anything that waits already.
-    fn see_through(&mut self, signal: &Event) {
-        let others = std::mem::take(&mut self.wired.waiting);
-        self.set_off(signal);
+    /// Sees to something, and to all that comes of it before anything that waits already.
+    fn see_through(&mut self, what: impl FnOnce(&mut Self)) {
+        let mut others = std::mem::take(&mut self.wired.waiting);
+        what(self);
         while let Some(event) = self.wired.waiting.pop_front() {
-            self.set_off(&event);
+            if self.wired.is_late && event.signal.is_some() {
+                others.push_back(event);
+            } else {
+                self.set_off(&event);
+            }
         }
         self.wired.waiting = others;
     }
@@ -471,9 +527,11 @@ impl<C: Client> Room<C> {
         {
             return false;
         }
-        if !meter.admits(event.cause, event.is_by_wired) {
-            return false;
-        }
+        meter.admits(event.cause, event.is_by_wired) && self.rouse(event)
+    }
+
+    /// The same, however often anything has gone off already.
+    fn rouse(&mut self, event: &Event) -> bool {
         let waiting = self.wired.listening.get(&event.cause);
         let waiting: Vec<ItemId> = waiting.into_iter().flatten().copied().collect();
         let mut hides_line = false;
@@ -547,7 +605,9 @@ impl<C: Client> Room<C> {
                 if is_there(&late.scene.trigger) && late.needs.iter().all(is_there) {
                     self.see_to(|room| {
                         room.wired.is_prompt = true;
-                        room.act_late(&late.scene, &late.effects);
+                        room.wired.is_late = true;
+                        room.wired.nesting = 0;
+                        room.act_late(*late);
                     });
                 }
             }

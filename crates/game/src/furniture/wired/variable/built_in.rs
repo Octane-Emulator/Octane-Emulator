@@ -250,6 +250,14 @@ pub(super) fn numbered(number: &str) -> Option<&'static str> {
     named.map(|(_, name)| name)
 }
 
+/// What has the variable the client knows by this number.
+pub(super) fn holder_of(number: &str) -> Option<Holder> {
+    let holders = [Holder::User, Holder::Furni, Holder::Context, Holder::Room];
+    let has = |named: &[Named]| named.iter().any(|&(other, _)| other == number);
+    let mut all = ALL.into_iter().zip(holders);
+    all.find_map(|(named, holder)| has(named).then_some(holder))
+}
+
 /// The number the client knows a variable by, if it is one that holds something of that sort.
 pub(super) fn number_of(holder: Holder, name: &str) -> Option<&'static str> {
     let named: &[Named] = match holder {

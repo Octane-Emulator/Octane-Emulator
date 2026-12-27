@@ -99,6 +99,11 @@ pub enum Command<C> {
     OpenBox(VisitId, ItemId),
     /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
     SetBox(VisitId, ItemId, Family, Option<Box<Form>>),
+    /// Somebody's client wants to know whether the list of variables it has is still right.
+    SumUpVariables(VisitId),
+    /// Somebody's client has this list of variables, each by its name and its number, and wants to know what
+    /// is not right about it.
+    CompareVariables(VisitId, Vec<(String, i32)>),
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),

@@ -71,6 +71,12 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.wire(item, &setup)
             });
         }
+        Entry::Variable(entry) => {
+            let entry = *entry;
+            desk.note(MOVABLES, "what a variable is", move |store| {
+                store.note_variable(room, entry)
+            });
+        }
         Entry::Cleared(items) => {
             let items = items.clone();
             desk.note(MOVABLES, "whose furniture is", move |store| {

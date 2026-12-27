@@ -3,6 +3,8 @@
 use std::sync::Arc;
 
 use super::signals::Carried;
+use super::variables::Varied;
+use super::variables::scopes::ScopeId;
 use crate::furniture::ItemId;
 use crate::room::bot::BotId;
 use crate::room::pet::PetId;
@@ -33,6 +35,8 @@ pub(in crate::room) enum Cause {
     Collided,
     /// A signal has come to an antenna.
     Signalled,
+    /// Something got a variable or lost it, or it changed.
+    Varied,
 }
 
 /// Somebody in the room.
@@ -55,6 +59,10 @@ pub(in crate::room) struct Event {
     pub(super) said: Option<Arc<str>>,
     /// What came along with it, if it is a signal.
     pub(super) signal: Option<Arc<Carried>>,
+    /// What has become of a variable, if that is what happened.
+    pub(super) varied: Option<Varied>,
+    /// The variables of the stack that did it, if those it sets off have them too.
+    pub(super) scope: Option<ScopeId>,
     /// Whether wired did it.
     pub(super) is_by_wired: bool,
 }
@@ -68,6 +76,8 @@ impl Event {
             item: None,
             said: None,
             signal: None,
+            varied: None,
+            scope: None,
             is_by_wired: false,
         }
     }
@@ -91,6 +101,7 @@ impl Event {
     /// A signal about somebody, or about nobody, has come to an antenna.
     pub(super) fn signal(antenna: ItemId, who: Option<Who>, carried: Arc<Carried>) -> Self {
         Self {
+            scope: carried.scope,
             item: Some(antenna),
             signal: Some(carried),
             ..Self::new(Cause::Signalled, who)

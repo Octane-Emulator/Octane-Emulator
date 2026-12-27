@@ -1,6 +1,7 @@
 //! Which boxes there are.
 
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
+use super::variable::Holder;
 
 /// What a box does in a stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -15,6 +16,15 @@ pub enum Family {
     Extra,
     /// It finds what the others are about.
     Selector,
+    /// It makes a variable, and does nothing in a stack.
+    Maker,
+}
+
+impl Family {
+    /// Whether it lights up with the stack it lies in, for it goes for an extra there.
+    pub(crate) const fn is_extra(self) -> bool {
+        matches!(self, Self::Extra | Self::Maker)
+    }
 }
 
 /// A kind of box.
@@ -35,6 +45,8 @@ pub enum BoxKind {
     Extra(ExtraKind),
     /// A selector.
     Selector(SelectorKind),
+    /// A maker of variables that something of this sort has.
+    Maker(Holder),
 }
 
 /// What a trigger waits for.
@@ -70,6 +82,8 @@ pub enum TriggerKind {
     Collides,
     /// A signal comes to an antenna.
     Signalled,
+    /// Something gets a variable or loses it, or it changes.
+    Varied,
 }
 
 /// What an effect does.
@@ -139,6 +153,12 @@ pub enum EffectKind {
     PutOn,
     /// It moves furniture to other furniture.
     Gather,
+    /// A variable is given to something.
+    Give,
+    /// One is taken from it.
+    Take,
+    /// One that it has changes.
+    Change,
 }
 
 /// What a condition looks at.
@@ -170,6 +190,12 @@ pub enum CheckKind {
     Holding,
     /// Whether people face some way.
     Facing,
+    /// Something has a variable.
+    Has,
+    /// The variable it has compares with a number in some way.
+    Compares,
+    /// It has had it for some time.
+    Aged,
 }
 
 /// What an extra changes.
@@ -290,29 +316,32 @@ const COUNTED_FURNI: &[i32] = &[
 ];
 
 /// The sources people may come from.
-const ANY_PEOPLE: Lot = Lot {
-    allowed: &[
-        UserSource::Trigger.number(),
-        UserSource::Selector.number(),
-        UserSource::Signal.number(),
-    ],
+const SOME_PEOPLE: &[i32] = &[
+    UserSource::Trigger.number(),
+    UserSource::Selector.number(),
+    UserSource::Signal.number(),
+];
+
+/// A lot of people who may come from any of those.
+const ANY_PEOPLE: &[Lot] = &[Lot {
+    allowed: SOME_PEOPLE,
     usual: UserSource::Trigger.number(),
-};
+}];
 
 /// The same, where it is usually whom selectors find.
-const CHOSEN_PEOPLE: Lot = Lot {
+const CHOSEN_PEOPLE: &[Lot] = &[Lot {
     usual: UserSource::Selector.number(),
-    ..ANY_PEOPLE
-};
+    allowed: SOME_PEOPLE,
+}];
 
 /// The sources people may come from where nobody has been found yet.
-const FOUND_PEOPLE: Lot = Lot {
+const FOUND_PEOPLE: &[Lot] = &[Lot {
     allowed: &[UserSource::Trigger.number(), UserSource::Signal.number()],
     usual: UserSource::Trigger.number(),
-};
+}];
 
 /// The same as any, where it can be everybody in the room as well.
-const ALL_PEOPLE: Lot = Lot {
+const ALL_PEOPLE: &[Lot] = &[Lot {
     allowed: &[
         UserSource::Trigger.number(),
         UserSource::Selector.number(),
@@ -320,7 +349,19 @@ const ALL_PEOPLE: Lot = Lot {
         WHOLE_ROOM,
     ],
     usual: WHOLE_ROOM,
-};
+}];
+
+/// The people whose variable something is about, and those whose variable that goes by.
+const OWNERS: &[Lot] = &[
+    Lot {
+        allowed: SOME_PEOPLE,
+        usual: UserSource::Trigger.number(),
+    },
+    Lot {
+        allowed: SOME_PEOPLE,
+        usual: UserSource::Selector.number(),
+    },
+];
 
 /// How many pieces the client lets one pick for a box that is about furniture.
 pub(super) const PICKS: i32 = 20;
@@ -346,8 +387,8 @@ pub(super) struct Traits {
     pub(super) picks: i32,
     /// The lots of furniture the client offers sources for.
     pub(super) furni: &'static [Lot],
-    /// The people the client offers sources for, if it does.
-    pub(super) people: Option<Lot>,
+    /// The lots of people it offers them for.
+    pub(super) people: &'static [Lot],
     /// Whether what is offered includes things on the wall.
     pub(super) offers_walls: bool,
     /// The numbers its form starts with, where the client has to be told.
@@ -362,7 +403,7 @@ impl Traits {
             code,
             picks,
             furni: &[],
-            people: None,
+            people: &[],
             offers_walls: false,
             numbers: &[],
             quantifier: 0,
@@ -373,11 +414,8 @@ impl Traits {
         Self { furni, ..self }
     }
 
-    const fn and(self, people: Lot) -> Self {
-        Self {
-            people: Some(people),
-            ..self
-        }
+    const fn and(self, people: &'static [Lot]) -> Self {
+        Self { people, ..self }
     }
 
     const fn and_people(self) -> Self {
@@ -402,7 +440,7 @@ impl Traits {
     /// Whether things on the wall can be picked. Where the client is offered no sources at all, it
     /// goes by the box itself, and they can.
     pub(super) const fn takes_walls(self) -> bool {
-        self.offers_walls || (self.furni.is_empty() && self.people.is_none())
+        self.offers_walls || (self.furni.is_empty() && self.people.is_empty())
     }
 }
 
@@ -457,6 +495,24 @@ const HOLDER_LOT: &[Lot] = &[Lot {
     usual: FurniSource::Trigger.number(),
 }];
 
+/// The furniture whose variable something is about.
+const OWNER_LOT: &[Lot] = &[Lot {
+    allowed: EITHER_FURNI,
+    usual: FurniSource::Trigger.number(),
+}];
+
+/// The same, and the furniture whose variable that goes by.
+const OWNER_LOTS: &[Lot] = &[
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Trigger.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Selector.number(),
+    },
+];
+
 /// What is moved, and where to.
 const FLOCK_LOTS: &[Lot] = &[
     Lot {
@@ -499,6 +555,7 @@ impl TriggerKind {
             Self::Leaves => Traits::of(23, IDLE_PICKS),
             Self::Collides => Traits::of(11, PICKS),
             Self::Signalled => Traits::of(17, PICKS),
+            Self::Varied => Traits::of(22, PICKS),
         }
     }
 }
@@ -553,6 +610,17 @@ impl EffectKind {
             Self::Bring => Traits::of(35, PICKS).about(ONE_LOT).and_people(),
             Self::PutOn => Traits::of(43, PICKS).about(ONE_LOT).and_people(),
             Self::Gather => Traits::of(34, PICKS).about(TWO_LOTS).and_walls(),
+            Self::Give => Traits::of(39, PICKS)
+                .about(OWNER_LOT)
+                .and_people()
+                .and_walls()
+                .starting_with(&[1, 0, 0, 0, 0, -10, 0]),
+            Self::Take => Traits::of(40, PICKS),
+            Self::Change => Traits::of(41, PICKS)
+                .about(OWNER_LOTS)
+                .and(OWNERS)
+                .and_walls()
+                .starting_with(&[1, 0, 0, 0, 0, -10, 0]),
         }
     }
 }
@@ -582,6 +650,10 @@ impl CheckKind {
             (Self::Facing, _) => 37,
             (Self::Frozen, false) => 1006,
             (Self::Frozen, true) => 1007,
+            (Self::Has, false) => 40,
+            (Self::Has, true) => 41,
+            (Self::Compares, _) => 42,
+            (Self::Aged, _) => 43,
         };
         match self {
             Self::Matches => Traits {
@@ -622,6 +694,29 @@ impl CheckKind {
                 ..Traits::of(code, IDLE_PICKS)
                     .and_people()
                     .starting_with(&[0])
+            },
+            Self::Has => Traits {
+                quantifier: 3,
+                ..Traits::of(code, PICKS)
+                    .about(ONE_LOT)
+                    .and_people()
+                    .and_walls()
+            },
+            Self::Compares => Traits {
+                quantifier: 3,
+                numbers: &[1, 2, 0, 0, 0, -10, 0],
+                ..Traits::of(code, PICKS)
+                    .about(OWNER_LOT)
+                    .and_people()
+                    .and_walls()
+            },
+            Self::Aged => Traits {
+                quantifier: 3,
+                numbers: &[1, 0, 0, 0, 0, 1, 0, -10],
+                ..Traits::of(code, PICKS)
+                    .about(OWNER_LOT)
+                    .and_people()
+                    .and_walls()
             },
         }
     }
@@ -696,6 +791,7 @@ impl BoxKind {
             }
             "xtra" => extra_named(name).map(Self::Extra),
             "slc" => selector_named(name).map(Self::Selector),
+            "var" => holder_named(name).map(Self::Maker),
             _ => None,
         }
     }
@@ -709,6 +805,7 @@ impl BoxKind {
             Self::Condition { .. } => Family::Condition,
             Self::Extra(_) => Family::Extra,
             Self::Selector(_) => Family::Selector,
+            Self::Maker(_) => Family::Maker,
         }
     }
 
@@ -719,7 +816,18 @@ impl BoxKind {
             Self::Condition { what, is_negated } => what.traits(is_negated),
             Self::Extra(kind) => kind.traits(),
             Self::Selector(kind) => kind.traits(),
+            Self::Maker(holder) => Traits::of(maker_code(holder), 0),
         }
+    }
+}
+
+/// The number of the form of a maker.
+const fn maker_code(holder: Holder) -> i32 {
+    match holder {
+        Holder::Furni => 0,
+        Holder::User => 1,
+        Holder::Room => 2,
+        Holder::Context => 3,
     }
 }
 
@@ -742,6 +850,7 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "leave_room" | "user_exits_room" => TriggerKind::Leaves,
         "collision" => TriggerKind::Collides,
         "recv_signal" => TriggerKind::Signalled,
+        "var_changed" => TriggerKind::Varied,
         _ => return None,
     })
 }
@@ -788,6 +897,9 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "furni_to_user" | "tp_furni_to_habbo" => EffectKind::Bring,
         "user_to_furni" => EffectKind::PutOn,
         "furni_to_furni" | "move_furni_to_furni" => EffectKind::Gather,
+        "give_var" => EffectKind::Give,
+        "remove_var" => EffectKind::Take,
+        "change_var_val" => EffectKind::Change,
         _ => return None,
     })
 }
@@ -824,6 +936,10 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "has_handitem" | "wears_handitem" => (CheckKind::Holding, false),
         "not_has_handitem" | "not_wears_handitem" => (CheckKind::Holding, true),
         "actor_dir" => (CheckKind::Facing, false),
+        "has_var" => (CheckKind::Has, false),
+        "neg_has_var" => (CheckKind::Has, true),
+        "var_val_match" => (CheckKind::Compares, false),
+        "var_age_match" => (CheckKind::Aged, false),
         _ => return None,
     })
 }
@@ -867,6 +983,17 @@ fn selector_named(name: &str) -> Option<SelectorKind> {
         "users_handitem" => SelectorKind::Holding,
         "users_group" => SelectorKind::Members,
         "remote" => SelectorKind::Elsewhere,
+        _ => return None,
+    })
+}
+
+/// What has the variables of a maker of some name.
+fn holder_named(name: &str) -> Option<Holder> {
+    Some(match name {
+        "user" => Holder::User,
+        "furni" => Holder::Furni,
+        "room" => Holder::Room,
+        "context" => Holder::Context,
         _ => return None,
     })
 }

@@ -1,18 +1,34 @@
-//! What variables are called.
+//! Variables, and what boxes are set to that do something with them.
 //!
-//! A variable is a number that somebody, a piece of furniture, the room or what is going on has. Nothing
-//! here keeps such numbers yet: a box remembers which variable it was set to, and does what it does where
-//! nobody has it.
+//! A variable is something that somebody, a piece of furniture, the room or what is going on has, and mostly
+//! a number that goes with it. A [box](Maker) makes one, and then it can be given, taken, changed, compared
+//! and waited for. Who has which is the running room's, in `room::wired`.
+//!
+//! Those that are there by themselves are only known by name so far: a box remembers that it was set to one,
+//! and does what it does where nobody has it.
 //!
 //! One has three names. It is stored as `custom:` and the box that makes it, or as `internal:` and what it
 //! is called, if it is there by itself. The client has a number for most of the latter, and otherwise says
 //! whose it is first, as in `furni:12` or `user:@name`.
 
+mod age;
 mod built_in;
+mod listed;
+mod maker;
+mod operation;
+mod subject;
+mod watch;
 
 use std::fmt;
 
 use crate::furniture::ItemId;
+
+pub use age::{Age, Unit};
+pub use listed::Listed;
+pub use maker::{Lasting, Maker, NameFault};
+pub use operation::{Hunt, Operation, Order};
+pub use subject::{Operand, Subject};
+pub use watch::{Moments, Origins, VariableWatch};
 
 const MADE: &str = "custom:";
 const BUILT_IN: &str = "internal:";
@@ -24,7 +40,7 @@ const NONE: &str = "n";
 const LONGEST_NUMBER: usize = 10;
 
 /// Whose a variable is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Holder {
     /// People have it.
     #[default]
@@ -83,6 +99,14 @@ impl Holder {
             Self::Context => -20,
             Self::Room => -10,
         }
+    }
+
+    /// What has a variable, as its name in the client says.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        let name = trimmed(name);
+        let says = |holder: &Self| name.starts_with(holder.prefix());
+        built_in::holder_of(name).or_else(|| Self::ALL.into_iter().find(says))
     }
 
     /// The number it is stored by.

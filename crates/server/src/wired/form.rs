@@ -40,7 +40,7 @@ fn read_all(body: &mut PacketReader<'_>, family: Family) -> Result<Option<Form>,
         Family::Effect => delay = body.read_i32()?,
         Family::Condition => quantifier = body.read_i32()?,
         Family::Selector => (narrows, inverts) = (body.read_bool()?, body.read_bool()?),
-        Family::Trigger | Family::Extra => {}
+        Family::Trigger | Family::Extra | Family::Maker => {}
     }
     let Some(furni_sources) = numbers(body, SOURCES)? else {
         return Ok(None);

@@ -6,7 +6,8 @@ use super::event::Event;
 use super::meter::CALL;
 use super::selection::Selection;
 use super::stack::{self, Laid, Scene, Stack};
-use super::{Job, Late};
+use super::variables::folds::Fold;
+use super::{Job, Late, order};
 use crate::furniture::wired::{Deed, FurniSource, Picks, UserSource};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
@@ -54,6 +55,7 @@ impl<C: Client> Room<C> {
         if !self.may_run(&stack) || !self.wired.meter.has_time_for(work) {
             return false;
         }
+        scene.scope = Some(self.wired.scopes.open(scene.scope));
         let looked = stack.acts().then(|| self.select(&stack, &mut scene));
         if looked.as_ref().is_some_and(|looked| !looked.suffices) {
             return false;
@@ -71,10 +73,24 @@ impl<C: Client> Room<C> {
             return false;
         }
         self.light_up(&scene, &stack, looked.map(|looked| looked.selectors));
-        self.wired.news.begin(!stack.is_in_order());
+        let is_at_once = !stack.is_in_order();
+        self.wired.news.begin(is_at_once);
+        if is_at_once {
+            self.wired.folds.push(Fold::default());
+        }
         self.set_going(&scene, &stack, effects);
         self.wired.news.end();
+        if is_at_once {
+            self.close_fold();
+        }
         true
+    }
+
+    /// The effects that go off at once have. What they want done with numbers is done now.
+    fn close_fold(&mut self) {
+        if let Some(fold) = self.wired.folds.pop() {
+            self.unfold(fold);
+        }
     }
 
     /// Has the extras of a stack light up that goes off, and the selectors that have looked for it, unless
@@ -125,6 +141,9 @@ impl<C: Client> Room<C> {
     }
 
     /// Has effects go off: all of them, or as many as the extras leave, those that wait later.
+    ///
+    /// In a stack that goes off as it lies, all those that wait equally long go off together, and with the
+    /// first of them. In any other only those do that come right after one another.
     fn set_going(&mut self, scene: &Scene, stack: &Stack, effects: Vec<Laid>) {
         let mut effects = self.leave(stack, effects);
         let is_somebody_there = self.is_somebody_there(&scene.event);
@@ -137,6 +156,13 @@ impl<C: Client> Room<C> {
             let effect = stack::effect(setup);
             effect.map_or(0, |effect| effect.delay.pulses())
         };
+        if stack.is_in_order() {
+            let delays: Vec<u64> = effects.iter().map(delay_of).collect();
+            effects.sort_by_cached_key(|laid| {
+                let delay = delay_of(laid);
+                delays.iter().position(|&other| other == delay)
+            });
+        }
         for together in effects.chunk_by(|one, other| delay_of(one) == delay_of(other)) {
             let delay = together.first().map_or(0, delay_of);
             if delay == 0 {
@@ -151,7 +177,9 @@ impl<C: Client> Room<C> {
             }
             let due = self.wired.clock.after(delay);
             let late = Late {
-                scene: scene.clone(),
+                scene: scene.put_off(),
+                luggage: self.wired.scopes.pack(scene.scope),
+                folds: !stack.is_in_order() && ids.len() > 1,
                 effects: ids,
                 needs: stack.essentials(),
             };
@@ -176,7 +204,7 @@ impl<C: Client> Room<C> {
             let next = memory.and_then(|memory| memory.next_unseen(&ids));
             next.into_iter().collect()
         } else {
-            messages_last(&mut effects);
+            order::arrange(&mut effects);
             return effects;
         };
         chosen
@@ -186,10 +214,18 @@ impl<C: Client> Room<C> {
     }
 
     /// Has effects go off that have waited for it. They have lit up already.
-    pub(super) fn act_late(&mut self, scene: &Scene, effects: &[ItemId]) {
+    ///
+    /// Clients are told of what they do before anything is done with numbers.
+    pub(super) fn act_late(&mut self, late: Late) {
+        let mut scene = late.scene;
+        scene.scope = Some(self.wired.scopes.unpack(None, late.luggage));
+        let scene = &scene;
         let is_somebody_there = self.is_somebody_there(&scene.event);
         self.wired.news.begin(false);
-        for &id in effects {
+        if late.folds {
+            self.wired.folds.push(Fold::default());
+        }
+        for id in late.effects {
             let needs_somebody = self
                 .wired
                 .setup(id)
@@ -200,6 +236,12 @@ impl<C: Client> Room<C> {
             }
         }
         self.wired.news.end();
+        if late.folds {
+            if self.wired.has_news() {
+                self.tell_news();
+            }
+            self.close_fold();
+        }
     }
 
     /// Has an effect go off, unless it has just done so.
@@ -283,30 +325,9 @@ impl<C: Client> Room<C> {
                 is_negated,
                 depth: scene.depth + 1,
                 selection: selection.clone(),
+                scope: scene.scope,
                 ..Scene::new(trigger, event, firing)
             });
         }
     }
-}
-
-/// Puts messages after what is toggled at the same time, so that they say what has come of it.
-fn messages_last(effects: &mut Vec<Laid>) {
-    let does = |laid: &Laid, what: fn(&Deed) -> bool| {
-        stack::effect(&laid.1).is_some_and(|effect| what(&effect.deed))
-    };
-    let delay = |laid: &Laid| stack::effect(&laid.1).map(|effect| effect.delay);
-    let is_toggled_with = |message: &Laid, other: &Laid| {
-        does(other, |deed| matches!(deed, Deed::Toggle { .. })) && delay(other) == delay(message)
-    };
-    let mut slots = Vec::with_capacity(effects.len());
-    for (index, laid) in effects.iter().enumerate() {
-        let is_message = does(laid, |deed| matches!(deed, Deed::Say { .. }));
-        let last = effects
-            .iter()
-            .rposition(|other| is_toggled_with(laid, other));
-        let last = last.filter(|&last| is_message && last > index);
-        slots.push(((last.unwrap_or(index), last.is_some()), laid.clone()));
-    }
-    slots.sort_by_key(|&(slot, _)| slot);
-    *effects = slots.into_iter().map(|(_, laid)| laid).collect();
 }

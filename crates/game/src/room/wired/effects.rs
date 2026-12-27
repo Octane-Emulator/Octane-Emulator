@@ -89,9 +89,7 @@ impl<C: Client> Room<C> {
             }
             Deed::Kick { users, message } => {
                 for who in self.people_for(*users, scene) {
-                    if let Who::Visitor(visit) = who {
-                        self.show_to_the_door(visit, message);
-                    }
+                    self.show_to_the_door(who, message);
                 }
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
@@ -153,6 +151,9 @@ impl<C: Client> Room<C> {
                     let manner = self.manner_of(id, scene);
                     self.join(id, &manner, item, &beside, *side, *gap);
                 }
+            }
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } => {
+                self.deal_with_variables(scene, deed);
             }
             Deed::WalkTo { .. }
             | Deed::Bid { .. }
@@ -355,7 +356,10 @@ impl<C: Client> Room<C> {
     }
 
     /// Tells somebody goodbye and has them gone in a moment, unless they cannot be.
-    fn show_to_the_door(&mut self, visit: VisitId, message: &str) {
+    fn show_to_the_door(&mut self, who: Who, message: &str) {
+        let Who::Visitor(visit) = who else {
+            return;
+        };
         let Some(visitor) = self.visitor(visit) else {
             return;
         };

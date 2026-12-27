@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::Sway;
 use super::{Census, selection};
 use crate::furniture::wired::sheet::{self, Around};
-use crate::furniture::wired::{Family, Fault, Form, Setup};
+use crate::furniture::wired::{Family, Fault, Form, Setup, Terms};
 use crate::furniture::{Item, ItemId, Nature, packet};
 use crate::room::Room;
 use crate::room::ledger::Entry;
@@ -76,7 +77,7 @@ impl<C: Client> Room<C> {
     /// Somebody wants to know what a box is set to. Extras are only shown to those who use them.
     pub(in crate::room) fn open_box(&self, visit: VisitId, id: ItemId) {
         let setup = self.wired.setup(id);
-        if setup.is_some_and(|setup| setup.kind().family() != Family::Extra) {
+        if setup.is_some_and(|setup| !setup.kind().family().is_extra()) {
             self.show_box(visit, id);
         }
     }
@@ -94,8 +95,11 @@ impl<C: Client> Room<C> {
         let beside = arrangement.at(item.position);
         let beside = beside.filter_map(|beside| self.wired.setup(beside.item.id));
         let all = self.wired.boxes.values().map(|placed| &*placed.setup);
-        let around = Around::of(&placed.setup, beside.map(|setup| &**setup), all);
-        let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, around, arrangement);
+        let around = Around {
+            holders: self.holders_of(id),
+            ..Around::of(&placed.setup, beside.map(|setup| &**setup), all)
+        };
+        let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
         self.tell_one(visit, sheet);
         true
     }
@@ -108,15 +112,17 @@ impl<C: Client> Room<C> {
         family: Family,
         form: Option<&Form>,
     ) {
-        if !self.visitor(visit).is_some_and(|v| v.wired.may_set) {
+        let pass = self.visitor(visit).map(|visitor| visitor.wired);
+        let Some(pass) = pass.filter(|pass| pass.may_set != Sway::Nothing) else {
             return;
-        }
-        match self.read_form(id, family, form) {
+        };
+        match self.read_form(id, family, form, pass.may_set == Sway::Everything) {
             Ok(Some(setup)) => {
                 self.wired.install(id, setup.clone(), false);
                 self.ledger.enter(Entry::Wired(id, Box::new(setup)));
                 self.tell_one(visit, sheet::saved());
                 self.rest_selector(id);
+                self.settle_variable(id);
             }
             Ok(None) => {}
             Err(fault) => {
@@ -146,6 +152,7 @@ impl<C: Client> Room<C> {
         id: ItemId,
         family: Family,
         form: Option<&Form>,
+        may_give_rights: bool,
     ) -> Result<Option<Setup>, Fault> {
         // The client has forms of their own for effects, extras and selectors, and sends any as any.
         let is_either =
@@ -162,7 +169,10 @@ impl<C: Client> Room<C> {
             };
         };
         let form = form.ok_or(Fault::Malformed(family))?;
-        form.read(before, &self.ground.arrangement, self.settings.wired.limits)
+        let others = self.wired.boxes.iter().filter(|(other, _)| **other != id);
+        let terms = Terms::new(self.settings.wired.limits, may_give_rights);
+        let terms = terms.beside(others.map(|(_, placed)| &*placed.setup));
+        form.read(before, &self.ground.arrangement, &terms)
             .map(Some)
     }
 }

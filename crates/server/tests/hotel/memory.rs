@@ -7,7 +7,9 @@ use std::time::Duration;
 use polaris_game::furniture::{Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
-use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
+use polaris_game::{
+    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Pet, PetId, Position, VariableEntry,
+};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
@@ -22,6 +24,7 @@ use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
 use polaris_server::store::{Caller, Login, Store, StoreError};
+use polaris_server::wired::Remembered;
 use polaris_session::Ticket;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
@@ -65,6 +68,8 @@ pub(crate) struct Tables {
     pub(crate) bubbles: Vec<Bubble>,
     /// The words rooms do not allow.
     pub(crate) banned_words: HashMap<i32, Vec<String>>,
+    /// The variables that are for good, by room, what has them and the box that makes them.
+    pub(crate) variables: BTreeMap<(i32, Keeper, ItemId), Held>,
     /// The ranks there are.
     pub(crate) ranks: Ranks,
     /// What was typed.
@@ -374,6 +379,32 @@ impl Store for Memory {
         let mut tables = self.tables()?;
         let stored = tables.furniture.get_mut(&item.get()).unwrap();
         setup.clone_into(&mut stored.setup);
+        Ok(())
+    }
+
+    fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError> {
+        let tables = self.tables()?;
+        let all = tables.variables.iter().filter(|((at, ..), _)| *at == room);
+        Ok(all
+            .map(|(&(_, keeper, id), &held)| (keeper, id, held))
+            .collect())
+    }
+
+    fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {
+        let variables = &mut self.tables()?.variables;
+        match entry {
+            VariableEntry::Kept(keeper, id, held) => {
+                variables.insert((room, keeper, id), held);
+            }
+            VariableEntry::Lost(keeper, id) => {
+                variables.remove(&(room, keeper, id));
+            }
+            VariableEntry::Gone(id, holder) => {
+                variables.retain(|(at, keeper, other), _| {
+                    *at != room || *other != id || keeper.holder() != holder
+                });
+            }
+        }
         Ok(())
     }
 

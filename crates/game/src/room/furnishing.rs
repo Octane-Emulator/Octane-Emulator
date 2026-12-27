@@ -191,6 +191,7 @@ impl<C: Client> Room<C> {
         }
 
         self.free_fixture(id);
+        self.drop_variables(id);
         self.wired.forget(id);
         if let Some(taken) = self.ground.arrangement.take(id) {
             let squares: Vec<Position> = taken.footprint().collect();
@@ -248,6 +249,7 @@ impl<C: Client> Room<C> {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for id in items {
                 self.free_fixture(id);
+                self.drop_variables(id);
                 self.wired.forget(id);
                 if let Some(item) = self.ground.arrangement.take(id) {
                     squares.extend(item.footprint());
