@@ -11,6 +11,7 @@ use polaris_protocol::{Header, PacketReader, ReadError};
 use super::club::{self, ClubRequest};
 use super::door::DoorRequest;
 use super::estate::{self, EstateRequest};
+use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
 use super::guilds::{self, GuildRequest};
 use super::invitations::{self, InvitationRequest};
@@ -120,6 +121,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             club::pause_after(header),
             guilds::pause_after(header),
             invitations::pause_after(header),
+            forums::pause_after(header),
         ]),
     }
 }
@@ -256,6 +258,8 @@ pub enum Request {
     Shop(ShopRequest),
     /// Something about groups.
     Guild(GuildRequest),
+    /// Something about the forums of groups.
+    Forum(ForumRequest),
     /// Something about joining groups.
     Invitation(InvitationRequest),
     /// Something of the clubs.
@@ -398,6 +402,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = DoorRequest::read(header, body)? {
         return Ok(Some(Request::Door(request)));
+    }
+    if let Some(request) = ForumRequest::read(header, body)? {
+        return Ok(Some(Request::Forum(request)));
     }
     if let Some(request) = InvitationRequest::read(header, body)? {
         return Ok(Some(Request::Invitation(request)));

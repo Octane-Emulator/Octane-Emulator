@@ -18,7 +18,7 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-Groups with asking others to join and the window that lists them, but not forums ("Groups" in ARCHITECTURE.md). Before that rooms that are sold with
+Groups, with asking others to join, the window that lists them, and forums ("Groups" in ARCHITECTURE.md). Before that rooms that are sold with
 what is in them, deals, gifts, vouchers and the club with its gifts and payday, the shop and buying in it, trading, money, and friends
 with what they write to each other.
 
@@ -36,6 +36,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `club.txt`: the same with `POLARIS_CLUB_GOLDEN`. It holds what is told of vouchers as well.
 - `bundles.txt`: the same with `POLARIS_BUNDLES_GOLDEN`.
 - `deals.txt`: the same with `POLARIS_DEALS_GOLDEN`.
+- `forums.txt`: `POLARIS_FORUMS_GOLDEN`, with `--test hotel everybody_is_answered -- --ignored`.
 - `gifts.txt`: the same with `POLARIS_GIFTS_GOLDEN`.
 - `guilds.txt`: the same with `POLARIS_GUILDS_GOLDEN`. It holds invitations as well, and
   `--test hotel groups_are_listed -- --ignored` reads the lists of groups in it.
@@ -43,10 +44,9 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 ## Next, as proposed
 
-1. The forums of groups.
-2. Moderation and housekeeping.
-3. The rest of furniture and wired, which is the largest by far, and then games.
-4. What is left: quests, achievements, camera, marketplace, crafting and so on.
+1. Moderation and housekeeping.
+2. The rest of furniture and wired, which is the largest by far, and then games.
+3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for
 

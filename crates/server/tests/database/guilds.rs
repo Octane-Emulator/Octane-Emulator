@@ -2,6 +2,8 @@
 
 use polaris_server::guild::affairs;
 use polaris_server::guild::badge::PartKind;
+use polaris_server::guild::forum::records::ForumRecords;
+use polaris_server::guild::forum::{Condition, Reader, Rules, Totals};
 use polaris_server::guild::invitation::records::InvitationRecords;
 use polaris_server::guild::invitation::{Invitation, Openness as MayAsk, Search};
 use polaris_server::guild::records::GuildRecords;
@@ -317,4 +319,109 @@ fn groups_are_found_by_how_new_and_how_popular_they_are() {
     let guilds = store.guilds(&[2, 99, 1]).unwrap();
     let guilds: Vec<_> = guilds.iter().map(|guild| guild.id).collect();
     assert_eq!(guilds, [2, 1]);
+}
+
+/// Somebody who is this to a group.
+const fn reader(user: i32, tie: Option<Tie>) -> Reader {
+    Reader {
+        user,
+        is_staff: false,
+        is_owner: false,
+        tie,
+    }
+}
+
+#[test]
+fn a_forum_keeps_what_people_write() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let id = found(&hotel);
+    let first = store.start_thread(id, 1, "A subject", "Text", 100).unwrap();
+    let second = store.start_thread(id, 2, "Another", "Text", 200).unwrap();
+    let answer = store.write_post(first, 3, "An answer", 300).unwrap();
+    let mut thread = store.thread(first).unwrap().unwrap();
+    assert_eq!((thread.guild, thread.posts, thread.unread), (id, 2, 0));
+    assert_eq!((thread.started, thread.updated), (100, 300));
+    assert_eq!(thread.opener, (1, "Ada".to_owned()));
+    let last = thread.last.clone().unwrap();
+    assert_eq!((last.id, last.user, last.at), (answer, 3, 300));
+
+    let of = |reader: Reader, from, seen| {
+        let threads = store.threads(id, reader, from, seen).unwrap();
+        let threads = threads.iter().map(|thread| (thread.id, thread.unread));
+        threads.collect::<Vec<_>>()
+    };
+    let member = reader(2, Some(Tie::Member));
+    assert_eq!(of(member, 0, 150), [(first, 1), (second, 1)]);
+    assert_eq!(of(member, 1, 250), [(second, 0)]);
+    thread.condition = Condition::Hidden;
+    store.set_thread(&thread).unwrap();
+    assert_eq!(of(member, 0, 0), [(second, 1)]);
+    assert_eq!(of(reader(2, Some(Tie::Admin)), 0, 0).len(), 2);
+    thread.condition = Condition::Restored;
+    (thread.is_pinned, thread.is_locked) = (true, true);
+    store.set_thread(&thread).unwrap();
+    let thread = store.thread(first).unwrap().unwrap();
+    assert!(thread.is_pinned && thread.is_locked);
+
+    let posts = store.posts(first, 1, 20).unwrap();
+    assert_eq!(posts.len(), 1);
+    assert_eq!((posts[0].place, posts[0].written), (1, 1));
+    assert_eq!(
+        (posts[0].name.as_str(), posts[0].text.as_str()),
+        ("Bo", "An answer")
+    );
+    store.set_post(answer, Condition::HiddenByStaff, 1).unwrap();
+    let post = store.post(first, answer).unwrap().unwrap();
+    assert_eq!((post.condition, post.place), (Condition::HiddenByStaff, 1));
+    assert_eq!(post.admin, (1, "Ada".to_owned()));
+    assert_eq!(store.post(second, answer).unwrap(), None);
+
+    let totals = store.forum_totals(id, 150).unwrap();
+    assert_eq!((totals.threads, totals.posts, totals.unread), (2, 3, 2));
+    assert_eq!(totals.last.unwrap().id, answer);
+    assert_eq!(store.forum_totals(99, 0).unwrap(), Totals::default());
+
+    let mut guild = store.guild(id).unwrap().unwrap();
+    assert_eq!(guild.rules, Rules::numbered([0, 0, 0, 2]).unwrap());
+    guild.rules = Rules::numbered([2, 3, 1, 3]).unwrap();
+    store.set_guild(&guild).unwrap();
+    assert_eq!(store.guild(id).unwrap().unwrap(), guild);
+}
+
+#[test]
+fn a_hotel_knows_which_forums_are_read() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    hotel.run(
+        "INSERT INTO guilds (id, user_id, name, room_id, badge, date_created, forum, read_forum)
+             VALUES (1, 1, 'One', 5, 'b', 1, '1', 'EVERYONE'),
+                 (2, 1, 'Two', 6, 'b', 1, '1', 'MEMBERS'),
+                 (3, 1, 'Three', 7, 'b', 1, '0', 'EVERYONE');
+         INSERT INTO guilds_members (guild_id, user_id, level_id) VALUES (1, 2, 2), (2, 2, 3), (3, 2, 2)",
+    );
+    let store = &hotel.store;
+    store.start_thread(1, 1, "A subject", "Text", 100).unwrap();
+    let thread = store.start_thread(2, 1, "A subject", "Text", 100).unwrap();
+    store.write_post(thread, 1, "Text", 200).unwrap();
+    store.start_thread(3, 1, "A subject", "Text", 100).unwrap();
+    assert_eq!(store.active_forums(50).unwrap(), [2, 1]);
+    assert_eq!(store.active_forums(100).unwrap(), [0; 0]);
+    assert_eq!(store.forums_of(2).unwrap(), [1, 2]);
+
+    assert_eq!(store.unread_forums(2).unwrap(), 2);
+    assert_eq!(store.forum_seen(2, 1).unwrap(), 0);
+    store.visit_forum(2, 1, 150).unwrap();
+    store.visit_forum(2, 1, 900).unwrap();
+    assert_eq!(store.forum_seen(2, 1).unwrap(), 150);
+    store.read_forum(2, 1, 160).unwrap();
+    store.read_forum(2, 2, 160).unwrap();
+    store.visit_forum(3, 3, 160).unwrap();
+    store.visit_forum(1, 3, 160).unwrap();
+    assert_eq!(store.forum_seen(2, 1).unwrap(), 160);
+    assert_eq!(store.unread_forums(2).unwrap(), 1);
+    assert_eq!(store.visited_forums(155).unwrap(), [3, 1]);
 }

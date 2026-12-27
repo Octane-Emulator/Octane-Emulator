@@ -1,10 +1,11 @@
 //! Groups in the database.
 
 use mysql::prelude::Queryable;
-use mysql::{PooledConn, Transaction, TxOpts, params};
+use mysql::{Params, PooledConn, Transaction, TxOpts, params};
 use polaris_persistence::Prepared;
 
 use super::badge::{Part, PartKind};
+use super::forum::{Reach, Rules};
 use super::records::{GuildRecords, Made};
 use super::{Candidate, Charter, Guild, Leaf, Member, Openness, PER_PAGE, Tie};
 use crate::club::{Club, table::membership};
@@ -63,6 +64,7 @@ fn guild(row: &mut Columns) -> Result<Guild, StoreError> {
         })?,
         room: row.get("room_id")?,
         room_name: row.get("room_name")?,
+        room_owner: row.get("room_owner")?,
         owner: row.get("user_id")?,
         owner_name: row.get("username")?,
         colours: (row.get("color_one")?, row.get("color_two")?),
@@ -70,9 +72,24 @@ fn guild(row: &mut Columns) -> Result<Guild, StoreError> {
         made: row.get("date_created")?,
         members_decorate: row.flag("rights")?,
         has_forum: row.flag("forum")?,
+        rules: Rules {
+            read: reach(row, "read_forum")?,
+            post: reach(row, "post_messages")?,
+            start: reach(row, "post_threads")?,
+            moderate: reach(row, "mod_forum")?,
+        },
         members_invite: row.flag("allow_private_invitations")?,
         members: row.get("members")?,
         asking: row.get("asking")?,
+    })
+}
+
+/// Who may do something in the forum of a group.
+fn reach(row: &mut Columns, column: &'static str) -> Result<Reach, StoreError> {
+    let name: String = row.get(column)?;
+    Reach::named(&name).ok_or_else(|| StoreError::Column {
+        column,
+        problem: format!("{name} is nobody"),
     })
 }
 
@@ -159,6 +176,8 @@ fn several<C: Queryable>(conn: &mut Prepared<C>, ids: &[i32]) -> Result<Vec<Guil
     let rows = conn.exec(
         format!(
             "SELECT g.id, g.name, g.description, g.state, g.room_id, r.name AS room_name, \
+                 r.owner_id AS room_owner, g.read_forum, g.post_messages, g.post_threads, \
+                 g.mod_forum, \
                  g.user_id, u.username, g.color_one, g.color_two, g.badge, g.date_created, \
                  g.rights, g.forum, g.allow_private_invitations, \
                  (SELECT COUNT(*) FROM guilds_members WHERE guild_id = g.id AND level_id < 3) \
@@ -314,19 +333,24 @@ impl GuildRecords for MySqlStore {
     fn set_guild(&self, guild: &Guild) -> Result<(), StoreError> {
         Ok(self.conn()?.exec_drop(
             "UPDATE guilds SET name = ?, description = ?, state = ?, rights = ?, color_one = ?, \
-                 color_two = ?, badge = ?, forum = ?, allow_private_invitations = ? WHERE id = ?",
-            (
-                &guild.name,
-                &guild.description,
-                guild.openness.number(),
-                switch(guild.members_decorate),
-                guild.colours.0,
-                guild.colours.1,
-                &guild.badge,
-                switch(guild.has_forum),
-                guild.members_invite,
-                guild.id,
-            ),
+                 color_two = ?, badge = ?, forum = ?, allow_private_invitations = ?, \
+                 read_forum = ?, post_messages = ?, post_threads = ?, mod_forum = ? WHERE id = ?",
+            Params::Positional(vec![
+                (&guild.name).into(),
+                (&guild.description).into(),
+                guild.openness.number().into(),
+                switch(guild.members_decorate).into(),
+                guild.colours.0.into(),
+                guild.colours.1.into(),
+                (&guild.badge).into(),
+                switch(guild.has_forum).into(),
+                guild.members_invite.into(),
+                guild.rules.read.name().into(),
+                guild.rules.post.name().into(),
+                guild.rules.start.name().into(),
+                guild.rules.moderate.name().into(),
+                guild.id.into(),
+            ]),
         )?)
     }
 

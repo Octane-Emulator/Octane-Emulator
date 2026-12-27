@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 596 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 606 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -654,9 +654,16 @@ Asking others to join is in [`guild/invitation`](../crates/server/src/guild/invi
 lists the groups there are. Whoever was asked joins however the group is set. How often somebody may ask, and be
 asked, is only remembered while the hotel is up.
 
+Forums are in [`guild/forum`](../crates/server/src/guild/forum/mod.rs). What somebody asks about one is a function that
+gives back what they are to be told, one after the other, so that all of it can be held to what the emulator's own
+handlers answer: every rank, under every rule, about threads in every state.
+
 What looks odd and is the emulator's: colours a group cannot have are refused as if its name were wrong; whoever runs
 every group in the hotel still has to be in one to put somebody out of it; whoever is put out while they are not
-in the hotel goes on showing it; and whoever is refused by a group that is full is shown it once more.
+in the hotel goes on showing it; and whoever is refused by a group that is full is shown it once more. In a forum, whoever started a thread, wrote in
+it last or moderated it is only named while they are in the hotel, though whoever wrote a post always is; the threads of
+a forum that is switched off can still be listed; and whoever has asked to be in a group is told that they may write
+where only members may, and then cannot.
 
 | | The emulator | Here |
 |---|---|---|
@@ -665,11 +672,15 @@ in the hotel goes on showing it; and whoever is refused by a group that is full 
 | Two who do something about a group at once | may both be let into the last place, or undo each other's change | go one after the other |
 | A badge from long ago whose code has parts of four digits | cannot be changed any more, as the window for it does not open | is taken apart like the others |
 | Somebody asks twice at once whom they may ask only once | may both go through | go one after the other, so the second is told that they have been asked |
+| Threads that are pinned, or in which something was written in the same second | are in no order among each other | have the one in which something was written last first |
+| The forums in a list, and how much is unread in one | may be up to half an hour and five minutes old | are as they are now |
+| The forums most people are in | count visits of this week that it has seen, or that were written down when it started | count those who came for the first time or have read them this week |
+| A post and how many there are | are written down one after the other, the count much later | are one transaction |
 | Putting somebody out of a group whose room is closed | opens the room to give them back their furniture | leaves it there |
 | A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
 
-Not here yet: being asked by wired; forums; furniture of a group and its
-colours; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
+Not here yet: being asked by wired; reporting what is written in a forum; furniture of a group and its
+colours, with the one that opens its forum; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
 is in a group; and what plugins may do about any of it.
 
 ## The database of a hotel that already exists

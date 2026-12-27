@@ -2,11 +2,13 @@
 
 pub mod affairs;
 pub mod badge;
+pub mod forum;
 pub mod invitation;
 pub mod packet;
 pub mod records;
 pub(crate) mod table;
 
+use forum::Rules;
 use polaris_game::room::profile::Group;
 
 use crate::account::Rank;
@@ -166,6 +168,8 @@ pub struct Guild {
     pub room: i32,
     /// What that is called.
     pub room_name: String,
+    /// Whose that is.
+    pub room_owner: i32,
     /// Whose it is.
     pub owner: i32,
     /// What they are called.
@@ -180,6 +184,8 @@ pub struct Guild {
     pub members_decorate: bool,
     /// Whether it has a forum.
     pub has_forum: bool,
+    /// Who may do what there.
+    pub rules: Rules,
     /// Whether its members may ask others to join while it is closed.
     pub members_invite: bool,
     /// How many are in it.

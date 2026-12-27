@@ -12,6 +12,7 @@ use crate::guild::affairs::{
     self, Change, Changed, Declined, Deleted, Joined, LetIn, Look, Page, Ranked, Removed, Setback,
 };
 use crate::guild::badge::{code, pieces};
+use crate::guild::forum::affairs::Told;
 use crate::guild::invitation::Withdrawn;
 use crate::guild::packet::{self, Refusal, View};
 use crate::guild::{
@@ -45,6 +46,8 @@ pub enum News {
     Members(Page),
     /// Something has come of what somebody asked about joining one.
     Invitations(invitations::News),
+    /// Something has come of what somebody asked about a forum.
+    Forum(Vec<Told>),
     /// Somebody is about to change one.
     Managed(Look),
     /// One is otherwise.
@@ -374,6 +377,7 @@ impl Hotel {
                 self.tell(id, packet::listed(&guilds, shown, &self.guild_parts));
             }
             News::Members(page) => self.show_members(id, &page),
+            News::Forum(told) => self.forum_moved(id, &told, now),
             News::Invitations(news) => self.invitation_moved(id, news, now),
             News::Managed(look) => {
                 let actor = self.actor(id);

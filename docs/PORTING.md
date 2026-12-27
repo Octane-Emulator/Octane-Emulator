@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**183 of 718** headers a client may send are read.
+**195 of 718** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -28,7 +28,7 @@ for, such as wired, games and what happens by the clock.
 | catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
 | hotelview | 1 | 14 | GetIsBadgeRequestFulfilled, HotelViewClaimBadge, HotelViewData, HotelViewLandingRequest, HotelViewLandingResetVotes, HotelViewLandingSave and 7 more |
 | quests | 0 | 14 | AcceptQuest, ActivateQuest, CancelDailyQuest, ClaimDailyTask, ClaimRewardTrackPrize, GetDailyQuest and 8 more |
-| guilds/forums | 0 | 12 | GetUnreadForumsCount, GuildForumGetThread, GuildForumList, GuildForumMarkAsRead, GuildForumModerateMessage, GuildForumModerateThread and 6 more |
+| guilds/forums | 12 | 12 |  |
 | guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
 | inventory | 5 | 10 | RequestInventoryBadgeDelete, RequestInventoryBadges, RequestInventoryItemsDelete, UnseenResetCategory, UnseenResetItems |
 | furnieditor | 0 | 9 | FurniEditorBySprite, FurniEditorDelete, FurniEditorDetail, FurniEditorImportText, FurniEditorInteractions, FurniEditorRevertFurnidata and 3 more |

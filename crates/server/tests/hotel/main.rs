@@ -17,6 +17,8 @@ mod deals;
 mod door;
 mod entrance;
 mod estate;
+mod forum_memory;
+mod forums;
 mod friends;
 mod furniture;
 mod gifts;

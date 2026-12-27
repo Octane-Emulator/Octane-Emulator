@@ -19,6 +19,7 @@ mod deals;
 mod door;
 mod entrance;
 mod estate;
+mod forums;
 mod friends;
 mod furniture;
 mod gifts;
@@ -754,11 +755,7 @@ impl Hotel {
                     session.release = release;
                 }
             }
-            Request::Echo(number) => {
-                if let Some(session) = self.sessions.get(&id) {
-                    session.send(packet::echo(number));
-                }
-            }
+            Request::Echo(number) => self.tell(id, packet::echo(number)),
             Request::Disconnect => {
                 self.check_out(id, now);
                 if let Some(session) = self.sessions.get_mut(&id) {
@@ -829,6 +826,7 @@ impl Hotel {
             Request::Estate(request) => self.see_to_rooms(id, request, now),
             Request::Door(request) => self.at_door(id, request, now),
             Request::Guild(request) => self.see_to_guilds(id, request, now),
+            Request::Forum(request) => self.see_to_forums(id, request, now),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),

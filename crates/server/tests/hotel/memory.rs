@@ -19,6 +19,7 @@ use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
 use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::guild::badge::Part;
+use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
 use polaris_server::navigator::{
@@ -170,6 +171,14 @@ pub(crate) struct Tables {
     pub(crate) guilds: BTreeMap<i32, Guild>,
     /// What users are to them, by group and user, and since when.
     pub(crate) ties: BTreeMap<(i32, i32), (Tie, i64)>,
+    /// What there is in their forums.
+    pub(crate) threads: BTreeMap<i32, Thread>,
+    /// What is written there, by thread and number.
+    pub(crate) posts: BTreeMap<(i32, i32), Post>,
+    /// How much users have written there.
+    pub(crate) written: BTreeMap<i32, i32>,
+    /// Until when users have read them, by user and group.
+    pub(crate) forums_seen: BTreeMap<(i32, i32), i64>,
     /// Who was asked to join which.
     pub(crate) invitations: Vec<Invitation>,
     /// Who may ask whom, for those who have said so.

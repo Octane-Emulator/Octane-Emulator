@@ -33,6 +33,7 @@ use crate::command;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::{Article, StoredItem};
+use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
@@ -93,7 +94,7 @@ impl From<::mysql::Error> for StoreError {
 }
 
 /// The questions. Each waits for the database. `now` is seconds since 1970.
-pub trait Store: GuildRecords + InvitationRecords + Send + Sync + 'static {
+pub trait Store: GuildRecords + InvitationRecords + ForumRecords + Send + Sync + 'static {
     /// Finds whose ticket this is and lets nobody use it again.
     ///
     /// # Errors

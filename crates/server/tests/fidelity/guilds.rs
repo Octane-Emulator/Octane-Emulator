@@ -4,6 +4,7 @@ use polaris_game::room::packet::{favourite_group, group_badges};
 use polaris_game::room::profile::Group;
 use polaris_protocol::{Packet, WriteError};
 use polaris_server::guild::badge::{Part, PartKind, Parts, code, pieces};
+use polaris_server::guild::forum::Rules;
 use polaris_server::guild::invitation::packet::{self as invitation, Deed, Report};
 use polaris_server::guild::invitation::{
     Extra, Found, Invitation, Invited, Openness as MayAsk, Outcome, Row, Search, Withdrawn,
@@ -57,6 +58,8 @@ fn guild(id: i32, badge: &str, state: i32, flags: [bool; 3]) -> Guild {
         made: NOW - i64::from(id) * 1_000_000,
         members_decorate,
         has_forum,
+        rules: Rules::default(),
+        room_owner: 7,
         members_invite,
         members: 12,
         asking: 5,
