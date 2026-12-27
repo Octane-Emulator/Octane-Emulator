@@ -541,8 +541,9 @@ fn colour(text: &str) -> Option<[u8; 3]> {
     parts?.try_into().ok()
 }
 
-/// The state of something in a colour, and that colour.
-fn coloured(state: &str) -> (&str, Option<[u8; 3]>) {
+/// The state of something that comes in colours, and the one it is in, from what is written down of it.
+#[must_use]
+pub fn coloured(state: &str) -> (&str, Option<[u8; 3]>) {
     let (state, colour) = match state.split_once('|') {
         Some((state, text)) => (state, colour(text)),
         None => match colour(state) {

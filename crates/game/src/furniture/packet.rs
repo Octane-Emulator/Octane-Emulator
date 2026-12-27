@@ -19,6 +19,7 @@ use crate::room::has_many;
 const STACK_HEIGHTS: Header = Header::new(558);
 const WALL_ITEMS: Header = Header::new(1369);
 const FLOOR_ITEMS_REMOVED: Header = Header::new(1451);
+const RECOLOURED: Header = Header::new(181);
 const ITEM_STATES: Header = Header::new(1453);
 const FLOOR_ITEM_ADDED: Header = Header::new(1534);
 const FLOOR_ITEMS: Header = Header::new(1778);
@@ -353,11 +354,42 @@ pub fn stack_heights(tiles: &[Tile]) -> Result<Vec<Packet>, WriteError> {
 ///
 /// None that can happen: the packet is of a few dozen bytes.
 pub fn refusal(why: Refusal) -> Result<Packet, WriteError> {
+    objection(why.text())
+}
+
+/// Something has not been given another colour, for a reason that has this name in the client's texts.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub fn not_recoloured(why: &str) -> Result<Packet, WriteError> {
+    objection(&format!("builder.recolor.error.{why}"))
+}
+
+fn objection(text: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(BUBBLE_ALERT, 80);
     packet.write_string("furni_placement_error")?;
     packet.write_i32(1);
     packet.write_string("message")?;
-    packet.write_string(why.text())?;
+    packet.write_string(text)?;
+    Packet::seal(packet)
+}
+
+/// These are all of another colour now.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few thousand bytes at most.
+pub fn recoloured(items: &[ItemId], colour: [u8; 3]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(RECOLOURED, 14 + items.len() * 4);
+    packet.write_i32(1);
+    packet.write_i32(length(items.len()));
+    for item in items {
+        packet.write_i32(item.get());
+    }
+    for part in colour {
+        packet.write_i16(part.into());
+    }
     Packet::seal(packet)
 }
 
@@ -460,7 +492,7 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
     let crest = item.crest.as_ref();
     let crest = crest.and_then(|crest| Some((crest.guild, crest.look.as_ref()?)));
     if let Shown::Details(details) = item.definition.kind.shown {
-        details::write(packet, details, &item.state, limited)?;
+        details::write(packet, details, &item.saved_state(), limited)?;
     } else if item.definition.kind.shown == Shown::Cracks {
         let definition = &item.definition;
         let blows = item.state.parse().unwrap_or(0);

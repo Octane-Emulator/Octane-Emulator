@@ -140,6 +140,10 @@ impl<C: Client> Room<C> {
         let Some(details) = details_of(item) else {
             return false;
         };
+        if details == Details::Colour {
+            // It is used as anything plain is.
+            return false;
+        }
         let has_rights = self.check_rights(visit).is_ok();
         let has_states = item.definition.states > 1;
         match details {

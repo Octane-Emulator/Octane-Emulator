@@ -599,13 +599,16 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        // What has heights without being there for them is lifted all the same.
+        let is_lift = conduct == Conduct::Lift
+            || (used.item.definition.kind.has_heights && !used.item.definition.heights.is_empty());
         let is_in_use = match conduct {
             // Closing on somebody would shut them in.
             Conduct::Gate => squares
                 .iter()
                 .any(|&square| self.ground.occupied.contains(square)),
             // Whatever stands on it would be left hanging where it was, or be stuck inside it.
-            Conduct::Lift => self
+            _ if is_lift => self
                 .ground
                 .arrangement
                 .top(used.position, None)
@@ -625,14 +628,14 @@ impl<C: Client> Room<C> {
         self.ground
             .arrangement
             .set_state(used.item.id, used.item.state.clone());
-        let is_drawn_anew = conduct == Conduct::Lift || used.item.limited.is_some();
+        let is_drawn_anew = is_lift || used.item.limited.is_some();
         if is_drawn_anew {
             self.tell(packet::floor_item_changed(&used));
         } else {
             self.tell(packet::item_state(used.item.id, &used.item.state));
         }
         self.tell_heights(&squares);
-        if conduct == Conduct::Lift {
+        if is_lift {
             self.lift_people(&used, &squares);
         }
         self.ledger.enter(Entry::Changed((&used).into()));

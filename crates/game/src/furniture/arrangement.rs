@@ -134,6 +134,13 @@ impl Arrangement {
         }
     }
 
+    /// Gives something a colour.
+    pub(crate) fn set_colour(&mut self, id: ItemId, colour: [u8; 3]) {
+        if let Some(item) = self.all_mut().find(|item| item.id == id) {
+            item.colour = Some(colour);
+        }
+    }
+
     fn all_mut(&mut self) -> impl Iterator<Item = &mut Item> {
         let floor = self.floor.values_mut().map(|item| &mut item.item);
         floor.chain(self.walls.values_mut().map(|item| &mut item.item))

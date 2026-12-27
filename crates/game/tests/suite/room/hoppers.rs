@@ -50,6 +50,7 @@ fn hopper(kind: &str, id: ItemId, position: Position, states: i32) -> FloorItem 
             stage: Stage::default(),
             leads_to: None,
             crest: None,
+            colour: None,
         },
         position,
         z: 0.0,

@@ -759,6 +759,10 @@ fn where_furniture_is_is_written_down() {
     hotel.store.put_away(&away).unwrap();
     assert_eq!(item(12), "8 0 5 6 0.300000 6 1  -1 1 ");
 
+    away.colour = Some([1, 2, 3]);
+    hotel.store.put_away(&away).unwrap();
+    assert!(item(12).contains(" 1|1,2,3 "), "{}", item(12));
+
     hotel.store.discard(ItemId::new(12)).unwrap();
     let left = |id: i32| hotel.ask(&format!("SELECT COUNT(*) FROM items WHERE id = {id}"));
     assert_eq!(

@@ -50,6 +50,7 @@ pub(super) fn item(kind: &str, id: ItemId, state: &str) -> Item {
         stage: Stage::default(),
         leads_to: None,
         crest: None,
+        colour: None,
     }
 }
 

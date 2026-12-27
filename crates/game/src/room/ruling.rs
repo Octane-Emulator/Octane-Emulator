@@ -321,5 +321,6 @@ fn signpost(id: ItemId, sign: &Arc<Definition>) -> Item {
         stage: Stage::default(),
         leads_to: None,
         crest: None,
+        colour: None,
     }
 }

@@ -1,5 +1,6 @@
 //! One copy of a piece of furniture, on its own and with a place in a room.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
@@ -110,9 +111,20 @@ pub struct Item {
     pub leads_to: Option<ItemId>,
     /// The group it belongs to, if it is furniture of one.
     pub crest: Option<Arc<Crest>>,
+    /// The colour somebody has given it, if it comes in any of several.
+    pub colour: Option<[u8; 3]>,
 }
 
 impl Item {
+    /// Its state as it is written down: with its colour, if it has one.
+    #[must_use]
+    pub fn saved_state(&self) -> Cow<'_, str> {
+        match self.colour {
+            Some([red, green, blue]) => Cow::Owned(format!("{}|{red},{green},{blue}", self.state)),
+            None => Cow::Borrowed(&self.state),
+        }
+    }
+
     /// The number a client knows it by that has it in an inventory. What has just come out of a gift
     /// has its own negated.
     #[must_use]
@@ -325,7 +337,7 @@ impl From<&FloorItem> for Record {
                 rotation: floor.rotation,
                 z: floor.z,
             },
-            state: floor.item.state.clone(),
+            state: floor.item.saved_state().into_owned(),
             allows_underpass: floor.item.allows_underpass,
         }
     }
@@ -337,7 +349,7 @@ impl From<&WallItem> for Record {
             id: wall.item.id,
             owner: wall.item.owner.id,
             spot: Spot::Wall(wall.place.clone()),
-            state: wall.item.state.clone(),
+            state: wall.item.saved_state().into_owned(),
             allows_underpass: wall.item.allows_underpass,
         }
     }

@@ -20,6 +20,8 @@ pub struct Service {
     pub costumes: Option<Vec<i32>>,
     /// What it takes to break it, and what is in it, if it is something that breaks.
     pub cracks: Option<Cracks>,
+    /// The colours it comes in, if it may be had in any of several: how much red, green and blue there is in each.
+    pub colours: Vec<[u8; 3]>,
     /// The pet that is in it, if it is a box with one.
     pub parcel: Option<Parcel>,
     /// How long it is going off, in milliseconds, if it is fireworks.

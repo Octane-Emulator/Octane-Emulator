@@ -77,6 +77,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
             stage: polaris_game::furniture::Stage::default(),
             leads_to: None,
             crest: is_of_a_guild.then(|| crest("b1")),
+            colour: None,
         },
         position,
         z: 0.0,

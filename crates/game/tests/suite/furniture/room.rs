@@ -59,6 +59,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         stage: polaris_game::furniture::Stage::default(),
         leads_to: None,
         crest: None,
+        colour: None,
     }
 }
 

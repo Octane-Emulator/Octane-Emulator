@@ -61,6 +61,7 @@ pub(super) fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
         stage: Stage::default(),
         leads_to: None,
         crest: None,
+        colour: None,
     };
     FloorItem {
         item,

@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 541 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 545 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 845 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 846 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1121,6 +1121,12 @@ use it, without rights in the room. When the rent is over, when whoever has the 
 taken away, they have back what they had in it. Others are not kept off a space: only wired does not hear of their stepping
 onto it, as in the emulator. The room looks every second whether a rent is over.
 
+**Furniture in any of several colours** (`room/colouring.rs`): a copy keeps its colour beside its state, and both are written down as
+`state|red,green,blue`. Whoever has rights gives it another that it comes in, and with it, if they ask for that, whatever else in
+the room is of the same colour, of the same kind, or both. After giving more than one another colour they have to wait two seconds.
+Which colours a piece comes in is Habbo's own list (`furniture/palettes.properties`). Otherwise it is used as anything plain is; if it
+has heights, it is lifted with whoever is on it, and not while something else is.
+
 **What two people open together** (`room/mystery.rs`, `hotel/mystery.rs`): a mystery box and a key of its colour, of two people
 who are both there. Whoever clicks first asks, and the other answers within a minute. Both then have something of
 `mystery_box_prizes`, which names what the shop sells, and box and key are gone, all in one transaction. Without something for
@@ -1173,12 +1179,13 @@ Where this differs from the emulator, on purpose:
 | What a space nobody rents says of who does | `Unknown`, or nothing if its rent has ended since the room was opened | always `Unknown` |
 | Somebody who rents a space in a room they have rights in comes in | is not told of those rights | is told |
 | Two spaces rented by one person at the same moment | both are theirs | only one is |
+| Somebody who gave several things another colour and goes to another room | has to wait there as well | does not |
 | A box that is pushed | slides at the end of the cycle | slides at once |
 | Clothing in a piece that is gone by then | is had all the same | is not |
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks, by the stone, by building slopes and by working out; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks, by the stone, by building slopes and by working out; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 

@@ -30,6 +30,11 @@ const FORWARDED: &str = "X-Forwarded-For";
 /// Longer than anything here takes, and short enough to wait for when it does not come.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
 
+/// How long a client waits that has been shown out before it goes anywhere.
+const SETTLING: Duration = Duration::from_millis(100);
+
+const HOTEL_VIEW: u16 = 122;
+
 /// How many lines a client gets through at once.
 const LINES_AT_ONCE: usize = 11;
 /// How long it is after that before it gets others through.
@@ -102,6 +107,7 @@ impl World {
         let mut client = Client {
             socket,
             unread: Vec::new(),
+            is_at_front: false,
             lines: 0,
         };
         client
@@ -324,6 +330,8 @@ pub(crate) struct Client {
     unread: Vec<Told>,
     /// How many lines it has sent since it last took a breath.
     lines: usize,
+    /// It has just been shown the hotel's front.
+    is_at_front: bool,
 }
 
 impl Client {
@@ -357,6 +365,10 @@ impl Client {
     }
 
     pub(crate) async fn ask_for_room(&mut self, room: i32, password: &str) {
+        // The room says so before the hotel knows, who thinks a client stutters that asks for the room it is in.
+        if std::mem::take(&mut self.is_at_front) {
+            tokio::time::sleep(SETTLING).await;
+        }
         self.say(2312, |body| {
             body.write_i32(room);
             body.write_string(password).unwrap();
@@ -384,7 +396,9 @@ impl Client {
     pub(crate) async fn next(&mut self) -> Result<Told, Option<u16>> {
         loop {
             if !self.unread.is_empty() {
-                return Ok(self.unread.remove(0));
+                let told = self.unread.remove(0);
+                self.is_at_front |= told.0 == HOTEL_VIEW;
+                return Ok(told);
             }
             let message = timeout(PATIENCE, self.socket.next())
                 .await

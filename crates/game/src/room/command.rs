@@ -10,6 +10,7 @@ use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
 use super::chore::Handling;
+use super::colouring::Reach;
 use super::curios::Endowment;
 use super::dimming::Dimming;
 use super::group::Keys;
@@ -174,6 +175,8 @@ pub enum Command<C> {
     BreakUp(ItemId, Option<Box<Item>>),
     /// Somebody uses up something of theirs. The room answers with [`Entry::UsedUp`](super::Entry::UsedUp), if they may.
     UseUp(VisitId, ItemId, End),
+    /// Somebody gives something another colour: how much red, green and blue there is in it.
+    Recolour(VisitId, ItemId, Reach, [i32; 3]),
     /// Somebody wants to know who rents a space. The room answers with [`Entry::SpaceAsked`](super::Entry::SpaceAsked).
     AskSpace(VisitId, ItemId),
     /// Somebody wants to rent a space. The room answers with [`Entry::SpaceWanted`](super::Entry::SpaceWanted).

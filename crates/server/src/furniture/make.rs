@@ -91,7 +91,8 @@ fn rgb(text: &str) -> Option<[u8; 3]> {
 }
 
 /// The colours a piece comes in.
-fn palette(name: &str) -> Vec<[u8; 3]> {
+#[must_use]
+pub fn palette(name: &str) -> Vec<[u8; 3]> {
     let lines = || PALETTES.lines().map(str::trim);
     let name = name.to_lowercase();
     // When it is listed twice, the last counts.

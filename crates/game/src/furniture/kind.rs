@@ -1096,7 +1096,7 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
         "achievement_resolution" | "plants" => special(IDLE),
         "recolorable" => Kind {
             has_heights: true,
-            ..showing(Details::Colour, IDLE)
+            ..showing(Details::Colour, PLAIN)
         },
         name if name.starts_with("wf_storage_") => used_by(Usage::Rights, special(IDLE)),
         _ => return None,

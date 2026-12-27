@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use polaris_game::furniture::{Light, WallPlace};
-use polaris_game::{Dimming, Direction, Handling, ItemId, Level, Position};
+use polaris_game::{ColourReach, Dimming, Direction, Handling, ItemId, Level, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 const PUT_DICE_BACK: Header = Header::new(1533);
@@ -21,6 +21,7 @@ const RELINK: Header = Header::new(10302);
 const PASS_THROUGH: Header = Header::new(2765);
 const SHUFFLE: Header = Header::new(3617);
 const TINT: Header = Header::new(2880);
+const RECOLOUR: Header = Header::new(2852);
 const DRESS: Header = Header::new(2209);
 const NAME_PARCEL: Header = Header::new(3698);
 const REDEEM: Header = Header::new(3374);
@@ -58,7 +59,7 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
         ROLL_DICE | SPIN_WHEEL | PASS_THROUGH | WRITE_NOTE | PICK_HEIGHT | PUT_AT => {
             Some(Duration::from_millis(100))
         }
-        UNDERPASS => Some(Duration::from_millis(250)),
+        RECOLOUR | UNDERPASS => Some(Duration::from_millis(250)),
         CANCEL_MYSTERY | REDEEM | SET_VALUES | SHUFFLE | SWITCH_DIMMER | STICK_NOTE
         | LEAVE_NOTE => Some(Duration::from_millis(500)),
         ENGRAVE | RELINK => Some(Duration::from_secs(1)),
@@ -97,6 +98,8 @@ pub enum FurnitureRequest {
     Engrave(ItemId, String),
     /// Somebody does not wait any longer for whoever has to open a box with them.
     CancelMystery,
+    /// Somebody gives something another colour, and maybe others like it.
+    Recolour(ItemId, ColourReach, [i32; 3]),
     /// Somebody wants to know who rents a space, and what it costs.
     AskSpace(ItemId),
     /// Somebody wants to rent a space.
@@ -168,6 +171,12 @@ impl FurnitureRequest {
             }
             // Whose the box is follows, which the room knows.
             CANCEL_MYSTERY => return Ok(Some(Self::CancelMystery)),
+            RECOLOUR => {
+                let item = ItemId::new(body.read_i32()?);
+                let reach = ColourReach::from_wire(body.read_i32()?);
+                let colour = [body.read_i32()?, body.read_i32()?, body.read_i32()?];
+                return Ok(Some(Self::Recolour(item, reach, colour)));
+            }
             ASK_SPACE => return Ok(Some(Self::AskSpace(ItemId::new(body.read_i32()?)))),
             WANT_SPACE => return Ok(Some(Self::WantSpace(ItemId::new(body.read_i32()?)))),
             CANCEL_SPACE => return Ok(Some(Self::CancelSpace(ItemId::new(body.read_i32()?)))),

@@ -102,6 +102,8 @@ pub(super) struct Visitor<C> {
     pub(super) wired: WiredPass,
     /// What they did last that wired remembers for a while, and the pulse that was in.
     pub(super) lately: Option<(Action, u64)>,
+    /// The pulse from which they may give things another colour again.
+    pub(super) colours_at: u64,
     /// What their client understands of it.
     pub(super) understands: Understanding,
     /// How many of its messages they have been shown.

@@ -326,6 +326,7 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 stage: polaris_game::furniture::Stage::default(),
                 leads_to: None,
                 crest: None,
+                colour: None,
             };
             let placement = if let [x, y, rotation] = spot
                 && !x.starts_with(':')

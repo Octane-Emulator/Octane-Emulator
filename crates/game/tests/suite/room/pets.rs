@@ -170,6 +170,7 @@ fn furniture(
             stage: polaris_game::furniture::Stage::default(),
             leads_to: None,
             crest: None,
+            colour: None,
         },
         position,
         rotation: Direction::South,

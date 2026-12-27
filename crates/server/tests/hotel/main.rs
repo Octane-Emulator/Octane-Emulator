@@ -16,6 +16,7 @@ mod buying;
 mod chat;
 mod clothing;
 mod club;
+mod colouring;
 mod commands;
 mod cracking;
 mod deals;

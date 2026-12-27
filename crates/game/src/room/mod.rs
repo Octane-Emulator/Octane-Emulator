@@ -40,6 +40,7 @@ mod building;
 mod chance;
 mod chore;
 mod clock;
+mod colouring;
 mod command;
 mod cracking;
 mod curios;
@@ -83,6 +84,7 @@ pub(crate) use building::has_many;
 pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use chore::Handling;
+pub use colouring::Reach as ColourReach;
 pub use command::{Arrival, Command, Placement, Purpose};
 pub use cracking::Broken;
 pub use curios::Endowment;
@@ -332,6 +334,7 @@ impl<C: Client> Room<C> {
             keys: arrival.keys,
             wired: arrival.wired,
             lately: None,
+            colours_at: 0,
             understands: arrival.understands,
             ration: Ration::default(),
             tools: building::Tools::default(),
@@ -729,11 +732,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
                 self.show_out(Departure::Asked, |visitor| visitor.visit == visit);
             }
             Command::Walk(visit, to) => self.walk(visit, to),
-            Command::Understand(visit, what) => {
-                if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
-                    visitor.understands = what;
-                }
-            }
+            Command::Understand(visit, what) => self.understand(visit, what),
             Command::Look(visit, at) => self.look(visit, at),
             Command::Say(visit, line) => self.say(visit, *line),
             Command::SayNothing(visit) => self.say_nothing(visit),
@@ -763,6 +762,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::UseUp(visit, item, end) => self.use_up(visit, item, end),
             Command::Unpack(item, unpacked) => self.unpack(item, *unpacked),
             Command::Endow(visit, endowment) => self.endow(visit, endowment),
+            Command::Recolour(visit, item, reach, to) => self.recolour(visit, item, reach, to),
             Command::AskSpace(visit, item) => self.ask_space(visit, item),
             Command::WantSpace(visit, item) => self.want_space(visit, item),
             Command::CancelSpace(visit, item) => self.cancel_space(visit, item),

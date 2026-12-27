@@ -54,6 +54,7 @@ fn teleporter(
             stage: Stage::default(),
             leads_to: Some(to),
             crest: None,
+            colour: None,
         },
         position,
         z: 0.0,

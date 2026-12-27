@@ -130,6 +130,9 @@ impl Hotel {
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
             FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
             FurnitureRequest::Engrave(item, text) => self.engrave(id, item, &text, now),
+            FurnitureRequest::Recolour(item, reach, colour) => {
+                self.act(id, |visit| Command::Recolour(visit, item, reach, colour));
+            }
             FurnitureRequest::AskSpace(item) => {
                 self.act(id, |visit| Command::AskSpace(visit, item));
             }

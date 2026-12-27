@@ -164,6 +164,29 @@ fn of_rules(packet: &Packet) -> Option<(String, bool)> {
 }
 
 /// Reads a packet the way the client does, as far as the tests ask.
+/// Why nothing came of something, or that it is a cannonball that is told of.
+fn refused(body: &mut PacketReader<'_>) -> String {
+    if body.read_string().unwrap() == "cannon.png" {
+        return "a cannonball".to_owned();
+    }
+    body.read_i32().unwrap();
+    body.read_string().unwrap();
+    let why = body.read_string().unwrap();
+    let why = why.strip_prefix("builder.recolor.error.");
+    why.map_or_else(|| "refused".to_owned(), |why| format!("not painted: {why}"))
+}
+
+/// How many things are of which colour now.
+fn painted(body: &mut PacketReader<'_>) -> String {
+    assert_eq!(body.read_i32().unwrap(), 1);
+    let count = body.read_i32().unwrap();
+    for _ in 0..count {
+        body.read_i32().unwrap();
+    }
+    let parts = [(); 3].map(|()| body.read_i16().unwrap().to_string());
+    format!("{count} painted {}", parts.join(","))
+}
+
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
         .unwrap()
@@ -193,10 +216,8 @@ fn in_words(packet: &Packet) -> String {
             body.read_bytes(8).unwrap();
             format!("set to {}", body.read_string().unwrap())
         }
-        1992 => match &*body.read_string().unwrap() {
-            "cannon.png" => "a cannonball".to_owned(),
-            _ => "refused".to_owned(),
-        },
+        1992 => refused(&mut body),
+        181 => painted(&mut body),
         558 => "heights have changed".to_owned(),
         596 => "a box waits no more".to_owned(),
         3201 => "a box waits".to_owned(),

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::details::Details;
+use polaris_game::furniture::details::{Details, coloured};
 use polaris_game::furniture::{
     Crest, FloorItem, Limited, Mount, Owner, Shown, WallItem, WallPlace, rarity, seeded,
 };
@@ -279,6 +279,13 @@ impl Catalogue {
         } else {
             article.definition.kind.begins_in(stored.state)
         };
+        let is_colourable = article.definition.kind.shown == Shown::Details(Details::Colour);
+        let (state, colour) = if is_colourable {
+            let (state, colour) = coloured(&state);
+            (state.to_owned(), colour)
+        } else {
+            (state, None)
+        };
         let item = Item {
             id: ItemId::new(stored.id),
             definition: Arc::clone(&article.definition),
@@ -287,6 +294,7 @@ impl Catalogue {
                 name: Arc::clone(name),
             },
             state,
+            colour,
             limited: stored.limited,
             rented_for: stored.rented_until.map_or(-1, |until| {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)

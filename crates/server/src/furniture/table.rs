@@ -14,7 +14,7 @@ use polaris_persistence::Prepared;
 
 use super::letting::{Hindrance, Let, Tenancy};
 use super::rental::{self, Extended, Extension};
-use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem};
+use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
 use crate::purse::{Verdict, table::book_within};
 use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
@@ -289,7 +289,12 @@ pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
         "UPDATE items SET user_id = ?, room_id = 0, extra_data = ?, \
              wired_data = IF(?, '', wired_data) \
          WHERE id = ?",
-        (item.owner.id, &item.state, is_wired, item.id.get()),
+        (
+            item.owner.id,
+            item.saved_state().into_owned(),
+            is_wired,
+            item.id.get(),
+        ),
     )?)
 }
 
@@ -468,6 +473,11 @@ fn article(row: &mut Columns, cracks: &mut HashMap<i32, Cracks>) -> Result<Artic
                 costumes: Service::costumes(&details)
                     .filter(|_| behaviour.eq_ignore_ascii_case("effect_gate")),
                 cracks: cracks.remove(&id),
+                colours: if Make::of(&behaviour, &name) == Make::Coloured {
+                    palette(&name)
+                } else {
+                    Vec::new()
+                },
                 parcel: Parcel::of(&name, &details),
                 burns_for: if behaviour.eq_ignore_ascii_case("fireworks") {
                     details.parse().unwrap_or(BURNS_FOR)
