@@ -68,6 +68,9 @@ pub(crate) fn delete(conn: &mut Conn, room: i32) -> Result<(), StoreError> {
     for statement in [
         "DELETE FROM rooms WHERE id = ?",
         "DELETE FROM room_models_custom WHERE id = ?",
+        "DELETE v FROM room_competition_votes v \
+             JOIN room_competition_entries e ON e.id = v.entry_id WHERE e.room_id = ?",
+        "DELETE FROM room_competition_entries WHERE room_id = ?",
         "UPDATE users SET home_room = 0 WHERE home_room = ?",
         "DELETE FROM room_rights WHERE room_id = ?",
         "DELETE FROM room_votes WHERE room_id = ?",

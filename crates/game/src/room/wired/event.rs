@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use super::signals::Carried;
 use crate::furniture::ItemId;
 use crate::room::bot::BotId;
 use crate::room::pet::PetId;
@@ -28,6 +29,10 @@ pub(in crate::room) enum Cause {
     Entered,
     /// Somebody is about to leave.
     Left,
+    /// A piece of furniture that wired moves has run into somebody.
+    Collided,
+    /// A signal has come to an antenna.
+    Signalled,
 }
 
 /// Somebody in the room.
@@ -48,6 +53,8 @@ pub(in crate::room) struct Event {
     pub(super) item: Option<ItemId>,
     /// What was said.
     pub(super) said: Option<Arc<str>>,
+    /// What came along with it, if it is a signal.
+    pub(super) signal: Option<Arc<Carried>>,
     /// Whether wired did it.
     pub(super) is_by_wired: bool,
 }
@@ -60,6 +67,7 @@ impl Event {
             who,
             item: None,
             said: None,
+            signal: None,
             is_by_wired: false,
         }
     }
@@ -77,6 +85,15 @@ impl Event {
         Self {
             said: Some(words.into()),
             ..Self::new(Cause::Said, Some(who))
+        }
+    }
+
+    /// A signal about somebody, or about nobody, has come to an antenna.
+    pub(super) fn signal(antenna: ItemId, who: Option<Who>, carried: Arc<Carried>) -> Self {
+        Self {
+            item: Some(antenna),
+            signal: Some(carried),
+            ..Self::new(Cause::Signalled, who)
         }
     }
 

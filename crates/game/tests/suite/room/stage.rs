@@ -8,7 +8,8 @@ use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
-    Pace, Position, Presence, Profile, Rights, Room, Settings, VisitId, Voice, WiredPass,
+    Pace, Position, Presence, Profile, Rights, Room, Settings, Understanding, VisitId, Voice,
+    WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, Tick};
@@ -259,6 +260,19 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             .join(" "),
         1534 => format!("put down {}", body.read_i32().unwrap()),
         2703 => format!("picked up {}", body.read_string().unwrap()),
+        3999 => (0..body.read_i32().unwrap())
+            .map(|_| {
+                let [sort, _, _, x, y] = std::array::from_fn(|_| body.read_i32().unwrap());
+                let [_, z] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
+                if sort == 0 {
+                    let [id, _, _, _, pace] = std::array::from_fn(|_| body.read_i32().unwrap());
+                    return format!("{id} rides to {x},{y} at {z} in {pace}");
+                }
+                let [id, _, pace, _, _, _] = std::array::from_fn(|_| body.read_i32().unwrap());
+                format!("{id} slides to {x},{y} at {z} in {pace}")
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
         other => panic!("a packet the tests do not know: {other}"),
     }
 }
@@ -321,6 +335,7 @@ fn profile(id: i32) -> Profile {
         name_style: NameStyle::default(),
         favourite_group: None,
         group_role: GroupRole::None,
+        groups: Vec::new(),
         achievement_score: 0,
         badge_rank: None,
     }
@@ -335,6 +350,7 @@ pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
         ears: Ears::default(),
         words: Words::default(),
         wired: WiredPass::default(),
+        understands: Understanding::default(),
         effect: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),

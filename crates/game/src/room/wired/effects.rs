@@ -95,6 +95,65 @@ impl<C: Client> Room<C> {
                 }
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
+            Deed::Signal { signal, .. } => self.send_signal(scene, id, signal),
+            Deed::Restore(was) => {
+                let picked = was.looks.iter().map(|looks| looks.id);
+                let furniture = self.furniture_from(was.source, picked, scene);
+                let manner = self.manner_of(id, scene);
+                self.restore(&manner, was, &furniture, scene.event.who);
+            }
+            Deed::Move {
+                picks,
+                heading,
+                turn,
+            } => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.nudge(id, &manner, furniture, *heading, *turn);
+            }
+            Deed::Chase(picks) => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.chase(id, &manner, furniture);
+            }
+            Deed::Flee(picks) => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.flee(&manner, furniture);
+            }
+            Deed::Patrol(patrol) => {
+                let picked = patrol.courses.iter().map(|course| course.id);
+                let furniture = self.furniture_from(patrol.source, picked, scene);
+                let manner = self.manner_of(id, scene);
+                self.patrol(id, &manner, patrol, &furniture);
+            }
+            Deed::Shift {
+                picks,
+                columns,
+                rows,
+            } => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.shift(&manner, furniture, *columns, *rows);
+            }
+            Deed::Raise { picks, lift } => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.raise(&manner, furniture, *lift);
+            }
+            Deed::MoveTogether(flock) => self.move_together(id, flock, scene),
+            Deed::StepTogether { picks, way } => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.step_together(&manner, &furniture, *way);
+            }
+            Deed::Join { picks, side, gap } => {
+                let beside = self.furniture_for(picks, scene);
+                if let Some(item) = scene.event.item {
+                    let manner = self.manner_of(id, scene);
+                    self.join(id, &manner, item, &beside, *side, *gap);
+                }
+            }
         }
     }
 
@@ -110,7 +169,7 @@ impl<C: Client> Room<C> {
         }
         let states = definition.states;
         if states <= 1
-            || definition.kind.resists_wired
+            || !definition.kind.yields.to_change
             || is_one_of(item, &NEVER_TOGGLED)
             || self.is_held_down(id)
         {
@@ -122,7 +181,9 @@ impl<C: Client> Room<C> {
             item.state.parse::<i32>().ok()
         };
         let next = match (state, backwards) {
-            // What has a state that is no number begins again with the first, as if somebody used it.
+            // What has a state that is no number begins again with the first, as if somebody used it. A
+            // promise is no less of one for that.
+            (None, _) if definition.kind.nature == Nature::Promise => return,
             (None, true) => return,
             (None, false) => 1,
             (Some(state), true) => state.saturating_sub(1).rem_euclid(states),
@@ -139,7 +200,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let is_touched = is_one_of(item, &ALWAYS_SHUFFLED)
-            || !(item.definition.kind.resists_wired || is_one_of(item, &NEVER_SHUFFLED));
+            || (item.definition.kind.yields.to_change && !is_one_of(item, &NEVER_SHUFFLED));
         if !is_touched {
             return;
         }
@@ -160,7 +221,13 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts something in a state, and tells everybody: of the whole piece, or of the state alone.
-    fn put_in_state(&mut self, id: ItemId, state: String, who: Option<Who>, is_drawn_anew: bool) {
+    pub(super) fn put_in_state(
+        &mut self,
+        id: ItemId,
+        state: String,
+        who: Option<Who>,
+        is_drawn_anew: bool,
+    ) {
         self.ground.arrangement.set_state(id, state);
         if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
             if is_drawn_anew || item.item.limited.is_some() {
@@ -196,6 +263,7 @@ impl<C: Client> Room<C> {
             Who::Bot(_) | Who::Pet(_) => None,
         };
         let cycle = self.wired.clock.cycle();
+        let is_signalled = scene.event.signal.is_some();
         if message.to_everybody {
             if about.is_empty() && message.users != UserSource::Trigger {
                 return;
@@ -204,7 +272,9 @@ impl<C: Client> Room<C> {
             if let Some(Who::Bot(bot)) = about.first() {
                 if self.wired.ration.admits(cycle) {
                     let text = self.filled_in(message, &name.unwrap_or_default(), scene);
-                    self.wired.news.words(Words::Speech(*bot, text));
+                    self.wired
+                        .news
+                        .words(Words::Speech(*bot, text), is_signalled);
                 }
                 return;
             }
@@ -232,15 +302,22 @@ impl<C: Client> Room<C> {
         }
         let name = about.unwrap_or(&reader.profile.name).to_owned();
         let text = self.filled_in(message, &name, scene);
-        self.whisper(visit, text, message.bubble, message.width);
+        let is_signalled = scene.event.signal.is_some();
+        if let Some(words) = self.whisper(visit, text, message.bubble, message.width) {
+            self.wired.news.words(words, is_signalled);
+        }
     }
 
-    /// Has somebody read something in a bubble over their own head, and wakes them.
-    fn whisper(&mut self, visit: VisitId, text: String, bubble: i32, width: Option<u8>) {
+    /// What somebody is to read in a bubble over their own head, which wakes them.
+    fn whisper(
+        &mut self,
+        visit: VisitId,
+        text: String,
+        bubble: i32,
+        width: Option<u8>,
+    ) -> Option<Words> {
         self.wake(Who::Visitor(visit));
-        let Some(reader) = self.visitor(visit) else {
-            return;
-        };
+        let reader = self.visitor(visit)?;
         let line = Line {
             voice: Voice::Whisper(reader.profile.id),
             text,
@@ -249,9 +326,8 @@ impl<C: Client> Room<C> {
             colour: String::new(),
         };
         let packet = packet::line_as_wide(&line, reader.unit.id(), &NameStyle::default(), width);
-        if let Some(packet) = self.sound(packet) {
-            self.wired.news.words(Words::Message(visit, packet));
-        }
+        let packet = self.sound(packet)?;
+        Some(Words::Message(visit, packet))
     }
 
     /// The text of a message with everything filled in.
@@ -279,7 +355,7 @@ impl<C: Client> Room<C> {
             is_owner.then(|| rules.owner_unkickable.clone())
         };
         if let Some(why_not) = why_not {
-            self.whisper(visit, why_not, Message::USUAL_BUBBLE, None);
+            self.remark(visit, why_not);
             return;
         }
 
@@ -287,7 +363,14 @@ impl<C: Client> Room<C> {
         self.wired.plan(due, Job::Kick(visit));
         self.glow(Who::Visitor(visit), GLOW, due);
         if !message.is_empty() {
-            self.whisper(visit, message.to_owned(), Message::USUAL_BUBBLE, None);
+            self.remark(visit, message.to_owned());
+        }
+    }
+
+    /// Has somebody read what is said about their being shown out.
+    fn remark(&mut self, visit: VisitId, text: String) {
+        if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
+            self.wired.news.words(words, false);
         }
     }
 }

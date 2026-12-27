@@ -1,17 +1,20 @@
 //! What a client is shown of a wired box, what the box is set to when somebody sends the form back, and
 //! how that is written down.
 //!
-//! `tests/golden/wired.txt` goes through one box after the other: a `:` is followed by what a client is
-//! shown of it, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form
-//! somebody sends in for it and a `*` by the answer. `again` is another box of the same kind.
+//! `tests/golden/wired.txt`, `wired_movers.txt` for what moves furniture and `wired_flights.txt` for what
+//! moves it in groups, along curves and through the air and `wired_selectors.txt` for what finds something
+//! or signals go through one box after the other: a `:` is followed by what a client is shown of it, a `=` by the text it is written down as, a `<` by one it is
+//! read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is another box of
+//! the same kind.
 
 use std::fmt::Write;
 use std::sync::Arc;
 
-use polaris_game::furniture::wired::{BoxKind, Fault, FormLimits, Setup, sheet};
+use polaris_game::furniture::wired::sheet::{self, Around};
+use polaris_game::furniture::wired::{BoxKind, Fault, FormLimits, Setup};
 use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
-use polaris_protocol::PacketReader;
+use polaris_protocol::{Packet, PacketReader, WriteError};
 use polaris_server::account::{Account, Grant, Rank};
 use polaris_server::chat::Editor;
 use polaris_server::wired::{form, stored};
@@ -19,12 +22,18 @@ use polaris_server::{House, Settings, sample};
 use serde_json::Value;
 
 const GOLDEN: &str = include_str!("../golden/wired.txt");
+const MOVERS: &str = include_str!("../golden/wired_movers.txt");
+const FLIGHTS: &str = include_str!("../golden/wired_flights.txt");
+const SELECTORS: &str = include_str!("../golden/wired_selectors.txt");
+
+/// What another box in the room is set to, for those that count who sends them something.
+const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
 
 /// Something on the floor: number, article, behaviour, state, square, height and rotation.
 type Standing = (i32, i32, &'static str, &'static str, (u16, u16), f64, i32);
 
 /// The furniture in the room the boxes are in.
-const FLOOR: [Standing; 8] = [
+const FLOOR: [Standing; 10] = [
     (101, 1, "default", "1", (1, 1), 0.0, 2),
     (102, 1, "default", "0", (2, 1), 0.5, 4),
     (103, 2, "default", "0", (3, 1), 0.0, 0),
@@ -33,7 +42,16 @@ const FLOOR: [Standing; 8] = [
     (106, 5, "teleport", "0", (6, 1), 0.0, 0),
     (107, 6, "default", "0", (1, 3), 0.0, 0),
     (108, 7, "trophy", "Prova\t1-1-2020\tciao", (2, 3), 0.0, 0),
+    (111, 9, "antenna", "0", (4, 3), 0.0, 0),
+    (112, 9, "antenna", "0", (5, 3), 0.0, 0),
 ];
+
+/// What the furniture that was picked for a box is written down as.
+const PICKS: [&str; 2] = ["itemIds", "pickedFurniIds"];
+
+/// People no box can be about: the whole room, where the client has no such choice. One box keeps the number
+/// all the same, and is about whoever set it off.
+const STRAY_USERS: &str = r#""userSource":900"#;
 
 /// What hangs in it.
 const WALLS: [(i32, &str, &str); 2] = [
@@ -123,6 +141,22 @@ impl Bench {
         self.setup.kind()
     }
 
+    /// What a client is shown of the box. There is another beside it that hears what people say, and one
+    /// somewhere else that sends a signal.
+    fn sheet(&self) -> Result<Packet, WriteError> {
+        let named = |name: &str| BoxKind::named(name).unwrap();
+        let hears = Setup::fresh(named("wf_trg_says_something"));
+        let sends = stored::read(named("wf_act_send_signal"), SENDER, &self.arrangement).unwrap();
+        let around = Around::of(&self.setup, [&hears], [&hears, &sends]);
+        sheet::sheet(
+            &self.shown,
+            &self.setup,
+            self.is_fresh,
+            around,
+            &self.arrangement,
+        )
+    }
+
     fn another(&mut self) {
         self.setup = Setup::fresh(self.kind());
         self.is_fresh = true;
@@ -130,11 +164,26 @@ impl Bench {
     }
 
     /// A text that cannot be read is as if nobody had set the box here. The emulator does any of several
-    /// things, and with a delay that is none keeps it for one of the boxes.
+    /// things, and with a delay that is none keeps it for some of the boxes.
     fn read(&mut self, text: &str) {
         let setup = stored::read(self.kind(), text, &self.arrangement);
+        let keeps_negative_delay = [
+            "wf_act_kick_user",
+            "wf_act_move_rotate",
+            "wf_act_chase",
+            "wf_act_flee",
+            "wf_act_move_furni_to",
+            "wf_act_rel_mov",
+        ];
+        let is_patrol = self.behaviour == "wf_act_move_to_dir";
+        let is_group = self.behaviour.contains("group");
         self.is_apart = setup.is_none()
-            || (self.behaviour == "wf_act_kick_user" && text.contains(r#""delay":-4"#));
+            // These two keep any number for a source, and then go by what set them off.
+            || (is_group && text.contains("Source\":77"))
+            || (keeps_negative_delay.contains(&self.behaviour) && text.contains(r#""delay":-4"#))
+            // It keeps what is no direction and no detour.
+            || (is_patrol && text.starts_with("1\t0\t9"))
+            || (is_patrol && text.starts_with('{') && !text.contains("start_direction"));
         self.setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
         self.is_fresh = false;
     }
@@ -168,7 +217,11 @@ impl Bench {
     /// Compares what a client is shown. The emulator has the furniture whose looks it has recorded in
     /// no order, and it is put in one.
     fn compare_sheet(&mut self, line: usize, ours: &str, theirs: &str) {
-        if self.behaviour.contains("match_snap") {
+        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir"];
+        if has_recorded
+            .iter()
+            .any(|name| self.behaviour.contains(name))
+        {
             self.compare(
                 line,
                 &with_picks_in_order(ours),
@@ -194,17 +247,91 @@ impl Bench {
 }
 
 /// What a box is written down as, without what makes no difference: the order of furniture that was
-/// recorded, a piece that is there twice, and a text that is not there at all.
+/// recorded, a piece that is there twice, a text that is not there at all, and which way something goes that
+/// goes nowhere.
 fn in_order(text: &str) -> String {
-    let mut fields: serde_json::Map<String, Value> = serde_json::from_str(text).unwrap();
-    if let Some(Value::Array(settings)) = fields.get_mut("settings") {
-        settings.sort_by_key(|was| was["item_id"].as_i64());
+    if text.is_empty() {
+        return String::new();
     }
-    if let Some(Value::Array(ids)) = fields.get_mut("itemIds") {
-        ids.dedup();
+    let mut fields: serde_json::Map<String, Value> = serde_json::from_str(text).unwrap();
+    for recorded in ["settings", "items"] {
+        if let Some(Value::Array(settings)) = fields.get_mut(recorded) {
+            settings.sort_by_key(|was| was["item_id"].as_i64());
+        }
+    }
+    if let Some(Value::Array(items)) = fields.get_mut("items") {
+        // In the hotel the file is from, what hangs on the walls is on a square as well.
+        let is_wall = |was: &Value| WALLS.iter().any(|(id, _, _)| was["item_id"] == *id);
+        for was in items.iter_mut().filter(|was| is_wall(was)) {
+            was["x"] = Value::Null;
+            was["y"] = Value::Null;
+        }
+        // A piece that was recorded without its state has one here that is empty.
+        for was in items.iter_mut().filter_map(Value::as_object_mut) {
+            was.retain(|_, value| *value != Value::String(String::new()));
+        }
+    }
+    for picks in PICKS {
+        if let Some(Value::Array(ids)) = fields.get_mut(picks) {
+            keep_once(ids);
+        }
+    }
+    if let Some(Value::Array(squares)) = fields.get_mut("tileOffsets") {
+        // What is no square is none here either.
+        squares.retain(|square| square.as_array().is_some_and(|square| square.len() == 2));
+    }
+    settle_antennas(&mut fields);
+    if fields.contains_key("filterExisting") {
+        // A selector waits for nothing, whatever is written there.
+        fields.insert("delay".to_owned(), Value::from(0));
+    }
+    for (distance, way) in [
+        ("horizontalDistance", "horizontalDirection"),
+        ("verticalDistance", "verticalDirection"),
+    ] {
+        if fields.get(distance).is_some_and(|distance| *distance == 0) {
+            fields.remove(way);
+        }
     }
     fields.retain(|_, value| *value != Value::String(String::new()));
     Value::Object(fields).to_string()
+}
+
+/// The number of an antenna by itself is as good as that antenna picked, and that of one that is not there
+/// is as good as none.
+fn settle_antennas(fields: &mut serde_json::Map<String, Value>) {
+    let number = |id: &Value| id.as_i64().filter(|&id| id > 1);
+    let antenna = fields.get("antennaSource").and_then(number);
+    let is_picked = |ids: &Value| ids.as_array().is_some_and(|ids| !ids.is_empty());
+    let (Some(antenna), false) = (antenna, fields.get("itemIds").is_some_and(is_picked)) else {
+        return;
+    };
+    if FLOOR.iter().any(|&(id, ..)| i64::from(id) == antenna) {
+        fields.insert("itemIds".to_owned(), Value::from(vec![antenna]));
+    } else {
+        fields.insert("antennaSource".to_owned(), Value::from(0));
+    }
+}
+
+/// Whether a box is written down with a piece that is there twice.
+fn has_a_piece_twice(text: &str) -> bool {
+    let fields: Option<Value> = serde_json::from_str(text).ok();
+    PICKS.iter().any(|picks| {
+        let ids = fields.as_ref().and_then(|fields| fields.get(picks));
+        let mut ids = ids.and_then(Value::as_array).cloned().unwrap_or_default();
+        let count = ids.len();
+        keep_once(&mut ids);
+        ids.len() < count
+    })
+}
+
+fn keep_once(ids: &mut Vec<Value>) {
+    let mut seen = Vec::new();
+    ids.retain(|id| {
+        let is_new = !seen.contains(id);
+        seen.push(id.clone());
+        is_new
+    });
 }
 
 /// A sheet with the furniture on it sorted: how many pieces can be picked comes first, and then how many
@@ -220,7 +347,7 @@ fn with_picks_in_order(sheet: &str) -> String {
 }
 
 /// A packet as the file has it: its number, and the rest of it.
-fn line_of(packet: &polaris_protocol::Packet) -> String {
+fn line_of(packet: &Packet) -> String {
     let frame = crate::hex(packet);
     let header = u16::from_str_radix(&frame[8..12], 16).unwrap();
     format!("{header} {}", &frame[12..])
@@ -233,6 +360,25 @@ fn bytes(hex: &str) -> Vec<u8> {
 
 #[test]
 fn boxes_are_shown_and_written_down_the_same() {
+    replay(GOLDEN);
+}
+
+#[test]
+fn boxes_that_move_furniture_are_too() {
+    replay(MOVERS);
+}
+
+#[test]
+fn boxes_that_move_it_in_groups_and_through_the_air_are_too() {
+    replay(FLIGHTS);
+}
+
+#[test]
+fn boxes_that_find_something_and_signal_are_too() {
+    replay(SELECTORS);
+}
+
+fn replay(golden: &'static str) {
     // The hotel the file is from has room for longer goodbyes than most.
     let settings = [("hotel.wired.message.max_length", "500")];
     let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
@@ -251,7 +397,7 @@ fn boxes_are_shown_and_written_down_the_same() {
         answer: String::new(),
         faults: Vec::new(),
     };
-    for (index, line) in GOLDEN.lines().enumerate() {
+    for (index, line) in golden.lines().enumerate() {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
@@ -268,19 +414,24 @@ fn boxes_are_shown_and_written_down_the_same() {
             }
             "=" | ":" if rest == "!" || bench.is_apart => {}
             ":" => {
-                let ours = sheet::sheet(
-                    &bench.shown,
-                    &bench.setup,
-                    bench.is_fresh,
-                    true,
-                    &bench.arrangement,
-                );
+                let ours = bench.sheet();
                 bench.compare_sheet(line_number, &line_of(&ours.unwrap()), rest);
             }
             "=" => {
-                let ours = in_order(&stored::write(&bench.setup));
-                let theirs = in_order(&crate::Fields(rest.split('\t')).unescaped());
+                let ours = stored::write(&bench.setup);
+                let has_it_twice = has_a_piece_twice(rest) && !has_a_piece_twice(&ours);
+                let ours = in_order(&ours);
+                let theirs = crate::Fields(rest.split('\t')).unescaped();
+                let is_stray = bench.behaviour.contains("group") && theirs.contains(STRAY_USERS);
+                let theirs = if is_stray {
+                    theirs.replace(STRAY_USERS, r#""userSource":0"#)
+                } else {
+                    theirs
+                };
+                let theirs = in_order(&theirs);
                 bench.compare(line_number, &ours, &theirs);
+                // The emulator shows such a box with what is not there, or there twice.
+                bench.is_apart = is_stray || has_it_twice;
             }
             "<" => bench.read(&crate::Fields(rest.split('\t')).unescaped()),
             ">" => bench.save(rest),

@@ -19,7 +19,14 @@ impl Trigger {
             Self::Every(..) | Self::At(..) => Cause::Time,
             Self::Enters(_) => Cause::Entered,
             Self::Leaves(_) => Cause::Left,
+            Self::Collides => Cause::Collided,
+            Self::Signalled(_) => Cause::Signalled,
         }
+    }
+
+    /// Whether somebody has to have set it off.
+    pub(super) const fn needs_somebody(&self) -> bool {
+        !matches!(self, Self::Every(..) | Self::At(..) | Self::Signalled(_))
     }
 
     /// Whether nobody hears a line that sets it off.
@@ -30,17 +37,22 @@ impl Trigger {
 
 impl<C: Client> Room<C> {
     /// Whether something is what a trigger waits for. It is something of the right sort already.
-    pub(super) fn is_awaited(&self, id: ItemId, trigger: &Trigger, event: &Event) -> bool {
+    pub(super) fn is_awaited(&mut self, id: ItemId, trigger: &Trigger, event: &Event) -> bool {
         match trigger {
             Trigger::Says(keyword) => self.is_said(keyword, event),
-            Trigger::WalksOn(picks) | Trigger::WalksOff(picks) => self.is_at(picks, event),
+            Trigger::WalksOn(picks) | Trigger::WalksOff(picks) => self.is_at(id, picks, event),
             Trigger::Clicks(picks) => match picks.source {
                 FurniSource::Trigger | FurniSource::SecondPicks => event.item == Some(id),
                 FurniSource::Picked => event.item.is_some_and(|item| picks.items.contains(&item)),
-                FurniSource::Selector | FurniSource::Signal => false,
+                FurniSource::Selector => {
+                    let found = self.found_beside(id, event);
+                    event.item.is_some_and(|item| found.contains(&item))
+                }
+                FurniSource::Signal => false,
             },
-            Trigger::Toggled(watch) | Trigger::Changed(watch) => self.is_seen(watch, event),
-            Trigger::Every(..) | Trigger::At(..) => true,
+            Trigger::Toggled(watch) | Trigger::Changed(watch) => self.is_seen(id, watch, event),
+            Trigger::Signalled(listening) => self.is_received(id, listening, event),
+            Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
             Trigger::Enters(name) | Trigger::Leaves(name) => {
                 let Some(Who::Visitor(visit)) = event.who else {
                     return false;
@@ -73,26 +85,30 @@ impl<C: Client> Room<C> {
 
     /// Whether it happened to some of these, or to what shares a square with some of them: whoever walks
     /// over a box that lies on a carpet has walked over the carpet.
-    fn is_at(&self, picks: &Picks, event: &Event) -> bool {
+    fn is_at(&mut self, id: ItemId, picks: &Picks, event: &Event) -> bool {
         let Some(item) = event.item else {
             return false;
         };
-        match picks.source {
-            FurniSource::Trigger | FurniSource::SecondPicks => true,
-            FurniSource::Selector | FurniSource::Signal => false,
-            FurniSource::Picked if picks.items.contains(&item) => true,
-            FurniSource::Picked => {
-                let arrangement = &self.ground.arrangement;
-                arrangement.floor_item(item).is_some_and(|item| {
-                    let mut beside = arrangement.at(item.position);
-                    beside.any(|other| picks.items.contains(&other.item.id))
-                })
+        let found;
+        let these = match picks.source {
+            FurniSource::Trigger | FurniSource::SecondPicks => return true,
+            FurniSource::Signal => return false,
+            FurniSource::Picked => &picks.items,
+            FurniSource::Selector => {
+                found = self.found_beside(id, event);
+                &found
             }
-        }
+        };
+        let arrangement = &self.ground.arrangement;
+        these.contains(&item)
+            || arrangement.floor_item(item).is_some_and(|item| {
+                let mut beside = arrangement.at(item.position);
+                beside.any(|other| these.contains(&other.item.id))
+            })
     }
 
     /// Whether it happened to something that is watched, and brought it into the state that matters.
-    fn is_seen(&self, watch: &Watch, event: &Event) -> bool {
+    fn is_seen(&mut self, id: ItemId, watch: &Watch, event: &Event) -> bool {
         let Some(item) = event.item else {
             return false;
         };
@@ -100,7 +116,8 @@ impl<C: Client> Room<C> {
         let is_watched = match watch.source {
             FurniSource::Trigger | FurniSource::SecondPicks => true,
             FurniSource::Picked => saved.is_some(),
-            FurniSource::Selector | FurniSource::Signal => false,
+            FurniSource::Selector => self.found_beside(id, event).contains(&item),
+            FurniSource::Signal => false,
         };
         let is_as_saved = || {
             let now = self.ground.arrangement.item(item);

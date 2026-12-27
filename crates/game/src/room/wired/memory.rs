@@ -1,10 +1,11 @@
 //! What a box remembers for as long as the room is open.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::clock::{Clock, pulses};
+use crate::floor::Direction;
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Beat, Setup, Trigger};
+use crate::furniture::wired::{Beat, Course, Setup, Trigger};
 use crate::room::chance::Chance;
 
 /// How many effects an extra remembers to have had their turn.
@@ -24,6 +25,16 @@ pub(super) struct Memory {
     choices: VecDeque<Vec<ItemId>>,
     /// The pulses the stack has gone off in.
     runs: VecDeque<u64>,
+    /// What it has moved, and the cycle that was in.
+    moved: (u64, BTreeSet<ItemId>),
+    /// Which way furniture went last that goes after people.
+    ways: BTreeMap<ItemId, Direction>,
+    /// Where furniture is going that goes on in one direction.
+    courses: BTreeMap<ItemId, Course>,
+    /// How far away from each piece another was put last.
+    gaps: BTreeMap<ItemId, u32>,
+    /// The occasion on which it last had somebody turn to where they throw something.
+    aimed_on: Option<u64>,
 }
 
 /// When a trigger that waits for a time is due.
@@ -50,6 +61,68 @@ impl Memory {
             self.acted_on = Some((clock.occasion(), clock.now()));
         }
         has_rested
+    }
+
+    /// Forgets where furniture was going, for the box has been set anew.
+    pub(super) fn set_out_anew(&mut self) {
+        self.courses.clear();
+        self.gaps.clear();
+    }
+
+    /// Whether it has moved a piece in this cycle already.
+    pub(super) fn has_moved(&self, id: ItemId, cycle: u64) -> bool {
+        self.moved.0 == cycle && self.moved.1.contains(&id)
+    }
+
+    /// It moves a piece.
+    pub(super) fn move_piece(&mut self, id: ItemId, cycle: u64) {
+        if self.moved.0 != cycle {
+            self.moved = (cycle, BTreeSet::new());
+        }
+        self.moved.1.insert(id);
+    }
+
+    /// The way a piece went last that goes after people.
+    pub(super) fn way(&self, id: ItemId) -> Option<Direction> {
+        self.ways.get(&id).copied()
+    }
+
+    /// A piece sets out some way.
+    pub(super) fn set_out(&mut self, id: ItemId, way: Direction) {
+        self.ways.insert(id, way);
+    }
+
+    /// Where a piece is going.
+    pub(super) fn course(&self, id: ItemId) -> Option<Course> {
+        self.courses.get(&id).copied()
+    }
+
+    /// Remembers where these are going.
+    pub(super) fn keep_courses(&mut self, courses: &[Course]) {
+        self.courses
+            .extend(courses.iter().map(|course| (course.id, *course)));
+    }
+
+    /// How far away from a piece another was put last.
+    pub(super) fn gap(&self, id: ItemId) -> Option<u32> {
+        self.gaps.get(&id).copied()
+    }
+
+    /// Remembers how far away from a piece another has been put.
+    pub(super) fn keep_gap(&mut self, id: ItemId, gap: u32) {
+        self.gaps.insert(id, gap);
+    }
+
+    /// Whether somebody may turn to where they throw something. They do once for each time a stack goes off.
+    pub(super) fn may_aim(&mut self, firing: u64) -> bool {
+        self.aimed_on.replace(firing) != Some(firing)
+    }
+
+    /// Something has left the room.
+    pub(super) fn forget(&mut self, id: ItemId) {
+        self.ways.remove(&id);
+        self.courses.remove(&id);
+        self.gaps.remove(&id);
     }
 
     /// Starts the timer of a box that has just been set, or put in the room. It goes by the clocks of the

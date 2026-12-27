@@ -1,5 +1,6 @@
 //! One piece of furniture in the catalogue, of which people own copies.
 
+use super::facing::Drawing;
 use super::kind::Kind;
 
 /// Where a piece of furniture goes.
@@ -46,6 +47,8 @@ pub struct Definition {
     pub states: i32,
     /// How it behaves.
     pub kind: Kind,
+    /// Which ways it is drawn facing.
+    pub drawing: Drawing,
 }
 
 impl Definition {

@@ -26,6 +26,8 @@ pub struct Profile {
     pub favourite_group: Option<Group>,
     /// Their place in the group the room belongs to.
     pub group_role: GroupRole,
+    /// The numbers of all the groups they are in.
+    pub groups: Vec<i32>,
     /// Their achievement score.
     pub achievement_score: i32,
     /// Their place on the leaderboard of badges, if they are on it.

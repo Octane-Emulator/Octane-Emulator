@@ -165,6 +165,11 @@ impl Catalogue {
         let name = names
             .entry(stored.owner)
             .or_insert_with(|| stored.owner_name.into());
+        let state = if stored.state.is_empty() {
+            "0".to_owned()
+        } else {
+            article.definition.kind.begins_in(stored.state)
+        };
         let item = Item {
             id: ItemId::new(stored.id),
             definition: Arc::clone(&article.definition),
@@ -172,11 +177,7 @@ impl Catalogue {
                 id: stored.owner,
                 name: Arc::clone(name),
             },
-            state: if stored.state.is_empty() {
-                "0".to_owned()
-            } else {
-                stored.state
-            },
+            state,
             limited: stored.limited,
             rented_for: stored.rented_until.map_or(-1, |until| {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)

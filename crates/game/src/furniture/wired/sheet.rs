@@ -5,9 +5,15 @@
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::form::Fault;
-use super::kind::{BoxKind, EffectKind, Family};
-use super::setup::{Aspects, Beat, Check, Deed, Extra, Matching, Quantifier, Setup, Trigger};
-use super::source::{Picks, UserSource};
+use super::kind::{BoxKind, EffectKind, Family, PICKS};
+use super::selector::{Filter, Selector, Sought, Surroundings};
+use super::setup::{
+    Aspects, Beat, Check, Deed, Extra, Flock, Matching, Physics, Quantifier, Setup, Snapshot,
+    Trigger,
+};
+use super::signal::Signal;
+use super::source::{FurniSource, Picks, Source, UserSource};
+use super::variable::Variable;
 use crate::furniture::{Arrangement, FloorItem, ItemId};
 
 const REFUSED: Header = Header::new(156);
@@ -17,6 +23,7 @@ const SAVED: Header = Header::new(1155);
 const EFFECT: Header = Header::new(1434);
 const OPEN: Header = Header::new(1830);
 const EXTRA: Header = Header::new(2168);
+const SELECTOR: Header = Header::new(2509);
 
 /// The number of the part of a form that lists what can be written in a message for something else
 /// to be put in its place.
@@ -25,26 +32,67 @@ const PLACEHOLDERS: i32 = 7;
 /// What stands in a message for what somebody has said.
 const SAID: &str = "trigger_text";
 
+/// How many effects can send to one trigger.
+const MOST_SENDERS: i32 = 0;
+
 /// The width of a speech bubble that is for the client to say.
 const ANY_WIDTH: i32 = -1;
 
 /// What a form has on it when it is opened.
 #[derive(Debug, Default)]
 struct Sheet {
+    /// How many pieces can be picked, where that is not always the same for a kind of box.
+    most_picks: Option<i32>,
     picks: Vec<ItemId>,
     second_picks: Vec<ItemId>,
     text: String,
     numbers: Vec<i32>,
     furni_sources: Vec<i32>,
     user_sources: Vec<i32>,
+    variables: Vec<String>,
     delay: i32,
     quantifier: Quantifier,
+}
+
+/// What there is around a box that is said on its form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Around {
+    /// Whether a trigger that hears what people say lies with it.
+    pub hears: bool,
+    /// How many effects send signals to it.
+    pub senders: usize,
+}
+
+impl Around {
+    /// What there is around a box, `beside` being what the boxes on its square are set to and `all` what
+    /// those in the room are.
+    pub fn of<'a>(
+        setup: &Setup,
+        beside: impl IntoIterator<Item = &'a Setup>,
+        all: impl IntoIterator<Item = &'a Setup>,
+    ) -> Self {
+        let mut beside = beside.into_iter();
+        let hears = beside.any(|beside| matches!(beside, Setup::Trigger(Trigger::Says(_))));
+        let senders = match setup {
+            Setup::Trigger(Trigger::Signalled(listening)) => {
+                let is_heard = |setup: &&Setup| match setup {
+                    Setup::Effect(effect) => {
+                        matches!(&effect.deed, Deed::Signal { signal, .. } if listening.hears(signal))
+                    }
+                    _ => false,
+                };
+                all.into_iter().filter(is_heard).count()
+            }
+            _ => 0,
+        };
+        Self { hears, senders }
+    }
 }
 
 /// The form of a box, filled in with what it is set to.
 ///
 /// One that nobody has set yet starts with what is usual on such a form, which is not always what the
-/// box does until somebody has. `hears` is whether a trigger that hears what people say lies with it.
+/// box does until somebody has.
 ///
 /// # Errors
 ///
@@ -53,7 +101,7 @@ pub fn sheet(
     shown: &FloorItem,
     setup: &Setup,
     is_fresh: bool,
-    hears: bool,
+    around: Around,
     arrangement: &Arrangement,
 ) -> Result<Packet, WriteError> {
     let kind = setup.kind();
@@ -64,8 +112,16 @@ pub fn sheet(
             sheet.numbers = traits.numbers.to_vec();
         }
         if !traits.furni.is_empty() {
-            sheet.furni_sources = traits.furni.iter().map(|lot| lot.usual.number()).collect();
+            sheet.furni_sources = traits.furni.iter().map(|lot| lot.usual).collect();
         }
+        if let Some(people) = traits.people {
+            sheet.user_sources = vec![people.usual];
+        }
+    }
+    if let (Setup::Trigger(Trigger::Signalled(_)), Some(senders)) =
+        (setup, sheet.numbers.get_mut(1))
+    {
+        *senders = length(around.senders);
     }
 
     let header = match kind.family() {
@@ -73,6 +129,7 @@ pub fn sheet(
         Family::Effect => EFFECT,
         Family::Condition => CONDITION,
         Family::Extra => EXTRA,
+        Family::Selector => SELECTOR,
     };
     let mut packet = PacketWriter::with_capacity(header, 160 + sheet.text.len());
     let on_the_wire = |id: &ItemId| {
@@ -82,7 +139,7 @@ pub fn sheet(
             id.get()
         }
     };
-    packet.write_i32(traits.picks);
+    packet.write_i32(sheet.most_picks.unwrap_or(traits.picks));
     for picks in [&sheet.picks, &sheet.second_picks] {
         let ids: Vec<i32> = picks.iter().map(on_the_wire).collect();
         numbers(&mut packet, &ids);
@@ -91,15 +148,21 @@ pub fn sheet(
     packet.write_i32(shown.item.id.get());
     packet.write_string(&sheet.text)?;
     numbers(&mut packet, &sheet.numbers);
-    // Variables, which there are none of yet.
-    packet.write_i32(0);
+    packet.write_i32(length(sheet.variables.len()));
+    for variable in &sheet.variables {
+        packet.write_string(variable)?;
+    }
     numbers(&mut packet, &sheet.furni_sources);
     numbers(&mut packet, &sheet.user_sources);
     packet.write_i32(traits.code);
-    match kind.family() {
-        Family::Effect => packet.write_i32(sheet.delay),
-        Family::Condition => packet.write_i32(quantifier(sheet.quantifier)),
-        Family::Trigger | Family::Extra => {}
+    match setup {
+        Setup::Effect(_) => packet.write_i32(sheet.delay),
+        Setup::Condition(_) => packet.write_i32(quantifier(sheet.quantifier)),
+        Setup::Selector(selector) => {
+            packet.write_bool(selector.narrows);
+            packet.write_bool(selector.inverts);
+        }
+        Setup::Trigger(_) | Setup::Extra(_) => {}
     }
     // Whether the form shows everything there is from the start.
     packet.write_bool(false);
@@ -108,7 +171,7 @@ pub fn sheet(
         packet.write_u8(traits.quantifier);
         packet.write_bool(is_negated && traits.quantifier != 0);
     }
-    placeholders(&mut packet, kind, hears)?;
+    placeholders(&mut packet, kind, around.hears)?;
     numbers(&mut packet, traits.numbers);
     Packet::seal(packet)
 }
@@ -138,11 +201,17 @@ pub fn open(id: ItemId) -> Result<Packet, WriteError> {
 pub fn refused(why: Fault) -> Option<Result<Packet, WriteError>> {
     let text = why.text()?;
     let mut packet = PacketWriter::with_capacity(REFUSED, text.len() + 6);
-    Some(packet.write_string(&text).and_then(|()| {
-        // What is to be put in its place in the text: nothing here has any.
-        packet.write_i32(0);
+    let written = packet.write_string(&text).and_then(|()| {
+        // What is to be put in its place in the text.
+        let bound = why.bound();
+        packet.write_i32(i32::from(bound.is_some()));
+        if let Some((name, most)) = bound {
+            packet.write_string(name)?;
+            packet.write_string(&most.to_string())?;
+        }
         Packet::seal(packet)
-    }))
+    });
+    Some(written)
 }
 
 /// The sources a box has its furniture from, by the client's numbers.
@@ -155,22 +224,17 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
     let traits = kind.traits();
     packet.write_i32(length(traits.furni.len()));
     for lot in traits.furni {
-        let allowed: Vec<i32> = lot.allowed.iter().map(|source| source.number()).collect();
-        numbers(packet, &allowed);
+        numbers(packet, lot.allowed);
     }
-    packet.write_i32(i32::from(traits.has_people));
-    if traits.has_people {
-        let allowed = [
-            UserSource::Trigger,
-            UserSource::Selector,
-            UserSource::Signal,
-        ];
-        numbers(packet, &allowed.map(UserSource::number));
+    let people: Vec<_> = traits.people.into_iter().collect();
+    packet.write_i32(length(people.len()));
+    for lot in &people {
+        numbers(packet, lot.allowed);
     }
-    let usual: Vec<i32> = traits.furni.iter().map(|lot| lot.usual.number()).collect();
-    numbers(packet, &usual);
-    let usual = [UserSource::Trigger.number()];
-    numbers(packet, if traits.has_people { &usual } else { &[] });
+    for lots in [traits.furni, &people] {
+        let usual: Vec<i32> = lots.iter().map(|lot| lot.usual).collect();
+        numbers(packet, &usual);
+    }
     packet.write_bool(traits.offers_walls);
 }
 
@@ -205,6 +269,7 @@ impl Sheet {
             },
             Setup::Condition(condition) => Self::of_check(&condition.check, condition.is_negated),
             Setup::Extra(extra) => Self::of_extra(extra),
+            Setup::Selector(selector) => Self::of_selector(selector),
         }
     }
 
@@ -265,13 +330,21 @@ impl Sheet {
                 Self::default().and(&[steps(*beat, *time)])
             }
             Trigger::Enters(name) | Trigger::Leaves(name) => Self::written(name),
+            Trigger::Collides => Self::default(),
+            // How many send to it is not for the box to say.
+            Trigger::Signalled(listening) => {
+                Self::with(&listening.antennas).and(&[listening.channel, 0, MOST_SENDERS])
+            }
         }
     }
 
     fn of_deed(deed: &Deed) -> Self {
         match deed {
             Deed::Toggle { picks, backwards } => Self::with(picks).and(&[(*backwards).into()]),
-            Deed::Shuffle(picks) | Deed::Call { picks, .. } => Self::with(picks),
+            Deed::Shuffle(picks)
+            | Deed::Call { picks, .. }
+            | Deed::Chase(picks)
+            | Deed::Flee(picks) => Self::with(picks),
             Deed::ResetTimers => Self::default(),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
@@ -284,26 +357,90 @@ impl Sheet {
                 is_fast,
             } => Self::with(picks).about(*users).and(&[(*is_fast).into()]),
             Deed::Kick { users, message } => Self::written(message).about(*users),
+            Deed::Restore(snapshot) => Self::of_snapshot(snapshot),
+            Deed::Move {
+                picks,
+                heading,
+                turn,
+            } => Self::with(picks).and(&[heading.0, turn.0]),
+            Deed::Patrol(patrol) => Self {
+                picks: patrol.courses.iter().map(|course| course.id).collect(),
+                furni_sources: vec![patrol.source.number()],
+                ..Self::default()
+            }
+            .and(&[
+                patrol.start.rotation().into(),
+                patrol.detour.number(),
+                patrol.hits_people.into(),
+            ]),
+            Deed::Join { picks, side, gap } => Self::with(picks).and(&[*side, (*gap).into()]),
+            Deed::Shift {
+                picks,
+                columns,
+                rows,
+            } => Self::with(picks).and(&[(*columns).into(), (*rows).into()]),
+            Deed::Raise { picks, lift } => {
+                Self::with(picks).and(&[lift.hundredths.into(), lift.way.number()])
+            }
+            Deed::MoveTogether(flock) => {
+                let Flock {
+                    picks,
+                    to_people,
+                    users,
+                    beside,
+                    columns,
+                    rows,
+                } = flock;
+                Self {
+                    furni_sources: vec![picks.source.number(), beside.number()],
+                    ..Self::with(picks)
+                }
+                .about(*users)
+                .and(&[(*to_people).into(), (*columns).into(), (*rows).into()])
+            }
+            Deed::StepTogether { picks, way } => Self::with(picks).and(&[way.rotation().into()]),
+            Deed::Signal { signal, .. } => {
+                let Signal {
+                    antennas,
+                    furni,
+                    users,
+                    for_each_piece,
+                    for_each_person,
+                    channel,
+                } = signal;
+                Self {
+                    second_picks: furni.items.clone(),
+                    furni_sources: vec![antennas.source.number(), furni.source.number()],
+                    ..Self::with(antennas)
+                }
+                .about(*users)
+                .and(&[
+                    (*for_each_piece).into(),
+                    (*for_each_person).into(),
+                    *channel,
+                ])
+            }
         }
+    }
+
+    fn of_snapshot(snapshot: &Snapshot) -> Self {
+        let Aspects {
+            state,
+            rotation,
+            position,
+            altitude,
+        } = snapshot.aspects;
+        Self {
+            picks: snapshot.looks.iter().map(|looks| looks.id).collect(),
+            furni_sources: vec![snapshot.source.number()],
+            ..Self::default()
+        }
+        .and(&[state, rotation, position, altitude].map(i32::from))
     }
 
     fn of_check(check: &Check, is_negated: bool) -> Self {
         match check {
-            Check::Matches(snapshot) => {
-                let Aspects {
-                    state,
-                    rotation,
-                    position,
-                    altitude,
-                } = snapshot.aspects;
-                Self {
-                    picks: snapshot.looks.iter().map(|looks| looks.id).collect(),
-                    furni_sources: vec![snapshot.source.number()],
-                    ..Self::default()
-                }
-                .and(&[state, rotation, position, altitude].map(i32::from))
-                .for_all(snapshot.quantifier)
-            }
+            Check::Matches(snapshot) => Self::of_snapshot(snapshot).for_all(snapshot.quantifier),
             Check::Stands {
                 picks,
                 users,
@@ -333,7 +470,85 @@ impl Sheet {
                 ..Self::with(picks)
             }
             .for_all(*quantifier),
+            Check::Count {
+                comparison,
+                quantity,
+                of,
+                items,
+            } => {
+                let counted = match of {
+                    Source::People(users) => Self::default().about(*users),
+                    Source::Furni(source) => {
+                        let is_shown = *source == FurniSource::Picked;
+                        Self::with(&Picks {
+                            source: *source,
+                            items: items.iter().copied().filter(|_| is_shown).collect(),
+                        })
+                    }
+                };
+                counted.and(&[0, i32::from(*quantity), comparison.number()])
+            }
         }
+    }
+
+    fn of_selector(selector: &Selector) -> Self {
+        let raw = |items: &[ItemId]| {
+            Self::with(&Picks {
+                source: FurniSource::Picked,
+                items: items.to_vec(),
+            })
+        };
+        match &selector.seeks {
+            Sought::FurniIn(area) | Sought::PeopleIn(area) => {
+                Self::default().and(&[area.x, area.y, area.width, area.height])
+            }
+            Sought::FurniNear(near) | Sought::PeopleNear(near) => Self::of_surroundings(near),
+            Sought::Alike { picks, same_state } => Self::with(picks).and(&[i32::from(*same_state)]),
+            Sought::High {
+                comparison,
+                hundredths,
+            } => Self::default().and(&[i32::from(*hundredths), comparison.number()]),
+            Sought::OnFurni { relation, picks } => Self::with(picks).and(&[relation.number()]),
+            Sought::PeopleOnFurni(picks) => Self::with(picks),
+            Sought::These(items) => raw(items),
+            Sought::FurniSignalled | Sought::PeopleSignalled => Self::default(),
+            Sought::Sorts(sorts) => Self::default().and(&[sorts.number()]),
+            Sought::Players(team) => Self::default().and(&[team.map_or(0, i32::from)]),
+            Sought::Doing(action) => Self::written(&action.text()).and(&[action.number()]),
+            Sought::Named(names) => Self::written(names),
+            Sought::Holding(thing) => Self::default().and(&[*thing]),
+            Sought::Members { is_other, group } => {
+                let group = Some(group).filter(|&&group| *is_other && group > 0);
+                Self::written(&group.map(ToString::to_string).unwrap_or_default())
+            }
+            Sought::Elsewhere {
+                by_all,
+                count,
+                items,
+            } => raw(items).and(&[i32::from(*by_all), i32::from(*count)]),
+        }
+    }
+
+    fn of_surroundings(near: &Surroundings) -> Self {
+        let mut numbers = vec![0, near.root.0, near.root.1];
+        numbers.extend(near.drawing());
+        let (furni, users) = match near.around {
+            Source::People(users) => {
+                numbers.splice(..1, [1]);
+                (FurniSource::Trigger, users)
+            }
+            Source::Furni(source) => (source, UserSource::Trigger),
+        };
+        let is_picked = furni == FurniSource::Picked;
+        Self {
+            most_picks: is_picked.then_some(PICKS),
+            numbers,
+            ..Self::with(&Picks {
+                source: furni,
+                items: near.items.iter().copied().filter(|_| is_picked).collect(),
+            })
+        }
+        .about(users)
     }
 
     fn of_extra(extra: &Extra) -> Self {
@@ -341,7 +556,76 @@ impl Sheet {
             Extra::Random { pick, skip } => {
                 Self::default().and(&[i32::from(*skip), i32::from(*pick)])
             }
-            Extra::Unseen | Extra::InOrder => Self::default(),
+            Extra::Unseen | Extra::InOrder | Extra::Still => Self::default(),
+            Extra::Pace(time) => Self::default().and(&[i32::from(*time)]),
+            Extra::Carry { by_square, users } => {
+                let users = users.number();
+                Self {
+                    user_sources: vec![users],
+                    ..Self::default()
+                }
+                .and(&[(*by_square).into(), users])
+            }
+            Extra::Physics(physics) => {
+                let Physics {
+                    keeps_height,
+                    through_furni,
+                    through_people,
+                    stopped_by,
+                } = physics;
+                Self {
+                    furni_sources: vec![through_furni.reach.number(), stopped_by.reach.number()],
+                    user_sources: vec![through_people.reach.number()],
+                    ..Self::default()
+                }
+                .and(&[
+                    (*keeps_height).into(),
+                    through_furni.is_ticked.into(),
+                    through_people.is_ticked.into(),
+                    stopped_by.is_ticked.into(),
+                ])
+            }
+            Extra::Curve(curve) => {
+                let variable = curve.variable.as_ref().filter(|_| curve.is_variable);
+                Self {
+                    variables: Variable::list(&[variable.map(|named| (curve.holder, named))]),
+                    ..Self::with(&curve.furni)
+                }
+                .about(curve.users)
+                .and(&[
+                    curve.is_variable.into(),
+                    curve.strength.into(),
+                    curve.holder.on_the_wire(),
+                    curve.shape.number(),
+                    curve.intensity.into(),
+                ])
+            }
+            Extra::Throw(throw) => Self {
+                picks: throw.items.clone(),
+                variables: Variable::list(&throw.variables()),
+                ..Self::default()
+            }
+            .and(throw.numbers()),
+            Extra::Filter(filter) => {
+                let Filter {
+                    amount,
+                    variable,
+                    holder,
+                    is_random,
+                    ..
+                } = *filter;
+                let named = variable.map(Variable::Made);
+                Self {
+                    variables: Variable::list(&[named.as_ref().map(|named| (holder, named))]),
+                    ..Self::default()
+                }
+                .and(&[
+                    amount.into(),
+                    variable.is_some().into(),
+                    holder.on_the_wire(),
+                    is_random.into(),
+                ])
+            }
             Extra::OrEval {
                 tally,
                 value,

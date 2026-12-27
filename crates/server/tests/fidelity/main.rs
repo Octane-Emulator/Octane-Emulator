@@ -14,11 +14,14 @@ mod bots;
 mod chat;
 mod commands;
 mod estate;
+mod facings;
 mod inventory;
+mod moves;
 mod navigator;
 mod pets;
 mod regime;
 mod settings;
+mod variables;
 mod wired;
 
 use std::collections::HashMap;

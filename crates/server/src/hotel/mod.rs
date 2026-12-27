@@ -40,6 +40,7 @@ use crate::bot::Visitor as Caller;
 use crate::chat::Editor;
 use crate::command::Vocabulary;
 use crate::furniture::Catalogue;
+use crate::furniture::drawing::Studio;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::navigator::{Directory, Results, Saved};
@@ -278,6 +279,7 @@ pub struct Hotel {
     /// How many people there are, and how many rooms are open; for its wired.
     census: Arc<Census>,
     desk: Desk,
+    studio: Studio,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
     limits: ConnectionLimits,
@@ -322,6 +324,7 @@ impl Hotel {
         Ok(Self {
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
+            studio: Studio::open(house.drawings.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
             editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
             vocabulary: Vocabulary::new(&knowledge.texts),
@@ -550,6 +553,7 @@ impl Hotel {
             Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
+            Request::Understand(what) => self.understand(id, what),
             Request::SetBox(item, family, form) => self.set_box(id, item, family, form, now),
             // Nowhere there is.
             Request::Walk(None)

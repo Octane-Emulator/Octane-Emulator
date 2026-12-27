@@ -12,9 +12,9 @@ pub enum FurniSource {
     Picked,
     /// What was picked for the box as the second lot, where it has two.
     SecondPicks,
-    /// What a selector finds. There are none yet, and nothing is found.
+    /// What selectors find.
     Selector,
-    /// What came along with a signal. There are none yet, and nothing comes.
+    /// What came along with a signal.
     Signal,
 }
 
@@ -55,9 +55,9 @@ pub enum UserSource {
     Reached,
     /// Whom somebody has clicked. No trigger here waits for that yet.
     Clicked,
-    /// Whom a selector finds. There are none yet, and nobody is found.
+    /// Whom selectors find.
     Selector,
-    /// Who came along with a signal. There are none yet, and nobody comes.
+    /// Who came along with a signal.
     Signal,
 }
 
@@ -84,6 +84,81 @@ impl UserSource {
             Self::Clicked => 11,
             Self::Selector => 200,
             Self::Signal => 201,
+        }
+    }
+}
+
+/// Where a box that can be about either finds the people or the furniture it is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// It is about people.
+    People(UserSource),
+    /// It is about furniture.
+    Furni(FurniSource),
+}
+
+impl Default for Source {
+    fn default() -> Self {
+        Self::People(UserSource::Trigger)
+    }
+}
+
+/// The number the client knows the whole room by.
+pub(super) const WHOLE_ROOM: i32 = 900;
+
+/// Whom or what an extra is about, where that can be everybody and everything in the room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Reach<S> {
+    /// All there is in the room.
+    #[default]
+    Room,
+    /// What comes from somewhere.
+    From(S),
+}
+
+impl Reach<FurniSource> {
+    /// The reach the client knows by a number. No furniture is picked for an extra like that, and any
+    /// other number is for what set the trigger off.
+    #[must_use]
+    pub const fn of(number: i32) -> Self {
+        if number == WHOLE_ROOM {
+            return Self::Room;
+        }
+        Self::From(match FurniSource::of(number) {
+            Some(source @ (FurniSource::Selector | FurniSource::Signal)) => source,
+            _ => FurniSource::Trigger,
+        })
+    }
+
+    /// The number the client knows it by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Room => WHOLE_ROOM,
+            Self::From(source) => source.number(),
+        }
+    }
+}
+
+impl Reach<UserSource> {
+    /// The reach the client knows by a number. Any other number is for whoever set the trigger off.
+    #[must_use]
+    pub const fn of(number: i32) -> Self {
+        if number == WHOLE_ROOM {
+            return Self::Room;
+        }
+        Self::From(match UserSource::of(number) {
+            Some(source @ (UserSource::Selector | UserSource::Signal)) => source,
+            _ => UserSource::Trigger,
+        })
+    }
+
+    /// The number the client knows it by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Room => WHOLE_ROOM,
+            Self::From(source) => source.number(),
         }
     }
 }

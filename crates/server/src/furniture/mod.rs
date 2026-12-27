@@ -4,6 +4,7 @@
 //! What stands in a room is [`polaris_game::Room`]'s for as long as the room is open. A copy is
 //! always in exactly one place: in a room, or in its owner's inventory.
 
+pub mod drawing;
 pub mod packet;
 
 mod catalogue;

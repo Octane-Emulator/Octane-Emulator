@@ -4,6 +4,7 @@
 //! defaults, so a hotel keeps the ones it has.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -18,6 +19,7 @@ use polaris_session::{Limits, release};
 use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::date::DateFormat;
+use crate::furniture::drawing::Drawings;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::room::estate::EstateCare;
@@ -109,6 +111,8 @@ pub struct House {
     pub daily_respects: i32,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
+    /// Where its drawings are.
+    pub drawings: Drawings,
     /// Where the hotel is, for the time of day.
     pub timezone: String,
     /// How long people may do nothing in a room.
@@ -199,6 +203,7 @@ impl House {
             bots: bot_care(settings),
             pets: pet_care(settings),
             wired: wired_care(settings),
+            drawings: drawings(settings),
             navigator: navigator_care(settings),
             reserved_tags: settings
                 .text("hotel.room.tags.staff", "")
@@ -327,6 +332,21 @@ fn wired_care(settings: &Settings) -> WiredCare {
             .number("hotel.wired.show_message.max_lines", 8)
             .max(1),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
+    }
+}
+
+fn drawings(settings: &Settings) -> Drawings {
+    const BYTES_IN_A_MEGABYTE: u64 = 1 << 20;
+    let drawings = settings.text("furni.directions.assets_dir", "");
+    let pictures = settings.text("camera.render.assets.furniture_dir", "");
+    let mut folders = [drawings, pictures].into_iter();
+    let folder = folders.find(|folder| !folder.trim().is_empty());
+    let longest = settings.number("camera.render.assets.max_bundle_mb", 64_u64);
+    Drawings {
+        folder: folder
+            .filter(|_| settings.flag("furni.directions.enabled", true))
+            .map(|folder| PathBuf::from(folder.trim())),
+        longest: longest.clamp(1, 1024) * BYTES_IN_A_MEGABYTE,
     }
 }
 

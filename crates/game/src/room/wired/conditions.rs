@@ -3,7 +3,7 @@
 use super::stack::Scene;
 use crate::floor::Position;
 use crate::furniture::wired::{
-    Aspects, Check, Condition, FurniSource, Looks, Picks, Quantifier, Snapshot, UserSource,
+    Aspects, Check, Condition, FurniSource, Looks, Picks, Quantifier, Snapshot, Source, UserSource,
 };
 use crate::furniture::{Item, ItemId};
 use crate::room::Room;
@@ -69,6 +69,21 @@ impl<C: Client> Room<C> {
                 others,
                 quantifier,
             } => self.are_alike(picks, others, *quantifier, scene) == wants,
+            Check::Count {
+                comparison,
+                quantity,
+                of,
+                items,
+            } => {
+                let count = match *of {
+                    Source::People(users) => self.people_for(users, scene).len(),
+                    Source::Furni(source) => {
+                        let picked = items.iter().copied();
+                        self.furniture_from(source, picked, scene).len()
+                    }
+                };
+                comparison.is_met(count.cmp(&usize::from(*quantity))) == wants
+            }
         }
     }
 

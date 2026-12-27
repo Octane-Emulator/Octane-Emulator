@@ -48,6 +48,8 @@ pub struct Account {
     pub name_style: NameStyle,
     /// The group they show.
     pub favourite_group: Option<Group>,
+    /// The groups they are in, by number.
+    pub groups: Vec<i32>,
     /// Their achievement points.
     pub achievement_score: i32,
     /// Their respects.
@@ -191,6 +193,7 @@ impl Account {
             name_style: self.name_style.clone(),
             favourite_group: self.favourite_group.clone(),
             group_role,
+            groups: self.groups.clone(),
             achievement_score: self.achievement_score,
             // Comes with badges.
             badge_rank: None,

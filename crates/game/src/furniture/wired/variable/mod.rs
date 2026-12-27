@@ -1,0 +1,237 @@
+//! What variables are called.
+//!
+//! A variable is a number that somebody, a piece of furniture, the room or what is going on has. Nothing
+//! here keeps such numbers yet: a box remembers which variable it was set to, and does what it does where
+//! nobody has it.
+//!
+//! One has three names. It is stored as `custom:` and the box that makes it, or as `internal:` and what it
+//! is called, if it is there by itself. The client has a number for most of the latter, and otherwise says
+//! whose it is first, as in `furni:12` or `user:@name`.
+
+mod built_in;
+
+use std::fmt;
+
+use crate::furniture::ItemId;
+
+const MADE: &str = "custom:";
+const BUILT_IN: &str = "internal:";
+
+/// What the client writes for a variable that has not been chosen, where another comes after it.
+const NONE: &str = "n";
+
+/// The longest number the client writes for a box.
+const LONGEST_NUMBER: usize = 10;
+
+/// Whose a variable is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Holder {
+    /// People have it.
+    #[default]
+    User,
+    /// Furniture has it.
+    Furni,
+    /// It goes with what set a stack off, and is gone when that is done.
+    Context,
+    /// The room has it.
+    Room,
+}
+
+impl Holder {
+    const ALL: [Self; 4] = [Self::User, Self::Furni, Self::Context, Self::Room];
+
+    /// The holder with a number of its own, as it is stored. Any other number is for people.
+    #[must_use]
+    pub const fn of(number: i32) -> Self {
+        match number {
+            1 => Self::Furni,
+            2 => Self::Context,
+            3 => Self::Room,
+            _ => Self::User,
+        }
+    }
+
+    /// The holder the client knows by a number. Any it does not know is for people.
+    #[must_use]
+    pub const fn sent(number: i32) -> Self {
+        match number {
+            0 => Self::Furni,
+            -10 => Self::Room,
+            -20 => Self::Context,
+            _ => Self::User,
+        }
+    }
+
+    /// The same where something is counted. Any it does not know is for furniture there.
+    #[must_use]
+    pub const fn counted(number: i32) -> Self {
+        match number {
+            1 => Self::User,
+            number => match Self::sent(number) {
+                Self::User => Self::Furni,
+                holder => holder,
+            },
+        }
+    }
+
+    /// The number the client knows it by.
+    #[must_use]
+    pub const fn on_the_wire(self) -> i32 {
+        match self {
+            Self::User => 1,
+            Self::Furni => 0,
+            Self::Context => -20,
+            Self::Room => -10,
+        }
+    }
+
+    /// The number it is stored by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::User => 0,
+            Self::Furni => 1,
+            Self::Context => 2,
+            Self::Room => 3,
+        }
+    }
+
+    /// What the client writes before a name.
+    const fn prefix(self) -> &'static str {
+        match self {
+            Self::User => "user:",
+            Self::Furni => "furni:",
+            Self::Context => "ctx:",
+            Self::Room => "room:",
+        }
+    }
+}
+
+/// A variable.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Variable {
+    /// One that a box in the room makes.
+    Made(ItemId),
+    /// One that is there by itself, by what it is called.
+    BuiltIn(String),
+}
+
+impl Variable {
+    /// The variable that was stored under a name.
+    #[must_use]
+    pub fn stored(name: &str) -> Option<Self> {
+        let name = trimmed(name);
+        if let Some(called) = name.strip_prefix(BUILT_IN) {
+            return Some(Self::BuiltIn(built_in::called(called).to_owned()));
+        }
+        let number = name.strip_prefix(MADE).unwrap_or(name);
+        let number = number.parse().ok().filter(|&number: &i32| number > 0)?;
+        Some(Self::Made(ItemId::new(number)))
+    }
+
+    /// The variable the client means.
+    #[must_use]
+    pub fn sent(name: &str) -> Option<Self> {
+        let name = trimmed(name);
+        if let Some(number) = name.strip_prefix(MADE) {
+            return made(number);
+        }
+        if let Some(called) = name.strip_prefix(BUILT_IN) {
+            return named(called);
+        }
+        if let Some(called) = built_in::numbered(name) {
+            return named(called);
+        }
+        let holder = |holder: Holder| name.strip_prefix(holder.prefix());
+        let Some(rest) = Holder::ALL.into_iter().find_map(holder).map(trimmed) else {
+            return made(name);
+        };
+        if rest.starts_with(['@', '~']) {
+            named(rest)
+        } else {
+            made(rest)
+        }
+    }
+
+    /// Whether the client has said anything about variables.
+    pub(super) fn are_sent(names: &[String]) -> bool {
+        names.iter().any(|name| !name.trim().is_empty())
+    }
+
+    /// What the client calls it, if it is something of this sort that has it.
+    #[must_use]
+    pub fn on_the_wire(&self, holder: Holder) -> String {
+        let prefix = holder.prefix();
+        match self {
+            Self::Made(id) => format!("{prefix}{id}"),
+            Self::BuiltIn(name) if name.is_empty() => String::new(),
+            Self::BuiltIn(name) => match built_in::number_of(holder, name) {
+                Some(number) => number.to_owned(),
+                None => format!("{prefix}{name}"),
+            },
+        }
+    }
+
+    /// What the client is told of some variables, any of which may not have been chosen. It is told nothing
+    /// of those after the last that has.
+    pub(super) fn list(variables: &[Option<(Holder, &Self)>]) -> Vec<String> {
+        let names = variables.iter().map(|variable| {
+            let name = variable.map(|(holder, variable)| variable.on_the_wire(holder));
+            name.filter(|name| !name.is_empty())
+        });
+        let names: Vec<Option<String>> = names.collect();
+        let last = names.iter().rposition(Option::is_some);
+        let count = last.map_or(0, |last| last + 1);
+        let names = names.into_iter().take(count);
+        names
+            .map(|name| name.unwrap_or_else(|| NONE.to_owned()))
+            .collect()
+    }
+}
+
+/// What it is stored as.
+impl fmt::Display for Variable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Made(id) => write!(f, "{MADE}{id}"),
+            Self::BuiltIn(name) => write!(f, "{BUILT_IN}{name}"),
+        }
+    }
+}
+
+/// The one the box with a number makes, if it is a number as the client writes them.
+fn made(number: &str) -> Option<Variable> {
+    let is_number = number.len() <= LONGEST_NUMBER && number.bytes().all(|b| b.is_ascii_digit());
+    let number: i32 = number.parse().ok().filter(|&number| number > 0)?;
+    is_number.then(|| Variable::Made(ItemId::new(number)))
+}
+
+fn named(name: &str) -> Option<Variable> {
+    let name = built_in::called(name);
+    (!name.is_empty()).then(|| Variable::BuiltIn(name.to_owned()))
+}
+
+/// A name without what is empty around it, as the reference implementation goes by it.
+fn trimmed(name: &str) -> &str {
+    name.trim_matches(|character| character <= ' ')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn variables_after_the_last_that_was_chosen_are_not_listed() {
+        let height = Variable::BuiltIn("@altitude".to_owned());
+        let chosen = Some((Holder::Furni, &height));
+        assert_eq!(Variable::list(&[chosen, None]), ["-123"]);
+        assert_eq!(Variable::list(&[None, chosen]), ["n", "-123"]);
+        assert_eq!(Variable::list(&[None, None]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_variable_that_belongs_to_something_else_goes_by_its_name() {
+        let height = Variable::BuiltIn("@altitude".to_owned());
+        assert_eq!(height.on_the_wire(Holder::Room), "room:@altitude");
+    }
+}

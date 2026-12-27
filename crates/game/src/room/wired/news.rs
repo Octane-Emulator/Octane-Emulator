@@ -5,8 +5,11 @@
 
 use polaris_protocol::Packet;
 
-use super::Wired;
-use crate::furniture::{ItemId, packet};
+use super::moves::Slide;
+use super::{Wired, packet as wired_packet, selection};
+use crate::floor::{Direction, Position};
+use crate::furniture::wired::Bend;
+use crate::furniture::{FloorItem, ItemId, packet};
 use crate::room::Room;
 use crate::room::bot::BotId;
 use crate::room::visitor::{Client, VisitId};
@@ -16,8 +19,52 @@ use crate::room::visitor::{Client, VisitId};
 pub(super) struct News {
     /// What has another state, in the order it came by it.
     states: Vec<ItemId>,
+    /// What is drawn anew where it is, in the order it was first moved.
+    redrawn: Vec<ItemId>,
+    /// What does not go the usual way, and how, in the order it was first said.
+    bends: Vec<(Bent, Bend)>,
+    /// What slides somewhere, in the order it was first moved, and the stack that moved it. There is none if
+    /// several did,
+    /// or if clients are to see it slide even where it comes back to.
+    slides: Vec<(Slide, Option<u32>)>,
+    /// Whoever goes along with it, in the same order, and whether any of it was in the middle of a step.
+    rides: Vec<(Ride, bool)>,
+    /// The way everything faced that was touched, before it was.
+    faced: Vec<(ItemId, Direction)>,
+    /// The stacks that are going off, the innermost last, as far as clients need not see what they move
+    /// and put back again.
+    stacks: Vec<Option<u32>>,
+    last_stack: u32,
     /// What is read, in the order it was written.
     lines: Vec<Words>,
+    /// Whether all of it comes of a line that somebody says.
+    is_answer: bool,
+    /// What is read once that line has been heard, for it took a signal to get to.
+    replies: Vec<Words>,
+}
+
+/// Something that moves otherwise than usual.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Bent {
+    /// Furniture.
+    Piece(ItemId),
+    /// Somebody, by their number in the room.
+    Somebody(i32),
+}
+
+/// What clients are told of somebody whom a piece takes along.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Ride {
+    /// Their number in the room.
+    pub(super) unit: i32,
+    pub(super) from: (Position, f64),
+    pub(super) to: (Position, f64),
+    pub(super) body: Direction,
+    pub(super) head: Direction,
+    /// Whether they are in the middle of a step, and go on walking.
+    pub(super) walks: bool,
+    /// How many thousandths of a second it takes.
+    pub(super) pace: u16,
 }
 
 /// Something that is read.
@@ -37,41 +84,234 @@ impl News {
         }
     }
 
-    pub(super) fn words(&mut self, words: Words) {
-        self.lines.push(words);
+    /// A stack goes off. If its effects go off at once, clients are not told of furniture that it moves and
+    /// puts back.
+    pub(super) fn begin(&mut self, is_at_once: bool) {
+        self.last_stack = self.last_stack.wrapping_add(1);
+        self.stacks.push(is_at_once.then_some(self.last_stack));
+    }
+
+    /// It is done.
+    pub(super) fn end(&mut self) {
+        self.stacks.pop();
+    }
+
+    /// Something is about to be moved.
+    pub(super) fn touch(&mut self, piece: &FloorItem) {
+        let id = piece.item.id;
+        if self.faced.iter().all(|&(other, _)| other != id) {
+            self.faced.push((id, piece.rotation));
+        }
+    }
+
+    /// Something has been put down somewhere.
+    pub(super) fn redraw(&mut self, id: ItemId) {
+        if !self.redrawn.contains(&id) {
+            self.redrawn.push(id);
+        }
+    }
+
+    /// Something is about to move, and how.
+    pub(super) fn bend(&mut self, what: Bent, bend: Bend) {
+        if !bend.is_plain() && !self.bends.contains(&(what, bend)) {
+            self.bends.push((what, bend));
+        }
+    }
+
+    /// How many pieces slide somewhere so far.
+    pub(super) const fn sliding(&self) -> usize {
+        self.slides.len()
+    }
+
+    /// Has clients be told of the pieces that slide in the order these are in, but for the first so many.
+    /// They are told of any other piece where they would have been.
+    pub(super) fn put_in_order(&mut self, first: usize, order: &[ItemId]) {
+        let Some(slides) = self.slides.get_mut(first..) else {
+            return;
+        };
+        let place = |id: ItemId| order.iter().position(|&other| other == id);
+        let is_listed = |(slide, _): &&mut (Slide, Option<u32>)| place(slide.id).is_some();
+        let mut sorted: Vec<_> = slides.to_vec();
+        sorted.retain(|(slide, _)| place(slide.id).is_some());
+        sorted.sort_by_key(|(slide, _)| place(slide.id));
+        for (slot, slide) in slides.iter_mut().filter(is_listed).zip(sorted) {
+            *slot = slide;
+        }
+    }
+
+    /// Something slides somewhere. If it has slid already it goes on from there.
+    pub(super) fn slide(&mut self, piece: &FloorItem, moved: &FloorItem, pace: u16) {
+        let stack = self.stacks.last().copied().flatten();
+        let slide = Slide {
+            id: piece.item.id,
+            from: (piece.position, piece.z),
+            to: (moved.position, moved.z),
+            rotation: moved.rotation,
+            pace,
+        };
+        let known = self
+            .slides
+            .iter_mut()
+            .find(|(other, _)| other.id == slide.id);
+        if let Some((known, by)) = known {
+            known.to = slide.to;
+            known.rotation = slide.rotation;
+            known.pace = slide.pace;
+            if *by != stack {
+                *by = None;
+            }
+        } else {
+            self.slides.push((slide, stack));
+        }
+    }
+
+    /// Somebody goes along with something. If they have already they go on from there.
+    pub(super) fn ride(&mut self, ride: Ride) {
+        let known = self
+            .rides
+            .iter_mut()
+            .find(|(other, _)| other.unit == ride.unit);
+        if let Some((known, has_walked)) = known {
+            *known = Ride {
+                from: known.from,
+                ..ride
+            };
+            *has_walked |= ride.walks;
+        } else {
+            self.rides.push((ride, ride.walks));
+        }
+    }
+
+    /// What slides somewhere, but for what is back where it was, and whoever goes along with it. If anything
+    /// is left out, whoever is back where they were is too.
+    fn movements(&self) -> (Vec<Slide>, Vec<Ride>) {
+        let is_back = |slide: &Slide| {
+            let was = self.faced.iter().find(|&&(id, _)| id == slide.id);
+            slide.from == slide.to && was.is_some_and(|&(_, faced)| faced == slide.rotation)
+        };
+        let slides = self.slides.iter();
+        let slides = slides.filter(|(slide, by)| by.is_none() || !is_back(slide));
+        let slides: Vec<Slide> = slides.map(|&(slide, _)| slide).collect();
+        let is_all = slides.len() == self.slides.len();
+        let rides = self.rides.iter();
+        let rides =
+            rides.filter(|(ride, has_walked)| is_all || *has_walked || ride.from != ride.to);
+        (slides, rides.map(|&(ride, _)| ride).collect())
+    }
+
+    /// Something to read, which a signal has a stack write or something else does.
+    pub(super) fn words(&mut self, words: Words, is_signalled: bool) {
+        if is_signalled && self.is_answer {
+            self.replies.push(words);
+        } else {
+            self.lines.push(words);
+        }
+    }
+
+    /// Whether all that follows comes of a line that somebody says.
+    pub(super) const fn answers(&mut self, is_answer: bool) {
+        self.is_answer = is_answer;
     }
 }
 
 impl<C: Client> Room<C> {
     /// Has a box light up, or go out again.
     pub(super) fn flash(&mut self, id: ItemId) {
+        self.light(id, "1", "0");
+    }
+
+    /// Has a selector light up that has looked, or go out again. One that leaves some of what the others have
+    /// found has colours of its own for that.
+    pub(super) fn flash_selector(&mut self, id: ItemId) {
+        let setup = self.wired.setup(id);
+        let selector = setup.and_then(|setup| selection::selector(setup));
+        if selector.is_some_and(|selector| selector.narrows) {
+            self.light(id, "4", "5");
+        } else {
+            self.light(id, "1", "2");
+        }
+    }
+
+    fn light(&mut self, id: ItemId, lit: &str, out: &str) {
         let cycle = self.wired.clock.cycle();
         let Some(memory) = self.wired.memory(id) else {
             return;
         };
         if memory.may_flash(cycle) {
-            let is_lit = self
-                .ground
-                .arrangement
-                .item(id)
-                .is_some_and(|item| item.state == "1");
-            let state = if is_lit { "0" } else { "1" };
+            let item = self.ground.arrangement.item(id);
+            let is_lit = item.is_some_and(|item| item.state == lit);
+            let state = if is_lit { out } else { lit };
             self.ground.arrangement.set_state(id, state.to_owned());
             self.wired.news.state(id);
         }
     }
 
+    /// Tells those whose clients understand it what is about to move otherwise than usual. What goes the same
+    /// way is told of together.
+    pub(super) fn tell_of_bends(&mut self, bends: &[(Bent, Bend)]) {
+        let mut groups: Vec<(bool, Bend, Vec<i32>)> = Vec::new();
+        for &(what, bend) in bends {
+            let (is_furniture, id) = match what {
+                Bent::Piece(id) => (true, id.get()),
+                Bent::Somebody(unit) => (false, unit),
+            };
+            let group = groups
+                .iter_mut()
+                .find(|(kind, other, _)| (*kind, *other) == (is_furniture, bend));
+            if let Some((_, _, ids)) = group {
+                ids.push(id);
+            } else {
+                groups.push((is_furniture, bend, vec![id]));
+            }
+        }
+        for (is_furniture, bend, ids) in groups {
+            for ids in ids.chunks(wired_packet::MOST_BENT) {
+                let packet = wired_packet::bent(ids, bend, is_furniture);
+                let Some(packet) = self.sound(packet) else {
+                    continue;
+                };
+                for visitor in &self.visitors {
+                    let understands = visitor.understands;
+                    if (is_furniture && understands.bends) || (!is_furniture && understands.jumps) {
+                        visitor.client.send(&packet);
+                    }
+                }
+            }
+        }
+    }
+
     /// Tells everybody what there is to tell.
     pub(super) fn tell_news(&mut self) {
-        let News { states, lines } = std::mem::take(&mut self.wired.news);
+        let mut news = std::mem::take(&mut self.wired.news);
+        self.wired.news.replies = std::mem::take(&mut news.replies);
         let arrangement = &self.ground.arrangement;
-        let changed: Vec<_> = states
-            .into_iter()
-            .filter_map(|id| arrangement.floor_item(id))
+        let changed = news.states.iter();
+        let changed: Vec<_> = changed
+            .filter_map(|&id| arrangement.floor_item(id))
             .collect();
         if !changed.is_empty() {
             self.tell(packet::item_states(&changed));
         }
+        for &id in &news.redrawn {
+            if let Some(item) = arrangement.floor_item(id) {
+                self.tell(packet::floor_item_changed(item));
+            }
+        }
+        self.tell_of_bends(&news.bends);
+        let (slides, rides) = news.movements();
+        if !(slides.is_empty() && rides.is_empty()) {
+            self.tell(wired_packet::movements(&slides, &rides));
+        }
+        self.tell_words(news.lines);
+    }
+
+    /// A line has been heard. Tells people what it had stacks write that it reached through a signal.
+    pub(in crate::room) fn tell_replies(&mut self) {
+        let replies = std::mem::take(&mut self.wired.news.replies);
+        self.tell_words(replies);
+    }
+
+    fn tell_words(&mut self, lines: Vec<Words>) {
         for words in lines {
             match words {
                 Words::Message(visit, packet) => {
@@ -86,8 +326,15 @@ impl<C: Client> Room<C> {
 }
 
 impl Wired {
-    /// Whether there is nothing to tell.
+    /// Whether there is anything to tell.
     pub(super) const fn has_news(&self) -> bool {
-        !self.news.states.is_empty() || !self.news.lines.is_empty()
+        let news = &self.news;
+        !(news.states.is_empty()
+            && news.redrawn.is_empty()
+            && news.bends.is_empty()
+            && news.slides.is_empty()
+            && news.rides.is_empty()
+            && news.faced.is_empty()
+            && news.lines.is_empty())
     }
 }

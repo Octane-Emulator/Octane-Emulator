@@ -14,11 +14,18 @@ use super::wired::{Cause, DARK, Event, Who, is_box};
 use super::{Room, packet as room_packet};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::{Refusal, Site};
+use crate::furniture::wired::Action;
 use crate::furniture::{Conduct, FloorItem, Item, ItemId, Nature, WallItem, WallPlace, packet};
 use crate::walking::{Occupied, Status};
 
 /// What every poster is called. Its state is which one it is, and using it would make it another.
 const POSTER: &str = "poster";
+
+/// The way something comes to face that somebody puts down facing some way.
+fn put_down(item: &Item, rotation: Direction) -> Direction {
+    let facings = item.definition.drawing.facings();
+    facings.map_or(rotation, |facings| facings.placed(rotation))
+}
 
 impl<C: Client> Room<C> {
     /// Puts something new in the room, or gives it back.
@@ -50,6 +57,7 @@ impl<C: Client> Room<C> {
     ) -> Result<(), Refusal> {
         self.check_total()?;
         self.check_floor(visit, position)?;
+        let rotation = put_down(item, rotation);
         let z = self
             .site(&self.others(visit))
             .place(item, position, rotation)?;
@@ -115,6 +123,7 @@ impl<C: Client> Room<C> {
         let Some(moving) = self.ground.arrangement.floor_item(id).cloned() else {
             return;
         };
+        let rotation = put_down(&moving.item, rotation);
         // The client has moved it already. Whoever may not is told, and where it still is.
         let moved = if self.ground.layout.holds(position) {
             self.check_floor(visit, position).and_then(|()| {
@@ -311,7 +320,16 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn use_floor_item(&mut self, visit: VisitId, mut used: FloorItem) {
+    fn use_floor_item(&mut self, visit: VisitId, used: FloorItem) {
+        let id = used.item.id;
+        let is_antenna = used.item.definition.kind.nature == Nature::Antenna;
+        self.put_to_use(visit, used);
+        if is_antenna {
+            self.touch_antenna(visit, id);
+        }
+    }
+
+    fn put_to_use(&mut self, visit: VisitId, mut used: FloorItem) {
         let squares: Vec<Position> = used.footprint().collect();
         let conduct = used.item.definition.kind.conduct;
         let states = match conduct {
@@ -395,33 +413,60 @@ impl<C: Client> Room<C> {
 
     /// Sits people, bots and pets down, lays them down or stands them up where furniture has come or gone.
     pub(super) fn settle_people(&mut self, squares: &[Position]) {
+        self.settle_all_but(&[], squares);
+    }
+
+    /// Does the same, but for some whom something else is about to be done with. Of a bot among them clients
+    /// are still told where it is, as the emulator tells them.
+    pub(super) fn settle_all_but(&mut self, except: &[Who], squares: &[Position]) {
+        let now = self.wired.now();
         let mut records = Vec::new();
         let mut stopped = Vec::new();
+        let mut settled = Vec::new();
         let people = self
             .visitors
             .iter_mut()
-            .map(|v| (&mut v.unit, &mut v.bearing));
+            .map(|v| (Who::Visitor(v.visit), &mut v.unit, &mut v.bearing));
         let bots = self
             .residents
             .iter_mut()
-            .map(|r| (&mut r.unit, &mut r.bearing));
-        for (unit, bearing) in people.chain(bots) {
-            if squares.contains(&unit.position()) {
+            .map(|r| (Who::Bot(r.bot.id), &mut r.unit, &mut r.bearing));
+        for (who, unit, bearing) in people.chain(bots) {
+            if !squares.contains(&unit.position()) {
+                continue;
+            }
+            if except.contains(&who) {
+                if matches!(who, Who::Bot(_)) {
+                    records.extend(unit.report(now));
+                }
+            } else {
                 let was_seated = unit.status(Status::Sit).is_some();
+                let was_lying = unit.status(Status::Lay).is_some();
                 self.ground.settle(unit);
-                records.push(unit.announce());
+                records.extend(unit.report(now));
                 if unit.status(Status::Sit).is_some() && !was_seated {
                     stopped.extend(bearing.stop_dancing(unit.id()));
+                    settled.push((who, Action::Sit));
+                } else if unit.status(Status::Lay).is_some() && !was_lying {
+                    settled.push((who, Action::Lie));
                 }
             }
         }
         let pets = self
             .companions
             .iter_mut()
-            .map(|companion| &mut companion.unit);
-        for unit in pets.filter(|unit| squares.contains(&unit.position())) {
-            self.ground.settle(unit);
-            records.push(unit.announce());
+            .map(|companion| (Who::Pet(companion.pet.id), &mut companion.unit));
+        for (who, unit) in pets {
+            if squares.contains(&unit.position()) && !except.contains(&who) {
+                self.ground.settle(unit);
+                records.extend(unit.report(now));
+            }
+        }
+        for visitor in &mut self.visitors {
+            let who = Who::Visitor(visitor.visit);
+            if let Some(&(_, action)) = settled.iter().find(|(settled, _)| *settled == who) {
+                visitor.lately = Some((action, now));
+            }
         }
         for packet in stopped {
             self.tell(packet);
@@ -485,6 +530,7 @@ impl<C: Client> Room<C> {
             arrangement: &self.ground.arrangement,
             others,
             limits: self.settings.furniture,
+            passage: None,
         }
     }
 }

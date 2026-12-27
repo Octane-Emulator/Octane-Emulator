@@ -1,12 +1,20 @@
 //! Reading a form somebody has filled in to set a box.
 
-use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
+mod selector;
+
+use super::flight::{Curve, Shape, Throw};
+use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
+use super::path::{Detour, Heading, Turn};
 use super::setup::{
-    Aspects, Beat, Check, Condition, Deed, Delay, Effect, Extra, Keyword, Looks, Matching, Message,
-    Quantifier, Setup, Snapshot, Tally, Trigger, Watch,
+    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Flock, Keyword, Lift,
+    LiftWay, Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally,
+    Trigger, Watch,
 };
 use super::sheet;
-use super::source::{FurniSource, Picks, UserSource};
+use super::signal::{Listening, Signal};
+use super::source::{FurniSource, Picks, Reach, UserSource, WHOLE_ROOM};
+use super::variable::{Holder, Variable};
+use crate::floor::Direction;
 use crate::furniture::{Arrangement, Item, ItemId, Nature};
 
 /// The longest delay the client's form has, in half seconds.
@@ -30,10 +38,16 @@ pub struct Form {
     pub furni_sources: Vec<i32>,
     /// Where people come from, by the client's numbers.
     pub user_sources: Vec<i32>,
+    /// The variables that were chosen, as the client calls them.
+    pub variables: Vec<String>,
     /// How long an effect waits, as the client writes it.
     pub delay: i32,
     /// Whether a condition has to hold for all it is about, by the client's number.
     pub quantifier: i32,
+    /// Whether a selector is to find nothing that has not been found already.
+    pub narrows: bool,
+    /// Whether it is to find all but what it seeks.
+    pub inverts: bool,
     /// What was typed, as much of it as anybody can say.
     pub keyword: String,
     /// What was typed, as a message may say it in this hotel.
@@ -79,8 +93,28 @@ pub enum Fault {
     Missing(ItemId),
     /// Something other than conditions was picked for an extra that is about them.
     NotConditions,
+    /// Something other than antennas was picked for a trigger that listens to them.
+    NotAntennas,
+    /// It was picked for an effect that sends signals to them.
+    NoReceivers,
+    /// More names were typed than there is room for.
+    TooMuchText,
+    /// One of them is longer than any there is.
+    NameTooLong,
+    /// There are too many of them.
+    TooManyNames,
+    /// The form of a selector does not say what it is to seek.
+    Unsaid(SelectorKind),
     /// Something is missing from the form of a box of this family.
     Incomplete(Family),
+    /// There are fewer numbers on the form of an effect that moves furniture than it has.
+    TooFewNumbers(EffectKind),
+    /// Furniture is to set out in a direction there is none of.
+    StartDirection,
+    /// It is to do something there is no such thing as when something is in the way.
+    Detour,
+    /// What was typed is no height.
+    Height,
     /// The form for a box of this family could not be read at all.
     Malformed(Family),
     /// There is no such effect or extra in the room.
@@ -95,7 +129,7 @@ impl Fault {
         const fn named(family: Family) -> &'static str {
             match family {
                 Family::Trigger => "trigger",
-                Family::Effect | Family::Extra => "effect",
+                Family::Effect | Family::Extra | Family::Selector => "effect",
                 Family::Condition => "condition",
             }
         }
@@ -107,13 +141,48 @@ impl Fault {
             Self::DelayTooLong => "Delay too long".to_owned(),
             Self::Missing(id) => format!("Item {id} not found"),
             Self::NotConditions => "wiredfurni.error.condition_evaluation_furni".to_owned(),
+            Self::NotAntennas => "You can only select antenna furni.".to_owned(),
+            Self::NoReceivers => "wiredfurni.error.require_antenna_furni".to_owned(),
+            Self::TooMuchText => "wiredfurni.error.too_much_text".to_owned(),
+            Self::NameTooLong => "wiredfurni.error.username_length".to_owned(),
+            Self::TooManyNames => "wiredfurni.error.usernames_count".to_owned(),
+            Self::Unsaid(SelectorKind::High) => {
+                "wf_slc_furni_altitude requires 2 int params: altitude, comparison".to_owned()
+            }
+            Self::Unsaid(kind) => {
+                let sought = match kind {
+                    SelectorKind::PeopleNear => "users",
+                    _ => "furni",
+                };
+                format!(
+                    "wf_slc_{sought}_neighborhood: intParams must hold the type and the root tile"
+                )
+            }
             Self::Incomplete(family) => {
                 format!("There was an error while saving that {}", named(family))
             }
+            Self::TooFewNumbers(EffectKind::Move | EffectKind::Join | EffectKind::StepTogether) => {
+                "invalid data".to_owned()
+            }
+            Self::TooFewNumbers(_) => "Invalid data".to_owned(),
+            Self::StartDirection => "Start direction is invalid".to_owned(),
+            Self::Detour => "Blocked action is invalid".to_owned(),
+            Self::Height => "Invalid altitude value".to_owned(),
             Self::Malformed(family) => format!("Invalid wired {} settings", named(family)),
             Self::NoSuchBox(id) => {
                 format!("Wired effect/extra with item id {id} not found in room")
             }
+        })
+    }
+
+    /// The most there can be of what there is too much of, if the text says so, and what stands in the text
+    /// for it.
+    pub(super) const fn bound(self) -> Option<(&'static str, usize)> {
+        Some(match self {
+            Self::TooMuchText => ("limit", selector::NAMES_LENGTH),
+            Self::NameTooLong => ("max_username_length", selector::NAME_LENGTH),
+            Self::TooManyNames => ("max_usernames", selector::NAMES),
+            _ => return None,
         })
     }
 }
@@ -170,6 +239,7 @@ impl Form {
                 Ok(Setup::Condition(Condition { is_negated, check }))
             }
             BoxKind::Extra(kind) => reading.extra(kind, before).map(Setup::Extra),
+            BoxKind::Selector(kind) => reading.selector(kind).map(Setup::Selector),
         }
     }
 
@@ -179,23 +249,19 @@ impl Form {
         let lots = before.kind().traits().furni;
         let mut sources = self.furni_sources.clone();
         if !lots.is_empty() {
-            let usual = lots
-                .iter()
-                .skip(sources.len())
-                .map(|lot| lot.usual.number());
+            let usual = lots.iter().skip(sources.len()).map(|lot| lot.usual);
             sources.extend(usual);
             sources.truncate(lots.len());
         }
         let stored = sheet::furni_sources(before);
         for (index, (lot, &source)) in lots.iter().zip(&sources).enumerate() {
-            let is_allowed = lot.allowed.iter().any(|allowed| allowed.number() == source);
-            if !is_allowed && stored.get(index) != Some(&source) {
+            if !lot.allowed.contains(&source) && stored.get(index) != Some(&source) {
                 return Err(Fault::FurniSource);
             }
         }
 
         // Nothing here brings along somebody who was walked up to or clicked.
-        let has_people = before.kind().traits().has_people;
+        let has_people = before.kind().traits().people.is_some();
         let users = self
             .user_sources
             .iter()
@@ -268,7 +334,8 @@ impl Reading<'_> {
 
     /// Whom the box is about.
     fn users(&self) -> UserSource {
-        let number = self.form.user_sources.first().copied();
+        let usual = self.kind.traits().people.map(|people| people.usual);
+        let number = self.form.user_sources.first().copied().or(usual);
         number.and_then(UserSource::of).unwrap_or_default()
     }
 
@@ -307,6 +374,16 @@ impl Reading<'_> {
             self.demand_all()?;
         }
         Ok(picks)
+    }
+
+    /// The furniture of an effect that remembers what was picked, whatever it is said to be about, and all of
+    /// which has to be there.
+    fn furni_as_said(&self) -> Result<Picks, Fault> {
+        self.demand_all()?;
+        Ok(Picks {
+            source: self.furni_source(0),
+            items: self.picks.clone(),
+        })
     }
 
     fn demand_all(&self) -> Result<(), Fault> {
@@ -379,6 +456,38 @@ impl Reading<'_> {
             TriggerKind::AtLong => Trigger::At(Beat::Long, time(Beat::Long)?),
             TriggerKind::Enters => Trigger::Enters(self.form.text.clone()),
             TriggerKind::Leaves => Trigger::Leaves(self.form.text.clone()),
+            TriggerKind::Collides => Trigger::Collides,
+            TriggerKind::Signalled => Trigger::Signalled(self.listening()?),
+        })
+    }
+
+    fn is_antenna(&self, id: ItemId) -> bool {
+        let item = self.item(id);
+        item.is_some_and(|item| item.definition.kind.nature == Nature::Antenna)
+    }
+
+    fn listening(&self) -> Result<Listening, Fault> {
+        let channel = self.number(0).unwrap_or_default();
+        let source = self.form.furni_sources.first().copied();
+        if source.and_then(FurniSource::of) == Some(FurniSource::Selector) {
+            return Ok(Listening {
+                antennas: Picks {
+                    source: FurniSource::Selector,
+                    items: Vec::new(),
+                },
+                channel,
+            });
+        }
+        let items = self.present(&self.picks);
+        if !items.iter().all(|&id| self.is_antenna(id)) {
+            return Err(Fault::NotAntennas);
+        }
+        Ok(Listening {
+            channel: items.first().map_or(channel, |id| id.get()),
+            antennas: Picks {
+                source: FurniSource::Picked,
+                items,
+            },
         })
     }
 
@@ -420,6 +529,177 @@ impl Reading<'_> {
                 picks: self.furni_present()?,
                 is_negative: kind == EffectKind::CallOtherwise,
             },
+            EffectKind::Restore => {
+                self.demand_numbers(kind, 4)?;
+                self.demand_all()?;
+                let mut was = self.snapshot()?;
+                for looks in &mut was.looks {
+                    looks.wall = None;
+                    let item = self.arrangement.item(looks.id);
+                    if !item.is_some_and(|item| item.definition.kind.yields.to_restoring) {
+                        Looks::NO_STATE.clone_into(&mut looks.state);
+                    }
+                }
+                Deed::Restore(was)
+            }
+            EffectKind::Move => {
+                let [heading, turn] = self.demand_numbers(kind, 2)?;
+                Deed::Move {
+                    picks: self.furni_from(self.furni_source(0)),
+                    heading: Heading(heading),
+                    turn: Turn(turn),
+                }
+            }
+            EffectKind::Chase => Deed::Chase(self.furni_present()?),
+            EffectKind::Flee => Deed::Flee(self.furni_present()?),
+            EffectKind::Patrol => Deed::Patrol(self.patrol()?),
+            EffectKind::Join => {
+                let [side, gap] = self.demand_numbers(kind, 2)?;
+                self.demand_all()?;
+                Deed::Join {
+                    picks: self.furni_from(self.furni_source(0)),
+                    side,
+                    gap: Deed::gap(gap),
+                }
+            }
+            EffectKind::Shift => {
+                let [columns, rows] = self.demand_numbers(kind, 2)?;
+                Deed::Shift {
+                    picks: self.furni_as_said()?,
+                    columns: Deed::offset(columns),
+                    rows: Deed::offset(rows),
+                }
+            }
+            EffectKind::Raise => self.raise()?,
+            EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
+            EffectKind::StepTogether => {
+                let way = self.number(0).ok_or(Fault::TooFewNumbers(kind))?;
+                Deed::StepTogether {
+                    picks: self.furni_from(self.furni_source(0)),
+                    way: Direction::from_rotation(way),
+                }
+            }
+            EffectKind::Signal | EffectKind::SignalOtherwise => Deed::Signal {
+                signal: self.signal()?,
+                is_negative: kind == EffectKind::SignalOtherwise,
+            },
+        })
+    }
+
+    /// Raising furniture. Older clients have the height typed, and only the way it is meant as a number.
+    fn raise(&self) -> Result<Deed, Fault> {
+        let (way, height) = match *self.form.numbers {
+            [height, way, ..] => (way, Some(height)),
+            [way] => (way, Lift::typed(&self.form.text)),
+            [] => (LiftWay::To.number(), Lift::typed(&self.form.text)),
+        };
+        let picks = self.furni_as_said()?;
+        let height = height.ok_or(Fault::Height)?;
+        Ok(Deed::Raise {
+            picks,
+            lift: Lift::new(LiftWay::of(way), height),
+        })
+    }
+
+    /// A signal, which goes to the antennas that were picked unless it says to go to the one that set the
+    /// trigger off.
+    fn signal(&self) -> Result<Signal, Fault> {
+        self.demand_all()?;
+        if !self.picks.iter().all(|&id| self.is_antenna(id)) {
+            return Err(Fault::NoReceivers);
+        }
+        let furni = match self.furni_source(1) {
+            FurniSource::SecondPicks => FurniSource::Trigger,
+            source => source,
+        };
+        let along = if furni == FurniSource::Picked {
+            self.along()?
+        } else {
+            Vec::new()
+        };
+        Ok(Signal {
+            antennas: Picks {
+                source: match self.furni_source(0) {
+                    FurniSource::Trigger => FurniSource::Trigger,
+                    _ => FurniSource::Picked,
+                },
+                items: self.picks.clone(),
+            },
+            furni: Picks {
+                source: furni,
+                items: along,
+            },
+            users: self.users(),
+            for_each_piece: self.is_ticked(0),
+            for_each_person: self.is_ticked(1),
+            channel: self.number(2).unwrap_or_default(),
+        })
+    }
+
+    /// The furniture that is to go along with a signal, all of which has to be there. An old client has its
+    /// numbers typed.
+    fn along(&self) -> Result<Vec<ItemId>, Fault> {
+        let mut along = self.second_picks.clone();
+        if along.is_empty() {
+            let typed = self.form.text.split([';', ',', '\t']);
+            let typed = typed.filter_map(|number| number.trim().parse().ok());
+            for id in typed.filter(|&number: &i32| number > 0).map(ItemId::new) {
+                if !along.contains(&id) {
+                    along.push(id);
+                }
+            }
+        }
+        match along.iter().find(|&&id| self.item(id).is_none()) {
+            Some(&id) => Err(Fault::Missing(id)),
+            None => Ok(along),
+        }
+    }
+
+    fn flock(&self) -> Flock {
+        let offset = |index: usize| Flock::offset(self.number(index).unwrap_or_default());
+        Flock {
+            picks: Picks {
+                source: self.furni_source(0),
+                items: self.present(&self.picks),
+            },
+            to_people: self.number(0).is_none_or(|to_people| to_people == 1),
+            users: self.users(),
+            beside: self.furni_source(1),
+            columns: offset(1),
+            rows: offset(2),
+        }
+    }
+
+    /// The first two numbers of a form that has to have so many.
+    fn demand_numbers(&self, kind: EffectKind, count: usize) -> Result<[i32; 2], Fault> {
+        match *self.form.numbers {
+            [first, second, ..] if self.form.numbers.len() >= count => Ok([first, second]),
+            _ => Err(Fault::TooFewNumbers(kind)),
+        }
+    }
+
+    fn patrol(&self) -> Result<Patrol, Fault> {
+        let [start, detour] = self.demand_numbers(EffectKind::Patrol, 2)?;
+        let start = match start {
+            0..8 => Direction::from_rotation(start),
+            _ => return Err(Fault::StartDirection),
+        };
+        let detour = Detour::of(detour).ok_or(Fault::Detour)?;
+        let Picks { source, items } = self.furni_present()?;
+        let course = |id: ItemId| {
+            let floor = self.arrangement.floor_item(id);
+            Course {
+                id,
+                way: start,
+                facing: floor.map_or(Direction::North, |item| item.rotation),
+            }
+        };
+        Ok(Patrol {
+            start,
+            detour,
+            hits_people: self.is_ticked(2),
+            source,
+            courses: items.into_iter().map(course).collect(),
         })
     }
 
@@ -464,6 +744,7 @@ impl Reading<'_> {
                 Check::crowd(one, other, self.users())
             }
             CheckKind::Alike => self.alike(),
+            CheckKind::Count => self.count(),
         })
     }
 
@@ -530,6 +811,26 @@ impl Reading<'_> {
             ExtraKind::Random => Extra::random(number(1, 1), number(0, 0)),
             ExtraKind::Unseen => Extra::Unseen,
             ExtraKind::InOrder => Extra::InOrder,
+            ExtraKind::Still => Extra::Still,
+            ExtraKind::Pace => {
+                let before = match before {
+                    Setup::Extra(Extra::Pace(time)) => *time,
+                    _ => Extra::USUAL_PACE,
+                };
+                // Without a number on it, what was typed may be one.
+                let typed = || self.form.text.trim().parse().ok();
+                let time = self.number(0).or_else(typed);
+                Extra::pace(time.unwrap_or_else(|| i32::from(before)))
+            }
+            ExtraKind::Carry => Extra::Carry {
+                by_square: self.is_ticked(0),
+                users: Reach::<UserSource>::of(number(1, WHOLE_ROOM)),
+            },
+            ExtraKind::Physics => Extra::Physics(self.physics()),
+            ExtraKind::Curve => Extra::Curve(self.curve()),
+            ExtraKind::Throw => Extra::Throw(self.throw()),
+            ExtraKind::FilterFurni => Extra::Filter(self.filter(false)?),
+            ExtraKind::FilterPeople => Extra::Filter(self.filter(true)?),
             ExtraKind::Limit => {
                 let (times, window) = match before {
                     Setup::Extra(Extra::Limit { times, window }) => (*times, *window),
@@ -558,6 +859,66 @@ impl Reading<'_> {
                 }
             }
         })
+    }
+
+    fn physics(&self) -> Physics {
+        let furni = |lot: usize, tick: usize| {
+            let source = self.furni_sources.get(lot).copied();
+            Rule {
+                is_ticked: self.is_ticked(tick),
+                reach: Reach::<FurniSource>::of(source.unwrap_or(WHOLE_ROOM)),
+            }
+        };
+        let users = self.form.user_sources.first().copied();
+        Physics {
+            keeps_height: self.is_ticked(0),
+            through_furni: furni(0, 1),
+            through_people: Rule {
+                is_ticked: self.is_ticked(2),
+                reach: Reach::<UserSource>::of(users.unwrap_or(WHOLE_ROOM)),
+            },
+            stopped_by: furni(1, 3),
+        }
+    }
+
+    /// One of the variables that were chosen. An old client has typed its name.
+    fn variable(&self, index: usize, typed: &str) -> Option<Variable> {
+        let sent = &self.form.variables;
+        if Variable::are_sent(sent) {
+            sent.get(index).and_then(|name| Variable::sent(name))
+        } else {
+            Variable::stored(typed)
+        }
+    }
+
+    fn curve(&self) -> Curve {
+        let number = |index: usize, otherwise: i32| self.number(index).unwrap_or(otherwise);
+        Curve {
+            is_variable: self.is_ticked(0),
+            variable: self.variable(0, &self.form.text),
+            holder: self.number(2).map_or(Holder::User, Holder::sent),
+            users: self.users(),
+            furni: Picks {
+                source: match self.furni_source(0) {
+                    FurniSource::Picked => FurniSource::SecondPicks,
+                    source => source,
+                },
+                items: self.present(&self.picks),
+            },
+            ..Curve::new(
+                Shape::of(number(3, Shape::Jump.number())),
+                number(4, Curve::USUAL_INTENSITY),
+                number(1, Curve::USUAL_STRENGTH),
+            )
+        }
+    }
+
+    fn throw(&self) -> Throw {
+        let mut typed = self.form.text.split('\t');
+        let mut typed = || typed.next().unwrap_or_default();
+        let time = self.variable(0, typed());
+        let distance = self.variable(1, typed());
+        Throw::new(&self.form.numbers).of(self.present(&self.picks), time, distance)
     }
 
     /// The conditions an extra is about, and nothing else.
