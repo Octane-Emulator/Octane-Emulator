@@ -18,7 +18,9 @@ use polaris_session::{Limits, release};
 use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::date::DateFormat;
+use crate::navigator::{EventCategory, ListMode, NavigatorCare};
 use crate::pet::PetCare;
+use crate::room::estate::EstateCare;
 use crate::wired::WiredCare;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
@@ -133,6 +135,10 @@ pub struct House {
     pub pets: PetCare,
     /// What holds for wired boxes.
     pub wired: WiredCare,
+    /// What holds for the navigator.
+    pub navigator: NavigatorCare,
+    /// How many rooms somebody may have.
+    pub estate: EstateCare,
 }
 
 impl House {
@@ -191,6 +197,12 @@ impl House {
             bots: bot_care(settings),
             pets: pet_care(settings),
             wired: wired_care(settings),
+            navigator: navigator_care(settings),
+            estate: EstateCare {
+                rooms: settings.number("hotel.users.max.rooms", 50),
+                rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
+                favourites: settings.number("hotel.rooms.max.favorite", 30),
+            },
         }
     }
 }
@@ -306,6 +318,19 @@ fn wired_care(settings: &Settings) -> WiredCare {
             .number("hotel.wired.show_message.max_lines", 8)
             .max(1),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
+    }
+}
+
+fn navigator_care(settings: &Settings) -> NavigatorCare {
+    NavigatorCare {
+        popular: settings.number("hotel.navigator.popular.amount", 35),
+        popular_publics: settings.flag("hotel.navigator.populartab.publics", false),
+        popular_mode: ListMode::from_number(settings.number("hotel.navigator.popular.listtype", 1)),
+        per_category: settings.number("hotel.navigator.popular.category.maxresults", 10),
+        results: settings.number("hotel.navigator.search.maxresults", 35),
+        staff_picks: settings.number("hotel.navigator.staffpicks.categoryid", 1),
+        events: EventCategory::parse_all(&settings.text("navigator.eventcategories", "")),
+        lobby: settings.number("hotel.room.nooblobby", 0),
     }
 }
 

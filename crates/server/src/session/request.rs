@@ -8,6 +8,8 @@ use polaris_game::room::pet::Words;
 use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::estate::{self, EstateRequest};
+use super::navigator::{self, NavigatorRequest};
 use crate::chat::{Said, Tone};
 use crate::wired::form;
 
@@ -97,7 +99,10 @@ pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
             Some(Duration::from_millis(500))
         }
         RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
-        _ => None,
+        _ => match navigator::pause_after(header) {
+            None => estate::pause_after(header),
+            pause => pause,
+        },
     }
 }
 
@@ -210,6 +215,10 @@ pub enum Request {
     ChooseBubble(i32, Option<i32>),
     /// It is going back to the front of the hotel.
     LeaveRoom,
+    /// It asks something about rooms as things to have.
+    Estate(EstateRequest),
+    /// It wants something for its navigator.
+    Navigator(NavigatorRequest),
     /// It is going.
     Disconnect,
 }
@@ -331,9 +340,17 @@ impl Request {
             }
             LEAVE_ROOM => Self::LeaveRoom,
             DISCONNECT => Self::Disconnect,
-            _ => return Ok(None),
+            _ => return elsewhere(header, &mut body),
         }))
     }
+}
+
+/// Reads a request that is in another file, with those like it.
+fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
+    if let Some(request) = NavigatorRequest::read(header, body)? {
+        return Ok(Some(Request::Navigator(request)));
+    }
+    Ok(EstateRequest::read(header, body)?.map(Request::Estate))
 }
 
 /// A form for a wired box, after which box it is for.

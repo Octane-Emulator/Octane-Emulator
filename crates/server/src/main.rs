@@ -1,12 +1,14 @@
 //! `polaris`: a hotel over the database it is pointed at.
 //!
-//! The environment says where that is, and the database everything else:
+//! `config.ini` in the folder it is started from says where that is, and the database everything else.
+//! `example/config.ini` is one to begin with. The environment goes before the file:
 //!
 //! | Variable | Means | Without it |
 //! |---|---|---|
-//! | `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | where the database is | `127.0.0.1`, `3306` |
-//! | `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | who to be there | `polaris`, nothing |
-//! | `POLARIS_DB_NAME` | which one it is | `polaris` |
+//! | `POLARIS_CONFIG` | the file to read | `config.ini`, if there is one |
+//! | `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | where the database is | `db.hostname` and `db.port`, or `127.0.0.1` and `3306` |
+//! | `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | who to be there | `db.username` and `db.password`, or `polaris` and nothing |
+//! | `POLARIS_DB_NAME` | which one it is | `db.database`, or `polaris` |
 //! | `POLARIS_BIND` | the address to listen on | `ws.host` and `ws.port` in the settings |
 //! | `RUST_LOG` | what to report | `info` |
 
@@ -14,9 +16,11 @@
 
 use std::env;
 use std::error::Error;
+use std::path::Path;
 use std::sync::Arc;
 
-use polaris_persistence::{Database, DatabaseConfig};
+use polaris_persistence::Database;
+use polaris_server::config::{Config, ConfigError};
 use polaris_server::store::MySqlStore;
 use polaris_server::{House, Settings, run};
 use tokio::net::TcpListener;
@@ -26,9 +30,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
-    let database = Database::connect(&database()?)?;
+    let config = config()?;
+    let database = Database::connect(&config.database(|name| env::var(name).ok())?)?;
     let store = MySqlStore::new(database);
-    let settings = Settings::new(store.settings()?);
+    let settings = Settings::new(config.settings(store.settings()?));
     let bind = env::var("POLARIS_BIND").unwrap_or_else(|_| settings.bind());
     let house = House::new(&settings);
     if house.keeps_tickets {
@@ -49,18 +54,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     })
 }
 
-fn database() -> Result<DatabaseConfig, Box<dyn Error>> {
-    let var = |name, default: &str| env::var(name).unwrap_or_else(|_| default.to_owned());
-    Ok(DatabaseConfig {
-        host: var("POLARIS_DB_HOST", "127.0.0.1"),
-        port: var("POLARIS_DB_PORT", "3306")
-            .parse()
-            .map_err(|_| "POLARIS_DB_PORT is no port")?,
-        user: var("POLARIS_DB_USER", "polaris"),
-        password: var("POLARIS_DB_PASSWORD", ""),
-        database: var("POLARIS_DB_NAME", "polaris"),
-        ..DatabaseConfig::default()
-    })
+/// What `config.ini` says, or the file that is named instead.
+fn config() -> Result<Config, ConfigError> {
+    match env::var_os("POLARIS_CONFIG") {
+        Some(path) => Config::read(Path::new(&path), true),
+        None => Config::read(Path::new("config.ini"), false),
+    }
 }
 
 /// Completes when somebody presses Ctrl-C, or the system asks the hotel to stop.

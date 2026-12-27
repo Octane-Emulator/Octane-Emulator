@@ -130,7 +130,7 @@ async fn a_command_is_done_and_not_said() {
             ("StandCommand", "stand".to_owned(), true),
         ]
     );
-    let said = world.change(|tables| tables.chatlog.len());
+    let said = world.lines_kept(5).await;
     assert_eq!(said, 5, "what was done was not said");
 }
 
@@ -721,7 +721,7 @@ async fn a_muted_room_only_hears_those_with_rights() {
     talk(&mut two, "at last").await;
     assert_eq!(heard(&mut one).await, "at last");
 
-    let said = world.change(|tables| tables.chatlog.len());
+    let said = world.lines_kept(5).await;
     assert_eq!(said, 5, "all of it is written down");
 }
 

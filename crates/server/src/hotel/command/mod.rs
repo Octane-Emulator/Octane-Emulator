@@ -181,6 +181,7 @@ impl Hotel {
             Verb::UnloadRoom => self.unload_room(by),
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
+            Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
@@ -214,7 +215,7 @@ impl Hotel {
     }
 
     /// Everybody in a room, in the same order.
-    fn people_in(&self, room: i32) -> Vec<ConnectionId> {
+    pub(super) fn people_in(&self, room: i32) -> Vec<ConnectionId> {
         let mut people = self.everybody();
         people.retain(|&id| self.whereabouts(id).is_some_and(|(there, _)| there == room));
         people
@@ -261,7 +262,7 @@ impl Hotel {
     }
 
     /// Sends the same to each of these.
-    fn tell_each(
+    pub(super) fn tell_each(
         &self,
         people: impl IntoIterator<Item = ConnectionId>,
         packet: &Result<Packet, WriteError>,

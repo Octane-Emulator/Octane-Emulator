@@ -3,6 +3,7 @@
 //!
 //! What goes on inside is [`polaris_game::Room`]'s.
 
+pub mod estate;
 pub mod packet;
 
 pub(crate) mod door;

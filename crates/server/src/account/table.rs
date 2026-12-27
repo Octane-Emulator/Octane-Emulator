@@ -9,6 +9,8 @@ use polaris_session::Ticket;
 
 use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
+use crate::navigator::{Personal, table as navigator};
+use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -16,7 +18,8 @@ type Conn = Prepared<PooledConn>;
 /// The columns of a rank `r`, under names no other table uses.
 const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
      r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
-     r.log_commands AS rank_logs_commands";
+     r.log_commands AS rank_logs_commands, r.max_rooms AS rank_rooms, \
+     r.max_favourite_rooms AS rank_favourites";
 
 /// Finds whose ticket this is, and spends it unless it is to be kept.
 ///
@@ -86,8 +89,10 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     if found.is_none() {
         // Websites make an account without its settings, and leave it to the hotel to add them.
         conn.exec_drop(
-            "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ?",
-            (user,),
+            // In a hotel that is old enough, nothing in the table keeps somebody from having two rows.
+            "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ? \
+             AND NOT EXISTS (SELECT 1 FROM users_settings WHERE user_id = ?)",
+            (user, user),
         )?;
         found = row(conn, user)?;
     }
@@ -97,7 +102,9 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let mut row = Columns(row);
     let rank = rank(conn, &mut row)?;
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
-    account(&mut row, rank, chat).map(Some)
+    let navigator = navigator::personal(conn, user)?;
+    let favourites = estate::favourites(conn, user)?;
+    account(&mut row, rank, chat, navigator, favourites).map(Some)
 }
 
 /// One row of it all. The user comes first: a name that their settings use as well is then theirs.
@@ -144,6 +151,8 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         prefix: row.get("rank_prefix")?,
         prefix_colour: row.get("rank_prefix_colour")?,
         logs_commands: row.flag("rank_logs_commands")?,
+        most_rooms: row.get("rank_rooms")?,
+        most_favourites: row.get("rank_favourites")?,
         permissions: permissions(conn, id)?,
     })
 }
@@ -215,7 +224,13 @@ pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result
     )?)
 }
 
-fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, StoreError> {
+fn account(
+    row: &mut Columns,
+    rank: Rank,
+    chat: ChatRecord,
+    navigator: Personal,
+    favourites: Vec<i32>,
+) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
         name: row.get("username")?,
@@ -228,6 +243,7 @@ fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, S
         },
         rank,
         home_room: row.get("home_room")?,
+        favourites,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
             background: row.get("background_id")?,
@@ -253,7 +269,7 @@ fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, S
             for_pets: row.get("daily_pet_respect_points")?,
             replenishes_left: row.get("daily_respect_replenishes")?,
         },
-        joined: row.get("account_created")?,
+        joined: row.get_or("account_created", 0)?,
         last_here: row.get("last_online")?,
         club_until: row.get_or("club_until", 0)?,
         may_change_name: row.flag("allow_name_change")?,
@@ -261,6 +277,7 @@ fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, S
         has_earned_trading: row.flag("perk_trade")?,
         is_safety_locked: row.flag("safety_locked")?,
         preferences: preferences(row)?,
+        navigator,
         chat,
     })
 }

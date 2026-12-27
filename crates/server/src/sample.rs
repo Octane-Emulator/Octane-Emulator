@@ -12,6 +12,7 @@ use polaris_game::{Definition, IdleChoice, Item, ItemId};
 use crate::account::{Account, Preferences, Rank, Respect};
 use crate::chat::ChatRecord;
 use crate::furniture::{Article, Category, Place, StoredItem};
+use crate::navigator::Personal;
 use crate::room::{Access, Chat, Model, Moderation, Papers, RoomRecord};
 
 /// Somebody called `user-<id>`.
@@ -31,9 +32,12 @@ pub fn account(id: i32) -> Account {
             prefix: String::new(),
             prefix_colour: String::new(),
             logs_commands: false,
+            most_rooms: 0,
+            most_favourites: 0,
             permissions: BTreeMap::new(),
         },
         home_room: 0,
+        favourites: Vec::new(),
         has_seen_the_tour: true,
         backdrop: Backdrop::default(),
         pose: Pose::default(),
@@ -49,6 +53,7 @@ pub fn account(id: i32) -> Account {
         has_earned_trading: false,
         is_safety_locked: false,
         preferences: Preferences::default(),
+        navigator: Personal::default(),
         chat: ChatRecord::default(),
     }
 }

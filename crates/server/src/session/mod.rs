@@ -2,7 +2,9 @@
 
 pub mod packet;
 
+mod estate;
 mod latency;
+mod navigator;
 mod request;
 
 use std::collections::HashMap;
@@ -15,7 +17,9 @@ use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
 
+pub use estate::EstateRequest;
 pub use latency::Latency;
+pub use navigator::NavigatorRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
 
@@ -158,6 +162,8 @@ pub(crate) struct Stay {
     pub(crate) visit: VisitId,
     /// What they may do there.
     pub(crate) rights: Rights,
+    /// Whether they may still like it.
+    pub(crate) may_like: bool,
     /// How strictly the room stops a flood of chat.
     pub(crate) protection: i32,
     /// Whether somebody has had them stay where they are.

@@ -285,15 +285,18 @@ JOIN JSON_TABLE(CONCAT('[', REPLACE(JSON_QUOTE(s.`keys`), ';', '","'), ']'), '$[
 WHERE TRIM(t.word) <> '' ORDER BY s.id;
 
 INSERT IGNORE INTO pet_kinds (id, name)
-SELECT pet_type, pet_name FROM `emulator`.pet_actions ORDER BY id;
+SELECT pet_type, pet_name FROM `emulator`.pet_actions ORDER BY pet_type;
 
 INSERT INTO pet_gestures (kind_id, mood, position, gesture)
+WITH one AS (
+    SELECT pet_type, happy_actions, tired_actions, random_actions, ROW_NUMBER() OVER (
+        PARTITION BY pet_type ORDER BY happy_actions, tired_actions, random_actions) AS number
+    FROM `emulator`.pet_actions)
 SELECT k.id, l.mood, t.position, TRIM(t.gesture)
 FROM pet_kinds k
-JOIN (SELECT pet_type, MIN(id) AS id FROM `emulator`.pet_actions GROUP BY pet_type) one ON one.pet_type = k.id
-JOIN (SELECT id, 'happy' AS mood, happy_actions AS list FROM `emulator`.pet_actions
-    UNION ALL SELECT id, 'tired', tired_actions FROM `emulator`.pet_actions
-    UNION ALL SELECT id, 'any', random_actions FROM `emulator`.pet_actions) l ON l.id = one.id
+JOIN (SELECT pet_type, 'happy' AS mood, happy_actions AS list FROM one WHERE number = 1
+    UNION ALL SELECT pet_type, 'tired', tired_actions FROM one WHERE number = 1
+    UNION ALL SELECT pet_type, 'any', random_actions FROM one WHERE number = 1) l ON l.pet_type = k.id
 JOIN JSON_TABLE(CONCAT('[', REPLACE(JSON_QUOTE(l.list), ';', '","'), ']'), '$[*]'
     COLUMNS (position FOR ORDINALITY, gesture VARCHAR(16) PATH '$')) t
 WHERE TRIM(t.gesture) <> '';
@@ -328,7 +331,7 @@ LEFT JOIN rooms r ON r.id = p.room_id LEFT JOIN articles a ON a.id = p.saddle_it
 
 INSERT INTO chat_bubbles (id, name, permission, is_sold)
 SELECT b.type, LEFT(b.name, 100), p.name, b.catalog_item_id > 0
-FROM `emulator`.chat_bubbles b LEFT JOIN permissions p ON p.name = b.permission;
+FROM `emulator`.chat_bubbles b LEFT JOIN permissions p ON p.name = b.permission COLLATE utf8mb4_unicode_ci;
 
 INSERT INTO user_bubbles (user_id, bubble_id, received_at)
 SELECT u.id, b.id, '1970-01-01' + INTERVAL NULLIF(s.timestamp, 0) SECOND
