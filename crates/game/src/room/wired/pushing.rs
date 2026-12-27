@@ -5,7 +5,7 @@
 //! for they would have them jump there, and what they have come to be on has not been walked onto yet.
 
 use super::clock::pulses;
-use super::event::{Cause, Event, Who};
+use super::event::Who;
 use super::moves::{Manner, Through};
 use super::news::{Bent, Ride};
 use super::teleport::SEAT_DEPTH;
@@ -71,6 +71,7 @@ impl<C: Client> Room<C> {
     /// Pushes somebody by a square and turns them. If there is no going there they are only turned. Somebody
     /// who walks is pushed off the square they are stepping onto, and then goes on to where they were going.
     pub(super) fn push_somebody(&mut self, manner: &Manner, who: Who, push: Push) {
+        let who = self.whoever_rides(who);
         let Some(unit) = self.unit_of(who) else {
             return;
         };
@@ -113,6 +114,7 @@ impl<C: Client> Room<C> {
     /// Pushes somebody by several squares, one after the other, until something is in the way. Whoever walks
     /// is only turned, and so is whoever cannot be pushed at all.
     pub(super) fn push_far(&mut self, manner: &Manner, who: Who, push: Push, squares: u8) {
+        let who = self.whoever_rides(who);
         let Some(unit) = self.unit_of(who) else {
             return;
         };
@@ -152,6 +154,7 @@ impl<C: Client> Room<C> {
         piece: ItemId,
         resume: Resume,
     ) {
+        let who = self.whoever_rides(who);
         let (Some(unit), Some(piece)) = (self.unit_of(who), self.piece(piece)) else {
             return;
         };
@@ -189,6 +192,7 @@ impl<C: Client> Room<C> {
     /// Puts somebody on a square, as high as people are there, and says whether they could be. Clients are told
     /// at once.
     pub(super) fn put_somebody_at(&mut self, manner: &Manner, who: Who, to: Position) -> bool {
+        let who = self.whoever_rides(who);
         let (Some(unit), Some(tile)) = (self.unit_of(who), self.ground.layout.tile(to)) else {
             return false;
         };
@@ -220,6 +224,13 @@ impl<C: Client> Room<C> {
     /// Turns somebody where they are, and tells clients at once.
     pub(super) fn turn_at_once(&mut self, who: Who, way: Direction) {
         self.turn_somebody(who, way, false);
+    }
+
+    /// Whoever is on a horse, if that is meant. A horse goes along with them, and nowhere by itself.
+    fn whoever_rides(&self, who: Who) -> Who {
+        let Who::Pet(pet) = who else { return who };
+        let rider = self.companion(pet).and_then(|companion| companion.rider);
+        rider.map_or(who, Who::Visitor)
     }
 
     /// The square beside another somebody is pushed to, and how high they come to stand there.
@@ -322,7 +333,7 @@ impl<C: Client> Room<C> {
         unit.shift((shift.to, shift.z), shift.body, shift.head);
         unit.keep_still(until);
         let rests = unit.is_down();
-        let id = unit.id();
+        let (id, height) = (unit.id(), unit.height());
         self.ground.occupied.remove(was_at);
         self.ground.occupied.insert(shift.to);
         if let Who::Bot(bot) = who
@@ -343,17 +354,27 @@ impl<C: Client> Room<C> {
         let ride = Ride {
             unit: id,
             from: (shift.from, was_high),
-            to: (shift.to, shift.z),
+            to: (shift.to, height),
             body: shift.body,
             head: shift.head,
             walks: false,
             pace: manner.pace,
         };
+        let horse = self.slide_horse(who, shift, until);
+        let horse = horse.map(|(unit, from)| Ride {
+            unit,
+            from,
+            to: (shift.to, shift.z),
+            ..ride
+        });
+        let rides: Vec<Ride> = std::iter::once(ride).chain(horse).collect();
         if shift.is_joined {
-            self.wired.news.ride(ride);
+            for ride in rides {
+                self.wired.news.ride(ride);
+            }
             self.tell_at_once(false);
         } else {
-            self.tell(wired_packet::movements(&[], &[ride], &[]));
+            self.tell(wired_packet::movements(&[], &rides, &[]));
         }
 
         let there = self.wired.clock.after(pulses(pace));
@@ -363,6 +384,28 @@ impl<C: Client> Room<C> {
             let later = there + pulses(GRACE) + 1;
             self.wired.plan(later, Job::ShowResting(who, shift.to));
         }
+    }
+
+    /// Has the horse somebody is on go where they do. Says who it is in the room, and where it was.
+    fn slide_horse(
+        &mut self,
+        who: Who,
+        shift: Shift,
+        until: u64,
+    ) -> Option<(i32, (Position, f64))> {
+        let Who::Visitor(visit) = who else {
+            return None;
+        };
+        let mut horses = self.companions.iter_mut();
+        let horse = &mut horses
+            .find(|companion| companion.rider == Some(visit))?
+            .unit;
+        let was = (horse.position(), horse.height());
+        horse.shift((shift.to, shift.z), shift.body, shift.head);
+        horse.keep_still(until);
+        self.ground.occupied.remove(was.0);
+        self.ground.occupied.insert(shift.to);
+        Some((horse.id(), was))
     }
 
     /// Has somebody be on another square at once.
@@ -386,11 +429,20 @@ impl<C: Client> Room<C> {
             unit.stop_keeping_still();
         }
         self.tell_where(who);
+        self.bring_horses_at_once();
     }
 
-    /// Somebody has got where they were moved to: they have walked off what they were on, and onto what is
-    /// there.
-    pub(super) fn arrive(&mut self, arrival: Arrival) {
+    /// Somebody has got where they slid to. If they may not be there clients see them where they were again.
+    pub(super) fn get_there(&mut self, arrival: Arrival) {
+        if !self.arrive(arrival) {
+            self.tell_where(arrival.who);
+            self.bring_horses_at_once();
+        }
+    }
+
+    /// Somebody has come to where they were moved to: they have walked off what they were on, and onto what is
+    /// there. A gate that does not let them pass has them be where they were. Says whether they stay.
+    fn arrive(&mut self, arrival: Arrival) -> bool {
         let Arrival {
             who,
             from,
@@ -398,7 +450,7 @@ impl<C: Client> Room<C> {
             left,
         } = arrival;
         if self.unit_of(who).map(Unit::position) != Some(to) {
-            return;
+            return true;
         }
         let entered = self.entered_at(to);
         let arrangement = &self.ground.arrangement;
@@ -406,32 +458,68 @@ impl<C: Client> Room<C> {
             let piece = arrangement.floor_item(id);
             piece.is_some_and(|piece| covers(piece, square))
         };
-        let mut steps: Vec<(Cause, ItemId)> = Vec::new();
         let first = left.filter(|&left| {
             arrangement.item(left).is_some() && !(entered == Some(left) && is_on(left, to))
         });
-        steps.extend(first.map(|id| (Cause::WalkedOff, id)));
         let others = self.others_at(from, left).into_iter();
         let others = others.filter(|&id| !(entered == Some(id) && is_on(id, to)));
-        steps.extend(others.map(|id| (Cause::WalkedOff, id)));
+        let off: Vec<ItemId> = first.into_iter().chain(others).collect();
         let kind = |id| {
             arrangement
                 .floor_item(id)
                 .map(|piece| piece.item.definition.kind)
         };
-        let is_new =
-            |id| !is_on(id, from) || kind(id).is_some_and(|kind| kind.noticed.begins_again);
-        let next = entered.filter(|&id| {
-            let is_helper = kind(id).is_some_and(|kind| kind.helper.is_some());
-            !is_helper && (left != Some(id) || is_new(id))
+        // Some have it noticed that somebody goes on walking on them.
+        let is_noticed =
+            |is_new: bool, id| is_new || kind(id).is_some_and(|kind| kind.noticed.begins_again);
+        let next = entered.map(|id| (id, left != Some(id) || !is_on(id, from)));
+        let gate = next.filter(|&(_, is_new)| is_new).map(|(id, _)| id);
+        let next = next.filter(|&(id, is_new)| {
+            kind(id).is_none_or(|kind| kind.helper.is_none()) && is_noticed(is_new, id)
         });
-        steps.extend(next.map(|id| (Cause::WalkedOn, id)));
         let others = self.others_at(to, entered).into_iter();
-        let others = others.filter(|&id| is_new(id));
-        steps.extend(others.map(|id| (Cause::WalkedOn, id)));
+        let others = others.map(|id| (id, !is_on(id, from)));
+        let others = others.filter(|&(id, is_new)| is_noticed(is_new, id));
+        let on: Vec<(ItemId, bool)> = next.into_iter().chain(others).collect();
 
-        for (cause, item) in steps {
-            self.happen(Event::new(cause, Some(who)).with(item));
+        for item in off {
+            self.notice_footing(who, Some(item), None);
+            self.change_footing(who, from, Some(item), None);
+        }
+        if gate.is_some_and(|id| !self.lets_pass(id, who)) {
+            self.send_back(who, (from, to));
+            return false;
+        }
+        for (item, is_new) in on {
+            self.notice_footing(who, None, Some(item));
+            if is_new {
+                self.change_footing(who, from, None, Some(item));
+            }
+        }
+        true
+    }
+
+    /// Whether something lets somebody be on it. What is no gate does.
+    fn lets_pass(&self, id: ItemId, who: Who) -> bool {
+        let piece = self.ground.arrangement.floor_item(id);
+        piece.is_none_or(|piece| self.caller(who).passes(piece))
+    }
+
+    /// Has somebody be on the square again that they were moved from.
+    fn send_back(&mut self, who: Who, (from, to): (Position, Position)) {
+        let height = self.ground.layout.tile(from);
+        let height = height.map_or(0.0, |tile| tile.stack_height());
+        let Some(unit) = self.unit_of_mut(who).filter(|unit| unit.position() == to) else {
+            return;
+        };
+        unit.place(from, height);
+        unit.stop_keeping_still();
+        self.ground.occupied.remove(to);
+        self.ground.occupied.insert(from);
+        if let Who::Bot(bot) = who
+            && let Some(resident) = self.residents.iter_mut().find(|r| r.bot.id == bot)
+        {
+            resident.home = from;
         }
     }
 

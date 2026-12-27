@@ -12,6 +12,7 @@ use super::stage::{Ear, arrival, at, bare, enter, line, room_with, settle, tick}
 pub(super) fn revision() -> Revision {
     let settings = Settings::default();
     Revision {
+        owner: settings.owner,
         name: String::new(),
         allows_walkthrough: settings.walking.allow_walkthrough,
         allows_underpass: false,

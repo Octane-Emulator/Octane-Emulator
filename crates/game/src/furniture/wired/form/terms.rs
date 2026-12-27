@@ -3,6 +3,7 @@
 use super::{Fault, FormLimits};
 use crate::furniture::ItemId;
 use crate::furniture::wired::setup::Setup;
+use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
 use crate::furniture::wired::variable::{Described, Holder, Maker, Subject, Variable};
 
 /// What holds for somebody who sets a box in a room.
@@ -14,6 +15,10 @@ pub struct Terms<'a> {
     may_give_rights: bool,
     /// The other boxes that make variables, and what those are.
     makers: Vec<&'a Maker>,
+    /// Those that have a variable of another room be one of this.
+    references: Vec<&'a Reference>,
+    /// What the other rooms of the owner offer. It is only known for forms that go by that.
+    pub(super) neighbours: &'a [Neighbour],
     /// The variables there are in the room.
     known: Vec<Described<'a>>,
 }
@@ -26,6 +31,8 @@ impl<'a> Terms<'a> {
             limits,
             may_give_rights,
             makers: Vec::new(),
+            references: Vec::new(),
+            neighbours: &[],
             known: Vec::new(),
         }
     }
@@ -33,14 +40,35 @@ impl<'a> Terms<'a> {
     /// The same with what the other boxes of the room are set to.
     #[must_use]
     pub fn beside(self, others: impl IntoIterator<Item = &'a Setup>) -> Self {
-        let makers = others.into_iter().filter_map(|setup| match setup {
-            Setup::Maker(maker) => Some(maker),
-            _ => None,
-        });
+        let (mut makers, mut references) = (Vec::new(), Vec::new());
+        for setup in others {
+            match setup {
+                Setup::Maker(maker) => makers.push(maker),
+                Setup::Reference(reference) => references.push(reference),
+                _ => {}
+            }
+        }
         Self {
-            makers: makers.collect(),
+            makers,
+            references,
             ..self
         }
+    }
+
+    /// The same with what the other rooms of the owner offer.
+    #[must_use]
+    pub fn among(self, neighbours: &'a [Neighbour]) -> Self {
+        Self { neighbours, ..self }
+    }
+
+    /// Whether whoever sets the box may write to variables of other rooms.
+    pub(super) const fn may_write_elsewhere(&self) -> bool {
+        self.may_give_rights
+    }
+
+    /// Whether another box has this variable be one of the room.
+    pub(super) fn refers_to(&self, id: SharedId) -> bool {
+        self.references.iter().any(|reference| reference.of == id)
     }
 
     /// The same with the variables there are, whichever box makes them.
@@ -51,8 +79,9 @@ impl<'a> Terms<'a> {
 
     /// What the variables of the other boxes are called.
     pub(super) fn names(&self) -> Vec<&str> {
-        let names = self.makers.iter().map(|maker| maker.name.as_str());
-        names.collect()
+        let references = self.references.iter().map(|reference| &reference.made);
+        let makers = self.makers.iter().copied().chain(references);
+        makers.map(|maker| maker.name.as_str()).collect()
     }
 
     /// Whether something of some sort can have a variable, and a number with it if that matters.

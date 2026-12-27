@@ -114,8 +114,9 @@ pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{
-    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Shipment, Sway,
-    Understanding, VariableEntry, WiredCommand, WiredPass, WiredRules,
+    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan, Needs,
+    SharedNews, Shipment, Sway, Told, Understanding, VariableEntry, WiredCommand, WiredPass,
+    WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};
@@ -852,6 +853,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::TearOff(visit, item) => self.tear_off(visit, item),
             Command::Link(visit, one, other) => self.link(visit, one, other),
             Command::Unlink(items) => self.unlink(&items),
+            Command::BelongTo(group) => self.settings.group = group,
             Command::Wired(command) => self.see_to_wired(command),
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
@@ -893,6 +895,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
         }
+        self.declare();
     }
 
     fn tick(&mut self, tick: Tick) -> Next {
@@ -933,6 +936,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         for record in std::mem::take(&mut self.afterwards) {
             self.tell(packet::user_status(&[record]));
         }
+        self.declare();
 
         if !self.visitors.is_empty() {
             return Next::Run;

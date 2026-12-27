@@ -877,6 +877,7 @@ dependencies = [
  "jiff",
  "polaris-protocol",
  "polaris-runtime",
+ "serde",
  "serde_json",
  "thiserror",
  "tracing",

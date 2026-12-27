@@ -14,6 +14,7 @@ use polaris_game::{
 };
 use polaris_runtime::Room as _;
 
+mod commons;
 mod facts;
 mod finding;
 mod links;
@@ -21,10 +22,11 @@ mod moves;
 mod people;
 mod riders;
 mod signals;
+mod surroundings;
 mod variables;
 mod wording;
 
-use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
+use super::stage::{Ear, Pages, arrival, at, enter, line, numbered, settle, tick};
 
 const OWNER: u8 = 1;
 
@@ -214,7 +216,17 @@ impl Stage {
     }
 
     /// The same where other things hold altogether.
-    fn opened(settings: Settings, mut floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+    fn opened(settings: Settings, floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+        Self::numbered(1, settings, floor, stacks)
+    }
+
+    /// The same in a room with another number.
+    fn numbered(
+        room: i32,
+        settings: Settings,
+        mut floor: Vec<FloorItem>,
+        stacks: &[&[Setup]],
+    ) -> Self {
         let places = [STACK, at(4, 1), at(4, 2), at(3, 2)];
         let mut setups = Vec::new();
         for ((stack, position), first) in stacks.iter().zip(places).zip([10, 20, 30, 40]) {
@@ -231,7 +243,7 @@ impl Stage {
         let census = Census::default();
         census.count_people(7);
         census.count_rooms(3);
-        let (room, pages) = furnished(settings, Arrangement::new(floor, [], false));
+        let (room, pages) = numbered(room, settings, Arrangement::new(floor, [], false));
         Self {
             room: room.with_wired(setups, Arc::new(census)),
             pages,

@@ -95,6 +95,8 @@ pub(super) use setting::{DARK, is_box};
 use signals::Reception;
 use stack::{Laid, Scene};
 use teleport::Traveller;
+use variables::commons::Commons;
+pub use variables::commons::{Loan, Needs, SharedNews, Told};
 use variables::folds::Fold;
 use variables::scopes::{Luggage, Scopes};
 pub use variables::{Held, Keeper, VariableEntry};
@@ -287,6 +289,8 @@ pub(super) struct Wired {
     /// Whether effects go off that have waited. What they have signalled while something else that comes of
     /// them is seen to is heard when all of them are done.
     is_late: bool,
+    /// The effect that is just doing something, if one is.
+    acting: Option<ItemId>,
     news: News,
     /// How many times a stack has gone off, or tried to.
     last_firing: u64,
@@ -304,6 +308,9 @@ pub(super) struct Wired {
     ration: Ration,
     census: Arc<Census>,
     values: Values,
+    commons: Commons,
+    /// How often a box has been set, put down or taken away.
+    settings: u64,
     /// The variables of the stacks that are going off.
     scopes: Scopes,
     /// What those of them want done with numbers whose effects go off at once, the innermost last.
@@ -333,6 +340,7 @@ impl Wired {
             is_busy: false,
             is_prompt: false,
             is_late: false,
+            acting: None,
             news: News::default(),
             last_firing: 0,
             travellers: BTreeMap::new(),
@@ -343,6 +351,8 @@ impl Wired {
             ration: Ration::default(),
             census: Arc::default(),
             values: Values::default(),
+            commons: Commons::default(),
+            settings: 0,
             scopes: Scopes::default(),
             folds: Vec::new(),
             nesting: 0,
@@ -429,7 +439,12 @@ impl Wired {
 
     /// Puts a box in the room, or sets it.
     fn install(&mut self, id: ItemId, setup: Setup, is_fresh: bool) {
+        self.settings = self.settings.wrapping_add(1);
         self.stop_listening(id);
+        self.stop_referring(id);
+        if let Setup::Reference(reference) = &setup {
+            self.commons.refer(id, reference);
+        }
         if let Some(trigger) = stack::trigger(&setup) {
             let listening = self.listening.entry(trigger.cause()).or_default();
             listening.insert(id);
@@ -445,6 +460,14 @@ impl Wired {
         placed.is_fresh = is_fresh;
     }
 
+    fn stop_referring(&mut self, id: ItemId) {
+        if let Some(placed) = self.boxes.get(&id)
+            && let Setup::Reference(reference) = &*placed.setup
+        {
+            self.commons.refer_no_more(id, reference);
+        }
+    }
+
     fn stop_listening(&mut self, id: ItemId) {
         for triggers in self.listening.values_mut() {
             triggers.remove(&id);
@@ -454,6 +477,8 @@ impl Wired {
     /// Something has left the room. If it was a box it is gone, and if it was picked for others they do
     /// without it.
     pub(super) fn forget(&mut self, id: ItemId) {
+        self.settings = self.settings.wrapping_add(1);
+        self.stop_referring(id);
         self.boxes.remove(&id);
         self.gravity.let_go(id);
         self.stop_listening(id);
@@ -487,12 +512,18 @@ impl Wired {
         self.next_plan += 1;
     }
 
-    /// Has everything that is planned happen this much later.
+    /// Has every effect that waits go off this much later. What has begun already comes to its end all the same.
     fn put_off(&mut self, pulses: u64) {
         let planned = std::mem::take(&mut self.planned).into_iter();
-        self.planned = planned
-            .map(|((due, order), job)| ((due.saturating_add(pulses), order), job))
-            .collect();
+        let later = planned.map(|((due, order), job)| {
+            let by = if matches!(job, Job::Act(..)) {
+                pulses
+            } else {
+                0
+            };
+            ((due.saturating_add(by), order), job)
+        });
+        self.planned = later.collect();
     }
 
     /// The next thing that is due by now.
@@ -575,9 +606,11 @@ impl<C: Client> Room<C> {
         self.wired.nesting = 1;
         while let Some(event) = self.wired.waiting.pop_front() {
             if event.signal.is_some() {
+                self.wired.news.is_signalled(true);
                 self.see_through(|room| {
                     room.set_off(&event);
                 });
+                self.wired.news.is_signalled(false);
             } else {
                 self.set_off(&event);
             }
@@ -607,11 +640,11 @@ impl<C: Client> Room<C> {
 
     /// Has every trigger go off that has waited for this.
     fn set_off(&mut self, event: &Event) {
-        let meter = &mut self.wired.meter;
-        meter.come_to(self.wired.clock.cycle());
+        let (meter, clock) = (&mut self.wired.meter, &self.wired.clock);
+        meter.come_to(clock.cycle());
         if let Some(Who::Visitor(visit)) = event.who
             && !event.is_by_wired
-            && !meter.admits_person(visit, event.cause)
+            && !meter.admits_person((visit, event.cause), clock.now())
         {
             return;
         }
@@ -666,13 +699,13 @@ impl<C: Client> Room<C> {
     pub(super) fn run_wired(&mut self, cycles: u32) {
         let pulses = self.wired.clock.advance(cycles);
         self.wired.deafened.clear();
-        if self.rules(Rule::WiredStop) {
-            self.wired.put_off(pulses.end.saturating_sub(pulses.start));
-            self.wired.clock.come_to(pulses.end - 1);
-            return;
+        let is_stopped = self.rules(Rule::WiredStop);
+        if is_stopped {
+            // By as much as it takes for none of them to be due now, if cycles were left out.
+            self.wired.put_off(u64::from(cycles) * clock::PULSES);
         }
         let is_anybody_there = !self.visitors.is_empty() || !self.residents.is_empty();
-        let runs_on_time = is_anybody_there && self.wired.waits_for(Cause::Time);
+        let runs_on_time = !is_stopped && is_anybody_there && self.wired.waits_for(Cause::Time);
         if !runs_on_time && self.wired.planned.is_empty() {
             self.wired.clock.come_to(pulses.end - 1);
             return;
@@ -730,7 +763,7 @@ impl<C: Client> Room<C> {
             Job::Kick(visit) => {
                 self.show_out(Departure::Kicked, |visitor| visitor.visit == visit);
             }
-            Job::Arrive(arrival) => self.arrive(arrival),
+            Job::Arrive(arrival) => self.get_there(arrival),
             Job::ComeToRest(who, at) => self.arrive_by_wired(who, at),
             Job::ShowResting(who, at) => self.show_resting(who, at),
             Job::WalkOn(departing) => self.walk_on(departing),

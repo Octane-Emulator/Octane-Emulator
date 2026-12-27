@@ -9,6 +9,7 @@ use jiff::tz::TimeZone;
 
 use super::{Calendar, Captions, Held, Holder, Levels, Naming};
 use crate::furniture::wired::setup::{Extra, Setup};
+use crate::furniture::wired::shared::{Lent, Offers, Ticks};
 use crate::furniture::{Arrangement, FloorItem, ItemId};
 
 /// How many numbers there are for the parts of one variable: of levels, and of times.
@@ -143,31 +144,70 @@ pub(crate) struct Trimmings<'a> {
 }
 
 impl<'a> Trimmings<'a> {
-    /// Those on the square of a box, `setup` being what any box in the room is set to.
+    /// Those on the square of a box, `setup` being what any box in the room is set to. One that has a variable of another
+    /// room be one of this has what is lent with that as well, after what is here.
     pub(crate) fn beside(
         lies: &FloorItem,
         arrangement: &Arrangement,
+        offers: &'a Offers,
         setup: impl Fn(ItemId) -> Option<&'a Setup>,
     ) -> Self {
-        let mut beside: Vec<_> = arrangement.at(lies.position).collect();
-        beside.sort_by(|one, other| one.z.total_cmp(&other.z));
-        let extras = beside
-            .into_iter()
-            .filter_map(|item| match setup(item.item.id)? {
-                Setup::Extra(extra) => Some(extra),
-                _ => None,
-            });
-        let mut captions: Vec<&Captions> = Vec::new();
+        let extras = extras_beside(lies, arrangement, &setup);
+        let lent = match setup(lies.item.id) {
+            Some(Setup::Reference(reference)) => offers.lent(reference),
+            _ => None,
+        };
+        let ticks = Ticks::of(extras.iter().copied(), |extra| match extra {
+            Extra::Import(ticks) => Some(*ticks),
+            _ => None,
+        });
+        let mut captions = captions_among(&extras);
+        if let Some(lent) = lent.filter(|_| ticks.names) {
+            captions.extend(&lent.captions);
+        }
+        let own = Self::among(&extras);
+        let lent = lent.filter(|_| ticks.parts);
+        Self {
+            naming: Naming::of(captions),
+            levels: own
+                .levels
+                .or_else(|| lent.and_then(|lent| lent.levels.as_ref())),
+            calendar: own.calendar.or_else(|| lent.and_then(|lent| lent.calendar)),
+        }
+    }
+
+    /// What of those on the square of a box other rooms can have.
+    pub(crate) fn lent(
+        lies: &FloorItem,
+        arrangement: &Arrangement,
+        setup: impl Fn(ItemId) -> Option<&'a Setup>,
+    ) -> Lent {
+        let extras = extras_beside(lies, arrangement, setup);
+        let ticks = Ticks::of(extras.iter().copied(), |extra| match extra {
+            Extra::Share(ticks) => Some(*ticks),
+            _ => None,
+        });
+        let mut lent = Lent::default();
+        if ticks.names {
+            lent.captions = captions_among(&extras).into_iter().cloned().collect();
+        }
+        if ticks.parts {
+            let own = Self::among(&extras);
+            (lent.levels, lent.calendar) = (own.levels.cloned(), own.calendar);
+        }
+        lent
+    }
+
+    /// What some extras work out, the lowest of each sort.
+    fn among(extras: &[&'a Extra]) -> Self {
         let mut trimmings = Self::default();
         for extra in extras {
             match extra {
-                Extra::Captions(own) => captions.push(own),
                 Extra::Levels(own) => trimmings.levels = trimmings.levels.or(Some(own)),
                 Extra::Calendar(own) => trimmings.calendar = trimmings.calendar.or(Some(*own)),
                 _ => {}
             }
         }
-        trimmings.naming = Naming::of(captions);
         trimmings
     }
 
@@ -235,6 +275,31 @@ impl<'a> Trimmings<'a> {
         named.sort_by_cached_key(|(id, _, name)| (name.to_lowercase(), *id));
         named
     }
+}
+
+/// The extras on the square of a box, from the floor up.
+fn extras_beside<'a>(
+    lies: &FloorItem,
+    arrangement: &Arrangement,
+    setup: impl Fn(ItemId) -> Option<&'a Setup>,
+) -> Vec<&'a Extra> {
+    let mut beside: Vec<_> = arrangement.at(lies.position).collect();
+    beside.sort_by(|one, other| one.z.total_cmp(&other.z));
+    let beside = beside.into_iter();
+    let extras = beside.filter_map(|item| match setup(item.item.id)? {
+        Setup::Extra(extra) => Some(extra),
+        _ => None,
+    });
+    extras.collect()
+}
+
+/// Those among some extras that say what numbers are called.
+fn captions_among<'a>(extras: &[&'a Extra]) -> Vec<&'a Captions> {
+    let captions = extras.iter().filter_map(|extra| match extra {
+        Extra::Captions(captions) => Some(captions),
+        _ => None,
+    });
+    captions.collect()
 }
 
 impl Part<'_> {

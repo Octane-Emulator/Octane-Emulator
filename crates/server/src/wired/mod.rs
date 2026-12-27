@@ -15,7 +15,7 @@ pub use access::{Access, Masks};
 use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
-use polaris_game::furniture::wired::{Form, FormLimits, Message, Setup};
+use polaris_game::furniture::wired::{Form, FormLimits, Message, Notice, Setup};
 use polaris_game::{Arrangement, Held, ItemId, Keeper, LinkRules, Rights, Sway, WiredPass};
 
 use crate::account::Account;
@@ -92,6 +92,7 @@ impl WiredCare {
         form.message = self.clamp(&censor(&form.text));
         form.farewell = censor(shorten(&form.text, self.farewell_length));
         form.captions = censor(&form.text);
+        form.notice = censor(&Notice::words_on_form(&form.text));
         form.keyword = shorten(&form.text, keyword_length).to_owned();
 
         let bubble = form.numbers.get(1).copied();
@@ -116,6 +117,20 @@ pub(crate) fn texts(stored: &[StoredItem]) -> HashMap<ItemId, String> {
         .collect()
 }
 
+/// What something has of a variable, where the database does not say when it was got or changed. That counts as having
+/// been just now, but for the room, which has always had its own.
+#[must_use]
+pub fn dated(keeper: Keeper, held: Held, now: i64) -> Held {
+    let now = i32::try_from(now).unwrap_or(i32::MAX);
+    let or = |time: i32, otherwise| if time > 0 { time } else { otherwise };
+    let since = or(held.since, now);
+    Held {
+        since: if keeper == Keeper::Room { 0 } else { since },
+        changed: or(held.changed, since),
+        ..held
+    }
+}
+
 /// What the boxes in a room are set to. It takes all of its furniture to know, for some of them say
 /// something about other pieces.
 pub(crate) fn setups(
@@ -130,4 +145,26 @@ pub(crate) fn setups(
         Some((id, stored::read(kind, texts.get(&id)?, arrangement)?))
     });
     boxes.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use polaris_game::{Held, Keeper};
+
+    use super::dated;
+
+    #[test]
+    fn what_has_no_time_was_got_just_now_but_by_the_room() {
+        let held = |since, changed| Held {
+            number: Some(1),
+            since,
+            changed,
+        };
+        let person = Keeper::Somebody(7);
+        assert_eq!(dated(person, held(0, 0), 50), held(50, 50));
+        assert_eq!(dated(person, held(20, -1), 50), held(20, 20));
+        assert_eq!(dated(person, held(20, 30), 50), held(20, 30));
+        assert_eq!(dated(Keeper::Room, held(20, 30), 50), held(0, 30));
+        assert_eq!(dated(Keeper::Room, held(0, 0), 50), held(0, 50));
+    }
 }

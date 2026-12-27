@@ -18,6 +18,7 @@
 
 pub(super) mod changes;
 mod choosing;
+pub(super) mod commons;
 mod facts;
 pub(super) mod folds;
 mod known;
@@ -35,7 +36,7 @@ use super::event::Who;
 use super::{Wired, clock};
 use crate::furniture::ItemId;
 pub use crate::furniture::wired::Held;
-use crate::furniture::wired::{Holder, Moments, Setup, Variable};
+use crate::furniture::wired::{Holder, Maker, Moments, Setup, Variable};
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
@@ -98,6 +99,8 @@ pub(super) struct Varied {
     pub(super) became: Moments,
     /// Its number before, and now.
     pub(super) numbers: (i32, i32),
+    /// Where that came from: one of [`Origins`](crate::furniture::wired::Origins).
+    pub(super) origin: u8,
 }
 
 impl Varied {
@@ -132,8 +135,10 @@ impl Values {
         self.held.get(&keeper)?.get(&variable)
     }
 
-    fn count(&self, keeper: Keeper) -> usize {
-        self.held.get(&keeper).map_or(0, BTreeMap::len)
+    /// How many variables something has that `whether` is true of.
+    fn count(&self, keeper: Keeper, whether: impl Fn(ItemId) -> bool) -> usize {
+        let held = self.held.get(&keeper).into_iter().flat_map(BTreeMap::keys);
+        held.filter(|&&variable| whether(variable)).count()
     }
 
     fn put(&mut self, (keeper, variable): Place, held: Held) {
@@ -214,10 +219,13 @@ impl<C: Client> Room<C> {
                 Keeper::Piece(id) => self.ground.arrangement.item(id).is_some(),
                 Keeper::Somebody(_) | Keeper::Room => true,
             };
-            if is_there && self.wired.is_kept(variable, keeper.holder()) {
+            // What something has of another room is written down there.
+            let is_own = self.wired.reference(variable).is_none();
+            if is_there && is_own && self.wired.is_kept(variable, keeper.holder()) {
                 self.wired.values.put((keeper, variable), held);
             } else if !(is_there && self.is_unset(variable)) {
-                self.note(VariableEntry::Lost(keeper, variable));
+                let entry = VariableEntry::Lost(keeper, variable);
+                self.ledger.enter(Entry::Variable(entry));
             }
         }
         self
@@ -227,10 +235,6 @@ impl<C: Client> Room<C> {
     fn is_unset(&self, id: ItemId) -> bool {
         let placed = self.wired.boxes.get(&id);
         placed.is_some_and(|placed| placed.is_fresh)
-    }
-
-    fn note(&self, entry: VariableEntry) {
-        self.ledger.enter(Entry::Variable(entry));
     }
 
     /// What somebody keeps their variables under.
@@ -273,7 +277,8 @@ impl<C: Client> Room<C> {
         values.retain(|keeper, variable| {
             let is_its_own = keeper == Keeper::Piece(id);
             if is_its_own && self.wired.is_kept(variable, Holder::Furni) {
-                self.note(VariableEntry::Lost(keeper, variable));
+                let entry = VariableEntry::Lost(keeper, variable);
+                self.ledger.enter(Entry::Variable(entry));
             }
             !is_its_own && variable != id
         });
@@ -284,21 +289,39 @@ impl<C: Client> Room<C> {
         {
             self.note(VariableEntry::Gone(id, maker.of));
         }
+        self.wired.commons.let_go(id);
     }
 
-    /// A box that makes a variable has been set. What has it keeps it, for good or not as the box says now.
-    pub(super) fn settle_variable(&mut self, id: ItemId) {
+    /// A box that makes a variable has been set, and was set to something else `before`. What has it keeps it, for good or
+    /// not as the box says now.
+    pub(super) fn settle_variable(&mut self, id: ItemId, before: &Setup) {
+        self.settle_reference(id, before);
         let Some(Setup::Maker(maker)) = self.wired.setup(id).map(|setup| &**setup) else {
             return;
         };
         let holder = maker.of;
         if maker.lasts.is_kept() {
-            for (keeper, held) in self.wired.values.of(id) {
+            // Those that were for good are written down already, and other rooms have heard of those they could go by.
+            let was_so = |before: &Maker| {
+                before.of == holder
+                    && before.lasts.is_kept()
+                    && (before.is_shared() || !maker.is_shared())
+            };
+            if before.made().is_some_and(was_so) {
+                return;
+            }
+            let held: Vec<_> = self.wired.values.of(id).collect();
+            for (keeper, held) in held {
                 self.note(VariableEntry::Kept(keeper, id, held));
             }
             return;
         }
-        self.note(VariableEntry::Gone(id, holder));
+        let gone = VariableEntry::Gone(id, holder);
+        if before.made().is_some_and(Maker::is_shared) {
+            self.note_shared(self.own_id(id), gone);
+        } else {
+            self.note(gone);
+        }
         let mut values = std::mem::take(&mut self.wired.values);
         values.retain(|keeper, variable| {
             variable != id || holder != Holder::User || self.who_is(keeper).is_some()

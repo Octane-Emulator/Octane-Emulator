@@ -187,6 +187,7 @@ impl<C: Client> Room<C> {
     /// Takes somebody down with what they are on, and gives back how clients see that. They already sit or lie
     /// in it where it is now.
     fn drop_along(&mut self, rider: &Rider, by: f64, pace: u16) -> Option<Ride> {
+        self.rollers.carry(rider.who);
         let unit = self.unit_of_mut(rider.who)?;
         let (at, from) = rider.from;
         let z = from - by;

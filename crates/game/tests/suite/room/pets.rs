@@ -443,12 +443,16 @@ fn pets_go_home_from_a_room_that_no_longer_welcomes_them() {
     let (guest, _) = enter(&mut room, GUEST);
     pages.take_pets();
     ear.take();
-    room.apply(Command::Revise(Box::new(revision())));
+    let as_it_is = Revision {
+        owner: settings().owner,
+        ..revision()
+    };
+    room.apply(Command::Revise(Box::new(as_it_is.clone())));
     assert_eq!(pages.take_pets().0, []);
 
     let revised = Revision {
         welcomes_pets: false,
-        ..revision()
+        ..as_it_is
     };
     room.apply(Command::Revise(Box::new(revised)));
     assert_eq!(ear.take(), ["removed 1"]);

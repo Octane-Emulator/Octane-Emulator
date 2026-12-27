@@ -6,11 +6,11 @@ use std::sync::Arc;
 use super::Sway;
 use super::{Census, selection};
 use crate::furniture::wired::sheet::{self, Around};
-use crate::furniture::wired::{Family, Fault, Form, Setup, Terms};
+use crate::furniture::wired::{Extra, Family, Fault, Form, Neighbour, Setup, Terms};
 use crate::furniture::{Item, ItemId, Nature, packet};
 use crate::room::Room;
 use crate::room::ledger::Entry;
-use crate::room::visitor::{Client, VisitId};
+use crate::room::visitor::{Client, VisitId, Visitor};
 
 /// The state of a box that is not lit.
 pub(in crate::room) const DARK: &str = "0";
@@ -61,8 +61,44 @@ impl<C: Client> Room<C> {
 
     /// Somebody uses a box. It lights up, and they are shown what it is set to if they may see that.
     pub(in crate::room) fn touch_box(&mut self, visit: VisitId, id: ItemId) {
-        if self.show_box(visit, id) {
+        let is_shown = if self.asks_around(id) {
+            let may_look = self.visitor(visit).is_some_and(|v| v.wired.may_look);
+            if may_look {
+                self.ledger.enter(Entry::Consulted(visit, id, None));
+            }
+            may_look
+        } else {
+            self.show_box(visit, id, &[])
+        };
+        if is_shown {
             self.flash(id);
+        }
+    }
+
+    /// Whether the form of a box has something on it that the other rooms of the owner offer. The hotel is asked what
+    /// that is before anybody is shown one or can set it.
+    fn asks_around(&self, id: ItemId) -> bool {
+        matches!(
+            self.wired.setup(id).map(|setup| &**setup),
+            Some(Setup::Reference(_) | Setup::Extra(Extra::Notice(_)))
+        )
+    }
+
+    /// The hotel has found out what the other rooms of the owner offer, for somebody who opens a box or sets it.
+    pub(in crate::room) fn consult(
+        &mut self,
+        visit: VisitId,
+        id: ItemId,
+        form: Option<(Family, Box<Form>)>,
+        neighbours: &[Neighbour],
+    ) {
+        match form {
+            Some((family, form)) => {
+                self.set_box_among(visit, id, (family, Some(&form)), neighbours);
+            }
+            None => {
+                self.show_box(visit, id, neighbours);
+            }
         }
     }
 
@@ -77,12 +113,12 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn open_box(&self, visit: VisitId, id: ItemId) {
         let setup = self.wired.setup(id);
         if setup.is_some_and(|setup| !setup.kind().family().is_extra()) {
-            self.show_box(visit, id);
+            self.show_box(visit, id, &[]);
         }
     }
 
     /// Shows somebody what a box is set to, and says whether they may see it.
-    fn show_box(&self, visit: VisitId, id: ItemId) -> bool {
+    fn show_box(&self, visit: VisitId, id: ItemId, neighbours: &[Neighbour]) -> bool {
         if !self.visitor(visit).is_some_and(|v| v.wired.may_look) {
             return false;
         }
@@ -99,6 +135,7 @@ impl<C: Client> Room<C> {
         let around = Around::of(&placed.setup, beside.map(|setup| &**setup), all);
         let around = around.had_by(self.holders_of(id));
         let around = around.with_picks(self.settings.wired.limits.picks);
+        let around = around.among(neighbours);
         let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
         self.tell_one(visit, sheet);
         true
@@ -110,19 +147,42 @@ impl<C: Client> Room<C> {
         visit: VisitId,
         id: ItemId,
         family: Family,
-        form: Option<&Form>,
+        form: Option<Box<Form>>,
+    ) {
+        let may_set = |visitor: &Visitor<C>| visitor.wired.may_set != Sway::Nothing;
+        match form {
+            Some(form) if self.asks_around(id) => {
+                if self.visitor(visit).is_some_and(may_set) {
+                    let form = Some((family, form));
+                    self.ledger.enter(Entry::Consulted(visit, id, form));
+                }
+            }
+            form => self.set_box_among(visit, id, (family, form.as_deref()), &[]),
+        }
+    }
+
+    fn set_box_among(
+        &mut self,
+        visit: VisitId,
+        id: ItemId,
+        (family, form): (Family, Option<&Form>),
+        neighbours: &[Neighbour],
     ) {
         let pass = self.visitor(visit).map(|visitor| visitor.wired);
         let Some(pass) = pass.filter(|pass| pass.may_set != Sway::Nothing) else {
             return;
         };
-        match self.read_form(id, family, form, pass.may_set == Sway::Everything) {
+        let terms = Terms::new(self.settings.wired.limits, pass.may_set == Sway::Everything);
+        let before = self.wired.setup(id).map(Arc::clone);
+        match self.read_form(id, family, form, terms.among(neighbours)) {
             Ok(Some(setup)) => {
                 self.wired.install(id, setup.clone(), false);
                 self.ledger.enter(Entry::Wired(id, Box::new(setup)));
                 self.tell_one(visit, sheet::saved());
                 self.rest_selector(id);
-                self.settle_variable(id);
+                if let Some(before) = before {
+                    self.settle_variable(id, &before);
+                }
             }
             Ok(None) => {}
             Err(fault) => {
@@ -147,12 +207,12 @@ impl<C: Client> Room<C> {
 
     /// What a form sets a box to. There is nothing to say to whoever sets a box that is not there, if it
     /// is a trigger or a condition.
-    fn read_form(
-        &self,
+    fn read_form<'a>(
+        &'a self,
         id: ItemId,
         family: Family,
         form: Option<&Form>,
-        may_give_rights: bool,
+        terms: Terms<'a>,
     ) -> Result<Option<Setup>, Fault> {
         // The client has forms of their own for effects, extras and selectors, and sends any as any.
         let is_either =
@@ -170,7 +230,6 @@ impl<C: Client> Room<C> {
         };
         let form = form.ok_or(Fault::Malformed(family))?;
         let others = self.wired.boxes.iter().filter(|(other, _)| **other != id);
-        let terms = Terms::new(self.settings.wired.limits, may_give_rights);
         let terms = terms
             .beside(others.map(|(_, placed)| &*placed.setup))
             .knowing(self.known_variables());

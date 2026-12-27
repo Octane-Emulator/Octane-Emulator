@@ -29,7 +29,7 @@ fn number(number: i32) -> Operand {
     }
 }
 
-fn becomes(what: Subject, by: i32) -> Setup {
+pub(super) fn becomes(what: Subject, by: i32) -> Setup {
     effect(Deed::Change {
         what,
         operation: Operation::Set,

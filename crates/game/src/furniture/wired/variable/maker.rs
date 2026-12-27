@@ -95,6 +95,12 @@ impl Maker {
         }
     }
 
+    /// Whether other rooms can go by it.
+    #[must_use]
+    pub const fn is_shared(&self) -> bool {
+        self.is_named() && matches!(self.lasts, Lasting::Shared)
+    }
+
     /// Whether it makes anything yet.
     #[must_use]
     pub const fn is_named(&self) -> bool {

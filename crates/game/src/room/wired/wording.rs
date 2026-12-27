@@ -11,10 +11,16 @@ use super::packet as wired_packet;
 use super::stack::{self, Laid, Scene, Stack};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
-    Deed, Draft, Extra, FurniSource, Insert, Keyword, SAID, Setup, Written, catch, place,
+    Deed, Draft, Extra, FurniSource, Insert, Keyword, Notice, SAID, Setup, Written, catch, place,
 };
 use crate::room::Room;
 use crate::room::visitor::{Client, VisitId};
+
+/// How many texts of the whole room are looked at.
+const MOST_NOTICES: usize = 64;
+
+/// What every place in a message begins with.
+const PLACE: &str = "$(";
 
 /// How many names a stack gives along to others.
 const MOST_ALONG: usize = 50;
@@ -92,7 +98,10 @@ impl<C: Client> Room<C> {
         }
         let extras = self.extras_beside(scene.trigger);
         let glossary = &scene.event.glossary;
-        if extras.is_empty() && glossary.is_empty() {
+        // Those of the whole room are only looked for if there is any place left.
+        let is_whole = !draft.has(PLACE);
+        let has_notices = || !is_whole && self.notices().next().is_some();
+        if extras.is_empty() && glossary.is_empty() && !has_notices() {
             return draft.into_text();
         }
         for insert in inserts(&extras) {
@@ -118,7 +127,28 @@ impl<C: Client> Room<C> {
                 draft.count();
             }
         }
+        for notice in self.notices().filter(|_| !is_whole) {
+            if draft.is_full() {
+                break;
+            }
+            let place = place(&notice.name);
+            if draft.has(&place) {
+                let words = self.wired.commons.offers.words(&notice.words);
+                draft.write(&place, words);
+                draft.count();
+            }
+        }
         draft.into_spaced_text()
+    }
+
+    /// The texts that hold in all of the room, by the numbers of their boxes, as many as count.
+    fn notices(&self) -> impl Iterator<Item = &Notice> {
+        let setups = self.wired.boxes.values().map(|placed| &*placed.setup);
+        let notices = setups.filter_map(|setup| match setup {
+            Setup::Extra(Extra::Notice(notice)) if !notice.name.is_empty() => Some(notice),
+            _ => None,
+        });
+        notices.take(MOST_NOTICES)
     }
 
     /// All that stands for something in the messages of a stack, for others that it has go off.

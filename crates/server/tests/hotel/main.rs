@@ -18,6 +18,7 @@ mod clothing;
 mod club;
 mod colouring;
 mod commands;
+mod commons;
 mod cracking;
 mod deals;
 mod door;

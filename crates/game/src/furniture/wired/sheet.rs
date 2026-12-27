@@ -3,6 +3,7 @@
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
 mod link;
+mod shared;
 mod wording;
 
 use std::collections::BTreeSet;
@@ -16,6 +17,7 @@ use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
     Aspects, Beat, Check, Deed, Extra, Matching, Physics, Quantifier, Setup, Snapshot, Trigger,
 };
+use super::shared::Neighbour;
 use super::signal::Signal;
 use super::source::{FurniSource, Picks, Source, UserSource};
 use super::variable::{
@@ -85,6 +87,8 @@ pub struct Around<'a> {
     holders: Vec<(i32, Option<i32>)>,
     /// How many pieces of furniture can be picked on a form, if the hotel says something else than most do.
     most_picks: Option<usize>,
+    /// What the other rooms of the owner offer.
+    neighbours: &'a [Neighbour],
 }
 
 impl<'a> Around<'a> {
@@ -135,6 +139,7 @@ impl<'a> Around<'a> {
             senders,
             holders: Vec::new(),
             most_picks: None,
+            neighbours: &[],
         }
     }
 
@@ -142,6 +147,12 @@ impl<'a> Around<'a> {
     #[must_use]
     pub fn had_by(self, holders: Vec<(i32, Option<i32>)>) -> Self {
         Self { holders, ..self }
+    }
+
+    /// The same where other rooms of the owner offer this.
+    #[must_use]
+    pub fn among(self, neighbours: &'a [Neighbour]) -> Self {
+        Self { neighbours, ..self }
     }
 
     /// The same where so many pieces of furniture can be picked.
@@ -170,6 +181,9 @@ pub fn sheet(
     let kind = setup.kind();
     let traits = kind.traits();
     let mut sheet = Sheet::of(setup);
+    if let Setup::Extra(Extra::Notice(notice)) = setup {
+        sheet = Sheet::of_notice(notice, around.neighbours);
+    }
     if is_fresh {
         if !traits.numbers.is_empty() {
             sheet.numbers = traits.numbers.to_vec();
@@ -233,7 +247,7 @@ pub fn sheet(
             packet.write_bool(selector.narrows);
             packet.write_bool(selector.inverts);
         }
-        Setup::Trigger(_) | Setup::Extra(_) | Setup::Maker(_) => {}
+        Setup::Trigger(_) | Setup::Extra(_) | Setup::Maker(_) | Setup::Reference(_) => {}
     }
     // Whether the form shows everything there is from the start.
     packet.write_bool(false);
@@ -246,6 +260,9 @@ pub fn sheet(
         Setup::Maker(maker) if maker.is_named() => {
             let made = Described::made(shown.item.id, maker, around.naming.clone());
             has_made(&mut packet, &Listed::made(made), &around.holders)?;
+        }
+        Setup::Reference(reference) => {
+            shared::choices(&mut packet, reference, around.neighbours)?;
         }
         _ => places(&mut packet, kind, around)?,
     }
@@ -386,6 +403,7 @@ impl Sheet {
             Setup::Condition(condition) => Self::of_check(&condition.check, condition.is_negated),
             Setup::Extra(extra) => Self::of_extra(extra),
             Setup::Selector(selector) => Self::of_selector(selector),
+            Setup::Reference(reference) => Self::of_reference(reference),
             Setup::Maker(maker) => {
                 let has_value = i32::from(maker.has_value);
                 let lasts = maker.availability();
@@ -995,6 +1013,9 @@ impl Sheet {
             Extra::Insert(insert) => Self::of_insert(insert),
             Extra::Catch(catcher) => Self::of_catcher(catcher),
             Extra::Speaker(speaker) => Self::of_speaker(speaker),
+            // What there is to choose from is not the box's to say.
+            Extra::Notice(notice) => Self::of_notice(notice, &[]),
+            Extra::Share(ticks) | Extra::Import(ticks) => Self::of_ticks(*ticks),
             Extra::Captions(captions) => Self::of_captions(captions),
             Extra::Levels(levels) => Self::of_levels(levels),
             Extra::Calendar(calendar) => Self::of_calendar(*calendar),

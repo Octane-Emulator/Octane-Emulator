@@ -349,7 +349,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    pub(super) fn companion(&self, id: PetId) -> Option<&Companion> {
+    pub(in crate::room) fn companion(&self, id: PetId) -> Option<&Companion> {
         self.companions.iter().find(|c| c.pet.id == id)
     }
 

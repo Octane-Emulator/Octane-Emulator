@@ -2,8 +2,10 @@
 
 use super::{packed, rounded};
 use crate::floor::{Direction, Position};
-use crate::furniture::{FloorItem, ItemId};
+use crate::furniture::details::{Details, Toner};
+use crate::furniture::{FloorItem, Helper, Item, ItemId, Shown};
 use crate::room::Room;
+use crate::room::building::has_many;
 use crate::room::visitor::Client;
 
 /// How many ways furniture can be turned that is not known to be drawn facing only some.
@@ -28,6 +30,12 @@ fn way(piece: &FloorItem) -> i32 {
     let next = ways.iter().position(|&way| way >= piece.rotation);
     next.and_then(|index| i32::try_from(index).ok())
         .unwrap_or_default()
+}
+
+/// The colour something puts behind the room, if it does that.
+fn toner(item: &Item) -> Option<Toner> {
+    let is_one = item.definition.kind.shown == Shown::Details(Details::Toner);
+    is_one.then(|| Toner::read(&item.state))
 }
 
 impl<C: Client> Room<C> {
@@ -81,6 +89,14 @@ impl<C: Client> Room<C> {
             "@dimensions.y" => definition.length.into(),
             "@owner_id" => item.owner.id,
             "@gravity" => self.wired.gravity.holds(id).into(),
+            "~teleport.target_id" => item.leads_to?.get(),
+            "~background_color.hue" => toner(item)?.colour()[0],
+            "~background_color.saturation" => toner(item)?.colour()[1],
+            "~background_color.lightness" => toner(item)?.colour()[2],
+            "~walk_helper.is_multi_walk" => {
+                let helper = piece.filter(|_| definition.kind.helper == Some(Helper::StackAndWalk));
+                has_many(helper?).into()
+            }
             _ => return None,
         })
     }

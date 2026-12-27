@@ -14,12 +14,12 @@ a hotel to try things out in, and not one to open.
 |---|---:|---:|---:|
 | Requests of a client that are read | 328 | 719 | 46% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 129 | 317 | 41% |
+| Wired boxes | 133 | 317 | 42% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 1822 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1871 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -57,7 +57,7 @@ There are 1822 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Triggers | 18 | 45 |
 | 🟡 | Effects | 38 | 123 |
 | 🟡 | Conditions | 26 | 90 |
-| 🟡 | Extras | 27 | 39 |
+| 🟡 | Extras | 31 | 39 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
@@ -70,11 +70,12 @@ is a variable as well: where somebody is, what they hold, how high a piece lies,
 count and move by them, and changing one does what it says. Furniture falls if it is told to.
 Points get people to levels, times come apart into days and hours, and numbers have names. Messages have all of
 that written into them, and what people say is taken apart into variables. Links take messages and rows of numbers from one
-room to another, and their owners put them on networks in a window of its own.
+room to another, and their owners put them on networks in a window of its own. The rooms of one owner go by the variables
+and the texts of one another.
 
 Still to come, in this order:
 
-1. what holds in all of a room or in several: names in messages, variables that stand for others
+1. lists and tables of numbers, and variables that stand for others
 2. bots, games and scores
 3. rewards and chests
 4. the creator tools

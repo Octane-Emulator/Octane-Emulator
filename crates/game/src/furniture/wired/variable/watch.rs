@@ -57,6 +57,8 @@ impl Origins {
     pub const ANY: Self = Self(None);
     /// The boxes of this room.
     pub const WIRED: u8 = 1;
+    /// Another room that goes by the same variable.
+    pub const ROOMS: u8 = 8;
 
     /// Those with a number as they are stored.
     #[must_use]
@@ -83,12 +85,12 @@ impl Origins {
         origins.map_or(-1, |origins| turned(origins).into())
     }
 
-    /// Whether a change from there counts.
+    /// Whether a change from there counts. If nowhere is said it is wherever it came from.
     #[must_use]
     pub const fn has(self, origin: u8) -> bool {
         match self.0 {
+            None | Some(0) => true,
             Some(origins) => origins & origin != 0,
-            None => true,
         }
     }
 }
@@ -131,8 +133,14 @@ impl VariableWatch {
         }
     }
 
-    /// Whether it waits for what has become of a variable because of what wired did.
-    pub(crate) fn awaits(&self, variable: &Variable, holder: Holder, became: Moments) -> bool {
+    /// Whether it waits for what has become of a variable because of what was done there.
+    pub(crate) fn awaits(
+        &self,
+        variable: &Variable,
+        holder: Holder,
+        became: Moments,
+        origin: u8,
+    ) -> bool {
         let is_it = if self.is_by_picks {
             matches!(variable, Variable::Made(id) if self.items.contains(id))
         } else {
@@ -144,7 +152,7 @@ impl VariableWatch {
             self.moments.has(Moments::SET) && ways.into_iter().any(has)
         };
         is_it
-            && self.origins.has(Origins::WIRED)
+            && self.origins.has(origin)
             && (has(Moments::GOT) || has(Moments::LOST) || is_changed())
     }
 

@@ -10,6 +10,7 @@
 mod finding;
 mod link;
 mod pushing;
+mod shared;
 mod signal;
 mod variable;
 mod wording;
@@ -392,7 +393,9 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
         text: text
             .starts_with('{')
             .then(|| {
-                if link::has_own_text(kind) {
+                if shared::has_own_text(kind) {
+                    Ok(Text::default())
+                } else if link::has_own_text(kind) {
                     link::common(text)
                 } else {
                     serde_json::from_str(text)
@@ -419,6 +422,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
         }
         BoxKind::Selector(kind) => Setup::Selector(source.selector(kind)),
         BoxKind::Maker(holder) => Setup::Maker(source.maker(holder)?),
+        BoxKind::Reference => Setup::Reference(source.reference()?),
     })
 }
 
@@ -431,7 +435,7 @@ pub fn write(setup: &Setup) -> String {
     if let Some(text) = variable::write(setup) {
         return text;
     }
-    if let Some(text) = link::write(setup) {
+    if let Some(text) = link::write(setup).or_else(|| shared::write(setup)) {
         return text.unwrap_or_default();
     }
     let text = match setup {
@@ -443,7 +447,7 @@ pub fn write(setup: &Setup) -> String {
         Setup::Condition(condition) => Text::of_check(&condition.check),
         Setup::Extra(extra) => Text::of_extra(extra),
         Setup::Selector(selector) => Text::of_selector(selector),
-        Setup::Maker(_) => return String::new(),
+        Setup::Maker(_) | Setup::Reference(_) => return String::new(),
     };
     serde_json::to_string(&text).unwrap_or_default()
 }
@@ -1237,6 +1241,9 @@ impl Source<'_> {
             ExtraKind::Levels => Extra::Levels(self.levels()),
             ExtraKind::Calendar => Extra::Calendar(self.calendar()),
             ExtraKind::Speaker => Extra::Speaker(self.speaker()),
+            ExtraKind::Notice => Extra::Notice(self.notice()),
+            ExtraKind::Share => Extra::Share(self.ticks()),
+            ExtraKind::Import => Extra::Import(self.ticks()),
         }
     }
 
@@ -1744,7 +1751,10 @@ impl Text {
             | Extra::Captions(_)
             | Extra::Levels(_)
             | Extra::Calendar(_)
-            | Extra::Speaker(_) => Self::default(),
+            | Extra::Speaker(_)
+            | Extra::Notice(_)
+            | Extra::Share(_)
+            | Extra::Import(_) => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
                 ..Self::default()

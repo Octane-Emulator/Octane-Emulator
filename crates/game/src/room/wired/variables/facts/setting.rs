@@ -2,7 +2,7 @@
 
 use super::furniture::ways;
 use crate::floor::{Direction, Position};
-use crate::furniture::wired::{Holder, Moments, Variable};
+use crate::furniture::wired::{Holder, Moments, Origins, Variable};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
 use crate::room::ledger::Entry;
@@ -56,6 +56,14 @@ pub(in crate::room::wired) struct Strides {
 }
 
 impl<C: Client> Room<C> {
+    /// Whether somebody is in a saddle that has them wear another effect than this.
+    fn has_another_saddle(&self, who: Who, effect: i32) -> bool {
+        let Who::Visitor(visit) = who else {
+            return false;
+        };
+        self.saddle_effect(visit).is_some_and(|only| only != effect)
+    }
+
     /// Some effects are about to go off together.
     pub(in crate::room::wired) const fn begin_strides(&mut self) {
         self.wired.strides.depth += 1;
@@ -127,6 +135,7 @@ impl<C: Client> Room<C> {
             std::cmp::Ordering::Greater => Moments::RAISED,
         };
         let varied = Varied {
+            origin: Origins::WIRED,
             variable: Variable::BuiltIn(name.to_owned()),
             holder: if item.is_some() {
                 Holder::Furni
@@ -226,6 +235,8 @@ impl<C: Client> Room<C> {
                 }
                 true
             }
+            // Whoever rides wears what the saddle has them wear, and nothing else.
+            "@effect_id" if self.has_another_saddle(who, number) => true,
             "@effect_id" | HAND if number >= 0 => {
                 let packet = self.bearing_of_mut(who).map(|bearing| {
                     if name == HAND {

@@ -1,6 +1,7 @@
 //! What there is to know of people, bots and pets.
 
 use super::{packed, rounded};
+use crate::furniture::ItemId;
 use crate::room::Room;
 use crate::room::bot::Resident;
 use crate::room::pet::{Companion, Looks, TOP_LEVEL};
@@ -18,6 +19,9 @@ const LEVELS: [i32; 20] = [
 
 /// The number for having come in by the door.
 const BY_THE_DOOR: i32 = 1;
+
+/// The number for having come in by a teleporter, or anything else that takes people from room to room.
+const BY_A_TELEPORTER: i32 = 2;
 
 /// How happy a pet can be.
 const HAPPIEST: i32 = 100;
@@ -157,11 +161,20 @@ impl<C: Client> Room<C> {
                 let group = visitor.profile.favourite_group.as_ref();
                 group.map_or(0, |group| group.id)
             }),
-            "@room_entry.method" => visitor.map(|_| BY_THE_DOOR),
+            "@room_entry.method" => visitor.map(|v| match v.by {
+                Some(_) => BY_A_TELEPORTER,
+                None => BY_THE_DOOR,
+            }),
+            "@room_entry.teleport_id" => visitor.and_then(|v| v.by).map(ItemId::get),
             "@user_id" => visitor.map(|visitor| visitor.profile.id),
             "@bot_id" => person.resident.map(|resident| resident.bot.id.get()),
             "@pet_id" => person.companion.map(|companion| companion.pet.id.get()),
             "@pet_owner_id" => person.companion.map(|companion| companion.pet.owner.id),
+            "~horse.controller_user_id" => {
+                let horse = person.companion.filter(|pet| pet.horse().is_some())?;
+                let rider = horse.rider.and_then(|visit| self.visitor(visit));
+                Some(rider.map_or(0, |rider| rider.profile.id))
+            }
             _ => person.companion.and_then(|pet| fact_of_pet(pet, name)),
         }
     }
@@ -173,8 +186,7 @@ fn fact_of_pet(companion: &Companion, name: &str) -> Option<i32> {
     if let Looks::Horse(horse) = &pet.looks {
         match name {
             "~horse.has_saddle" => return Some(horse.saddle.is_some().into()),
-            // Nobody rides one here yet.
-            "~horse.is_riding" | "~horse.controller_user_id" => return Some(0),
+            "~horse.is_riding" => return Some(companion.rider.is_some().into()),
             _ => {}
         }
     }

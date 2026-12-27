@@ -28,10 +28,11 @@ pub use room::{
     Adorning, Answer, Arrival, Broken, Census, ChatRules, Client, ColourReach, Command, Delivery,
     Departure, Dimming, Disc, Ears, Echoes, Emotion, Encounter, End, Endowment, Entry, Errand,
     ExactSpot, Force, Gear, Handling, Held, IdleChoice, IdleRules, Jukebox, Keeper, Keys, Lead,
-    Lease, Ledger, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, MusicOrder, MusicRules,
-    Naming, Objection, Order, Pair, Placement, Plant, PlantRules, Playlist, Playlists, Presence,
-    Profile, Purpose, Question, Rights, RollerRules, Room, ScreenOrder, Settings, Shipment, Shove,
-    Space, Survey, Sway, Talker, Tool, Understanding, Unpacked, VariableEntry, Video, VisitId,
-    Voice, WiredCommand, WiredPass, WiredRules, Writing, mystery_colour,
+    Lease, Ledger, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, Loan, MusicOrder,
+    MusicRules, Naming, Needs, Objection, Order, Pair, Placement, Plant, PlantRules, Playlist,
+    Playlists, Presence, Profile, Purpose, Question, Rights, RollerRules, Room, ScreenOrder,
+    Settings, SharedNews, Shipment, Shove, Space, Survey, Sway, Talker, Told, Tool, Understanding,
+    Unpacked, VariableEntry, Video, VisitId, Voice, WiredCommand, WiredPass, WiredRules, Writing,
+    mystery_colour,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

@@ -14,6 +14,7 @@ mod mysql;
 use std::collections::HashMap;
 use std::net::IpAddr;
 
+use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
@@ -31,6 +32,7 @@ use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
 use crate::command;
+use crate::commons::{NeighbourRoom, SharedValue};
 use crate::effect::{Gift as EffectGift, Given};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -542,6 +544,34 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn furniture_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// The wired boxes in a room that somebody has set.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn boxes_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// The rooms of a user that have something in them which others may go by, but for one, by what they are called.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn neighbour_rooms(&self, owner: i32, but: i32) -> Result<Vec<NeighbourRoom>, StoreError>;
+
+    /// Whose a room is, if there is such a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn owner_of(&self, room: i32) -> Result<Option<i32>, StoreError>;
+
+    /// What people have of a variable that other rooms go by, or the room itself.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn shared(&self, of: SharedId) -> Result<Vec<SharedValue>, StoreError>;
 
     /// The furniture a user has that is in no room.
     ///

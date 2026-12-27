@@ -75,6 +75,17 @@
 //! nothing hears the Link `94`. What has gone through a Link comes out once the room is done with what it was doing,
 //! and before anybody does anything else.
 //!
+//! `tests/golden/wired_commons.txt` is the same with rooms that go by the variables and texts of another. Nobody is
+//! there, and what it offers is written down before everything else:
+//!
+//! - `there`: a box of the other room, with the number of that, and the rest as with `box`;
+//! - `has`: what somebody has of a variable there, or the room itself if their number is `0`, written as after `~`;
+//! - `> share`: the other room has given a variable to somebody or the room, or has taken it away. It says which, whose
+//!   it is and what it is for them now, whether they have got it, whether its number is greater (`1`), less (`2`) or
+//!   the same (`3`), and what that was before.
+//!
+//! What such a variable is after `~` is what the room takes it for that goes by the other.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -86,7 +97,7 @@ use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::wired::BoxKind;
+use polaris_game::furniture::wired::{BoxKind, Held, Holder, Moments, Offer, Setup, SharedId};
 use polaris_game::furniture::{Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot};
 use polaris_game::room::bot::{Bot, Lodger};
 use polaris_game::room::chat::{Emotion, Line, Voice};
@@ -94,8 +105,9 @@ use polaris_game::room::pet::Words;
 use polaris_game::room::profile::{Gender, GroupRole, Profile};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
-    Item, ItemId, Keeper, Keys, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules,
-    Settings, Understanding, VariableEntry, VisitId, WiredCommand, WiredPass, WiredRules,
+    Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, Pace, Position, Presence, Rights, Room,
+    Rules, Settings, SharedNews, Told, Understanding, VariableEntry, VisitId, WiredCommand,
+    WiredPass, WiredRules,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Room as _, RoomId, Tick};
@@ -109,6 +121,7 @@ const FINDS: &str = include_str!("../golden/wired_finds.txt");
 const VALUES: &str = include_str!("../golden/wired_values.txt");
 const PHRASES: &str = include_str!("../golden/wired_phrases.txt");
 const POSTS: &str = include_str!("../golden/wired_posts.txt");
+const COMMONS: &str = include_str!("../golden/wired_commons.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
 
@@ -483,6 +496,85 @@ struct Scene {
     persons: [Account; 2],
     /// What the owner's client is told of variables, if that is written down.
     list: Option<&'static str>,
+    /// The room that it goes by, if there is one.
+    other: Other,
+}
+
+/// What the room that another goes by has.
+#[derive(Default)]
+struct Other {
+    room: i32,
+    floor: Vec<FloorItem>,
+    boxes: Vec<(ItemId, BoxKind, &'static str)>,
+    held: Vec<(ItemId, Keeper, Held)>,
+}
+
+impl Other {
+    /// What a room is to know of it that has some of its variables be one of its own.
+    fn loan(&self, references: &[(ItemId, SharedId, Holder)]) -> Loan {
+        let arrangement = Arrangement::new(self.floor.clone(), [], false);
+        let setups = read_boxes(&self.boxes, &arrangement);
+        let ids = setups.keys().copied();
+        let offer = Offer::of((self.room, 2), ids, &arrangement, |id| setups.get(&id));
+        let held = self.held.iter();
+        let held = held.map(|&(item, keeper, held)| (self.shared(item), keeper, held));
+        Loan {
+            offers: vec![Arc::new(offer)],
+            variables: references.iter().map(|&(_, of, _)| of).collect(),
+            held: held.collect(),
+        }
+    }
+
+    const fn shared(&self, item: ItemId) -> SharedId {
+        SharedId {
+            room: self.room,
+            item,
+        }
+    }
+}
+
+/// What boxes are set to that make something of what is written there.
+fn read_boxes(
+    boxes: &[(ItemId, BoxKind, &'static str)],
+    arrangement: &Arrangement,
+) -> BTreeMap<ItemId, Setup> {
+    let read = |&(id, kind, text): &(ItemId, BoxKind, &str)| {
+        Some((id, stored::read(kind, text, arrangement)?))
+    };
+    boxes.iter().filter_map(read).collect()
+}
+
+/// Whom a number is of that a recording has for what has a variable of the other room.
+fn keeper(number: &str) -> Keeper {
+    match number.parse().unwrap() {
+        0 => Keeper::Room,
+        id => Keeper::Somebody(id),
+    }
+}
+
+/// What the recording says something has of a variable: its number, and when it was got and changed.
+fn held(number: &str, since: &str, changed: &str) -> Held {
+    let at = |seconds: &str| i32::try_from(OPENED + seconds.parse::<i64>().unwrap()).unwrap();
+    Held {
+        number: number.parse().ok(),
+        since: if since == "0" { 0 } else { at(since) },
+        changed: at(changed),
+    }
+}
+
+/// A box as the recording has it.
+fn laid(id: &str, behaviour: &'static str, place: [&str; 3]) -> (BoxKind, FloorItem) {
+    let kind = Kind::of(behaviour, "", "");
+    let definition = Definition {
+        title: behaviour.to_owned(),
+        ..definition(&["30", behaviour, "1", "1", "0.5", "1100", "1"])
+    };
+    let [x, y, z] = place;
+    let laid = piece(id, &Arc::new(definition), [x, y, z, "0"], "0");
+    let Nature::Wired(Some(kind)) = kind.nature else {
+        panic!("no box: {behaviour}");
+    };
+    (kind, laid)
 }
 
 impl Scene {
@@ -494,8 +586,20 @@ impl Scene {
             bots: Vec::new(),
             persons: [sample::account(2), sample::account(3)],
             list: None,
+            other: Other::default(),
         };
         for line in lines {
+            if let Some(line) = line.strip_prefix("there ") {
+                let words: Vec<&'static str> = line.splitn(7, ' ').collect();
+                let [room, id, behaviour, x, y, z, text] = *words else {
+                    panic!("no box: {line}");
+                };
+                let (kind, laid) = laid(id, behaviour, [x, y, z]);
+                scene.other.room = room.parse().unwrap();
+                scene.other.boxes.push((laid.item.id, kind, text));
+                scene.other.floor.push(laid);
+                continue;
+            }
             let words: Vec<&'static str> = line.splitn(7, ' ').collect();
             match *words {
                 ["room", _, map, door] => {
@@ -519,6 +623,11 @@ impl Scene {
                     person.club.until = club.parse().unwrap();
                     assert_eq!(group, "0", "nobody has a favourite group");
                 }
+                ["has", item, who, number, since, changed] => {
+                    let item = ItemId::new(item.parse().unwrap());
+                    let held = held(number, since, changed);
+                    scene.other.held.push((item, keeper(who), held));
+                }
                 ["list", bytes] => scene.list = Some(bytes),
                 ["bot", x, y, z] => scene.bots.push(Lodger {
                     bot: Bot {
@@ -530,15 +639,7 @@ impl Scene {
                     facing: Direction::East,
                 }),
                 ["box", id, behaviour, x, y, z, text] => {
-                    let kind = Kind::of(behaviour, "", "");
-                    let definition = Definition {
-                        title: behaviour.to_owned(),
-                        ..definition(&["30", behaviour, "1", "1", "0.5", "1100", "1"])
-                    };
-                    let laid = piece(id, &Arc::new(definition), [x, y, z, "0"], "0");
-                    let Nature::Wired(Some(kind)) = kind.nature else {
-                        panic!("no box: {behaviour}");
-                    };
+                    let (kind, laid) = laid(id, behaviour, [x, y, z]);
                     scene.boxes.push((laid.item.id, kind, text));
                     scene.floor.push(laid);
                 }
@@ -561,6 +662,9 @@ struct Stage {
     subject: Subject,
     /// Which variables something has that are remembered, by the box that makes them.
     held: BTreeMap<(ItemId, Keeper), String>,
+    other: Other,
+    /// The boxes that have a variable of the other room be one of this, with whose that is.
+    references: Vec<(ItemId, SharedId, Holder)>,
 }
 
 impl Stage {
@@ -576,6 +680,7 @@ impl Stage {
             bots,
             persons,
             list,
+            other,
         } = Scene::read(catalogue, lines);
 
         // Of an antenna and of a Link it is not written down which state they are left in, and of a box nothing.
@@ -589,10 +694,12 @@ impl Stage {
         });
         let things = things.collect();
         let arrangement = Arrangement::new(floor, [], false);
-        let read = |&(id, kind, text): &(ItemId, BoxKind, &'static str)| {
-            Some((id, stored::read(kind, text, &arrangement)?))
-        };
-        let setups: Vec<_> = boxes.iter().filter_map(read).collect();
+        let setups = read_boxes(&boxes, &arrangement);
+        let references = setups.iter().filter_map(|(&id, setup)| match setup {
+            Setup::Reference(reference) => Some((id, reference.of, reference.made.of)),
+            _ => None,
+        });
+        let references: Vec<_> = references.collect();
         let settings = Settings {
             walking: Rules {
                 max_step_height: 1.1,
@@ -635,6 +742,7 @@ impl Stage {
         let room = room
             .with_wired(setups, Arc::default())
             .with_variables([], opened)
+            .with_loan(other.loan(&references))
             .with_bots(bots);
         let mut stage = Self {
             room,
@@ -644,7 +752,13 @@ impl Stage {
             clicks: [0; 2],
             subject,
             held: BTreeMap::new(),
+            other,
+            references,
         };
+        let has: Vec<_> = stage.other.held.clone();
+        for (item, keeper, held) in has {
+            stage.hears(VariableEntry::Kept(keeper, item, held));
+        }
         let rights = [Rights::Owner, Rights::None];
         for (who, (account, rights)) in persons.iter().zip(rights).enumerate() {
             stage.enter(who, account, rights);
@@ -658,6 +772,62 @@ impl Stage {
             assert_eq!(stage.ears[0].0.lock().unwrap().list.whole(), list);
         }
         stage
+    }
+
+    /// What is remembered of a variable of the other room, by the boxes of this that have it be one here.
+    fn borrowed(&self, entry: VariableEntry) -> Vec<((ItemId, Keeper), String)> {
+        let (keeper, item, words) = remembered(entry);
+        let of = (self.other.shared(item), holder(keeper));
+        let boxes = self.references.iter();
+        let boxes = boxes.filter(|&&(_, shared, holder)| (shared, holder) == of);
+        boxes
+            .map(|&(id, ..)| ((id, keeper), words.clone()))
+            .collect()
+    }
+
+    /// Something is so in the other room that nobody has done here.
+    fn hears(&mut self, entry: VariableEntry) {
+        let borrowed = self.borrowed(entry);
+        self.held.extend(borrowed);
+    }
+
+    /// The other room says what has become of a variable.
+    fn share(&mut self, words: &[&str]) {
+        let [item, who, number, rest @ ..] = words else {
+            panic!("nothing is shared");
+        };
+        let (item, keeper) = (ItemId::new(item.parse().unwrap()), keeper(who));
+        let (entry, told, rest) = match rest {
+            [since, changed, rest @ ..] if *number != GONE => {
+                let held = held(number, since, changed);
+                let entry = VariableEntry::Kept(keeper, item, held);
+                (entry, Told::Kept(keeper, held), rest)
+            }
+            rest => (VariableEntry::Lost(keeper, item), Told::Lost(keeper), rest),
+        };
+        let [got, kind, before] = rest else {
+            panic!("it is not said what has become of it");
+        };
+        self.hears(entry);
+        let now = number.parse().unwrap_or_default();
+        let is_lost = *number == GONE;
+        let moments = Moments::of(&[
+            (Moments::GOT, *got == "1"),
+            (Moments::LOST, is_lost && keeper != Keeper::Room),
+            (Moments::SET, *kind != "0"),
+            (Moments::RAISED, *kind == "1"),
+            (Moments::LOWERED, *kind == "2"),
+            (Moments::SAME, *kind == "3"),
+        ]);
+        let of = self.other.shared(item);
+        let became = Told::Became {
+            keeper,
+            moments,
+            numbers: (before.parse().unwrap(), now),
+        };
+        for what in [told, became] {
+            self.apply(WiredCommand::HearOf(SharedNews { of, what }, false).into());
+        }
     }
 
     /// Lets the time go by that does before anybody does anything.
@@ -791,6 +961,13 @@ impl Stage {
                 (0..cycles.parse().unwrap()).for_each(|_| self.tick());
                 self.heard('*')
             }
+            ["share", words @ ..] => {
+                self.share(words);
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
             ["say", who, ..] => {
                 let said = line.splitn(3, ' ').nth(2).unwrap();
                 let who: usize = who.parse().unwrap();
@@ -834,7 +1011,13 @@ impl Stage {
             }
             _ => panic!("nothing one can do: {line}"),
         };
+        lines.extend(self.written_down());
+        lines
+    }
 
+    /// What has been written down since this was last asked and was not so before.
+    fn written_down(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
         let mut changed = BTreeMap::new();
         let mut held = BTreeMap::new();
         for entry in std::mem::take(&mut *self.pages.0.lock().unwrap()) {
@@ -843,6 +1026,14 @@ impl Stage {
                 Entry::Variable(entry) => {
                     let (keeper, variable, words) = remembered(entry);
                     held.insert((variable, keeper), words);
+                    continue;
+                }
+                Entry::Shared(news) => {
+                    if let Some(entry) = news.entry() {
+                        assert_eq!(news.of.room, self.other.room);
+                        held.extend(self.borrowed(entry));
+                    }
+                    self.room.apply(WiredCommand::HearOf(news, true).into());
                     continue;
                 }
                 _ => continue,
@@ -887,6 +1078,14 @@ impl Stage {
 
 /// What is written where something has a variable no more.
 const GONE: &str = "gone";
+
+const fn holder(keeper: Keeper) -> Holder {
+    match keeper {
+        Keeper::Somebody(_) => Holder::User,
+        Keeper::Piece(_) => Holder::Furni,
+        Keeper::Room => Holder::Room,
+    }
+}
 
 /// What was to be remembered of a variable, the way the recording writes it down.
 fn remembered(entry: VariableEntry) -> (Keeper, ItemId, String) {
@@ -944,6 +1143,11 @@ fn wired_writes_and_catches_words_the_same_way() {
 #[test]
 fn wired_sends_things_through_links_the_same_way() {
     assert!(replay(POSTS, Subject::Values) > 500);
+}
+
+#[test]
+fn wired_goes_by_what_is_in_another_room_the_same_way() {
+    assert!(replay(COMMONS, Subject::Values) > 500);
 }
 
 #[test]

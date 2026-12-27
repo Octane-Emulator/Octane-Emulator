@@ -1,5 +1,7 @@
 //! What a room tells the hotel about what is in it.
 
+use std::sync::Arc;
+
 use super::adorning::Objection;
 use super::bot::BotEntry;
 use super::cracking::Broken;
@@ -11,8 +13,8 @@ use super::plants::Plant;
 use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
-use super::wired::{LinkStanding, LinkWish, Shipment, VariableEntry};
-use crate::furniture::wired::Setup;
+use super::wired::{LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry};
+use crate::furniture::wired::{Family, Form, Offer, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
@@ -128,6 +130,13 @@ pub enum Entry {
     Sent(Shipment),
     /// Somebody wants something with a Link, and may have it or not.
     Wished(VisitId, ItemId, LinkWish, LinkStanding),
+    /// What the room lets others go by, and which of them it goes by itself.
+    Declared(Arc<Offer>, Needs),
+    /// Something has become of a variable that several rooms go by.
+    Shared(SharedNews),
+    /// Somebody opens a box, or sends in a form for one of some family, that has something on it which the other rooms of
+    /// the owner offer. The room is to be told with [`WiredCommand::Consult`](super::WiredCommand::Consult) what that is.
+    Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

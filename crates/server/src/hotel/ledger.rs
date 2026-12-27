@@ -9,8 +9,7 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
 use polaris_game::{End, Entry, Ledger};
 
-use super::Moment;
-use super::{Hotel, Message};
+use super::{Hotel, Message, Moment};
 use crate::store::Desk;
 use crate::wired::stored;
 
@@ -95,6 +94,9 @@ impl Hotel {
             Entry::Wished(visit, link, wish, standing) => {
                 self.link_wished(room, visit, link, wish, standing);
             }
+            Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
+            Entry::Shared(news) => self.share(room, news),
+            Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
             entry => self.furniture_entered(entry),
         }
     }
@@ -132,6 +134,14 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.note_variable(room, entry)
             });
         }
+        Entry::Shared(news) => {
+            if let Some(entry) = news.entry() {
+                let room = news.of.room;
+                desk.note(MOVABLES, "what a variable is", move |store| {
+                    store.note_variable(room, entry)
+                });
+            }
+        }
         &Entry::Grown(plant, is) => {
             desk.note(MOVABLES, "how far a plant is", move |store| {
                 store.keep_plant(plant, is)
@@ -158,6 +168,8 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         Entry::Rights(..)
         | Entry::Sent(_)
         | Entry::Wished(..)
+        | Entry::Declared(..)
+        | Entry::Consulted(..)
         // Whoever has given something up is paid for it at the same time as it is taken from them,
         // and what is in a gift goes to somebody when its box goes.
         | Entry::Refused(..)

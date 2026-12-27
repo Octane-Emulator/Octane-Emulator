@@ -35,8 +35,8 @@ pub(super) struct News {
     /// and put back again.
     stacks: Vec<Option<u32>>,
     last_stack: u32,
-    /// Whether all of it comes of a line that somebody says.
-    is_answer: bool,
+    /// What all that follows comes of.
+    occasion: Occasion,
     /// What is read once that line has been heard, for it took a signal to get to.
     replies: Vec<Words>,
 }
@@ -86,6 +86,18 @@ pub(super) struct Ride {
     pub(super) walks: bool,
     /// How many thousandths of a second it takes.
     pub(super) pace: u16,
+}
+
+/// What something comes of that is to be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Occasion {
+    /// Anything that happens.
+    #[default]
+    Any,
+    /// A line that somebody says.
+    Line,
+    /// A signal that such a line has a stack send.
+    Signal,
 }
 
 /// Something that is read.
@@ -255,18 +267,31 @@ impl News {
         }
     }
 
-    /// Something to read, which a signal has a stack write or something else does.
-    pub(super) fn words(&mut self, words: Words, is_signalled: bool) {
-        if is_signalled && self.is_answer {
-            self.replies.push(words);
-        } else {
-            self.batch.lines.push(words);
+    /// Something to read.
+    pub(super) fn words(&mut self, words: Words) {
+        match self.occasion {
+            Occasion::Any | Occasion::Line => self.batch.lines.push(words),
+            Occasion::Signal => self.replies.push(words),
         }
     }
 
     /// Whether all that follows comes of a line that somebody says.
     pub(super) const fn answers(&mut self, is_answer: bool) {
-        self.is_answer = is_answer;
+        self.occasion = if is_answer {
+            Occasion::Line
+        } else {
+            Occasion::Any
+        };
+    }
+
+    /// Whether all that follows comes of a signal. What is to be read because of a line is read after that then,
+    /// whatever has a stack write it.
+    pub(super) const fn is_signalled(&mut self, is_signalled: bool) {
+        self.occasion = match (self.occasion, is_signalled) {
+            (Occasion::Line, true) => Occasion::Signal,
+            (Occasion::Signal, false) => Occasion::Line,
+            (occasion, _) => occasion,
+        };
     }
 }
 

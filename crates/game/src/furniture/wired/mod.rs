@@ -23,6 +23,7 @@ mod path;
 mod push;
 mod selector;
 mod setup;
+mod shared;
 mod signal;
 mod source;
 mod variable;
@@ -45,6 +46,9 @@ pub use setup::{
     Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Flock, Keyword, Lift,
     LiftWay, Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally,
     Trigger, Watch,
+};
+pub use shared::{
+    Lent, Neighbour, Notice, Offer, Offered, Offers, Reference, SharedId, Ticks, Words,
 };
 pub use signal::{Listening, Signal};
 pub use source::{FurniSource, Picks, Reach, Source, UserSource};

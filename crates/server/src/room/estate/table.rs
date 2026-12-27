@@ -77,6 +77,9 @@ pub(crate) fn delete(conn: &mut Conn, room: i32) -> Result<(), StoreError> {
         "DELETE FROM room_wordfilter WHERE room_id = ?",
         "DELETE FROM room_bans WHERE room_id = ?",
         "DELETE FROM users_favorite_rooms WHERE room_id = ?",
+        "DELETE FROM room_furni_wired_variables WHERE room_id = ?",
+        "DELETE FROM room_user_wired_variables WHERE room_id = ?",
+        "DELETE FROM room_wired_variables WHERE room_id = ?",
     ] {
         conn.exec_drop(statement, (room,))?;
     }

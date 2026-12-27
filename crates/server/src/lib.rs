@@ -36,6 +36,7 @@ pub mod chat;
 pub mod clothing;
 pub mod club;
 pub mod command;
+pub mod commons;
 pub mod config;
 pub mod date;
 pub mod effect;

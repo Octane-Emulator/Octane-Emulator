@@ -35,6 +35,8 @@ pub struct Arrangement {
     squares: HashMap<Position, Vec<ItemId>>,
     /// Whether people may walk under everything in the room that is high enough.
     allows_underpass: bool,
+    /// How often something has been put on the floor, or taken from it.
+    changes: u64,
 }
 
 impl Arrangement {
@@ -62,6 +64,12 @@ impl Arrangement {
     /// worked out again once something on it changes, as in the reference implementation.
     pub const fn allow_underpass(&mut self, allowed: bool) {
         self.allows_underpass = allowed;
+    }
+
+    /// A number that is another once something has been put on the floor since, or taken from it.
+    #[must_use]
+    pub const fn changes(&self) -> u64 {
+        self.changes
     }
 
     /// What stands on the floor, in the order of its numbers.
@@ -97,6 +105,7 @@ impl Arrangement {
     ///
     /// Nobody is busy with it yet, whatever its state says.
     pub fn put(&mut self, mut item: FloorItem) {
+        self.changes = self.changes.wrapping_add(1);
         self.take(item.item.id);
         if item.item.definition.kind.forgets_its_state() {
             "0".clone_into(&mut item.item.state);
@@ -111,6 +120,7 @@ impl Arrangement {
 
     /// Takes something off the floor.
     pub fn take(&mut self, id: ItemId) -> Option<FloorItem> {
+        self.changes = self.changes.wrapping_add(1);
         let item = self.floor.remove(&id)?;
         for position in item.footprint() {
             if let Some(square) = self.squares.get_mut(&position) {

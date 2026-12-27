@@ -14,10 +14,10 @@ use super::building::{enter, item};
 use super::pets::pet;
 use super::stage::{Ear, at, furnished, tick};
 
-const HORSE: PetId = PetId::new(50);
+pub(super) const HORSE: PetId = PetId::new(50);
 const THING: ItemId = ItemId::new(5);
 
-fn horse(is_for_all: bool, is_saddled: bool) -> Pet {
+pub(super) fn horse(is_for_all: bool, is_saddled: bool) -> Pet {
     let saddle = Saddle {
         article: 7,
         part: 9,
@@ -255,6 +255,25 @@ fn whoever_leaps_does_so_with_their_horse() {
         "0 at 3,2 facing 2 /",
     ];
     assert_eq!(ear.take(), leapt);
+}
+
+#[test]
+fn nobody_lies_down_on_their_horse_even_in_a_bed() {
+    let mut bed = thing("bed", (2, 3), at(1, 0));
+    let definition = Arc::make_mut(&mut bed.item.definition);
+    (definition.allows_lying, definition.allows_walking) = (true, false);
+    let mut room = stable(horse(false, true), vec![bed]);
+    let (one, ear) = enter(&mut room, 1, Rights::Owner);
+    room.apply(Command::Order(one, Order::Leap(true)));
+    ride(&mut room, one);
+    tick(&mut room);
+    room.apply(Command::Walk(one, at(1, 1)));
+    let heard = ear.take().join(" ");
+    assert!(heard.contains("1 leaps from 0,0 at 1.0 to 1,1"), "{heard}");
+    // Neither do the two of them go from one side of it to the other.
+    let told = cycles(&mut room, &ear, 4);
+    let there = vec!["1 at 1,1 facing 2 /".to_owned()];
+    assert_eq!(told, [there, vec![], vec![], vec![]]);
 }
 
 #[test]

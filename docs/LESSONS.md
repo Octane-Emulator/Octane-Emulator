@@ -14,6 +14,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A test that fails now and then has a cause.** So far it was one of these:
   - It looked into the store before a clerk had written the thing down. Use `world.keeps(…)`, which waits.
   - It waited for packets in another order than they come in. `client.until(header)` drops all that came before.
+  - It asked for the same thing over and over until the answer was right. What comes more than eleven times in two seconds is
+    dropped, and on a slow machine it came to that. Wait `BETWEEN_QUESTIONS` in between.
   - It asked for something out of the inventory before that was loaded. Ask with 3150 and wait for 994 first.
   - The hotel itself told of two things in changing order. That is a bug, and not one of the test: the room has to
     show what has changed before it tells the hotel that something is used up.
@@ -35,6 +37,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   cycle covers walking, rollers and wired at once, where the emulator does it in each place by itself.
 - **Look for every way in.** People move by walking, leaping, rollers, wired, teleporters and by being shown out. A new
   rule about where they are has to hold for all of them.
+- **Look for every way something changes hands.** Staff give rooms to somebody else, and what is rented runs out. Whatever goes by
+  whose a room or a thing is has to hear of both.
 - **Odd behaviour is often what the emulator does.** Whoever stops at the bar of a fence is only sent on if the square beyond is
   no part of the fence. Read the Java twice before tidying it.
 

@@ -1,9 +1,11 @@
 //! What can be asked of the wired in a room.
 
+use std::sync::Arc;
+
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Family, Form};
+use crate::furniture::wired::{Family, Form, Neighbour, Offer};
 use crate::room::visitor::{Client, VisitId};
-use crate::room::wired::{Delivery, LinkWish};
+use crate::room::wired::{Delivery, LinkWish, Loan, SharedNews};
 use crate::room::{Command, Room};
 
 /// Something for the wired in a room to do.
@@ -13,6 +15,19 @@ pub enum WiredCommand {
     OpenBox(VisitId, ItemId),
     /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
     SetBox(VisitId, ItemId, Family, Option<Box<Form>>),
+    /// The other rooms of the owner offer this, which somebody has to know who opens a box or has sent in a form for it.
+    Consult(
+        VisitId,
+        ItemId,
+        Option<(Family, Box<Form>)>,
+        Arc<[Neighbour]>,
+    ),
+    /// This is what the others have that the room goes by, and nothing else.
+    Borrow(Box<Loan>),
+    /// One of them offers something else from now on.
+    NoteOffer(Arc<Offer>),
+    /// Something has become of a variable that several rooms go by, and whether it is this room that has said so.
+    HearOf(SharedNews, bool),
     /// Somebody's client wants to know whether the list of variables it has is still right.
     SumUpVariables(VisitId),
     /// Somebody's client has this list of variables, each by its name and its number, and wants to know what
@@ -38,8 +53,14 @@ impl<C: Client> Room<C> {
         match command {
             WiredCommand::OpenBox(visit, item) => self.open_box(visit, item),
             WiredCommand::SetBox(visit, item, family, form) => {
-                self.set_box(visit, item, family, form.as_deref());
+                self.set_box(visit, item, family, form);
             }
+            WiredCommand::Consult(visit, item, form, neighbours) => {
+                self.consult(visit, item, form, &neighbours);
+            }
+            WiredCommand::Borrow(loan) => self.borrow(*loan),
+            WiredCommand::NoteOffer(offer) => self.note_offer(offer),
+            WiredCommand::HearOf(news, is_own) => self.hear_of(news, is_own),
             WiredCommand::SumUpVariables(visit) => self.sum_up_variables(visit),
             WiredCommand::CompareVariables(visit, known) => self.compare_variables(visit, &known),
             WiredCommand::WishForLink(visit, link, wish) => self.wish_for_link(visit, link, wish),

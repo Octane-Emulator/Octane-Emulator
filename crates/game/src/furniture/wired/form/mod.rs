@@ -2,6 +2,7 @@
 
 mod link;
 mod selector;
+mod shared;
 mod terms;
 mod variable;
 mod wording;
@@ -74,6 +75,8 @@ pub struct Form {
     pub farewell: String,
     /// What was typed, as numbers may be called in this hotel.
     pub captions: String,
+    /// What was typed after a name, as messages may have it in them.
+    pub notice: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
     pub bubble: i32,
 }
@@ -177,6 +180,12 @@ pub enum Fault {
     NoColumn,
     /// The room remembers as many variables of that sort for good as it may.
     TooManyLasting,
+    /// The variable of another room that was chosen is not one that others can go by.
+    NotShared,
+    /// Another box of the room has it be one of this already.
+    ReferredTwice,
+    /// The text of another room that was chosen is not there.
+    NoNotice,
     /// What was typed describes a variable in more than a name.
     Description,
     /// What was typed is no place in one.
@@ -248,6 +257,9 @@ impl Fault {
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
+            Self::NotShared => "wiredfurni.error.variables.reference.valid".to_owned(),
+            Self::ReferredTwice => "wiredfurni.error.variables.reference.already_exists".to_owned(),
+            Self::NoNotice => "Pick a placeholder that another of your rooms shares.".to_owned(),
             Self::Description => "Invalid variable definition metadata.".to_owned(),
             Self::Address => {
                 "wiredfurni.params.variables.validation.invalid_array_address".to_owned()
@@ -350,6 +362,7 @@ impl Form {
             BoxKind::Extra(kind) => reading.extra(kind, before, terms).map(Setup::Extra),
             BoxKind::Selector(kind) => reading.selector(kind, terms).map(Setup::Selector),
             BoxKind::Maker(holder) => reading.maker(holder, before, terms).map(Setup::Maker),
+            BoxKind::Reference => reading.reference(terms).map(Setup::Reference),
         }
     }
 
@@ -1072,6 +1085,9 @@ impl Reading<'_> {
                 Extra::Insert(self.insert(kind, terms)?)
             }
             ExtraKind::Speaker => Extra::Speaker(self.speaker()?),
+            ExtraKind::Notice => Extra::Notice(self.notice(terms)?),
+            ExtraKind::Share => Extra::Share(self.ticks()),
+            ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Captions => Extra::Captions(self.captions()?),
             ExtraKind::Levels => Extra::Levels(self.levels(before)?),

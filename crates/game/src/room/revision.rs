@@ -1,14 +1,17 @@
 //! Changing how a room is set up while people are in it.
 
 use super::{Client, IdleRules, Rights, Room, Understanding, VisitId, WiredPass};
+use crate::furniture::Owner;
 
-/// What the owner of a room may change about it with people in it, as it is from now on.
+/// What may change about a room with people in it, as it is from now on.
 #[derive(Debug, Clone, PartialEq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "they are that many switches in the room settings"
 )]
 pub struct Revision {
+    /// Whose it is, which only the hotel's staff change.
+    pub owner: Owner,
     /// What the room is called.
     pub name: String,
     /// Whether people may walk through each other.
@@ -55,6 +58,7 @@ impl<C: Client> Room<C> {
         self.ground
             .revise(revision.allows_walkthrough, revision.allows_underpass);
         let settings = &mut self.settings;
+        settings.owner = revision.owner;
         settings.name = revision.name;
         settings.leave_by_door = revision.leave_by_door;
         settings.idling = revision.idling;
@@ -64,5 +68,6 @@ impl<C: Client> Room<C> {
         if !revision.welcomes_pets {
             self.turn_out_strays();
         }
+        self.settle_with_owner();
     }
 }

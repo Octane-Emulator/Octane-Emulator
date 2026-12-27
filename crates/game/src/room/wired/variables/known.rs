@@ -4,7 +4,9 @@ use super::super::Wired;
 use super::reading::Target;
 use super::{Held, Place};
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Described, Holder, Maker, Naming, Part, PartId, Setup, Trimmings};
+use crate::furniture::wired::{
+    Described, Holder, Maker, Naming, Part, PartId, Reference, Setup, Trimmings,
+};
 use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::stack::Scene;
@@ -31,10 +33,17 @@ impl Wired {
         self.setup(id).map(|setup| &**setup)
     }
 
-    /// The variable a box makes for some sort of thing, if there is such a box and it has been named.
+    /// The variable a box makes for some sort of thing, if there is such a box and it has been named. It may be another
+    /// room's.
     pub(super) fn maker(&self, id: ItemId, holder: Holder) -> Option<&Maker> {
+        let made = self.setup_of(id)?.made()?;
+        (made.of == holder && made.is_named()).then_some(made)
+    }
+
+    /// Which variable of another room a box has be one of this, if it does.
+    pub(super) fn reference(&self, id: ItemId) -> Option<&Reference> {
         match self.setup_of(id)? {
-            Setup::Maker(maker) if maker.of == holder && maker.is_named() => Some(maker),
+            Setup::Reference(reference) => Some(reference),
             _ => None,
         }
     }
@@ -46,6 +55,7 @@ impl<C: Client> Room<C> {
         Described::all(
             self.wired.boxes.keys().copied(),
             &self.ground.arrangement,
+            &self.wired.commons.offers,
             |id| self.wired.setup_of(id),
         )
     }
@@ -55,7 +65,9 @@ impl<C: Client> Room<C> {
         let arrangement = &self.ground.arrangement;
         let lies = arrangement.floor_item(id);
         lies.map_or_else(Trimmings::default, |lies| {
-            Trimmings::beside(lies, arrangement, |id| self.wired.setup_of(id))
+            Trimmings::beside(lies, arrangement, &self.wired.commons.offers, |id| {
+                self.wired.setup_of(id)
+            })
         })
     }
 
@@ -72,16 +84,20 @@ impl<C: Client> Room<C> {
 
     /// The variable of a number that something of some sort can have, if there is one.
     pub(super) fn known(&self, id: ItemId, holder: Holder) -> Option<Known> {
-        if let Some(WorkedOut { part, .. }) = self.worked_out(id, holder) {
+        let is_read_only = |id| {
+            let reference = self.wired.reference(id);
+            reference.is_some_and(|reference| reference.is_read_only)
+        };
+        if let Some(WorkedOut { part, of }) = self.worked_out(id, holder) {
             return Some(Known {
                 has_number: !part.is_a_sign(),
-                is_set: part.can_be_set(),
+                is_set: part.can_be_set() && !is_read_only(of),
             });
         }
         let maker = self.wired.maker(id, holder)?;
         Some(Known {
             has_number: maker.has_value,
-            is_set: maker.has_value,
+            is_set: maker.has_value && !is_read_only(id),
         })
     }
 
