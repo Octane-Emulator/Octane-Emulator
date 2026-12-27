@@ -5,6 +5,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use polaris_game::Order;
 use polaris_net::ConnectionId;
 
+use super::command::Typist;
+use super::command::banning::Sentence;
 use super::entrance::key;
 use super::sanctions::Case;
 use super::tickets::Answering;
@@ -12,7 +14,8 @@ use super::{Hotel, Message, Moment};
 use crate::moderation::packet::{self, Clock, Scene};
 use crate::moderation::records::{Log, Sanction};
 use crate::moderation::{
-    Dossier, Drawer, Handbook, Kind, Line, Measure, Outcome, Record, Ticket, Visit, highlight,
+    Dossier, Drawer, Handbook, Kind, Line, Measure, Outcome, Portrait, Record, Ticket, Visit,
+    highlight,
 };
 use crate::room::regime::{AMBASSADOR, UNKICKABLE};
 use crate::room::{Access, RoomRecord};
@@ -111,6 +114,12 @@ pub enum News {
     Raided(Result<Option<Box<Raid>>, StoreError>),
     /// Whoever something is to be done to has been looked up.
     Brought(Box<Case>),
+    /// Whoever is to be banned by a command has been looked up.
+    Condemned(Box<Sentence>),
+    /// The bans of somebody have been lifted by a command, if there were any.
+    Lifted(Typist, String, Result<bool, StoreError>),
+    /// Somebody has been looked up who was asked about by a command.
+    Portrayed(Typist, String, Result<Option<Box<Portrait>>, StoreError>),
     /// A call for help has been written down.
     Filed(Box<super::tickets::Filed>),
 }
@@ -361,6 +370,9 @@ impl Hotel {
                 tracing::error!(%error, "a moderator could not be told something");
             }
             News::Brought(case) => self.judge(*case, now),
+            News::Condemned(sentence) => self.condemn(*sentence, now),
+            News::Lifted(by, name, lifted) => self.bans_lifted(&by, &name, lifted),
+            News::Portrayed(by, name, portrait) => self.portray(&by, &name, portrait),
             News::Filed(filed) => self.filed(id, *filed, now),
         }
     }

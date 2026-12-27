@@ -7,7 +7,7 @@ use super::moderation::{News, SUPPORT, level};
 use super::{Hotel, Message, Moment, chat};
 use crate::account::Ban;
 use crate::command::packet::alert;
-use crate::moderation::packet::{self, Clock, Verdict};
+use crate::moderation::packet::{self, Clock, Verdict as Ending};
 use crate::moderation::records::{Caution, Deed, NewBan, Reach, Sanction, Tally};
 use crate::moderation::{Measure, Origin, Penalty, Subject, until};
 use crate::session::packet::{Dismissal, banned, dismissed};
@@ -16,6 +16,8 @@ use crate::store::StoreError;
 
 /// For how many hours somebody is muted when a moderator picks that.
 const MUTED_FOR: i32 = 1;
+/// How many others a ban reaches at most: behind a proxy everybody may be at one address.
+const MOST_REACHED: usize = 50;
 const SECONDS_IN_AN_HOUR: i32 = 3600;
 
 /// Something that is to be done to somebody, who has been looked up.
@@ -37,6 +39,19 @@ enum Errand {
     Usual,
     /// What is usual, and then these tickets are closed.
     Settle(Vec<i32>),
+}
+
+/// A ban that is to be.
+#[derive(Debug, Clone)]
+pub(super) struct Verdict {
+    /// Why.
+    pub(super) reason: String,
+    /// For how many seconds.
+    pub(super) seconds: i32,
+    /// How far it reaches.
+    pub(super) reach: Reach,
+    /// What it is about, or -1.
+    pub(super) topic: i32,
 }
 
 /// Whoever does something to somebody.
@@ -229,7 +244,7 @@ impl Hotel {
         self.tell(id, packet::result(user, is_done));
         if let Errand::Settle(tickets) = what {
             for ticket in self.theirs(id, tickets) {
-                self.close_ticket(ticket, Some(Verdict::Handled), true, now);
+                self.close_ticket(ticket, Some(Ending::Handled), true, now);
             }
         }
     }
@@ -391,7 +406,7 @@ impl Hotel {
         });
     }
 
-    /// Bans somebody, who is shown out if they are here.
+    /// Bans somebody because of what moderators have picked or what is due, and counts it.
     fn banish(
         &mut self,
         by: &Staff,
@@ -401,30 +416,109 @@ impl Hotel {
         topic: i32,
         now: Moment,
     ) {
-        let user = whom.user;
-        tracing::info!(user, by = by.id, seconds, "banned");
-        let ban = NewBan {
-            whom,
-            staff: by.id,
-            at: now.seconds(),
-            until: until(now.seconds(), seconds),
+        self.count_up(whom.user, Tally::Bans);
+        let verdict = Verdict {
             reason: reason.to_owned(),
+            seconds,
             reach: Reach::Account,
             topic,
         };
-        self.desk.note(key(user), "a ban", move |store| {
-            store.banish(&ban)?;
-            store.count_up(user, Tally::Bans)
+        self.ban((by.id, by.rank), whom, &verdict, now);
+    }
+
+    /// Bans somebody, and as far as it reaches those who are here from where they are. Whoever is
+    /// here is shown out. Says how many there were.
+    pub(super) fn ban(
+        &mut self,
+        by: (i32, i32),
+        mut whom: Subject,
+        verdict: &Verdict,
+        now: Moment,
+    ) -> usize {
+        let user = whom.user;
+        let id = self.connections.get(&user).copied();
+        if let Some(session) = id.and_then(|id| self.sessions.get(&id)) {
+            whom.address = session.caller.address.to_string();
+            whom.machine.clone_from(&session.caller.machine);
+        }
+        let reach = match verdict.reach {
+            Reach::Machine | Reach::Everything if whom.machine.is_empty() => Reach::Address,
+            reach => reach,
+        };
+        let reach = match reach {
+            Reach::Address | Reach::Everything if whom.address.is_empty() => Reach::Account,
+            reach => reach,
+        };
+        tracing::info!(user, by = by.0, seconds = verdict.seconds, ?reach, "banned");
+
+        // Nobody is reached through somebody who is not here.
+        let others = if id.is_some() {
+            self.reached(by, &whom, reach)
+        } else {
+            Vec::new()
+        };
+        if let Some(id) = id {
+            let told = Ban {
+                user: Some(user),
+                reason: verdict.reason.clone(),
+                until: now.seconds().saturating_add(verdict.seconds.into()),
+            };
+            self.tell(id, banned(user, &told, now.seconds()));
+        }
+        let mut count = 0_usize;
+        for (id, whom) in std::iter::once((id, whom)).chain(others) {
+            let user = whom.user;
+            let ban = NewBan {
+                whom,
+                staff: by.0,
+                at: now.seconds(),
+                until: until(now.seconds(), verdict.seconds),
+                reason: verdict.reason.clone(),
+                reach,
+                topic: verdict.topic,
+            };
+            self.desk
+                .note(key(user), "a ban", move |store| store.banish(&ban));
+            if let Some(id) = id {
+                self.show_out_of_hotel(id, now);
+            }
+            count = count.saturating_add(1);
+        }
+        count
+    }
+
+    /// Those who are here from where somebody is, and to whom whoever bans them may do that.
+    fn reached(
+        &self,
+        by: (i32, i32),
+        whom: &Subject,
+        reach: Reach,
+    ) -> Vec<(Option<ConnectionId>, Subject)> {
+        let by_address = matches!(reach, Reach::Address | Reach::Everything);
+        let by_machine = matches!(reach, Reach::Machine | Reach::Everything);
+        let here = self.everybody().into_iter().filter_map(|id| {
+            let session = self.sessions.get(&id)?;
+            let account = &session.who()?.account;
+            let subject = Subject {
+                user: account.id,
+                name: account.name.clone(),
+                rank: account.rank.id,
+                address: session.caller.address.to_string(),
+                machine: session.caller.machine.clone(),
+            };
+            Some((Some(id), subject))
         });
-        let Some(&id) = self.connections.get(&user) else {
-            return;
-        };
-        let told = Ban {
-            user: Some(user),
-            reason: reason.to_owned(),
-            until: now.seconds().saturating_add(seconds.into()),
-        };
-        self.tell(id, banned(user, &told, now.seconds()));
+        here.filter(|(_, other)| other.user != whom.user && other.user != by.0)
+            .filter(|(_, other)| self.ranks.may_act_on(by.1, other.rank))
+            .filter(|(_, other)| {
+                by_address && other.address.eq_ignore_ascii_case(&whom.address)
+                    || by_machine && other.machine.eq_ignore_ascii_case(&whom.machine)
+            })
+            .take(MOST_REACHED)
+            .collect()
+    }
+
+    fn show_out_of_hotel(&mut self, id: ConnectionId, now: Moment) {
         self.check_out(id, now);
         if let Some(session) = self.sessions.get_mut(&id) {
             session.send(dismissed(Dismissal::Banned));

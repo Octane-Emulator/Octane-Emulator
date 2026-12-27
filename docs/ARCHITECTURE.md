@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 638 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 642 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -713,8 +713,7 @@ and what was said is marked as evidence only when it really is in the log.
 | Reporting a bully, and topics for guardians | go to guardians | are calls for help like others, since there are none yet |
 | A second call while the first is being written down | makes two | is ignored |
 
-Not here yet: guardians and helpers; calls about photos, which wait for the camera; the quiz about safety; what
-moderators do with commands, such as `:ban`; and the calls that moodlights, the background toner, notes, badge
+Not here yet: guardians and helpers; calls about photos, which wait for the camera; the quiz about safety; and the calls that moodlights, the background toner, notes, badge
 displays and furniture put where there is no floor make by themselves.
 
 ## The database of a hotel that already exists
@@ -959,7 +958,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 77 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 86 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -1000,7 +999,7 @@ told the same, but for this:
 | `:lay` where there is no room to lie | is said aloud | does nothing |
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
-Not here yet, and said aloud until then: what gives and takes badges and furniture; rollers; bans, `:userinfo`, and what else is the moderators'; `:mimic`, `:transform` and `:control`; what
+Not here yet, and said aloud until then: what gives and takes badges and furniture; rollers; `:mimic`, `:transform` and `:control`; what
 has the shop and other unwritten parts read anew.
 
 ## Bots

@@ -269,7 +269,7 @@ async fn a_moderator_mutes_warns_and_bans() {
                 "7 by 8: ALERT for 0 hours, Enough",
                 "3 muted for 3600",
                 "3 by 8: MUTE for 1 hours, Enough",
-                "7 banned by 8 for 64800, Out",
+                "7 banned by account by 8 for 64800, Out",
                 "7: one more of Bans",
             ]
             .iter()

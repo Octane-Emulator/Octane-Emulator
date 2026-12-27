@@ -6,6 +6,10 @@ pub enum Verb {
     About,
     Afk,
     Alert,
+    Ban,
+    BanAddress,
+    BanEverywhere,
+    BanMachine,
     BlockAlerts,
     Bots,
     ChatColour,
@@ -71,6 +75,7 @@ pub enum Verb {
     SummonRank,
     SuperPull,
     Teleport,
+    Unban,
     UnloadRoom,
     Unmute,
     UpdateBots,
@@ -82,6 +87,7 @@ pub enum Verb {
     UpdatePetData,
     UpdateTexts,
     UpdateWordFilter,
+    UserInfo,
 }
 
 /// Something that can be typed, and who may.
@@ -129,7 +135,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 80] = [
+pub(super) static ALL: [Instruction; 86] = [
     anybody(
         Verb::About,
         None,
@@ -143,6 +149,32 @@ pub(super) static ALL: [Instruction; 80] = [
         "AfkCommand",
     ),
     permitted!(Alert, "cmd_alert", "alert;warning", "AlertCommand"),
+    permitted!(Ban, "cmd_ban", "ban", "BanCommand"),
+    permitted!(
+        BanAddress,
+        "cmd_ip_ban",
+        "ipban;banip;ip_ban;ban_ip",
+        "IPBanCommand"
+    ),
+    permitted!(
+        BanMachine,
+        "cmd_machine_ban",
+        "machineban;banmachine;banmac;macban",
+        "MachineBanCommand"
+    ),
+    permitted!(
+        BanEverywhere,
+        "cmd_super_ban",
+        "superban;megaban",
+        "SuperbanCommand"
+    ),
+    permitted!(Unban, "cmd_unban", "unban", "UnbanCommand"),
+    permitted!(
+        UserInfo,
+        "cmd_userinfo",
+        "userinfo;user_info",
+        "UserInfoCommand"
+    ),
     permitted!(
         AllowTrading,
         "cmd_allow_trading",

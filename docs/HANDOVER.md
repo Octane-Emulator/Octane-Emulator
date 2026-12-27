@@ -46,7 +46,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 ## Next, as proposed
 
-1. What moderators do with commands (`:ban` and the like), and housekeeping.
+1. Housekeeping, in the client (headers 9100 to 9133).
 2. The rest of furniture and wired, which is the largest by far, and then games.
 3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 

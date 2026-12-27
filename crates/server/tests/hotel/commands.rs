@@ -1121,3 +1121,118 @@ async fn the_hotel_closes_when_it_was_said_to() {
             .contains(&"2 out".to_owned())
     );
 }
+
+/// What the hotel tells somebody in their ear.
+async fn line_of(client: &mut Client) -> String {
+    line(client, WHISPER).await.0
+}
+
+/// What an alert says.
+async fn alerted(client: &mut Client) -> String {
+    let body = client.until(ALERT).await;
+    PacketReader::new(&body).read_string().unwrap().into_owned()
+}
+
+#[tokio::test]
+async fn a_ban_is_typed_and_lifted_again() {
+    let world = World::open(careful(), staff(&["cmd_ban", "cmd_unban"])).await;
+    let [mut one, mut two] = together(&world).await;
+    let mut said = async |line: &str| {
+        talk(&mut one, line).await;
+        line_of(&mut one).await
+    };
+
+    assert_eq!(said(":ban").await, "Please provide a username!");
+    assert_eq!(
+        said(":ban user-2").await,
+        "Please provide a time in seconds!"
+    );
+    assert_eq!(said(":ban user-2 long").await, "Please use a valid number.");
+    let short = "Ban time must be more than 600 seconds (Which equals 10 minutes.)";
+    assert_eq!(said(":ban user-2 599").await, short);
+    assert_eq!(said(":ban USER-1 600").await, "You cannot ban yourself.");
+    assert_eq!(said(":ban nobody 600").await, "Target could not be found.");
+
+    let done = "user-2 banned for 600 seconds with reason be nice ";
+    assert_eq!(said(":ban user-2 600 be  nice").await, done);
+    assert_eq!(number(&two.until(DISMISSED).await), 1);
+    // Nobody has to be here for it.
+    said(":ban user-3 700").await;
+
+    assert_eq!(said(":unban").await, "No username specified!");
+    assert_eq!(said(":unban user-2").await, "No bans found for user-2.");
+    assert_eq!(said(":unban user-3").await, "user-3 has been unbanned.");
+    world
+        .wait_for(|tables| {
+            let book = &tables.watch_book;
+            [
+                "2 banned by account by 1 for 600, be nice ",
+                "3 banned by account by 1 for 700, ",
+                "user-3 unbanned by 1 of 7",
+            ]
+            .iter()
+            .all(|wanted| book.iter().any(|noted| noted == wanted))
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn a_ban_of_an_address_reaches_whoever_is_there() {
+    let world = World::open(careful(), |tables| {
+        staff(&["cmd_ip_ban", "cmd_machine_ban"])(tables);
+        tables.ranks_of.insert(4, HIGHEST + 1);
+    })
+    .await;
+    let [mut one, mut two] = together(&world).await;
+    let mut three = world.log_in(3).await;
+
+    talk(&mut one, ":ipban user-1").await;
+    assert_eq!(line_of(&mut one).await, "You cannot IP Ban yourself!");
+    talk(&mut one, ":ipban user-4").await;
+    let refusal = "The Habbo you want to ban has a higher rank than you.";
+    assert_eq!(line_of(&mut one).await, refusal);
+    talk(&mut one, ":macban").await;
+    assert_eq!(line_of(&mut one).await, "Target could not be found.");
+
+    // Everybody here comes from one address. No machine is known, so it is the address that counts.
+    talk(&mut one, ":macban user-2 bots").await;
+    let done = "2 accounts have been MAC banned!";
+    assert_eq!(line_of(&mut one).await, done);
+    assert_eq!(number(&two.until(DISMISSED).await), 1);
+    assert_eq!(number(&three.until(DISMISSED).await), 1);
+    world
+        .wait_for(|tables| {
+            let book = &tables.watch_book;
+            let of = |user| format!("{user} banned by ip by 1 for 315569260, bots ");
+            [2, 3].iter().all(|user| book.contains(&of(*user)))
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn whoever_is_asked_about_is_told_of() {
+    let world = World::open(careful(), staff(&["cmd_userinfo"])).await;
+    let [mut one, _two] = together(&world).await;
+
+    talk(&mut one, ":userinfo").await;
+    assert_eq!(line_of(&mut one).await, "Please provide an username!");
+    talk(&mut one, ":userinfo nobody").await;
+    assert_eq!(line_of(&mut one).await, "User nobody not found!");
+
+    talk(&mut one, ":userinfo user-3").await;
+    let told = alerted(&mut one).await;
+    let start = "Userinfo:  <b>user-3</b> (<b>3</b>)\rID: 3\rUsername: user-3\rMotto: [hi]\r";
+    assert!(told.starts_with(start), "{told:?}");
+    assert!(told.contains("\rOnline: No\r") && !told.contains("Current IP"));
+    let end = "\r\r<b>Latest name changes:<b><br/>1970-01-01 00:00:00 : before<br/>";
+    assert!(told.ends_with(end), "{told:?}");
+
+    talk(&mut one, ":userinfo user-2").await;
+    let told = alerted(&mut one).await;
+    assert!(
+        told.contains("\r\r<b>Current Activity</b>\rRoom: "),
+        "{told:?}"
+    );
+    assert!(told.contains("Allow Trade: "), "{told:?}");
+    assert!(told.contains("\r<b>Other accounts (0):</b>\r"), "{told:?}");
+}

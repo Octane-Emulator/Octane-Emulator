@@ -121,6 +121,71 @@ pub struct Dossier {
     pub last_penalty: i64,
 }
 
+/// All that is told of somebody who is asked about by name.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Portrait {
+    /// Which user.
+    pub user: i32,
+    /// What they are called.
+    pub name: String,
+    /// What they say of themselves.
+    pub motto: String,
+    /// Their rank.
+    pub rank: i32,
+    /// Their mail.
+    pub mail: String,
+    /// The address they first came from.
+    pub first_address: String,
+    /// The one they came from last.
+    pub address: String,
+    /// How many credits they have.
+    pub credits: i32,
+    /// What else they have: the numbers of the currencies, and how much of each.
+    pub money: Vec<(i32, i32)>,
+    /// How often they were banned.
+    pub bans: i32,
+    /// What keeps them out now, if anything does.
+    pub ban: Option<Banishment>,
+    /// What they came to be called of late, the last first, and when.
+    pub names: Vec<(i64, String)>,
+    /// Who else is from where they are, the first there was first.
+    pub others: Vec<Double>,
+}
+
+/// Somebody who is from the same address as somebody else.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Double {
+    /// Which user.
+    pub user: i32,
+    /// What they are called.
+    pub name: String,
+    /// When they first came, in seconds since 1970.
+    pub joined: i64,
+    /// When they were last here.
+    pub last_here: i64,
+}
+
+/// A ban, as it is in the books.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Banishment {
+    /// How far it reaches, by the name the database has for that.
+    pub reach: String,
+    /// Why.
+    pub reason: String,
+    /// Who has done it.
+    pub staff: i32,
+    /// When, in seconds since 1970.
+    pub at: i64,
+    /// Until when.
+    pub until: i64,
+    /// Their address.
+    pub address: String,
+    /// Their machine.
+    pub machine: String,
+    /// What it was about.
+    pub topic: i32,
+}
+
 /// Which of the records on somebody are looked into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Drawer {

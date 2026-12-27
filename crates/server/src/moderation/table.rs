@@ -5,8 +5,8 @@ use polaris_persistence::Prepared;
 
 use super::records::{Caution, Deed, Log, ModerationRecords, NewBan, Sanction, Tally};
 use super::{
-    Condition, Dossier, Drawer, Handling, Heading, Kind, Line, Manual, Outcome, Preset, Record,
-    Step, Subject, Ticket, Topic, Visit, until,
+    Banishment, Condition, Dossier, Double, Drawer, Handling, Heading, Kind, Line, Manual, Outcome,
+    Portrait, Preset, Record, Step, Subject, Ticket, Topic, Visit, until,
 };
 use crate::shop::till::id_of;
 use crate::store::{Columns, MySqlStore, StoreError};
@@ -251,6 +251,101 @@ fn cautions(conn: &mut Conn, user: i32) -> Result<(i32, Vec<Record>), StoreError
     Ok((counted.saturating_sub(written).max(0), records.collect()))
 }
 
+fn subject(
+    conn: &mut Conn,
+    which: &str,
+    whom: impl Into<mysql::Value>,
+) -> Result<Option<Subject>, StoreError> {
+    let found: Option<(i32, String, i32, String, String)> = conn.exec_first(
+        format!(
+            "SELECT id, username, `rank`, ip_current, machine_id FROM users WHERE {which} LIMIT 1"
+        ),
+        (whom.into(),),
+    )?;
+    Ok(found.map(|(user, name, rank, address, machine)| Subject {
+        user,
+        name,
+        rank,
+        address,
+        machine,
+    }))
+}
+
+/// What keeps somebody out by their own name.
+fn ban(conn: &mut Conn, user: i32, now: i64) -> Result<Option<Banishment>, StoreError> {
+    let row: Option<mysql::Row> = conn.exec_first(
+        "SELECT * FROM bans WHERE user_id = ? AND ban_expire >= ? AND type IN ('account', 'super') \
+         ORDER BY timestamp LIMIT 1",
+        (user, now),
+    )?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let mut row = Columns(row);
+    Ok(Some(Banishment {
+        reach: row.get("type")?,
+        reason: row.get("ban_reason")?,
+        staff: row.get("user_staff_id")?,
+        at: row.get("timestamp")?,
+        until: row.get("ban_expire")?,
+        address: row.get("ip")?,
+        machine: row.get("machine_id")?,
+        topic: row.get("cfh_topic")?,
+    }))
+}
+
+fn portrait(conn: &mut Conn, name: &str, now: i64) -> Result<Option<Portrait>, StoreError> {
+    let row: Option<mysql::Row> = conn.exec_first(
+        "SELECT id, username, motto, `rank` AS rank_id, mail, ip_register, ip_current, credits, \
+             (SELECT COUNT(*) FROM bans WHERE user_id = users.id) AS bans \
+         FROM users WHERE username = ? LIMIT 1",
+        (name,),
+    )?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let mut row = Columns(row);
+    let user = row.get("id")?;
+    let first_address: String = row.get("ip_register")?;
+    let address: String = row.get("ip_current")?;
+    let mut others: Vec<(i32, String, i64, i64)> = conn.exec(
+        "SELECT id, username, account_created, last_online FROM users \
+         WHERE (ip_register = ? OR ip_current = ?) AND id <> ? ORDER BY id DESC LIMIT 10",
+        (&first_address, &address, user),
+    )?;
+    others.reverse();
+    let others = others
+        .into_iter()
+        .map(|(user, name, joined, last_here)| Double {
+            user,
+            name,
+            joined,
+            last_here,
+        });
+    Ok(Some(Portrait {
+        user,
+        name: row.get("username")?,
+        motto: row.get("motto")?,
+        rank: row.get("rank_id")?,
+        mail: row.get_or("mail", String::new())?,
+        first_address,
+        address,
+        credits: row.get("credits")?,
+        money: conn.exec(
+            "SELECT type, amount FROM users_currency WHERE user_id = ? ORDER BY type",
+            (user,),
+        )?,
+        bans: row.get("bans")?,
+        ban: ban(conn, user, now)?,
+        names: conn.exec(
+            "SELECT timestamp, new_name FROM namechange_log WHERE user_id = ? \
+             ORDER BY timestamp DESC LIMIT 3",
+            (user,),
+        )?,
+        others: others.collect(),
+    }))
+}
+
 impl ModerationRecords for MySqlStore {
     fn manual(&self) -> Result<Manual, StoreError> {
         let mut conn = self.conn()?;
@@ -348,17 +443,41 @@ impl ModerationRecords for MySqlStore {
     }
 
     fn subject(&self, user: i32) -> Result<Option<Subject>, StoreError> {
-        let found: Option<(i32, String, i32, String, String)> = self.conn()?.exec_first(
-            "SELECT id, username, `rank`, ip_current, machine_id FROM users WHERE id = ?",
-            (user,),
+        subject(&mut self.conn()?, "id = ?", user)
+    }
+
+    fn subject_called(&self, name: &str) -> Result<Option<Subject>, StoreError> {
+        subject(&mut self.conn()?, "username = ?", name)
+    }
+
+    fn portrait(&self, name: &str, now: i64) -> Result<Option<Portrait>, StoreError> {
+        portrait(&mut self.conn()?, name, now)
+    }
+
+    fn lift_bans(
+        &self,
+        name: &str,
+        (staff, rank): (i32, i32),
+        remark: &str,
+        now: i64,
+    ) -> Result<bool, StoreError> {
+        let mut conn = self.conn()?;
+        let lifted = conn.exec_iter(
+            "UPDATE bans INNER JOIN users ON bans.user_id = users.id \
+                 LEFT JOIN users staff ON staff.id = bans.user_staff_id \
+             SET bans.ban_expire = :now, \
+                 bans.ban_reason = CONCAT(:remark, ': ', bans.ban_reason) \
+             WHERE users.username = :name AND bans.ban_expire > :now \
+                 AND (staff.id IS NULL OR staff.id = :staff OR staff.`rank` <= :rank)",
+            params! {
+                "now" => now,
+                "remark" => remark,
+                "name" => name,
+                "staff" => staff,
+                "rank" => rank,
+            },
         )?;
-        Ok(found.map(|(user, name, rank, address, machine)| Subject {
-            user,
-            name,
-            rank,
-            address,
-            machine,
-        }))
+        Ok(lifted.affected_rows() > 0)
     }
 
     fn dossier(&self, user: i32, now: i64) -> Result<Option<Dossier>, StoreError> {

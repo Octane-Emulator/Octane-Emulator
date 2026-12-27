@@ -274,3 +274,57 @@ fn the_records_on_somebody_say_what_was_done_and_by_whom() {
     assert!(store.dossier(99, NOW).unwrap().is_none());
     assert!(store.subject(99).unwrap().is_none());
 }
+
+#[test]
+fn somebody_is_asked_about_by_name() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    hotel.run(
+        "
+UPDATE users SET motto = 'Hey', credits = 12, mail = 'a@b', ip_register = '10.0.0.9' WHERE id = 1;
+UPDATE users SET ip_current = '10.0.0.1', last_online = 70 WHERE id = 2;
+UPDATE users SET ip_register = '10.0.0.9' WHERE id = 3;
+INSERT INTO users_currency (user_id, type, amount) VALUES (1, 5, 3), (1, 0, 4);
+INSERT INTO namechange_log (user_id, old_name, new_name, timestamp)
+    VALUES (1, 'A', 'B', 1), (1, 'B', 'C', 2), (1, 'C', 'D', 3), (1, 'D', 'Ada', 4);
+",
+    );
+    let store = &hotel.store;
+    let whom = store.subject_called("Ada").unwrap().unwrap();
+    assert_eq!((whom.user, whom.address.as_str()), (1, "10.0.0.1"));
+    assert!(store.subject_called("Nobody").unwrap().is_none());
+    assert!(store.portrait("Nobody", NOW).unwrap().is_none());
+
+    let ban = NewBan {
+        whom,
+        staff: 3,
+        at: NOW,
+        until: NOW + 600,
+        reason: "Rude ".to_owned(),
+        reach: Reach::Account,
+        topic: -1,
+    };
+    store.banish(&ban).unwrap();
+    let told = store.portrait("Ada", NOW).unwrap().unwrap();
+    assert_eq!((told.user, told.credits, told.bans), (1, 12, 1));
+    assert_eq!((told.motto.as_str(), told.mail.as_str()), ("Hey", "a@b"));
+    assert_eq!(told.money, [(0, 4), (5, 3)]);
+    let names: Vec<&str> = told.names.iter().map(|(_, name)| name.as_str()).collect();
+    assert_eq!(names, ["Ada", "D", "C"]);
+    let others: Vec<(i32, i64)> = told.others.iter().map(|o| (o.user, o.last_here)).collect();
+    assert_eq!(others.first(), Some(&(2, 70)));
+    assert_eq!(others.len(), 2);
+    let kept_out = told.ban.unwrap();
+    assert_eq!((kept_out.reach.as_str(), kept_out.staff), ("account", 3));
+    assert_eq!((kept_out.reason.as_str(), kept_out.topic), ("Rude ", -1));
+
+    // Bo has banned Ada, and is of rank 7: somebody of rank 6 cannot lift that.
+    assert!(!store.lift_bans("Ada", (2, 6), "unbanned", NOW).unwrap());
+    assert!(store.lift_bans("Ada", (3, 6), "unbanned", NOW).unwrap());
+    assert!(!store.lift_bans("Ada", (3, 6), "unbanned", NOW).unwrap());
+    let told = store.portrait("Ada", NOW + 1).unwrap().unwrap();
+    assert!(told.ban.is_none());
+    let (_, bans) = store.records_on(1, Drawer::Bans).unwrap();
+    assert_eq!(bans.first().unwrap().reason, "unbanned: Rude ");
+}

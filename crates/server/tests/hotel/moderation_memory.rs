@@ -4,7 +4,7 @@ use polaris_server::moderation::records::{
     Caution, Deed, Log, ModerationRecords, NewBan, Sanction, Tally,
 };
 use polaris_server::moderation::{
-    Condition, Dossier, Drawer, Line, Manual, Outcome, Record, Subject, Ticket, Visit,
+    Condition, Dossier, Drawer, Line, Manual, Outcome, Portrait, Record, Subject, Ticket, Visit,
 };
 use polaris_server::store::StoreError;
 
@@ -60,6 +60,37 @@ impl ModerationRecords for Memory {
             address: "127.0.0.1".to_owned(),
             machine: String::new(),
         }))
+    }
+
+    fn subject_called(&self, name: &str) -> Result<Option<Subject>, StoreError> {
+        let user = name
+            .strip_prefix("user-")
+            .and_then(|user| user.parse().ok());
+        user.map_or(Ok(None), |user| self.subject(user))
+    }
+
+    fn portrait(&self, name: &str, _: i64) -> Result<Option<Portrait>, StoreError> {
+        let whom = self.subject_called(name)?;
+        Ok(whom.map(|whom| Portrait {
+            user: whom.user,
+            name: whom.name,
+            rank: whom.rank,
+            motto: "<hi>".to_owned(),
+            money: vec![(5, 10)],
+            names: vec![(0, "before".to_owned())],
+            ..Portrait::default()
+        }))
+    }
+
+    fn lift_bans(
+        &self,
+        name: &str,
+        (staff, rank): (i32, i32),
+        remark: &str,
+        _: i64,
+    ) -> Result<bool, StoreError> {
+        self.note(format!("{name} {remark} by {staff} of {rank}"))?;
+        Ok(name == "user-3")
     }
 
     fn dossier(&self, user: i32, now: i64) -> Result<Option<Dossier>, StoreError> {
@@ -157,8 +188,9 @@ impl ModerationRecords for Memory {
 
     fn banish(&self, ban: &NewBan) -> Result<(), StoreError> {
         self.note(format!(
-            "{} banned by {} for {}, {}",
+            "{} banned by {} by {} for {}, {}",
             ban.whom.user,
+            ban.reach.name(),
             ban.staff,
             ban.until - ban.at,
             ban.reason

@@ -590,6 +590,14 @@ CREATE TABLE `messenger_offline` (
   KEY `idx_messenger_offline_user_id` (`user_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `namechange_log` (
+  `user_id` int(11) NOT NULL,
+  `old_name` varchar(32) NOT NULL,
+  `new_name` varchar(32) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  KEY `idx_namechange_log_user_time` (`user_id`,`timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `navigator_flatcats` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `min_rank` int(11) NOT NULL DEFAULT 0,

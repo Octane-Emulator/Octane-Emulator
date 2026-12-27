@@ -4,11 +4,13 @@
 //! [do](doing), what they are [told](telling), how [order] is kept, what becomes of [bots] and
 //! [pets], and what is [run](running) of the room and the hotel.
 
+pub(in crate::hotel) mod banning;
 mod bots;
 mod bundles;
 mod deals;
 mod doing;
 mod emptying;
+mod inquiry;
 mod money;
 mod order;
 mod pets;
@@ -32,7 +34,7 @@ const DECORATES: &str = "acc_placefurni";
 
 /// Somebody who has typed something, as they were then.
 #[derive(Debug, Clone)]
-pub(super) struct Typist {
+pub struct Typist {
     id: ConnectionId,
     user: i32,
     name: String,
@@ -160,6 +162,12 @@ impl Hotel {
             Verb::HotelAlertLink => self.alert_hotel_with_link(by, typed),
             Verb::StaffAlert => self.alert_staff(by, typed),
 
+            Verb::Ban => self.ban_for(by, typed),
+            Verb::BanAddress => self.ban_for_good(by, typed, &banning::ADDRESS),
+            Verb::BanMachine => self.ban_for_good(by, typed, &banning::MACHINE),
+            Verb::BanEverywhere => self.ban_for_good(by, typed, &banning::EVERYWHERE),
+            Verb::Unban => self.lift_ban(by, typed, now),
+            Verb::UserInfo => self.ask_about(by, typed, now),
             Verb::Mute => self.mute_for(by, typed, now),
             Verb::Unmute => self.unmute(by, typed, now),
             Verb::RoomMute => self.mute_room(by),

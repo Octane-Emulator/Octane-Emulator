@@ -1,7 +1,8 @@
 //! What the database is asked, and told, about looking after the hotel.
 
 use super::{
-    Dossier, Drawer, Line, Manual, Origin, Outcome, Penalty, Record, Subject, Ticket, Visit,
+    Dossier, Drawer, Line, Manual, Origin, Outcome, Penalty, Portrait, Record, Subject, Ticket,
+    Visit,
 };
 use crate::store::StoreError;
 
@@ -163,6 +164,34 @@ pub trait ModerationRecords {
     ///
     /// [`StoreError`] when the database cannot say.
     fn subject(&self, user: i32) -> Result<Option<Subject>, StoreError>;
+
+    /// Whoever is called this, for something to be done to them.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn subject_called(&self, name: &str) -> Result<Option<Subject>, StoreError>;
+
+    /// All that is told of somebody who is called this.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn portrait(&self, name: &str, now: i64) -> Result<Option<Portrait>, StoreError>;
+
+    /// Ends the bans of whoever is called this, but for those by somebody else of a rank above this
+    /// one. Says whether there were any.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn lift_bans(
+        &self,
+        name: &str,
+        by: (i32, i32),
+        remark: &str,
+        now: i64,
+    ) -> Result<bool, StoreError>;
 
     /// What there is to know of somebody.
     ///
