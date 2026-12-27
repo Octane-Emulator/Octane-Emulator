@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 565 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 570 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 864 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 867 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1237,7 +1237,12 @@ Where this differs from the emulator, on purpose:
 | A line cut to length in the middle of an emoji | ends in half of one | ends before it |
 | A copy with somebody's own words taken out | loses the line's colour | keeps it |
 
-Not here yet: mentions; furniture that listens; tents; the notice to staff that a
+**Tents and furniture that talks** (`room/chat/furniture.rs`): what is said or shouted in a tent is heard only in it, and shown as a
+whisper to staff outside who may read it. A whisper goes as far as ever. Furniture that has something to say, such as a parrot,
+says one of its lines when somebody talks near it, as if they had said it themselves. In which bubbles it hears people is in
+`chat_bubbles`; what it says is in the hotel's texts and how much there is of it in the settings, both by its name.
+
+Not here yet: mentions; the notice to staff that a
 reported word raises; and changing the words of a room or one's own.
 
 ## Commands

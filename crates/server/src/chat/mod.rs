@@ -130,6 +130,7 @@ pub fn ears(account: &Account) -> Ears {
         blocked: record.blocked.iter().copied().collect(),
         masked: record.masked_words.clone(),
         hears_whispers: account.rank.holds("acc_see_whispers"),
+        hears_tents: account.rank.holds("acc_see_tentchat"),
         draws_old_chat: account.preferences.old_chat,
         ignores_bots: account.preferences.ignores_bots,
         ignores_pets: account.preferences.ignores_pets,

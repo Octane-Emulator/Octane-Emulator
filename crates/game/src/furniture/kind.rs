@@ -273,6 +273,10 @@ pub enum Nature {
     Pyramid,
     /// It has an effect for its owner in it.
     EffectBox,
+    /// It keeps what is said in it.
+    Tent,
+    /// It has something to say when somebody says something near it.
+    Talker,
     /// Whoever wears a helmet of a viking, and owns it, hews at it.
     Runestone,
     /// Two people open it together.
@@ -419,6 +423,8 @@ impl Nature {
             "totem_planet" => Self::Totem(Totem::Planet),
             "pyramid" => Self::Pyramid,
             "fx_box" => Self::EffectBox,
+            "tent" => Self::Tent,
+            "talking_furni" => Self::Talker,
             "viking_cotie" => Self::Runestone,
             "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),

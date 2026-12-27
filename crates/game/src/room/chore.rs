@@ -75,6 +75,8 @@ enum Task {
     Become(String),
     /// It goes out.
     GoOut,
+    /// It has said what it had to say.
+    FallSilent,
     /// It is loaded again.
     Reload,
     /// It is empty, and goes.
@@ -120,6 +122,10 @@ impl<C: Client> Room<C> {
 
     /// A piece is gone from where it was, and leaves whatever it was busy with.
     pub(super) fn stop_work(&mut self, id: ItemId) {
+        let is_talking = |chore: &Chore| chore.item == id && chore.task == Task::FallSilent;
+        if self.chores.iter().any(is_talking) {
+            self.ground.arrangement.set_state(id, RESTING.to_owned());
+        }
         self.chores.retain(|chore| chore.item != id);
         self.locks.remove(&id);
         self.close_passage(id);
@@ -131,6 +137,11 @@ impl<C: Client> Room<C> {
     /// A tile that has given an effect goes out in a moment.
     pub(super) fn go_out_later(&mut self, id: ItemId) {
         self.plan(id, Task::GoOut, cycles(500));
+    }
+
+    /// Something that has begun to talk is done with it in two seconds.
+    pub(super) fn fall_silent_later(&mut self, id: ItemId) {
+        self.plan(id, Task::FallSilent, cycles(2000));
     }
 
     /// Fireworks are ready to go off again after so many milliseconds.
@@ -383,6 +394,7 @@ impl<C: Client> Room<C> {
                     self.show_state(id);
                 }
                 Task::GoOut => self.show_lit(id, "0"),
+                Task::FallSilent => self.show_talking(id, false),
                 Task::Reload => {
                     self.ground.arrangement.set_state(id, LOADED.to_owned());
                     self.save(id);

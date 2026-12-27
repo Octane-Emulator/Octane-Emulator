@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Room;
+use super::chat::Echoes;
 use super::clock::Countdown;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
@@ -21,7 +22,7 @@ const SNOWBOARD: i32 = 97;
 /// How long a trap holds somebody that the hotel says nothing of, in milliseconds.
 const HOLDS_FOR: u32 = 3000;
 
-/// What the hotel has settled about furniture that people step onto.
+/// What the hotel has settled about single sorts of furniture.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Gear {
     /// How long traps hold people, by the names of the traps and in milliseconds. Zero is as long as usual.
@@ -30,6 +31,8 @@ pub struct Gear {
     pub turns_freely: BTreeSet<String>,
     /// The lowest rank that may wear an effect, of those that are not for everybody.
     pub reserved: BTreeMap<i32, i32>,
+    /// What furniture has to do with chat.
+    pub echoes: Echoes,
 }
 
 /// Somebody is in a trap.

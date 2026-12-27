@@ -1,7 +1,7 @@
 //! What people say, and whom they do not want to hear.
 
 use polaris_game::room::packet::{Ignoring, ignoring};
-use polaris_game::{Command, Emotion, Line, Rights, Voice};
+use polaris_game::{Command, Echoes, Emotion, Line, Rights, Talker, Voice};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -98,12 +98,14 @@ impl Hotel {
         }
         self.write_down_said(entry);
 
+        let stirs = self.stirred_by(id, wording.bubble);
         let line = Line {
             voice,
             text: wording.text,
             emotion: wording.emotion,
             bubble: wording.bubble,
             colour: said.colour,
+            stirs,
         };
         match verdict {
             Some(Verdict::Said) => self.act(id, |visit| Command::Say(visit, Box::new(line))),
@@ -161,6 +163,37 @@ impl Hotel {
             text,
             bubble,
             colour: String::new(),
+            stirs: self.stirred_by(id, bubble),
+        }
+    }
+
+    /// The bubble somebody has chosen, if furniture hears what is said in this one.
+    fn stirred_by(&self, id: ConnectionId, bubble: i32) -> Option<i32> {
+        let is_heard = self.editor.bubbles.stirs_furniture(bubble);
+        let guest = self.guest(id).filter(|_| is_heard)?;
+        Some(guest.account.preferences.chat_bubble)
+    }
+
+    /// What furniture has to do with chat.
+    pub(super) fn echoes(&self) -> Echoes {
+        let talkers = self.house.talkers.iter().map(|(name, manner)| {
+            let line = |at: i32| {
+                let text = format!("{name}.message.{at}");
+                self.texts.say(&text, &format!("{text} not found!"))
+            };
+            let bubble = self.editor.bubbles.known(manner.bubble);
+            let talker = Talker {
+                // One more than there are said to be.
+                lines: (0..=manner.lines).map(line).collect(),
+                bubble,
+                gives_way: self.editor.bubbles.gives_way(bubble),
+            };
+            (name.clone(), talker)
+        });
+        Echoes {
+            tent: self.texts.say("hotel.room.tent.prefix", "Tent"),
+            heard_within: self.house.furniture_hears,
+            talkers: talkers.collect(),
         }
     }
 

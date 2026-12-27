@@ -170,12 +170,13 @@ impl Hotel {
         }
     }
 
-    /// What is settled about furniture that people step onto.
+    /// What is settled about single sorts of furniture.
     pub(super) fn gear(&self) -> Arc<Gear> {
         Arc::new(Gear {
             traps: self.house.traps.clone(),
             turns_freely: self.house.turns_freely.clone(),
             reserved: self.ranks.reserved_effects(),
+            echoes: self.echoes(),
         })
     }
 

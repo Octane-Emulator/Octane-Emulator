@@ -110,6 +110,15 @@ pub struct AdvertCare {
     pub keeps_https: bool,
 }
 
+/// How a sort of furniture talks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TalkManner {
+    /// The number of its last line. The first is number 0.
+    pub lines: i32,
+    /// The bubble it talks in.
+    pub bubble: i32,
+}
+
 /// How high anything in a room may stand.
 const HIGHEST: i32 = 80;
 
@@ -178,6 +187,10 @@ pub struct House {
     pub rent_days: i32,
     /// How long traps hold people, by their names and in milliseconds.
     pub traps: BTreeMap<String, u32>,
+    /// How furniture talks that has something to say, by its name.
+    pub talkers: BTreeMap<String, TalkManner>,
+    /// How many squares away such furniture hears people.
+    pub furniture_hears: i32,
     /// The equipment to work out on, by name, on which one faces whichever way one likes.
     pub turns_freely: BTreeSet<String>,
     /// How many cycles somebody may have rollers rest between two turns.
@@ -297,6 +310,8 @@ impl House {
             rent_days: settings.number("hotel.rentablespace.days", 7),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
             traps: traps(settings),
+            talkers: talkers(settings),
+            furniture_hears: settings.number("furniture.talking.range", 0),
             turns_freely: turns_freely(settings),
             slowest_rollers: settings.number("hotel.rollers.speed.maximum", 100),
             adverts: AdvertCare {
@@ -359,6 +374,19 @@ fn notes(settings: &Settings) -> NoteCare {
         longest: settings.number("postit.charlimit", 366),
         heading: settings.text("hotel.room.stickypole.prefix", ""),
     }
+}
+
+fn talkers(settings: &Settings) -> BTreeMap<String, TalkManner> {
+    let names = settings.0.keys();
+    let names = names.filter_map(|setting| setting.strip_suffix(".message.count"));
+    let talkers = names.filter_map(|name| {
+        let manner = TalkManner {
+            lines: settings.number(&format!("{name}.message.count"), 0),
+            bubble: settings.number(&format!("{name}.message.bubble"), 28),
+        };
+        (manner.lines > 0).then(|| (name.to_owned(), manner))
+    });
+    talkers.collect()
 }
 
 fn traps(settings: &Settings) -> BTreeMap<String, u32> {

@@ -21,6 +21,7 @@ mod commands;
 mod cracking;
 mod deals;
 mod door;
+mod echoes;
 mod effects;
 mod entrance;
 mod estate;

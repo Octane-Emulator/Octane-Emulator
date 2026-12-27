@@ -9,19 +9,21 @@
 //!
 //! Something said is heard as far as the room's [hearing distance](ChatRules::distance), and all over
 //! the room by those with rights in it. Something shouted is heard by everybody, and something
-//! whispered by the two it is between. Nobody hears somebody they ignore or have blocked.
+//! whispered by the two it is between. What is said or shouted in a tent stays there. Nobody hears somebody they ignore or have blocked.
 //!
 //! Whoever hears somebody else say something aloud looks their way for a moment. So does everybody
 //! when a [bot](super::bot) speaks, which is heard all over the room, but for those who ignore bots.
 
 mod delivery;
 mod emotion;
+mod furniture;
 mod mask;
 
 use std::collections::HashSet;
 
 pub(super) use delivery::Glance;
 pub use emotion::Emotion;
+pub use furniture::{Echoes, Talker};
 
 /// Something somebody says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +38,8 @@ pub struct Line {
     pub bubble: i32,
     /// The colour it is written in, as their client gave it. Empty for the bubble's own.
     pub colour: String,
+    /// The bubble they have chosen, if furniture that hears this line is to say something as well.
+    pub stirs: Option<i32>,
 }
 
 /// How something is said.
@@ -64,6 +68,8 @@ pub struct Ears {
     pub masked: Vec<String>,
     /// Whether they are shown what others whisper to each other.
     pub hears_whispers: bool,
+    /// Whether they are shown what is said in a tent they are not in.
+    pub hears_tents: bool,
     /// Whether their client draws the chat the old way, which has no place for a rank before a name.
     pub draws_old_chat: bool,
     /// Whether they want to hear nothing of what bots say.

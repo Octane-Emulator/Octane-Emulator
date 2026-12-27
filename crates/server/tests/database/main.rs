@@ -882,8 +882,8 @@ fn words_bubbles_and_texts_are_read() {
     hotel.run(
         "INSERT INTO wordfilter (`key`, replacement, hide, report, prefix_only)
              VALUES ('a', 'b', '1', '0', '0'), ('c', 'd', '0', '1', '0'), ('e', 'f', '0', '0', '1');
-         INSERT INTO chat_bubbles (type, name, permission, catalog_item_id)
-             VALUES (200, 'RED', '', 0), (1028, 'GOLD', 'acc_gold', 20569);
+         INSERT INTO chat_bubbles (type, name, permission, catalog_item_id, triggers_talking_furniture, overridable)
+             VALUES (200, 'RED', '', 0, 1, 0), (1028, 'GOLD', 'acc_gold', 20569, 0, 1);
          INSERT INTO room_wordfilter (room_id, word) VALUES (50, 'cheese'), (51, 'wine');
          INSERT INTO emulator_texts (`key`, value) VALUES ('hello', 'Hello, %name%!');\n",
     );
@@ -902,6 +902,8 @@ fn words_bubbles_and_texts_are_read() {
         number,
         permission: permission.to_owned(),
         sold_by,
+        stirs_furniture: sold_by == 0,
+        gives_way: sold_by != 0,
     };
     let mut bubbles = hotel.store.bubbles().unwrap();
     bubbles.sort_by_key(|bubble| bubble.number);

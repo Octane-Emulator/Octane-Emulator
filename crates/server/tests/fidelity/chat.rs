@@ -97,6 +97,8 @@ fn editor(sees_through: bool) -> Editor {
         number,
         permission: String::new(),
         sold_by,
+        stirs_furniture: true,
+        gives_way: true,
     };
     let bubbles = vec![
         bubble(200, 0),

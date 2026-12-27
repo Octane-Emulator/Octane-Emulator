@@ -117,6 +117,8 @@ fn shop(tables: &mut Tables) {
     tables.bubbles = vec![Bubble {
         number: 77,
         sold_by: 12,
+        stirs_furniture: true,
+        gives_way: true,
         permission: String::new(),
     }];
     tables.species = vec![Species {

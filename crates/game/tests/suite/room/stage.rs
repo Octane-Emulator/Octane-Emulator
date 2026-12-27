@@ -643,5 +643,6 @@ pub(super) fn line(voice: Voice, text: &str) -> Line {
         emotion: Emotion::None,
         bubble: 0,
         colour: String::new(),
+        stirs: None,
     }
 }

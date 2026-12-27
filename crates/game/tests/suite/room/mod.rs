@@ -10,6 +10,7 @@ mod colouring;
 mod cracking;
 mod curios;
 mod dimmers;
+mod echoes;
 mod gates;
 mod heavy;
 mod hoppers;

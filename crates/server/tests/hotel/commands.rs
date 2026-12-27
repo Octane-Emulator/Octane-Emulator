@@ -1036,6 +1036,8 @@ async fn the_hotel_learns_while_it_is_open() {
             number: 4,
             permission: "acc_blue".to_owned(),
             sold_by: 0,
+            stirs_furniture: true,
+            gives_way: true,
         });
         let user = Rank {
             id: 1,

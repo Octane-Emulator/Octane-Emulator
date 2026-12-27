@@ -257,6 +257,7 @@ impl Hotel {
             }
             Lesson::Bubbles(bubbles) => {
                 self.editor.learn_bubbles(bubbles);
+                self.equip_rooms();
                 self.texts.say(
                     "commands.success.cmd_update_chat_bubbles",
                     "Successfully updated chat bubbles",
@@ -265,6 +266,7 @@ impl Hotel {
             Lesson::Texts(texts) => {
                 self.vocabulary = Vocabulary::new(&texts);
                 self.texts = texts;
+                self.equip_rooms();
                 self.texts
                     .say("commands.succes.cmd_update_texts", "Updated texts!")
             }
@@ -310,10 +312,7 @@ impl Hotel {
             Lesson::Ranks(ranks) => {
                 let changes = ranks.changes_since(&self.ranks);
                 self.ranks = ranks;
-                let gear = self.gear();
-                for &room in self.open.keys() {
-                    self.tell_room(room, Command::Equip(gear.clone()));
-                }
+                self.equip_rooms();
                 let refreshed = self.hand_out_ranks(now);
                 let done = self.texts.say(
                     "commands.succes.cmd_update_permissions",
@@ -323,6 +322,14 @@ impl Hotel {
             }
         };
         self.notify(id, answer);
+    }
+
+    /// Tells the open rooms what is settled about single sorts of furniture, as some of it is no longer what it was.
+    fn equip_rooms(&self) {
+        let gear = self.gear();
+        for &room in self.open.keys() {
+            self.tell_room(room, Command::Equip(gear.clone()));
+        }
     }
 
     /// Has everybody in the hotel hold what their rank does now, and gives back how many they are.

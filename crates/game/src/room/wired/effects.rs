@@ -336,6 +336,7 @@ impl<C: Client> Room<C> {
             emotion: Emotion::None,
             bubble,
             colour: String::new(),
+            stirs: None,
         };
         let packet = packet::line_as_wide(&line, reader.unit.id(), &NameStyle::default(), width);
         let packet = self.sound(packet)?;

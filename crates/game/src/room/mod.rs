@@ -86,7 +86,7 @@ use tracing::error;
 pub use adorning::{Adorning, Objection};
 pub(crate) use building::has_many;
 pub use building::{ExactSpot, Level, Tool};
-pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
+pub use chat::{ChatRules, Ears, Echoes, Emotion, Line, Presence, Talker, Voice};
 pub use chore::Handling;
 pub use colouring::Reach as ColourReach;
 pub use command::{Arrival, Command, Placement, Purpose};
