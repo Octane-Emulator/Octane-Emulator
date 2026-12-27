@@ -6,7 +6,7 @@ use std::sync::Arc;
 use polaris_game::furniture::{FloorItem, Limited, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
-use super::Category;
+use super::{Category, Make};
 
 /// A piece of furniture as a hotel has it: what a room has to know of it, and what may be done with
 /// a copy of it outside one.
@@ -18,6 +18,8 @@ use super::Category;
 pub struct Article {
     /// What it is.
     pub definition: Arc<Definition>,
+    /// What people call it.
+    pub title: String,
     /// What an inventory shows it among.
     pub category: Category,
     /// Whether it may be traded.
@@ -28,6 +30,85 @@ pub struct Article {
     pub is_sellable: bool,
     /// Whether an inventory shows copies of it as one pile.
     pub is_stackable: bool,
+    /// Whether it may be given to somebody.
+    pub is_giftable: bool,
+    /// Whether it is made for a guild.
+    pub is_of_a_guild: bool,
+    /// What sort of thing it is.
+    pub sort: Sort,
+    /// What else there is to know of it, such as which poster it is.
+    pub details: String,
+    /// The effect that it is on a man, or 0.
+    pub effect: i32,
+    /// The effect that it is on a woman, or 0.
+    pub effect_on_women: i32,
+    /// How a new copy of it is made.
+    pub make: Make,
+}
+
+/// What sort of thing there is to have. Not all of it is furniture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sort {
+    /// Something for the floor.
+    #[default]
+    Floor,
+    /// Something for a wall.
+    Wall,
+    /// An effect on whoever has it.
+    Effect,
+    /// A badge.
+    Badge,
+    /// A bot.
+    Robot,
+    /// Membership of the club.
+    Club,
+    /// A pet.
+    Pet,
+}
+
+impl Sort {
+    /// The sort a letter stands for, which is something for the floor if there is none.
+    #[must_use]
+    pub fn of(letter: &str) -> Self {
+        match letter.to_ascii_lowercase().as_str() {
+            "i" => Self::Wall,
+            "e" => Self::Effect,
+            "b" => Self::Badge,
+            "r" => Self::Robot,
+            "h" => Self::Club,
+            "p" => Self::Pet,
+            _ => Self::Floor,
+        }
+    }
+
+    /// The letter a client knows it by.
+    #[must_use]
+    pub const fn letter(self) -> &'static str {
+        match self {
+            Self::Floor => "s",
+            Self::Wall => "i",
+            Self::Effect => "e",
+            Self::Badge => "b",
+            Self::Robot => "r",
+            Self::Club => "h",
+            Self::Pet => "p",
+        }
+    }
+}
+
+impl Article {
+    /// Whether it is a pet and no furniture.
+    #[must_use]
+    pub fn is_pet(&self) -> bool {
+        self.definition.name.to_lowercase().starts_with("a0 pet")
+    }
+
+    /// Whether it is a bot and no furniture.
+    #[must_use]
+    pub fn is_bot(&self) -> bool {
+        let name = &self.definition.name;
+        name.starts_with("bot_") || name.starts_with("rentable_bot_")
+    }
 }
 
 /// Every piece of furniture there is.
@@ -66,6 +147,8 @@ pub struct StoredItem {
     pub place: Place,
     /// Its state.
     pub state: String,
+    /// The teleporter it leads to, if it is one that leads anywhere.
+    pub leads_to: Option<i32>,
     /// What it is set to, if it is a wired box that somebody has set.
     pub setup: String,
     /// Which copy of a limited edition it is, if it is one.
@@ -183,6 +266,8 @@ impl Catalogue {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)
             }),
             allows_underpass: stored.allows_underpass,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: stored.leads_to.map(ItemId::new),
         };
         Some((item, stored.place))
     }

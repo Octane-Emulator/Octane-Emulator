@@ -8,8 +8,11 @@ use polaris_game::room::bot::Serve;
 use crate::account::Ranks;
 use crate::chat::{Bubble, Word};
 use crate::furniture::Catalogue;
+use crate::guild::badge::Parts;
+use crate::moderation::{Manual, Ticket};
 use crate::navigator::Directory;
 use crate::pet::Fauna;
+use crate::shop::Assortment;
 use crate::store::{Store, StoreError};
 
 /// Everything the hotel has to know before anybody comes in.
@@ -31,6 +34,14 @@ pub struct Knowledge {
     pub fauna: Fauna,
     /// How it sorts its rooms.
     pub directory: Directory,
+    /// What is in its shop.
+    pub assortment: Assortment,
+    /// What the badges of groups can be made of.
+    pub guild_parts: Parts,
+    /// What those who look after the hotel go by.
+    pub manual: Manual,
+    /// The calls for help nobody has seen to yet.
+    pub tickets: Vec<Ticket>,
 }
 
 impl Knowledge {
@@ -49,6 +60,10 @@ impl Knowledge {
             menu: store.serves()?.into(),
             fauna: store.fauna()?,
             directory: store.directory()?,
+            assortment: store.assortment()?,
+            guild_parts: store.guild_parts()?.into_iter().collect(),
+            manual: store.manual()?,
+            tickets: store.open_tickets()?,
         })
     }
 }
@@ -70,6 +85,10 @@ pub enum Subject {
     Fauna,
     /// How it sorts its rooms.
     Directory,
+    /// What is in its shop.
+    Assortment,
+    /// What the badges of groups can be made of.
+    GuildParts,
 }
 
 /// What came of reading it again.
@@ -89,6 +108,10 @@ pub enum Lesson {
     Fauna(Fauna),
     /// How it sorts its rooms.
     Directory(Directory),
+    /// What is in its shop.
+    Assortment(Box<Assortment>),
+    /// What the badges of groups can be made of.
+    GuildParts(Parts),
 }
 
 impl Subject {
@@ -106,6 +129,8 @@ impl Subject {
             Self::Menu => Lesson::Menu(store.serves()?.into()),
             Self::Fauna => Lesson::Fauna(store.fauna()?),
             Self::Directory => Lesson::Directory(store.directory()?),
+            Self::GuildParts => Lesson::GuildParts(store.guild_parts()?.into_iter().collect()),
+            Self::Assortment => Lesson::Assortment(Box::new(store.assortment()?)),
         })
     }
 }

@@ -12,6 +12,7 @@ use super::profile::Profile;
 use super::rights::Rights;
 use super::wired::{Ration, Understanding, WiredPass};
 use crate::floor::Position;
+use crate::furniture::ItemId;
 use crate::furniture::wired::Action;
 use crate::walking::{Status, Unit};
 
@@ -99,6 +100,10 @@ pub(super) struct Visitor<C> {
     pub(super) understands: Understanding,
     /// How many of its messages they have been shown.
     pub(super) ration: Ration,
+    /// The teleporter they came in by, if they did.
+    pub(super) by: Option<ItemId>,
+    /// They are on their way through a teleporter, and walk nowhere.
+    pub(super) is_travelling: bool,
     /// They leap to where they click, and do not walk there.
     pub(super) leaps: bool,
     /// How many cycles they have left to walk out of the door, having been told to leave.
@@ -110,7 +115,7 @@ pub(super) struct Visitor<C> {
 impl<C> Visitor<C> {
     /// Sends them to a square they clicked.
     pub(super) fn walk(&mut self, ground: &mut Ground, to: Position) -> Walked {
-        let is_free = self.unit.may_walk() && self.cycles_to_go.is_none();
+        let is_free = self.unit.may_walk() && self.cycles_to_go.is_none() && !self.is_travelling;
         if !is_free {
             return Walked::default();
         }

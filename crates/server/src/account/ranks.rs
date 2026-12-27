@@ -26,6 +26,11 @@ impl Ranks {
         self.ranks.get(&id)
     }
 
+    /// Every rank, the lowest number first.
+    pub fn iter(&self) -> impl Iterator<Item = &Rank> {
+        self.ranks.values()
+    }
+
     /// The numbers of the ranks that hold a permission everywhere.
     #[must_use]
     pub fn holding(&self, permission: &str) -> Vec<i32> {

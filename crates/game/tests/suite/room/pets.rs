@@ -151,6 +151,7 @@ fn furniture(
         allows_lying: false,
         states,
         kind: Kind::named(behaviour),
+        service: polaris_game::furniture::Service::default(),
         drawing: Drawing::default(),
     };
     FloorItem {
@@ -165,6 +166,8 @@ fn furniture(
             limited: None,
             rented_for: -1,
             allows_underpass: false,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
         },
         position,
         rotation: Direction::South,

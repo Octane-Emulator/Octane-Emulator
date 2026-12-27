@@ -8,9 +8,22 @@ use polaris_game::room::pet::Words;
 use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::club::{self, ClubRequest};
+use super::door::DoorRequest;
 use super::estate::{self, EstateRequest};
+use super::forums::{self, ForumRequest};
+use super::friends::{self, FriendRequest};
+use super::furniture::{self, FurnitureRequest};
+use super::guilds::{self, GuildRequest};
+use super::housekeeping::{self, HousekeepingRequest};
+use super::invitations::{self, InvitationRequest};
+use super::letters::{self, LetterRequest};
+use super::moderation::{self, ModerationRequest};
+use super::money::MoneyRequest;
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
+use super::shop::{self, ShopRequest};
+use super::trade::TradeRequest;
 use crate::chat::{Said, Tone};
 use crate::wired::form;
 
@@ -21,6 +34,7 @@ const MOVE_WALL_ITEM: Header = Header::new(168);
 const USE_WALL_ITEM: Header = Header::new(210);
 const MOVE_ITEM: Header = Header::new(248);
 const USER_DATA: Header = Header::new(357);
+const UNWRAP: Header = Header::new(3558);
 const OPEN_BOX: Header = Header::new(768);
 const CHOOSE_BUBBLE: Header = Header::new(1030);
 const IGNORE_IN_ROOM: Header = Header::new(1117);
@@ -91,7 +105,7 @@ const COLOUR_LENGTH: usize = 32;
 /// How soon a client may ask the same thing again. What comes sooner is not heard: a double click
 /// is one click.
 #[must_use]
-pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
+pub(crate) fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
         TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR => {
@@ -102,11 +116,27 @@ pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
             Some(Duration::from_millis(500))
         }
         RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
-        _ => match (navigator::pause_after(header), regime::pause_after(header)) {
-            (None, None) => estate::pause_after(header),
-            (Some(pause), _) | (None, Some(pause)) => Some(pause),
-        },
+        _ => first([
+            navigator::pause_after(header),
+            moderation::pause_after(header),
+            regime::pause_after(header),
+            friends::pause_after(header),
+            letters::pause_after(header),
+            estate::pause_after(header),
+            furniture::pause_after(header),
+            shop::pause_after(header),
+            club::pause_after(header),
+            guilds::pause_after(header),
+            invitations::pause_after(header),
+            forums::pause_after(header),
+            housekeeping::pause_after(header),
+        ]),
     }
+}
+
+/// The first pause there is.
+fn first<const COUNT: usize>(pauses: [Option<Duration>; COUNT]) -> Option<Duration> {
+    pauses.into_iter().flatten().next()
 }
 
 /// A square that is on no floor.
@@ -164,6 +194,8 @@ pub enum Request {
     Click(ItemId),
     /// Somebody wants to know what a wired box is set to.
     OpenBox(ItemId),
+    /// Somebody opens a gift.
+    Unwrap(ItemId),
     /// Somebody sets a wired box, with a form for one of some family. `None` is no form at all.
     SetBox(ItemId, Family, Option<Form>),
     /// It wants to know what bots somebody has that are in no room.
@@ -222,8 +254,34 @@ pub enum Request {
     LeaveRoom,
     /// It asks something about rooms as things to have.
     Estate(EstateRequest),
+    /// Something asked of a piece of furniture.
+    Furniture(FurnitureRequest),
+    /// Something at the door of a room.
+    Door(DoorRequest),
+    /// Something about friends.
+    Friends(FriendRequest),
+    /// Something about what friends write to each other.
+    Letters(LetterRequest),
+    /// Something for, or by, those who look after the hotel.
+    Moderation(ModerationRequest),
+    /// Something of the staff's own window.
+    Housekeeping(HousekeepingRequest),
     /// It asks something about who may do what in a room.
     Regime(RegimeRequest),
+    /// Something about a trade.
+    Trade(TradeRequest),
+    /// Something about the shop.
+    Shop(ShopRequest),
+    /// Something about groups.
+    Guild(GuildRequest),
+    /// Something about the forums of groups.
+    Forum(ForumRequest),
+    /// Something about joining groups.
+    Invitation(InvitationRequest),
+    /// Something of the clubs.
+    Club(ClubRequest),
+    /// Something about money.
+    Money(MoneyRequest),
     /// It wants something for its navigator.
     Navigator(NavigatorRequest),
     /// It is going.
@@ -289,6 +347,7 @@ impl Request {
             // What follows is for things that do something else for each way they are clicked. The
             // client has the number of what is on a wall negated.
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
+            UNWRAP => Self::Unwrap(ItemId::new(body.read_i32()?)),
             OPEN_BOX => Self::OpenBox(ItemId::new(body.read_i32()?)),
             SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR => {
                 form(&mut body, family(header))?
@@ -357,8 +416,47 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some(request) = NavigatorRequest::read(header, body)? {
         return Ok(Some(Request::Navigator(request)));
     }
+    if let Some(request) = DoorRequest::read(header, body)? {
+        return Ok(Some(Request::Door(request)));
+    }
+    if let Some(request) = ForumRequest::read(header, body)? {
+        return Ok(Some(Request::Forum(request)));
+    }
+    if let Some(request) = InvitationRequest::read(header, body)? {
+        return Ok(Some(Request::Invitation(request)));
+    }
+    if let Some(request) = FurnitureRequest::read(header, body)? {
+        return Ok(Some(Request::Furniture(request)));
+    }
+    if let Some(request) = GuildRequest::read(header, body)? {
+        return Ok(Some(Request::Guild(request)));
+    }
+    if let Some(request) = ModerationRequest::read(header, body)? {
+        return Ok(Some(Request::Moderation(request)));
+    }
+    if let Some(request) = HousekeepingRequest::read(header, body)? {
+        return Ok(Some(Request::Housekeeping(request)));
+    }
     if let Some(request) = RegimeRequest::read(header, body)? {
         return Ok(Some(Request::Regime(request)));
+    }
+    if let Some(request) = FriendRequest::read(header, body)? {
+        return Ok(Some(Request::Friends(request)));
+    }
+    if let Some(request) = LetterRequest::read(header, body)? {
+        return Ok(Some(Request::Letters(request)));
+    }
+    if let Some(request) = TradeRequest::read(header, body)? {
+        return Ok(Some(Request::Trade(request)));
+    }
+    if let Some(request) = ClubRequest::read(header, body)? {
+        return Ok(Some(Request::Club(request)));
+    }
+    if let Some(request) = ShopRequest::read(header, body)? {
+        return Ok(Some(Request::Shop(request)));
+    }
+    if let Some(request) = MoneyRequest::read(header, body)? {
+        return Ok(Some(Request::Money(request)));
     }
     Ok(EstateRequest::read(header, body)?.map(Request::Estate))
 }

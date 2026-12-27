@@ -10,7 +10,7 @@ use super::{
 use crate::room::Access;
 use crate::room::estate::table as estate;
 use crate::room::table::tags_of;
-use crate::store::{Columns, StoreError};
+use crate::store::{Columns, StoreError, escaped};
 
 type Conn = Prepared<PooledConn>;
 
@@ -248,12 +248,6 @@ fn whole_tag(text: &str) -> String {
 /// A pattern for this anywhere.
 fn anywhere(text: &str) -> String {
     format!("%{}%", escaped(text))
-}
-
-fn escaped(text: &str) -> String {
-    text.replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_")
 }
 
 fn listing(row: &mut Columns, seeker: &Seeker) -> Result<Listing, StoreError> {

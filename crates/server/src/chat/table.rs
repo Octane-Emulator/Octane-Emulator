@@ -18,7 +18,7 @@ const LOGGED_LENGTH: usize = 255;
 /// The words of the hotel's filter. Those that only count in a name's prefix are left out.
 pub(crate) fn words(conn: &mut Conn) -> Result<Vec<Word>, StoreError> {
     let rows: Vec<Row> = conn.exec(
-        "SELECT `key`, replacement, hide, report FROM wordfilter WHERE prefix_only = '0'",
+        "SELECT `key`, replacement, hide, report, mute FROM wordfilter WHERE prefix_only = '0'",
         (),
     )?;
     rows.into_iter()
@@ -29,6 +29,7 @@ pub(crate) fn words(conn: &mut Conn) -> Result<Vec<Word>, StoreError> {
                 replacement: row.get("replacement")?,
                 hides: row.flag("hide")?,
                 is_reported: row.flag("report")?,
+                mute_for: row.get("mute")?,
             })
         })
         .collect()
@@ -36,16 +37,16 @@ pub(crate) fn words(conn: &mut Conn) -> Result<Vec<Word>, StoreError> {
 
 /// The bubbles the hotel has listed.
 pub(crate) fn bubbles(conn: &mut Conn) -> Result<Vec<Bubble>, StoreError> {
-    let rows: Vec<(i32, String, bool)> = conn.exec(
-        "SELECT type, permission, catalog_item_id > 0 FROM chat_bubbles",
+    let rows: Vec<(i32, String, i32)> = conn.exec(
+        "SELECT type, permission, catalog_item_id FROM chat_bubbles",
         (),
     )?;
     Ok(rows
         .into_iter()
-        .map(|(number, permission, is_sold)| Bubble {
+        .map(|(number, permission, sold_by)| Bubble {
             number,
             permission,
-            is_sold,
+            sold_by,
         })
         .collect())
 }

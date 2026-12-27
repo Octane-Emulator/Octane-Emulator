@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::item::{FloorItem, Item, ItemId, WallItem};
+use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature};
 use crate::floor::{Layout, Position, Tile, TileState};
 use crate::walking::{Cover, Rest, Seat, Surface};
@@ -85,10 +85,10 @@ impl Arrangement {
 
     /// Puts something on the floor. If it stood somewhere else, it does no longer.
     ///
-    /// No pet is busy with it yet, whatever its state says.
+    /// Nobody is busy with it yet, whatever its state says.
     pub fn put(&mut self, mut item: FloorItem) {
         self.take(item.item.id);
-        if matches!(item.item.definition.kind.nature, Nature::ForPets(f) if f.is_plaything()) {
+        if item.item.definition.kind.forgets_its_state() {
             "0".clone_into(&mut item.item.state);
         }
         for position in item.footprint() {
@@ -130,6 +130,27 @@ impl Arrangement {
         } else if let Some(item) = self.walls.get_mut(&id) {
             item.item.state = state;
         }
+    }
+
+    /// Has a teleporter lead to another, or nowhere.
+    pub(crate) fn link(&mut self, id: ItemId, to: Option<ItemId>) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.leads_to = to;
+        }
+    }
+
+    /// Has the box of a gift burst open, the door of a teleporter open, or neither.
+    pub(crate) fn set_stage(&mut self, id: ItemId, stage: Stage) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.stage = stage;
+        }
+    }
+
+    /// Whether something in the room keeps everybody from rolling dice.
+    pub(crate) fn stops_dice(&self) -> bool {
+        self.floor_items().any(|item| {
+            item.item.definition.kind.nature == Nature::DiceStop && item.item.state == "1"
+        })
     }
 
     /// Whether something in the room keeps the pets from strolling about.

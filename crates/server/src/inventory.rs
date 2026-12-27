@@ -128,6 +128,14 @@ impl<T: Belonging> Inventory<T> {
         }
     }
 
+    /// One of the things in it, even if it is being put down.
+    pub(crate) fn get(&self, id: T::Id) -> Option<&T> {
+        match self {
+            Self::Unread(changes) => changes.things.get(&id)?.as_ref(),
+            Self::Read(held) => held.get(&id).map(|held| &held.thing),
+        }
+    }
+
     /// Everything in it, for a client that asks. Without an answer the client is to have it as soon
     /// as it has been read.
     pub(crate) fn list(&mut self) -> Option<Vec<&T>> {
@@ -138,6 +146,19 @@ impl<T: Belonging> Inventory<T> {
             }
             Self::Read(held) => Some(held.values().map(|held| &held.thing).collect()),
         }
+    }
+
+    /// Everything in it that is not on its way to a room, as far as is known.
+    pub(crate) fn look(&self) -> impl Iterator<Item = &T> {
+        let held = match self {
+            Self::Unread(_) => None,
+            Self::Read(held) => Some(held.values()),
+        };
+        let resting = held
+            .into_iter()
+            .flatten()
+            .filter(|held| held.going.is_none());
+        resting.map(|held| &held.thing)
     }
 
     /// How much is in it, as far as is known.

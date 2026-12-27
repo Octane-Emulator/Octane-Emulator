@@ -155,6 +155,9 @@ impl<C: Client> Room<C> {
         if let Some(traveller) = self.wired.travellers.get_mut(&who) {
             traveller.is_bound_from = u64::MAX;
         }
+        if self.is_stepping_out(who) {
+            return;
+        }
         let Some(from) = self.unit_of(who).map(Unit::position) else {
             return;
         };
@@ -175,6 +178,7 @@ impl<C: Client> Room<C> {
         self.ground.occupied.remove(from);
         self.ground.occupied.insert(to);
         self.settle_people(&[to]);
+        self.tread(who, from, to);
     }
 
     /// The square somebody gets to who is taken to another: that, or one beside it if there is no standing

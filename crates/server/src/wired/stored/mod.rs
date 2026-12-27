@@ -619,8 +619,8 @@ impl Source<'_> {
             | EffectKind::StepTogether
             | EffectKind::Signal
             | EffectKind::SignalOtherwise => ("", 0),
-            // This one was its delay and nothing else.
-            EffectKind::ResetTimers => (self.old, LONGEST_DELAY),
+            // These were their delay and nothing else.
+            EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
             EffectKind::Say | EffectKind::SayOtherwise if rest.is_empty() => ("", 0),
             EffectKind::Toggle | EffectKind::Teleport => (delay, LONGEST_OLD_DELAY),
@@ -740,6 +740,7 @@ impl Source<'_> {
             },
             EffectKind::Shuffle => Deed::Shuffle(self.effect_picks()),
             EffectKind::ResetTimers => Deed::ResetTimers,
+            EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: Message {
                     text: message(),
@@ -1361,7 +1362,7 @@ impl Text {
             | Deed::Call { picks, .. }
             | Deed::Chase(picks)
             | Deed::Flee(picks) => Self::with(picks),
-            Deed::ResetTimers => Self::default(),
+            Deed::ResetTimers | Deed::Dim => Self::default(),
             Deed::Say { message, .. } => Self {
                 message: Some(message.text.clone()),
                 user_source: Some(message.users.number()),

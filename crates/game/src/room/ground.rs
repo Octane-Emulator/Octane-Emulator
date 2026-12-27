@@ -71,7 +71,8 @@ impl Ground {
     }
 
     fn set_off(&mut self, unit: &mut Unit, to: Position) -> bool {
-        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied);
+        let floor =
+            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
         let goal = match self
             .arrangement
             .free_pillow(to, |pillow| self.occupied.contains(pillow))
@@ -95,7 +96,8 @@ impl Ground {
     /// Has a unit set off for a square it did not choose itself, by whatever way there is.
     pub(super) fn drive(&mut self, unit: &mut Unit, to: Position) {
         self.occupied.remove(unit.position());
-        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied);
+        let floor =
+            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
         unit.send_to(&mut self.search, &floor, &self.rules, to);
         self.occupied.insert(unit.position());
     }
@@ -173,6 +175,13 @@ impl Ground {
             .is_none_or(|top| top.item.definition.kind.nature != Nature::Water)
     }
 
+    /// Whether somebody may stand on a square, or sit there.
+    pub(super) fn may_stand_or_sit(&self, square: Position) -> bool {
+        self.layout
+            .tile(square)
+            .is_some_and(|tile| matches!(tile.state(), TileState::Open | TileState::Sit))
+    }
+
     /// Whether people may walk diagonally from now on.
     pub(super) const fn allow_diagonals(&mut self, allowed: bool) {
         self.rules.diagonals = allowed;
@@ -187,7 +196,8 @@ impl Ground {
     /// One cycle of a unit. Says whether the clients have to be told of it.
     pub(super) fn step(&mut self, unit: &mut Unit) -> bool {
         self.occupied.remove(unit.position());
-        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied);
+        let floor =
+            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
         let changed = unit.tick(&floor, &self.rules);
         self.occupied.insert(unit.position());
         changed

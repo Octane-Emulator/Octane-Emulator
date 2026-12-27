@@ -2,9 +2,10 @@
 
 use super::bot::BotEntry;
 use super::pet::PetEntry;
+use super::rights::Rights;
 use super::visitor::VisitId;
 use crate::furniture::wired::Setup;
-use crate::furniture::{Item, ItemId, Record};
+use crate::furniture::{Item, ItemId, Lights, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
 ///
@@ -13,6 +14,17 @@ use crate::furniture::{Item, ItemId, Record};
 pub trait Ledger: Send + 'static {
     /// Takes an entry. Must not wait: the whole room does, for as long as this takes.
     fn enter(&self, entry: Entry);
+}
+
+/// Somebody in the room, for whoever is looking for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Encounter {
+    /// As what the hotel knows them.
+    pub visit: VisitId,
+    /// The number they go by in the room.
+    pub unit: i32,
+    /// What they may do there.
+    pub rights: Rights,
 }
 
 /// Something that happened to a piece of furniture, a bot or a pet.
@@ -26,10 +38,30 @@ pub enum Entry {
     Changed(Record),
     /// It was taken out of the room by whom, and is back with its owner.
     PickedUp(VisitId, Box<Item>),
+    /// Somebody has given up what was theirs by [`Command::GiveUp`](super::Command::GiveUp). It is out
+    /// of the room, and nowhere else yet.
+    GivenUp(VisitId, Box<Item>),
+    /// Whoever's gift it is has opened it. What is in it is theirs from now on, and the box is no
+    /// more, though it may be seen in the room for a while yet.
+    Unwrapped(Box<Item>),
+    /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.
+    Met(Encounter, Option<Encounter>),
+    /// Everybody who is awake, as was asked for with this number.
+    Awake(u32, Vec<i32>),
     /// These were taken out all at once, and are back with their owner: they all have the same.
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// Somebody is in a teleporter, and the room does not know where it leads. It is answered with
+    /// [`Command::Lead`](super::Command::Lead).
+    Boarded(VisitId, ItemId),
+    /// Somebody sets off for the other room that the teleporter they are in leads to.
+    Departed(VisitId),
+    /// Somebody has two teleporters of theirs lead to each other. Once that is written down it is answered with
+    /// [`Command::Link`](super::Command::Link).
+    Relinked(VisitId, ItemId, ItemId),
+    /// The room is lit otherwise.
+    Lit(Box<Lights>),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

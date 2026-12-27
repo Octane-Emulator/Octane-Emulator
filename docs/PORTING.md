@@ -7,32 +7,32 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**91 of 719** headers a client may send are read.
+**275 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
-| rooms/items | 7 | 55 | AdvertisingSave, ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions and 42 more |
+| rooms/items | 17 | 55 | AdvertisingSave, ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions and 32 more |
 | wired | 7 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredAllVariablesRequest, WiredApplySetConditions, WiredArrayInspectionRequest and 36 more |
-| users | 3 | 45 | ActivateEffect, AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername and 36 more |
-| housekeeping | 0 | 34 | HousekeepingBanUser, HousekeepingDeleteRoom, HousekeepingFindRoomById, HousekeepingFindUserById, HousekeepingFindUserByName, HousekeepingForceDisconnectUser and 28 more |
-| guilds | 0 | 33 | CancelGroupInvitation, GetGroupInvitationSettings, GetGroupList, GetUserGuildBadgesMessage, GuildAcceptAllMemberships, GuildAcceptMembership and 27 more |
-| modtool | 0 | 33 | DeletePendingCallsForHelp, ModToolAlert, ModToolChangeRoomSettings, ModToolCloseTicket, ModToolDefaultSanction, ModToolIssueChangeTopic and 27 more |
-| catalog | 0 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, CatalogBuyClubDiscount, CatalogBuyItem, CatalogBuyItemAsGift and 23 more |
+| users | 6 | 45 | ActivateEffect, AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername and 33 more |
+| housekeeping | 34 | 34 |  |
+| guilds | 32 | 33 | GetUserGuildBadgesMessage |
+| modtool | 32 | 33 | ReportPhoto |
+| catalog | 22 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer, JukeBoxRequestTrackCode, JukeBoxRequestTrackData and 1 more |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 17 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserDropHandItem, RoomUserGiveHandItem and 3 more |
-| friends | 0 | 25 | AcceptFriendRequest, AddFriendCategory, ChangeRelation, ConsoleTyping, DeclineFriendRequest, FindNewFriends and 19 more |
-| rooms | 16 | 25 | ChangeQueue, HandleDoorbell, RequestRoomWordFilter, RoomBackground, RoomPlacePaint, RoomRemoveBackground and 3 more |
+| friends | 24 | 25 | RequestFriends |
+| rooms | 18 | 25 | RequestRoomWordFilter, RoomBackground, RoomPlacePaint, RoomRemoveBackground, RoomRemovePaint, RoomStaffPick and 1 more |
 | collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
 | rooms/pets | 9 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, HorseRemoveSaddle, PetPackageName, PetRide and 6 more |
 | catalog/marketplace | 0 | 17 | BuyItem, BuyMarketplaceTokens, BuyNftMarketplaceOffer, CancelAllOwnItems, ClearOwnHistory, GetPrivateMarketplaceOffers and 11 more |
 | catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
 | hotelview | 1 | 14 | GetIsBadgeRequestFulfilled, HotelViewClaimBadge, HotelViewData, HotelViewLandingRequest, HotelViewLandingResetVotes, HotelViewLandingSave and 7 more |
 | quests | 0 | 14 | AcceptQuest, ActivateQuest, CancelDailyQuest, ClaimDailyTask, ClaimRewardTrackPrize, GetDailyQuest and 8 more |
-| guilds/forums | 0 | 12 | GetUnreadForumsCount, GuildForumGetThread, GuildForumList, GuildForumMarkAsRead, GuildForumModerateMessage, GuildForumModerateThread and 6 more |
+| guilds/forums | 12 | 12 |  |
 | guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
 | inventory | 5 | 10 | RequestInventoryBadgeDelete, RequestInventoryBadges, RequestInventoryItemsDelete, UnseenResetCategory, UnseenResetItems |
 | furnieditor | 0 | 9 | FurniEditorBySprite, FurniEditorDelete, FurniEditorDetail, FurniEditorImportText, FurniEditorInteractions, FurniEditorRevertFurnidata and 3 more |
-| trading | 0 | 9 | TradeAccept, TradeCancel, TradeCancelOfferItem, TradeClose, TradeConfirm, TradeOfferItem and 3 more |
+| trading | 9 | 9 |  |
 | gamecenter | 0 | 8 | GameCenter, GameCenterCheckDirectoryStatus, GameCenterJoinGame, GameCenterLeaveGame, GameCenterLoadGame, GameCenterRequestAccountStatus and 2 more |
 | habbicons | 0 | 8 | HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest and 2 more |
 | rooms/competition | 0 | 8 | CompetitionRoomsSearch, ForwardToACompetitionRoom, ForwardToASubmittableRoom, ForwardToRandomCompetitionRoom, GetIsUserPartOfCompetition, RoomCompetitionInit and 2 more |
@@ -47,8 +47,8 @@ for, such as wired, games and what happens by the clock.
 | crafting | 0 | 5 | CraftingAddRecipe, CraftingCraftItem, CraftingCraftSecret, RequestCraftingRecipes, RequestCraftingRecipesAvailable |
 | rooms/items/jukebox | 0 | 5 | JukeBoxAddSoundTrack, JukeBoxEventOne, JukeBoxEventTwo, JukeBoxRemoveSoundTrack, JukeBoxRequestPlayList |
 | wheel | 0 | 5 | WheelAdminGetPrizes, WheelAdminSavePrizes, WheelBuySpin, WheelOpen, WheelSpin |
-| catalog/recycler | 0 | 4 | OpenRecycleBox, Recycle, ReloadRecycler, RequestRecyclerLogic |
-| helper | 0 | 4 | AppealReport, GetMyReportsStatus, MySanctionStatus, RequestTalentTrack |
+| catalog/recycler | 1 | 4 | Recycle, ReloadRecycler, RequestRecyclerLogic |
+| helper | 3 | 4 | RequestTalentTrack |
 | mentions | 0 | 4 | DeleteMention, MarkMentionsRead, RequestMentions, RequestMentionsPage |
 | rooms/promotions | 0 | 4 | BuyRoomPromotion, CancelRoomPromotion, RequestPromotionRooms, UpdateRoomPromotion |
 | traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |

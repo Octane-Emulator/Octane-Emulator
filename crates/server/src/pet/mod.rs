@@ -15,7 +15,7 @@ use polaris_game::PetId;
 use polaris_game::room::pet::Temper;
 use polaris_game::room::pet::packet::NameFault;
 
-pub use fauna::Fauna;
+pub use fauna::{Breed, Fauna};
 
 /// The hotel's rules for pets.
 #[derive(Debug, Clone, PartialEq, Eq)]

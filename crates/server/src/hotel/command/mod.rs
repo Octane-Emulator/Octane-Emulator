@@ -4,14 +4,21 @@
 //! [do](doing), what they are [told](telling), how [order] is kept, what becomes of [bots] and
 //! [pets], and what is [run](running) of the room and the hotel.
 
+pub(in crate::hotel) mod banning;
 mod bots;
+mod bundles;
+mod deals;
 mod doing;
 mod emptying;
+mod inquiry;
+mod money;
 mod order;
 mod pets;
 mod running;
 mod telling;
+mod trading;
 
+use money::{Crowd, Kind};
 use polaris_game::{Command, Order, Rights, VisitId};
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -27,7 +34,7 @@ const DECORATES: &str = "acc_placefurni";
 
 /// Somebody who has typed something, as they were then.
 #[derive(Debug, Clone)]
-struct Typist {
+pub struct Typist {
     id: ConnectionId,
     user: i32,
     name: String,
@@ -146,6 +153,7 @@ impl Hotel {
             Verb::Coordinates => return self.tell_where(by, typed),
             Verb::Ping => self.tell_latency(by),
             Verb::StaffOnline => self.tell_staff(by, typed),
+            Verb::AllowTrading => self.allow_trading(by, typed),
             Verb::BlockAlerts => self.block_alerts(by),
             Verb::ChatColour => self.colour_chat(by, typed, now),
             Verb::Alert => self.alert(by, typed),
@@ -154,6 +162,12 @@ impl Hotel {
             Verb::HotelAlertLink => self.alert_hotel_with_link(by, typed),
             Verb::StaffAlert => self.alert_staff(by, typed),
 
+            Verb::Ban => self.ban_for(by, typed),
+            Verb::BanAddress => self.ban_for_good(by, typed, &banning::ADDRESS),
+            Verb::BanMachine => self.ban_for_good(by, typed, &banning::MACHINE),
+            Verb::BanEverywhere => self.ban_for_good(by, typed, &banning::EVERYWHERE),
+            Verb::Unban => self.lift_ban(by, typed, now),
+            Verb::UserInfo => self.ask_about(by, typed, now),
             Verb::Mute => self.mute_for(by, typed, now),
             Verb::Unmute => self.unmute(by, typed, now),
             Verb::RoomMute => self.mute_room(by),
@@ -173,7 +187,21 @@ impl Hotel {
             Verb::MutePets => self.mute_pets(by),
             Verb::EmptyPets => return self.empty_pets(by, typed),
 
-            Verb::SetMax => self.set_max(by, typed),
+            Verb::Credits => self.give_credits(by, typed),
+            Verb::Duckets => self.give_to_one(by, Kind::Duckets, typed),
+            Verb::Points => self.give_to_one(by, Kind::Points, typed),
+            Verb::RoomCredits => self.give_to_all(by, Kind::Credits, Crowd::Room, typed),
+            Verb::RoomDuckets => self.give_to_all(by, Kind::Duckets, Crowd::Room, typed),
+            Verb::RoomPoints => self.give_to_all(by, Kind::Points, Crowd::Room, typed),
+            Verb::MassCredits => self.give_to_all(by, Kind::Credits, Crowd::Hotel, typed),
+            Verb::MassDuckets => self.give_to_all(by, Kind::Duckets, Crowd::Hotel, typed),
+            Verb::MassPoints => self.give_to_all(by, Kind::Points, Crowd::Hotel, typed),
+            Verb::Pay => self.pay_somebody(by, typed),
+            Verb::Redeem => self.exchange_all(by.id),
+
+            Verb::PromoteDeal => self.promote_deal(by, typed),
+            Verb::SellRoom => self.put_up_room(by, typed),
+            Verb::SetMax => self.set_max(by, typed, now),
             Verb::Diagonal => return self.toggle_diagonals(by),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),
@@ -181,18 +209,21 @@ impl Hotel {
             Verb::UnloadRoom => self.unload_room(by),
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
+            Verb::UpdateCatalogue => self.restock(by, now),
+            Verb::UpdateGuildParts => self.learn(by, Subject::GuildParts),
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
+            Verb::Maintenance => self.type_maintenance(by.id, typed, now),
             Verb::Shutdown => self.announce_closing(by, typed, now),
         }
         Outcome::Done
     }
 
     /// Whoever in the hotel is called this, however it is written.
-    fn person(&self, name: &str) -> Option<ConnectionId> {
+    pub(in crate::hotel) fn person(&self, name: &str) -> Option<ConnectionId> {
         self.names.get(&name.to_lowercase()).copied()
     }
 
@@ -204,7 +235,7 @@ impl Hotel {
     }
 
     /// Everybody in the hotel, in the order they have first come to it, ever.
-    fn everybody(&self) -> Vec<ConnectionId> {
+    pub(in crate::hotel) fn everybody(&self) -> Vec<ConnectionId> {
         let mut people: Vec<(i32, ConnectionId)> = self
             .connections
             .iter()
@@ -261,6 +292,25 @@ impl Hotel {
         self.act(id, |visit| Command::Notify(visit, text));
     }
 
+    /// Everybody whose rank holds a permission.
+    pub(super) fn holders(&self, permission: &str) -> Vec<ConnectionId> {
+        let mut people = self.everybody();
+        people.retain(|&id| {
+            self.guest(id)
+                .is_some_and(|guest| guest.account.rank.holds(permission))
+        });
+        people
+    }
+
+    /// Sends the same to each of them.
+    pub(in crate::hotel) fn tell_holders(
+        &self,
+        permission: &str,
+        packet: &Result<Packet, WriteError>,
+    ) {
+        self.tell_each(self.holders(permission), packet);
+    }
+
     /// Sends the same to each of these.
     pub(super) fn tell_each(
         &self,
@@ -294,4 +344,15 @@ impl Hotel {
 /// A number somebody has typed.
 fn number(typed: Option<&str>) -> Option<i32> {
     typed?.parse().ok()
+}
+
+/// Somebody who is to be let trade, or not any more.
+#[derive(Debug, Clone)]
+pub struct Trader {
+    /// Who says so.
+    by: Typist,
+    /// What was typed for a name.
+    name: String,
+    /// Whether they may.
+    is_allowed: bool,
 }

@@ -123,7 +123,7 @@ fn a_room_is_set_as_it_is_there() {
         let before = room(&of);
         let mut account = sample::account(5);
         account.rank.id = number(&of["rank"]);
-        account.club_until = i64::from(is(&of["club"]));
+        account.club.until = i64::from(is(&of["club"]));
         let reserved = text(&of["reserved"]);
         let reserved: Vec<String> = reserved
             .split(';')

@@ -69,6 +69,8 @@ pub struct Unit {
     /// on. What it is on then has no say in it until it sets off again.
     rests_by_choice: bool,
     steps_walked: u32,
+    /// A square it may cross though nobody else may.
+    crossing: Option<Position>,
     hold: Option<Hold>,
     /// The pulse until which clients see it do something where it is.
     still_until: Option<u64>,
@@ -129,6 +131,7 @@ impl Unit {
             sits_anew: false,
             rests_by_choice: false,
             steps_walked: 0,
+            crossing: None,
             hold: None,
             still_until: None,
         }
@@ -185,6 +188,17 @@ impl Unit {
     #[must_use]
     pub const fn steps_walked(&self) -> u32 {
         self.steps_walked
+    }
+
+    /// The square it may cross though nobody else may, if there is one.
+    #[must_use]
+    pub const fn may_cross(&self) -> Option<Position> {
+        self.crossing
+    }
+
+    /// Lets it cross a square that nobody else may, or no longer.
+    pub const fn let_across(&mut self, square: Option<Position>) {
+        self.crossing = square;
     }
 
     /// Whether it is free to go anywhere.

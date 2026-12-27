@@ -113,12 +113,16 @@ impl Default for NameStyle {
 }
 
 /// A group, as shown with a user.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Group {
     /// The group's id.
     pub id: i32,
     /// Its name; empty for a group that has been deleted since.
     pub name: String,
+    /// The code of its badge.
+    pub badge: String,
+    /// Who may join it, by the client's number for that.
+    pub state: i32,
 }
 
 /// Somebody's place in the group a room belongs to.

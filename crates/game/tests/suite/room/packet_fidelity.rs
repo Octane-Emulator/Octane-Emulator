@@ -121,6 +121,7 @@ fn profile(line: &mut Fields) -> Profile {
     let group = Group {
         id: line.read(),
         name: line.text(),
+        ..Group::default()
     };
     let achievement_score = line.read();
     let name_style = NameStyle {
@@ -177,7 +178,8 @@ fn users_are_introduced_as_the_emulator_introduces_them() {
                 people.push((profile, unit));
             }
             "users" => {
-                let ours = packet::users(people.iter().map(|(profile, unit)| (profile, unit)));
+                let ours =
+                    packet::users(people.iter().map(|(profile, unit)| (profile, unit, None)));
                 assert_eq!(hex(&ours.unwrap()), line.text(), "{people:#?}");
                 people.clear();
                 rosters += 1;

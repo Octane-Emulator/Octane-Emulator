@@ -23,13 +23,19 @@ pub(super) enum Act {
     HandOver(PetId),
     /// Filling a bowl with water.
     Fill(ItemId),
+    /// Using a machine.
+    Vend(ItemId),
+    /// Pressing a switch.
+    Press(ItemId),
+    /// Stepping into a teleporter.
+    Board(ItemId),
 }
 
 impl<C: Client> Room<C> {
     /// Has somebody walk up to a square for something. If they are beside it already they do it at
     /// once, and if there is no way there, not at all.
     pub(super) fn approach(&mut self, visit: VisitId, target: Position, act: Act) {
-        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+        let Some(visitor) = self.visitor(visit) else {
             return;
         };
         let from = visitor.unit.position();
@@ -40,7 +46,16 @@ impl<C: Client> Room<C> {
             self.perform(visit, act);
             return;
         }
-        let may_go = visitor.unit.may_walk() && visitor.cycles_to_go.is_none();
+        self.go_and(visit, goal, act);
+    }
+
+    /// Sends somebody to a square, to do something there.
+    pub(super) fn go_and(&mut self, visit: VisitId, goal: Position, act: Act) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        let may_go =
+            visitor.unit.may_walk() && visitor.cycles_to_go.is_none() && !visitor.is_travelling;
         if may_go {
             self.ground.drive(&mut visitor.unit, goal);
             if visitor.unit.goal() == goal {
@@ -74,6 +89,9 @@ impl<C: Client> Room<C> {
             Act::Scratch(pet) => self.reach_pet(visit, pet),
             Act::HandOver(pet) => self.give_pet(visit, pet),
             Act::Fill(bowl) => self.fill(bowl),
+            Act::Vend(machine) => self.vend(visit, machine),
+            Act::Press(switch) => self.press_switch(visit, switch),
+            Act::Board(booth) => self.board(visit, booth),
         }
     }
 }

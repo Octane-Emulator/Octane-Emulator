@@ -290,6 +290,7 @@ fn definition(words: &[&str]) -> Definition {
         allows_lying: allows(3),
         states: states.parse().unwrap(),
         kind: Kind::of(behaviour, "", ""),
+        service: polaris_game::furniture::Service::default(),
         drawing: Drawing::of(facings),
     }
 }
@@ -308,6 +309,8 @@ fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) 
             limited: None,
             rented_for: -1,
             allows_underpass: false,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::from_rotation(rotation.parse().unwrap()),
@@ -439,6 +442,7 @@ impl Stage {
     fn enter(&mut self, who: usize, rights: Rights) {
         let account = sample::account(if who == 0 { 2 } else { 3 });
         self.room.apply(Command::Enter(Box::new(Arrival {
+            by: None,
             visit: visit(who),
             profile: Profile {
                 name: NAMES[who].to_owned(),

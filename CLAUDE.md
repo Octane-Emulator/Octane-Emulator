@@ -65,5 +65,8 @@ Read the matching section before working on a subject; do not load the whole fil
 
 - Doc comments and commits are plain sentences saying what something does and why. Commit titles are
   imperative, without prefixes: "Let bots stroll, serve and tell who has called".
+- Commits carry the owner's name as author and Claude as co-author. In a fresh clone, first run
+  `git config author.name DuckieTM` and `git config author.email` with the address of their own latest upload
+  in `git log`; the committer stays as it is, for the signature.
 - Tests are named as statements: `a_long_stall_realigns_in_one_step`.
 - When work spans sessions, rewrite `docs/HANDOVER.md` before stopping.

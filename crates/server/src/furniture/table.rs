@@ -1,13 +1,17 @@
 //! The catalogue and everybody's furniture.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use mysql::{PooledConn, params};
-use polaris_game::furniture::{Drawing, Kind, Limited, Mount, Nature, Record, Spot};
+use mysql::prelude::Queryable;
+use mysql::{PooledConn, TxOpts, params};
+use polaris_game::furniture::{
+    Drawing, Kind, Lights, Limited, Mount, Nature, Record, Service, Shuffle, Spot,
+};
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
-use super::{Article, Category, Place, StoredItem};
+use super::{Article, Category, Make, Place, Sort, StoredItem};
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -27,8 +31,8 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
     let rows: Vec<mysql::Row> = conn.exec(
         "SELECT id, sprite_id, public_name, item_name, type, width, length, stack_height, \
              allow_stack, allow_walk, allow_sit, allow_lay, allow_trade, allow_recycle, \
-             allow_marketplace_sell, allow_inventory_stack, interaction_type, \
-             interaction_modes_count, multiheight \
+             allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, effect_id_female, \
+             interaction_type, interaction_modes_count, multiheight, customparams, vending_ids \
          FROM items_base",
         (),
     )?;
@@ -44,19 +48,81 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
 
 /// The furniture in a room.
 pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, StoreError> {
-    stored(conn.exec(format!("{ITEMS} WHERE i.room_id = ?"), (room,))?)
+    let rows = conn.exec(format!("{ITEMS} WHERE i.room_id = ?"), (room,))?;
+    stored(rows, pairs(conn, "i.room_id = ?", room)?)
 }
 
 /// The furniture somebody has that is in no room. What they have on loan from a builders' club is
 /// not theirs.
 pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<StoredItem>, StoreError> {
-    stored(conn.exec(
+    let rows = conn.exec(
         format!(
             "{ITEMS} WHERE i.user_id = ? AND i.room_id = 0 \
              AND NOT EXISTS (SELECT 1 FROM builders_club_items b WHERE b.item_id = i.id)"
         ),
         (user,),
-    )?)
+    )?;
+    stored(rows, pairs(conn, "i.user_id = ? AND i.room_id = 0", user)?)
+}
+
+/// One copy, if there is such a one.
+pub(crate) fn one<C: Queryable>(
+    conn: &mut Prepared<C>,
+    item: i32,
+) -> Result<Option<StoredItem>, StoreError> {
+    let rows = conn.exec(format!("{ITEMS} WHERE i.id = ?"), (item,))?;
+    let copies = stored(rows, pairs(conn, "i.id = ?", item)?)?;
+    Ok(copies.into_iter().next())
+}
+
+/// Which teleporters lead to which others, of those that are so.
+fn pairs<C: Queryable>(
+    conn: &mut Prepared<C>,
+    which: &str,
+    of: i32,
+) -> Result<Vec<(i32, i32)>, StoreError> {
+    let from = |one, other| {
+        format!(
+            "SELECT i.id, o.id FROM items i \
+             INNER JOIN items_teleports t ON t.teleport_{one}_id = i.id \
+             INNER JOIN items o ON o.id = t.teleport_{other}_id \
+             WHERE {which}"
+        )
+    };
+    let (there, back) = (from("one", "two"), from("two", "one"));
+    Ok(conn.exec(format!("{there} UNION ALL {back}"), (of, of))?)
+}
+
+/// The room and the number of the teleporter another leads to, if that is in a room.
+pub(crate) fn leads_to(conn: &mut Conn, item: i32) -> Result<Option<(i32, i32)>, StoreError> {
+    let Some((_, to)) = pairs(conn, "i.id = ?", item)?.into_iter().next() else {
+        return Ok(None);
+    };
+    let place: Option<(i32, i32)> =
+        conn.exec_first("SELECT room_id, id FROM items WHERE id = ?", (to,))?;
+    Ok(place.filter(|(room, _)| *room > 0))
+}
+
+/// Has two teleporters lead to each other, and says which ones led to either until now.
+pub(crate) fn relink(conn: &mut Conn, one: i32, other: i32) -> Result<Vec<i32>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let was: Vec<(i32, i32)> = work.exec(
+        "SELECT teleport_one_id, teleport_two_id FROM items_teleports \
+         WHERE teleport_one_id IN (?, ?) OR teleport_two_id IN (?, ?)",
+        (one, other, one, other),
+    )?;
+    work.exec_drop(
+        "DELETE FROM items_teleports \
+         WHERE teleport_one_id IN (?, ?) OR teleport_two_id IN (?, ?)",
+        (one, other, one, other),
+    )?;
+    work.exec_drop(
+        "INSERT INTO items_teleports (teleport_one_id, teleport_two_id) VALUES (?, ?)",
+        (one, other),
+    )?;
+    work.commit()?;
+    let all = was.into_iter().flat_map(|(from, to)| [from, to]);
+    Ok(all.filter(|&id| id != one && id != other).collect())
 }
 
 /// Writes down where in a room a copy is, and its state.
@@ -117,13 +183,24 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
     let mount: String = row.get("type")?;
     let height: f64 = row.get("stack_height")?;
     let heights: String = row.get_or("multiheight", String::new())?;
+    let details: String = row.get_or("customparams", String::new())?;
+    let hands_out: String = row.get_or("vending_ids", String::new())?;
+    let (effect_on_men, effect_on_women) =
+        (row.get("effect_id_male")?, row.get("effect_id_female")?);
 
     Ok(Article {
+        title: public_name.clone(),
         category: Category::of(&behaviour, &name),
         is_tradable: row.flag("allow_trade")?,
         is_recyclable: row.flag("allow_recycle")?,
         is_sellable: row.flag("allow_marketplace_sell")?,
         is_stackable: row.flag("allow_inventory_stack")?,
+        is_giftable: row.flag("allow_gift")?,
+        is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
+        sort: Sort::of(&mount),
+        effect: effect_on_men,
+        effect_on_women,
+        make: Make::of(&behaviour, &name),
         definition: Arc::new(Definition {
             id: row.get("id")?,
             sprite: row.get("sprite_id")?,
@@ -147,20 +224,34 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
             allows_lying: row.flag("allow_lay")?,
             states: row.get("interaction_modes_count")?,
             kind: Kind::of(&behaviour, &public_name, &name),
+            service: Service {
+                hands_out: Service::hands_out(&hands_out),
+                effect_on_men,
+                effect_on_women,
+                shuffle: Shuffle::parse(&details),
+            },
             drawing: Drawing::default(),
             name,
         }),
+        details,
     })
 }
 
-fn stored(rows: Vec<mysql::Row>) -> Result<Vec<StoredItem>, StoreError> {
+fn stored(rows: Vec<mysql::Row>, pairs: Vec<(i32, i32)>) -> Result<Vec<StoredItem>, StoreError> {
+    let mut leads: HashMap<i32, i32> = HashMap::new();
+    for (from, to) in pairs {
+        // Where one is in more than one pair, the first counts.
+        leads.entry(from).or_insert(to);
+    }
     rows.into_iter()
         .map(|row| {
             let mut row = Columns(row);
             let limited: String = row.get("limited_data")?;
             let expires: i64 = row.get("expires")?;
+            let id = row.get("id")?;
             Ok(StoredItem {
-                id: row.get("id")?,
+                id,
+                leads_to: leads.get(&id).copied(),
                 article: row.get_or("item_id", 0)?,
                 owner: row.get("user_id")?,
                 owner_name: row.get_or("owner_name", String::new())?,
@@ -199,6 +290,21 @@ fn limited_of(text: &str) -> Option<Limited> {
     let (of, number) = text.split_once(':')?;
     let (of, number) = (of.parse().ok()?, number.parse().ok()?);
     (of > 0).then_some(Limited { number, of })
+}
+
+/// How a room is lit.
+pub(crate) fn lights(conn: &mut Conn, room: i32) -> Result<Lights, StoreError> {
+    let text: Option<String> =
+        conn.exec_first("SELECT moodlight_data FROM rooms WHERE id = ?", (room,))?;
+    Ok(Lights::read(&text.unwrap_or_default()))
+}
+
+/// Has a room be lit otherwise.
+pub(crate) fn light(conn: &mut Conn, room: i32, lights: &Lights) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE rooms SET moodlight_data = ? WHERE id = ?",
+        (lights.to_string(), room),
+    )?)
 }
 
 #[cfg(test)]

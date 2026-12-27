@@ -7,18 +7,42 @@
     clippy::indexing_slicing
 )]
 
+mod account;
 mod bots;
+mod bundles;
+mod buying;
 mod chat;
+mod club;
 mod commands;
+mod deals;
+mod door;
 mod entrance;
 mod estate;
+mod forum_memory;
+mod forums;
+mod friends;
 mod furniture;
+mod gifts;
+mod guild_memory;
+mod guilds;
+mod housekeeping;
+mod housekeeping_memory;
+mod invitation_memory;
+mod invitations;
+mod letters;
 mod memory;
+mod moderation;
+mod moderation_memory;
+mod money;
 mod navigator;
 mod people;
 mod pets;
+mod reception;
+mod reception_memory;
 mod regime;
 mod rooms;
 mod settings;
+mod shop;
+mod trading;
 mod wired;
 mod world;

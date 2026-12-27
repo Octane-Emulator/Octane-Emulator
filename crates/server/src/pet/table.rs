@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use mysql::prelude::Queryable;
 use mysql::{PooledConn, Row, params};
 use polaris_game::floor::{Direction, Position};
 use polaris_game::furniture::Owner;
@@ -12,7 +13,7 @@ use polaris_game::walking::Status;
 use polaris_game::{Pet, PetId};
 use polaris_persistence::Prepared;
 
-use super::{Fauna, Whereabouts};
+use super::{Breed, Fauna, Whereabouts};
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -64,6 +65,17 @@ pub(crate) fn of_user(conn: &mut Conn, user: i32, fauna: &Fauna) -> Result<Vec<P
     rows.into_iter()
         .map(|row| Ok(lodging(&mut Columns(row), fauna)?.pet))
         .collect()
+}
+
+/// One pet, if there is such a one.
+pub(crate) fn one<C: Queryable>(
+    conn: &mut Prepared<C>,
+    pet: i32,
+    fauna: &Fauna,
+) -> Result<Option<Pet>, StoreError> {
+    let row: Option<Row> = conn.exec_first(format!("{PETS} WHERE p.id = ?"), (pet,))?;
+    row.map(|row| Ok(lodging(&mut Columns(row), fauna)?.pet))
+        .transpose()
 }
 
 /// Where the pets of somebody are that are in a room.
@@ -163,7 +175,27 @@ pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
     read_tricks(conn, &mut species)?;
     read_vocals(conn, &mut species)?;
     read_uses(conn, &mut species)?;
-    Ok(species.into_values().collect())
+    let fauna: Fauna = species.into_values().collect();
+    Ok(fauna.with_breeds(breeds(conn)?))
+}
+
+/// Every breed that is sold, in order.
+fn breeds(conn: &mut Conn) -> Result<Vec<Breed>, StoreError> {
+    let rows: Vec<Row> = conn.exec(
+        "SELECT race, color_one, color_two, has_color_one, has_color_two, club_only \
+         FROM pet_breeds ORDER BY race, color_one, color_two",
+        (),
+    )?;
+    let breeds = rows.into_iter().map(|row| {
+        let mut row = Columns(row);
+        Ok(Breed {
+            species: row.get("race")?,
+            colours: (row.get("color_one")?, row.get("color_two")?),
+            has_colours: (row.flag("has_color_one")?, row.flag("has_color_two")?),
+            is_for_the_club: row.flag("club_only")?,
+        })
+    });
+    breeds.collect()
 }
 
 /// What an animal is seen doing, by the client's words for it.

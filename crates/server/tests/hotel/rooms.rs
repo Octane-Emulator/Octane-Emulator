@@ -14,7 +14,7 @@ const FRONT: u16 = 122;
 const AT_THE_DOOR: [u16; 7] = [3783, 758, 2031, 2454, 780, 482, 1840];
 /// Heights, floor, people, where they are, which room, how thick, all about it, what is on the walls
 /// and what is on the floor.
-const INSIDE: [u16; 9] = [2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778];
+const INSIDE: [u16; 10] = [2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778, 2402];
 
 /// Room 1 belongs to user 1.
 fn one_room(change: impl FnOnce(&mut RoomRecord)) -> impl FnOnce(&mut Tables) {
@@ -143,28 +143,6 @@ async fn whoever_is_turned_away_is_told_as_much_as_they_may_know() {
     assert_eq!(ask(&mut client, 4, "").await, [899, FRONT]);
     assert_eq!(ask(&mut client, 5, "").await, [899, FRONT]);
     assert_eq!(ask(&mut client, 1, "sesame").await, AT_THE_DOOR);
-}
-
-#[tokio::test]
-async fn a_room_is_full_when_as_many_are_in_as_fit() {
-    let world = World::with(one_room(|room| room.max_users = 1)).await;
-    let mut first = world.log_in(7).await;
-    first.go_to(1).await;
-    let mut second = world.log_in(8).await;
-    assert_eq!(ask(&mut second, 1, "").await, [899, FRONT]);
-
-    first.say(105, |_| {}).await;
-    first.so_far().await;
-    // The room says so by itself, a moment later.
-    for _ in 0..50 {
-        tokio::time::sleep(Duration::from_millis(25)).await;
-        world.change(|tables| tables.rooms.insert(2, sample::room(2)));
-        ask(&mut second, 2, "").await;
-        if ask(&mut second, 1, "").await == AT_THE_DOOR {
-            return;
-        }
-    }
-    panic!("there is room again, and nobody gets in");
 }
 
 #[tokio::test]

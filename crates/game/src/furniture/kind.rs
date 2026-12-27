@@ -61,6 +61,8 @@ pub enum Shown {
     BeforeSemicolon,
     /// Whether it is lit, and in which colour: a state from `1` up to `5`, and `0` if it is anything else.
     Lamp,
+    /// The card on a gift.
+    Gift,
     /// Something in a format of its own, which is not written yet.
     Special,
 }
@@ -80,6 +82,58 @@ pub enum Conduct {
     Feed,
     /// A bowl of water. Whoever uses it walks up to it and fills it.
     Fill,
+    /// A dice, which whoever stands beside it rolls or puts back.
+    Roll,
+    /// A wheel on a wall that comes to rest somewhere.
+    Spin,
+    /// A machine. Whoever uses it walks up to it, and gets something after a while.
+    Vend(Goods, Reach),
+    /// It gives something to whoever is beside it.
+    Serve(Goods),
+    /// It goes on to its next state for whoever is beside it. Others walk up to it.
+    Press,
+    /// It goes on to its next state for anybody, and once more for whoever has rights.
+    PressFromAfar,
+    /// It goes on to its next state, up to the last, for whoever wears the effect it asks for.
+    PressInCostume,
+    /// It lets whoever stands before it through to the other side.
+    LetThrough,
+}
+
+/// What furniture gives people.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Goods {
+    /// Something to hold.
+    Held,
+    /// An effect.
+    Effect,
+}
+
+/// From where a machine can be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// From the square before it.
+    Front,
+    /// From every side.
+    Around,
+}
+
+/// What a piece of furniture does when somebody steps onto it or off it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tread {
+    /// Nothing of its own. It may still have an effect on them.
+    Plain,
+    /// It is down while somebody is on it, or while there is somebody on each of its squares.
+    Plate {
+        /// Whether it takes somebody on each.
+        needs_all: bool,
+    },
+    /// It is down while somebody is on it, and has them wear its effect until they get another.
+    Costume,
+    /// Its state is how many are on it.
+    Count,
+    /// It gives something to whoever stays for a while.
+    Serve,
 }
 
 /// A tile that builders lay to set how high things are placed.
@@ -110,16 +164,39 @@ pub enum Nature {
     Water,
     /// A note that somebody has left. It stays when a room is cleared of everything else.
     Note,
+    /// What sets the light in the room.
+    Dimmer,
+    /// It leads to another like it.
+    Teleporter(Teleporter),
     /// A statue with what somebody has promised to achieve. Its state is that promise.
     Promise,
     /// Something pets have a use for.
     ForPets(PetFixture),
     /// A switch that keeps the pets of the room from strolling about while it is on.
     PetStop,
+    /// Something that can be put in one of its states by chance.
+    Shuffled,
+    /// A switch that keeps everybody from rolling the dice of the room while it is on.
+    DiceStop,
     /// An antenna, which signals come to.
     Antenna,
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
+}
+
+/// What takes people somewhere else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Teleporter {
+    /// A booth with a door, which one steps into.
+    Booth,
+    /// A tile that takes whoever steps onto it.
+    Tile,
+    /// The same for whoever is in the club, which does nothing here yet.
+    ClubTile,
+    /// An arrow that takes whoever walks no further.
+    Arrow,
+    /// What wired goes by to send people to another room, which does nothing here yet.
+    Linker,
 }
 
 /// What pets use a piece of furniture for.
@@ -154,6 +231,14 @@ impl Nature {
         Some(match behaviour {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
+            "dimmer" => Self::Dimmer,
+            "teleport" => Self::Teleporter(Teleporter::Booth),
+            "teleporttile" => Self::Teleporter(Teleporter::Tile),
+            "club_teleporttile" => Self::Teleporter(Teleporter::ClubTile),
+            "arrow" => Self::Teleporter(Teleporter::Arrow),
+            "wf_room_linker" => Self::Teleporter(Teleporter::Linker),
+            "random_state" => Self::Shuffled,
+            "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
             "antenna" => Self::Antenna,
             "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),
@@ -181,6 +266,8 @@ pub struct Kind {
     pub shown: Shown,
     /// What using it does.
     pub conduct: Conduct,
+    /// What stepping onto it does, or off it.
+    pub tread: Tread,
     /// Whether its state chooses among the heights its definition lists.
     pub has_heights: bool,
     /// Whether it sets how high things are placed.
@@ -221,6 +308,7 @@ const PLAIN: Kind = Kind {
     usage: Usage::ByStates,
     shown: Shown::AsSaved,
     conduct: Conduct::Switch,
+    tread: Tread::Plain,
     has_heights: false,
     helper: None,
     is_one_high: false,
@@ -282,6 +370,28 @@ const fn special(kind: Kind) -> Kind {
 
 const fn used_by(usage: Usage, kind: Kind) -> Kind {
     Kind { usage, ..kind }
+}
+
+const fn doing(conduct: Conduct, kind: Kind) -> Kind {
+    Kind { conduct, ..kind }
+}
+
+/// Furniture that is at work or not, which clients see.
+const fn working(conduct: Conduct, kind: Kind) -> Kind {
+    Kind {
+        conduct,
+        shown: Shown::Lamp,
+        ..kind
+    }
+}
+
+/// Furniture that is down or not, which clients see.
+const fn trodden(tread: Tread) -> Kind {
+    Kind {
+        tread,
+        shown: Shown::Lamp,
+        ..FLAT
+    }
 }
 
 /// The beginnings of the names of wired boxes.
@@ -371,6 +481,19 @@ impl Kind {
             .map(|(behaviour, _)| Self::named(behaviour))
             .next()
             .unwrap_or(PLAIN)
+    }
+
+    /// Whether its state only says what it is busy with, or who is on it, and is worth nothing once the
+    /// room is closed or it is somewhere else.
+    #[must_use]
+    pub const fn forgets_its_state(&self) -> bool {
+        let is_busy = matches!(
+            self.conduct,
+            Conduct::Vend(..) | Conduct::Serve(Goods::Effect) | Conduct::LetThrough
+        );
+        let is_plaything =
+            matches!(self.nature, Nature::ForPets(fixture) if fixture.is_plaything());
+        is_busy || is_plaything || matches!(self.tread, Tread::Plate { .. } | Tread::Costume)
     }
 
     /// The state a piece begins in that has been saved in this one: a lamp is out, however it was left.
@@ -595,28 +718,43 @@ fn building(behaviour: &str) -> Option<Kind> {
 fn controls(behaviour: &str) -> Option<Kind> {
     Some(match behaviour {
         "arrow" | "club_teleporttile" | "teleporttile" => used_by(Usage::Everybody, hidden(FLAT)),
-        "teleport"
-        | "vendingmachine"
+        "teleport" => used_by(Usage::Everybody, hidden(IDLE)),
+        "vendingmachine"
         | "vendingmachine_no_sides"
         | "effect_vendingmachine"
-        | "effect_vendingmachine_no_sides" => used_by(Usage::Everybody, hidden(IDLE)),
-        "switch" | "switch_remote_control" => used_by(Usage::Everybody, IDLE),
+        | "effect_vendingmachine_no_sides" => {
+            let goods = if behaviour.starts_with("effect") {
+                Goods::Effect
+            } else {
+                Goods::Held
+            };
+            let reach = if behaviour.ends_with("no_sides") {
+                Reach::Around
+            } else {
+                Reach::Front
+            };
+            used_by(Usage::Everybody, working(Conduct::Vend(goods, reach), IDLE))
+        }
+        "switch" => used_by(Usage::Everybody, doing(Conduct::Press, IDLE)),
+        "switch_remote_control" => used_by(Usage::Everybody, doing(Conduct::PressFromAfar, IDLE)),
         "postit" | "puzzle_box" => used_by(Usage::Everybody, SOLID),
-        "dice" | "dimmer" => used_by(Usage::Rights, SOLID),
+        "dice" => used_by(Usage::Rights, doing(Conduct::Roll, SOLID)),
+        "dimmer" => used_by(Usage::Rights, SOLID),
         "cannon" => used_by(Usage::Rights, hidden(SOLID)),
-        "club_hopper" | "costume_hopper" | "hopper" | "onewaygate" => hidden(SOLID),
-        "club_gate" | "effect_gate" | "obstacle" | "pressureplate" | "pressureplate_group" => {
-            hidden(FLAT)
-        }
-        "effect_tile" | "effect_tile_group" | "gym_equipment" | "roller" | "wf_room_linker" => {
-            used_by(Usage::Nobody, hidden(FLAT))
-        }
+        "onewaygate" => doing(Conduct::LetThrough, hidden(SOLID)),
+        "club_hopper" | "costume_hopper" | "hopper" => hidden(SOLID),
+        "pressureplate" => trodden(Tread::Plate { needs_all: false }),
+        "pressureplate_group" => trodden(Tread::Plate { needs_all: true }),
+        "club_gate" | "effect_gate" | "obstacle" => hidden(FLAT),
+        "effect_tile" | "effect_tile_group" => used_by(Usage::Nobody, trodden(Tread::Costume)),
+        "gym_equipment" | "roller" | "wf_room_linker" => used_by(Usage::Nobody, hidden(FLAT)),
         "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => {
             used_by(Usage::Rights, PLAIN)
         }
         "wf_label" => WIRED,
         "guild_gate" => used_by(Usage::Nobody, hidden(IDLE)),
-        "effect_giver" | "pet_toy" | "pet_trampoline" | "pet_tree" => hidden(IDLE),
+        "effect_giver" => working(Conduct::Serve(Goods::Effect), IDLE),
+        "pet_toy" | "pet_trampoline" | "pet_tree" => hidden(IDLE),
         name if is_room_control(name) => used_by(Usage::Rights, IDLE),
         _ => return None,
     })
@@ -694,8 +832,9 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
         },
         "crackable_master" | "crackable_subscription_box" => used_by(Usage::Nobody, special(SOLID)),
         "gift" => Kind {
+            shown: Shown::Gift,
             extra: 0,
-            ..special(SOLID)
+            ..SOLID
         },
         "information_terminal" => used_by(Usage::Everybody, special(SOLID)),
         "background_toner" => used_by(Usage::Rights, special(IDLE)),
@@ -721,12 +860,23 @@ fn idle(behaviour: &str) -> Option<Kind> {
             ..IDLE
         },
         "breeding_nest" => FLAT,
-        "colorwheel" | "external_image" | "jukebox" | "wf_link" => SOLID,
+        "colorplate" => Kind {
+            tread: Tread::Count,
+            ..PLAIN
+        },
+        "colorwheel" => doing(Conduct::Spin, SOLID),
+        "effect_toggle" => doing(Conduct::PressInCostume, IDLE),
+        "handitem" => doing(Conduct::Serve(Goods::Held), IDLE),
+        "handitem_tile" => Kind {
+            tread: Tread::Serve,
+            ..doing(Conduct::Serve(Goods::Held), IDLE)
+        },
+        "external_image" | "jukebox" | "wf_link" => SOLID,
         "musicdisc" => Kind { extra: 0, ..SOLID },
         "antenna" => PLAIN,
-        "effect_toggle" | "fireworks" | "fx_box" | "handitem" | "handitem_tile" | "mystery_box"
-        | "mystery_key" | "nest" | "room_o_matic" | "sticky_pole" | "tent" | "totem_head"
-        | "totem_leg" | "totem_planet" | "viking_cotie" | "water_can" | "wf_blob" => IDLE,
+        "fireworks" | "fx_box" | "mystery_box" | "mystery_key" | "nest" | "room_o_matic"
+        | "sticky_pole" | "tent" | "totem_head" | "totem_leg" | "totem_planet" | "viking_cotie"
+        | "water_can" | "wf_blob" => IDLE,
         name if name.starts_with("wf_ui_") => SOLID,
         _ => return None,
     })

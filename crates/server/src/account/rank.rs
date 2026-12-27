@@ -13,6 +13,19 @@ pub enum Grant {
     InOwnRooms,
 }
 
+/// How much money somebody gets every so often, for being in the hotel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Allowance {
+    /// Credits.
+    pub credits: i32,
+    /// Duckets.
+    pub duckets: i32,
+    /// Points.
+    pub points: i32,
+    /// Points for the game of the week.
+    pub week: i32,
+}
+
 /// A rank, and every permission there is.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Rank {
@@ -34,6 +47,10 @@ pub struct Rank {
     pub most_rooms: i32,
     /// How many favourite rooms somebody of it may have, if that is more than the hotel gives everybody.
     pub most_favourites: i32,
+    /// How many friends somebody of it may have, if that is more than they may anyway.
+    pub most_friends: i32,
+    /// What somebody of it gets for being in the hotel.
+    pub allowance: Allowance,
     /// Every permission the hotel has, by its key, with what this rank has of it.
     pub permissions: BTreeMap<String, Grant>,
 }

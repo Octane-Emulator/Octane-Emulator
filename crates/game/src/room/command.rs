@@ -1,14 +1,18 @@
 //! What can be asked of a room.
 
+use std::fmt;
 use std::sync::Arc;
 
 use polaris_protocol::Packet;
 
 use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::chat::{Ears, Line, Presence};
+use super::chore::Handling;
+use super::dimming::Dimming;
+use super::journey::Lead;
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
-use super::profile::Profile;
+use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::survey::Question;
@@ -43,6 +47,8 @@ pub struct Arrival<C> {
     pub effect: i32,
     /// How fast they walk.
     pub pace: Pace,
+    /// The teleporter they come by. If it is not there they come by the door.
+    pub by: Option<ItemId>,
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,
@@ -57,6 +63,26 @@ pub enum Placement {
     Floor(Position, Direction),
     /// On a wall.
     Wall(WallPlace),
+}
+
+/// What somebody gives something up for, which not everything will do for.
+pub struct Purpose(Box<dyn FnOnce(&Item) -> bool + Send>);
+
+impl Purpose {
+    /// One that takes what this is true of. It must not wait: the whole room does.
+    pub fn new(takes: impl FnOnce(&Item) -> bool + Send + 'static) -> Self {
+        Self(Box::new(takes))
+    }
+
+    pub(super) fn takes(self, item: &Item) -> bool {
+        (self.0)(item)
+    }
+}
+
+impl fmt::Debug for Purpose {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Purpose").finish_non_exhaustive()
+    }
 }
 
 /// What can be asked of a room. One that names a visit that is over is ignored.
@@ -91,10 +117,33 @@ pub enum Command<C> {
     MoveOnWall(VisitId, ItemId, WallPlace),
     /// Somebody picks something up.
     PickUp(VisitId, ItemId),
+    /// Somebody gives up something of theirs for good, if it is what they can give up for this.
+    GiveUp(VisitId, ItemId, Purpose),
+    /// Somebody opens a gift of theirs. The box may take its time to burst.
+    Unwrap(VisitId, ItemId),
+    /// Says who is awake, by [`Entry::Awake`](super::Entry::Awake) with the same number.
+    CountAwake(u32),
+    /// Looks for whoever goes by a number in the room, who is not who asks, and says what both are to
+    /// it: [`Entry::Met`](super::Entry::Met).
+    Meet(VisitId, i32),
+    /// Has the clients see that somebody is trading, or is not any more.
+    Trade(VisitId, bool),
     /// Somebody uses something.
     Use(VisitId, ItemId),
     /// Somebody clicks something, whether they may use it or not.
     Click(VisitId, ItemId),
+    /// Somebody does something with a piece of furniture other than using it.
+    Handle(VisitId, ItemId, Handling),
+    /// Somebody does something with the dimmer of the room.
+    Dim(VisitId, Dimming),
+    /// Where a teleporter leads that somebody is in, as the room has [asked](super::Entry::Boarded).
+    Lead(VisitId, Lead),
+    /// Somebody wants two teleporters to lead to each other.
+    Relink(VisitId, ItemId, ItemId),
+    /// They do, from now on.
+    Link(VisitId, ItemId, ItemId),
+    /// These teleporters lead nowhere any more, if they are here.
+    Unlink(Vec<ItemId>),
     /// Somebody wants to know what a box is set to.
     OpenBox(VisitId, ItemId),
     /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
@@ -104,11 +153,21 @@ pub enum Command<C> {
     PickAll(VisitId),
     /// Somebody clears the room of what is not their own, if it is their room or their group's.
     EjectAll(VisitId),
+    /// Everything that is in the room goes back to its owners, but for notes on the wall.
+    ReturnAll,
     /// Everything of a user's that is in the room goes back to them, but for notes on the wall. They need
     /// not be there.
     ReturnTo(i32),
     /// What somebody may do in the room is something else from now on.
     Entitle(VisitId, Rights, WiredPass),
+    /// Somebody shows another group with their name from now on, or none, and the room hears of it if
+    /// that is so.
+    Wear(VisitId, Option<Group>, bool),
+    /// A group has come to be called something else, or has another badge.
+    KnowGroup(Group),
+    /// Somebody is something else in the group of the room from now on, and everybody hears of it if
+    /// that is so.
+    Enrol(VisitId, GroupRole, bool),
     /// Somebody's client understands more of what wired does, or less.
     Understand(VisitId, Understanding),
     /// Somebody is made to do something.

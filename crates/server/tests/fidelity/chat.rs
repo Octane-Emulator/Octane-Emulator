@@ -93,16 +93,16 @@ fn editor(sees_through: bool) -> Editor {
             ..word("scam", "")
         },
     ];
-    let bubble = |number, is_sold| Bubble {
+    let bubble = |number, sold_by| Bubble {
         number,
         permission: String::new(),
-        is_sold,
+        sold_by,
     };
     let bubbles = vec![
-        bubble(200, false),
-        bubble(1028, true),
-        bubble(10_000, true),
-        bubble(10_001, true),
+        bubble(200, 0),
+        bubble(1028, 1),
+        bubble(10_000, 1),
+        bubble(10_001, 1),
     ];
     Editor::new(&etiquette, words, bubbles)
 }
@@ -119,7 +119,7 @@ fn speaker(line: &mut Fields) -> Account {
         .filter(|_| is_so(line))
         .map(|permission| (permission.to_owned(), Grant::Held))
         .collect();
-    account.club_until = if is_so(line) { NOW + 1 } else { NOW };
+    account.club.until = if is_so(line) { NOW + 1 } else { NOW };
     account
 }
 

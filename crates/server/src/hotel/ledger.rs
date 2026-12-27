@@ -9,6 +9,7 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
 use polaris_game::{Entry, Ledger};
 
+use super::Moment;
 use super::{Hotel, Message};
 use crate::store::Desk;
 use crate::wired::stored;
@@ -40,11 +41,16 @@ impl Ledger for Books {
 
 impl Hotel {
     /// A room has written something down.
-    pub(super) fn entered(&mut self, room: i32, entry: Entry) {
+    pub(super) fn entered(&mut self, room: i32, entry: Entry, now: Moment) {
         write_down(&self.desk, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
             Entry::Pet(entry) => self.pet_entered(room, entry),
+            Entry::Met(by, other) => self.met(by, other, now),
+            Entry::Awake(number, users) => self.are_awake(number, &users),
+            Entry::Boarded(visit, item) => self.boarded(visit, item, now),
+            Entry::Departed(visit) => self.departed(visit, now),
+            Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             entry => self.furniture_entered(entry),
         }
     }
@@ -69,6 +75,12 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
             let (item, setup) = (*item, stored::write(setup));
             desk.note(MOVABLES, "what a box is set to", move |store| {
                 store.wire(item, &setup)
+            });
+        }
+        Entry::Lit(lights) => {
+            let lights = lights.clone();
+            desk.note(MOVABLES, "how a room is lit", move |store| {
+                store.light(room, &lights)
             });
         }
         Entry::Cleared(items) => {
@@ -103,7 +115,17 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.put_pet_away(&pet)
             });
         }
+        // Whoever has given something up is paid for it at the same time as it is taken from them,
+        // and what is in a gift goes to somebody when its box goes.
         Entry::Refused(..)
+        | Entry::GivenUp(..)
+        | Entry::Unwrapped(..)
+        | Entry::Awake(..)
+        // It is answered once it is written down.
+        | Entry::Boarded(..)
+        | Entry::Departed(_)
+        | Entry::Relinked(..)
+        | Entry::Met(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
         | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}
     }

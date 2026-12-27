@@ -1,6 +1,7 @@
 //! Coming in and going out.
 
 use polaris_server::account::Ban;
+use polaris_server::housekeeping::Maintenance;
 use polaris_server::{House, RunError, sample};
 use polaris_session::Limits;
 
@@ -11,7 +12,10 @@ const STAY_AWAY: Option<u16> = Some(1000);
 const COME_BACK: Option<u16> = Some(1001);
 
 /// Logged in, home room, permissions, open, ping, notices, achievement points.
-const WELCOME: [u16; 8] = [2491, 2875, 411, 2033, 3928, 3284, 1968, 151];
+const WELCOME: [u16; 10] = [2491, 2875, 411, 2033, 3928, 3284, 1968, 325, 151, 954];
+
+/// The hotel is closed, and when it is likely to open.
+const CLOSED_FOR_NOW: u16 = 3728;
 
 fn house() -> House {
     House {
@@ -30,7 +34,7 @@ async fn a_ticket_lets_its_owner_in() {
     .await;
     let mut client = world.connect().await;
     client.offer("ticket").await;
-    assert_eq!(client.hear(8).await, WELCOME);
+    assert_eq!(client.hear(10).await, WELCOME);
 
     client.say(357, |_| {}).await;
     assert_eq!(number(&client.until(2725).await), 7);
@@ -69,7 +73,7 @@ async fn a_ticket_is_good_once() {
     .await;
     let mut first = world.connect().await;
     first.offer("ticket").await;
-    first.until(151).await;
+    first.until(1937).await;
 
     let mut second = world.connect().await;
     second.offer("ticket").await;
@@ -213,7 +217,10 @@ async fn a_machine_that_is_banned_is_shown_out_however_late_it_says_so() {
 #[tokio::test]
 async fn only_staff_get_in_while_the_hotel_is_being_worked_on() {
     let house = House {
-        maintenance: Some(5),
+        maintenance: Maintenance {
+            is_on: true,
+            ..Maintenance::default()
+        },
         ..house()
     };
     let world = World::open(house, |tables| {
@@ -228,12 +235,11 @@ async fn only_staff_get_in_while_the_hotel_is_being_worked_on() {
 
     let mut guest = world.connect().await;
     guest.offer("guest").await;
-    assert_eq!(number(&guest.until(4000).await), -2);
-    assert_eq!(guest.farewell().await, (vec![], STAY_AWAY));
+    assert_eq!(guest.farewell().await, (vec![CLOSED_FOR_NOW], STAY_AWAY));
 
     let mut staff = world.connect().await;
     staff.offer("staff").await;
-    assert_eq!(staff.hear(8).await, WELCOME);
+    assert_eq!(staff.hear(10).await, WELCOME);
 }
 
 #[tokio::test]

@@ -1,11 +1,13 @@
 //! What a client is told about the furniture somebody has.
 
-use polaris_game::furniture::{Mount, packet as furniture};
+use polaris_game::furniture::{Gift, Mount, packet as furniture};
 use polaris_game::{Item, ItemId};
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Article, Catalogue, Category};
+use crate::purse::Currency;
 
+const UNWRAPPED: Header = Header::new(56);
 const ITEM_CHANGED: Header = Header::new(104);
 const ITEM_REMOVED: Header = Header::new(159);
 const ITEMS: Header = Header::new(994);
@@ -19,7 +21,13 @@ const ITEMS_PER_PACKET: usize = 1000;
 const MONEY_NAMES: [&str; 4] = ["CF_", "CFC_", "PF_", "DF_"];
 
 /// The number of a kind of new thing, of which furniture is the first.
-const FURNITURE: i32 = 1;
+pub const FURNITURE: i32 = 1;
+/// The client's number for pets among what is new.
+pub const PET: i32 = 3;
+/// The client's number for badges among what is new.
+pub const BADGE: i32 = 4;
+/// The client's number for bots among what is new.
+pub const BOT: i32 = 5;
 
 /// Everything somebody has. Copies of what is not in the catalogue are left out.
 ///
@@ -71,14 +79,62 @@ pub fn item_changed(item: &Item, article: &Article) -> Result<Packet, WriteError
     Packet::seal(packet)
 }
 
-/// Something somebody had is gone.
+/// Something somebody had is gone, by the number their client knows it by.
 ///
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn item_removed(id: ItemId) -> Result<Packet, WriteError> {
+pub fn item_removed(shown_id: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(ITEM_REMOVED);
-    packet.write_i32(id.get());
+    packet.write_i32(shown_id);
+    Packet::seal(packet)
+}
+
+/// Somebody has opened a gift, and this was in it.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is called more than fits in a packet.
+pub fn unwrapped(item: &Item) -> Result<Packet, WriteError> {
+    let definition = &item.definition;
+    let mount = match definition.mount {
+        Mount::Floor => "s",
+        Mount::Wall => "i",
+    };
+    let mut packet = PacketWriter::new(UNWRAPPED);
+    packet.write_string(mount)?;
+    packet.write_i32(definition.sprite);
+    packet.write_string(&definition.name)?;
+    packet.write_i32(item.id.get());
+    packet.write_string(mount)?;
+    // Whether it comes from the recycler.
+    packet.write_bool(false);
+    packet.write_string("")?;
+    Packet::seal(packet)
+}
+
+/// Somebody has opened a gift with nothing but money in it.
+///
+/// # Errors
+///
+/// Never.
+pub fn money_unwrapped(currency: Currency, amount: i32) -> Result<Packet, WriteError> {
+    let name = if currency == Currency::CREDITS {
+        "Credits".to_owned()
+    } else if currency == Currency::DUCKETS {
+        "Duckets".to_owned()
+    } else {
+        format!("ActivityPoints_{}", currency.get())
+    };
+    let mut packet = PacketWriter::new(UNWRAPPED);
+    packet.write_string("c")?;
+    packet.write_i32(currency.get());
+    packet.write_string(&name)?;
+    packet.write_i32(0);
+    packet.write_string("")?;
+    packet.write_bool(false);
+    packet.write_string("")?;
+    packet.write_i32(amount);
     Packet::seal(packet)
 }
 
@@ -94,6 +150,24 @@ pub fn items_are_new(items: impl ExactSizeIterator<Item = ItemId>) -> Result<Pac
     packet.write_i32(length(items.len()));
     for id in items {
         packet.write_i32(id.get());
+    }
+    Packet::seal(packet)
+}
+
+/// Somebody has new things of several kinds, each by the client's number for it.
+///
+/// # Errors
+///
+/// [`WriteError`] when they are more than fit in a packet.
+pub fn things_are_new(things: &[(i32, Vec<i32>)]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(NEW_THINGS);
+    packet.write_i32(length(things.len()));
+    for (kind, ids) in things {
+        packet.write_i32(*kind);
+        packet.write_i32(length(ids.len()));
+        for &id in ids {
+            packet.write_i32(id);
+        }
     }
     Packet::seal(packet)
 }
@@ -114,7 +188,7 @@ fn write_item(
     is_rented: bool,
 ) -> Result<(), WriteError> {
     let definition = &item.definition;
-    packet.write_i32(item.id.get());
+    packet.write_i32(item.shown_id());
     packet.write_string(match definition.mount {
         Mount::Floor => "S",
         Mount::Wall => "I",
@@ -138,12 +212,42 @@ fn write_item(
     packet.write_i32(-1);
     if definition.mount == Mount::Floor {
         packet.write_string("")?;
-        packet.write_i32(match article.category {
-            Category::Song => song(&item.state),
-            _ => 1,
-        });
+        packet.write_i32(extra(item, article));
     }
     Ok(())
+}
+
+/// Something that is offered in a trade.
+pub(crate) fn write_offered(
+    packet: &mut PacketWriter,
+    item: &Item,
+    article: &Article,
+) -> Result<(), WriteError> {
+    let is_on_floor = item.definition.mount == Mount::Floor;
+    packet.write_i32(item.id.get());
+    packet.write_string(if is_on_floor { "S" } else { "I" })?;
+    packet.write_i32(item.id.get());
+    packet.write_i32(item.definition.sprite);
+    packet.write_i32(article.category.number());
+    packet.write_bool(article.is_stackable && item.limited.is_none());
+    write_state(packet, item, article.category)?;
+    // When it was made: day, month and year.
+    for _ in 0..3 {
+        packet.write_i32(0);
+    }
+    if is_on_floor {
+        packet.write_i32(extra(item, article));
+    }
+    Ok(())
+}
+
+/// What there is to know about something for the floor besides its state.
+fn extra(item: &Item, article: &Article) -> i32 {
+    match article.category {
+        Category::Song => song(&item.state),
+        Category::Present => Gift::read(&item.state).look(),
+        _ => 1,
+    }
 }
 
 /// The state of a piece, which an inventory shows of some that a room does not.

@@ -20,7 +20,7 @@ const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
 /// Whoever holds this may put pets down in rooms of others.
 const DECORATES: &str = "acc_placefurni";
 /// Whoever holds this may have as many as they like, in a room and of their own.
-const HAS_ANY_NUMBER: &str = "acc_unlimited_pets";
+pub(super) const HAS_ANY_NUMBER: &str = "acc_unlimited_pets";
 
 impl Hotel {
     /// A client wants to know what pets somebody has.
@@ -244,19 +244,20 @@ impl Hotel {
 
     /// Tells somebody that they have as many pets as they may keep.
     fn tell_of_pet_limit(&self, visit: VisitId) {
-        let text = self
-            .texts
+        if let Some(visit) = self.visits.get(&visit) {
+            self.tell(visit.id, alert(&self.pet_limit()));
+        }
+    }
+
+    /// What somebody is told who has as many pets as they may keep.
+    pub(super) fn pet_limit(&self) -> String {
+        self.texts
             .say(
                 "error.pets.max.inventory",
                 "You've reached the maximum amount of pets in your inventory! The Limit is \
                  %amount%!",
             )
-            .replace("%amount%", &self.house.pets.per_person.to_string());
-        if let Some(visit) = self.visits.get(&visit)
-            && let Some(session) = self.sessions.get(&visit.id)
-        {
-            session.send(alert(&text));
-        }
+            .replace("%amount%", &self.house.pets.per_person.to_string())
     }
 
     /// What holds for the pets of a room that is opening.

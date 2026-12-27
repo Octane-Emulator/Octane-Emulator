@@ -177,6 +177,7 @@ impl Stage {
         ];
         for (who, (ear, rights)) in ears.iter().zip(rights).enumerate() {
             room.apply(Command::Enter(Box::new(Arrival {
+                by: None,
                 visit: visit(who),
                 profile: profile(who),
                 rights,
@@ -285,6 +286,7 @@ fn definition(line: &str) -> Definition {
         allows_lying: allows(3),
         states: states.parse().unwrap(),
         kind: Kind::of(kind, name, name),
+        service: polaris_game::furniture::Service::default(),
         drawing: Drawing::default(),
     }
 }
@@ -319,6 +321,8 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 limited: None,
                 rented_for: -1,
                 allows_underpass: false,
+                stage: polaris_game::furniture::Stage::default(),
+                leads_to: None,
             };
             let placement = if let [x, y, rotation] = spot
                 && !x.starts_with(':')

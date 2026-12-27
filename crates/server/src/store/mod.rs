@@ -14,25 +14,42 @@ mod mysql;
 use std::collections::HashMap;
 use std::net::IpAddr;
 
-use polaris_game::furniture::Record;
+use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::{Item, ItemId};
 use polaris_session::Ticket;
 
-pub(crate) use self::columns::Columns;
+pub(crate) use self::columns::{Columns, escaped};
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::bot::Visitor;
+use crate::bundle::{ForSale, Sale, Sold};
 use crate::chat::{Bubble, Entry, Word};
+use crate::club::payday::{Payday, Payment};
+use crate::club::{Choice, Joined, Joining, Limits};
 use crate::command;
+use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
+use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::{Article, StoredItem};
+use crate::guild::forum::records::ForumRecords;
+use crate::guild::invitation::records::InvitationRecords;
+use crate::guild::records::GuildRecords;
+use crate::housekeeping::records::HousekeepingRecords;
+use crate::moderation::records::ModerationRecords;
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Whereabouts};
+use crate::purse::{Booking, Verdict};
+use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
+use crate::shop::{
+    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
+};
+use crate::trade::Deal;
+use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 
 /// Where somebody is calling from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,7 +97,17 @@ impl From<::mysql::Error> for StoreError {
 }
 
 /// The questions. Each waits for the database. `now` is seconds since 1970.
-pub trait Store: Send + Sync + 'static {
+pub trait Store:
+    GuildRecords
+    + InvitationRecords
+    + ForumRecords
+    + ModerationRecords
+    + HousekeepingRecords
+    + ReceptionRecords
+    + Send
+    + Sync
+    + 'static
+{
     /// Finds whose ticket this is and lets nobody use it again.
     ///
     /// # Errors
@@ -127,6 +154,215 @@ pub trait Store: Send + Sync + 'static {
         user: i32,
         now: i64,
     ) -> Result<Option<(RoomRecord, Standing)>, StoreError>;
+
+    /// Does all of these to what people have, or none of them.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn book(&self, bookings: &[Booking]) -> Result<Verdict, StoreError>;
+
+    /// Takes a piece of furniture from somebody for good, and gives them this for it. It is refused
+    /// when it is not theirs to give up.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError>;
+
+    /// What is in the shop. The numbers of an edition that has none yet are written down.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn assortment(&self) -> Result<Assortment, StoreError>;
+
+    /// Gives somebody everything they buy, and takes what it costs, or does neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn buy(&self, order: &Order, fauna: &Fauna) -> Result<Outcome, StoreError>;
+
+    /// Has somebody pay for what somebody else gets in a box, or neither. The receipt is for the box.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn give(&self, order: &Order, parcel: &Parcel, fauna: &Fauna) -> Result<Outcome, StoreError>;
+
+    /// Who is called this, for somebody who wants to give them something, and whether they have one
+    /// of these badges.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn addressee(
+        &self,
+        name: &str,
+        sender: i32,
+        badges: &[String],
+    ) -> Result<Option<Addressee>, StoreError>;
+
+    /// Gives somebody what is in a gift of theirs, and is rid of the box. `None` when they have no
+    /// such box.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn unwrap_gift(
+        &self,
+        gift: i32,
+        owner: i32,
+        contents: &[i32],
+        money: Option<&Booking>,
+    ) -> Result<Option<Unwrapped>, StoreError>;
+
+    /// Has somebody pay for a club and be in it, or neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError>;
+
+    /// Writes down that somebody's time in the club is over, and how many friends and rooms they may
+    /// have from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn leave_club(&self, user: i32, limits: Limits, now: i64) -> Result<(), StoreError>;
+
+    /// What somebody has spent in the shop since the last payday of the club.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn spent_since_payday(&self, user: i32, payday: &Payday) -> Result<i32, StoreError>;
+
+    /// Holds payday for everybody in the club, and says who has something coming. `next` is when it is
+    /// again, as it is written down.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it, and nobody has anything coming then.
+    fn hold_payday(&self, payday: &Payday, next: &str, now: i64) -> Result<Vec<i32>, StoreError>;
+
+    /// Pays somebody what they are still owed of the paydays of the club.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn fetch_paydays(&self, user: i32) -> Result<Vec<Payment>, StoreError>;
+
+    /// Gives somebody a gift of the club. `None` when they have had all they had coming.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn give_club_gift(&self, choice: &Choice) -> Result<Option<Vec<StoredItem>>, StoreError>;
+
+    /// What a code stands for, if anything, and whether it is still good for somebody.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn voucher(&self, code: &str, user: i32) -> Result<Option<(Voucher, Validity)>, StoreError>;
+
+    /// Gives somebody all that a code is good for, or nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn take_voucher(&self, redemption: &Redemption, fauna: &Fauna) -> Result<Redeemed, StoreError>;
+
+    /// What somebody has done with a deal. It is written down that they have seen it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn dealings(&self, user: i32, deal: i32) -> Result<Dealings, StoreError>;
+
+    /// Writes down how somebody has left the window with a deal, if they have seen it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn leave_deal(&self, user: i32, deal: i32, state: i32) -> Result<(), StoreError>;
+
+    /// Gives somebody a deal so many times and takes what it costs, or neither. The order is for one of
+    /// them, and free.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn strike(&self, order: &Order, bargain: &Bargain, fauna: &Fauna)
+    -> Result<Struck, StoreError>;
+
+    /// How many there are of each kind of furniture in a room, or `None` when there is no such room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn inside(&self, room: i32) -> Result<Option<Vec<(i32, i64)>>, StoreError>;
+
+    /// Gives somebody a room like another and takes what it costs, or neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn buy_room(&self, sale: &Sale) -> Result<Sold, StoreError>;
+
+    /// Puts up a room for sale on a page of its own, and gives back the number of that. `None` when there
+    /// is no such room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn list_room(&self, listing: &ForSale) -> Result<Option<i32>, StoreError>;
+
+    /// The offers somebody has bought from last, the latest first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError>;
+
+    /// The newest offer in the shop that somebody has seen on the page for what is new, or 0.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn newest_seen(&self, user: i32) -> Result<i32, StoreError>;
+
+    /// Writes down that somebody has seen that page, and which offer is the newest on it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn see_newest(&self, user: i32, offer: i32) -> Result<(), StoreError>;
+
+    /// Has furniture change hands, all of it or nothing. It is refused when any of it is not whose it
+    /// was, or somebody would have too much by it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn trade(&self, deal: &Deal) -> Result<Verdict, StoreError>;
+
+    /// Notes whether somebody may trade.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn allow_trading(&self, user: i32, is_allowed: bool) -> Result<(), StoreError>;
+
+    /// Which user is called this, and their rank.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError>;
 
     /// Every piece of furniture there is.
     ///
@@ -282,6 +518,34 @@ pub trait Store: Send + Sync + 'static {
     /// [`StoreError`] when the database cannot say.
     fn bubbles(&self) -> Result<Vec<Bubble>, StoreError>;
 
+    /// The room and the number of the teleporter another leads to, if that is in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn leads_to(&self, item: ItemId) -> Result<Option<(i32, ItemId)>, StoreError>;
+
+    /// Has two teleporters lead to each other, and says which ones led to either until now.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing has changed then.
+    fn relink(&self, one: ItemId, other: ItemId) -> Result<Vec<ItemId>, StoreError>;
+
+    /// How a room is lit.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn lights(&self, room: i32) -> Result<Lights, StoreError>;
+
+    /// Has a room be lit otherwise.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn light(&self, room: i32, lights: &Lights) -> Result<(), StoreError>;
+
     /// The words a room does not allow.
     ///
     /// # Errors
@@ -391,6 +655,188 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database cannot say.
     fn friend(&self, user: i32, friend: i32) -> Result<Option<String>, StoreError>;
+
+    /// Who would like to be a friend of a user's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn askers(&self, user: i32) -> Result<Vec<Asker>, StoreError>;
+
+    /// Somebody who may become a friend of `asker`. `None` when there is no such user.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn prospect(&self, whom: &Whom, asker: i32) -> Result<Option<Prospect>, StoreError>;
+
+    /// Notes that somebody would like to be a friend of a user's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn ask_for_friendship(&self, asker: i32, user: i32) -> Result<(), StoreError>;
+
+    /// Makes two users friends, if the one has asked the other. Says whether they had.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn befriend(&self, asker: i32, acceptor: i32, now: i64) -> Result<bool, StoreError>;
+
+    /// Somebody, as a user has them among their friends. `None` when they are not.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn friend_in(&self, user: i32, other: i32) -> Result<Option<Friend>, StoreError>;
+
+    /// Forgets that either of two users has asked the other to be friends.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn forget_requests(&self, one: i32, other: i32) -> Result<(), StoreError>;
+
+    /// Forgets everybody who would like to be a friend of a user's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn forget_all_requests(&self, user: i32) -> Result<(), StoreError>;
+
+    /// Notes that two users are friends no longer.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn unfriend(&self, one: i32, other: i32) -> Result<(), StoreError>;
+
+    /// Notes what a friend is to a user.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_relation(&self, user: i32, friend: i32, relation: i32) -> Result<(), StoreError>;
+
+    /// Notes under which heading a user keeps a friend, or, with 0, that it is none.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn move_friend(&self, user: i32, friend: i32, heading: i32) -> Result<(), StoreError>;
+
+    /// Notes a new heading of a user's, and says its number.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn add_heading(&self, user: i32, name: &str) -> Result<i32, StoreError>;
+
+    /// Notes that a heading says something else.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn rename_heading(&self, user: i32, heading: i32, name: &str) -> Result<(), StoreError>;
+
+    /// Does away with a heading. The friends under it are under none.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn drop_heading(&self, user: i32, heading: i32) -> Result<(), StoreError>;
+
+    /// The first few users whose names begin like this.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn people_called(&self, beginning: &str, most: u32) -> Result<Vec<Person>, StoreError>;
+
+    /// Makes conversations of what a user and others have written to each other in the log.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn bring_letters_along(&self, user: i32) -> Result<(), StoreError>;
+
+    /// The conversations a user is in, the last one first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn conversations(&self, user: i32) -> Result<Vec<Conversation>, StoreError>;
+
+    /// Who is in a conversation.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn members(&self, conversation: i32) -> Result<Vec<i32>, StoreError>;
+
+    /// What a user can read of a conversation from before this, or the last of it when that is 0. The
+    /// last comes first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn letters(
+        &self,
+        conversation: i32,
+        user: i32,
+        before: i32,
+        most: i32,
+    ) -> Result<Vec<Letter>, StoreError>;
+
+    /// Puts something into the conversation of whoever writes it and this user.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn write_to(&self, user: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError>;
+
+    /// Puts something into a conversation there is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn write_in(&self, conversation: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError>;
+
+    /// Notes how far a user has read. Says whether that is something they can have read.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn mark_read(&self, conversation: i32, user: i32, letter: i32) -> Result<bool, StoreError>;
+
+    /// Throws away some of what is too old, and of what is too much in one conversation.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn throw_away_old_letters(&self) -> Result<(), StoreError>;
+
+    /// Puts something that a user has written to another in the log.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn log_letter(&self, from: i32, to: i32, text: &str, now: i64) -> Result<(), StoreError>;
+
+    /// Keeps something for a user who is away.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_letter(&self, user: i32, from: i32, text: &str, now: i64) -> Result<(), StoreError>;
+
+    /// Hands over what was kept for a user, the oldest first. It is kept no longer.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn hand_over(&self, user: i32) -> Result<Vec<Waiting>, StoreError>;
 
     /// Every rank there is.
     ///

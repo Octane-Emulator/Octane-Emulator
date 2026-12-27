@@ -2,14 +2,17 @@
 
 use std::io::Write as _;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use polaris_game::Direction;
+use polaris_game::furniture::{Kind, Lights, Mount};
 use polaris_protocol::PacketReader;
 use polaris_server::furniture::StoredItem;
 use polaris_server::furniture::drawing::Drawings;
+use polaris_server::room::Access;
 use polaris_server::{House, sample};
 
 use crate::memory::Tables;
@@ -17,7 +20,11 @@ use crate::world::{Client, World, number};
 
 const FRONT: u16 = 122;
 const INVENTORY: u16 = 994;
+const LIGHTS: u16 = 2710;
 const REFUSED: u16 = 1992;
+const USERS: u16 = 374;
+const FURNITURE_CHANGED: u16 = 3776;
+const LINKED: u16 = 10303;
 
 /// Rooms 1 and 2 belong to users 1 and 2, and each of these is a box somebody has.
 fn boxes(boxes: impl IntoIterator<Item = StoredItem>) -> impl FnOnce(&mut Tables) {
@@ -339,4 +346,267 @@ async fn what_was_done_right_before_the_hotel_closed_counts() {
     let (store, _) = tokio::join!(world.close(), owner.farewell());
     let room = store.tables.lock().unwrap().furniture[&5].place.room;
     assert_eq!(room, 1);
+}
+
+#[tokio::test]
+async fn furniture_that_is_no_mere_box_is_handled_and_used() {
+    let of_kind = |id: i32, kind: &str| {
+        let mut article = sample::article(id);
+        let definition = Arc::make_mut(&mut article.definition);
+        definition.kind = Kind::named(kind);
+        definition.states = 1;
+        definition.service.hands_out = vec![7];
+        article
+    };
+    let world = World::with(|tables| {
+        boxes([])(tables);
+        tables.catalogue = vec![of_kind(1, "dice"), of_kind(2, "handitem")];
+        for (id, kind) in [(5, 1), (6, 2)] {
+            let mut item = in_room(sample::stored(id, 1), 1, 1, 1);
+            item.article = kind;
+            tables.furniture.insert(id, item);
+        }
+    })
+    .await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    guest.say(1990, |body| body.write_i32(5)).await;
+    let told = guest.until(2376).await;
+    let mut body = PacketReader::new(&told);
+    assert_eq!(
+        (body.read_i32(), body.read_i32()),
+        (Ok(5), Ok(-1)),
+        "it rolls"
+    );
+    guest
+        .say(99, |body| {
+            body.write_i32(6);
+            body.write_i32(0);
+        })
+        .await;
+    let told = guest.until(1474).await;
+    let mut body = PacketReader::new(&told);
+    assert_eq!((body.read_i32(), body.read_i32()), (Ok(0), Ok(7)));
+}
+
+/// Room 1 of user 1 with a dimmer in it, by number 5.
+fn dimmed(tables: &mut Tables) {
+    boxes([])(tables);
+    let mut article = sample::article(1);
+    let definition = Arc::make_mut(&mut article.definition);
+    definition.kind = Kind::named("dimmer");
+    definition.mount = Mount::Wall;
+    tables.catalogue = vec![article];
+    let mut item = in_room(sample::stored(5, 1), 1, 0, 0);
+    ":w=1,1 l=1,1 l".clone_into(&mut item.place.wall);
+    "1,1,2,#000000,255".clone_into(&mut item.state);
+    tables.furniture.insert(5, item);
+    let lights = Lights::read("1,1,2,#74F5F5,100;1,2,2,#000000,255;1,3,2,#000000,255");
+    tables.lights.insert(1, lights);
+}
+
+/// Somebody sets the first light of the dimmer, and applies it.
+async fn set_light(client: &mut Client, colour: &str, brightness: i32) {
+    client
+        .say(1648, |body| {
+            body.write_i32(1);
+            body.write_i32(1);
+            body.write_string(colour).unwrap();
+            body.write_i32(brightness);
+            body.write_bool(true);
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn the_owner_lights_the_room_and_it_stays_so() {
+    let world = World::with(dimmed).await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    owner.say(2813, |_| {}).await;
+    let told = owner.until(LIGHTS).await;
+    let mut body = PacketReader::new(&told);
+    assert_eq!((body.read_i32(), body.read_i32()), (Ok(3), Ok(1)));
+
+    set_light(&mut owner, "#EA4532", 90).await;
+    owner.until(LIGHTS).await;
+    world
+        .wait_for(|tables| {
+            let kept = "2,1,1,#EA4532,90;1,2,2,#000000,255;1,3,2,#000000,255;";
+            tables.lights[&1].to_string() == kept
+                && tables.furniture[&5].state == "2,1,1,#EA4532,90"
+        })
+        .await;
+
+    owner.say(2296, |_| {}).await;
+    let is_out = |tables: &Tables| tables.furniture[&5].state == "1,1,1,#EA4532,90";
+    world.wait_for(is_out).await;
+}
+
+#[tokio::test]
+async fn light_the_client_does_not_have_is_reported() {
+    let mut house = World::house();
+    house.watch.reports_forgery = true;
+    let world = World::open(house, dimmed).await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    set_light(&mut guest, "#123456", 90).await;
+    guest.say(2813, |_| {}).await;
+    guest.until(LIGHTS).await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    set_light(&mut owner, "#EA4532", 75).await;
+
+    world.wait_for(|tables| !tables.calls.is_empty()).await;
+    world.change(|tables| {
+        // The guest may not set it at all, and nobody is told of that.
+        let calls: Vec<_> = tables
+            .calls
+            .iter()
+            .map(|call| (call.reported.0, &*call.text))
+            .collect();
+        let fault = "User tried to set a moodlight's brightness to out-of-bounds ([76, 255]): 75";
+        assert_eq!(calls, [(1, fault)]);
+        assert_eq!(tables.furniture[&5].state, "1,1,2,#000000,255");
+    });
+}
+
+/// Users 1 and 2 each have a booth in their room, two squares from the door, and these lead to each other.
+fn booths(change: impl FnOnce(&mut Tables)) -> impl FnOnce(&mut Tables) {
+    move |tables| {
+        let booth = |id, room, to| {
+            let mut booth = in_room(sample::stored(id, room), room, 2, 1);
+            booth.place.rotation = 4;
+            booth.leads_to = Some(to);
+            booth
+        };
+        boxes([booth(5, 1, 6), booth(6, 2, 5)])(tables);
+        tables.catalogue.clear();
+        let mut article = sample::article(1);
+        Arc::make_mut(&mut article.definition).kind = Kind::named("teleport");
+        tables.catalogue.push(article);
+        change(tables);
+    }
+}
+
+/// Puts a password on room 2.
+fn lock(tables: &mut Tables) {
+    let room = tables.rooms.get_mut(&2).unwrap();
+    room.access = Access::Password;
+    "secret".clone_into(&mut room.password);
+}
+
+async fn press(client: &mut Client, item: i32) {
+    client
+        .say(99, |body| {
+            body.write_i32(item);
+            body.write_i32(0);
+        })
+        .await;
+}
+
+async fn relink(client: &mut Client, one: i32, other: i32) -> bool {
+    client
+        .say(10302, |body| {
+            body.write_i32(one);
+            body.write_i32(other);
+        })
+        .await;
+    number(&client.until(LINKED).await) == 0
+}
+
+/// Whether a packet about people says that somebody has come by this booth.
+fn is_by(told: &[u8], booth: i32) -> bool {
+    let words = [b"\0\x08teleport".as_slice(), &booth.to_be_bytes()].concat();
+    told.windows(words.len()).any(|part| part == words)
+}
+
+/// Goes into a room that the hotel has them go to.
+async fn arrive(client: &mut Client) -> Vec<u8> {
+    client.until(1840).await;
+    client.say(2300, |_| {}).await;
+    client.until(USERS).await
+}
+
+#[tokio::test]
+async fn a_booth_leads_to_another_room() {
+    let world = World::with(booths(|tables| {
+        // It leads through a locked door too.
+        lock(tables);
+    }))
+    .await;
+    let mut other = world.log_in(2).await;
+    other.go_to(2).await;
+    other.so_far().await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    press(&mut guest, 5).await;
+    assert!(is_by(&arrive(&mut guest).await, 6));
+    assert!(is_by(&other.until(USERS).await, 6));
+    world.people_in(1, 0).await;
+    world.people_in(2, 2).await;
+
+    // And back.
+    pause().await;
+    pause().await;
+    pause().await;
+    press(&mut guest, 6).await;
+    assert!(is_by(&arrive(&mut guest).await, 5));
+    world.people_in(2, 1).await;
+}
+
+#[tokio::test]
+async fn a_booth_leads_nowhere_one_may_not_go() {
+    let world = World::with(booths(|tables| {
+        tables.standing(2, 3).is_banned = true;
+    }))
+    .await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    press(&mut guest, 5).await;
+    // It opens again, and they are where they were.
+    for _ in 0..2 {
+        assert_eq!(number(&guest.until(FURNITURE_CHANGED).await), 5);
+    }
+    world.people_in(1, 1).await;
+}
+
+#[tokio::test]
+async fn a_locked_room_is_as_good_as_shut_where_the_hotel_says_so() {
+    let mut house = World::house();
+    house.teleporters_pass_locks = false;
+    let world = World::open(
+        house,
+        booths(|tables| {
+            lock(tables);
+        }),
+    )
+    .await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    press(&mut guest, 5).await;
+    guest.until(FRONT).await;
+    world.people_in(1, 0).await;
+}
+
+#[tokio::test]
+async fn people_have_booths_of_theirs_lead_to_each_other() {
+    let world = World::with(booths(|tables| {
+        let mut third = in_room(sample::stored(7, 1), 1, 3, 1);
+        third.place.rotation = 4;
+        tables.furniture.insert(7, third);
+    }))
+    .await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    assert!(!relink(&mut owner, 5, 6).await, "the other is not here");
+    pause().await;
+    pause().await;
+    assert!(relink(&mut owner, 5, 7).await);
+    world
+        .wait_for(|tables| {
+            let leads = |id: i32| tables.furniture[&id].leads_to;
+            [leads(5), leads(6), leads(7)] == [Some(7), None, Some(5)]
+        })
+        .await;
 }

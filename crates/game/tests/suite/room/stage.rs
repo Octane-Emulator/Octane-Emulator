@@ -34,7 +34,11 @@ impl Ear {
 
 impl Client for Ear {
     fn send(&self, packet: &Packet) {
-        self.note(in_words(packet));
+        let words = in_words(packet);
+        // Everybody who comes in is told which groups are shown there, which mostly is none.
+        if words != "groups:" {
+            self.note(words);
+        }
     }
 
     fn left(self, why: Departure) {
@@ -211,6 +215,11 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
             let item = body.read_i32().unwrap();
             format!("item {item} is {}", body.read_i32().unwrap())
         }
+        3431 => {
+            let gate = body.read_i32().unwrap();
+            let is_open = body.read_i32().unwrap() == 1;
+            format!("gate {gate} {}", if is_open { "opens" } else { "shuts" })
+        }
         2788 => format!("scratched {} times", body.read_i32().unwrap()),
         2824 => {
             let unit = body.read_i32().unwrap();
@@ -219,7 +228,6 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
         }
         2901 => format!("about {}", body.read_i32().unwrap()),
         2913 => format!("pet refused: {}", body.read_i32().unwrap()),
-        3776 => format!("moved {}", body.read_i32().unwrap()),
         10301 => {
             body.read_i32().unwrap();
             format!("renamed: {}", body.read_i32().unwrap())
@@ -258,8 +266,45 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             })
             .collect::<Vec<_>>()
             .join(" "),
+        3208 => format!("{} hangs no more", body.read_string().unwrap()),
+        2009 | 2187 => {
+            let id = body.read_string().unwrap().into_owned();
+            let (_sprite, _place) = (body.read_i32(), body.read_string().unwrap().into_owned());
+            format!("{id} hangs there, {}", body.read_string().unwrap())
+        }
+        2710 => {
+            let (_count, chosen) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+            format!("lights, {chosen} of them on")
+        }
         1534 => format!("put down {}", body.read_i32().unwrap()),
+        3776 => {
+            let id = body.read_i32().unwrap();
+            // Its sprite, where it is and which way it is turned.
+            body.read_bytes(16).unwrap();
+            let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
+            body.read_bytes(8).unwrap();
+            let state = body.read_string().unwrap().into_owned();
+            // The time left, who may use it, and whose it is.
+            body.read_bytes(36).unwrap();
+            let leads_to = body.read_i32().unwrap();
+            if leads_to == 0 {
+                return format!("moved {id}");
+            }
+            format!("item {id}, to {leads_to}: {state}")
+        }
+        10303 => format!("linked: {}", body.read_i32().unwrap() == 0),
         2703 => format!("picked up {}", body.read_string().unwrap()),
+        2402 => {
+            let groups = (0..body.read_i32().unwrap()).map(|_| {
+                let id = body.read_i32().unwrap();
+                format!(" {id}={}", body.read_string().unwrap())
+            });
+            format!("groups:{}", groups.collect::<String>())
+        }
+        3403 => {
+            let [unit, group, _] = std::array::from_fn(|_| body.read_i32().unwrap());
+            format!("{unit} shows {group}: {}", body.read_string().unwrap())
+        }
         3999 => (0..body.read_i32().unwrap())
             .map(|_| {
                 let [sort, _, _, x, y] = std::array::from_fn(|_| body.read_i32().unwrap());
@@ -343,6 +388,7 @@ fn profile(id: i32) -> Profile {
 
 pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
     Arrival {
+        by: None,
         visit: VisitId::new(visit),
         profile: profile(user),
         rights: Rights::None,
