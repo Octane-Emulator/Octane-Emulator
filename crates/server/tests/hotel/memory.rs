@@ -17,6 +17,7 @@ use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
 use polaris_server::command;
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
+use polaris_server::furniture::rental::{Extended, Extension, SLACK};
 use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::guild::badge::Part;
 use polaris_server::guild::forum::{Post, Thread};
@@ -996,6 +997,39 @@ impl Store for Memory {
         stored.state.clone_from(&item.state);
         stored.setup.clear();
         Ok(())
+    }
+
+    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let until = tables
+            .furniture
+            .get(&item.get())
+            .and_then(|item| item.rented_until);
+        if until.is_some_and(|until| until <= now + SLACK) {
+            tables.furniture.remove(&item.get());
+        }
+        Ok(())
+    }
+
+    fn extend_rent(&self, extension: &Extension) -> Result<Option<Extended>, StoreError> {
+        let mut tables = self.tables()?;
+        let item = extension.item.get();
+        let Some(before) = tables
+            .furniture
+            .get(&item)
+            .and_then(|item| item.rented_until)
+        else {
+            return Ok(None);
+        };
+        if before <= extension.now {
+            return Ok(None);
+        }
+        let Verdict::Done(lines) = tables.book_money(&extension.bookings) else {
+            return Ok(None);
+        };
+        let until = extension.until(before);
+        tables.furniture.get_mut(&item).unwrap().rented_until = until;
+        Ok(Some(Extended { until, lines }))
     }
 
     fn discard(&self, item: ItemId) -> Result<(), StoreError> {

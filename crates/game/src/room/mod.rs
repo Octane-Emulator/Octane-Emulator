@@ -33,6 +33,7 @@ pub mod pet;
 pub mod profile;
 
 mod bearing;
+mod building;
 mod chance;
 mod chore;
 mod clock;
@@ -48,6 +49,7 @@ mod journey;
 mod ledger;
 mod order;
 mod passage;
+mod renting;
 mod revision;
 mod rights;
 mod sticking;
@@ -62,6 +64,8 @@ use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
 
+pub(crate) use building::has_many;
+pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use chore::Handling;
 pub use command::{Arrival, Command, Placement, Purpose};
@@ -178,6 +182,8 @@ pub struct Room<C> {
     gifts: Vec<gift::Opening>,
     /// What furniture is busy with, in the order it began.
     chores: Vec<chore::Chore>,
+    /// How long it has been since the rents were last gone through.
+    rents: renting::RentClock,
     /// Who is on their way through a gate.
     passages: Vec<passage::Passage>,
     /// Who is on their way through a teleporter.
@@ -228,6 +234,7 @@ impl<C: Client> Room<C> {
             wired: Wired::none(),
             gifts: Vec::new(),
             chores: Vec::new(),
+            rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
             afterwards: Vec::new(),
@@ -266,6 +273,7 @@ impl<C: Client> Room<C> {
             lately: None,
             understands: arrival.understands,
             ration: Ration::default(),
+            tools: building::Tools::default(),
             leaps: false,
             by: landing.map(|(by, _)| by),
             is_travelling: false,
@@ -653,6 +661,11 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Notify(visit, text) => self.notify(visit, text),
             Command::Place(visit, item, at) => self.place(visit, &item, at),
             Command::Move(visit, item, to, rotation) => self.move_item(visit, item, to, rotation),
+            Command::Build(visit, tool) => self.take_tool(visit, tool),
+            Command::SetLevel(visit, tile, level) => self.set_level(visit, tile, level),
+            Command::PutAt(visit, item, spot) => self.put_at(visit, item, spot),
+            Command::AskRent(visit, item, is_for_good) => self.ask_rent(visit, item, is_for_good),
+            Command::Rent(item, seconds) => self.rent(item, seconds),
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
             Command::PickUp(visit, item) => self.pick_up(visit, item),
             Command::GiveUp(visit, item, purpose) => self.give_up(visit, item, purpose),
@@ -730,6 +743,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_wired(cycles);
         self.burst_gifts(cycles);
         self.run_chores(cycles);
+        self.run_rents(cycles);
         self.run_journeys(cycles);
         let before = self.whereabouts_now();
         let records = self.take_turns(cycles);

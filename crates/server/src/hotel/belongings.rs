@@ -6,6 +6,7 @@ use polaris_game::{Bot, Item, Pet};
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
+use super::renting::let_rents_run;
 use super::{Hotel, Message, Moment};
 use crate::session::Session;
 use crate::store::StoreError;
@@ -76,6 +77,7 @@ impl Hotel {
         };
         let furniture = belongings.furniture.iter();
         studio.show(furniture.map(|item| &item.definition));
+        let_rents_run(guest, Moment::now());
         let furniture_is_awaited = guest.furniture.fill(belongings.furniture);
         let bots_are_awaited = guest.bots.fill(belongings.bots);
         let pets_are_awaited = guest.pets.fill(belongings.pets);

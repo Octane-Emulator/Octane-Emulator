@@ -185,12 +185,6 @@ fn in_words(packet: &Packet) -> String {
             let unit = body.read_i32().unwrap();
             format!("{unit} {what} {}", body.read_i32().unwrap())
         }
-        3207 => {
-            let [from_x, from_y, x, y, _, _, _, unit] =
-                std::array::from_fn(|_| body.read_i32().unwrap());
-            let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
-            format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
-        }
         909 => format!("notice {}", body.read_i32().unwrap()),
         3801 => format!("told {}", body.read_string().unwrap()),
         other => of_pets(other, &mut body),
@@ -220,6 +214,21 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
             let gate = body.read_i32().unwrap();
             let is_open = body.read_i32().unwrap() == 1;
             format!("gate {gate} {}", if is_open { "opens" } else { "shuts" })
+        }
+        2816 => {
+            let tile = body.read_i32().unwrap();
+            format!("tile {tile} is at {}", body.read_i32().unwrap())
+        }
+        3207 => {
+            let [from_x, from_y, x, y, pieces] = std::array::from_fn(|_| body.read_i32().unwrap());
+            if pieces == 1 {
+                let id = body.read_i32().unwrap();
+                let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
+                return format!("{id} rolls from {from_x},{from_y} at {from} to {x},{y} at {to}");
+            }
+            let [_, _, unit] = std::array::from_fn(|_| body.read_i32().unwrap());
+            let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
+            format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
         }
         2788 => format!("scratched {} times", body.read_i32().unwrap()),
         2824 => {

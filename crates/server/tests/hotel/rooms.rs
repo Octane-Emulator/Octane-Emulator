@@ -11,7 +11,7 @@ use crate::world::{Client, World, number};
 const FRONT: u16 = 122;
 
 /// The doorbell is off, begin, the floor plan, what is outside, rights, likes, no event.
-const AT_THE_DOOR: [u16; 7] = [3783, 758, 2031, 2454, 780, 482, 1840];
+const AT_THE_DOOR: [u16; 8] = [3783, 758, 2031, 2454, 780, 9350, 482, 1840];
 /// Heights, floor, people, where they are, which room, how thick, all about it, what is on the walls
 /// and what is on the floor.
 const INSIDE: [u16; 10] = [2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778, 2402];
@@ -38,7 +38,7 @@ async fn going_to_a_room_takes_asking_and_then_entering() {
     let world = World::with(one_room(|_| {})).await;
     let mut client = world.log_in(7).await;
     client.ask_for_room(1, "").await;
-    assert_eq!(client.hear(7).await, AT_THE_DOOR);
+    assert_eq!(client.hear(8).await, AT_THE_DOOR);
 
     client.say(2300, |_| {}).await;
     assert_eq!(client.hear(INSIDE.len()).await, INSIDE);
@@ -156,7 +156,7 @@ async fn somebody_ends_up_in_the_room_they_asked_for_last() {
     let mut client = world.log_in(7).await;
     client.ask_for_room(1, "").await;
     client.ask_for_room(2, "").await;
-    assert_eq!(client.hear(7).await, AT_THE_DOOR);
+    assert_eq!(client.hear(8).await, AT_THE_DOOR);
     client.say(2300, |_| {}).await;
     assert_eq!(number(&client.until(749).await), 2);
 }
@@ -196,7 +196,7 @@ async fn a_client_that_stutters_is_taken_there_once() {
     for _ in 0..3 {
         client.ask_for_room(1, "").await;
     }
-    assert_eq!(client.hear(7).await, AT_THE_DOOR);
+    assert_eq!(client.hear(8).await, AT_THE_DOOR);
     client.say(2300, |_| {}).await;
     client.say(2300, |_| {}).await;
     assert_eq!(client.hear(INSIDE.len()).await, INSIDE);

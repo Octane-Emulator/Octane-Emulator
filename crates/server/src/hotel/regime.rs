@@ -5,10 +5,11 @@
 //! reads what they have been told.
 
 use polaris_game::room::packet::hotel_view;
-use polaris_game::{Command, Order, Rights};
+use polaris_game::{Command, Order, Rights, Tool};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
+use super::furniture::may_build_high;
 use super::rooms::{Lookup, OpenRoom};
 use super::{Hotel, Message, Moment};
 use crate::chat::packet::muted;
@@ -434,6 +435,7 @@ impl Hotel {
         open.amend(user, &mut standing, now.seconds());
         let rights = standing.rights(&open.record, &account.rank);
         let wired = self.house.wired.pass(&open.record, standing, account);
+        let may_build = may_build_high(&account.rank, rights);
         if let Some(stay) = guest.stay_mut() {
             (stay.standing, stay.rights) = (standing, rights);
         }
@@ -442,7 +444,11 @@ impl Hotel {
             session.send(room_packet::is_owner());
         }
         session.send(room_packet::rights(rights));
+        session.send(room_packet::build_height(may_build, self.house.building));
         self.tell_room(stay.room, Command::Entitle(stay.visit, rights, wired));
+        if !may_build {
+            self.tell_room(stay.room, Command::Build(stay.visit, Tool::Height(None)));
+        }
         self.hand_keys(id, now);
         self.watch_bell(stay.room);
         if rights == Rights::Owner {

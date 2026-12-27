@@ -2,6 +2,7 @@
 
 mod bot_fidelity;
 mod bots;
+mod building;
 mod chat;
 mod chat_fidelity;
 mod dimmers;
@@ -13,6 +14,7 @@ mod orders;
 mod packet_fidelity;
 mod pet_fidelity;
 mod pets;
+mod renting;
 mod revisions;
 mod running;
 mod stage;

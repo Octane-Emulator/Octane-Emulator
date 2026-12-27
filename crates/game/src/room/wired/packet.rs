@@ -8,6 +8,7 @@ use crate::floor::{Direction, Position, height};
 use crate::furniture::wired::Bend;
 
 const MOVEMENTS: Header = Header::new(3999);
+const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
 
 /// How many pieces or people a packet can say of that they do not go the usual way.
@@ -63,6 +64,25 @@ pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, Writ
     Packet::seal(packet)
 }
 
+/// One piece slides by itself, told the way furniture on a roller is.
+///
+/// # Errors
+///
+/// None that can come of a few numbers.
+pub(super) fn rolled(slide: &Slide) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ROLLED, 56);
+    let (from, to) = (slide.from.0, slide.to.0);
+    for number in [from.x, from.y, to.x, to.y, 1] {
+        packet.write_i32(number.into());
+    }
+    packet.write_i32(slide.id.get());
+    packet.write_string(&height::text(slide.from.1))?;
+    packet.write_string(&height::text(slide.to.1))?;
+    // The roller, which is none.
+    packet.write_i32(-1);
+    Packet::seal(packet)
+}
+
 /// Somebody turns, wherever they are.
 ///
 /// # Errors
@@ -105,4 +125,25 @@ fn write_way(
     }
     packet.write_string(&height::text(from_z))?;
     packet.write_string(&height::text(to_z))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Slide, rolled};
+    use crate::{Direction, ItemId, Position};
+
+    #[test]
+    fn a_piece_that_slides_alone_is_told_as_the_emulator_tells_it() {
+        let slide = Slide {
+            id: ItemId::new(77),
+            from: (Position::new(1, 2), 0.5),
+            to: (Position::new(3, 4), 1.25),
+            rotation: Direction::North,
+            pace: 500,
+        };
+        // Written by the emulator's own class.
+        let right = b"\x00\x00\x00\x29\x0c\x87\0\0\0\x01\0\0\0\x02\0\0\0\x03\0\0\0\x04\
+            \0\0\0\x01\0\0\0\x4d\0\x030.5\0\x041.25\xff\xff\xff\xff";
+        assert!(rolled(&slide).is_ok_and(|packet| packet.frame() == right));
+    }
 }

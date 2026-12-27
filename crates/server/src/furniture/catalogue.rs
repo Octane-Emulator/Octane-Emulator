@@ -179,6 +179,16 @@ impl Catalogue {
         self.0.get(&id)
     }
 
+    /// A piece, by what it is called, in whatever letters. Of several the first counts.
+    #[must_use]
+    pub fn called(&self, name: &str) -> Option<&Article> {
+        let name = name.to_lowercase();
+        let called = self.0.values();
+        called
+            .filter(|article| article.definition.name.to_lowercase() == name)
+            .min_by_key(|article| article.definition.id)
+    }
+
     /// How many pieces there are.
     #[must_use]
     pub fn len(&self) -> usize {

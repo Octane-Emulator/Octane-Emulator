@@ -11,6 +11,7 @@ use polaris_game::room::pet::packet::NameFault;
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
+use super::renting::let_rents_run;
 use super::{Hotel, Message, Moment};
 use crate::account::Account;
 use crate::bot::packet as bot_packet;
@@ -696,6 +697,7 @@ impl Hotel {
             for (currency, _, line) in &receipt.paid {
                 guest.account.purse.settle(*currency, line);
             }
+            let_rents_run(guest, now);
             for item in items {
                 guest.furniture.add(item);
             }

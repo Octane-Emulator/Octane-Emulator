@@ -185,7 +185,8 @@ impl Site<'_> {
     }
 
     /// Something as it is once it has been moved to a square, or turned, and put at some height there.
-    /// People are not in its way.
+    /// People are not in its way. Whoever has picked how far above the floor they build has it stand there, once
+    /// it is found to be able to go where they asked.
     ///
     /// # Errors
     ///
@@ -195,7 +196,7 @@ impl Site<'_> {
         moving: &FloorItem,
         position: Position,
         rotation: Direction,
-        z: f64,
+        (z, picked): (f64, Option<f64>),
     ) -> Result<FloorItem, Refusal> {
         let is_in_the_way = self.obstacle(moving, position, rotation) == Some(Obstacle::NoRoom);
         let tiles = self.tiles(&moving.item, position, rotation)?;
@@ -205,7 +206,7 @@ impl Site<'_> {
         }
         let z = match moving.item.definition.kind.helper {
             Some(Helper::StackAndWalk) => self.builders_height(&moving.item, position, &tiles),
-            _ => z,
+            _ => picked.map_or(z, |picked| f64::from(floor) + picked),
         };
         Ok(put_down(moving, position, rotation, z.min(CEILING), floor))
     }

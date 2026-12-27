@@ -115,6 +115,20 @@ impl Through {
 }
 
 impl Manner {
+    /// The way of an effect with nothing beside it.
+    pub(super) const fn usual() -> Self {
+        Self {
+            is_usual: true,
+            is_still: false,
+            pace: Extra::USUAL_PACE,
+            carries: None,
+            through: None,
+            bend: None,
+            throws: Vec::new(),
+            firing: 0,
+        }
+    }
+
     /// What a piece goes through, if that makes any difference to it.
     fn through(&self, id: ItemId) -> Option<&Through> {
         self.through
@@ -153,6 +167,8 @@ pub(super) struct Move {
     pub(super) rotation: Direction,
     /// How high, if it is not to be on top of what is there.
     pub(super) z: Option<f64>,
+    /// How far above the floor whoever moves it has picked to build.
+    pub(super) picked: Option<f64>,
     /// Whether it slides, as far as the effect is concerned.
     pub(super) slides: bool,
 }
@@ -164,6 +180,7 @@ impl Move {
             to,
             rotation: piece.rotation,
             z: None,
+            picked: None,
             slides: true,
         }
     }
@@ -174,6 +191,7 @@ impl Move {
             to,
             rotation,
             z: None,
+            picked: None,
             slides: false,
         }
     }
@@ -528,7 +546,7 @@ impl<C: Client> Room<C> {
             };
             let site = self.whole_site(people);
             return match step.z {
-                Some(z) => site.raise(piece, step.to, step.rotation, z),
+                Some(z) => site.raise(piece, step.to, step.rotation, (z, step.picked)),
                 None => site.shift(piece, step.to, step.rotation),
             };
         }
@@ -545,7 +563,7 @@ impl<C: Client> Room<C> {
         }
         let keeps_height = through.is_some_and(|through| through.keeps_height);
         match step.z.or(keeps_height.then_some(piece.z)) {
-            Some(z) => site.raise(piece, step.to, step.rotation, z),
+            Some(z) => site.raise(piece, step.to, step.rotation, (z, step.picked)),
             None => site.shift(piece, step.to, step.rotation),
         }
     }
@@ -572,7 +590,7 @@ impl<C: Client> Room<C> {
             }
             let nobody = self.nobody();
             let site = self.whole_site(&nobody);
-            if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, z) {
+            if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, (z, None)) {
                 self.settle_piece(&piece, moved.clone(), is_redrawn, along);
                 if !is_redrawn {
                     self.wired.news.slide(&piece, &moved, pace);

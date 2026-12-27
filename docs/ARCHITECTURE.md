@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 443 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 454 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 794 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 806 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -444,8 +444,8 @@ on speaking; "for ever" is ten years; and nobody is told when nobody is banned.
 | Whoever is banned while their client puts the room up | gets in | is turned away |
 | A ban of somebody whose rank goes anywhere | is lifted when they come to the door | does nothing to them, and stays on the list until it ends |
 
-Not here yet: the Kick Wars switch, with which everybody may show out everybody; the height people build at,
-which their client is told with their rights; achievements for it, plugins that may stop it, and mutes by
+Not here yet: the Kick Wars switch, with which everybody may show out everybody;
+achievements for it, plugins that may stop it, and mutes by
 wired.
 
 ## Before the door of a room
@@ -1045,6 +1045,19 @@ Everybody in the room is told of the colour, and of the words only when they rea
 off, and is deleted then; a photo as well. `:multi` opens the same window for up to ten commands at once, where whatever
 cannot be done is passed over in silence.
 
+**People build at a height of their own.** [`room/building.rs`](../crates/game/src/room/building.rs) keeps for everybody how high above the floor
+they put things down, and whether what they put down may be walked under. It also sets the tiles that say how high the next
+piece comes to stand, taking along whoever and whatever is on them, and puts a piece exactly where the client says. Who may pick a
+height is for the hotel to say: whoever has rights in the room and `cmd_buildheight`. It tells clients so behind everything it
+tells them of their rights. `building.cmd_buildheight.min_height` and `max_height` say how far that goes. The packets were
+compared with what the emulator's own classes write, and the rest was read from the Java.
+
+**What is rented is counted down where it is.** The database has when it runs out; a room and an inventory have how many
+seconds are left. Every half a minute whoever has it takes away what has run out, and only then does the row go, unless the
+rent has been put off meanwhile. Renting something for longer, or having it for good, costs what the shop asks for just one copy, and is paid and
+written down in one step ([`hotel/renting.rs`](../crates/server/src/hotel/renting.rs)). The price was compared with what the emulator's own class writes, and
+the rest was read from the Java.
+
 **Its drawing says which ways a piece can face.** Nothing in the database does. The files the clients fetch
 hold it, and a hotel that has them names their folder in `furni.directions.assets_dir`, or in the camera's
 setting for the same. A thread of its own, the studio, looks into the drawing of a piece the first time a room
@@ -1078,9 +1091,12 @@ Where this differs from the emulator, on purpose:
 | Furniture of a group with a colour that the hotel does not have any more | cannot be told of, and nor can the room it is in | is told of without that colour |
 | How long the text on a note may be when the hotel does not say | nothing at all | 366 signs, as in the settings it comes with |
 | A drawing nobody has looked at yet | is waited for for 50 milliseconds, or as long as `furni.directions.wait_ms` says | is not waited for: the piece faces every way until it is known |
+| Setting a tile that says how high things stand | the heights of its squares are sent twice | once |
+| Something rented for longer whose owner puts it down or picks it up at the same moment | may keep its old time until the room is opened again | has the new time wherever it is |
+| What is paid for renting something longer | is taken before the new time is saved, which can fail | both happen or neither does |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games, the height people build at, and the countdown of what is rented.
+Not here yet: the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 

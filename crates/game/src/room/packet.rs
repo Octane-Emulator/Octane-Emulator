@@ -39,6 +39,7 @@ const GROUP_BADGES: Header = Header::new(2402);
 const USER_REMOVED: Header = Header::new(2661);
 const WHISPER: Header = Header::new(2704);
 const HEIGHT_MAP: Header = Header::new(2753);
+const LEVEL: Header = Header::new(2816);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
 
@@ -57,6 +58,18 @@ const BOT_SKILLS_OFFERED: [i16; 11] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11];
 /// Those of them that take something to go with them, which the client makes buttons of. There is
 /// nothing to go with them here, so the buttons would be empty.
 const BOT_SKILLS_WITH_DATA: [i16; 2] = [7, 8];
+
+/// How high, in hundredths, somebody has set things to be placed on a tile.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn level(tile: ItemId, height: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LEVEL, 8);
+    packet.write_i32(tile.get());
+    packet.write_i32(height);
+    Packet::seal(packet)
+}
 
 /// Sends the client back to the hotel view.
 ///

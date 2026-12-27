@@ -3,6 +3,7 @@
 use polaris_protocol::Packet;
 
 use super::bearing::Bearing;
+use super::building::Tools;
 use super::chat::{Ears, Glance, Presence};
 use super::ground::Ground;
 use super::group::Keys;
@@ -107,6 +108,8 @@ pub(super) struct Visitor<C> {
     pub(super) by: Option<ItemId>,
     /// They are on their way through a teleporter, and walk nowhere.
     pub(super) is_travelling: bool,
+    /// What they build with.
+    pub(super) tools: Tools,
     /// They leap to where they click, and do not walk there.
     pub(super) leaps: bool,
     /// How many cycles they have left to walk out of the door, having been told to leave.

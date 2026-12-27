@@ -99,7 +99,7 @@ pub struct Item {
     pub state: String,
     /// Which copy of a limited edition it is, if it is one.
     pub limited: Option<Limited>,
-    /// How many seconds it is still rented for, or `-1` if it is not rented.
+    /// How many seconds it is still rented for, or `-1` if it is not rented. Whoever has it counts them down.
     pub rented_for: i32,
     /// Whether people may walk under it where it is high enough, in a room that does not allow it
     /// everywhere.

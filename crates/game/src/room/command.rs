@@ -6,6 +6,7 @@ use std::sync::Arc;
 use polaris_protocol::Packet;
 
 use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
+use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
 use super::chore::Handling;
 use super::dimming::Dimming;
@@ -117,6 +118,17 @@ pub enum Command<C> {
     Place(VisitId, Box<Item>, Placement),
     /// Somebody moves something on the floor, or turns it.
     Move(VisitId, ItemId, Position, Direction),
+    /// Somebody builds with something else from now on. Who may is for whoever asks to know.
+    Build(VisitId, Tool),
+    /// Somebody sets how high things are placed on a tile that says so.
+    SetLevel(VisitId, ItemId, Level),
+    /// Somebody puts something that is on the floor exactly somewhere.
+    PutAt(VisitId, ItemId, ExactSpot),
+    /// Somebody wants to rent something of theirs for longer, or, if this is so, to have it for good. It is
+    /// answered with [`Entry::RentAsked`](super::Entry::RentAsked).
+    AskRent(VisitId, ItemId, bool),
+    /// Something is rented for so many seconds from now on, or, below zero, not any more.
+    Rent(ItemId, i32),
     /// Somebody moves something on a wall.
     MoveOnWall(VisitId, ItemId, WallPlace),
     /// Somebody picks something up.

@@ -32,6 +32,7 @@ use crate::club::{Choice, Joined, Joining, Limits};
 use crate::command;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
+use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
@@ -405,6 +406,22 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn discard(&self, item: ItemId) -> Result<(), StoreError>;
+
+    /// Forgets a copy whose rent has run out by now, in seconds since 1970, unless it has been rented for longer
+    /// meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError>;
+
+    /// Has somebody rent a copy of theirs for longer, or have it for good, and pay for it. `None` when it has run
+    /// out already or they cannot pay.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn extend_rent(&self, extension: &Extension) -> Result<Option<Extended>, StoreError>;
 
     /// Notes what a wired box is set to.
     ///

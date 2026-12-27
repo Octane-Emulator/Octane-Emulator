@@ -90,6 +90,9 @@ impl Settings {
     }
 }
 
+/// How high anything in a room may stand.
+const HIGHEST: i32 = 80;
+
 /// What may be written on the notes on the walls.
 #[derive(Debug, Clone, Default)]
 pub struct NoteCare {
@@ -139,6 +142,8 @@ pub struct House {
     pub daily_respects: i32,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
+    /// From how far under the floor to how far above it people may pick a height to build at.
+    pub building: (i32, i32),
     /// Where its drawings are.
     pub drawings: Drawings,
     /// Where the hotel is, for the time of day.
@@ -248,6 +253,7 @@ impl House {
                 notes: settings.number("hotel.room.stickies.max", 200),
                 under_people: settings.flag("wired.place.under", false),
             },
+            building: building(settings),
             timezone: settings.text("hotel.timezone", "UTC"),
             idling: IdleRules {
                 sleep_after: settings.number("hotel.roomuser.idle.cycles", 240),
@@ -391,6 +397,14 @@ fn pet_care(settings: &Settings) -> PetCare {
             obeys: settings.number("pet.command.base_obey_chance", otherwise.obeys),
         },
     }
+}
+
+/// From where to where people may pick a height to build at. It is never above the floor that it begins, and never
+/// below it that it ends.
+fn building(settings: &Settings) -> (i32, i32) {
+    let least = settings.number("building.cmd_buildheight.min_height", 0);
+    let most = settings.number("building.cmd_buildheight.max_height", HIGHEST);
+    (least.clamp(-HIGHEST, 0), most.clamp(0, HIGHEST))
 }
 
 fn wired_care(settings: &Settings) -> WiredCare {

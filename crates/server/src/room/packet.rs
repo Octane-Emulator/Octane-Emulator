@@ -8,6 +8,7 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::line::{Aim, Position};
 use super::{Papers, RoomRecord, Standing, estate};
 
+const BUILD_HEIGHT: Header = Header::new(9350);
 const RIGHTS: Header = Header::new(780);
 const IS_OWNER: Header = Header::new(339);
 const ROOM_DATA: Header = Header::new(687);
@@ -193,6 +194,20 @@ pub fn is_owner() -> Result<Packet, WriteError> {
 pub fn rights(rights: Rights) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(RIGHTS);
     packet.write_i32(rights.level());
+    Packet::seal(packet)
+}
+
+/// Whether somebody may build at a height of their own, and from how far under the floor to how far above it
+/// that goes.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn build_height(may: bool, (least, most): (i32, i32)) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(BUILD_HEIGHT, 9);
+    packet.write_bool(may);
+    packet.write_i32(least);
+    packet.write_i32(most);
     Packet::seal(packet)
 }
 

@@ -9,10 +9,11 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::dimmer::{Light, Lights};
 use super::gift::Gift;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
-use super::kind::{Nature, Shown};
+use super::kind::{Helper, Nature, Shown};
 use super::note;
 use super::placing::Refusal;
 use crate::floor::{Tile, height};
+use crate::room::has_many;
 
 const STACK_HEIGHTS: Header = Header::new(558);
 const WALL_ITEMS: Header = Header::new(1369);
@@ -141,7 +142,8 @@ pub fn floor_item_removed(item: &FloorItem) -> Result<Packet, WriteError> {
     floor_item_gone(item, item.item.owner.id)
 }
 
-/// The box of a gift is gone that has been opened. It goes to nobody.
+/// Something is gone from the floor that goes to nobody: the box of a gift that has been opened, or what was
+/// only rented.
 ///
 /// # Errors
 ///
@@ -382,6 +384,7 @@ fn floor_item(
     packet.write_i32(match definition.kind.extra {
         _ if definition.kind.shown == Shown::Gift => Gift::read(&item.state).look(),
         1 if !is_new => 0,
+        _ if definition.kind.helper == Some(Helper::Walk) => has_many(floor).into(),
         extra => extra,
     });
     state(packet, item)?;

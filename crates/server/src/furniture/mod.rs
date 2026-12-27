@@ -6,6 +6,7 @@
 
 pub mod drawing;
 pub mod packet;
+pub mod rental;
 
 mod catalogue;
 mod category;

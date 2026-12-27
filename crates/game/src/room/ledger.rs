@@ -43,6 +43,11 @@ pub enum Entry {
     GivenUp(VisitId, Box<Item>),
     /// It was torn off the wall, and is no more.
     Discarded(ItemId),
+    /// Its rent has run out, and it is no more. This user had it.
+    RanOut(ItemId, i32),
+    /// Somebody wants to rent something of theirs for longer, or, if this is so, to have it for good. It is
+    /// a copy of this piece of furniture.
+    RentAsked(VisitId, ItemId, i32, bool),
     /// Somebody has touched the pole for notes, and is to be told what it is for.
     TouchedPole(VisitId),
     /// Whoever's gift it is has opened it. What is in it is theirs from now on, and the box is no

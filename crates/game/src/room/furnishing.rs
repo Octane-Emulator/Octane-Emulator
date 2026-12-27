@@ -72,10 +72,11 @@ impl<C: Client> Room<C> {
         let z = self
             .site(&self.others(visit))
             .place(item, position, rotation)?;
+        let z = self.built_at(visit, &Placement::Floor(position, rotation), z);
 
         let mut item = item.clone();
         // It is up to whoever puts it down again whether people may walk under it.
-        item.allows_underpass = false;
+        item.allows_underpass = self.tools_of(visit).allows_underpass;
         item.stage = Stage::Untouched;
         if is_box(&item) {
             DARK.clone_into(&mut item.state);
@@ -156,7 +157,7 @@ impl<C: Client> Room<C> {
             self.tell_one(visit, packet::floor_item_changed(&moving));
             return;
         };
-        let moved = match moved {
+        let mut moved = match moved {
             Ok(moved) => moved,
             Err(why) => {
                 self.refuse(visit, why);
@@ -164,6 +165,8 @@ impl<C: Client> Room<C> {
                 return;
             }
         };
+
+        moved.item.allows_underpass |= self.tools_of(visit).allows_underpass;
 
         let mut squares: Vec<Position> = moving.footprint().chain(moved.footprint()).collect();
         squares.sort_unstable();
@@ -235,11 +238,24 @@ impl<C: Client> Room<C> {
 
     /// Takes something out of the room, for everybody to see.
     pub(super) fn take_out(&mut self, id: ItemId) -> Option<Item> {
+        self.remove(id, packet::floor_item_removed)
+    }
+
+    /// Takes something out of the room that goes to nobody.
+    pub(super) fn do_away_with(&mut self, id: ItemId) -> Option<Item> {
+        self.remove(id, packet::box_removed)
+    }
+
+    fn remove(
+        &mut self,
+        id: ItemId,
+        news: fn(&FloorItem) -> Result<Packet, WriteError>,
+    ) -> Option<Item> {
         self.free_fixture(id);
         self.wired.forget(id);
         self.stop_work(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
-            self.see_gone(&taken, packet::floor_item_removed(&taken));
+            self.see_gone(&taken, news(&taken));
             put_at_rest(&mut taken.item);
             return Some(taken.item);
         }
@@ -649,7 +665,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Whether a square is floor somebody may put something on.
-    fn check_floor(&self, visit: VisitId, position: Position) -> Result<(), Refusal> {
+    pub(super) fn check_floor(&self, visit: VisitId, position: Position) -> Result<(), Refusal> {
         let tile = self.ground.layout.tile(position).ok_or(Refusal::NoSpace)?;
         if tile.state() == TileState::Invalid {
             return Err(Refusal::NoSpace);
@@ -665,7 +681,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Where everybody stands but one.
-    fn others(&self, visit: VisitId) -> Occupied {
+    pub(super) fn others(&self, visit: VisitId) -> Occupied {
         let mut others = self.ground.occupied.clone();
         if let Some(visitor) = self.visitor(visit) {
             others.remove(visitor.unit.position());
@@ -674,7 +690,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The room as somebody finds it who wants to put something in it.
-    const fn site<'a>(&'a self, others: &'a Occupied) -> Site<'a> {
+    pub(super) const fn site<'a>(&'a self, others: &'a Occupied) -> Site<'a> {
         Site {
             layout: &self.ground.layout,
             arrangement: &self.ground.arrangement,

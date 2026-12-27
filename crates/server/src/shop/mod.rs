@@ -192,6 +192,8 @@ pub struct Assortment {
 #[derive(Debug, Clone, Default)]
 struct Shelves {
     pages: HashMap<i32, Page>,
+    /// Their numbers, in the order the emulator goes through them.
+    order: Vec<i32>,
     /// The pages under none.
     top: Vec<i32>,
     offers: BTreeMap<i32, Offer>,
@@ -376,6 +378,40 @@ impl Shop {
     #[must_use]
     pub fn offer(&self, wing: Wing, id: i32) -> Option<&Offer> {
         self.shelves(wing).offers.get(&id)
+    }
+
+    /// The offer of just one copy of a piece, to rent or for good, that somebody of this rank may take, in the club
+    /// or not. One a client can look up comes before one it cannot.
+    #[must_use]
+    pub fn rental(
+        &self,
+        article: i32,
+        is_rent: bool,
+        rank: i32,
+        is_in_club: bool,
+    ) -> Option<&Offer> {
+        let shelves = self.shelves(Wing::Normal);
+        let pages = shelves.order.iter().filter_map(|id| shelves.pages.get(id));
+        let offers = pages
+            .filter(|page| page.serves(rank, is_in_club))
+            .flat_map(|page| &page.unsorted)
+            .filter_map(|id| shelves.offers.get(id));
+        let mut hidden = None;
+        for offer in offers {
+            let record = &offer.record;
+            let will_do = (record.rented_for > 0) == is_rent
+                && record.amount == 1
+                && !offer.is_limited()
+                && offer.articles == [article]
+                && (!record.is_for_the_club || is_in_club);
+            if will_do && record.is_cheaper_by_the_dozen {
+                return Some(offer);
+            }
+            if will_do && hidden.is_none() {
+                hidden = Some(offer);
+            }
+        }
+        hidden
     }
 
     /// An offer that is on no page but is given to the club.
@@ -595,7 +631,7 @@ impl Shelves {
         let order = shelves.put_up(pages, care);
         let mut on_pages = shelves.fill(offers, catalogue);
 
-        for id in order {
+        for &id in &order {
             let Some(page) = shelves.pages.get(&id) else {
                 continue;
             };
@@ -619,6 +655,7 @@ impl Shelves {
             sort(&mut sold, care);
             page.offers = sold.iter().map(|offer| offer.record.id).collect();
         }
+        shelves.order = order;
         shelves
     }
 

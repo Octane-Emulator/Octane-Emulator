@@ -140,7 +140,7 @@ fn first<const COUNT: usize>(pauses: [Option<Duration>; COUNT]) -> Option<Durati
 }
 
 /// A square that is on no floor.
-const NOWHERE: Position = Position::new(u16::MAX, u16::MAX);
+pub(super) const NOWHERE: Position = Position::new(u16::MAX, u16::MAX);
 
 /// The square a client means nothing by.
 const CORNER: Position = Position::new(0, 0);
@@ -498,7 +498,7 @@ fn said(
     }))
 }
 
-fn position(body: &mut PacketReader<'_>) -> Result<Option<Position>, ReadError> {
+pub(super) fn position(body: &mut PacketReader<'_>) -> Result<Option<Position>, ReadError> {
     let (x, y) = (body.read_i32()?, body.read_i32()?);
     Ok(u16::try_from(x)
         .ok()

@@ -216,6 +216,31 @@ impl Booking {
         }
     }
 
+    /// What somebody pays to rent something for longer or to have it for good: so many credits, and so much of
+    /// another currency. What is nothing is not booked.
+    #[must_use]
+    pub fn for_rent(user: i32, credits: i32, (currency, points): (Currency, i32)) -> Vec<Self> {
+        let part = |currency, price: i32, suffix: &str| Self {
+            name: Name::New(format!("catalog-payment:{user}"), suffix.to_owned()),
+            what: "catalog_payment_reserve",
+            note: format!("catalog-payment:{user}"),
+            ..Self::grant(
+                user,
+                currency,
+                price.saturating_neg(),
+                "catalog.payment.reserve",
+            )
+        };
+        let mut parts = Vec::new();
+        if credits != 0 {
+            parts.push(part(Currency::CREDITS, credits, ":credits"));
+        }
+        if points != 0 {
+            parts.push(part(currency, points, ":points"));
+        }
+        parts
+    }
+
     /// Both sides of what one pays the other.
     #[must_use]
     pub fn payment(from: i32, to: i32, currency: Currency, amount: i32) -> [Self; 2] {

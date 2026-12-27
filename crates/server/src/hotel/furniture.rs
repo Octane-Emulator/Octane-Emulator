@@ -5,13 +5,28 @@ use std::sync::Arc;
 use polaris_game::furniture::packet as room_packet;
 use polaris_game::furniture::placing::Refusal;
 use polaris_game::furniture::{Mount, Nature};
-use polaris_game::{Command, Dimming, Entry, Item, ItemId, Placement, Rights, VisitId};
+use polaris_game::{
+    Command, Dimming, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool, VisitId,
+};
 use polaris_net::ConnectionId;
 
+use super::renting::let_rents_run;
 use super::{Hotel, Moment};
+use crate::account::Rank;
 use crate::furniture::packet;
 use crate::room::occupant::Occupant;
 use crate::session::{FurnitureRequest, Session};
+
+/// Who may do anything in any room.
+const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
+
+/// Who may build at a height of their own, where they have rights.
+const BUILDS_HIGH: &str = "cmd_buildheight";
+
+/// Whether somebody of this rank may build at a height of their own in a room where they may do this much.
+pub(super) fn may_build_high(rank: &Rank, rights: Rights) -> bool {
+    rights != Rights::None && rank.holds_in_room(BUILDS_HIGH, true)
+}
 
 impl Hotel {
     /// A client wants to know what furniture somebody has.
@@ -26,7 +41,10 @@ impl Hotel {
         };
         let packets = session
             .guest()
-            .and_then(|guest| guest.furniture.list())
+            .and_then(|guest| {
+                let_rents_run(guest, Moment::now());
+                guest.furniture.list()
+            })
             .map(|items| packet::inventory(&items, &self.catalogue));
         match packets {
             Some(Ok(packets)) => packets
@@ -60,6 +78,7 @@ impl Hotel {
             // The client asks for that in another way.
             return;
         }
+        let_rents_run(guest, Moment::now());
         let Some(sent) = guest.furniture.send(item, visit) else {
             return;
         };
@@ -96,8 +115,62 @@ impl Hotel {
                 self.act(id, |visit| Command::Relink(visit, one, other));
             }
             FurnitureRequest::Dim(dimming) => self.dim(id, dimming, now),
+            FurnitureRequest::Underpass(allows) => {
+                self.act(id, |visit| Command::Build(visit, Tool::Underpass(allows)));
+            }
+            FurnitureRequest::PickHeight(height) => self.pick_height(id, height),
+            FurnitureRequest::SetLevel(item, level) => {
+                self.act(id, |visit| Command::SetLevel(visit, item, level));
+            }
+            FurnitureRequest::PutAt(item, square, rotation, z) => {
+                let spot = ExactSpot {
+                    square,
+                    rotation,
+                    z: f64::from(z) / 10_000.0,
+                    may_choose_height: self.may_choose_height(id),
+                };
+                self.act(id, |visit| Command::PutAt(visit, item, spot));
+            }
+            FurnitureRequest::PriceRent {
+                hangs,
+                name,
+                is_for_good,
+            } => self.price_rent(id, hangs, &name, is_for_good, now),
+            FurnitureRequest::Rent(item, is_for_good) => {
+                self.act(id, |visit| Command::AskRent(visit, item, is_for_good));
+            }
+            FurnitureRequest::RentHeld(item, is_for_good) => {
+                self.rent_held(id, item, is_for_good, now);
+            }
             request => self.with_note(id, request, now),
         }
+    }
+
+    /// Whether somebody may build at a height of their own where they are.
+    fn may_build_high(&self, id: ConnectionId) -> bool {
+        self.guest(id).is_some_and(|guest| {
+            let stay = guest.stay();
+            stay.is_some_and(|stay| may_build_high(&guest.account.rank, stay.rights))
+        })
+    }
+
+    fn may_choose_height(&self, id: ConnectionId) -> bool {
+        let guest = self.guest(id);
+        self.may_build_high(id)
+            || guest.is_some_and(|guest| guest.account.rank.holds(OWNS_ANY_ROOM))
+    }
+
+    /// Somebody picks how far above the floor they build, in hundredths, or builds on top of what is there again.
+    fn pick_height(&self, id: ConnectionId, height: Option<i32>) {
+        if height.is_some() && !self.may_build_high(id) {
+            return;
+        }
+        let (least, most) = self.house.building;
+        let height = height.map(|height| {
+            let height = f64::from(height) / 100.0;
+            height.min(f64::from(most)).max(f64::from(least))
+        });
+        self.act(id, |visit| Command::Build(visit, Tool::Height(height)));
     }
 
     /// Somebody does something with the dimmer of the room they are in.
@@ -157,6 +230,8 @@ impl Hotel {
             | Entry::Boarded(..)
             | Entry::Hopped(..)
             | Entry::Discarded(_)
+            | Entry::RanOut(..)
+            | Entry::RentAsked(..)
             | Entry::TouchedPole(_)
             | Entry::Departed(_)
             | Entry::Relinked(..)
@@ -185,6 +260,7 @@ impl Hotel {
             _ => packet::out_of_date(),
         });
         if let Some(guest) = session.guest() {
+            let_rents_run(guest, Moment::now());
             guest.furniture.add(item);
         }
     }
@@ -200,6 +276,7 @@ impl Hotel {
         session.send(packet::items_are_new(items.iter().map(|item| item.id)));
         session.send(packet::out_of_date());
         if let Some(guest) = session.guest() {
+            let_rents_run(guest, Moment::now());
             for item in items {
                 guest.furniture.add(item);
             }

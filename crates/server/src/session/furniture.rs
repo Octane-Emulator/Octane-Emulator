@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use polaris_game::furniture::{Light, WallPlace};
-use polaris_game::{Dimming, Handling, ItemId};
+use polaris_game::{Dimming, Direction, Handling, ItemId, Level, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 const PUT_DICE_BACK: Header = Header::new(1533);
@@ -20,6 +20,17 @@ const LOOK_AT_DIMMER: Header = Header::new(2813);
 const RELINK: Header = Header::new(10302);
 const PASS_THROUGH: Header = Header::new(2765);
 const SHUFFLE: Header = Header::new(3617);
+const PICK_HEIGHT: Header = Header::new(9351);
+const UNDERPASS: Header = Header::new(7022);
+const SET_LEVEL: Header = Header::new(3839);
+const NUDGE_LEVEL: Header = Header::new(2687);
+const PUT_AT: Header = Header::new(10019);
+const PRICE_RENT: Header = Header::new(2518);
+const RENT: Header = Header::new(1071);
+const RENT_HELD: Header = Header::new(2115);
+
+/// The height a client asks for that wants a tile on top of what is under it.
+const ON_TOP: i32 = -100;
 
 /// What a client writes on in place of a note for several commands at once.
 const COMMANDS: i32 = -1234;
@@ -27,7 +38,10 @@ const COMMANDS: i32 = -1234;
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
-        ROLL_DICE | SPIN_WHEEL | PASS_THROUGH | WRITE_NOTE => Some(Duration::from_millis(100)),
+        ROLL_DICE | SPIN_WHEEL | PASS_THROUGH | WRITE_NOTE | PICK_HEIGHT | PUT_AT => {
+            Some(Duration::from_millis(100))
+        }
+        UNDERPASS => Some(Duration::from_millis(250)),
         SHUFFLE | SWITCH_DIMMER | STICK_NOTE | LEAVE_NOTE => Some(Duration::from_millis(500)),
         RELINK => Some(Duration::from_secs(1)),
         _ => None,
@@ -55,6 +69,28 @@ pub enum FurnitureRequest {
     ReadNote(ItemId),
     /// Somebody tears something off a wall.
     TearOff(ItemId),
+    /// Somebody picks how far above the floor they build, in hundredths, or builds as usual again.
+    PickHeight(Option<i32>),
+    /// Somebody wants what they put down to be walked under, or not any more.
+    Underpass(bool),
+    /// Somebody sets how high things are placed on a tile.
+    SetLevel(ItemId, Level),
+    /// Somebody puts something on the floor exactly somewhere: on a square, facing some way, and so many
+    /// ten-thousandths high.
+    PutAt(ItemId, Position, Direction, i32),
+    /// Somebody asks what it costs to rent something for longer, or to have it for good.
+    PriceRent {
+        /// Whether it hangs on a wall.
+        hangs: bool,
+        /// What it is called.
+        name: String,
+        /// Whether it is for good.
+        is_for_good: bool,
+    },
+    /// Somebody wants to rent something in the room for longer, or, if this is so, to have it for good.
+    Rent(ItemId, bool),
+    /// The same for something they have with them.
+    RentHeld(ItemId, bool),
 }
 
 impl FurnitureRequest {
@@ -63,6 +99,9 @@ impl FurnitureRequest {
         header: Header,
         body: &mut PacketReader<'_>,
     ) -> Result<Option<Self>, ReadError> {
+        if let Some(request) = Self::read_building(header, body)? {
+            return Ok(Some(request));
+        }
         let handling = match header {
             ROLL_DICE => Handling::Roll,
             PUT_DICE_BACK => Handling::PutBack,
@@ -104,6 +143,58 @@ impl FurnitureRequest {
             _ => return Ok(None),
         };
         Ok(Some(Self::Handle(ItemId::new(body.read_i32()?), handling)))
+    }
+}
+
+impl FurnitureRequest {
+    /// Reads what somebody asks who builds, or who rents what they build with.
+    fn read_building(
+        header: Header,
+        body: &mut PacketReader<'_>,
+    ) -> Result<Option<Self>, ReadError> {
+        Ok(Some(match header {
+            PICK_HEIGHT => {
+                let is_picked = body.read_bool()?;
+                let height = body.read_i32()?;
+                Self::PickHeight(is_picked.then_some(height))
+            }
+            UNDERPASS => Self::Underpass(body.read_bool()?),
+            SET_LEVEL => {
+                let (tile, height) = (ItemId::new(body.read_i32()?), body.read_i32()?);
+                // Only somebody who has ticked something else says this.
+                let is_multiple = body.read_bool().ok();
+                let level = if height == ON_TOP {
+                    Level::OnTop(is_multiple)
+                } else {
+                    Level::At(height, is_multiple)
+                };
+                Self::SetLevel(tile, level)
+            }
+            NUDGE_LEVEL => {
+                let tile = ItemId::new(body.read_i32()?);
+                let goes_down = body.read_bool()?;
+                Self::SetLevel(tile, if goes_down { Level::Down } else { Level::Up })
+            }
+            PUT_AT => {
+                let item = ItemId::new(body.read_i32()?);
+                let square = super::request::position(body)?.unwrap_or(super::request::NOWHERE);
+                let z = body.read_i32()?;
+                let rotation = Direction::from_rotation(body.read_i32()?);
+                Self::PutAt(item, square, rotation, z)
+            }
+            PRICE_RENT => Self::PriceRent {
+                hangs: body.read_bool()?,
+                name: body.read_string()?.into_owned(),
+                is_for_good: body.read_bool()?,
+            },
+            RENT => {
+                // Whether it hangs on a wall, which its number says as well.
+                body.read_bool()?;
+                Self::Rent(ItemId::new(body.read_i32()?), body.read_bool()?)
+            }
+            RENT_HELD => Self::RentHeld(ItemId::new(body.read_i32()?), body.read_bool()?),
+            _ => return Ok(None),
+        }))
     }
 }
 

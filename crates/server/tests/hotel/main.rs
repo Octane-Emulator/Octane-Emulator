@@ -9,6 +9,7 @@
 
 mod account;
 mod bots;
+mod building;
 mod bundles;
 mod buying;
 mod chat;
@@ -42,6 +43,7 @@ mod pets;
 mod reception;
 mod reception_memory;
 mod regime;
+mod renting;
 mod rooms;
 mod settings;
 mod shop;

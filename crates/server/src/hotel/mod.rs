@@ -36,6 +36,7 @@ mod notes;
 mod pets;
 mod reception;
 mod regime;
+mod renting;
 mod rooms;
 mod sanctions;
 mod settings;
@@ -336,6 +337,8 @@ pub enum Message {
         /// What came of it.
         verdict: Result<Verdict, StoreError>,
     },
+    /// Somebody has rented something for longer, or has it for good.
+    Renewed(Box<renting::Renewal>),
     /// Something has become of what somebody gives somebody.
     Gift(Box<gifts::News>),
     /// Something has become of somebody's membership of a club.
@@ -509,6 +512,8 @@ pub struct Hotel {
     opened_at: Instant,
     /// When what is too old is thrown away.
     cleans_at: Instant,
+    /// When it is next looked what of all that people have with them is not rented any more.
+    rents_at: Instant,
     /// Everybody who trades.
     trades: Vec<Trade>,
     /// When everybody is next given what for.
@@ -592,6 +597,9 @@ impl Hotel {
             cleans_at: Instant::now()
                 .checked_add(BETWEEN_CLEANINGS)
                 .unwrap_or_else(Instant::now),
+            rents_at: Instant::now()
+                .checked_add(renting::BETWEEN_LOOKS)
+                .unwrap_or_else(Instant::now),
             closes_at: None,
             raffles: HashMap::new(),
             clubs_at: None,
@@ -611,6 +619,7 @@ impl Hotel {
                 Next::Turn => {
                     self.take_turns(Moment::now());
                     self.clean_up(Moment::now());
+                    self.collect_rents(Moment::now());
                     self.pay_out(Moment::now());
                     self.draw_lots(Moment::now());
                     self.close_clubs(Moment::now());
@@ -653,7 +662,7 @@ impl Hotel {
             .into_iter()
             .chain(self.closes_at)
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
-            .chain([self.cleans_at])
+            .chain([self.cleans_at, self.rents_at])
             .chain(self.clubs_at)
             .chain(self.office.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
@@ -727,6 +736,7 @@ impl Hotel {
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Money(news) => self.money_moved(news),
             Message::Buying(news) => self.buying_moved(*news, now),
+            Message::Renewed(renewal) => self.renewed(*renewal, now),
             Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),

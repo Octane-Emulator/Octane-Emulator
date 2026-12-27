@@ -37,10 +37,8 @@ impl Hotel {
             FurnitureRequest::TearOff(item) => {
                 self.act(id, |visit| Command::TearOff(visit, item));
             }
-            FurnitureRequest::Stick(_, None)
-            | FurnitureRequest::Handle(..)
-            | FurnitureRequest::Relink(..)
-            | FurnitureRequest::Dim(_) => {}
+            // What there is no place for, and what is not about notes.
+            _ => {}
         }
     }
 

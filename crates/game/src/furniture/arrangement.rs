@@ -134,6 +134,34 @@ impl Arrangement {
         }
     }
 
+    fn all_mut(&mut self) -> impl Iterator<Item = &mut Item> {
+        let floor = self.floor.values_mut().map(|item| &mut item.item);
+        floor.chain(self.walls.values_mut().map(|item| &mut item.item))
+    }
+
+    /// Lets so many seconds go by for everything that is rented.
+    pub(crate) fn count_down(&mut self, seconds: u32) {
+        let seconds = i32::try_from(seconds).unwrap_or(i32::MAX);
+        for item in self.all_mut().filter(|item| item.rented_for > 0) {
+            item.rented_for = item.rented_for.saturating_sub(seconds).max(0);
+        }
+    }
+
+    /// Whatever is not rented any more, and whose it was.
+    pub(crate) fn run_out(&self) -> Vec<(ItemId, i32)> {
+        let floor = self.floor.values().map(|item| &item.item);
+        let all = floor.chain(self.walls.values().map(|item| &item.item));
+        let over = all.filter(|item| item.rented_for == 0);
+        over.map(|item| (item.id, item.owner.id)).collect()
+    }
+
+    /// Something is rented for so many seconds from now on, or below zero is its owner's for good.
+    pub(crate) fn rent(&mut self, id: ItemId, seconds: i32) {
+        if let Some(item) = self.all_mut().find(|item| item.id == id) {
+            item.rented_for = seconds;
+        }
+    }
+
     /// Has a teleporter lead to another, or nowhere.
     pub(crate) fn link(&mut self, id: ItemId, to: Option<ItemId>) {
         if let Some(item) = self.floor.get_mut(&id) {

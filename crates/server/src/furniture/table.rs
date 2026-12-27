@@ -11,7 +11,9 @@ use polaris_game::furniture::{
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
+use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Make, Place, Sort, StoredItem};
+use crate::purse::{Verdict, table::book_within};
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -188,6 +190,42 @@ pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
              wired_data = IF(?, '', wired_data) \
          WHERE id = ?",
         (item.owner.id, &item.state, is_wired, item.id.get()),
+    )?)
+}
+
+/// Has somebody rent a copy of theirs for longer, or have it for good, and pay for it. Nothing comes of it when
+/// it has run out or they cannot pay.
+pub(crate) fn extend_rent(
+    conn: &mut Conn,
+    extension: &Extension,
+) -> Result<Option<Extended>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let before: Option<i64> = work.exec_first(
+        "SELECT expires FROM items WHERE id = ? AND user_id = ? FOR UPDATE",
+        (extension.item.get(), extension.user),
+    )?;
+    let Some(before) = before.filter(|&before| before > extension.now) else {
+        work.rollback()?;
+        return Ok(None);
+    };
+    let Verdict::Done(lines) = book_within(&mut work, &extension.bookings)? else {
+        work.rollback()?;
+        return Ok(None);
+    };
+    let until = extension.until(before);
+    work.exec_drop(
+        "UPDATE items SET expires = ? WHERE id = ?",
+        (until.unwrap_or(-1), extension.item.get()),
+    )?;
+    work.commit()?;
+    Ok(Some(Extended { until, lines }))
+}
+
+/// Deletes a copy whose rent has run out, unless it has been rented for longer meanwhile.
+pub(crate) fn discard_run_out(conn: &mut Conn, item: i32, now: i64) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "DELETE FROM items WHERE id = ? AND expires > 0 AND expires <= ?",
+        (item, now.saturating_add(rental::SLACK)),
     )?)
 }
 

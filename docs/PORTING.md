@@ -7,11 +7,11 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**280 of 719** headers a client may send are read.
+**288 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
-| rooms/items | 22 | 55 | AdvertisingSave, ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions and 27 more |
+| rooms/items | 27 | 55 | AdvertisingSave, ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions and 22 more |
 | wired | 7 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredAllVariablesRequest, WiredApplySetConditions, WiredArrayInspectionRequest and 36 more |
 | users | 6 | 45 | ActivateEffect, AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername and 33 more |
 | housekeeping | 34 | 34 |  |
@@ -60,7 +60,7 @@ for, such as wired, games and what happens by the clock.
 | inventory/nickicons | 0 | 3 | PurchaseNickIcon, RequestUserNickIcons, SetActiveNickIcon |
 | inventory/pets | 1 | 3 | GetPetRetirementPrice, RetirePet |
 | polls | 0 | 3 | AnswerPoll, CancelPoll, GetPollData |
-| rooms/items/rentable | 0 | 3 | ExtendRentOrBuyoutFurni, ExtendRentOrBuyoutStripItem, GetRentOrBuyoutOffer |
+| rooms/items/rentable | 3 | 3 |  |
 | rooms/items/rentablespace | 0 | 3 | GetRentableSpaceStatus, RentSpace, RentSpaceCancel |
 | rooms/items/youtube | 0 | 3 | YoutubeRequestPlaylistChange, YoutubeRequestPlaylists, YoutubeRequestStateChange |
 | rooms/youtube | 0 | 3 | YouTubeRoomPlay, YouTubeRoomSettings, YouTubeRoomWatching |

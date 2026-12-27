@@ -27,6 +27,7 @@ mod navigator;
 mod pets;
 mod reception;
 mod regime;
+mod renting;
 mod settings;
 mod shop;
 mod tables;

@@ -23,6 +23,7 @@ use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::RoomId;
 
 use super::entrance::key;
+use super::furniture::may_build_high;
 use super::ledger::{Books, MOVABLES};
 use super::regime::{Amendment, Roll};
 use super::{Hotel, Message, Moment, command};
@@ -390,6 +391,7 @@ impl Hotel {
             return;
         };
         let rights = standing.rights(&room, &guest.account.rank);
+        let may_build = may_build_high(&guest.account.rank, rights);
         guest.comes_by = comes_by;
         guest.place = Place::AtDoor(Box::new((room.clone(), standing)));
         session.send(packet::opened());
@@ -401,6 +403,7 @@ impl Hotel {
             session.send(packet::is_owner());
         }
         session.send(packet::rights(rights));
+        session.send(packet::build_height(may_build, self.house.building));
         if let Some(people) = right_holders {
             session.send(regime::packet::right_holders(room.id, &people));
         }
@@ -545,11 +548,16 @@ impl Hotel {
             return;
         };
         let rights = standing.rights(&room, &guest.account.rank);
-        if rights != expected
-            && let Ok(packet) = packet::rights(rights)
-        {
-            // One that cannot be written to is closing, and says so by itself.
-            let _ = outbound.send(&packet);
+        if rights != expected {
+            let may_build = may_build_high(&guest.account.rank, rights);
+            let news = [
+                packet::rights(rights),
+                packet::build_height(may_build, self.house.building),
+            ];
+            for packet in news.into_iter().flatten() {
+                // One that cannot be written to is closing, and says so by itself.
+                let _ = outbound.send(&packet);
+            }
         }
         self.next_visit = self.next_visit.wrapping_add(1);
         let visit = VisitId::new(self.next_visit);

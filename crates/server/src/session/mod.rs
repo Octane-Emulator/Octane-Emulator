@@ -102,6 +102,8 @@ pub(crate) struct Guest {
     pub(crate) place: Place,
     /// The furniture they have that is in no room.
     pub(crate) furniture: Inventory<Item>,
+    /// Until when the time has gone by for what of it is rented, in seconds since 1970.
+    pub(crate) rents_at: i64,
     /// The bots they have that are in no room.
     pub(crate) bots: Inventory<Bot>,
     /// The pets they have that are in no room.
@@ -151,6 +153,7 @@ impl Guest {
             account,
             place: Place::Front,
             furniture: Inventory::default(),
+            rents_at: 0,
             bots: Inventory::default(),
             pets: Inventory::default(),
             words: Words::default(),

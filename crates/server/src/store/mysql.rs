@@ -22,6 +22,7 @@ use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{
     Asker, Friend, Person, Prospect, Whom, post_table as letters, table as friends,
 };
+use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Whereabouts, table as pets};
@@ -307,6 +308,14 @@ impl Store for MySqlStore {
 
     fn put_away(&self, item: &Item) -> Result<(), StoreError> {
         furniture::put_away(&mut self.database.conn()?, item)
+    }
+
+    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError> {
+        furniture::discard_run_out(&mut self.database.conn()?, item.get(), now)
+    }
+
+    fn extend_rent(&self, extension: &Extension) -> Result<Option<Extended>, StoreError> {
+        furniture::extend_rent(&mut self.database.conn()?, extension)
     }
 
     fn discard(&self, item: ItemId) -> Result<(), StoreError> {
