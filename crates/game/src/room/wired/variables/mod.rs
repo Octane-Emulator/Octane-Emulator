@@ -26,17 +26,21 @@ mod listing;
 mod news;
 pub(super) mod reading;
 pub(super) mod scopes;
+mod tables;
 mod wording;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
+use commons::{SharedNews, Told};
 pub(super) use facts::setting::Strides;
+pub use tables::TableEntry;
 
 use super::event::Who;
 use super::{Wired, clock};
 use crate::furniture::ItemId;
 pub use crate::furniture::wired::Held;
-use crate::furniture::wired::{Holder, Maker, Moments, Setup, Variable};
+use crate::furniture::wired::{Holder, Maker, Moments, Setup, Table, TableNews, Variable};
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
@@ -81,13 +85,17 @@ impl Keeper {
 }
 
 /// What has to be remembered of the variables of a room for when it is closed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum VariableEntry {
     /// Something has a variable, by the box that makes it, and this is what it is.
     Kept(Keeper, ItemId, Held),
     /// It has it no more.
     Lost(Keeper, ItemId),
-    /// Nothing has it any more.
+    /// Something has one that is a table, and this is what is in it.
+    Tabled(Keeper, ItemId, TableEntry),
+    /// It has that no more.
+    Untabled(Keeper, ItemId),
+    /// Nothing has it any more, be it a table or not.
     Gone(ItemId, Holder),
 }
 
@@ -101,6 +109,8 @@ pub(super) struct Varied {
     pub(super) numbers: (i32, i32),
     /// Where that came from: one of [`Origins`](crate::furniture::wired::Origins).
     pub(super) origin: u8,
+    /// What has become of it if it is a table. All else is nothing then.
+    pub(super) table: Option<TableNews>,
 }
 
 impl Varied {
@@ -122,6 +132,10 @@ pub(super) type Place = (Keeper, ItemId);
 #[derive(Debug, Default)]
 pub(super) struct Values {
     held: BTreeMap<Keeper, BTreeMap<ItemId, Held>>,
+    /// The same of variables that are tables.
+    tables: BTreeMap<Place, Arc<Table>>,
+    /// What there is of others in the database that nobody can make out, and how many rows. Nothing takes their place.
+    unread: BTreeMap<Place, usize>,
     /// When the room opened, in thousandths of a second since 1970.
     opened_at: i64,
     /// Whether a variable is just being given to something, and what comes of that done.
@@ -172,6 +186,10 @@ impl Values {
             held.retain(|&variable, _| whether(keeper, variable));
             !held.is_empty()
         });
+        self.tables
+            .retain(|&(keeper, variable), _| whether(keeper, variable));
+        self.unread
+            .retain(|&(keeper, variable), _| whether(keeper, variable));
     }
 
     /// What has a variable, and what it is for them, in the order of their numbers.
@@ -277,7 +295,11 @@ impl<C: Client> Room<C> {
         values.retain(|keeper, variable| {
             let is_its_own = keeper == Keeper::Piece(id);
             if is_its_own && self.wired.is_kept(variable, Holder::Furni) {
-                let entry = VariableEntry::Lost(keeper, variable);
+                let entry = if self.is_table(variable) {
+                    VariableEntry::Untabled(keeper, variable)
+                } else {
+                    VariableEntry::Lost(keeper, variable)
+                };
                 self.ledger.enter(Entry::Variable(entry));
             }
             !is_its_own && variable != id
@@ -296,6 +318,7 @@ impl<C: Client> Room<C> {
     /// not as the box says now.
     pub(super) fn settle_variable(&mut self, id: ItemId, before: &Setup) {
         self.settle_reference(id, before);
+        self.settle_tables(id);
         let Some(Setup::Maker(maker)) = self.wired.setup(id).map(|setup| &**setup) else {
             return;
         };
@@ -310,10 +333,17 @@ impl<C: Client> Room<C> {
             if before.made().is_some_and(was_so) {
                 return;
             }
+            if maker.is_shared() {
+                // Others may still have what they had when it was shared before.
+                let of = self.own_id(id);
+                let what = Told::Anew(holder);
+                self.ledger.enter(Entry::Shared(SharedNews { of, what }));
+            }
             let held: Vec<_> = self.wired.values.of(id).collect();
             for (keeper, held) in held {
                 self.note(VariableEntry::Kept(keeper, id, held));
             }
+            self.note_tables(id);
             return;
         }
         let gone = VariableEntry::Gone(id, holder);

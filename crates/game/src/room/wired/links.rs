@@ -425,7 +425,7 @@ impl<C: Client> Room<C> {
         texts: &[(String, String)],
         arrival: &mut Arrival,
     ) -> ScopeId {
-        let mut luggage = Luggage::new();
+        let mut luggage = Luggage::default();
         for row in &intake.rows {
             let text = texts.iter().find(|(key, _)| *key == row.key);
             let text = text.map(|(_, text)| text.as_str());

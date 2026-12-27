@@ -4,6 +4,7 @@ use super::built_in::RIGHTS;
 use super::{Holder, Variable};
 use crate::furniture::ItemId;
 use crate::furniture::wired::source::{FurniSource, Picks, UserSource};
+use crate::furniture::wired::table::Address;
 
 /// The variables that are there by themselves and can be given to people all the same.
 const GIVEN_TO_PEOPLE: [&str; 4] = ["@handitem_id", "@effect_id", "@has_rights", "@habbicon"];
@@ -25,6 +26,8 @@ pub struct Subject {
     pub furni: Picks,
     /// The people who have it, if people do.
     pub users: UserSource,
+    /// Where in it the number is that is meant, if it is a whole table and somebody has said so.
+    pub cell: Option<Address>,
 }
 
 impl Subject {
@@ -91,6 +94,8 @@ pub struct Operand {
     pub is_variable: bool,
     /// The number if it does not.
     pub number: i32,
+    /// The same where it goes with one in a table, which can be longer.
+    pub in_table: i64,
     /// The variable if it does. This is remembered either way.
     pub what: Subject,
     /// Whether each thing the box is about goes by its own, and not by that of the others.

@@ -88,6 +88,7 @@ impl<C: Client> Room<C> {
             return;
         }
         let varied = Varied {
+            table: None,
             variable: Variable::Made(variable),
             holder: keeper.holder(),
             became,

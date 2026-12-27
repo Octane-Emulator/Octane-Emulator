@@ -29,6 +29,7 @@ use std::fmt;
 
 use built_in::BuiltIn;
 
+use super::table::is_marked;
 use crate::furniture::ItemId;
 
 pub use age::{Age, Unit};
@@ -136,8 +137,9 @@ impl Holder {
     }
 
     /// Whether something of some sort can have a variable that is there by itself, and boxes can ask for it.
-    pub(super) fn can_have(self, name: &str) -> bool {
+    pub(crate) fn can_be_asked_for(self, name: &str) -> bool {
         built_in::find(self, name).is_some_and(BuiltIn::can_be_asked_for)
+            || (self == Self::Context && is_marked(name))
     }
 
     /// Whether a variable that is there by itself, and that something of some sort has, is a number.

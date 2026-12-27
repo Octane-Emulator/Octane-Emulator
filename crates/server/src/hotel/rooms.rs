@@ -42,7 +42,7 @@ use crate::room::settings::SettingsForm;
 use crate::room::{RoomRecord, Standing};
 use crate::session::{Invitation, Place, Session, Stage, Stay};
 use crate::store::{Desk, StoreError};
-use crate::wired::{self, Remembered};
+use crate::wired::{self, Remembered, RememberedTable};
 
 /// Whoever holds this owns every room.
 const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
@@ -110,6 +110,8 @@ pub struct Interior {
     pub setups: HashMap<ItemId, Setup>,
     /// The variables that whoever and whatever has them has for good.
     pub variables: Vec<Remembered>,
+    /// The same of variables that are tables.
+    pub tables: Vec<RememberedTable>,
     /// The bots in it.
     pub bots: Vec<Lodger>,
     /// The pets in it.
@@ -495,6 +497,7 @@ impl Hotel {
                     needs,
                     setups,
                     variables: variables.collect(),
+                    tables: store.tables_in(room, None)?,
                     arrangement,
                     jukebox,
                     plants: store.plants_in(room)?,
@@ -704,6 +707,7 @@ impl Hotel {
         .with_plants(&interior.plants)
         .with_music(interior.jukebox)
         .with_variables(interior.variables, now.millis)
+        .with_tables(interior.tables)
         .with_loan(interior.loan);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
@@ -765,6 +769,8 @@ impl Hotel {
         };
         self.census.count_rooms(self.open.len());
         self.commons.empty(room, now);
+        self.commons
+            .forget_tables(|room| self.open.contains_key(&room));
         self.office.mutes.remove(&room);
         if self.deleted.contains(&room) {
             self.clear_away(room, now);

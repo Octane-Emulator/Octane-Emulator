@@ -1,5 +1,7 @@
 //! What variables are in the messages of a stack, and in what somebody says.
 
+use std::sync::Arc;
+
 use super::changes::Sign;
 use super::reading::Target;
 use super::{Held, Keeper};
@@ -54,6 +56,9 @@ impl<C: Client> Room<C> {
                 return None;
             }
         }
+        if let Some(layout) = self.layout_of(what).map(Arc::clone) {
+            return Some(self.cells_in_words(what, &layout, scene));
+        }
         let is_found = what.holder == Holder::Furni && what.furni.source == FurniSource::Selector;
         let targets = if is_found {
             let found = self.found_anew(scene).into_iter();
@@ -103,7 +108,10 @@ impl<C: Client> Room<C> {
             }
         };
         let naming = self.naming(id, target.holder()).filter(|_| in_words);
-        Some(naming.map_or_else(|| number.to_string(), |naming| naming.name_of(number)))
+        Some(naming.map_or_else(
+            || number.to_string(),
+            |naming| naming.name_of(number.into()),
+        ))
     }
 
     /// The number of a variable for the first that has one, or what that is called.
@@ -118,7 +126,10 @@ impl<C: Client> Room<C> {
             Some(Variable::Made(id)) if in_words => self.naming(*id, what.holder),
             _ => None,
         };
-        Some(naming.map_or_else(|| number.to_string(), |naming| naming.name_of(number)))
+        Some(naming.map_or_else(
+            || number.to_string(),
+            |naming| naming.name_of(number.into()),
+        ))
     }
 
     /// The number that is caught of what somebody says, for a variable that goes with an occasion.

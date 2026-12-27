@@ -22,6 +22,7 @@ const START: polaris_game::Position = polaris_game::Position { x: 1, y: 1 };
 
 fn about(holder: Holder, name: &str) -> Subject {
     Subject {
+        cell: None,
         variable: Some(Variable::BuiltIn(name.to_owned())),
         holder,
         furni: picked(&[LAMP]),

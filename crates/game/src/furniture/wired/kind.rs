@@ -167,6 +167,8 @@ pub enum EffectKind {
     Take,
     /// One that it has changes.
     Change,
+    /// Something is done with the rows of one that is a table.
+    Tabulate,
     /// A message goes through Links.
     Message,
     /// A frame does.
@@ -208,6 +210,8 @@ pub enum CheckKind {
     Compares,
     /// It has had it for some time.
     Aged,
+    /// It is a table, and what is in it is as it is to be.
+    Survey,
 }
 
 /// What an extra changes.
@@ -251,6 +255,8 @@ pub enum ExtraKind {
     InsertNumber,
     /// What is said in some place is a variable.
     Catch,
+    /// A row of a table is marked for the others.
+    Bookmark,
     /// The numbers of a variable are called something.
     Captions,
     /// They are points, with which one gets to levels.
@@ -699,6 +705,7 @@ impl EffectKind {
                 .and_walls()
                 .starting_with(&[1, 0, 0, 0, 0, -10, 0]),
             Self::Take => Traits::of(40, PICKS),
+            Self::Tabulate => Traits::of(1126, PICKS),
             Self::Message => Traits::of(63, PICKS).about(SENDING_LOT),
             Self::Frame => Traits::of(64, PICKS).about(FRAME_LOTS).and(FRAME_PEOPLE),
             Self::Change => Traits::of(41, PICKS)
@@ -739,6 +746,7 @@ impl CheckKind {
             (Self::Has, true) => 41,
             (Self::Compares, _) => 42,
             (Self::Aged, _) => 43,
+            (Self::Survey, _) => 1014,
         };
         match self {
             Self::Matches => Traits {
@@ -779,6 +787,10 @@ impl CheckKind {
                 ..Traits::of(code, IDLE_PICKS)
                     .and_people()
                     .starting_with(&[0])
+            },
+            Self::Survey => Traits {
+                quantifier: 3,
+                ..Traits::of(code, PICKS)
             },
             Self::Has => Traits {
                 quantifier: 3,
@@ -844,6 +856,7 @@ impl ExtraKind {
             Self::InsertFurni => Traits::of(19, PICKS),
             Self::InsertNumber => Traits::of(15, PICKS),
             Self::Catch => Traits::of(16, 0),
+            Self::Bookmark => Traits::of(3007, PICKS),
             Self::Captions => Traits::of(1_000, 0),
             Self::Levels => Traits::of(1_001, 0),
             Self::Calendar => Traits::of(1_002, 0),
@@ -914,6 +927,21 @@ impl BoxKind {
             Self::Selector(_) => Family::Selector,
             Self::Maker(_) | Self::Reference => Family::Maker,
         }
+    }
+
+    /// Whether what is typed on its form can be longer than on others, for it describes something. What is too long is
+    /// for the box itself to say.
+    pub(super) const fn takes_long_text(self) -> bool {
+        matches!(
+            self,
+            Self::Maker(_)
+                | Self::Effect(EffectKind::Tabulate)
+                | Self::Condition {
+                    what: CheckKind::Survey,
+                    ..
+                }
+                | Self::Extra(ExtraKind::Captions | ExtraKind::Bookmark)
+        )
     }
 
     pub(super) const fn traits(self) -> Traits {
@@ -1014,6 +1042,7 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "give_var" => EffectKind::Give,
         "remove_var" => EffectKind::Take,
         "change_var_val" => EffectKind::Change,
+        "modify_array" => EffectKind::Tabulate,
         "send_message" => EffectKind::Message,
         "send_dataframe" => EffectKind::Frame,
         _ => return None,
@@ -1056,6 +1085,7 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "neg_has_var" => (CheckKind::Has, true),
         "var_val_match" => (CheckKind::Compares, false),
         "var_age_match" => (CheckKind::Aged, false),
+        "check_array" => (CheckKind::Survey, false),
         _ => return None,
     })
 }
@@ -1081,6 +1111,7 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "text_output_furni_name" => ExtraKind::InsertFurni,
         "text_output_variable" => ExtraKind::InsertNumber,
         "text_input_variable" => ExtraKind::Catch,
+        "array_capture_variable" => ExtraKind::Bookmark,
         "var_text_connector" => ExtraKind::Captions,
         "var_lvlup_system" => ExtraKind::Levels,
         "var_time_util" => ExtraKind::Calendar,

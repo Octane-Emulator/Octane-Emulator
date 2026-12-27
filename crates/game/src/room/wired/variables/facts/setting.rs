@@ -135,6 +135,7 @@ impl<C: Client> Room<C> {
             std::cmp::Ordering::Greater => Moments::RAISED,
         };
         let varied = Varied {
+            table: None,
             origin: Origins::WIRED,
             variable: Variable::BuiltIn(name.to_owned()),
             holder: if item.is_some() {

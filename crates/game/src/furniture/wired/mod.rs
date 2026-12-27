@@ -26,13 +26,14 @@ mod setup;
 mod shared;
 mod signal;
 mod source;
+mod table;
 mod variable;
 mod wording;
 
 pub use catching::Catcher;
 pub(crate) use catching::catch;
 pub use flight::{Bend, Curve, Shape, Throw};
-pub use form::{Fault, Form, FormLimits, Lastings, Terms};
+pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
 pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 pub(crate) mod packet;
 
@@ -52,6 +53,12 @@ pub use shared::{
 };
 pub use signal::{Listening, Signal};
 pub use source::{FurniSource, Picks, Reach, Source, UserSource};
+pub use table::{
+    Address, Amount, Bookmark, Cells, ChangeCells, Column, CompareCells, Criterion, Description,
+    Handling, Layout, LayoutFault, Named, OneCell, Owned, RowCell, RowId, Rows, Share, State,
+    StoredRows, Survey, Table, TableLimits, TableRow, TableWatch, Upkeep, Which,
+};
+pub(crate) use table::{Exchange, TableNews, is_marked, mark_and_column};
 pub use variable::{
     Age, Calendar, Captions, Described, Having, Held, Holder, Hunt, Ladder, Lasting, Levels,
     Listed, Maker, Moments, NameFault, Naming, Occasion, Operand, Operation, Order, Origins, Rank,

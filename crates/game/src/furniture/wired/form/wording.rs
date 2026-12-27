@@ -6,6 +6,7 @@ use crate::furniture::wired::catching::Catcher;
 use crate::furniture::wired::kind::ExtraKind;
 use crate::furniture::wired::setup::{Extra, Setup};
 use crate::furniture::wired::source::{FurniSource, Picks};
+use crate::furniture::wired::table::OneCell;
 use crate::furniture::wired::variable::{
     Calendar, Captions, Holder, Ladder, Levels, Occasion, Rise, Subject, Variable,
 };
@@ -49,12 +50,13 @@ impl Reading<'_> {
         } else {
             ""
         });
+        let cell = part();
         let is_every = self.number(0).is_some_and(|number| number != 0);
         let name = Insert::typed(name, is_every.then_some(between)).map_err(Fault::Insert)?;
         let what = match kind {
             ExtraKind::InsertPeople => Written::People(self.users()),
             ExtraKind::InsertFurni => Written::Furni(self.furni_to_write()),
-            _ => self.number_to_write(variable.unwrap_or_default(), terms)?,
+            _ => self.number_to_write(variable.unwrap_or_default(), cell, terms)?,
         };
         let insert = Insert {
             name,
@@ -68,7 +70,13 @@ impl Reading<'_> {
         })
     }
 
-    fn number_to_write(&self, typed: &str, terms: &Terms<'_>) -> Result<Written, Fault> {
+    /// The number that is to be written, `cell` saying where in a table it is if the variable is one.
+    fn number_to_write(
+        &self,
+        typed: &str,
+        cell: Option<&str>,
+        terms: &Terms<'_>,
+    ) -> Result<Written, Fault> {
         let holder = self.number(1).map_or(Holder::User, Holder::sent);
         let Some(variable) = self.variable(0, typed) else {
             // One was chosen that nobody can read.
@@ -79,12 +87,19 @@ impl Reading<'_> {
                 Fault::NoVariable
             });
         };
-        if !terms.knows(holder, &variable, true) {
+        let table = terms.table(holder, &variable);
+        if table.is_none() && !terms.knows(holder, &variable, true) {
             return Err(Fault::Variable);
         }
+        let address = Self::cells::<OneCell>(cell).unwrap_or_default().address;
+        let cell = table.map(|table| address.is_cell_of(table));
+        if cell == Some(false) {
+            return Err(Fault::Address);
+        }
+        let column = cell.map(|_| address.column);
         let furni = self.furni_to_write();
         Ok(Written::Number {
-            in_words: self.is_ticked(2) && terms.has_names(holder, &variable),
+            in_words: self.is_ticked(2) && terms.has_names(holder, &variable, column),
             what: Subject {
                 variable: Some(variable),
                 holder,
@@ -97,6 +112,7 @@ impl Reading<'_> {
                     ..furni
                 },
                 users: self.users(),
+                cell: cell.map(|_| address),
             },
         })
     }
@@ -120,7 +136,7 @@ impl Reading<'_> {
         Ok(Catcher {
             name: Catcher::name(name),
             variable: Some(id),
-            in_words: self.is_ticked(0) && terms.has_names(Holder::Context, &variable),
+            in_words: self.is_ticked(0) && terms.has_names(Holder::Context, &variable, None),
         })
     }
 
@@ -130,21 +146,21 @@ impl Reading<'_> {
     }
 
     /// What numbers are to be called.
-    pub(super) fn captions(&self) -> Result<Captions, Fault> {
+    pub(super) fn captions(&self, terms: &Terms<'_>) -> Result<Captions, Fault> {
         if self.is_written_out() {
             return Err(Fault::Malformed(self.kind.family()));
         }
         if self.form.text.len() > Captions::LONGEST {
             return Err(Fault::TooManyCaptions);
         }
-        match self.number(0).unwrap_or_default() {
-            0 => {
-                let typed = Captions::new(&self.form.captions, 0);
-                Ok(Captions::new(&typed.tidy(), 0))
+        let column = self.number(0).unwrap_or_default();
+        match column {
+            ..=-1 => Err(Fault::Column),
+            1.. if !terms.has_column(column) => Err(Fault::NoColumn),
+            _ => {
+                let typed = Captions::new(&self.form.captions, column);
+                Ok(Captions::new(&typed.tidy(), column))
             }
-            // There are no tables that could have a column.
-            ..0 => Err(Fault::Column),
-            _ => Err(Fault::NoColumn),
         }
     }
 

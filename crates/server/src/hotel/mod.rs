@@ -751,7 +751,9 @@ impl Hotel {
         // What was done in them up to the end counts.
         for message in messages.try_iter() {
             match message {
-                Message::Entered { room, entry } => ledger::write_down(&self.desk, room, &entry),
+                Message::Entered { room, entry } => {
+                    ledger::write_down(&self.desk, &mut self.commons.written, room, &entry);
+                }
                 Message::VisitEnded { visit, .. } => {
                     if let Some(visit) = self.visits.remove(&visit) {
                         rooms::write_down_exit(&self.desk, visit, Moment::now());

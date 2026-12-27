@@ -228,6 +228,7 @@ impl RowText {
                     items: Vec::new(),
                 },
                 users: users(self.user_source),
+                cell: None,
             },
         })
     }

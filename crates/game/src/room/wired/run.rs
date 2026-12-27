@@ -63,6 +63,7 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        self.mark_rows(&stack, &scene);
         let is_met = self.weigh(&stack, &scene) != scene.is_negated;
         let effects = stack.effects_if(is_met);
         if effects.is_empty() && !(is_met && trigger.hides_line()) {
@@ -102,6 +103,7 @@ impl<C: Client> Room<C> {
         if stack.acts() && !self.select(&stack, &mut scene).suffices {
             return false;
         }
+        self.mark_rows(&stack, &scene);
         self.weigh(&stack, &scene) && self.may_run(&stack)
     }
 
@@ -299,9 +301,9 @@ impl<C: Client> Room<C> {
             return;
         }
         let other = self.wired.acting.replace(id);
-        self.carry_out(scene, id, &effect.deed);
+        let is_done = self.carry_out(scene, id, &effect.deed);
         self.wired.acting = other;
-        if lights_up {
+        if lights_up && is_done {
             self.flash(id);
         }
     }

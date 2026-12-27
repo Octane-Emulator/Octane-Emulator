@@ -23,6 +23,7 @@ mod people;
 mod riders;
 mod signals;
 mod surroundings;
+mod tables;
 mod variables;
 mod wording;
 
@@ -137,6 +138,7 @@ fn tells(text: &str) -> Deed {
 /// A box that makes a variable which goes with an occasion, and has a number.
 fn makes_for_a_stack() -> Setup {
     Setup::Maker(Maker {
+        table: None,
         of: Holder::Context,
         name: "number".to_owned(),
         has_value: true,

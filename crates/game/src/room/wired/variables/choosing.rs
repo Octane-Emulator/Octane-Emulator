@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 
 use super::Keeper;
-use super::reading::Target;
+use super::reading::{Target, small};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Having, Rank, Ranking, Variable};
 use crate::room::Room;
@@ -131,7 +131,10 @@ impl<C: Client> Room<C> {
         let variable = what.variable.as_ref()?;
         let mut targets = self.targets(what, scene).into_iter();
         let number = targets.find_map(|target| self.number_of(target, variable, scene))?;
-        i32::try_from(number).ok()
+        match variable {
+            Variable::BuiltIn(name) => small(name, number),
+            Variable::Made(_) => i32::try_from(number).ok(),
+        }
     }
 
     /// What something is put in order by. There is nothing to go by if it does not have the variable, or if

@@ -3,10 +3,12 @@
 mod link;
 mod selector;
 mod shared;
+mod table;
 mod terms;
 mod variable;
 mod wording;
 
+pub use table::{Holdings, TableFault};
 pub use terms::Terms;
 
 use super::flight::{Curve, Shape, Throw};
@@ -23,6 +25,7 @@ use super::setup::{
 use super::sheet;
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, UserSource, WHOLE_ROOM};
+use super::table::{LayoutFault, TableLimits};
 use super::variable::{Captions, Holder, NameFault, Variable};
 use super::wording::InsertFault;
 use crate::floor::Direction;
@@ -90,6 +93,8 @@ pub struct FormLimits {
     pub delay: i32,
     /// How many variables of each sort a room may remember for good.
     pub lasting: Lastings,
+    /// How much there may be of tables.
+    pub tables: TableLimits,
 }
 
 /// How many variables a room may remember for good, by what has them.
@@ -119,12 +124,13 @@ impl Default for FormLimits {
             picks: 20,
             delay: LONGEST_DELAY,
             lasting: Lastings::default(),
+            tables: TableLimits::default(),
         }
     }
 }
 
 /// Why a box could not be set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fault {
     /// Too much furniture was picked, which the client does not allow by itself.
     TooManyPicks,
@@ -186,10 +192,16 @@ pub enum Fault {
     ReferredTwice,
     /// The text of another room that was chosen is not there.
     NoNotice,
-    /// What was typed describes a variable in more than a name.
+    /// What was typed describes a variable in a way nobody can make out.
     Description,
-    /// What was typed is no place in one.
+    /// No table can be laid out like that.
+    Layout(LayoutFault),
+    /// Something about what is to be done with tables.
+    Table(TableFault),
+    /// What was typed is no place in a table.
     Address,
+    /// What was typed is no number.
+    Number,
     /// It is about who has rights in the room, and whoever fills it in may not say so.
     Rights,
     /// The form for a box of this family could not be read at all.
@@ -202,7 +214,7 @@ impl Fault {
     /// What whoever filled in the form is told: a key into the client's own texts, or a sentence. It
     /// is nothing for what no client of ours sends.
     #[must_use]
-    pub fn text(self) -> Option<String> {
+    pub fn text(&self) -> Option<String> {
         const fn named(family: Family) -> &'static str {
             match family {
                 Family::Trigger => "trigger",
@@ -237,7 +249,7 @@ impl Fault {
                 )
             }
             Self::Incomplete(family) => {
-                format!("There was an error while saving that {}", named(family))
+                format!("There was an error while saving that {}", named(*family))
             }
             Self::TooFewNumbers(EffectKind::Move | EffectKind::Join | EffectKind::StepTogether) => {
                 "invalid data".to_owned()
@@ -261,11 +273,14 @@ impl Fault {
             Self::ReferredTwice => "wiredfurni.error.variables.reference.already_exists".to_owned(),
             Self::NoNotice => "Pick a placeholder that another of your rooms shares.".to_owned(),
             Self::Description => "Invalid variable definition metadata.".to_owned(),
+            Self::Layout(fault) => fault.text(),
+            Self::Table(fault) => fault.text().to_owned(),
             Self::Address => {
                 "wiredfurni.params.variables.validation.invalid_array_address".to_owned()
             }
+            Self::Number => "wiredfurni.params.variables.validation.invalid_value".to_owned(),
             Self::Rights => "Only the room owner may give or take rights with WIRED".to_owned(),
-            Self::Malformed(family) => format!("Invalid wired {} settings", named(family)),
+            Self::Malformed(family) => format!("Invalid wired {} settings", named(*family)),
             Self::NoSuchBox(id) => {
                 format!("Wired effect/extra with item id {id} not found in room")
             }
@@ -274,7 +289,7 @@ impl Fault {
 
     /// The most there can be of what there is too much of, if the text says so, and what stands in the text
     /// for it.
-    pub(super) const fn bound(self) -> Option<(&'static str, usize)> {
+    pub(super) const fn bound(&self) -> Option<(&'static str, usize)> {
         Some(match self {
             Self::TooMuchText => ("limit", selector::NAMES_LENGTH),
             Self::TooManyCaptions => ("limit", Captions::LONGEST),
@@ -308,8 +323,7 @@ impl Form {
         terms: &Terms<'_>,
     ) -> Result<Setup, Fault> {
         let kind = before.kind();
-        let has_long_text =
-            kind != BoxKind::Extra(ExtraKind::Captions) && length(&self.text) > LONGEST_TEXT;
+        let has_long_text = !kind.takes_long_text() && length(&self.text) > LONGEST_TEXT;
         let sources = kind.traits().furni.len().max(MOST_SOURCES);
         if has_long_text || self.furni_sources.len() > sources {
             return Err(Fault::Malformed(kind.family()));
@@ -335,14 +349,14 @@ impl Form {
                     kind,
                     EffectKind::Give | EffectKind::Take | EffectKind::Change
                 );
-                let delay = if is_lenient {
-                    self.delay.max(0)
-                } else {
-                    self.delay
-                };
-                let delay = Delay::of(delay)
+                let delay = Delay::of(self.delay)
                     .filter(|delay| delay.number() <= LONGEST_DELAY)
                     .ok_or(Fault::Delay)?;
+                let delay = if is_lenient && delay.number() < 0 {
+                    Delay::default()
+                } else {
+                    delay
+                };
                 let deed = reading.deed(kind, terms)?;
                 // What the hotel does not let anybody wait for is cut short without a word.
                 let delay = delay.within(limits.delay);
@@ -356,7 +370,7 @@ impl Form {
                 Ok(Setup::Effect(Effect { delay, deed }))
             }
             BoxKind::Condition { what, is_negated } => {
-                let check = reading.check(what)?;
+                let check = reading.check(what, terms)?;
                 Ok(Setup::Condition(Condition { is_negated, check }))
             }
             BoxKind::Extra(kind) => reading.extra(kind, before, terms).map(Setup::Extra),
@@ -581,7 +595,7 @@ impl Reading<'_> {
             TriggerKind::Leaves => Trigger::Leaves(self.form.text.clone()),
             TriggerKind::Collides => Trigger::Collides,
             TriggerKind::Signalled => Trigger::Signalled(self.listening()?),
-            TriggerKind::Varied => Trigger::Varied(self.varied()?),
+            TriggerKind::Varied => Trigger::Varied(self.varied(terms)?),
             TriggerKind::Message => Trigger::Message(self.links()?),
             TriggerKind::Frame => Trigger::Frame(self.intake(terms)?),
         })
@@ -710,7 +724,8 @@ impl Reading<'_> {
             EffectKind::Gather => self.gather()?,
             EffectKind::Give => self.give(terms)?,
             EffectKind::Take => self.take(terms)?,
-            EffectKind::Change => self.change()?,
+            EffectKind::Change => self.change(terms)?,
+            EffectKind::Tabulate => Deed::Tabulate(Box::new(self.upkeep(terms)?)),
         })
     }
 
@@ -928,7 +943,7 @@ impl Reading<'_> {
         })
     }
 
-    fn check(&self, kind: CheckKind) -> Result<Check, Fault> {
+    fn check(&self, kind: CheckKind, terms: &Terms<'_>) -> Result<Check, Fault> {
         let for_all = |is_for_all| {
             if is_for_all {
                 Quantifier::All
@@ -970,8 +985,12 @@ impl Reading<'_> {
             }
             CheckKind::Alike => self.alike(),
             CheckKind::Count => self.count(),
-            CheckKind::Has => self.has(),
-            CheckKind::Compares => self.compares(),
+            CheckKind::Has => self.has(terms)?,
+            CheckKind::Compares => self.compares(terms)?,
+            CheckKind::Survey => {
+                let survey = self.survey(terms).ok_or_else(|| self.incomplete())?;
+                Check::Survey(Box::new(survey))
+            }
             CheckKind::Aged => self.aged()?,
             CheckKind::Frozen => self.people(Being::Frozen(self.being()?)),
             CheckKind::Wearing => self.people(Being::Wearing(self.being()?)),
@@ -1089,7 +1108,8 @@ impl Reading<'_> {
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
-            ExtraKind::Captions => Extra::Captions(self.captions()?),
+            ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark(terms)?)),
+            ExtraKind::Captions => Extra::Captions(self.captions(terms)?),
             ExtraKind::Levels => Extra::Levels(self.levels(before)?),
             ExtraKind::Calendar => Extra::Calendar(self.calendar(before)),
             ExtraKind::Limit => {

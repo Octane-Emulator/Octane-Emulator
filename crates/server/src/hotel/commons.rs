@@ -8,8 +8,10 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::furniture::wired::{Family, Form, Holder, Neighbour, Offer, SharedId};
-use polaris_game::{ItemId, Loan, Needs, SharedNews, Told, VisitId, WiredCommand};
+use polaris_game::furniture::wired::{Family, Form, Holder, Neighbour, Offer, SharedId, Table};
+use polaris_game::{
+    ItemId, Keeper, Loan, Needs, SharedNews, Told, VariableEntry, VisitId, WiredCommand,
+};
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
@@ -67,6 +69,38 @@ pub(super) struct Commons {
     by_variable: HashMap<SharedId, BTreeSet<i32>>,
     /// The rooms in which somebody waits for what the others of the owner offer.
     inquiries: HashMap<i32, Inquiry>,
+    /// What there is in the database of variables that are tables.
+    pub(super) written: Written,
+}
+
+/// The tables that rooms share, as they were told of last. By that only those rows are written down that are others now.
+///
+/// Whoever is asked for one that is not here has all of it written, so that nothing is lost by forgetting any.
+#[derive(Debug, Default)]
+pub(super) struct Written(HashMap<(SharedId, Keeper), Arc<Table>>);
+
+impl Written {
+    /// What the database is to know of something that was told, if anything.
+    pub(super) fn entry(&mut self, news: &SharedNews) -> Option<VariableEntry> {
+        let of = news.of;
+        match &news.what {
+            Told::Tabled(keeper, table, _) => {
+                let before = self.0.insert((of, *keeper), Arc::clone(table));
+                news.entry(before.as_deref())
+            }
+            what => {
+                self.0.retain(|(other, keeper), _| {
+                    let is_over = match what {
+                        Told::Untabled(gone) => keeper == gone,
+                        Told::Gone(holder) | Told::Anew(holder) => keeper.holder() == *holder,
+                        _ => false,
+                    };
+                    *other != of || !is_over
+                });
+                news.entry(None)
+            }
+        }
+    }
 }
 
 impl Word {
@@ -139,6 +173,13 @@ impl Commons {
         for room in gone {
             self.give_up(room);
         }
+    }
+
+    /// Lets go of the tables that no open room goes by any more.
+    pub(super) fn forget_tables(&mut self, is_open: impl Fn(i32) -> bool) {
+        let by_variable = &self.by_variable;
+        let Written(tables) = &mut self.written;
+        tables.retain(|(of, _), _| is_open(of.room) || by_variable.contains_key(of));
     }
 
     fn index(&mut self, room: i32, needs: &Needs, goes_by_them: bool) {
@@ -315,9 +356,9 @@ impl Hotel {
     /// The room that has said so hears that the hotel has.
     pub(super) fn share(&mut self, room: i32, news: SharedNews) {
         for other in self.commons.those_by_variable(news.of, room) {
-            self.pass_on(other, Word::News(news, false));
+            self.pass_on(other, Word::News(news.clone(), false));
         }
-        if matches!(news.what, Told::Kept(..) | Told::Lost(_)) {
+        if news.is_state() {
             self.pass_on(room, Word::News(news, true));
         }
     }
@@ -339,6 +380,7 @@ impl Hotel {
 
     /// A room is gone for good, and all it has offered.
     pub(super) fn withdraw_offer(&mut self, room: i32) {
+        self.commons.written.0.retain(|(of, _), _| of.room != room);
         self.commons.give_up(room);
         for other in self.commons.those_by_room(room) {
             self.pass_on(other, Word::Gone(room));
@@ -409,10 +451,13 @@ impl Hotel {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::time::Duration;
 
-    use polaris_game::furniture::wired::SharedId;
-    use polaris_game::{ItemId, Needs};
+    use polaris_game::furniture::wired::{
+        Description, Holder, Layout, SharedId, StoredRows, Table,
+    };
+    use polaris_game::{ItemId, Keeper, Needs, SharedNews, Told, VariableEntry};
 
     use super::super::Moment;
     use super::{Commons, Party};
@@ -469,6 +514,48 @@ mod tests {
         commons.set_needs(1, &needs(&[safe]));
         commons.set_needs(1, &needs(&[till]));
         assert_eq!(unknown(&commons), Some(needs(&[till])));
+    }
+
+    /// Which rows of a list are written down when a room says that it is this now. If it is nothing all are.
+    type Rows = Option<Vec<u16>>;
+
+    fn written(commons: &mut Commons, of: SharedId, numbers: &[i64]) -> Option<Rows> {
+        let text =
+            r#"{"valueShape":"array","arrayFormat":"simple","arrayMode":"list","maxEntries":9}"#;
+        let description: Description = serde_json::from_str(text).ok()?;
+        let layout = Layout::described(&description, 9).ok()??;
+        let rows = (0..).zip(numbers);
+        let rows = rows.map(|(place, &number)| (place, vec![(1, number)]));
+        let rows = StoredRows {
+            length: numbers.len().try_into().ok()?,
+            rows: rows.collect(),
+        };
+        let table = Table::stored(Arc::new(layout), rows, 9)?;
+        let what = Told::Tabled(Keeper::Room, Arc::new(table), 0);
+        match commons.written.entry(&SharedNews { of, what })? {
+            VariableEntry::Tabled(_, _, entry) => Some(entry.touched),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn of_a_table_only_the_rows_are_written_that_are_others_now() {
+        const ALL: Option<Rows> = Some(None);
+        let these = |rows: &[u16]| Some(Some(rows.to_vec()));
+        let mut commons = Commons::default();
+        let (list, other) = (variable(7, 70), variable(8, 70));
+        assert_eq!(written(&mut commons, list, &[1, 2]), ALL);
+        assert_eq!(written(&mut commons, list, &[1, 3, 4]), these(&[1, 2]));
+        assert_eq!(written(&mut commons, other, &[1]), ALL);
+
+        // It may have changed since without anybody hearing of it.
+        let what = Told::Anew(Holder::Room);
+        assert_eq!(commons.written.entry(&SharedNews { of: list, what }), None);
+        assert_eq!(written(&mut commons, list, &[1, 3, 4]), ALL);
+        commons.set_needs(1, &needs(&[list]));
+        commons.forget_tables(|_| false);
+        assert_eq!(written(&mut commons, list, &[1, 3]), these(&[2]));
+        assert_eq!(written(&mut commons, other, &[1]), ALL, "nobody goes by it");
     }
 
     #[test]

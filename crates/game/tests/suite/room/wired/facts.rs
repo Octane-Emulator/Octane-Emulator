@@ -15,6 +15,7 @@ use super::{CARPET, LAMP, Stage, after, effect, news, picked, says, tells, wants
 /// What is so of the lamp, or of whoever set the stack off.
 fn fact(holder: Holder, name: &str) -> Subject {
     Subject {
+        cell: None,
         variable: Some(Variable::BuiltIn(name.to_owned())),
         holder,
         furni: picked(&[LAMP]),
@@ -53,6 +54,7 @@ fn has(what: Subject) -> Setup {
     wants(
         false,
         Check::Has {
+            by_row: false,
             what,
             quantifier: Quantifier::default(),
         },
@@ -83,6 +85,7 @@ fn choice(having: Having) -> Setup {
 /// A room where the lamp and the carpet have this many points each, which the first box counts.
 fn with_points(lamp: i32, carpet: i32, rest: &[Setup]) -> Stage {
     let points = Setup::Maker(Maker {
+        table: None,
         of: Holder::Furni,
         name: "points".to_owned(),
         has_value: true,

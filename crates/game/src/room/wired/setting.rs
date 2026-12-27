@@ -136,6 +136,8 @@ impl<C: Client> Room<C> {
         let around = around.had_by(self.holders_of(id));
         let around = around.with_picks(self.settings.wired.limits.picks);
         let around = around.among(neighbours);
+        let tables = self.settings.wired.limits.tables;
+        let around = around.knowing(self.known_variables(), tables);
         let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
         self.tell_one(visit, sheet);
         true
@@ -186,7 +188,7 @@ impl<C: Client> Room<C> {
             }
             Ok(None) => {}
             Err(fault) => {
-                if let Some(packet) = sheet::refused(fault) {
+                if let Some(packet) = sheet::refused(&fault) {
                     self.tell_one(visit, packet);
                 }
             }
@@ -230,9 +232,20 @@ impl<C: Client> Room<C> {
         };
         let form = form.ok_or(Fault::Malformed(family))?;
         let others = self.wired.boxes.iter().filter(|(other, _)| **other != id);
+        let arrangement = &self.ground.arrangement;
+        let lies = arrangement.floor_item(id);
+        let stacked = lies
+            .into_iter()
+            .flat_map(|lies| arrangement.at(lies.position));
+        let stacked = stacked
+            .map(|item| item.item.id)
+            .filter(|&other| other != id);
+        let stacked = stacked.filter_map(|other| self.wired.setup(other));
         let terms = terms
             .beside(others.map(|(_, placed)| &*placed.setup))
-            .knowing(self.known_variables());
+            .knowing(self.known_variables())
+            .stacked_with(stacked.map(|setup| &**setup))
+            .holding(self.holdings_of(id));
         form.read(before, &self.ground.arrangement, &terms)
             .map(Some)
     }

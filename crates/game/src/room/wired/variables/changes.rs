@@ -57,13 +57,13 @@ impl Sign {
 }
 
 impl<C: Client> Room<C> {
-    /// Does what an effect does with a variable.
+    /// Does what an effect does with a variable. Says whether it could begin.
     pub(in crate::room::wired) fn deal_with_variables(
         &mut self,
         scene: &Scene,
         effect: ItemId,
         deed: &Deed,
-    ) {
+    ) -> bool {
         if let Deed::Give { what, .. } | Deed::Take(what) | Deed::Change { what, .. } = deed
             && let Some(Variable::BuiltIn(name)) = &what.variable
         {
@@ -76,7 +76,19 @@ impl<C: Client> Room<C> {
                 }
                 _ => self.take_fact(scene, effect, name, what),
             }
-            return;
+            return true;
+        }
+        if let Deed::Take(what) | Deed::Change { what, .. } = deed
+            && self.layout_of(what).is_some()
+        {
+            match deed {
+                Deed::Change { operation, by, .. } => {
+                    self.change_cells(scene, what, *operation, by);
+                }
+                _ if what.holder != Holder::Room => self.take_table(scene, what),
+                _ => {}
+            }
+            return true;
         }
         match deed {
             Deed::Give {
@@ -90,8 +102,10 @@ impl<C: Client> Room<C> {
                 operation,
                 by,
             } => self.change(scene, what, *operation, by),
+            Deed::Tabulate(upkeep) => return self.keep_up(scene, effect, upkeep),
             _ => {}
         }
+        true
     }
 
     /// Gives a variable to whatever an effect is about.
@@ -105,6 +119,10 @@ impl<C: Client> Room<C> {
             .flatten();
         let shared = self.first_number(number, what, scene);
         if is_shared && shared.is_none() {
+            return;
+        }
+        if self.layout_of(what).is_some() {
+            self.give_table(scene, what, replaces);
             return;
         }
         let Some(Known {
@@ -201,6 +219,7 @@ impl<C: Client> Room<C> {
         let is_taken = self.wired.scopes.take(scene.scope, variable);
         if is_taken {
             let varied = Varied {
+                table: None,
                 variable: Variable::Made(variable),
                 holder: Holder::Context,
                 became: Moments::LOST,

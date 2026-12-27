@@ -10,6 +10,7 @@ use jiff::tz::TimeZone;
 use super::{Calendar, Captions, Held, Holder, Levels, Naming};
 use crate::furniture::wired::setup::{Extra, Setup};
 use crate::furniture::wired::shared::{Lent, Offers, Ticks};
+use crate::furniture::wired::table::Layout;
 use crate::furniture::{Arrangement, FloorItem, ItemId};
 
 /// How many numbers there are for the parts of one variable: of levels, and of times.
@@ -139,6 +140,8 @@ impl Part<'_> {
 pub(crate) struct Trimmings<'a> {
     /// What its numbers are called.
     pub(crate) naming: Naming<'a>,
+    /// All that say so, be it of the variable itself or of a column if it is a table.
+    pub(super) captions: Vec<&'a Captions>,
     levels: Option<&'a Levels>,
     calendar: Option<Calendar>,
 }
@@ -168,12 +171,18 @@ impl<'a> Trimmings<'a> {
         let own = Self::among(&extras);
         let lent = lent.filter(|_| ticks.parts);
         Self {
-            naming: Naming::of(captions),
+            naming: Naming::of(captions.iter().copied()),
+            captions,
             levels: own
                 .levels
                 .or_else(|| lent.and_then(|lent| lent.levels.as_ref())),
             calendar: own.calendar.or_else(|| lent.and_then(|lent| lent.calendar)),
         }
+    }
+
+    /// What the numbers in some column are called, if the variable is a table that is laid out like this.
+    pub(crate) fn naming_in(&self, table: &Layout, column: i32) -> Naming<'a> {
+        Naming::in_column(self.captions.iter().copied(), table, column)
     }
 
     /// What of those on the square of a box other rooms can have.

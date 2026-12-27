@@ -43,6 +43,7 @@ const BORROWED: i32 = 10;
 
 fn maker(of: Holder, name: &str) -> Maker {
     Maker {
+        table: None,
         of,
         name: name.to_owned(),
         has_value: true,
@@ -78,6 +79,7 @@ fn borrows(of: SharedId, holder: Holder) -> Setup {
 
 fn of(holder: Holder) -> Subject {
     Subject {
+        cell: None,
         variable: Some(Variable::Made(ItemId::new(BORROWED))),
         holder,
         furni: picked(&[LAMP]),
@@ -149,6 +151,7 @@ fn borrower(room: i32, offers: Vec<Offer>, stacks: &[&[Setup]]) -> Stage {
     };
     let mut stage = Stage::numbered(room, settings, vec![lamp, carpet], stacks);
     let loan = Loan {
+        tables: Vec::new(),
         offers: offers.into_iter().map(Arc::new).collect(),
         variables: [COINS, TILL].into(),
         held: Vec::new(),
@@ -315,7 +318,7 @@ impl Town {
             self.written.insert(keeper, held.number.unwrap());
         }
         for (place, letters) in self.letters.iter_mut().enumerate() {
-            letters.push_back(WiredCommand::HearOf(news, place == from).into());
+            letters.push_back(WiredCommand::HearOf(news.clone(), place == from).into());
         }
     }
 
@@ -400,6 +403,7 @@ fn bots_have_nothing_of_another_room() {
     let has = Setup::Condition(Condition {
         is_negated: false,
         check: Check::Has {
+            by_row: false,
             what: Subject {
                 users: UserSource::Selector,
                 ..of(Holder::User)
@@ -475,7 +479,13 @@ fn others_hear_what_everybody_has_once_a_variable_is_shared() {
     let id = ItemId::new(BORROWED);
     let set = WiredCommand::SetBox(owner, id, Family::Maker, Some(Box::new(form))).into();
     stage.room.apply(set);
-    assert_eq!(numbers(&told(&stage)), [Some(9)]);
+    let told = told(&stage);
+    let anew = |news: &SharedNews| matches!(news.what, Told::Anew(Holder::Room));
+    assert!(
+        anew(&told[0]),
+        "nobody is to go by what it was when it was shared before"
+    );
+    assert_eq!(numbers(&told), [Some(9)]);
 }
 
 #[test]
@@ -510,6 +520,7 @@ fn nobody_writes_to_what_is_still_being_looked_up() {
     assert_eq!(told(&stage), [], "there may be something in it");
     // Something that was looked up before says nothing of it.
     let older = Loan {
+        tables: Vec::new(),
         offers: vec![Arc::new(offer.clone())],
         variables: [TILL].into(),
         held: Vec::new(),
@@ -520,6 +531,7 @@ fn nobody_writes_to_what_is_still_being_looked_up() {
     stage.say(visit, "more");
     assert_eq!(told(&stage), []);
     let loan = Loan {
+        tables: Vec::new(),
         offers: vec![Arc::new(offer)],
         variables: [safe].into(),
         held: vec![(safe, Keeper::Room, held(40))],
@@ -811,6 +823,7 @@ fn what_a_room_does_not_need_any_more_is_left_out() {
     };
     let other = SharedId { room: 8, ..COINS };
     let loan = Loan {
+        tables: Vec::new(),
         offers: vec![Arc::new(bank(1)), Arc::new(Offer { room: 8, ..bank(1) })],
         variables: [COINS, TILL, other].into(),
         held: vec![(COINS, GUEST, held(1)), (other, GUEST, held(2))],

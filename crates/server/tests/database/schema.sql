@@ -1662,6 +1662,35 @@ CREATE TABLE `room_wired_variables` (
   PRIMARY KEY (`room_id`,`variable_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `room_wired_array_values` (
+  `room_id` int(11) NOT NULL,
+  `variable_item_id` int(11) NOT NULL,
+  `owner_type` tinyint(4) NOT NULL,
+  `owner_id` int(11) NOT NULL,
+  `logical_length` int(11) NOT NULL DEFAULT 0,
+  `version` bigint(20) NOT NULL DEFAULT 0,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`room_id`,`variable_item_id`,`owner_type`,`owner_id`),
+  KEY `idx_room_wired_array_definition` (`room_id`,`variable_item_id`),
+  KEY `idx_room_wired_array_owner` (`room_id`,`owner_type`,`owner_id`),
+  CONSTRAINT `chk_room_wired_array_owner_type` CHECK (`owner_type` between 0 and 2),
+  CONSTRAINT `chk_room_wired_array_length` CHECK (`logical_length` between 0 and 2048),
+  CONSTRAINT `chk_room_wired_array_version` CHECK (`version` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `room_wired_array_entries` (
+  `room_id` int(11) NOT NULL,
+  `variable_item_id` int(11) NOT NULL,
+  `owner_type` tinyint(4) NOT NULL,
+  `owner_id` int(11) NOT NULL,
+  `entry_index` int(11) NOT NULL,
+  `entry_data` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`entry_data`)),
+  PRIMARY KEY (`room_id`,`variable_item_id`,`owner_type`,`owner_id`,`entry_index`),
+  CONSTRAINT `fk_room_wired_array_entry_value` FOREIGN KEY (`room_id`, `variable_item_id`, `owner_type`, `owner_id`) REFERENCES `room_wired_array_values` (`room_id`, `variable_item_id`, `owner_type`, `owner_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_room_wired_array_entry_index` CHECK (`entry_index` between 0 and 2047)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `wired_link_networks` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `owner_id` int(11) NOT NULL,

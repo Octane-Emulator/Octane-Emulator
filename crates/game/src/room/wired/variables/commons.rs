@@ -19,10 +19,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use super::{Held, Keeper, Place, VariableEntry, Varied};
+use super::tables::MOST_CELLS;
+use super::{Held, Keeper, Place, TableEntry, VariableEntry, Varied};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
-    Holder, Moments, Offer, Offers, Origins, Reference, Setup, SharedId, Variable,
+    Holder, Layout, Moments, Offer, Offers, Origins, Reference, Setup, SharedId, StoredRows, Table,
+    Variable,
 };
 use crate::room::Room;
 use crate::room::ledger::Entry;
@@ -30,7 +32,7 @@ use crate::room::visitor::Client;
 use crate::room::wired::event::{Cause, Event};
 
 /// What becomes of a variable that several rooms go by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SharedNews {
     /// The variable.
     pub of: SharedId,
@@ -39,14 +41,20 @@ pub struct SharedNews {
 }
 
 /// What a room says of such a variable, or hears.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Told {
     /// Something has it, and this is what it is.
     Kept(Keeper, Held),
     /// It has it no more.
     Lost(Keeper),
+    /// It is a table, and this is what is in that of something now.
+    Tabled(Keeper, Arc<Table>, i32),
+    /// Something has its table no more.
+    Untabled(Keeper),
     /// Nothing of this sort has it any more.
     Gone(Holder),
+    /// All there is of it is about to be told, and whatever anybody knew of it is not so any more.
+    Anew(Holder),
     /// Triggers can go off for what has become of it, which has been said already.
     Became {
         /// What has it.
@@ -59,16 +67,38 @@ pub enum Told {
 }
 
 impl SharedNews {
-    /// What the database is to know of it, if anything.
+    /// What the database is to know of it, if anything. If it is a table that was told of `before`, only the rows are written
+    /// that are others now.
+    ///
+    /// Two rooms may have changed different rows of one, and what is told of last counts for all of it.
     #[must_use]
-    pub const fn entry(&self) -> Option<VariableEntry> {
+    pub fn entry(&self, before: Option<&Table>) -> Option<VariableEntry> {
         let item = self.of.item;
-        match self.what {
-            Told::Kept(keeper, held) => Some(VariableEntry::Kept(keeper, item, held)),
-            Told::Lost(keeper) => Some(VariableEntry::Lost(keeper, item)),
-            Told::Gone(holder) => Some(VariableEntry::Gone(item, holder)),
-            Told::Became { .. } => None,
+        match &self.what {
+            Told::Kept(keeper, held) => Some(VariableEntry::Kept(*keeper, item, *held)),
+            Told::Lost(keeper) => Some(VariableEntry::Lost(*keeper, item)),
+            Told::Tabled(keeper, table, at) => {
+                let before = before.filter(|before| before.layout() == table.layout());
+                let entry = TableEntry {
+                    table: Arc::clone(table),
+                    touched: before.map(|before| table.places_unlike(before)),
+                    at: *at,
+                };
+                Some(VariableEntry::Tabled(*keeper, item, entry))
+            }
+            Told::Untabled(keeper) => Some(VariableEntry::Untabled(*keeper, item)),
+            Told::Gone(holder) => Some(VariableEntry::Gone(item, *holder)),
+            Told::Anew(_) | Told::Became { .. } => None,
         }
+    }
+
+    /// Whether it says what something has now, which whoever says it waits to hear back.
+    #[must_use]
+    pub const fn is_state(&self) -> bool {
+        !matches!(
+            self.what,
+            Told::Gone(_) | Told::Anew(_) | Told::Became { .. }
+        )
     }
 }
 
@@ -136,6 +166,8 @@ pub struct Loan {
     pub variables: BTreeSet<SharedId>,
     /// What has their variables, and what those are.
     pub held: Vec<(SharedId, Keeper, Held)>,
+    /// The same of variables that are tables.
+    pub tables: Vec<(SharedId, Keeper, StoredRows)>,
 }
 
 impl Loan {
@@ -146,7 +178,25 @@ impl Loan {
             .retain(|offer| needs.rooms.contains(&offer.room));
         self.variables.retain(|of| needs.variables.contains(of));
         self.held.retain(|(of, ..)| needs.variables.contains(of));
+        self.tables.retain(|(of, ..)| needs.variables.contains(of));
         self
+    }
+}
+
+/// What something has of a variable, as far as a room is told by others.
+#[derive(Debug)]
+enum Known {
+    Number(Held),
+    Table(Arc<Table>),
+    /// So many rows of one that nobody can make out.
+    Unread(usize),
+}
+
+impl Known {
+    fn read(layout: Arc<Layout>, rows: StoredRows) -> Self {
+        let count = rows.rows.len().max(1);
+        let table = Table::stored(layout, rows, MOST_CELLS);
+        table.map_or(Self::Unread(count), |table| Self::Table(Arc::new(table)))
     }
 }
 
@@ -259,31 +309,49 @@ impl<C: Client> Room<C> {
         else {
             return true;
         };
-        !reference.is_read_only
+        let offers = &self.wired.commons.offers;
+        let is_there = if reference.made.table.is_some() {
+            offers.has_as_it_was(reference)
+        } else {
+            offers.has(reference.of, keeper.holder())
+        };
+        is_there
+            && !reference.is_read_only
             && !self.wired.commons.unknown.contains(&variable)
             && !matches!(keeper, Keeper::Somebody(..=0))
-            && self.wired.commons.offers.has(reference.of, keeper.holder())
     }
 
     /// Has it written down what has become of a variable that is for good. Several boxes can have the same variable of
     /// another room be one of this, and it is the same for all of them.
     pub(super) fn note(&mut self, entry: VariableEntry) {
-        let id = match entry {
-            VariableEntry::Kept(_, id, _)
-            | VariableEntry::Lost(_, id)
-            | VariableEntry::Gone(id, _) => id,
+        let (id, keeper) = match entry {
+            VariableEntry::Kept(keeper, id, _)
+            | VariableEntry::Tabled(keeper, id, _)
+            | VariableEntry::Lost(keeper, id)
+            | VariableEntry::Untabled(keeper, id) => (id, Some(keeper)),
+            VariableEntry::Gone(id, _) => (id, None),
         };
         match self.shared_id(id) {
             Some(of) => {
-                if let VariableEntry::Kept(keeper, ..) | VariableEntry::Lost(keeper, _) = entry {
-                    for id in self.boxes_of(of, keeper.holder()) {
-                        let place = (keeper, id);
-                        let count = self.wired.commons.underway.entry(place).or_default();
-                        *count = count.saturating_add(1);
-                        if let VariableEntry::Kept(.., held) = entry {
-                            self.wired.values.put(place, held);
-                        } else {
-                            self.wired.values.take(place);
+                let boxes = keeper.map(|keeper| (keeper, self.boxes_of(of, keeper.holder())));
+                for (keeper, id) in boxes
+                    .into_iter()
+                    .flat_map(|(keeper, ids)| ids.into_iter().map(move |id| (keeper, id)))
+                {
+                    let place = (keeper, id);
+                    let count = self.wired.commons.underway.entry(place).or_default();
+                    *count = count.saturating_add(1);
+                    let values = &mut self.wired.values;
+                    match &entry {
+                        VariableEntry::Kept(.., held) => values.put(place, *held),
+                        VariableEntry::Tabled(.., entry) => {
+                            values.put_table(place, Arc::clone(&entry.table));
+                        }
+                        VariableEntry::Untabled(..) => {
+                            values.take_table(place);
+                        }
+                        _ => {
+                            values.take(place);
                         }
                     }
                 }
@@ -298,6 +366,8 @@ impl<C: Client> Room<C> {
         let what = match entry {
             VariableEntry::Kept(keeper, _, held) => Told::Kept(keeper, held),
             VariableEntry::Lost(keeper, _) => Told::Lost(keeper),
+            VariableEntry::Tabled(keeper, _, entry) => Told::Tabled(keeper, entry.table, entry.at),
+            VariableEntry::Untabled(keeper, _) => Told::Untabled(keeper),
             VariableEntry::Gone(_, holder) => Told::Gone(holder),
         };
         self.ledger.enter(Entry::Shared(SharedNews { of, what }));
@@ -396,7 +466,16 @@ impl<C: Client> Room<C> {
             !boxes.contains(&variable) || commons.is_underway((keeper, variable))
         });
         for (of, keeper, held) in loan.held {
-            self.take_note_of((of, keeper), Some(held));
+            self.take_note_of((of, keeper), Some(&Known::Number(held)));
+        }
+        for (of, keeper, rows) in loan.tables {
+            // They are as the other room lays them out by now, whatever the boxes here still say.
+            let layout = self.wired.commons.offers.table(of, keeper.holder());
+            let Some(layout) = layout.map(Arc::clone) else {
+                continue;
+            };
+            let known = Known::read(layout, rows);
+            self.take_note_of((of, keeper), Some(&known));
         }
     }
 
@@ -409,9 +488,16 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn hear_of(&mut self, news: SharedNews, is_own: bool) {
         let of = news.of;
         match news.what {
-            Told::Kept(keeper, held) => self.hear_what((of, keeper), Some(held), is_own),
-            Told::Lost(keeper) => self.hear_what((of, keeper), None, is_own),
-            Told::Gone(holder) if !is_own => {
+            Told::Kept(keeper, held) => {
+                self.hear_what((of, keeper), Some(&Known::Number(held)), is_own);
+            }
+            Told::Tabled(keeper, table, _) => {
+                self.hear_what((of, keeper), Some(&Known::Table(table)), is_own);
+            }
+            Told::Lost(keeper) | Told::Untabled(keeper) => {
+                self.hear_what((of, keeper), None, is_own);
+            }
+            Told::Gone(holder) | Told::Anew(holder) if !is_own => {
                 let ids = self.boxes_of(of, holder);
                 self.wired
                     .values
@@ -422,13 +508,13 @@ impl<C: Client> Room<C> {
                 moments,
                 numbers,
             } if !is_own => self.heard_of((of, keeper), moments, numbers),
-            Told::Gone(_) | Told::Became { .. } => {}
+            Told::Gone(_) | Told::Anew(_) | Told::Became { .. } => {}
         }
     }
 
     /// What a variable is for something from now on. If the room waits for nothing of that to come back, it was this room
     /// as it was open before that has said it, and it is news to this one.
-    fn hear_what(&mut self, (of, keeper): (SharedId, Keeper), held: Option<Held>, is_own: bool) {
+    fn hear_what(&mut self, (of, keeper): (SharedId, Keeper), held: Option<&Known>, is_own: bool) {
         let is_awaited = if !is_own {
             false
         } else if of.room == self.id.get() {
@@ -442,11 +528,14 @@ impl<C: Client> Room<C> {
         };
         if !is_awaited {
             self.take_note_of((of, keeper), held);
+            if of.room == self.id.get() {
+                self.lay_out_as_said((keeper, of.item));
+            }
         }
     }
 
     /// What a variable is for something, as others say. Pets and bots have none of other rooms.
-    fn take_note_of(&mut self, (of, keeper): (SharedId, Keeper), held: Option<Held>) {
+    fn take_note_of(&mut self, (of, keeper): (SharedId, Keeper), held: Option<&Known>) {
         if of.room != self.id.get() && matches!(keeper, Keeper::Somebody(..=0)) {
             return;
         }
@@ -455,10 +544,14 @@ impl<C: Client> Room<C> {
             if self.wired.commons.is_underway(place) {
                 continue;
             }
+            let values = &mut self.wired.values;
             match held {
-                Some(held) => self.wired.values.put(place, held),
+                Some(Known::Number(held)) => values.put(place, *held),
+                Some(Known::Table(table)) => values.put_table(place, Arc::clone(table)),
+                Some(Known::Unread(rows)) => values.leave_unread(place, *rows),
                 None => {
-                    self.wired.values.take(place);
+                    values.take(place);
+                    values.take_table(place);
                 }
             }
         }
@@ -486,6 +579,7 @@ impl<C: Client> Room<C> {
                 became: moments,
                 numbers,
                 origin: Origins::ROOMS,
+                table: None,
             };
             self.wired.commons.is_hearsay = true;
             self.happen(Event {

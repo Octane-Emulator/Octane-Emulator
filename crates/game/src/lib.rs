@@ -31,8 +31,8 @@ pub use room::{
     Lease, Ledger, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, Loan, MusicOrder,
     MusicRules, Naming, Needs, Objection, Order, Pair, Placement, Plant, PlantRules, Playlist,
     Playlists, Presence, Profile, Purpose, Question, Rights, RollerRules, Room, ScreenOrder,
-    Settings, SharedNews, Shipment, Shove, Space, Survey, Sway, Talker, Told, Tool, Understanding,
-    Unpacked, VariableEntry, Video, VisitId, Voice, WiredCommand, WiredPass, WiredRules, Writing,
-    mystery_colour,
+    Settings, SharedNews, Shipment, Shove, Space, Survey, Sway, TableEntry, Talker, Told, Tool,
+    Understanding, Unpacked, VariableEntry, Video, VisitId, Voice, WiredCommand, WiredPass,
+    WiredRules, Writing, mystery_colour,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

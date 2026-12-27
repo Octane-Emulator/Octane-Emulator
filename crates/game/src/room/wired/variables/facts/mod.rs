@@ -20,6 +20,7 @@ use occasion::fact_of_occasion;
 use super::Keeper;
 use super::reading::Target;
 use crate::floor::Position;
+use crate::furniture::wired::is_marked;
 use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::stack::Scene;
@@ -43,6 +44,7 @@ impl<C: Client> Room<C> {
     /// times.
     pub(super) fn fact(&self, of: Target, name: &str, scene: &Scene) -> Option<i64> {
         match of {
+            Target::Occasion if is_marked(name) => self.marked_number(name, scene),
             Target::Occasion => fact_of_occasion(name, scene),
             Target::Lasting(Keeper::Room) => self.fact_of_room(name).map(i64::from),
             Target::Lasting(Keeper::Piece(id)) => self.fact_of_piece(id, name).map(i64::from),
@@ -56,7 +58,7 @@ impl<C: Client> Room<C> {
     /// Whether something has a variable that is there by itself.
     pub(super) fn has_fact(&self, of: Target, name: &str, scene: &Scene) -> bool {
         match of {
-            Target::Occasion => fact_of_occasion(name, scene).is_some(),
+            Target::Occasion => self.fact(of, name, scene).is_some(),
             Target::Lasting(Keeper::Room) => self.fact_of_room(name).is_some(),
             Target::Lasting(Keeper::Piece(id)) => self.has_piece_fact(id, name),
             Target::Lasting(keeper @ Keeper::Somebody(_)) => {

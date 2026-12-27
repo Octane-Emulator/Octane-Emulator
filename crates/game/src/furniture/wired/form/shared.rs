@@ -61,7 +61,10 @@ impl Reading<'_> {
             room_title: neighbour.title.clone(),
             name_there: offered.made.name.clone(),
             is_read_only: read_only || !terms.may_write_elsewhere(),
-            ..Reference::new(holder, name, offered.made.has_value)
+            made: Maker {
+                table: offered.made.table.clone(),
+                ..Reference::new(holder, name, offered.made.has_value).made
+            },
         })
     }
 

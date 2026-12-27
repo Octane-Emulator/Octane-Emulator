@@ -2,12 +2,15 @@
 
 use super::{Holder, Variable};
 use crate::furniture::ItemId;
+use crate::furniture::wired::table::{TableNews, TableWatch};
 
 /// What can become of a variable, any of which a trigger can wait for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Moments(u8);
 
 impl Moments {
+    /// None of it.
+    pub(crate) const NONE: Self = Self(0);
     /// Something gets it.
     pub const GOT: Self = Self(1);
     /// Its number is set, whatever it was.
@@ -115,6 +118,8 @@ pub struct VariableWatch {
     pub is_by_picks: bool,
     /// The boxes that were picked.
     pub items: Vec<ItemId>,
+    /// What has to become of it if it is a whole table, if somebody has said so.
+    pub table: Option<TableWatch>,
 }
 
 impl VariableWatch {
@@ -133,6 +138,27 @@ impl VariableWatch {
         }
     }
 
+    /// Whether this is a variable it waits for.
+    fn is_about(&self, variable: &Variable, holder: Holder) -> bool {
+        if self.is_by_picks {
+            matches!(variable, Variable::Made(id) if self.items.contains(id))
+        } else {
+            self.holder == holder && self.variable.as_ref() == Some(variable)
+        }
+    }
+
+    /// Whether it waits for what has become of a table because of what was done there.
+    pub(crate) fn awaits_table(
+        &self,
+        variable: &Variable,
+        holder: Holder,
+        news: &TableNews,
+        origin: u8,
+    ) -> bool {
+        let table = self.table.unwrap_or_default();
+        self.is_about(variable, holder) && self.origins.has(origin) && table.awaits(news)
+    }
+
     /// Whether it waits for what has become of a variable because of what was done there.
     pub(crate) fn awaits(
         &self,
@@ -141,17 +167,12 @@ impl VariableWatch {
         became: Moments,
         origin: u8,
     ) -> bool {
-        let is_it = if self.is_by_picks {
-            matches!(variable, Variable::Made(id) if self.items.contains(id))
-        } else {
-            self.holder == holder && self.variable.as_ref() == Some(variable)
-        };
         let has = |moment| became.has(moment) && self.moments.has(moment);
         let is_changed = || {
             let ways = [Moments::RAISED, Moments::LOWERED, Moments::SAME];
             self.moments.has(Moments::SET) && ways.into_iter().any(has)
         };
-        is_it
+        self.is_about(variable, holder)
             && self.origins.has(origin)
             && (has(Moments::GOT) || has(Moments::LOST) || is_changed())
     }

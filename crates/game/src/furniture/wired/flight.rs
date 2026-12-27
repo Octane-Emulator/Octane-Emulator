@@ -121,6 +121,7 @@ impl Curve {
             holder: self.holder,
             furni: self.furni.clone(),
             users: self.users,
+            cell: None,
         })
     }
 
@@ -420,6 +421,7 @@ impl Throw {
                     items: self.items.clone(),
                 },
                 users: UserSource::of(self.number(users)).unwrap_or_default(),
+                cell: None,
             })
         })
     }

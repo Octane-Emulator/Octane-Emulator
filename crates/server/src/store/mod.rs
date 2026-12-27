@@ -58,7 +58,7 @@ use crate::shop::{
 };
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
-use crate::wired::Remembered;
+use crate::wired::{Remembered, RememberedTable};
 
 /// Where somebody is calling from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -637,6 +637,18 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError>;
+
+    /// The same of variables that are tables, and what is in those. If a box is named it is only those it makes, and else
+    /// of all in the room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn tables_in(
+        &self,
+        room: i32,
+        variable: Option<ItemId>,
+    ) -> Result<Vec<RememberedTable>, StoreError>;
 
     /// Notes what has become of such a variable.
     ///

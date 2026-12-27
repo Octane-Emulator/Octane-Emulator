@@ -91,6 +91,10 @@ pub fn loan(
         let held = store.shared(of)?.into_iter();
         let held = held.map(|(keeper, held)| (of, keeper, wired::dated(keeper, held, now)));
         loan.held.extend(held);
+        let tables = store.tables_in(of.room, Some(of.item))?.into_iter();
+        let theirs = tables.filter(|(keeper, ..)| !matches!(keeper, Keeper::Somebody(..=0)));
+        let theirs = theirs.map(|(keeper, _, rows)| (of, keeper, rows));
+        loan.tables.extend(theirs);
     }
     Ok(loan)
 }

@@ -2,12 +2,13 @@
 
 use polaris_game::ItemId;
 use polaris_game::furniture::wired::{
-    BoxKind, Extra, ExtraKind, Holder, Maker, Notice, Reference, Setup, SharedId, Ticks, Words,
+    BoxKind, Description, Extra, ExtraKind, Holder, Layout, Maker, Notice, Reference, Setup,
+    SharedId, Ticks, Words,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use super::Source;
+use super::variable::definition;
 
 /// How the text says that the words are another room's.
 const ANOTHER: i32 = 1;
@@ -26,7 +27,7 @@ struct ReferenceText {
     read_only: bool,
     /// What makes the variable a whole table of numbers, if it is one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    definition: Option<Value>,
+    definition: Option<Description>,
 }
 
 /// The text of an extra whose words hold in all of the room.
@@ -60,21 +61,19 @@ pub(super) const fn has_own_text(kind: BoxKind) -> bool {
 }
 
 impl Source<'_> {
-    /// Nothing if it is of a table of numbers, so that its text stays as it is until somebody sets it.
-    pub(super) fn reference(&self) -> Option<Reference> {
+    pub(super) fn reference(&self) -> Reference {
         // One that cannot be read is as if nobody had set it, and not one that says nothing.
         let Some(text) = self.own_fields::<Option<ReferenceText>>().flatten() else {
-            return Some(Reference::unset());
+            return Reference::unset();
         };
-        if text.definition.is_some() {
-            tracing::warn!(
-                "a wired box goes by a table of numbers, which there is no way to do yet"
-            );
-            return None;
-        }
+        // A table that cannot be laid out is as good as none.
+        let table = text.definition.as_ref();
+        let table = table.and_then(|table| Layout::described(table, Layout::MOST_ROWS).ok());
         let name = Maker::stored_name(&text.variable_name);
         let holder = Holder::of(text.source_target_type);
-        Some(Reference {
+        let made = Reference::new(holder, name, text.has_value).made;
+        Reference {
+            made: made.laid_out(table.flatten()),
             of: SharedId {
                 room: text.source_room_id.max(0),
                 item: ItemId::new(text.source_variable_item_id.max(0)),
@@ -82,8 +81,7 @@ impl Source<'_> {
             room_title: Reference::title(&text.source_room_name),
             name_there: Maker::stored_name(&text.source_variable_name),
             is_read_only: text.read_only,
-            ..Reference::new(holder, name, text.has_value)
-        })
+        }
     }
 
     pub(super) fn notice(&self) -> Notice {
@@ -119,9 +117,9 @@ pub(super) fn write(setup: &Setup) -> Option<serde_json::Result<String>> {
             source_variable_item_id: reference.of.item.get(),
             source_variable_name: reference.name_there.clone(),
             source_target_type: reference.made.of.number(),
-            has_value: reference.made.has_value,
+            has_value: reference.made.is_in_numbers(),
             read_only: reference.is_read_only,
-            definition: None,
+            definition: definition(&reference.made),
         }),
         Setup::Extra(Extra::Notice(notice)) => serde_json::to_string(&NoticeText::of(notice)),
         Setup::Extra(Extra::Share(ticks) | Extra::Import(ticks)) => {

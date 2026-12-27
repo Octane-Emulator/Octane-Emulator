@@ -86,6 +86,10 @@
 //!
 //! What such a variable is after `~` is what the room takes it for that goes by the other.
 //!
+//! `tests/golden/wired_lists.txt` is the same with rooms that keep tables of numbers. What is in one is after `~` how many
+//! rows it has, or `-` if each has a place of its own, and then every row: its place, and the numbers in it by the columns
+//! as they are laid out.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -97,7 +101,9 @@ use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
-use polaris_game::furniture::wired::{BoxKind, Held, Holder, Moments, Offer, Setup, SharedId};
+use polaris_game::furniture::wired::{
+    BoxKind, Held, Holder, Moments, Offer, Rows, Setup, SharedId, Table,
+};
 use polaris_game::furniture::{Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot};
 use polaris_game::room::bot::{Bot, Lodger};
 use polaris_game::room::chat::{Emotion, Line, Voice};
@@ -106,8 +112,8 @@ use polaris_game::room::profile::{Gender, GroupRole, Profile};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
     Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, Pace, Position, Presence, Rights, Room,
-    Rules, Settings, SharedNews, Told, Understanding, VariableEntry, VisitId, WiredCommand,
-    WiredPass, WiredRules,
+    Rules, Settings, SharedNews, TableEntry, Told, Understanding, VariableEntry, VisitId,
+    WiredCommand, WiredPass, WiredRules,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Room as _, RoomId, Tick};
@@ -122,6 +128,7 @@ const VALUES: &str = include_str!("../golden/wired_values.txt");
 const PHRASES: &str = include_str!("../golden/wired_phrases.txt");
 const POSTS: &str = include_str!("../golden/wired_posts.txt");
 const COMMONS: &str = include_str!("../golden/wired_commons.txt");
+const LISTS: &str = include_str!("../golden/wired_lists.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
 
@@ -522,6 +529,7 @@ impl Other {
             offers: vec![Arc::new(offer)],
             variables: references.iter().map(|&(_, of, _)| of).collect(),
             held: held.collect(),
+            tables: Vec::new(),
         }
     }
 
@@ -662,6 +670,8 @@ struct Stage {
     subject: Subject,
     /// Which variables something has that are remembered, by the box that makes them.
     held: BTreeMap<(ItemId, Keeper), String>,
+    /// What is written down of those that are tables.
+    written: BTreeMap<(ItemId, Keeper), Written>,
     other: Other,
     /// The boxes that have a variable of the other room be one of this, with whose that is.
     references: Vec<(ItemId, SharedId, Holder)>,
@@ -752,12 +762,13 @@ impl Stage {
             clicks: [0; 2],
             subject,
             held: BTreeMap::new(),
+            written: BTreeMap::new(),
             other,
             references,
         };
         let has: Vec<_> = stage.other.held.clone();
         for (item, keeper, held) in has {
-            stage.hears(VariableEntry::Kept(keeper, item, held));
+            stage.hears(&VariableEntry::Kept(keeper, item, held));
         }
         let rights = [Rights::Owner, Rights::None];
         for (who, (account, rights)) in persons.iter().zip(rights).enumerate() {
@@ -775,7 +786,7 @@ impl Stage {
     }
 
     /// What is remembered of a variable of the other room, by the boxes of this that have it be one here.
-    fn borrowed(&self, entry: VariableEntry) -> Vec<((ItemId, Keeper), String)> {
+    fn borrowed(&self, entry: &VariableEntry) -> Vec<((ItemId, Keeper), String)> {
         let (keeper, item, words) = remembered(entry);
         let of = (self.other.shared(item), holder(keeper));
         let boxes = self.references.iter();
@@ -786,7 +797,7 @@ impl Stage {
     }
 
     /// Something is so in the other room that nobody has done here.
-    fn hears(&mut self, entry: VariableEntry) {
+    fn hears(&mut self, entry: &VariableEntry) {
         let borrowed = self.borrowed(entry);
         self.held.extend(borrowed);
     }
@@ -808,7 +819,7 @@ impl Stage {
         let [got, kind, before] = rest else {
             panic!("it is not said what has become of it");
         };
-        self.hears(entry);
+        self.hears(&entry);
         let now = number.parse().unwrap_or_default();
         let is_lost = *number == GONE;
         let moments = Moments::of(&[
@@ -1023,15 +1034,28 @@ impl Stage {
         for entry in std::mem::take(&mut *self.pages.0.lock().unwrap()) {
             let record = match entry {
                 Entry::Changed(record) => record,
+                Entry::Variable(VariableEntry::Tabled(keeper, variable, entry)) => {
+                    let place = (variable, keeper);
+                    let written = self.written.entry(place).or_default();
+                    written.note(&entry);
+                    // The room has all of its tables from the beginning, with nothing in them.
+                    let is_news = self.held.contains_key(&place);
+                    if is_news || keeper != Keeper::Room || !entry.table.is_empty() {
+                        held.insert(place, written.words(&entry.table));
+                    } else {
+                        held.remove(&place);
+                    }
+                    continue;
+                }
                 Entry::Variable(entry) => {
-                    let (keeper, variable, words) = remembered(entry);
+                    let (keeper, variable, words) = remembered(&entry);
                     held.insert((variable, keeper), words);
                     continue;
                 }
                 Entry::Shared(news) => {
-                    if let Some(entry) = news.entry() {
+                    if let Some(entry) = news.entry(None) {
                         assert_eq!(news.of.room, self.other.room);
-                        held.extend(self.borrowed(entry));
+                        held.extend(self.borrowed(&entry));
                     }
                     self.room.apply(WiredCommand::HearOf(news, true).into());
                     continue;
@@ -1087,9 +1111,47 @@ const fn holder(keeper: Keeper) -> Holder {
     }
 }
 
+/// What is written down of a table: its rows, each as the last that was written in its place.
+#[derive(Default)]
+struct Written(BTreeMap<u16, String>);
+
+impl Written {
+    fn note(&mut self, entry: &TableEntry) {
+        let table = &entry.table;
+        let places = entry.touched.clone().unwrap_or_else(|| {
+            self.0.clear();
+            table.rows().map(|(place, _)| place).collect()
+        });
+        for place in places {
+            match table.row(place) {
+                Some(row) => {
+                    let numbers: Vec<String> = table
+                        .numbers(row)
+                        .map(|(_, number)| number.to_string())
+                        .collect();
+                    self.0
+                        .insert(place, format!(" {place}:{}", numbers.join(",")));
+                }
+                None => {
+                    self.0.remove(&place);
+                }
+            }
+        }
+    }
+
+    /// All of it as the recording has it: how many rows there are, if they follow one another, and then each.
+    fn words(&self, table: &Table) -> String {
+        let rows: String = self.0.values().map(String::as_str).collect();
+        match table.layout().rows {
+            Rows::Listed => format!("{}{rows}", table.len()),
+            Rows::Placed => format!("-{rows}"),
+        }
+    }
+}
+
 /// What was to be remembered of a variable, the way the recording writes it down.
-fn remembered(entry: VariableEntry) -> (Keeper, ItemId, String) {
-    match entry {
+fn remembered(entry: &VariableEntry) -> (Keeper, ItemId, String) {
+    match *entry {
         VariableEntry::Kept(keeper, variable, held) => {
             let number = held.number.map_or("-".to_owned(), |n| n.to_string());
             let at = |seconds: i32| match i64::from(seconds) {
@@ -1099,7 +1161,10 @@ fn remembered(entry: VariableEntry) -> (Keeper, ItemId, String) {
             let (since, changed) = (at(held.since), at(held.changed));
             (keeper, variable, format!("{number} {since} {changed}"))
         }
-        VariableEntry::Lost(keeper, variable) => (keeper, variable, GONE.to_owned()),
+        VariableEntry::Lost(keeper, variable) | VariableEntry::Untabled(keeper, variable) => {
+            (keeper, variable, GONE.to_owned())
+        }
+        VariableEntry::Tabled(..) => panic!("a table is written down piece by piece"),
         VariableEntry::Gone(..) => panic!("no box was taken away"),
     }
 }
@@ -1148,6 +1213,11 @@ fn wired_sends_things_through_links_the_same_way() {
 #[test]
 fn wired_goes_by_what_is_in_another_room_the_same_way() {
     assert!(replay(COMMONS, Subject::Values) > 500);
+}
+
+#[test]
+fn wired_keeps_tables_the_same_way() {
+    assert!(replay(LISTS, Subject::Values) > 500);
 }
 
 #[test]

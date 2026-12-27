@@ -33,8 +33,8 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-Beside that, what the rooms of one owner share ("Wired" in ARCHITECTURE.md): variables of one room that are used in others, what lies with
-them and goes along, and texts that hold in all of a room or come from another. Before that Links, messages that have things
+Beside that, variables that are whole tables ("Wired" in ARCHITECTURE.md): the boxes that make them, those that change, ask for and
+mark their rows, and tables in all other boxes for variables. Before that what the rooms of one owner share, Links, messages that have things
 written into them, and variables with levels, times and names.
 
 ## Known of wired
@@ -77,6 +77,12 @@ along.
 What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
 has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
 
+Whether a variable is a table is for `Room::layout_of` to say, and every box for variables asks that first. `Wired::layout` says
+less: it is nothing while the table is in another room that has changed it, and whatever reads or writes one goes by that.
+The creator tools will look into tables and change them. `Room::change_table` in `tables/changes.rs`, and `change_number` which goes
+by it, ask whether that may be, keep what comes of it and write it down. Whoever calls them has to ask `allows_work` first and
+have the triggers go off with `tell_of_table`.
+
 An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those for
 lists are not here yet.
 
@@ -92,8 +98,8 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is lists and tables of numbers, and variables that
-stand for others or are drawn beside who has them. After them bots, games and scores, rewards and chests, and the creator
+Wired, a block at a time and each in a pull request of its own. The next is variables that stand for others or are drawn
+beside who has them. After them bots, games and scores, rewards and chests, and the creator
 tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in

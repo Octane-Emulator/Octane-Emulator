@@ -115,8 +115,8 @@ pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{
     Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan, Needs,
-    SharedNews, Shipment, Sway, Told, Understanding, VariableEntry, WiredCommand, WiredPass,
-    WiredRules,
+    SharedNews, Shipment, Sway, TableEntry, Told, Understanding, VariableEntry, WiredCommand,
+    WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};
