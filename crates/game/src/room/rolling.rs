@@ -15,7 +15,7 @@ use super::wired::Who;
 use super::{Entry, Room};
 use crate::floor::{Direction, Position, Tile, TileState};
 use crate::furniture::{Conduct, FloorItem, Footing, Gate, Goods, ItemId, Nature, Tread};
-use crate::walking::{IN_THE_SADDLE, Status, StatusRecord, Unit};
+use crate::walking::{IN_THE_SADDLE, Status, Unit};
 
 /// How many cycles go by before what has been rolled somewhere is written down: half a minute.
 const WRITE_DOWN_EVERY: u32 = 60;
@@ -309,7 +309,7 @@ impl<C: Client> Room<C> {
 
     /// Turns the rollers of the room once if it is time for that. Whoever is taken along is told of by that alone,
     /// and not where they were as well.
-    pub(super) fn turn_rollers(&mut self, records: &mut Vec<StatusRecord>) {
+    pub(super) fn turn_rollers(&mut self, moved: &mut Vec<Who>) {
         let resting = std::mem::take(&mut self.rollers.resting);
         let carried = std::mem::take(&mut self.rollers.carried);
         if self.visitors.is_empty() {
@@ -334,7 +334,7 @@ impl<C: Client> Room<C> {
         };
         for roller in rollers {
             if !turn.resting.contains(&roller) {
-                self.turn_roller(roller, &mut turn, records);
+                self.turn_roller(roller, &mut turn, moved);
             }
         }
         // What has been told of them does not hold them up at the next turn.
@@ -342,7 +342,7 @@ impl<C: Client> Room<C> {
         self.turn_pyramids();
     }
 
-    fn turn_roller(&mut self, id: ItemId, turn: &mut Turn, records: &mut Vec<StatusRecord>) {
+    fn turn_roller(&mut self, id: ItemId, turn: &mut Turn, moved: &mut Vec<Who>) {
         let arrangement = &self.ground.arrangement;
         let Some(roller) = arrangement.floor_item(id).cloned() else {
             return;
@@ -368,7 +368,7 @@ impl<C: Client> Room<C> {
         load.retain(|item| item.position == from && !turn.items.contains(&item.item.id));
 
         if front.takes_people {
-            self.roll_people(&roller, &front, &load, turn, records);
+            self.roll_people(&roller, &front, &load, turn, moved);
         }
         let is_free = self.settings.furniture.rollers_are_free;
         let is_chain = front.roller.is_none() || front.roller == front.top;
@@ -464,7 +464,7 @@ impl<C: Client> Room<C> {
         front: &Front,
         load: &[FloorItem],
         turn: &mut Turn,
-        records: &mut Vec<StatusRecord>,
+        moved: &mut Vec<Who>,
     ) {
         let (from, to) = (roller.position, front.tile.position());
         let top = self.ground.arrangement.top(to, None).cloned();
@@ -507,11 +507,11 @@ impl<C: Client> Room<C> {
             taken += 1;
             turn.people.push(who);
             let (id, was, is_walking) = (unit.id(), unit.height(), unit.is_walking());
-            records.retain(|record| record.id != id);
+            self.leave_untold(moved, who);
             if is_walking || self.ground.occupied.contains(to) {
                 continue;
             }
-            let height = self.roll_horse(who, roller.item.id, (from, to), height, records);
+            let height = self.roll_horse(who, roller.item.id, (from, to), height, moved);
             self.tell(room_packet::leapt(
                 id,
                 Some(roller.item.id),
@@ -535,6 +535,16 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Clients are not to hear where somebody has stepped, for they are about to hear of something else.
+    fn leave_untold(&mut self, moved: &mut Vec<Who>, who: Who) {
+        if let Some(place) = moved.iter().position(|&other| other == who) {
+            moved.remove(place);
+            if let Some(unit) = self.unit_of_mut(who) {
+                unit.is_up_to_date();
+            }
+        }
+    }
+
     /// Has the horse somebody is on go along before them. Gives back how high they are to come.
     fn roll_horse(
         &mut self,
@@ -542,7 +552,7 @@ impl<C: Client> Room<C> {
         roller: ItemId,
         (from, to): (Position, Position),
         height: f64,
-        records: &mut Vec<StatusRecord>,
+        moved: &mut Vec<Who>,
     ) -> f64 {
         let Who::Visitor(visit) = who else {
             return height;
@@ -551,7 +561,7 @@ impl<C: Client> Room<C> {
         let Some((pet, id, was)) = horse.map(|c| (c.pet.id, c.unit.id(), c.unit.height())) else {
             return height;
         };
-        records.retain(|record| record.id != id);
+        self.leave_untold(moved, Who::Pet(pet));
         self.tell(room_packet::leapt(
             id,
             Some(roller),

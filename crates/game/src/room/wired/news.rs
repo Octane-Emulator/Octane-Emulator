@@ -31,6 +31,8 @@ pub(super) struct News {
     slides: Vec<(Slide, Option<u32>)>,
     /// Whoever goes along with it, in the same order, and whether any of it was in the middle of a step.
     rides: Vec<(Ride, bool)>,
+    /// Whoever is turned where they are, and which way, in the order they first were.
+    turns: Vec<(i32, Direction)>,
     /// The way everything faced that was touched, before it was.
     faced: Vec<(ItemId, Direction)>,
     /// The stacks that are going off, the innermost last, as far as clients need not see what they move
@@ -142,23 +144,17 @@ impl News {
     }
 
     /// Something slides somewhere. If it has slid already it goes on from there.
-    pub(super) fn slide(&mut self, piece: &FloorItem, moved: &FloorItem, pace: u16) {
+    pub(super) fn slide(&mut self, slide: Slide) {
         let stack = self.stacks.last().copied().flatten();
-        let slide = Slide {
-            id: piece.item.id,
-            from: (piece.position, piece.z),
-            to: (moved.position, moved.z),
-            rotation: moved.rotation,
-            pace,
-        };
         let known = self
             .slides
             .iter_mut()
             .find(|(other, _)| other.id == slide.id);
         if let Some((known, by)) = known {
-            known.to = slide.to;
-            known.rotation = slide.rotation;
-            known.pace = slide.pace;
+            *known = Slide {
+                from: known.from,
+                ..slide
+            };
             if *by != stack {
                 *by = None;
             }
@@ -181,6 +177,14 @@ impl News {
             *has_walked |= ride.walks;
         } else {
             self.rides.push((ride, ride.walks));
+        }
+    }
+
+    /// Somebody turns where they are.
+    pub(super) fn turn(&mut self, unit: i32, way: Direction) {
+        match self.turns.iter_mut().find(|(other, _)| *other == unit) {
+            Some((_, known)) => *known = way,
+            None => self.turns.push((unit, way)),
         }
     }
 
@@ -301,8 +305,8 @@ impl<C: Client> Room<C> {
         }
         self.tell_of_bends(&news.bends);
         let (slides, rides) = news.movements();
-        if !(slides.is_empty() && rides.is_empty()) {
-            self.tell(wired_packet::movements(&slides, &rides));
+        if !(slides.is_empty() && rides.is_empty() && news.turns.is_empty()) {
+            self.tell(wired_packet::movements(&slides, &rides, &news.turns));
         }
         self.tell_words(news.lines);
     }
@@ -331,7 +335,7 @@ impl<C: Client> Room<C> {
             if let ([alone], []) = (&*slides, &*rides) {
                 self.tell(wired_packet::rolled(alone));
             } else if !slides.is_empty() {
-                self.tell(wired_packet::movements(&slides, &rides));
+                self.tell(wired_packet::movements(&slides, &rides, &[]));
             }
         } else {
             self.ground.arrangement.put(piece.clone());
@@ -342,14 +346,8 @@ impl<C: Client> Room<C> {
 
     /// Has everybody see something slide where somebody has put it.
     pub(in crate::room) fn show_slide(&mut self, was: &FloorItem, is: &FloorItem) {
-        let slide = Slide {
-            id: is.item.id,
-            from: (was.position, was.z),
-            to: (is.position, is.z),
-            rotation: is.rotation,
-            pace: Extra::USUAL_PACE,
-        };
-        self.tell(wired_packet::movements(&[slide], &[]));
+        let slide = Slide::of(was, is, Extra::USUAL_PACE);
+        self.tell(wired_packet::movements(&[slide], &[], &[]));
     }
 
     /// A line has been heard. Tells people what it had stacks write that it reached through a signal.
@@ -381,6 +379,7 @@ impl Wired {
             && news.bends.is_empty()
             && news.slides.is_empty()
             && news.rides.is_empty()
+            && news.turns.is_empty()
             && news.faced.is_empty()
             && news.lines.is_empty())
     }

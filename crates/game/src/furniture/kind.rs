@@ -468,6 +468,8 @@ pub struct Kind {
     pub extra: i32,
     /// What wired may do with its state.
     pub yields: Yields,
+    /// What wired notices of people on it.
+    pub noticed: Noticed,
     /// Whether it stays with those who have rights in the room, where others may build a little.
     pub needs_rights: bool,
 }
@@ -492,6 +494,15 @@ impl Yields {
     };
 }
 
+/// What wired notices of people who are on furniture, apart from their walking onto it and off it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Noticed {
+    /// Whether people have walked off it once it is moved from under them.
+    pub ends_when_moved: bool,
+    /// Whether everybody who takes a step on it, or is moved on it, has walked onto it once more.
+    pub begins_again: bool,
+}
+
 /// What most furniture is: walked on when its definition allows it, and used to change its look.
 const PLAIN: Kind = Kind {
     nature: Nature::Ordinary,
@@ -505,6 +516,10 @@ const PLAIN: Kind = Kind {
     is_one_high: false,
     extra: 1,
     yields: Yields::ALL,
+    noticed: Noticed {
+        ends_when_moved: true,
+        begins_again: false,
+    },
     needs_rights: false,
 };
 
@@ -733,6 +748,13 @@ impl Kind {
                 to_change: kind.yields.to_change && !resists_wired(behaviour),
                 to_restoring: RESTORABLE.binary_search(&behaviour).is_ok(),
             },
+            noticed: Noticed {
+                ends_when_moved: SLIPS_AWAY.binary_search(&behaviour).is_err(),
+                begins_again: matches!(
+                    behaviour,
+                    "blackhole" | "football_gate" | "gate" | "pyramid"
+                ),
+            },
             needs_rights: matches!(
                 behaviour,
                 "ads_bg" | "background_toner" | "cannon" | "puzzle_box" | "roller"
@@ -742,6 +764,112 @@ impl Kind {
         }
     }
 }
+
+/// The behaviours of furniture that can be moved from under people without anything noticing that they are off
+/// it, in the order of the alphabet.
+const SLIPS_AWAY: [&str; 101] = [
+    "ads_bg",
+    "arrow",
+    "background_toner",
+    "badge_display",
+    "battlebanzai_counter_blue",
+    "battlebanzai_counter_green",
+    "battlebanzai_counter_red",
+    "battlebanzai_counter_yellow",
+    "battlebanzai_gate_blue",
+    "battlebanzai_gate_green",
+    "battlebanzai_gate_red",
+    "battlebanzai_gate_yellow",
+    "battlebanzai_random_teleport",
+    "battlebanzai_sphere",
+    "battlebanzai_tile",
+    "blackhole",
+    "breeding_nest",
+    "buildarea",
+    "bunnyrun_field",
+    "bunnyrun_pole",
+    "cannon",
+    "clothing",
+    "club_hopper",
+    "club_teleporttile",
+    "colorwheel",
+    "conf_area_hide",
+    "costume_hopper",
+    "crackable",
+    "crackable_master",
+    "crackable_monster",
+    "crackable_subscription_box",
+    "dice",
+    "dimmer",
+    "effect_vendingmachine",
+    "effect_vendingmachine_no_sides",
+    "external_image",
+    "football_counter_blue",
+    "football_counter_green",
+    "football_counter_red",
+    "football_counter_yellow",
+    "football_gate",
+    "football_goal_blue",
+    "football_goal_green",
+    "football_goal_red",
+    "football_goal_yellow",
+    "freeze_block",
+    "freeze_counter_blue",
+    "freeze_counter_green",
+    "freeze_counter_red",
+    "freeze_counter_yellow",
+    "freeze_exit",
+    "freeze_gate_blue",
+    "freeze_gate_green",
+    "freeze_gate_red",
+    "freeze_gate_yellow",
+    "freeze_tile",
+    "game_timer",
+    "game_upcounter",
+    "gate",
+    "gift",
+    "guild_gate",
+    "hopper",
+    "icetag_field",
+    "icetag_pole",
+    "information_terminal",
+    "jukebox",
+    "love_lock",
+    "mannequin",
+    "monsterplant_seed",
+    "multiheight",
+    "musicdisc",
+    "mutearea",
+    "nest",
+    "obstacle",
+    "onewaygate",
+    "pet_toy",
+    "pet_trampoline",
+    "pet_tree",
+    "postit",
+    "puzzle_box",
+    "pyramid",
+    "rentable_space",
+    "roller",
+    "rollerskate_field",
+    "snowboard_slope",
+    "stack_helper",
+    "stack_walk_helper",
+    "step_link",
+    "teleport",
+    "teleporttile",
+    "tile_fxprovider_nfs",
+    "tile_walkmagic",
+    "vendingmachine",
+    "vendingmachine_no_sides",
+    "vimeo",
+    "vote_counter",
+    "water_item",
+    "wf_conf_area_hide",
+    "wf_highscore",
+    "wf_room_linker",
+    "youtube",
+];
 
 /// The behaviours of furniture that wired may put back in a state it was in, in the order of the alphabet.
 /// A state it can toggle is not always one of these: a teleport's says who is in it.

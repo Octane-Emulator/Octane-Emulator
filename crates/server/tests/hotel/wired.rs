@@ -350,6 +350,29 @@ async fn a_client_hears_of_curves_once_it_says_that_it_understands_them() {
 }
 
 #[tokio::test]
+async fn a_box_from_the_database_pushes_whoever_says_the_word() {
+    const MOVED: u16 = 3999;
+    let world = World::with(|tables| {
+        set_to("")(tables);
+        let push = tables.catalogue.last_mut().unwrap();
+        push.definition = Arc::new(Definition {
+            kind: Kind::named("wf_act_move_rotate_user"),
+            ..(*push.definition).clone()
+        });
+        // To the right, without a turn.
+        tables.furniture.get_mut(&TELLS).unwrap().setup =
+            "{\"movementDirection\":2,\"rotationDirection\":-1,\"userSource\":0}".to_owned();
+    })
+    .await;
+    let [mut one, mut two] = together(&world).await;
+    talk(&mut one, "hi").await;
+    let moved = two.until(MOVED).await;
+    let mut body = PacketReader::new(&moved);
+    let numbers: Vec<i32> = (0..6).map(|_| body.read_i32().unwrap()).collect();
+    assert_eq!(numbers, [1, 0, 0, 1, 1, 1], "one slides, from the door");
+}
+
+#[tokio::test]
 async fn a_selector_finds_the_members_of_the_group_it_is_set_to() {
     let world = World::with(|tables| {
         set_to("member")(tables);

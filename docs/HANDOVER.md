@@ -33,7 +33,18 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
+Beside that, wired that does something with people: pushing and turning them, holding them, having them sit, lie down, hurry
+or walk somewhere, and taking them and furniture to each other ("Wired" in ARCHITECTURE.md), with the conditions
+that ask how somebody is. Before that selectors, filters and signals.
+
 ## Known of wired
+
+Whether people have slid all the way is told apart from where they are: `Unit::shift` puts them there, and
+`Unit::report` says nothing of it until the pulse they were to keep still for is over. Whatever moves people next
+has to go through `pushing.rs` for that.
+
+Clients hear where people have stepped at the end of a cycle: `take_turns` says who, and `Room::tell_of_steps` where. Whoever
+is told of otherwise by then has to be taken off that list, as those are whom a roller takes along.
 
 A box can name a variable already (`furniture/wired/variable/`), but variables are worth nothing yet. Where a
 curve, a throw or a filter goes by one, it goes as if the variable were not there. The two selectors that go by
@@ -44,9 +55,9 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is whatever moves people. After it
-variables and links (furniture falls once there are variables), bots, games and scores,
-rewards and chests, and the creator tools.
+Wired, a block at a time and each in a pull request of its own. The next is variables and
+links (furniture falls once there are variables). After them bots, games and scores, rewards and chests, and the
+creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with

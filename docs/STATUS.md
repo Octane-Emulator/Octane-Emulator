@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 295 | 719 | 41% |
+| Requests of a client that are read | 319 | 719 | 44% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 83 | 317 | 26% |
+| Wired boxes | 101 | 317 | 32% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 1690 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1706 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -55,23 +55,22 @@ There are 1690 tests. Those named `fidelity` hold the Rust to what the emulator'
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 15 | 45 |
-| 🟡 | Effects | 22 | 123 |
-| 🟡 | Conditions | 15 | 90 |
+| 🟡 | Effects | 33 | 123 |
+| 🟡 | Conditions | 22 | 90 |
 | 🟡 | Extras | 13 | 39 |
 | 🟡 | Selectors | 18 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
 furniture that is moved, turned, sent after people or away from them, moved in groups, in curves or thrown, and
-those who go along with it. Selectors find the furniture and the people that boxes are about, and stacks have
-others go off with signals.
+those who go along with it. People are pushed, turned, held, seated, put on furniture and followed by it.
+Selectors find the furniture and the people that boxes are about, and stacks have others go off with signals.
 
 Still to come, in this order:
 
-1. whatever moves people
-2. variables and links, and with them furniture that falls
-3. bots, games and scores
-4. rewards and chests
-5. the creator tools
+1. variables and links, and with them furniture that falls
+2. bots, games and scores
+3. rewards and chests
+4. the creator tools
 
 ## What comes next
 

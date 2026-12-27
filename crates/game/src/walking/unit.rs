@@ -29,6 +29,8 @@ use crate::floor::{Direction, Position, TileState, height};
 const SITTING_ON_THE_FLOOR: &str = "0.55 1";
 /// What it is told of somebody who lies there.
 const LYING_ON_THE_FLOOR: &str = "0.5";
+/// How far below what is under them somebody is who sits on it, once it has changed.
+const SITTING_DEPTH: f64 = 0.5;
 
 /// How much ground a unit covers in one cycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -82,9 +84,12 @@ pub struct Unit {
     /// arrived, or its seat has changed height under it.
     sits_anew: bool,
     /// Whether it sits or lies where it is because it was told to, and not on something to sit or lie
-    /// on. What it is on then has no say in it until it sets off again.
+    /// on. What it is on then has no say in it until it sets off again, not even if it was on its way when
+    /// it was told and has come to a seat since.
     rests_by_choice: bool,
     steps_walked: u32,
+    /// How many it has taken in all, so that one can be told from the next.
+    strides: u32,
     /// A square it may cross though nobody else may.
     crossing: Option<Position>,
     hold: Option<Hold>,
@@ -154,6 +159,7 @@ impl Unit {
             sits_anew: false,
             rests_by_choice: false,
             steps_walked: 0,
+            strides: 0,
             crossing: None,
             hold: None,
             barred: [None; 2],
@@ -293,6 +299,12 @@ impl Unit {
         self.steps_walked
     }
 
+    /// Which step it took last, of all it has ever taken.
+    #[must_use]
+    pub(crate) const fn strides(&self) -> u32 {
+        self.strides
+    }
+
     /// The square it may cross though nobody else may, if there is one.
     #[must_use]
     pub const fn may_cross(&self) -> Option<Position> {
@@ -404,6 +416,13 @@ impl Unit {
         self.stand_here();
     }
 
+    /// Has the unit not set off, if it has not yet. On its way it goes on to where it was going.
+    pub(crate) fn stay(&mut self) {
+        if self.status(Status::Move).is_none() || self.path.is_empty() {
+            self.stand_here();
+        }
+    }
+
     /// Puts the unit on a square without walking there, going nowhere.
     pub fn place(&mut self, position: Position, height: f64) {
         let height = height + self.lift();
@@ -439,6 +458,49 @@ impl Unit {
         self.announced_height = height;
         self.stand_here();
         self.sits_anew |= self.statuses.contains_key(&Status::Sit);
+    }
+
+    /// Has the unit be on another square, for clients to see it get there. What it does there it goes on
+    /// doing, but for walking.
+    pub(crate) fn shift(
+        &mut self,
+        (position, height): (Position, f64),
+        body: Direction,
+        head: Direction,
+    ) {
+        self.statuses.remove(&Status::Move);
+        self.position = position;
+        self.height = height;
+        self.is_seen_at(position, height);
+        self.stand_here();
+        self.body = body;
+        self.head = head;
+        self.announcement_due = false;
+    }
+
+    /// Has the clients hear next that the unit is somewhere.
+    pub(crate) const fn is_seen_at(&mut self, position: Position, height: f64) {
+        self.announced_position = position;
+        self.announced_height = height;
+        self.announcement_due = true;
+    }
+
+    /// Has the clients hear again of the unit, wherever they believe it to be.
+    pub(crate) const fn stop_keeping_still(&mut self) {
+        self.still_until = None;
+    }
+
+    /// Has the clients hear again where the unit is, which they have seen it get to.
+    pub(crate) const fn show_itself(&mut self) {
+        self.still_until = None;
+        self.announced_position = self.position;
+        self.announced_height = self.height;
+    }
+
+    /// Whether it faces the way it does for what it sits or lies on.
+    pub(crate) fn is_held_by_its_seat(&self) -> bool {
+        self.statuses.contains_key(&Status::Lay)
+            || (self.statuses.contains_key(&Status::Sit) && !self.rests_by_choice)
     }
 
     /// Has the step the unit is taking end higher or lower.
@@ -487,14 +549,30 @@ impl Unit {
         self.announcement_due = false;
     }
 
-    /// Has the unit sit down on the floor, facing along the room's walls.
-    pub fn sit_down(&mut self) {
-        self.rest(Status::Sit, SITTING_ON_THE_FLOOR);
+    /// Whether the clients are to hear of it at the next cycle, whatever happens until then.
+    pub(crate) const fn is_to_be_told(&self) -> bool {
+        self.announcement_due
     }
 
-    /// Has the unit lie down on the floor, facing along the room's walls.
+    /// Has the unit sit down on the floor, facing along the room's walls. One that lies on something does both.
+    pub fn sit_down(&mut self) {
+        let lying = self.statuses.get(&Status::Lay).cloned();
+        self.rest(Status::Sit, SITTING_ON_THE_FLOOR);
+        self.statuses
+            .extend(lying.map(|height| (Status::Lay, height)));
+    }
+
+    /// Has the unit lie down on the floor, facing along the room's walls. One that sits does both.
     pub fn lie_down(&mut self) {
+        let sitting = self.statuses.get(&Status::Sit).cloned();
         self.rest(Status::Lay, LYING_ON_THE_FLOOR);
+        self.statuses
+            .extend(sitting.map(|height| (Status::Sit, height)));
+    }
+
+    /// Has the unit sit no more, without getting up from anything else.
+    pub(crate) fn leave_the_seat(&mut self) {
+        self.statuses.remove(&Status::Sit);
     }
 
     /// Has the unit get up. One that stands on a seat or a bed is back in it at the next cycle.
@@ -513,7 +591,7 @@ impl Unit {
     }
 
     /// Turns the body to the nearest of the four ways a room's walls run, leaving the head.
-    fn face_the_walls(&mut self) {
+    pub(crate) fn face_the_walls(&mut self) {
         let rotation = self.body.rotation();
         self.body = Direction::from_rotation(i32::from(rotation & !1));
     }
@@ -643,6 +721,11 @@ impl Unit {
                 Seat::None => changed |= self.statuses.remove(&Status::Sit).is_some(),
                 Seat::Free(_) | Seat::OutOfReach => {}
             }
+        }
+        // Whoever sits on the floor by choice lies down in a bed that is under them all the same.
+        let sits_by_choice = self.status(Status::Sit) == Some(SITTING_ON_THE_FLOOR)
+            && self.status(Status::Lay) != Some(LYING_ON_THE_FLOOR);
+        if !self.is_walking() && (!self.rests_by_choice || sits_by_choice) {
             match grid.bed(self.position) {
                 Some(bed) if self.status(Status::Lay).is_none() => {
                     self.lie(bed);
@@ -666,6 +749,12 @@ impl Unit {
             self.rests_by_choice = false;
             self.sit(seat);
             self.announced_height = self.height;
+        } else if self.status(Status::Sit) == Some(SITTING_ON_THE_FLOOR) {
+            self.stand_at(standing - SITTING_DEPTH);
+        } else if self.status(Status::Lay) == Some(LYING_ON_THE_FLOOR) {
+            self.rests_by_choice = false;
+            self.clear_status(Status::Lay);
+            self.stand_at(standing);
         } else if self.rests_by_choice {
             self.stand_at(standing);
         } else if self.status(Status::Sit).is_some() {
@@ -777,15 +866,12 @@ impl Unit {
     /// What to tell the clients of a unit that is somewhere else than they were last told: where it
     /// is now, as if it had been there all along.
     pub fn catch_up(&mut self) -> StatusRecord {
-        self.still_until = None;
-        self.announced_position = self.position;
-        self.announced_height = self.height;
+        self.show_itself();
         self.announce()
     }
 
     /// Takes a step, or ends the walk where something is in the way.
     fn step(&mut self, grid: &impl Grid, rules: &Rules, next: Position) {
-        self.rests_by_choice = false;
         self.still_until = None;
         let had = self.statuses.len();
         self.statuses.retain(|status, _| !status.ends_on_step());
@@ -851,6 +937,7 @@ impl Unit {
             self.face(direction);
         }
         self.steps_walked = self.steps_walked.saturating_add(1);
+        self.strides = self.strides.wrapping_add(1);
 
         self.announced_position = self.position;
         self.announced_height = self.height;

@@ -8,6 +8,8 @@
 //! A piece may go along a curve, which only clients see, or be thrown. One that is thrown can come to face
 //! the way it goes, take as long as it is far, and have whoever throws it turn to look after it.
 
+use std::collections::BTreeSet;
+
 use super::clock::pulses;
 use super::event::Who;
 use super::news::{Bent, Ride};
@@ -51,7 +53,7 @@ pub(super) struct Manner {
     /// Who goes along with it, if anybody does that need not.
     pub(super) carries: Option<Carries>,
     /// What it goes through and what stops it, if an extra says so.
-    through: Option<Through>,
+    pub(super) through: Option<Through>,
     /// The curve it goes along, unless it goes as usual.
     bend: Option<Bend>,
     /// How some of it is thrown.
@@ -96,15 +98,20 @@ impl Everybody {
 
 /// What furniture goes through.
 #[derive(Debug, Clone)]
-struct Through {
+pub(super) struct Through {
     /// Whether it stays as high as it is, whatever is under it.
     keeps_height: bool,
     /// The people it goes through. Bots and pets always stop it.
     people: Everybody,
-    furniture: Passage,
+    pub(super) furniture: Passage,
 }
 
 impl Through {
+    /// Whether it goes through somebody.
+    pub(super) fn lets_pass(&self, who: Who) -> bool {
+        matches!(who, Who::Visitor(_)) && self.people.has(who)
+    }
+
     /// Whether it makes any difference to a piece.
     fn matters_to(&self, id: ItemId) -> bool {
         self.keeps_height
@@ -115,7 +122,7 @@ impl Through {
 }
 
 impl Manner {
-    /// The way of an effect with nothing beside it.
+    /// How it does without any extras.
     pub(super) const fn usual() -> Self {
         Self {
             is_usual: true,
@@ -127,6 +134,11 @@ impl Manner {
             throws: Vec::new(),
             firing: 0,
         }
+    }
+
+    /// How high people jump that are moved this way.
+    pub(super) fn jump(&self) -> i16 {
+        self.bend.map_or(0, Bend::jump)
     }
 
     /// What a piece goes through, if that makes any difference to it.
@@ -171,6 +183,25 @@ pub(super) struct Move {
     pub(super) picked: Option<f64>,
     /// Whether it slides, as far as the effect is concerned.
     pub(super) slides: bool,
+    /// How it keeps up with somebody, if it goes there because they do. That matters only where an extra
+    /// says how it moves.
+    pub(super) escort: Option<Escort>,
+}
+
+/// How a piece keeps up with somebody.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Escort {
+    /// How many thousandths of a second it takes, unless that is up to the extras.
+    pub(super) pace: Option<u16>,
+    /// How many of them have gone by already.
+    pub(super) elapsed: u16,
+    /// Whom it keeps up with, by their number in the room.
+    pub(super) with: Option<i32>,
+}
+
+impl Escort {
+    /// The least time it can take to keep up with somebody.
+    pub(super) const LEAST_PACE: u16 = 50;
 }
 
 impl Move {
@@ -182,6 +213,7 @@ impl Move {
             z: None,
             picked: None,
             slides: true,
+            escort: None,
         }
     }
 
@@ -193,6 +225,7 @@ impl Move {
             z: None,
             picked: None,
             slides: false,
+            escort: None,
         }
     }
 }
@@ -206,6 +239,25 @@ pub(super) struct Slide {
     pub(super) rotation: Direction,
     /// How many thousandths of a second it takes.
     pub(super) pace: u16,
+    /// How many of them have gone by already.
+    pub(super) elapsed: u16,
+    /// Whom it keeps up with, by their number in the room.
+    pub(super) with: Option<i32>,
+}
+
+impl Slide {
+    /// Of a piece that has come to be another way.
+    pub(super) fn of(piece: &FloorItem, moved: &FloorItem, pace: u16) -> Self {
+        Self {
+            id: piece.item.id,
+            from: (piece.position, piece.z),
+            to: (moved.position, moved.z),
+            rotation: moved.rotation,
+            pace,
+            elapsed: 0,
+            with: None,
+        }
+    }
 }
 
 /// Whether two heights are the same, to the last digit.
@@ -355,9 +407,7 @@ impl<C: Client> Room<C> {
             return Some(Obstacle::NoRoom);
         }
 
-        let is_passed = |who: Who| {
-            matches!(who, Who::Visitor(_)) && through.is_some_and(|through| through.people.has(who))
-        };
+        let is_passed = |who: Who| through.is_some_and(|through| through.lets_pass(who));
         if riders.is_empty() {
             let mut people = self.ground.occupied.clone();
             for (_, unit) in self.everybody().filter(|&(who, _)| is_passed(who)) {
@@ -432,10 +482,14 @@ impl<C: Client> Room<C> {
             Vec::new()
         };
         let mut riders = self.passengers(manner, &piece);
-        if riders.is_empty() && (is_raised || (stays && !manner.is_usual)) {
+        // Whoever is on a piece that is put at some height where it is goes along with it.
+        let is_held = stays
+            && !is_put_down
+            && (!manner.is_usual || step.z.is_some() && is_as_wide(&piece, step.rotation));
+        if riders.is_empty() && is_held {
             riders = self.holds_up(&piece, &pile);
         }
-        let Ok(moved) = self.arrive(manner, &piece, step, &riders) else {
+        let Ok(moved) = self.put_down(manner, &piece, step, &riders) else {
             return false;
         };
 
@@ -444,10 +498,13 @@ impl<C: Client> Room<C> {
         self.settle_piece(&piece, &moved, is_redrawn, &along);
         let mut pace = manner.pace;
         let mut jump = 0;
+        let escort = step.escort.filter(|_| !manner.is_usual);
         if !is_redrawn && !manner.is_usual {
             let way = ((piece.position, piece.z), (moved.position, moved.z));
             let time = flight.and_then(|flight| flight.throw.time(way.0, way.1));
-            pace = time.unwrap_or(pace);
+            pace = escort
+                .and_then(|escort| escort.pace)
+                .map_or_else(|| time.unwrap_or(pace), |pace| pace.max(Escort::LEAST_PACE));
             let beyond = flight.map_or(0, |flight| {
                 flight.throw.beyond(piece.position, moved.position)
             });
@@ -461,7 +518,11 @@ impl<C: Client> Room<C> {
             }
         }
         if !is_redrawn && (has_gone || !manner.is_usual) {
-            self.wired.news.slide(&piece, &moved, pace);
+            self.wired.news.slide(Slide {
+                elapsed: escort.map_or(0, |escort| escort.elapsed),
+                with: escort.and_then(|escort| escort.with),
+                ..Slide::of(&piece, &moved, pace)
+            });
         }
         let by = moved.z - piece.z;
         if by != 0.0 {
@@ -514,28 +575,19 @@ impl<C: Client> Room<C> {
             pace: HOP_TAKES,
         };
         self.tell_of_bends(&[(Bent::Somebody(id), HOP)]);
-        self.tell(packet::movements(&[], &[ride]));
+        self.tell(packet::movements(&[], &[ride], &[]));
     }
 
     /// A piece as it is once it has got where it goes.
-    fn arrive(
+    fn put_down(
         &self,
         manner: &Manner,
         piece: &FloorItem,
         step: Move,
         riders: &[Rider],
     ) -> Result<FloorItem, Refusal> {
-        let there = FloorItem {
-            position: step.to,
-            rotation: step.rotation,
-            ..piece.clone()
-        };
         // On its own squares it cannot come upon anybody.
-        let (mut from, mut to): (Vec<_>, Vec<_>) =
-            (piece.footprint().collect(), there.footprint().collect());
-        from.sort_unstable();
-        to.sort_unstable();
-        let stays = step.to == piece.position && from == to;
+        let stays = step.to == piece.position && is_as_wide(piece, step.rotation);
 
         let nobody = self.nobody();
         if manner.is_usual {
@@ -593,7 +645,7 @@ impl<C: Client> Room<C> {
             if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, (z, None)) {
                 self.settle_piece(&piece, &moved, is_redrawn, along);
                 if !is_redrawn {
-                    self.wired.news.slide(&piece, &moved, pace);
+                    self.wired.news.slide(Slide::of(&piece, &moved, pace));
                 }
             }
         }
@@ -614,10 +666,21 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.put(moved.clone());
         self.stir(&moved.item);
         self.stack_totem(moved, piece.position);
+        self.notice_moved_away(piece, moved.position);
         if is_redrawn {
             self.wired.news.redraw(piece.item.id);
         }
         self.tell_heights(&squares);
         self.settle_all_but(along, &squares);
     }
+}
+
+/// Whether a piece covers the same squares once it is turned.
+fn is_as_wide(piece: &FloorItem, rotation: Direction) -> bool {
+    let turned = FloorItem {
+        rotation,
+        ..piece.clone()
+    };
+    let squares = |piece: &FloorItem| piece.footprint().collect::<BTreeSet<_>>();
+    squares(piece) == squares(&turned)
 }

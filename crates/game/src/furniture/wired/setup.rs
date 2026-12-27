@@ -6,6 +6,7 @@
 use super::flight::{Curve, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::path::{Detour, Heading, Turn};
+use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::selector::{Comparison, Filter, Selector, Sought};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
@@ -291,6 +292,72 @@ pub enum Deed {
         signal: Signal,
         /// Whether it does so when the conditions are not met.
         is_negative: bool,
+    },
+    /// It has people walk to furniture, each of them to one piece of it, or be taken there at once.
+    WalkTo {
+        /// The furniture.
+        picks: Picks,
+        /// The people.
+        users: UserSource,
+        /// Whether they are taken there.
+        is_at_once: bool,
+    },
+    /// It has people do something, and says why.
+    Bid {
+        /// What they do.
+        what: Bidding,
+        /// The people.
+        users: UserSource,
+        /// What they are told.
+        message: String,
+    },
+    /// It pushes people by a square, and turns them.
+    Push {
+        /// The people.
+        users: UserSource,
+        /// Which way.
+        push: Push,
+    },
+    /// It pushes people by several squares, one after the other, as long as nothing is in the way.
+    PushFar {
+        /// The people.
+        users: UserSource,
+        /// Which way.
+        push: Push,
+        /// How many squares.
+        squares: u8,
+    },
+    /// It holds people where they are.
+    Freeze {
+        /// The people.
+        users: UserSource,
+        /// How.
+        freeze: Freeze,
+    },
+    /// It lets go of people that are held where they are.
+    Thaw(UserSource),
+    /// It moves furniture to people, and along with them if they walk.
+    Bring {
+        /// The furniture, which is dealt out among them.
+        picks: Picks,
+        /// The people.
+        users: UserSource,
+    },
+    /// It moves people to furniture.
+    PutOn {
+        /// The furniture, of which the last piece counts.
+        picks: Picks,
+        /// The people.
+        users: UserSource,
+        /// Whether they walk on afterwards.
+        resume: Resume,
+    },
+    /// It moves furniture to other furniture, each piece to one of the others in turn.
+    Gather {
+        /// The furniture.
+        picks: Picks,
+        /// The furniture it goes to.
+        onto: Picks,
     },
 }
 
@@ -623,6 +690,15 @@ pub enum Check {
         /// The furniture that was picked, which is remembered though it counts something else.
         items: Vec<ItemId>,
     },
+    /// Whether something is so of people.
+    People {
+        /// What.
+        are: Being,
+        /// The people.
+        users: UserSource,
+        /// Whether it has to be so of all of them.
+        quantifier: Quantifier,
+    },
 }
 
 /// Whether something has to be so for all or for any.
@@ -898,7 +974,9 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => has(picks),
                 Check::Count { items, .. } => items.contains(&id),
-                Check::Before(_) | Check::After(_) | Check::Crowd { .. } => false,
+                Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
+                    false
+                }
             },
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => has(picks),
@@ -935,7 +1013,8 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => drop_from(picks),
                 Check::Count { items, .. } => items.retain(|item| *item != id),
-                Check::Before(_) | Check::After(_) | Check::Crowd { .. } => {}
+                Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
+                }
             },
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => drop_from(picks),
@@ -995,8 +1074,17 @@ impl Trigger {
 }
 
 impl Deed {
+    fn bid(what: Bidding) -> Self {
+        Self::Bid {
+            what,
+            users: UserSource::Trigger,
+            message: String::new(),
+        }
+    }
+
     fn fresh(kind: EffectKind) -> Self {
         let picks = Picks::default();
+        let users = UserSource::Trigger;
         match kind {
             EffectKind::Toggle => Self::Toggle {
                 picks,
@@ -1011,11 +1099,11 @@ impl Deed {
             },
             EffectKind::Teleport => Self::Teleport {
                 picks,
-                users: UserSource::Trigger,
+                users,
                 is_fast: false,
             },
             EffectKind::Kick => Self::Kick {
-                users: UserSource::Trigger,
+                users,
                 message: String::new(),
             },
             EffectKind::Call | EffectKind::CallOtherwise => Self::Call {
@@ -1054,6 +1142,38 @@ impl Deed {
                 signal: Signal::default(),
                 is_negative: kind == EffectKind::SignalOtherwise,
             },
+            EffectKind::WalkTo => Self::WalkTo {
+                picks,
+                users,
+                is_at_once: false,
+            },
+            EffectKind::Sit => Self::bid(Bidding::Sit),
+            EffectKind::LieDown => Self::bid(Bidding::LieDown),
+            EffectKind::Hurry => Self::bid(Bidding::Hurry),
+            EffectKind::Push => Self::Push {
+                users,
+                push: Push::default(),
+            },
+            EffectKind::PushFar => Self::PushFar {
+                users,
+                push: Push::default(),
+                squares: 1,
+            },
+            EffectKind::Freeze => Self::Freeze {
+                users,
+                freeze: Freeze::default(),
+            },
+            EffectKind::Thaw => Self::Thaw(users),
+            EffectKind::Bring => Self::Bring { picks, users },
+            EffectKind::PutOn => Self::PutOn {
+                picks,
+                users,
+                resume: Resume::default(),
+            },
+            EffectKind::Gather => Self::Gather {
+                picks,
+                onto: Picks::default(),
+            },
         }
     }
 
@@ -1087,6 +1207,19 @@ impl Deed {
                 is_negative: false, ..
             } => EffectKind::Signal,
             Self::Signal { .. } => EffectKind::SignalOtherwise,
+            Self::WalkTo { .. } => EffectKind::WalkTo,
+            Self::Bid { what, .. } => match what {
+                Bidding::Sit => EffectKind::Sit,
+                Bidding::LieDown => EffectKind::LieDown,
+                Bidding::Hurry => EffectKind::Hurry,
+            },
+            Self::Push { .. } => EffectKind::Push,
+            Self::PushFar { .. } => EffectKind::PushFar,
+            Self::Freeze { .. } => EffectKind::Freeze,
+            Self::Thaw(_) => EffectKind::Thaw,
+            Self::Bring { .. } => EffectKind::Bring,
+            Self::PutOn { .. } => EffectKind::PutOn,
+            Self::Gather { .. } => EffectKind::Gather,
         }
     }
 
@@ -1111,14 +1244,21 @@ impl Deed {
     pub(crate) const fn needs_somebody(&self) -> bool {
         match self {
             Self::Say { message, .. } => matches!(message.users, UserSource::Trigger),
-            Self::Teleport { users, .. } | Self::Kick { users, .. } => {
-                matches!(users, UserSource::Trigger)
-            }
+            Self::Teleport { users, .. }
+            | Self::Kick { users, .. }
+            | Self::WalkTo { users, .. }
+            | Self::Bid { users, .. }
+            | Self::Push { users, .. }
+            | Self::PushFar { users, .. }
+            | Self::Freeze { users, .. }
+            | Self::Thaw(users)
+            | Self::Bring { users, .. }
+            | Self::PutOn { users, .. } => matches!(users, UserSource::Trigger),
             _ => false,
         }
     }
 
-    /// Whether it moves furniture a step at a time, after which it rests for half a second.
+    /// Whether it moves something a step at a time, after which it rests for half a second.
     pub(crate) const fn is_step(&self) -> bool {
         matches!(
             self,
@@ -1128,6 +1268,9 @@ impl Deed {
                 | Self::Join { .. }
                 | Self::MoveTogether(_)
                 | Self::StepTogether { .. }
+                | Self::Push { .. }
+                | Self::PushFar { .. }
+                | Self::Gather { .. }
         )
     }
 
@@ -1144,13 +1287,25 @@ impl Deed {
             | Self::Shift { picks, .. }
             | Self::Raise { picks, .. }
             | Self::MoveTogether(Flock { picks, .. })
-            | Self::StepTogether { picks, .. } => picks.items.contains(&id),
+            | Self::StepTogether { picks, .. }
+            | Self::WalkTo { picks, .. }
+            | Self::Bring { picks, .. }
+            | Self::PutOn { picks, .. } => picks.items.contains(&id),
+            Self::Gather { picks, onto } => picks.items.contains(&id) || onto.items.contains(&id),
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::Signal { signal, .. } => {
                 signal.antennas.items.contains(&id) || signal.furni.items.contains(&id)
             }
-            Self::ResetTimers | Self::Dim | Self::Say { .. } | Self::Kick { .. } => false,
+            Self::ResetTimers
+            | Self::Dim
+            | Self::Say { .. }
+            | Self::Kick { .. }
+            | Self::Bid { .. }
+            | Self::Push { .. }
+            | Self::PushFar { .. }
+            | Self::Freeze { .. }
+            | Self::Thaw(_) => false,
         }
     }
 
@@ -1167,14 +1322,29 @@ impl Deed {
             | Self::Shift { picks, .. }
             | Self::Raise { picks, .. }
             | Self::MoveTogether(Flock { picks, .. })
-            | Self::StepTogether { picks, .. } => picks.items.retain(|item| *item != id),
+            | Self::StepTogether { picks, .. }
+            | Self::WalkTo { picks, .. }
+            | Self::Bring { picks, .. }
+            | Self::PutOn { picks, .. } => picks.items.retain(|item| *item != id),
+            Self::Gather { picks, onto } => {
+                picks.items.retain(|item| *item != id);
+                onto.items.retain(|item| *item != id);
+            }
             Self::Restore(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
             Self::Patrol(patrol) => patrol.courses.retain(|course| course.id != id),
             Self::Signal { signal, .. } => {
                 signal.antennas.items.retain(|item| *item != id);
                 signal.furni.items.retain(|item| *item != id);
             }
-            Self::ResetTimers | Self::Dim | Self::Say { .. } | Self::Kick { .. } => {}
+            Self::ResetTimers
+            | Self::Dim
+            | Self::Say { .. }
+            | Self::Kick { .. }
+            | Self::Bid { .. }
+            | Self::Push { .. }
+            | Self::PushFar { .. }
+            | Self::Freeze { .. }
+            | Self::Thaw(_) => {}
         }
     }
 }
@@ -1237,6 +1407,18 @@ impl Check {
                 of: Source::default(),
                 items: Vec::new(),
             },
+            CheckKind::Frozen => Self::people(Being::Frozen(0), Quantifier::Any),
+            CheckKind::Wearing => Self::people(Being::Wearing(0), Quantifier::Any),
+            CheckKind::Holding => Self::people(Being::Holding(0), Quantifier::All),
+            CheckKind::Facing => Self::people(Being::Facing(0), Quantifier::All),
+        }
+    }
+
+    const fn people(are: Being, quantifier: Quantifier) -> Self {
+        Self::People {
+            are,
+            users: UserSource::Trigger,
+            quantifier,
         }
     }
 
@@ -1251,6 +1433,12 @@ impl Check {
             Self::Crowd { .. } => CheckKind::Crowd,
             Self::Alike { .. } => CheckKind::Alike,
             Self::Count { .. } => CheckKind::Count,
+            Self::People { are, .. } => match are {
+                Being::Frozen(_) => CheckKind::Frozen,
+                Being::Wearing(_) => CheckKind::Wearing,
+                Being::Holding(_) => CheckKind::Holding,
+                Being::Facing(_) => CheckKind::Facing,
+            },
         }
     }
 }

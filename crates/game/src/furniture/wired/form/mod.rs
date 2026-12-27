@@ -5,6 +5,7 @@ mod selector;
 use super::flight::{Curve, Shape, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 use super::path::{Detour, Heading, Turn};
+use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::setup::{
     Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Flock, Keyword, Lift,
     LiftWay, Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally,
@@ -115,6 +116,8 @@ pub enum Fault {
     Detour,
     /// What was typed is no height.
     Height,
+    /// People are to be frozen with an effect there is none of to choose.
+    Freeze,
     /// The form for a box of this family could not be read at all.
     Malformed(Family),
     /// There is no such effect or extra in the room.
@@ -168,6 +171,7 @@ impl Fault {
             Self::StartDirection => "Start direction is invalid".to_owned(),
             Self::Detour => "Blocked action is invalid".to_owned(),
             Self::Height => "Invalid altitude value".to_owned(),
+            Self::Freeze => "Invalid freeze effect".to_owned(),
             Self::Malformed(family) => format!("Invalid wired {} settings", named(family)),
             Self::NoSuchBox(id) => {
                 format!("Wired effect/extra with item id {id} not found in room")
@@ -493,28 +497,15 @@ impl Reading<'_> {
 
     fn deed(&self, kind: EffectKind) -> Result<Deed, Fault> {
         Ok(match kind {
-            EffectKind::Toggle => {
-                self.demand_all()?;
-                Deed::Toggle {
-                    // This one remembers what was picked, whatever it is about.
-                    picks: Picks {
-                        items: self.picks.clone(),
-                        ..self.furni_from(self.furni_source(0))
-                    },
-                    backwards: self.is_ticked(0),
-                }
-            }
+            EffectKind::Toggle => Deed::Toggle {
+                picks: self.furni_kept()?,
+                backwards: self.is_ticked(0),
+            },
             EffectKind::Shuffle => Deed::Shuffle(self.furni_present()?),
             EffectKind::ResetTimers => Deed::ResetTimers,
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
-                message: Message {
-                    text: self.form.message.clone(),
-                    users: self.users(),
-                    to_everybody: self.is_ticked(0),
-                    bubble: self.form.bubble,
-                    width: self.number(2).and_then(Message::width_of),
-                },
+                message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
             },
             EffectKind::Teleport => Deed::Teleport {
@@ -530,19 +521,7 @@ impl Reading<'_> {
                 picks: self.furni_present()?,
                 is_negative: kind == EffectKind::CallOtherwise,
             },
-            EffectKind::Restore => {
-                self.demand_numbers(kind, 4)?;
-                self.demand_all()?;
-                let mut was = self.snapshot()?;
-                for looks in &mut was.looks {
-                    looks.wall = None;
-                    let item = self.arrangement.item(looks.id);
-                    if !item.is_some_and(|item| item.definition.kind.yields.to_restoring) {
-                        Looks::NO_STATE.clone_into(&mut looks.state);
-                    }
-                }
-                Deed::Restore(was)
-            }
+            EffectKind::Restore => Deed::Restore(self.restored()?),
             EffectKind::Move => {
                 let [heading, turn] = self.demand_numbers(kind, 2)?;
                 Deed::Move {
@@ -584,7 +563,119 @@ impl Reading<'_> {
                 signal: self.signal()?,
                 is_negative: kind == EffectKind::SignalOtherwise,
             },
+            EffectKind::WalkTo => Deed::WalkTo {
+                picks: self.furni_present()?,
+                users: self.users(),
+                is_at_once: self.is_ticked(0),
+            },
+            EffectKind::Sit => self.bid(Bidding::Sit),
+            EffectKind::LieDown => self.bid(Bidding::LieDown),
+            EffectKind::Hurry => self.bid(Bidding::Hurry),
+            EffectKind::Push => Deed::Push {
+                users: self.users(),
+                push: self.push(kind)?,
+            },
+            EffectKind::PushFar => Deed::PushFar {
+                users: self.users(),
+                push: self.push(kind)?,
+                squares: Push::squares(self.number(2).unwrap_or_default()),
+            },
+            EffectKind::Freeze => Deed::Freeze {
+                users: self.users(),
+                freeze: self.freeze()?,
+            },
+            EffectKind::Thaw => Deed::Thaw(self.users()),
+            EffectKind::Bring => Deed::Bring {
+                picks: self.furni_present()?,
+                users: self.users(),
+            },
+            EffectKind::PutOn => Deed::PutOn {
+                picks: self.furni_present()?,
+                users: self.users(),
+                resume: self.resume(),
+            },
+            EffectKind::Gather => self.gather()?,
         })
+    }
+
+    /// What was picked, all of which has to be there. It is remembered whatever the box is about.
+    fn furni_kept(&self) -> Result<Picks, Fault> {
+        self.demand_all()?;
+        Ok(Picks {
+            items: self.picks.clone(),
+            ..self.furni_from(self.furni_source(0))
+        })
+    }
+
+    /// Whether people walk on once they have been moved.
+    fn resume(&self) -> Resume {
+        self.number(0).map_or(Resume::IfNearer, |number| {
+            Resume::of(number).unwrap_or(Resume::Always)
+        })
+    }
+
+    /// What people are to read.
+    fn message(&self) -> Message {
+        Message {
+            text: self.form.message.clone(),
+            users: self.users(),
+            to_everybody: self.is_ticked(0),
+            bubble: self.form.bubble,
+            width: self.number(2).and_then(Message::width_of),
+        }
+    }
+
+    /// The way the furniture is now, for it to be put back so.
+    fn restored(&self) -> Result<Snapshot, Fault> {
+        self.demand_numbers(EffectKind::Restore, 4)?;
+        self.demand_all()?;
+        let mut was = self.snapshot()?;
+        for looks in &mut was.looks {
+            looks.wall = None;
+            let item = self.arrangement.item(looks.id);
+            if !item.is_some_and(|item| item.definition.kind.yields.to_restoring) {
+                Looks::NO_STATE.clone_into(&mut looks.state);
+            }
+        }
+        Ok(was)
+    }
+
+    fn push(&self, kind: EffectKind) -> Result<Push, Fault> {
+        let [way, spin] = self.demand_numbers(kind, 2)?;
+        Ok(Push::sent(way, spin))
+    }
+
+    fn freeze(&self) -> Result<Freeze, Fault> {
+        let [glow, _] = self.demand_numbers(EffectKind::Freeze, 2)?;
+        Ok(Freeze {
+            glow: Freeze::chosen(glow).ok_or(Fault::Freeze)?,
+            ends_elsewhere: self.is_ticked(1),
+        })
+    }
+
+    /// Having people do something.
+    fn bid(&self, what: Bidding) -> Deed {
+        Deed::Bid {
+            what,
+            users: self.users(),
+            message: self.form.farewell.clone(),
+        }
+    }
+
+    /// Moving furniture to other furniture, which is the second lot.
+    fn gather(&self) -> Result<Deed, Fault> {
+        let picks = self.furni_present()?;
+        let onto = match self.furni_source(1) {
+            FurniSource::Picked | FurniSource::SecondPicks => Picks {
+                source: FurniSource::SecondPicks,
+                items: self.along()?,
+            },
+            source => Picks {
+                source,
+                items: Vec::new(),
+            },
+        };
+        Ok(Deed::Gather { picks, onto })
     }
 
     /// Raising furniture. Older clients have the height typed, and only the way it is meant as a number.
@@ -746,7 +837,27 @@ impl Reading<'_> {
             }
             CheckKind::Alike => self.alike(),
             CheckKind::Count => self.count(),
+            CheckKind::Frozen => self.people(Being::Frozen(self.being()?)),
+            CheckKind::Wearing => self.people(Being::Wearing(self.being()?)),
+            CheckKind::Holding => self.people(Being::Holding(self.being()?)),
+            CheckKind::Facing => self.people(Being::Facing(Being::ways(
+                self.number(0).unwrap_or_default(),
+            ))),
         })
+    }
+
+    /// What people have on them or in their hand, by the number on the form.
+    fn being(&self) -> Result<u16, Fault> {
+        let number = self.number(0).ok_or_else(|| self.incomplete())?;
+        Ok(Being::number(number))
+    }
+
+    fn people(&self, are: Being) -> Check {
+        Check::People {
+            are,
+            users: self.users(),
+            quantifier: self.quantifier(),
+        }
     }
 
     /// The form counts from one and not from zero.

@@ -131,6 +131,18 @@ pub struct Passage {
     pub stopped_by: Pieces,
 }
 
+impl Passage {
+    /// Whether it cannot be on a square with a piece.
+    pub(crate) fn stops(&self, id: ItemId) -> bool {
+        self.stopped_by.has(id)
+    }
+
+    /// Whether it goes through a piece.
+    pub(crate) fn lets_through(&self, id: ItemId) -> bool {
+        self.through.has(id) && !self.stops(id)
+    }
+}
+
 /// A room somebody wants to put something in.
 #[derive(Debug, Clone, Copy)]
 pub struct Site<'a> {
@@ -347,9 +359,8 @@ impl Site<'_> {
     /// Whether a piece goes through another.
     fn is_passed(&self, moving: &Item, other: &FloorItem) -> bool {
         let id = other.item.id;
-        self.passage.is_some_and(|passage| {
-            id != moving.id && passage.through.has(id) && !passage.stopped_by.has(id)
-        })
+        self.passage
+            .is_some_and(|passage| id != moving.id && passage.lets_through(id))
     }
 
     /// Whether these squares have nothing on them, if that is what this takes. A roller goes on the floor itself, and

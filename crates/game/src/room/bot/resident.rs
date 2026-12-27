@@ -3,14 +3,14 @@
 use super::service::Errand;
 use super::{Account, Bot, BotRules, Lodger};
 use crate::floor::Position;
-use crate::room::Room;
 use crate::room::bearing::Bearing;
 use crate::room::chance::Chance;
 use crate::room::clock::{Countdown, seconds};
 use crate::room::gate::Caller;
 use crate::room::ground::Ground;
 use crate::room::visitor::Client;
-use crate::walking::{Status, StatusRecord, Unit};
+use crate::room::{Room, Who};
+use crate::walking::{Status, Unit};
 
 /// The longest a bot stands about before it strolls on is less than twice as many seconds as this.
 const LONGEST_STAND: usize = 20;
@@ -130,9 +130,9 @@ impl Resident {
 }
 
 impl<C: Client> Room<C> {
-    /// Every bot's turn: it sets off if it is time to, takes a step, and says its next line. Adds what
-    /// the clients have to hear of where they are.
-    pub(in crate::room) fn run_bots(&mut self, cycles: u32, records: &mut Vec<StatusRecord>) {
+    /// Every bot's turn: it sets off if it is time to, takes a step, and says its next line. Adds those
+    /// of whom the clients have to hear.
+    pub(in crate::room) fn run_bots(&mut self, cycles: u32, moved: &mut Vec<Who>) {
         let rules = &self.settings.bots;
         let mut lines = Vec::new();
         let mut stopped = Vec::new();
@@ -152,7 +152,7 @@ impl<C: Client> Room<C> {
             };
             caller.look_ahead(&self.ground.arrangement, &mut resident.unit);
             if self.ground.step(&mut resident.unit) {
-                records.extend(resident.unit.report(self.wired.now()));
+                moved.push(Who::Bot(resident.bot.id));
             }
             if resident.is_seated() && !was_seated {
                 stopped.extend(resident.bearing.stop_dancing(resident.unit.id()));

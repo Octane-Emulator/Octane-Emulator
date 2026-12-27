@@ -156,6 +156,15 @@ impl<C: Client> Room<C> {
                     self.join(id, &manner, item, &beside, *side, *gap);
                 }
             }
+            Deed::WalkTo { .. }
+            | Deed::Bid { .. }
+            | Deed::Push { .. }
+            | Deed::PushFar { .. }
+            | Deed::Freeze { .. }
+            | Deed::Thaw(_)
+            | Deed::Bring { .. }
+            | Deed::PutOn { .. }
+            | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
         }
     }
 
@@ -345,14 +354,17 @@ impl<C: Client> Room<C> {
 
     /// The text of a message with everything filled in.
     fn filled_in(&self, message: &Message, name: &str, scene: &Scene) -> String {
-        let census = &self.wired.census;
         let said = scene.event.said.as_deref().unwrap_or_default();
-        message
-            .text
-            .replace("%user%", name)
+        self.counted_in(&message.text, name)
+            .replace("$(trigger_text)", said)
+    }
+
+    /// A text with somebody's name filled in, and how many people and rooms there are in the hotel.
+    pub(super) fn counted_in(&self, text: &str, name: &str) -> String {
+        let census = &self.wired.census;
+        text.replace("%user%", name)
             .replace("%online_count%", &census.people().to_string())
             .replace("%room_count%", &census.rooms().to_string())
-            .replace("$(trigger_text)", said)
     }
 
     /// Tells somebody goodbye and has them gone in a moment, unless they cannot be.
@@ -380,8 +392,8 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Has somebody read what is said about their being shown out.
-    fn remark(&mut self, visit: VisitId, text: String) {
+    /// Has somebody read what is said about what is done with them.
+    pub(super) fn remark(&mut self, visit: VisitId, text: String) {
         if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
             self.wired.news.words(words, false);
         }

@@ -40,6 +40,15 @@
 //! - `* 1453`: the state of each piece that got another one, boxes that light up or go out included. Of an
 //!   antenna there is nothing else, for nobody keeps its state when a signal goes through it.
 //!
+//! `tests/golden/wired_pushes.txt` is of what is done with people. What was told before anybody did anything is
+//! left out there. The messages are written as those above, and besides them there is:
+//!
+//! - `* 1167`: the effect somebody has on them from now on, and how long it takes to show;
+//! - the pieces `90` and `91`, which another box toggles whenever somebody walks onto something, or off it.
+//!
+//! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
+//! put in the order of their numbers in that one before they are compared.
+//!
 //! What chance decides is not in them: the emulator did everything several times, and a room ends where one
 //! of them came out differently. Nor does anybody make for the square the bot is on.
 
@@ -65,6 +74,7 @@ use polaris_server::wired::stored;
 const MOVES: &str = include_str!("../golden/wired_moves.txt");
 const THROWS: &str = include_str!("../golden/wired_throws.txt");
 const FINDS: &str = include_str!("../golden/wired_finds.txt");
+const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
 
 /// The names of the two who walk about.
 const NAMES: [&str; 2] = ["Prova", "Altra"];
@@ -79,6 +89,8 @@ enum Subject {
     Moves,
     /// What messages are read, and which states furniture gets.
     States,
+    /// Where people and furniture go, and what people read.
+    People,
 }
 
 /// What somebody has heard: of each square and each person the last, and of furniture everything.
@@ -136,6 +148,11 @@ impl Heard {
                     statuses.sort_unstable();
                     self.people.insert(who, record + "/" + &statuses.join("/"));
                 }
+            }
+            1167 => {
+                let who = self.number(body.read_i32().unwrap());
+                let [effect, wait] = [(); 2].map(|()| body.read_i32().unwrap());
+                self.moves.push(format!("1167 {who} {effect} {wait}"));
             }
             1453 => {
                 for _ in 0..body.read_i32().unwrap() {
@@ -208,6 +225,13 @@ impl Heard {
         for _ in 0..if is_somebody { 4 } else { 6 } {
             entry.push(body.read_i32().unwrap().to_string());
         }
+        // What goes along with somebody ends with a one and who they are.
+        if let [.., along, with] = entry.as_mut_slice()
+            && !is_somebody
+            && along == "1"
+        {
+            *with = self.number(with.parse().unwrap()).to_string();
+        }
         entry.join(" ")
     }
 
@@ -226,7 +250,9 @@ impl Heard {
         let moves = self.moves.iter().map(|said| format!("{sign} {said}"));
         let mut lines: Vec<String> = moves.collect();
         match subject {
-            Subject::Moves => lines.extend(together("558", squares.collect(), " ")),
+            Subject::Moves | Subject::People => {
+                lines.extend(together("558", squares.collect(), " "));
+            }
             Subject::States => lines.extend(together("1453", states.collect(), " ")),
         }
         lines.extend(together("1640", people.collect(), " ; "));
@@ -440,6 +466,9 @@ impl Stage {
             stage.tick();
             stage.heard('*');
         }
+        if subject == Subject::People {
+            stage.heard('*');
+        }
         stage
     }
 
@@ -499,13 +528,13 @@ impl Stage {
         let mut lines = Vec::new();
         let read = [std::mem::take(&mut heard.messages), other.messages];
         let of_both = heard.lines(sign, self.subject);
-        if self.subject == Subject::States {
+        if self.subject == Subject::Moves {
+            lines.extend(of_both);
+        } else {
             let [first, second] = read;
             lines.extend(first.iter().map(|said| format!("0 {said}")));
             lines.extend(of_both);
             lines.extend(second.iter().map(|said| format!("1 {said}")));
-        } else {
-            lines.extend(of_both);
         }
         lines
     }
@@ -593,6 +622,49 @@ fn wired_finds_and_signals_the_same_way() {
     assert!(steps > 1_000, "only {steps} steps");
 }
 
+#[test]
+fn wired_moves_people_the_same_way() {
+    let steps = replay(PUSHES, Subject::People);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+/// What was told, with people who are moved right after each other in the order of their numbers.
+fn in_order(mut lines: Vec<String>) -> Vec<String> {
+    let is_bend = |line: &String| line.contains(" 5110 1 ");
+    for bends in lines.chunk_by_mut(|one, next| is_bend(one) && is_bend(next)) {
+        bends.sort();
+    }
+    let somebody = |line: &String| {
+        let (_, entry) = line.split_once(" 3999 ")?;
+        let entry: Vec<&str> = entry.split(' ').collect();
+        match entry.as_slice() {
+            several if several.contains(&";") => None,
+            ["0", _, _, _, _, _, _, who, ..] => Some(who.trim_start_matches('u').to_owned()),
+            ["3", who, ..] => Some((*who).to_owned()),
+            _ => None,
+        }
+    };
+    for moves in lines.chunk_by_mut(|one, next| somebody(one).and(somebody(next)).is_some()) {
+        moves.sort_by_key(somebody);
+    }
+    for line in &mut lines {
+        let Some((header, moves)) = line.split_once(" 3999 ") else {
+            continue;
+        };
+        let mut moves: Vec<&str> = moves.split(" ; ").collect();
+        let is_somebody = |entry: &&str| entry.starts_with("0 ");
+        for people in moves.chunk_by_mut(|one, next| is_somebody(one) && is_somebody(next)) {
+            people.sort_by_key(|entry| entry.split(' ').nth(7));
+        }
+        let is_turn = |entry: &&str| entry.starts_with("3 ");
+        for turns in moves.chunk_by_mut(|one, next| is_turn(one) && is_turn(next)) {
+            turns.sort_unstable();
+        }
+        *line = format!("{header} 3999 {}", moves.join(" ; "));
+    }
+    lines
+}
+
 /// Plays every room of a recording again, and says how much was done in them.
 fn replay(golden: &'static str, subject: Subject) -> usize {
     let mut catalogue = HashMap::new();
@@ -616,6 +688,11 @@ fn replay(golden: &'static str, subject: Subject) -> usize {
         for act in acts.chunk_by(|_, next| !next.starts_with('>')) {
             let (done, theirs) = act.split_first().unwrap();
             let ours = stage.act(&done[2..]);
+            let theirs: Vec<String> = theirs.iter().map(|&line| line.to_owned()).collect();
+            let (ours, theirs) = match subject {
+                Subject::People => (in_order(ours), in_order(theirs)),
+                _ => (ours, theirs),
+            };
             steps += 1;
             if ours != theirs {
                 let (ours, theirs) = (ours.join("\n  "), theirs.join("\n  "));

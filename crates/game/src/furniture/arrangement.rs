@@ -551,7 +551,7 @@ impl Arrangement {
     }
 
     /// Whether one could lie on a square: what stands highest there is a bed, or nothing is there.
-    fn is_bed(&self, position: Position) -> bool {
+    pub(crate) fn is_bed(&self, position: Position) -> bool {
         self.at(position)
             .reduce(|best, item| if item.z > best.z { item } else { best })
             .is_none_or(|item| item.item.definition.allows_lying)

@@ -6,6 +6,7 @@
 use super::companion::{Companion, Doing};
 use super::packet as pet_packet;
 use super::{Horse, Looks, PetId};
+use crate::room::Who;
 use crate::room::intent::{Act, Intent};
 use crate::room::visitor::{Client, VisitId};
 use crate::room::{Room, packet};
@@ -174,9 +175,8 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Has every horse be under whoever is on it.
-    pub(in crate::room) fn bring_horses(&mut self, records: &mut Vec<StatusRecord>) {
-        let now = self.wired.now();
+    /// Has every horse be under whoever is on it, and adds those that have moved.
+    pub(in crate::room) fn bring_horses(&mut self, moved: &mut Vec<Who>) {
         for horse in &mut self.companions {
             let Some(visit) = horse.rider else {
                 continue;
@@ -189,15 +189,19 @@ impl<C: Client> Room<C> {
             if horse.unit.follow(&rider.unit) {
                 self.ground.occupied.remove(from);
                 self.ground.occupied.insert(horse.unit.position());
-                records.extend(horse.unit.report(now));
+                moved.push(Who::Pet(horse.pet.id));
             }
         }
     }
 
     /// Does so, and tells everybody.
     pub(in crate::room) fn bring_horses_at_once(&mut self) {
-        let mut records = Vec::new();
-        self.bring_horses(&mut records);
+        let mut moved = Vec::new();
+        self.bring_horses(&mut moved);
+        let now = self.wired.now();
+        let records = moved.into_iter();
+        let records = records.filter_map(|who| self.unit_of_mut(who)?.report(now));
+        let records: Vec<StatusRecord> = records.collect();
         if !records.is_empty() {
             self.tell(packet::user_status(&records));
         }

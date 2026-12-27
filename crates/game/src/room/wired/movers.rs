@@ -107,6 +107,7 @@ impl<C: Client> Room<C> {
                     z: Some(z),
                     picked: None,
                     slides: !turns,
+                    escort: None,
                 };
                 self.go(manner, id, step);
             }

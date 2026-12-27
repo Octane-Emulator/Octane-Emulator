@@ -6,10 +6,10 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::form::Fault;
 use super::kind::{BoxKind, EffectKind, Family, PICKS};
+use super::push::Being;
 use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Extra, Flock, Matching, Physics, Quantifier, Setup, Snapshot,
-    Trigger,
+    Aspects, Beat, Check, Deed, Extra, Matching, Physics, Quantifier, Setup, Snapshot, Trigger,
 };
 use super::signal::Signal;
 use super::source::{FurniSource, Picks, Source, UserSource};
@@ -365,7 +365,9 @@ impl Sheet {
                 users,
                 is_fast,
             } => Self::with(picks).about(*users).and(&[(*is_fast).into()]),
-            Deed::Kick { users, message } => Self::written(message).about(*users),
+            Deed::Kick { users, message } | Deed::Bid { users, message, .. } => {
+                Self::written(message).about(*users)
+            }
             Deed::Restore(snapshot) => Self::of_snapshot(snapshot),
             Deed::Move {
                 picks,
@@ -392,44 +394,82 @@ impl Sheet {
                 Self::with(picks).and(&[lift.hundredths.into(), lift.way.number()])
             }
             Deed::MoveTogether(flock) => {
-                let Flock {
-                    picks,
-                    to_people,
-                    users,
-                    beside,
-                    columns,
-                    rows,
-                } = flock;
+                let picks = &flock.picks;
                 Self {
-                    furni_sources: vec![picks.source.number(), beside.number()],
+                    furni_sources: vec![picks.source.number(), flock.beside.number()],
                     ..Self::with(picks)
                 }
-                .about(*users)
-                .and(&[(*to_people).into(), (*columns).into(), (*rows).into()])
-            }
-            Deed::StepTogether { picks, way } => Self::with(picks).and(&[way.rotation().into()]),
-            Deed::Signal { signal, .. } => {
-                let Signal {
-                    antennas,
-                    furni,
-                    users,
-                    for_each_piece,
-                    for_each_person,
-                    channel,
-                } = signal;
-                Self {
-                    second_picks: furni.items.clone(),
-                    furni_sources: vec![antennas.source.number(), furni.source.number()],
-                    ..Self::with(antennas)
-                }
-                .about(*users)
+                .about(flock.users)
                 .and(&[
-                    (*for_each_piece).into(),
-                    (*for_each_person).into(),
-                    *channel,
+                    flock.to_people.into(),
+                    flock.columns.into(),
+                    flock.rows.into(),
                 ])
             }
+            Deed::StepTogether { picks, way } => Self::with(picks).and(&[way.rotation().into()]),
+            Deed::Signal { signal, .. } => Self::of_signal(signal),
+            Deed::WalkTo {
+                picks,
+                users,
+                is_at_once,
+            } => Self::with(picks).about(*users).and(&[(*is_at_once).into()]),
+            Deed::Push { users, push } => Self::default()
+                .about(*users)
+                .and(&[push.way(), push.spin_on_the_form()]),
+            Deed::PushFar {
+                users,
+                push,
+                squares,
+            } => Self::default().about(*users).and(&[
+                push.way(),
+                push.spin_on_the_form(),
+                (*squares).into(),
+            ]),
+            Deed::Freeze { users, freeze } => Self::default()
+                .about(*users)
+                .and(&[freeze.place(), freeze.ends_elsewhere.into()]),
+            Deed::Thaw(users) => Self::default().about(*users),
+            Deed::Bring { picks, users } => Self::with(picks).about(*users),
+            Deed::PutOn {
+                picks,
+                users,
+                resume,
+            } => Self::with(picks).about(*users).and(&[resume.number()]),
+            Deed::Gather { picks, onto } => {
+                // The client knows either lot as what was picked for it.
+                let onto_source = match onto.source {
+                    FurniSource::SecondPicks => FurniSource::Picked,
+                    source => source,
+                };
+                Self {
+                    second_picks: onto.items.clone(),
+                    furni_sources: vec![picks.source.number(), onto_source.number()],
+                    ..Self::with(picks)
+                }
+            }
         }
+    }
+
+    fn of_signal(signal: &Signal) -> Self {
+        let Signal {
+            antennas,
+            furni,
+            users,
+            for_each_piece,
+            for_each_person,
+            channel,
+        } = signal;
+        Self {
+            second_picks: furni.items.clone(),
+            furni_sources: vec![antennas.source.number(), furni.source.number()],
+            ..Self::with(antennas)
+        }
+        .about(*users)
+        .and(&[
+            (*for_each_piece).into(),
+            (*for_each_person).into(),
+            *channel,
+        ])
     }
 
     fn of_snapshot(snapshot: &Snapshot) -> Self {
@@ -496,6 +536,22 @@ impl Sheet {
                     }
                 };
                 counted.and(&[0, i32::from(*quantity), comparison.number()])
+            }
+            Check::People {
+                are,
+                users,
+                quantifier,
+            } => {
+                let number = match *are {
+                    Being::Frozen(number) | Being::Wearing(number) | Being::Holding(number) => {
+                        number.into()
+                    }
+                    Being::Facing(ways) => ways.into(),
+                };
+                Self::default()
+                    .about(*users)
+                    .for_all(*quantifier)
+                    .and(&[number])
             }
         }
     }
