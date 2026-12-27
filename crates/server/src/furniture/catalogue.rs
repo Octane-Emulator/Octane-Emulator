@@ -199,6 +199,13 @@ impl Catalogue {
             .min_by_key(|article| article.definition.id)
     }
 
+    /// The number of the first piece whose name begins like this.
+    pub(crate) fn first_like(&self, start: &str) -> Option<i32> {
+        let alike = self.0.values().map(|article| &article.definition);
+        let alike = alike.filter(|piece| piece.name.to_lowercase().starts_with(start));
+        alike.map(|piece| piece.id).min()
+    }
+
     /// How many pieces there are.
     #[must_use]
     pub fn len(&self) -> usize {

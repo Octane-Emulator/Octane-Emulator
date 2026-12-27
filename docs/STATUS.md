@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 1659 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1671 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -40,7 +40,7 @@ There are 1659 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions, tents |
 | 🟡 | Commands | 72 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
-| 🟡 | Pets | tricks, needs, levels, toys | riding, breeding, monster plants |
+| 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses | riding, breeding, monster plants |
 | 🟡 | Wired | see below | see below |
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading | marketplace, the builders' club's own shop |

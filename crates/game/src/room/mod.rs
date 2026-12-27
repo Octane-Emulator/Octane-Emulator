@@ -848,6 +848,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::InspectPet(visit, pet, now) => self.inspect_pet(visit, pet, now),
             Command::AskPet(visit, pet) => self.show_tricks(visit, pet),
             Command::RenamePet(visit, pet, name) => self.rename_pet(visit, pet, name),
+            Command::Groom(visit, horse, grooming) => self.groom(visit, horse, grooming),
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
         }

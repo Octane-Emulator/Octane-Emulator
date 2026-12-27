@@ -191,7 +191,7 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::Relinked(..)
         | Entry::Met(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
-        | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}
+        | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..) | PetEntry::WornOut(..) | PetEntry::SaddleOff(..)) => {}
     }
 }
 

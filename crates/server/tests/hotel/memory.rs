@@ -745,12 +745,11 @@ impl Store for Memory {
 
     fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError> {
         let mut tables = self.tables()?;
-        let Some(was) = tables.furniture.get(&remains.item).cloned() else {
+        let was = tables.furniture.get(&remains.item).cloned();
+        if remains.is_gone && tables.furniture.remove(&remains.item).is_none() {
             return Ok(None);
-        };
-        if remains.is_gone {
-            tables.furniture.remove(&remains.item);
         }
+        let was = was.unwrap_or_else(|| sample::stored(0, remains.finder));
         let Some(article) = remains.prize else {
             return Ok(Some(Vec::new()));
         };

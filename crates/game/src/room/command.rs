@@ -19,7 +19,7 @@ use super::letting::Lease;
 use super::music::{Disc, MusicOrder};
 use super::mystery::Pair;
 use super::order::{Order, Shove};
-use super::pet::{Pet, PetId, Species, Words};
+use super::pet::{Grooming, Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
@@ -302,6 +302,8 @@ pub enum Command<C> {
     AskPet(VisitId, PetId),
     /// Somebody calls a pet something else, by a name the hotel has nothing against.
     RenamePet(VisitId, PetId, String),
+    /// Somebody does something about the looks of a horse.
+    Groom(VisitId, PetId, Grooming),
     /// Somebody has other words for what pets can do from now on.
     NameTricks(VisitId, Words),
     /// The kinds of animals there are, which have changed.

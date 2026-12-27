@@ -402,8 +402,7 @@ async fn somebody_shows_a_group_with_their_name() {
     ask(&mut member, 1820, &[3]).await;
     let shown = other.until(SHOWN).await;
     assert_eq!(shown.get(4..12), Some([0, 0, 0, 0, 0, 0, 0, 3].as_slice()));
-    other.so_far().await;
-    assert_eq!(world.change(|tables| tables.worn[&7]), 0);
+    world.keeps(|tables| tables.worn[&7], 0).await;
 }
 
 #[tokio::test]

@@ -243,6 +243,8 @@ impl Hotel {
                 }
             }
             PetEntry::Kept(visit) => self.tell_of_pet_limit(visit),
+            PetEntry::WornOut(visit, item) => self.worn_out(visit, item),
+            PetEntry::SaddleOff(user, article) => self.saddle_off(user, article),
             PetEntry::Reached(visit, pet) => self.scratch(room, visit, pet),
         }
     }

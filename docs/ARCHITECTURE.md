@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 570 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 577 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 867 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 872 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1375,6 +1375,8 @@ hotels and were told the same, but for where pets stroll to, which is drawn, and
 | A pet that cannot get to its toy any more | plays with nothing for ever | is free again |
 | A pet nobody has told anything since the room was loaded | counts as told to be free, and never looks for a toy | looks for one when it is bored |
 | Being told to play where the pet comes across the toy | costs more and teaches more than walking onto it does | is the same |
+| A saddle taken off a horse | is made before the horse loses it | is made afterwards, so that nobody waits; if the database fails, it is lost and that is reported |
+| A saddle whose furniture the hotel no longer has | can never be taken off, or is any other saddle if nobody knows which it was | is any other saddle in both cases |
 | A pet whose kind the hotel knows nothing of | is a dog | is drawn as what it is, and can do nothing |
 | Moving a pet onto a square somebody is on | puts it there | is refused |
 | Furniture that comes or goes under a pet | leaves it at the height it was at, until it walks | takes it up or down, as it does people |
@@ -1384,6 +1386,11 @@ hotels and were told the same, but for where pets stroll to, which is drawn, and
 | `:mutepets`, and how many more pets somebody may scratch today | are written down once they leave | are written down at once |
 
 Where bots may not walk, pets do nothing at all, as in the emulator.
+
+**What horses wear is furniture** (`room/pet/attire.rs`, and `pet/attire.rs` in `server`). A saddle, a dye or a cut of the mane is used up
+on a horse of one's own, whether it is in the room or not. What it does is in its name and, for some, in
+`customparams`. A dyed horse keeps its marking. A saddle comes back when another takes its place or when it is
+taken off. This was read from the Java and tested, not compared with the emulator's own classes.
 
 Not here yet: riding, breeding and monster plants, which are left alone in the database; what is fed to
 pets and what they retire to; football and swimming; the achievements and quests that come of looking after

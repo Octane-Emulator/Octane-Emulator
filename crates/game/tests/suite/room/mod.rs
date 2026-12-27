@@ -14,6 +14,7 @@ mod echoes;
 mod gates;
 mod heavy;
 mod hoppers;
+mod horses;
 mod letting;
 mod machines;
 mod music;

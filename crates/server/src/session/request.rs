@@ -15,6 +15,7 @@ use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
 use super::furniture::{self, FurnitureRequest};
 use super::guilds::{self, GuildRequest};
+use super::horses::HorseRequest;
 use super::housekeeping::{self, HousekeepingRequest};
 use super::invitations::{self, InvitationRequest};
 use super::letters::{self, LetterRequest};
@@ -262,6 +263,8 @@ pub enum Request {
     Music(MusicRequest),
     /// Something of a screen with videos.
     Screen(ItemId, ScreenRequest),
+    /// Something about a horse.
+    Horse(PetId, HorseRequest),
     /// Something at the door of a room.
     Door(DoorRequest),
     /// Something about friends.
@@ -433,6 +436,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some((screen, request)) = ScreenRequest::read(header, body)? {
         return Ok(Some(Request::Screen(screen, request)));
+    }
+    if let Some((horse, request)) = HorseRequest::read(header, body)? {
+        return Ok(Some(Request::Horse(horse, request)));
     }
     if let Some(request) = MusicRequest::read(header, body)? {
         return Ok(Some(Request::Music(request)));

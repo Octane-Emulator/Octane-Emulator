@@ -1266,8 +1266,10 @@ fn a_pet_with_a_saddle_does_not_lie_down() {
             mane: 1,
             mane_colour: 1,
             saddle: Some(Saddle {
+                article: 0,
                 part: 9,
                 palette: 0,
+                effect: 77,
             }),
             is_for_all: false,
         }),

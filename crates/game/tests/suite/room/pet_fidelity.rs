@@ -77,8 +77,10 @@ impl Fields {
             "horse" => {
                 let (mane, mane_colour, is_saddled) = (self.read(), self.read(), self.read());
                 let saddle = Saddle {
+                    article: 0,
                     part: self.read(),
                     palette: self.read(),
+                    effect: 77,
                 };
                 Looks::Horse(Horse {
                     mane,

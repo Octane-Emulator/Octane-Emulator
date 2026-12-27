@@ -24,6 +24,7 @@ const INFORMATION: Header = Header::new(2901);
 const REFUSED: Header = Header::new(2913);
 const REMOVED: Header = Header::new(3253);
 const INVENTORY: Header = Header::new(3522);
+const HORSE: Header = Header::new(1924);
 const TOO_YOUNG: Header = Header::new(9470);
 const RENAMED: Header = Header::new(10301);
 
@@ -88,6 +89,44 @@ fn write_in_room(packet: &mut PacketWriter, pet: &Pet, unit: &Unit) -> Result<()
     packet.write_i32(0);
     packet.write_i32(0);
     Ok(())
+}
+
+/// How a horse looks from now on. Of any other pet there is nothing to tell but its breed and colour.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes, and a colour is short.
+pub fn horse(pet: &Pet, unit: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(HORSE);
+    for number in [unit, pet.id.get(), pet.species.number, pet.breed] {
+        packet.write_i32(number);
+    }
+    packet.write_string(&pet.colour.to_lowercase())?;
+    let saddle = if let Looks::Horse(horse) = &pet.looks {
+        // How many parts there are besides the first, how many there are, and each: a layer, a part and a palette.
+        let count = if horse.saddle.is_some() { 2 } else { 1 };
+        packet.write_i32(count);
+        packet.write_i32(count + 1);
+        for layer in [2, 3] {
+            packet.write_i32(layer);
+            packet.write_i32(horse.mane);
+            packet.write_i32(horse.mane_colour);
+        }
+        horse.saddle
+    } else {
+        packet.write_i32(0);
+        packet.write_i32(0);
+        None
+    };
+    if let Some(saddle) = saddle {
+        packet.write_i32(4);
+        packet.write_i32(saddle.part);
+        packet.write_i32(saddle.palette);
+    }
+    packet.write_bool(saddle.is_some());
+    // Whether it is ridden.
+    packet.write_bool(false);
+    Packet::seal(packet)
 }
 
 /// What a pet looks like, as the client reads it.

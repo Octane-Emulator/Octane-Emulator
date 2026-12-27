@@ -352,7 +352,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn write_down_pet(&self, id: PetId) {
+    pub(super) fn write_down_pet(&self, id: PetId) {
         if let Some(companion) = self.companion(id) {
             let lodging = Box::new(companion.lodging());
             self.ledger.enter(Entry::Pet(PetEntry::Changed(lodging)));

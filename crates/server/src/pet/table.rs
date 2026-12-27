@@ -7,12 +7,13 @@ use mysql::{PooledConn, Row, TxOpts, params};
 use polaris_game::floor::{Direction, Position};
 use polaris_game::furniture::Owner;
 use polaris_game::room::pet::{
-    Horse, Lodging, Looks, Moods, Needs, Saddle, Species, Teaching, Uses, Vocal,
+    Horse, Lodging, Looks, Moods, Needs, Species, Teaching, Uses, Vocal,
 };
 use polaris_game::walking::Status;
 use polaris_game::{Pet, PetId};
 use polaris_persistence::Prepared;
 
+use super::attire::saddle;
 use super::{Breed, Fauna, Unpacking, Whereabouts};
 use crate::furniture::{StoredItem, table as furniture};
 use crate::shop::till::id_of;
@@ -38,7 +39,7 @@ const MOST_FOUND: i32 = 200;
 /// Pets, with the names of their owners and what there is to the saddles of horses. What they are to
 /// be of follows.
 const PETS: &str = "SELECT p.*, u.username AS owner_name, s.item_name AS saddle_name, \
-        s.customparams AS saddle_look \
+        s.customparams AS saddle_look, s.id AS saddle_article \
     FROM users_pets p \
     JOIN users u ON u.id = p.user_id \
     LEFT JOIN items_base s ON s.id = p.saddle_item_id ";
@@ -169,6 +170,9 @@ pub(crate) fn put_away(conn: &mut Conn, pet: &Pet) -> Result<(), StoreError> {
 /// Writes down where in a room a pet is, and how it is.
 pub(crate) fn put(conn: &mut Conn, room: i32, lodging: &Lodging) -> Result<(), StoreError> {
     let pet = &lodging.pet;
+    if let Looks::Horse(horse) = &pet.looks {
+        put_horse(conn, pet, horse)?;
+    }
     Ok(conn.exec_drop(
         "UPDATE users_pets SET room_id = :room, name = :name, experience = :experience, \
              happiness = :happiness, energy = :energy, hunger = :hunger, thirst = :thirst, \
@@ -189,6 +193,24 @@ pub(crate) fn put(conn: &mut Conn, room: i32, lodging: &Lodging) -> Result<(), S
             "z" => lodging.height,
             "facing" => lodging.facing.rotation(),
         },
+    )?)
+}
+
+/// Writes down how a horse looks. Which saddle it had on last stays known once it is off.
+fn put_horse(conn: &mut Conn, pet: &Pet, horse: &Horse) -> Result<(), StoreError> {
+    let article = horse.saddle.map(|saddle| saddle.article);
+    Ok(conn.exec_drop(
+        "UPDATE users_pets SET race = ?, hair_style = ?, hair_color = ?, saddle = ?, ride = ?, \
+             saddle_item_id = COALESCE(?, saddle_item_id) WHERE id = ?",
+        (
+            pet.breed,
+            horse.mane,
+            horse.mane_colour,
+            if horse.saddle.is_some() { "1" } else { "0" },
+            if horse.is_for_all { "1" } else { "0" },
+            article.filter(|&article| article > 0),
+            pet.id.get(),
+        ),
     )?)
 }
 
@@ -379,6 +401,7 @@ fn looks(row: &mut Columns, species: i32) -> Result<Looks, StoreError> {
     Ok(match species {
         HORSE => {
             let saddle = saddle(
+                row.get_or("saddle_article", 0)?,
                 &row.get_or::<String>("saddle_name", String::new())?,
                 &row.get_or::<String>("saddle_look", String::new())?,
             );
@@ -394,56 +417,11 @@ fn looks(row: &mut Columns, species: i32) -> Result<Looks, StoreError> {
     })
 }
 
-/// The saddle a piece of furniture of this name is. It may say itself how it is drawn, in five
-/// numbers: for which animal, on which layer, which part, in which colours, and how its rider sits.
-fn saddle(name: &str, look: &str) -> Saddle {
-    /// The layer of a horse that a saddle is drawn on.
-    const LAYER: i32 = 4;
-
-    let but_the_animal = look.split_whitespace().skip(1);
-    let numbers: Option<Vec<i32>> = but_the_animal.map(|word| word.parse().ok()).collect();
-    match numbers.as_deref() {
-        Some(&[LAYER, part, palette, effect]) if part > 0 && palette >= 0 && effect > 0 => {
-            Saddle { part, palette }
-        }
-        _ if name.eq_ignore_ascii_case("horse_saddle2") => Saddle {
-            part: 10,
-            palette: 0,
-        },
-        _ => Saddle {
-            part: 9,
-            palette: 0,
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use polaris_game::walking::Status;
 
-    use super::{saddle, statuses};
-
-    #[test]
-    fn a_saddle_says_itself_how_it_is_drawn() {
-        let drawn = |name, look| {
-            let saddle = saddle(name, look);
-            (saddle.part, saddle.palette)
-        };
-        assert_eq!(drawn("horse_saddle1", ""), (9, 0));
-        assert_eq!(drawn("Horse_Saddle2", ""), (10, 0));
-        assert_eq!(drawn("horse_saddle2", " 15 4  12 3 77 "), (12, 3));
-        for unclear in [
-            "15 4 12 3",
-            "15 4 12 3 77 1",
-            "15 3 12 3 77",
-            "15 4 0 3 77",
-            "15 4 12 -1 77",
-            "15 4 12 3 0",
-            "15 4 12 x 3 77",
-        ] {
-            assert_eq!(drawn("horse_saddle2", unclear), (10, 0), "{unclear:?}");
-        }
-    }
+    use super::statuses;
 
     #[test]
     fn what_nobody_can_do_no_pet_does() {

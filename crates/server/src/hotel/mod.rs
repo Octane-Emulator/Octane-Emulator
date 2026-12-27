@@ -29,6 +29,7 @@ mod friends;
 mod furniture;
 mod gifts;
 mod guilds;
+mod horses;
 mod housekeeping;
 mod invitations;
 mod ledger;
@@ -372,6 +373,8 @@ pub enum Message {
     Letting(letting::News),
     /// Something has become known of the playlists for screens.
     Screening(screens::Screening),
+    /// Somebody was to have a saddle back.
+    Unsaddled(horses::Unsaddled),
     /// Which discs are in a jukebox that has come into this room.
     DiscsFound {
         /// The room.
@@ -795,6 +798,7 @@ impl Hotel {
             Message::Endowed(endowing) => self.endowed(endowing),
             Message::Letting(news) => self.letting_moved(news, now),
             Message::Screening(news) => self.screening(news),
+            Message::Unsaddled(news) => self.unsaddled(news, now),
             Message::DiscsFound {
                 room,
                 jukebox,
@@ -928,6 +932,7 @@ impl Hotel {
                 self.act(id, |visit| Command::UseAt(visit, item, which));
             }
             Request::Music(request) => self.with_music(id, request),
+            Request::Horse(horse, request) => self.with_horse(id, horse, request),
             Request::Screen(screen, request) => self.with_screen(id, screen, request),
             Request::Furniture(request) => self.with_furniture(id, request, now),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),

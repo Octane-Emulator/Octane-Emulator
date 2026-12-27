@@ -1,5 +1,6 @@
 //! What a piece of furniture does for whoever uses it or stands on it.
 
+use super::super::room::pet::Attire;
 use super::super::room::profile::Gender;
 
 use super::parcel::Parcel;
@@ -26,6 +27,8 @@ pub struct Service {
     pub parcel: Option<Parcel>,
     /// How long it is going off, in milliseconds, if it is fireworks.
     pub burns_for: u32,
+    /// What it does to a horse, if it is for one.
+    pub attire: Option<Attire>,
     /// How often it grows, and the state it has once it is dead, if it is a plant of which that is known.
     pub grows: Option<(i32, i32)>,
 }

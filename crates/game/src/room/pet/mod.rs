@@ -19,11 +19,12 @@
 //!
 //! # What waits
 //!
-//! Horses can be looked at, and not ridden. There is no breeding, no football, and there are no
+//! Horses can be done up, and not ridden. There is no breeding, no football, and there are no
 //! monster plants.
 
 pub mod packet;
 
+mod attire;
 mod companion;
 mod fixture;
 mod keeping;
@@ -37,6 +38,7 @@ mod trick;
 use std::fmt;
 use std::sync::Arc;
 
+pub use attire::{Attire, Grooming};
 pub use species::{Moods, Species, Uses};
 pub use speech::Vocal;
 pub use trick::{Teaching, Trick, Words};
@@ -47,7 +49,7 @@ pub(super) use fixture::is_filled;
 use super::clock::seconds;
 use super::visitor::VisitId;
 use crate::floor::{Direction, Position};
-use crate::furniture::Owner;
+use crate::furniture::{ItemId, Owner};
 
 /// How much experience takes a pet from each level to the next.
 const THRESHOLDS: [i32; 19] = [
@@ -211,10 +213,14 @@ pub struct Horse {
 /// A saddle as the client draws it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Saddle {
+    /// What it is as furniture, by its number in the catalogue, or 0 if nobody knows any more.
+    pub article: i32,
     /// Which one it is.
     pub part: i32,
     /// The colours it comes in.
     pub palette: i32,
+    /// The effect of somebody sitting in it.
+    pub effect: i32,
 }
 
 /// How a pet feels. Each goes from nothing to a hundred, but energy, which goes higher with its level.
@@ -328,6 +334,10 @@ pub enum PetEntry {
     Kept(VisitId),
     /// Somebody has walked up to it to scratch it. It waits to hear that they may.
     Reached(VisitId, PetId),
+    /// Something that somebody had with them is on it, and used up.
+    WornOut(VisitId, ItemId),
+    /// This user gets the saddle back that it had on, by its number in the catalogue.
+    SaddleOff(i32, i32),
 }
 
 /// How a pet comes across to whoever asks after it.

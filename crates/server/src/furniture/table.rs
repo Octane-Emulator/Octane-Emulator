@@ -16,6 +16,7 @@ use super::letting::{Hindrance, Let, Tenancy};
 use super::plants;
 use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
+use crate::pet::attire::attire;
 use crate::purse::{Verdict, table::book_within};
 use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
@@ -484,6 +485,7 @@ fn article(
                 } else {
                     Vec::new()
                 },
+                attire: attire(id, &name, &details),
                 grows: plants.get(&name.to_lowercase()).copied(),
                 parcel: Parcel::of(&name, &details),
                 burns_for: if behaviour.eq_ignore_ascii_case("fireworks") {

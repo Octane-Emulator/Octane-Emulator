@@ -8,6 +8,7 @@ use polaris_game::room::pet::{
 };
 use polaris_game::walking::Status;
 use polaris_game::{Direction, Pet, PetId, Position};
+use polaris_server::furniture::Remains;
 use polaris_server::pet::{Fauna, Newborn, Unpacking, Whereabouts};
 use polaris_server::sample;
 use polaris_server::store::Store;
@@ -100,8 +101,10 @@ fn pets_are_found_where_they_are() {
         mane: 3,
         mane_colour: 61,
         saddle: Some(Saddle {
+            article: 90,
             part: 12,
             palette: 3,
+            effect: 77,
         }),
         is_for_all: true,
     });
@@ -307,4 +310,50 @@ fn a_pet_comes_out_of_a_box_only_when_there_is_one() {
     let (_, nest) = unpack(701, 7).unwrap();
     assert_eq!(nest, None);
     assert_eq!(hotel.ask("SELECT COUNT(*) FROM items"), "1");
+}
+
+#[test]
+fn how_a_horse_looks_is_written_down() {
+    let Some(hotel) = hotel_with_pets() else {
+        return;
+    };
+    let bella = || {
+        let pets = hotel.store.pets_in(5, &Fauna::default()).unwrap();
+        pets.into_iter()
+            .find(|lodging| lodging.pet.id == PetId::new(2))
+            .unwrap()
+    };
+    let mut lodging = bella();
+    let Looks::Horse(horse) = &mut lodging.pet.looks else {
+        panic!("a horse is none");
+    };
+    assert_eq!(horse.saddle.unwrap().article, 90);
+    (horse.mane, horse.mane_colour, horse.is_for_all) = (101, 50, false);
+    lodging.pet.breed = 7;
+    hotel.store.put_pet(5, &lodging).unwrap();
+    assert_eq!(bella().pet, lodging.pet);
+
+    if let Looks::Horse(horse) = &mut lodging.pet.looks {
+        horse.saddle = None;
+    }
+    hotel.store.put_pet(5, &lodging).unwrap();
+    assert_eq!(bella().pet, lodging.pet);
+    let last = "SELECT CONCAT_WS(' ', saddle, saddle_item_id) FROM users_pets WHERE id = 2";
+    assert_eq!(hotel.ask(last), "0 90", "which one it was stays known");
+}
+
+#[test]
+fn a_saddle_comes_back_to_whose_horse_it_is() {
+    let Some(hotel) = hotel_with_pets() else {
+        return;
+    };
+    let saddle = Remains {
+        item: 0,
+        is_gone: false,
+        finder: 7,
+        prize: Some(90),
+        state: String::new(),
+    };
+    let given = hotel.store.empty_broken(&saddle).unwrap().unwrap();
+    assert_eq!((given[0].owner, given[0].article), (7, 90));
 }

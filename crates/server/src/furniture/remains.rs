@@ -5,7 +5,7 @@
 pub struct Remains {
     /// Which copy it was.
     pub item: i32,
-    /// Whether it is no more, and not whole again.
+    /// Whether it is no more, and not whole again. If it is not, it does not matter which one it was.
     pub is_gone: bool,
     /// Who gets what was in it.
     pub finder: i32,

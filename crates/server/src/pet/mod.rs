@@ -6,6 +6,7 @@
 
 pub mod packet;
 
+pub(crate) mod attire;
 mod fauna;
 mod parcel;
 pub(crate) mod table;

@@ -497,7 +497,7 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
     }
 }
 
-/// Packets about boxes with a pet in them.
+/// Packets about boxes with a pet in them, and about horses.
 fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
     match header {
         546 => {
@@ -521,6 +521,7 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
             );
             format!("box {id} asks for a name{which}")
         }
+        1924 => format!("horse {} looks otherwise", body.read_i32().unwrap()),
         other => panic!("a packet the tests do not know: {other}"),
     }
 }

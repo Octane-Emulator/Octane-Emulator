@@ -33,6 +33,7 @@ mod gates;
 mod gifts;
 mod guild_memory;
 mod guilds;
+mod horses;
 mod housekeeping;
 mod housekeeping_memory;
 mod invitation_memory;
