@@ -12,6 +12,7 @@ use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::command;
+use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
 use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::navigator::{
@@ -88,6 +89,14 @@ pub(crate) struct Tables {
     pub(crate) prospects: HashMap<i32, Prospect>,
     /// What was written down about friends, but for who they are.
     pub(crate) friend_book: Vec<String>,
+    /// Who is in which conversation.
+    pub(crate) conversations: BTreeMap<i32, Vec<i32>>,
+    /// Everything that was written in them.
+    pub(crate) letters: Vec<Letter>,
+    /// What was put in the log of what friends write, how far somebody has read, and the like.
+    pub(crate) letter_book: Vec<String>,
+    /// What waits for whom.
+    pub(crate) waiting: Vec<(i32, Waiting)>,
     /// Until when who is banned from which room, by room and user.
     pub(crate) room_bans: BTreeMap<(i32, i32), i64>,
     /// The ranks of users who are not in the hotel.
@@ -652,6 +661,136 @@ impl Store for Memory {
             .map(person)
             .filter(|p| p.name.starts_with(beginning));
         Ok(people.take(usize::try_from(most).unwrap()).collect())
+    }
+
+    fn bring_letters_along(&self, user: i32) -> Result<(), StoreError> {
+        let line = format!("the log of {user}");
+        self.tables()?.letter_book.push(line);
+        Ok(())
+    }
+
+    fn conversations(&self, user: i32) -> Result<Vec<Conversation>, StoreError> {
+        let tables = self.tables()?;
+        let theirs = tables.conversations.iter();
+        let theirs = theirs.filter(|(_, members)| members.contains(&user));
+        let conversation = |(&id, members): (&i32, &Vec<i32>)| {
+            let with = members.iter().copied().find(|&member| member != user);
+            let written: Vec<&Letter> = tables
+                .letters
+                .iter()
+                .filter(|l| l.conversation == id)
+                .collect();
+            Conversation {
+                id,
+                is_group: members.len() > 2,
+                with: with.filter(|_| members.len() == 2).unwrap_or(0),
+                name: format!("user-{}", with.unwrap_or(0)),
+                last: written.last().map_or(0, |letter| letter.id),
+                unread: i32::try_from(written.iter().filter(|l| l.from != user).count()).unwrap(),
+                at: 5,
+            }
+        };
+        Ok(theirs.map(conversation).collect())
+    }
+
+    fn members(&self, conversation: i32) -> Result<Vec<i32>, StoreError> {
+        let tables = self.tables()?;
+        Ok(tables
+            .conversations
+            .get(&conversation)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn letters(
+        &self,
+        conversation: i32,
+        _user: i32,
+        before: i32,
+        most: i32,
+    ) -> Result<Vec<Letter>, StoreError> {
+        let tables = self.tables()?;
+        let letters = tables.letters.iter().rev();
+        let letters = letters
+            .filter(|l| l.conversation == conversation && (before == 0 || l.id < before))
+            .cloned();
+        Ok(letters.take(usize::try_from(most).unwrap()).collect())
+    }
+
+    fn write_to(&self, user: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError> {
+        let conversation = {
+            let mut tables = self.tables()?;
+            let two = vec![draft.from.min(user), draft.from.max(user)];
+            let known = tables
+                .conversations
+                .iter()
+                .find(|(_, members)| **members == two);
+            let known = known.map(|(&id, _)| id);
+            let id = known.unwrap_or(i32::try_from(tables.conversations.len()).unwrap() + 1);
+            tables.conversations.insert(id, two);
+            id
+        };
+        self.write_in(conversation, draft, now)
+    }
+
+    fn write_in(&self, conversation: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError> {
+        let mut tables = self.tables()?;
+        let letter = Letter {
+            id: i32::try_from(tables.letters.len()).unwrap() + 1,
+            conversation,
+            from: draft.from,
+            kind: 0,
+            text: draft.text.clone(),
+            extra: draft.extra.clone().unwrap_or_default(),
+            at: now,
+        };
+        tables.letters.push(letter.clone());
+        Ok(letter)
+    }
+
+    fn mark_read(&self, conversation: i32, user: i32, letter: i32) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        let there_is = tables
+            .letters
+            .iter()
+            .any(|l| l.id == letter && l.conversation == conversation);
+        if there_is {
+            let line = format!("{user} has read {letter}");
+            tables.letter_book.push(line);
+        }
+        Ok(there_is)
+    }
+
+    fn throw_away_old_letters(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
+
+    fn log_letter(&self, from: i32, to: i32, text: &str, _now: i64) -> Result<(), StoreError> {
+        let line = format!("{from} to {to}: {text}");
+        self.tables()?.letter_book.push(line);
+        Ok(())
+    }
+
+    fn keep_letter(&self, user: i32, from: i32, text: &str, now: i64) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let letter = Waiting {
+            id: i32::try_from(tables.waiting.len()).unwrap(),
+            from,
+            text: text.to_owned(),
+            at: now,
+        };
+        tables.waiting.push((user, letter));
+        Ok(())
+    }
+
+    fn hand_over(&self, user: i32) -> Result<Vec<Waiting>, StoreError> {
+        let mut tables = self.tables()?;
+        let (theirs, others) = std::mem::take(&mut tables.waiting)
+            .into_iter()
+            .partition(|(to, _)| *to == user);
+        tables.waiting = others;
+        let theirs: Vec<(i32, Waiting)> = theirs;
+        Ok(theirs.into_iter().map(|(_, letter)| letter).collect())
     }
 
     fn ranks(&self) -> Result<Ranks, StoreError> {

@@ -22,7 +22,10 @@ const CANNOT_FOLLOW: u16 = 3048;
 const FRIENDS: u16 = 3130;
 
 /// These users, of whom each has the others that are named with it as friends.
-fn people(who: &[(i32, &[i32])], change: impl Fn(&mut Account)) -> impl FnOnce(&mut Tables) {
+pub(crate) fn people(
+    who: &[(i32, &[i32])],
+    change: impl Fn(&mut Account),
+) -> impl FnOnce(&mut Tables) {
     let mut accounts = Vec::new();
     for (user, friends) in who {
         let mut account = sample::account(*user);
@@ -51,9 +54,9 @@ fn people(who: &[(i32, &[i32])], change: impl Fn(&mut Account)) -> impl FnOnce(&
     }
 }
 
-const fn nothing(_: &mut Account) {}
+pub(crate) const fn nothing(_: &mut Account) {}
 
-fn grant(account: &mut Account, permission: &str) {
+pub(crate) fn grant(account: &mut Account, permission: &str) {
     let permissions = &mut account.rank.permissions;
     permissions.insert(permission.to_owned(), Grant::Held);
 }
@@ -132,7 +135,7 @@ async fn seen(client: &mut Client) -> (i32, bool, bool) {
     (who, is_in, is_in_room)
 }
 
-fn numbers(body: &[u8]) -> Vec<i32> {
+pub(crate) fn numbers(body: &[u8]) -> Vec<i32> {
     let mut body = PacketReader::new(body);
     std::iter::from_fn(|| body.read_i32().ok()).collect()
 }

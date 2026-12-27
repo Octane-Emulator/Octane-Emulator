@@ -6,6 +6,7 @@ mod door;
 mod estate;
 mod friends;
 mod latency;
+mod letters;
 mod navigator;
 mod regime;
 mod request;
@@ -24,6 +25,7 @@ pub use door::DoorRequest;
 pub use estate::EstateRequest;
 pub use friends::FriendRequest;
 pub use latency::Latency;
+pub use letters::LetterRequest;
 pub use navigator::NavigatorRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
@@ -98,6 +100,8 @@ pub(crate) struct Guest {
     pub(crate) invitation: Option<Invitation>,
     /// When they last looked for people.
     pub(crate) searched_at: Option<Instant>,
+    /// When they last wrote to a friend.
+    pub(crate) wrote_at: Option<Instant>,
 }
 
 impl Guest {
@@ -117,6 +121,7 @@ impl Guest {
             waits_at: None,
             invitation: None,
             searched_at: None,
+            wrote_at: None,
         }
     }
 

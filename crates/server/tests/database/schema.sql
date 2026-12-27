@@ -70,6 +70,17 @@ CREATE TABLE `chat_bubbles` (
   PRIMARY KEY (`type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `chatlogs_private` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_from_id` int(11) NOT NULL,
+  `user_to_id` int(11) NOT NULL,
+  `message` varchar(255) NOT NULL,
+  `timestamp` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `user_to_id` (`user_to_id`) USING BTREE,
+  KEY `idx_chatlogs_private_pair` (`user_from_id`,`user_to_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `chatlogs_room` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `room_id` int(11) NOT NULL DEFAULT 0,
@@ -205,6 +216,18 @@ CREATE TABLE `messenger_categories` (
   KEY `idx_messenger_categories_user_id` (`user_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `messenger_conversations` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `type` enum('direct','group') NOT NULL,
+  `direct_key` varchar(64) DEFAULT NULL,
+  `name` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_messenger_direct_key` (`direct_key`),
+  KEY `idx_messenger_updated` (`updated_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `messenger_friendrequests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_to_id` int(11) NOT NULL DEFAULT 0,
@@ -224,6 +247,44 @@ CREATE TABLE `messenger_friendships` (
   UNIQUE KEY `uq_messenger_friendships_pair` (`user_one_id`,`user_two_id`),
   KEY `user_two_id` (`user_two_id`) USING BTREE,
   KEY `idx_messenger_friendships_user_category` (`user_one_id`,`category`,`user_two_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `messenger_members` (
+  `conversation_id` bigint(20) unsigned NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `role` enum('member','admin') NOT NULL DEFAULT 'member',
+  `joined_message_id` bigint(20) unsigned DEFAULT NULL,
+  `left_message_id` bigint(20) unsigned DEFAULT NULL,
+  `last_read_message_id` bigint(20) unsigned DEFAULT NULL,
+  `joined_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `left_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`conversation_id`,`user_id`),
+  KEY `idx_messenger_member_user` (`user_id`,`left_at`),
+  CONSTRAINT `fk_messenger_member_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `messenger_conversations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `messenger_messages` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `conversation_id` bigint(20) unsigned NOT NULL,
+  `sender_id` int(11) NOT NULL,
+  `type` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `message` varchar(255) NOT NULL,
+  `metadata` varchar(1024) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_messenger_page` (`conversation_id`,`id`),
+  KEY `idx_messenger_retention` (`created_at`,`conversation_id`),
+  CONSTRAINT `fk_messenger_message_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `messenger_conversations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `messenger_offline` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `user_from_id` int(11) NOT NULL DEFAULT 0,
+  `message` varchar(500) NOT NULL,
+  `sended_on` int(11) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_messenger_offline_user_id` (`user_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `navigator_flatcats` (

@@ -18,6 +18,7 @@ mod estate;
 mod friends;
 mod furniture;
 mod ledger;
+mod letters;
 mod navigator;
 mod pets;
 mod regime;
@@ -57,6 +58,8 @@ use crate::store::{Desk, Login, Store, StoreError};
 pub use belongings::Belongings;
 pub use estate::Cleared;
 use friends::Searches;
+pub use letters::Answer;
+use letters::{BETWEEN_CLEANINGS, BroughtAlong};
 pub use regime::{Decree, Roll};
 pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
@@ -236,6 +239,33 @@ pub enum Message {
         /// Its number.
         heading: Result<i32, StoreError>,
     },
+    /// Conversations were made of what somebody has in the log.
+    BroughtAlong {
+        /// Which user.
+        user: i32,
+        /// Whether that worked.
+        done: Result<(), StoreError>,
+    },
+    /// A line for a friend is in the conversation of the two.
+    Written {
+        /// Who wrote it.
+        from: i32,
+        /// To whom.
+        to: i32,
+        /// What.
+        text: String,
+        /// When.
+        at: i64,
+        /// Whether it could be put there.
+        kept: Result<(), StoreError>,
+    },
+    /// Something about what somebody has written or reads is known.
+    Corresponded {
+        /// Which user.
+        user: i32,
+        /// What.
+        answer: Answer,
+    },
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
         /// Which room.
@@ -309,7 +339,7 @@ impl Moment {
 enum Next {
     /// To see to this.
     Message(Message),
-    /// To look whether those came for whom a place was held.
+    /// To look whether those came for whom a place was held, and whether anything is too old.
     Turn,
     /// To close.
     Close,
@@ -357,6 +387,7 @@ pub struct Hotel {
     reloads: HashMap<i32, Instant>,
     tries: PasswordTries,
     searches: Searches,
+    brought_along: BroughtAlong,
     /// Who waits for a place in which room.
     lines: Lines,
     /// When it is looked in which rooms whether those came for whom a place was held, soonest first.
@@ -364,6 +395,8 @@ pub struct Hotel {
     next_visit: u64,
     next_lookup: u64,
     opened_at: Instant,
+    /// When what is too old is thrown away.
+    cleans_at: Instant,
     /// When it closes by itself, if somebody has said that it is to.
     closes_at: Option<Instant>,
 }
@@ -410,10 +443,14 @@ impl Hotel {
             reloads: HashMap::new(),
             tries: PasswordTries::default(),
             searches: Searches::new(),
+            brought_along: BroughtAlong::new(),
             turns: VecDeque::new(),
             next_visit: 0,
             next_lookup: 0,
             opened_at: Instant::now(),
+            cleans_at: Instant::now()
+                .checked_add(BETWEEN_CLEANINGS)
+                .unwrap_or_else(Instant::now),
             closes_at: None,
         })
     }
@@ -424,7 +461,10 @@ impl Hotel {
         loop {
             match self.next(messages) {
                 Next::Message(message) => self.handle(message, Moment::now()),
-                Next::Turn => self.take_turns(Moment::now()),
+                Next::Turn => {
+                    self.take_turns(Moment::now());
+                    self.clean_up(Moment::now());
+                }
                 Next::Close => break,
             }
         }
@@ -457,7 +497,11 @@ impl Hotel {
     /// Waits for the next thing to do.
     fn next(&self, messages: &Receiver<Message>) -> Next {
         let turn = self.turns.front().map(|&(at, _)| at);
-        let wakes_at = turn.into_iter().chain(self.closes_at).min();
+        let wakes_at = turn
+            .into_iter()
+            .chain(self.closes_at)
+            .chain([self.cleans_at])
+            .min();
         let message = match wakes_at {
             None => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),
             Some(at) => match at.checked_duration_since(Instant::now()) {
@@ -511,6 +555,15 @@ impl Hotel {
             Message::Befriended { user, accepted } => self.befriended(user, accepted),
             Message::PeopleFound { id, name, people } => self.people_found(id, name, people, now),
             Message::HeadingAdded { id, name, heading } => self.heading_added(id, &name, heading),
+            Message::BroughtAlong { user, done } => self.brought_along(user, done),
+            Message::Written {
+                from,
+                to,
+                text,
+                at,
+                kept,
+            } => self.written((from, to), text, at, kept),
+            Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
@@ -579,16 +632,8 @@ impl Hotel {
         if !may_ask {
             return;
         }
-        let request = match Request::read(header, body) {
-            Ok(Some(request)) => request,
-            Ok(None) => {
-                tracing::trace!(connection = id.get(), header = header.get(), "unknown");
-                return;
-            }
-            Err(error) => {
-                tracing::debug!(connection = id.get(), header = header.get(), %error, "cut short");
-                return;
-            }
+        let Some(request) = understand(id, header, body) else {
+            return;
         };
 
         match request {
@@ -672,7 +717,23 @@ impl Hotel {
             Request::Door(request) => self.at_door(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
+            Request::Letters(request) => self.correspond(id, request, now),
             Request::Navigator(request) => self.navigate(id, request, now),
+        }
+    }
+}
+
+/// What a client asks for, if it is anything the hotel knows.
+fn understand(id: ConnectionId, header: Header, body: &[u8]) -> Option<Request> {
+    match Request::read(header, body) {
+        Ok(Some(request)) => Some(request),
+        Ok(None) => {
+            tracing::trace!(connection = id.get(), header = header.get(), "unknown");
+            None
+        }
+        Err(error) => {
+            tracing::debug!(connection = id.get(), header = header.get(), %error, "cut short");
+            None
         }
     }
 }

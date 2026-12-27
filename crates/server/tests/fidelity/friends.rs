@@ -2,7 +2,11 @@
 
 use polaris_game::room::profile::Gender;
 use polaris_protocol::{Packet, WriteError};
+use polaris_server::friend::letter::{
+    Conversation, Letter, PICTURE, Page, Read, TEXT, Undelivered, Unsent,
+};
 use polaris_server::friend::packet::{self, Limits, Lost, News, Shown};
+use polaris_server::friend::post::{self, Delivery};
 use polaris_server::friend::{Asker, Friend, Heading, Obstacle, Person};
 use polaris_server::navigator::packet::meeting_place;
 
@@ -142,7 +146,7 @@ fn answer(what: &str) -> Option<Result<Packet, WriteError>> {
             "cannot follow" => Some(packet::cannot_follow(
                 lost[usize::try_from(number).unwrap()],
             )),
-            _ => None,
+            _ => letters(what),
         };
     }
     Some(match what {
@@ -165,6 +169,70 @@ fn answer(what: &str) -> Option<Result<Packet, WriteError>> {
         "no meeting place" => meeting_place(false),
         "a meeting place" => meeting_place(true),
         "found" => found(),
+        _ => return letters(what),
+    })
+}
+
+fn letters(what: &str) -> Option<Result<Packet, WriteError>> {
+    let letter = |id, from, kind, text: &str, extra: &str, at| Letter {
+        id,
+        conversation: 5,
+        from,
+        kind,
+        text: text.to_owned(),
+        extra: extra.to_owned(),
+        at,
+    };
+    let first = letter(31, 2, TEXT, "hï", "", 900);
+    let second = letter(32, 7, PICTURE, "12", "x", 901);
+    let ada = Conversation {
+        id: 5,
+        is_group: false,
+        with: 2,
+        name: "Ada".to_owned(),
+        last: 32,
+        unread: 1,
+        at: 901,
+    };
+    let group = Conversation {
+        id: 6,
+        is_group: true,
+        with: 0,
+        name: String::new(),
+        last: 0,
+        unread: 0,
+        at: 5,
+    };
+    let read = Read {
+        conversation: 5,
+        letter: 32,
+        members: Vec::new(),
+    };
+    Some(match what {
+        "written" => post::written(2, "hï", Delivery::Now),
+        "written before" => post::written(2, "hi", Delivery::Late(60)),
+        "kept for them" => post::kept_for(2),
+        "not written 4" => post::undelivered(Undelivered::Muted, 2, "hï"),
+        "not written 6" => post::undelivered(Undelivered::NoFriend, 2, "hï"),
+        "not written 10" => post::undelivered(Undelivered::TooFast, 2, "hï"),
+        "invited" => post::invited(2, "come"),
+        "not invited" => post::not_invited(&[3, 2]),
+        "has read" => post::has_read(2),
+        "types" => post::types(2, true),
+        "types no more" => post::types(2, false),
+        "conversations" => post::conversations(&[ada, group]),
+        "history" => post::page(
+            5,
+            &Page {
+                letters: vec![first, second],
+                has_more: true,
+            },
+        ),
+        "noted" => post::noted(77, &first),
+        "worded" => post::worded(2, "bad", "b*d", 1_000),
+        "message" => post::letter(&second),
+        "not noted" => post::unsent(77, Unsent::NotAllowed),
+        "read up to" => post::read_up_to(7, &read),
         _ => return None,
     })
 }
@@ -178,13 +246,12 @@ fn friends_are_told_of_as_they_are_there() {
         let (what, frame) = line.split_once('\t').unwrap();
         let ours = if let Some(size) = what.strip_prefix("friends ") {
             many(size.parse().unwrap())
-        } else if let Some(answer) = answer(what) {
-            hex(&answer.unwrap())
         } else {
-            continue;
+            let answer = answer(what).unwrap_or_else(|| panic!("{what}"));
+            hex(&answer.unwrap())
         };
         assert_eq!(ours, frame, "{what}");
         seen += 1;
     }
-    assert_eq!(seen, 28);
+    assert_eq!(seen, 46);
 }

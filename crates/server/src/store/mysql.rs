@@ -14,7 +14,10 @@ use crate::account::{Ban, Ranks, table as accounts};
 use crate::bot::{Visitor, table as bots};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::command::{self, table as commands};
-use crate::friend::{Asker, Friend, Person, Prospect, Whom, table as friends};
+use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
+use crate::friend::{
+    Asker, Friend, Person, Prospect, Whom, post_table as letters, table as friends,
+};
 use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Whereabouts, table as pets};
@@ -312,6 +315,56 @@ impl Store for MySqlStore {
 
     fn people_called(&self, beginning: &str, most: u32) -> Result<Vec<Person>, StoreError> {
         friends::people_called(&mut self.database.conn()?, beginning, most)
+    }
+
+    fn bring_letters_along(&self, user: i32) -> Result<(), StoreError> {
+        letters::bring_along(&mut self.database.conn()?, user)
+    }
+
+    fn conversations(&self, user: i32) -> Result<Vec<Conversation>, StoreError> {
+        letters::conversations(&mut self.database.conn()?, user)
+    }
+
+    fn members(&self, conversation: i32) -> Result<Vec<i32>, StoreError> {
+        letters::members(&mut self.database.conn()?, conversation)
+    }
+
+    fn letters(
+        &self,
+        conversation: i32,
+        user: i32,
+        before: i32,
+        most: i32,
+    ) -> Result<Vec<Letter>, StoreError> {
+        letters::letters(&mut self.database.conn()?, conversation, user, before, most)
+    }
+
+    fn write_to(&self, user: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError> {
+        letters::write_to(&mut self.database.conn()?, user, draft, now)
+    }
+
+    fn write_in(&self, conversation: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError> {
+        letters::write_in(&mut self.database.conn()?, conversation, draft, now)
+    }
+
+    fn mark_read(&self, conversation: i32, user: i32, letter: i32) -> Result<bool, StoreError> {
+        letters::mark_read(&mut self.database.conn()?, conversation, user, letter)
+    }
+
+    fn throw_away_old_letters(&self) -> Result<(), StoreError> {
+        letters::throw_away_old(&mut self.database.conn()?)
+    }
+
+    fn log_letter(&self, from: i32, to: i32, text: &str, now: i64) -> Result<(), StoreError> {
+        letters::log(&mut self.database.conn()?, from, to, text, now)
+    }
+
+    fn keep_letter(&self, user: i32, from: i32, text: &str, now: i64) -> Result<(), StoreError> {
+        letters::keep_for(&mut self.database.conn()?, user, from, text, now)
+    }
+
+    fn hand_over(&self, user: i32) -> Result<Vec<Waiting>, StoreError> {
+        letters::hand_over(&mut self.database.conn()?, user)
     }
 
     fn ranks(&self) -> Result<Ranks, StoreError> {

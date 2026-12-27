@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**106 of 718** headers a client may send are read.
+**115 of 718** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -20,7 +20,7 @@ for, such as wired, games and what happens by the clock.
 | catalog | 0 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, CatalogBuyClubDiscount, CatalogBuyItem, CatalogBuyItemAsGift and 23 more |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 17 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserDropHandItem, RoomUserGiveHandItem and 3 more |
-| friends | 15 | 25 | ConsoleTyping, FriendPrivateMessage, InviteFriends, MarkConsoleRead, MarkMessengerRead, RequestFriends and 4 more |
+| friends | 24 | 25 | RequestFriends |
 | rooms | 18 | 25 | RequestRoomWordFilter, RoomBackground, RoomPlacePaint, RoomRemoveBackground, RoomRemovePaint, RoomStaffPick and 1 more |
 | collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
 | rooms/pets | 9 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, HorseRemoveSaddle, PetPackageName, PetRide and 6 more |

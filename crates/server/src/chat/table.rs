@@ -18,7 +18,7 @@ const LOGGED_LENGTH: usize = 255;
 /// The words of the hotel's filter. Those that only count in a name's prefix are left out.
 pub(crate) fn words(conn: &mut Conn) -> Result<Vec<Word>, StoreError> {
     let rows: Vec<Row> = conn.exec(
-        "SELECT `key`, replacement, hide, report FROM wordfilter WHERE prefix_only = '0'",
+        "SELECT `key`, replacement, hide, report, mute FROM wordfilter WHERE prefix_only = '0'",
         (),
     )?;
     rows.into_iter()
@@ -29,6 +29,7 @@ pub(crate) fn words(conn: &mut Conn) -> Result<Vec<Word>, StoreError> {
                 replacement: row.get("replacement")?,
                 hides: row.flag("hide")?,
                 is_reported: row.flag("report")?,
+                mute_for: row.get("mute")?,
             })
         })
         .collect()

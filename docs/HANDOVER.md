@@ -18,7 +18,7 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-Friends ("Friends" in ARCHITECTURE.md), without what they write to each other. Before that
+Friends and what they write to each other (two sections of ARCHITECTURE.md). Before that
 the doorbell and the line before a full room ("Before the door of a room"), which was the last part of rooms.
 
 ## In progress
@@ -32,12 +32,11 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 ## Next, as proposed
 
-1. What friends write to each other: 3567, 9416, 1276, 4087, 4085 and 4900 to 4903.
-2. Money, the shop and trading. Everything that pays out waits for this.
-3. Guilds and their forums (`badge` can draw theirs already).
-4. Moderation and housekeeping.
-5. The rest of furniture and wired, which is the largest by far, and then games.
-6. What is left: quests, achievements, camera, marketplace, crafting and so on.
+1. Money, the shop and trading. Everything that pays out waits for this.
+2. Guilds and their forums (`badge` can draw theirs already).
+3. Moderation and housekeeping.
+4. The rest of furniture and wired, which is the largest by far, and then games.
+5. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for
 

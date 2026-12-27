@@ -222,6 +222,8 @@ impl House {
                 most: settings.number("hotel.users.max.friends", 300),
                 most_in_club: settings.number("hotel.users.max.friends.hc", 1100),
                 results: settings.number("hotel.messenger.search.maxresults", 0),
+                filters: settings.flag("hotel.wordfilter.messenger", false),
+                keeps_log: settings.flag("save.private.chats", false),
             },
         }
     }

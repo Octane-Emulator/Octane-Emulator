@@ -13,6 +13,8 @@ pub struct Word {
     pub hides: bool,
     /// Whether somebody who uses it is reported, and muted for it.
     pub is_reported: bool,
+    /// For how many seconds somebody is muted who writes it to a friend, if that is any.
+    pub mute_for: i32,
 }
 
 /// What the filter makes of a text.
@@ -99,19 +101,28 @@ impl WordFilter {
     /// it. The rest keeps its capitals.
     #[must_use]
     pub fn replace(&self, text: &str) -> String {
+        self.replace_and_find(text).0
+    }
+
+    /// The same, and every word that was in it.
+    #[must_use]
+    pub fn replace_and_find(&self, text: &str) -> (String, Vec<&Word>) {
         let mut replaced = if self.sees_through {
             plain(text)
         } else {
             text.to_owned()
         };
-        let mut found = false;
+        let mut found = Vec::new();
         for word in &self.words {
             if let Some(without) = replace_ignoring_case(&replaced, word) {
                 replaced = without;
-                found = true;
+                found.push(word);
             }
         }
-        if found { replaced } else { text.to_owned() }
+        if found.is_empty() {
+            text.clone_into(&mut replaced);
+        }
+        (replaced, found)
     }
 }
 
@@ -206,6 +217,7 @@ mod tests {
             replacement: replacement.to_owned(),
             hides: true,
             is_reported: true,
+            mute_for: 0,
         };
         WordFilter::new([word("Damn", "darn"), word("élan", "")], sees_through)
     }

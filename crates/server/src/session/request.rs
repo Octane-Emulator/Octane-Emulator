@@ -11,6 +11,7 @@ use polaris_protocol::{Header, PacketReader, ReadError};
 use super::door::DoorRequest;
 use super::estate::{self, EstateRequest};
 use super::friends::{self, FriendRequest};
+use super::letters::{self, LetterRequest};
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
 use crate::chat::{Said, Tone};
@@ -91,7 +92,7 @@ const COLOUR_LENGTH: usize = 32;
 /// How soon a client may ask the same thing again. What comes sooner is not heard: a double click
 /// is one click.
 #[must_use]
-pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
+pub(crate) fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
         TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA => {
@@ -106,18 +107,15 @@ pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
             navigator::pause_after(header),
             regime::pause_after(header),
             friends::pause_after(header),
+            letters::pause_after(header),
             estate::pause_after(header),
         ]),
     }
 }
 
 /// The first pause there is.
-const fn first(mut pauses: [Option<Duration>; 4]) -> Option<Duration> {
-    let [one, two, three, four] = &mut pauses;
-    match (*one, *two, *three) {
-        (Some(pause), ..) | (_, Some(pause), _) | (.., Some(pause)) => Some(pause),
-        (None, None, None) => *four,
-    }
+fn first<const COUNT: usize>(pauses: [Option<Duration>; COUNT]) -> Option<Duration> {
+    pauses.into_iter().flatten().next()
 }
 
 /// A square that is on no floor.
@@ -235,6 +233,8 @@ pub enum Request {
     Door(DoorRequest),
     /// Something about friends.
     Friends(FriendRequest),
+    /// Something about what friends write to each other.
+    Letters(LetterRequest),
     /// It asks something about who may do what in a room.
     Regime(RegimeRequest),
     /// It wants something for its navigator.
@@ -378,6 +378,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = FriendRequest::read(header, body)? {
         return Ok(Some(Request::Friends(request)));
+    }
+    if let Some(request) = LetterRequest::read(header, body)? {
+        return Ok(Some(Request::Letters(request)));
     }
     Ok(EstateRequest::read(header, body)?.map(Request::Estate))
 }

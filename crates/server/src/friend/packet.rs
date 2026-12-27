@@ -3,7 +3,7 @@
 use polaris_game::room::profile::Gender;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::{Asker, Friend, Heading, Obstacle, Person};
+use super::{Asker, Friend, Heading, Obstacle, Person, count};
 
 const ASKERS: Header = Header::new(280);
 const OBSTACLE: Header = Header::new(892);
@@ -299,8 +299,4 @@ fn write_friend(packet: &mut PacketWriter, shown: Shown<'_>) -> Result<(), Write
     packet.write_bool(false);
     packet.write_i16(i16::try_from(friend.relation).unwrap_or_default());
     Ok(())
-}
-
-fn count(length: usize) -> i32 {
-    i32::try_from(length).unwrap_or(i32::MAX)
 }

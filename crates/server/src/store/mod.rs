@@ -27,6 +27,7 @@ use crate::account::{Account, Ban, Ranks};
 use crate::bot::Visitor;
 use crate::chat::{Bubble, Entry, Word};
 use crate::command;
+use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::{Article, StoredItem};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
@@ -490,6 +491,90 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database cannot say.
     fn people_called(&self, beginning: &str, most: u32) -> Result<Vec<Person>, StoreError>;
+
+    /// Makes conversations of what a user and others have written to each other in the log.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn bring_letters_along(&self, user: i32) -> Result<(), StoreError>;
+
+    /// The conversations a user is in, the last one first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn conversations(&self, user: i32) -> Result<Vec<Conversation>, StoreError>;
+
+    /// Who is in a conversation.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn members(&self, conversation: i32) -> Result<Vec<i32>, StoreError>;
+
+    /// What a user can read of a conversation from before this, or the last of it when that is 0. The
+    /// last comes first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn letters(
+        &self,
+        conversation: i32,
+        user: i32,
+        before: i32,
+        most: i32,
+    ) -> Result<Vec<Letter>, StoreError>;
+
+    /// Puts something into the conversation of whoever writes it and this user.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn write_to(&self, user: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError>;
+
+    /// Puts something into a conversation there is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn write_in(&self, conversation: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError>;
+
+    /// Notes how far a user has read. Says whether that is something they can have read.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn mark_read(&self, conversation: i32, user: i32, letter: i32) -> Result<bool, StoreError>;
+
+    /// Throws away some of what is too old, and of what is too much in one conversation.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn throw_away_old_letters(&self) -> Result<(), StoreError>;
+
+    /// Puts something that a user has written to another in the log.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn log_letter(&self, from: i32, to: i32, text: &str, now: i64) -> Result<(), StoreError>;
+
+    /// Keeps something for a user who is away.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_letter(&self, user: i32, from: i32, text: &str, now: i64) -> Result<(), StoreError>;
+
+    /// Hands over what was kept for a user, the oldest first. It is kept no longer.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn hand_over(&self, user: i32) -> Result<Vec<Waiting>, StoreError>;
 
     /// Every rank there is.
     ///

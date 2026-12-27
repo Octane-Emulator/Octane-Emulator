@@ -5,8 +5,11 @@
 //! them in their [`FriendList`]. Whether a friend is in, and in a room, is never kept: the hotel sees
 //! that for itself each time it is told.
 
+pub mod letter;
 pub mod packet;
+pub mod post;
 
+pub(crate) mod post_table;
 pub(crate) mod table;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -37,6 +40,10 @@ pub struct FriendCare {
     pub most_in_club: i32,
     /// How many people a search finds.
     pub results: u32,
+    /// Whether words the hotel does not want to read are taken out of what friends write.
+    pub filters: bool,
+    /// Whether what they write is put in the log.
+    pub keeps_log: bool,
 }
 
 /// A friend, as somebody has them in their list.
@@ -499,6 +506,11 @@ pub fn befriend(
     Ok(first
         .zip(second)
         .map(|(acceptor, asker)| Befriended { acceptor, asker }))
+}
+
+/// How many there are, as far as the client can count.
+fn count(length: usize) -> i32 {
+    i32::try_from(length).unwrap_or(i32::MAX)
 }
 
 #[cfg(test)]

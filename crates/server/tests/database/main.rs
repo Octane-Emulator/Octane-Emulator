@@ -15,6 +15,7 @@ mod bots;
 mod estate;
 mod fixture;
 mod friends;
+mod letters;
 mod navigator;
 mod pets;
 mod regime;
@@ -749,6 +750,7 @@ fn words_bubbles_and_texts_are_read() {
         replacement: replacement.to_owned(),
         hides,
         is_reported: !hides,
+        mute_for: 0,
     };
     let mut words = hotel.store.words().unwrap();
     words.sort_by(|a, b| a.text.cmp(&b.text));

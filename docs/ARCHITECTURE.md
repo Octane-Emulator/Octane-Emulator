@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 315 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 393 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 407 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -436,8 +436,36 @@ looked for in small letters: a database whose `users` table tells those from cap
 | A new heading | the client is told after the database has it, on its own thread | the same, but others may be told of the heading as number 0 in between |
 | A search that nobody has made lately | that thread waits for the database | the hotel goes on, and the answer comes when it is there |
 
-Not here yet: what is written to friends, what the friend bar shows them doing, relationships on a profile,
+Not here yet: what the friend bar shows them doing, relationships on a profile,
 and the achievements and quests for having friends.
+
+## What friends write to each other
+
+There are two ways, and both write into the same conversations
+([`friend/letter.rs`](../crates/server/src/friend/letter.rs)). A line in the console (3567) is kept for whoever
+is away, and handed over when their client asks for it. A letter (4902) goes into a conversation, is read again
+later, and has a number of the client's that comes back with what became of it.
+
+Before there were conversations there was only the log, `chatlogs_private`. Whoever opens their console has
+conversations made of it, once in twelve hours. One without letters is read from the log, and the first letter in
+it takes the last 500 lines along. Every hour some of what is older than 30 days is thrown away, and of what is
+beyond 500 letters in one conversation.
+
+A line is in its conversation before the other hears of it, who may look at once. What somebody asks about
+conversations is answered in the order they asked, as it all goes through their own key at the desk.
+
+What looks odd and is the emulator's: a friend who hides that they are in gets a line at once, and whoever wrote
+it is told that it waits for them; a letter goes to nobody who is away but is in the conversation; and a word that
+mutes does so for what is written to friends, and not for what is said in a room.
+
+| | The emulator | Here |
+|---|---|---|
+| A command in the staff's talk, typed in no room | some work | none does |
+| Somebody comes in just as a line is kept for them | either they hear it at once or it is kept | the same, but decided once the line is in its conversation |
+| A line in the log | is written some time later, with others | at once |
+
+Not here yet: pictures of a collection (type 4), which are refused as if nobody had any; reporting a conversation
+(2950); and the quests for writing and inviting.
 
 ## The database of a hotel that already exists
 

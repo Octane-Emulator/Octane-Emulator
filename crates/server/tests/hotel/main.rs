@@ -15,6 +15,7 @@ mod entrance;
 mod estate;
 mod friends;
 mod furniture;
+mod letters;
 mod memory;
 mod navigator;
 mod people;
