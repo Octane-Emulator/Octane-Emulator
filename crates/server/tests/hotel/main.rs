@@ -20,6 +20,8 @@ mod estate;
 mod friends;
 mod furniture;
 mod gifts;
+mod guild_memory;
+mod guilds;
 mod letters;
 mod memory;
 mod money;

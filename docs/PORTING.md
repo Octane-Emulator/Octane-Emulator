@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**151 of 718** headers a client may send are read.
+**175 of 718** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -15,7 +15,7 @@ for, such as wired, games and what happens by the clock.
 | wired | 5 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredAllVariablesRequest, WiredApplySetConditions, WiredArrayInspectionRequest and 38 more |
 | users | 6 | 44 | ActivateEffect, AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername and 32 more |
 | housekeeping | 0 | 34 | HousekeepingBanUser, HousekeepingDeleteRoom, HousekeepingFindRoomById, HousekeepingFindUserById, HousekeepingFindUserByName, HousekeepingForceDisconnectUser and 28 more |
-| guilds | 0 | 33 | CancelGroupInvitation, GetGroupInvitationSettings, GetGroupList, GetUserGuildBadgesMessage, GuildAcceptAllMemberships, GuildAcceptMembership and 27 more |
+| guilds | 24 | 33 | CancelGroupInvitation, GetGroupInvitationSettings, GetGroupList, GetUserGuildBadgesMessage, InviteFriendToGroup, InviteRoomUserToGroup and 3 more |
 | modtool | 0 | 33 | DeletePendingCallsForHelp, ModToolAlert, ModToolChangeRoomSettings, ModToolCloseTicket, ModToolDefaultSanction, ModToolIssueChangeTopic and 27 more |
 | catalog | 22 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer, JukeBoxRequestTrackCode, JukeBoxRequestTrackData and 1 more |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |

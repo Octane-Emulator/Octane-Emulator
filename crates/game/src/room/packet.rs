@@ -7,7 +7,7 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::bot::{Bot, BotId};
 use super::chat::{Line, Voice};
-use super::profile::{Gender, GroupRole, NameStyle, Profile};
+use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
 use crate::floor::{Layout, Position, height};
 use crate::walking::{StatusRecord, Unit};
 
@@ -29,10 +29,12 @@ const TYPING: Header = Header::new(1717);
 const USER_IDLE: Header = Header::new(1797);
 const NAMED: Header = Header::new(2182);
 const DANCE: Header = Header::new(2233);
+const GROUP_BADGES: Header = Header::new(2402);
 const USER_REMOVED: Header = Header::new(2661);
 const WHISPER: Header = Header::new(2704);
 const HEIGHT_MAP: Header = Header::new(2753);
 const LEAPT: Header = Header::new(3207);
+const FAVOURITE_GROUP: Header = Header::new(3403);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
@@ -129,12 +131,7 @@ where
     packet.write_i32(count);
     for (profile, unit) in people {
         packet.write_i32(unit.id());
-        packet.write_i32(match profile.group_role {
-            GroupRole::None => 0,
-            GroupRole::Admin => 1,
-            GroupRole::Owner => 2,
-            GroupRole::Member => 3,
-        });
+        packet.write_i32(role_number(profile.group_role));
     }
     Packet::seal(packet)
 }
@@ -260,6 +257,24 @@ fn prefix(packet: &mut PacketWriter, style: &NameStyle) -> Result<(), WriteError
 ///
 /// [`WriteError`] when there are too many of them to send.
 pub fn user_status(records: &[StatusRecord]) -> Result<Packet, WriteError> {
+    Packet::seal(statuses(records)?)
+}
+
+/// Somebody is something else in the group of the room from now on, which is told with what they are
+/// doing.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn enrolled(record: &StatusRecord, role: GroupRole) -> Result<Packet, WriteError> {
+    let mut packet = statuses(std::slice::from_ref(record))?;
+    packet.write_i32(1);
+    packet.write_i32(record.id);
+    packet.write_i32(role_number(role));
+    Packet::seal(packet)
+}
+
+fn statuses(records: &[StatusRecord]) -> Result<PacketWriter, WriteError> {
     let mut packet = PacketWriter::with_capacity(USER_STATUS, 4 + records.len() * 48);
     packet.write_i32(length(records.len()));
     for record in records {
@@ -271,7 +286,59 @@ pub fn user_status(records: &[StatusRecord]) -> Result<Packet, WriteError> {
         packet.write_i32(i32::from(record.body.rotation()));
         packet.write_string(&record.statuses)?;
     }
+    Ok(packet)
+}
+
+/// The client's number for what somebody is in the group of the room.
+const fn role_number(role: GroupRole) -> i32 {
+    match role {
+        GroupRole::None => 0,
+        GroupRole::Admin => 1,
+        GroupRole::Owner => 2,
+        GroupRole::Member => 3,
+    }
+}
+
+/// The badges of groups that people in the room show.
+///
+/// # Errors
+///
+/// [`WriteError`] when one has a code too long to send.
+pub fn group_badges(groups: &[&Group]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(GROUP_BADGES);
+    packet.write_i32(length(groups.len()));
+    for group in groups {
+        packet.write_i32(group.id);
+        packet.write_string(&group.badge)?;
+    }
     Packet::seal(packet)
+}
+
+/// Somebody in the room shows this group from now on, or none.
+///
+/// # Errors
+///
+/// [`WriteError`] when it has a name too long to send.
+pub fn favourite_group(unit: i32, group: Option<&Group>) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(FAVOURITE_GROUP);
+    packet.write_i32(unit);
+    packet.write_i32(group.map_or(0, |group| group.id));
+    // Who may join it. That of no group is that of a large one.
+    packet.write_i32(group.map_or(3, |group| group.state));
+    packet.write_string(group.map_or("", |group| &group.name))?;
+    Packet::seal(packet)
+}
+
+/// Puts groups in the order in which the emulator finds them, which keeps them in a hash map.
+pub fn as_in_a_map(groups: &mut [&Group]) {
+    let mut places = 16_u32;
+    while length(groups.len()).unsigned_abs().saturating_mul(4) > places.saturating_mul(3) {
+        places = places.saturating_mul(2);
+    }
+    groups.sort_by_key(|group| {
+        let number = group.id.cast_unsigned();
+        (number ^ (number >> 16)) & places.saturating_sub(1)
+    });
 }
 
 /// A unit fell asleep or woke up.

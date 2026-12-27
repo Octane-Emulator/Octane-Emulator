@@ -51,6 +51,8 @@ pub struct Account {
     pub name_style: NameStyle,
     /// The group they show.
     pub favourite_group: Option<Group>,
+    /// The groups they are in, by their numbers.
+    pub guilds: Vec<i32>,
     /// Their money.
     pub purse: Purse,
     /// Their achievement points.
@@ -186,6 +188,19 @@ impl Account {
         const SECONDS_IN_A_DAY: i64 = 86_400;
         let days = now.saturating_sub(self.joined).div_euclid(SECONDS_IN_A_DAY);
         i32::try_from(days).unwrap_or(i32::MAX)
+    }
+
+    /// The number of the group they show, or 0.
+    #[must_use]
+    pub fn shown_guild(&self) -> i32 {
+        self.favourite_group.as_ref().map_or(0, |group| group.id)
+    }
+
+    /// They are in this group from now on.
+    pub fn enters_guild(&mut self, guild: i32) {
+        if !self.guilds.contains(&guild) {
+            self.guilds.push(guild);
+        }
     }
 
     /// What the others in a room see of them, given what they are to the room's group.

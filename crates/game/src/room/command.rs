@@ -9,7 +9,7 @@ use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::chat::{Ears, Line, Presence};
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
-use super::profile::Profile;
+use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::survey::Question;
@@ -139,6 +139,14 @@ pub enum Command<C> {
     ReturnTo(i32),
     /// What somebody may do in the room is something else from now on.
     Entitle(VisitId, Rights, WiredPass),
+    /// Somebody shows another group with their name from now on, or none, and the room hears of it if
+    /// that is so.
+    Wear(VisitId, Option<Group>, bool),
+    /// A group has come to be called something else, or has another badge.
+    KnowGroup(Group),
+    /// Somebody is something else in the group of the room from now on, and everybody hears of it if
+    /// that is so.
+    Enrol(VisitId, GroupRole, bool),
     /// Somebody is made to do something.
     Order(VisitId, Order),
     /// Somebody makes somebody else go somewhere: the first the second.

@@ -12,6 +12,7 @@ use super::club::{self, ClubRequest};
 use super::door::DoorRequest;
 use super::estate::{self, EstateRequest};
 use super::friends::{self, FriendRequest};
+use super::guilds::{self, GuildRequest};
 use super::letters::{self, LetterRequest};
 use super::money::MoneyRequest;
 use super::navigator::{self, NavigatorRequest};
@@ -116,6 +117,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             estate::pause_after(header),
             shop::pause_after(header),
             club::pause_after(header),
+            guilds::pause_after(header),
         ]),
     }
 }
@@ -250,6 +252,8 @@ pub enum Request {
     Trade(TradeRequest),
     /// Something about the shop.
     Shop(ShopRequest),
+    /// Something about groups.
+    Guild(GuildRequest),
     /// Something of the clubs.
     Club(ClubRequest),
     /// Something about money.
@@ -390,6 +394,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = DoorRequest::read(header, body)? {
         return Ok(Some(Request::Door(request)));
+    }
+    if let Some(request) = GuildRequest::read(header, body)? {
+        return Ok(Some(Request::Guild(request)));
     }
     if let Some(request) = RegimeRequest::read(header, body)? {
         return Ok(Some(Request::Regime(request)));

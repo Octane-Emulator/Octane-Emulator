@@ -39,6 +39,7 @@ mod command;
 mod furnishing;
 mod gift;
 mod ground;
+mod group;
 mod intent;
 mod ledger;
 mod order;
@@ -269,6 +270,7 @@ impl<C: Client> Room<C> {
         self.visitors.push(visitor);
         self.empty_cycles = 0;
         self.describe_to_newcomer(&arrival.welcome);
+        self.tell_badges();
         self.meet_owner(arrival.visit);
         self.greet(user);
         self.happen(Event::new(
@@ -587,6 +589,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnTo(user) => self.return_to(user),
             Command::Entitle(visit, rights, wired) => self.entitle(visit, rights, wired),
+            Command::Wear(visit, group, is_told) => self.wear(visit, group.as_ref(), is_told),
+            Command::KnowGroup(group) => self.know_group(&group),
+            Command::Enrol(visit, role, is_told) => self.enrol(visit, role, is_told),
             Command::Order(visit, order) => self.order(visit, order),
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
             Command::Survey(visit, question) => self.survey(visit, question),

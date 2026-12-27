@@ -18,6 +18,7 @@ mod club;
 mod estate;
 mod fixture;
 mod friends;
+mod guilds;
 mod letters;
 mod money;
 mod navigator;
@@ -145,7 +146,9 @@ fn an_account_is_read_whole() {
         account.favourite_group,
         Some(Group {
             id: 3,
-            name: "The Group".to_owned()
+            name: "The Group".to_owned(),
+            badge: "b0101".to_owned(),
+            state: 0,
         })
     );
     assert_eq!(account.achievement_score, 90);

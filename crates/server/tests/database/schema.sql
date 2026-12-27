@@ -281,6 +281,28 @@ CREATE TABLE `gift_wrappers` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `group_invitations` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `guild_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `inviter_id` int(11) NOT NULL DEFAULT 0,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `guild_user` (`guild_id`,`user_id`),
+  KEY `user_id` (`user_id`,`id`),
+  KEY `inviter_created` (`inviter_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `guild_forum_views` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `guild_id` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `user_guild` (`user_id`,`guild_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `guilds` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL DEFAULT 0,
@@ -304,6 +326,43 @@ CREATE TABLE `guilds` (
   KEY `name` (`name`) USING BTREE,
   KEY `description` (`description`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `guilds_elements` (
+  `id` int(11) NOT NULL,
+  `firstvalue` varchar(300) NOT NULL,
+  `secondvalue` varchar(300) NOT NULL,
+  `type` varchar(50) NOT NULL,
+  `enabled` enum('0','1') NOT NULL DEFAULT '1',
+  UNIQUE KEY `id` (`id`,`type`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `guilds_forums_comments` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `thread_id` int(11) NOT NULL DEFAULT 0,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `message` mediumtext NOT NULL,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  `state` int(11) NOT NULL DEFAULT 0,
+  `admin_id` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `thread_data` (`thread_id`,`user_id`,`created_at`,`state`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `guilds_forums_threads` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `guild_id` int(11) DEFAULT 0,
+  `opener_id` int(11) DEFAULT 0,
+  `subject` varchar(255) DEFAULT '',
+  `posts_count` int(11) DEFAULT 0,
+  `created_at` int(11) DEFAULT 0,
+  `updated_at` int(11) DEFAULT 0,
+  `state` int(11) DEFAULT 0,
+  `pinned` tinyint(4) DEFAULT 0,
+  `locked` tinyint(4) DEFAULT 0,
+  `admin_id` int(11) DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_guild_forum_threads_guild_id` (`guild_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `guilds_members` (
   `id` int(11) NOT NULL AUTO_INCREMENT,

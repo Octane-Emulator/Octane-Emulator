@@ -21,6 +21,7 @@ use crate::club::ClubCare;
 use crate::club::payday::Payday;
 use crate::date::DateFormat;
 use crate::friend::FriendCare;
+use crate::guild::GuildCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
@@ -153,6 +154,8 @@ pub struct House {
     pub money: MoneyCare,
     /// How its shop is run.
     pub shop: ShopCare,
+    /// How groups are gone about.
+    pub guilds: GuildCare,
     /// How the club is run.
     pub club: ClubCare,
     /// When and how the club pays people.
@@ -197,6 +200,7 @@ impl House {
             trading_is_earned: settings.flag("hotel.talenttrack.enabled", false)
                 && settings.flag("hotel.trading.requires.perk", false),
             shop: shop(settings),
+            guilds: guilds(settings),
             club: club(settings),
             payday: payday(settings),
             trading: TradeCare {
@@ -494,6 +498,20 @@ fn club(settings: &Settings) -> ClubCare {
         looks_every: settings
             .flag("subscriptions.scheduler.enabled", true)
             .then(|| settings.number("subscriptions.scheduler.interval", 10)),
+    }
+}
+
+/// How groups are gone about.
+fn guilds(settings: &Settings) -> GuildCare {
+    let usual = GuildCare::default();
+    GuildCare {
+        price: settings.number("catalog.guild.price", usual.price),
+        is_for_the_club: settings.flag("catalog.guild.hc_required", usual.is_for_the_club),
+        checks_badges: settings.flag("hotel.guilds.badge.validate_parts", usual.checks_badges),
+        badge_rests: settings.number(
+            "hotel.guilds.badge.change.cooldown.seconds",
+            usual.badge_rests,
+        ),
     }
 }
 

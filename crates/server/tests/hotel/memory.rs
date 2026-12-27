@@ -18,6 +18,8 @@ use polaris_server::command;
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
 use polaris_server::furniture::{Article, StoredItem};
+use polaris_server::guild::badge::Part;
+use polaris_server::guild::{Guild, Tie};
 use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
@@ -163,6 +165,14 @@ pub(crate) struct Tables {
     pub(crate) traders: BTreeMap<i32, bool>,
     /// Every booking there was.
     pub(crate) bookings: Vec<Booking>,
+    /// The groups there are.
+    pub(crate) guilds: BTreeMap<i32, Guild>,
+    /// What users are to them, by group and user, and since when.
+    pub(crate) ties: BTreeMap<(i32, i32), (Tie, i64)>,
+    /// What badges can be made of.
+    pub(crate) guild_parts: Vec<Part>,
+    /// What users have come to show, by user.
+    pub(crate) worn: BTreeMap<i32, i32>,
     /// Whether it answers at all.
     pub(crate) is_down: bool,
     /// Whoever came in and went out, in order.
@@ -395,7 +405,7 @@ impl Tables {
 }
 
 impl Memory {
-    fn tables(&self) -> Result<std::sync::MutexGuard<'_, Tables>, StoreError> {
+    pub(crate) fn tables(&self) -> Result<std::sync::MutexGuard<'_, Tables>, StoreError> {
         let tables = self.tables.lock().unwrap();
         if tables.is_down {
             return Err(StoreError::Column {

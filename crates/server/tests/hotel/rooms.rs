@@ -14,7 +14,7 @@ const FRONT: u16 = 122;
 const AT_THE_DOOR: [u16; 7] = [3783, 758, 2031, 2454, 780, 482, 1840];
 /// Heights, floor, people, where they are, which room, how thick, all about it, what is on the walls
 /// and what is on the floor.
-const INSIDE: [u16; 9] = [2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778];
+const INSIDE: [u16; 10] = [2753, 1301, 374, 1640, 749, 3547, 687, 1369, 1778, 2402];
 
 /// Room 1 belongs to user 1.
 fn one_room(change: impl FnOnce(&mut RoomRecord)) -> impl FnOnce(&mut Tables) {

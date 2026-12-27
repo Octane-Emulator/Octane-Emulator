@@ -35,6 +35,7 @@ pub mod config;
 pub mod date;
 pub mod friend;
 pub mod furniture;
+pub mod guild;
 pub mod hotel;
 pub mod house;
 mod inventory;

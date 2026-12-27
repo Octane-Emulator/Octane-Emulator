@@ -74,8 +74,8 @@ Each crate may only depend on the ones above it.
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
-| `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 561 tests |
+| `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 581 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -327,7 +327,7 @@ with a wish is not answered at all, since a client would not have let it be aske
 | | The emulator | Here |
 |---|---|---|
 | What somebody calls home | is written down when they leave | at once |
-| A room whose group is gone | cannot be deleted | can be, as there is no group to delete first |
+| A room whose group is gone | cannot be deleted | can be |
 | A room without any floor plan | can be deleted | cannot be: it is not a room to this hotel |
 | Trying to delete a room of somebody else | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
 
@@ -542,9 +542,9 @@ once. What is in the offer is made into a list of [`Good`](../crates/server/src/
 somebody has changes only when it says so. The number of a limited copy is taken before that and put back if nothing
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
-Not here yet: buying a whole room, furniture for guilds, discs with songs, clothes that are worn at once, icons of
+Not here yet: furniture for guilds, discs with songs, clothes that are worn at once, icons of
 one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; how a member of the
-builders' club stands, which follows their index; a page that sells a room, which shows what is in that room; what
+builders' club stands, which follows their index; what
 the recycler and the marketplace are told after `:update_catalogue`; and the warning to staff when somebody asks for
 a page that is hidden from them.
 
@@ -634,6 +634,37 @@ there are only so many of: the copy is an ordinary one.
 | The order of what is in the room | is by chance, and another after each start | is by the numbers of the furniture |
 | Buying one with the page of what was looked up (-1) | sells the furniture in it as an offer | is refused |
 | Whoever sells the room through RCON, or gets it as a new user | is given it | not here yet, as neither is |
+
+## Groups
+
+What the emulator calls a guild. What there is to know about one is read whenever somebody asks, so the hotel holds
+no list of them. It only holds what goes with something it has anyway: the group of an open room, the groups somebody
+who is there is in, and the one they show.
+
+Everything somebody may do is a function over the database in [`affairs.rs`](../crates/server/src/guild/affairs.rs):
+it looks up what it has to know, sees whether they may, writes it down and says what has come of it.
+The hotel has them done at its desk under one key, so that nothing about any group changes between the looking and the
+writing. Then [`hotel/guilds.rs`](../crates/server/src/hotel/guilds.rs) tells everybody whom it concerns, and looks
+again at the rights of those in the group's room.
+
+Which groups are shown in a room, and what everybody there is in its own group, is the room's to say
+([`room/group.rs`](../crates/game/src/room/group.rs)).
+
+What looks odd and is the emulator's: colours a group cannot have are refused as if its name were wrong; whoever runs
+every group in the hotel still has to be in one to put somebody out of it; whoever is put out while they are not
+in the hotel goes on showing it; and whoever is refused by a group that is full is shown it once more.
+
+| | The emulator | Here |
+|---|---|---|
+| The groups somebody is in, in their list | are in no particular order | go by number |
+| Paying for a group, making it and giving it its room | are one after the other, and the money may be gone for nothing | are one transaction |
+| Two who do something about a group at once | may both be let into the last place, or undo each other's change | go one after the other |
+| A badge from long ago whose code has parts of four digits | cannot be changed any more, as the window for it does not open | is taken apart like the others |
+| A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
+
+Not here yet: asking others to join and the list of groups to look through; forums; furniture of a group and its
+colours; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
+is in a group; and what plugins may do about any of it.
 
 ## The database of a hotel that already exists
 
@@ -1081,8 +1112,7 @@ Three things are kept because every badge in the hotel depends on them: the colo
 up among those of bases, a colour that cannot be read is white, and a layer that is tinted can no longer
 be seen through anywhere, not even where it was half transparent.
 
-Not here yet, and wanted once there are guilds: reading the pictures from the hotel's folder, refusing
-codes with parts the hotel does not have, and writing the badges out for the client.
+Not here yet: reading the pictures from the hotel's folder, and writing the badges out for the client.
 
 ## One decision that needs a second opinion
 

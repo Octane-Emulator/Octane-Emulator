@@ -219,7 +219,7 @@ impl Hotel {
     }
 
     /// Tells somebody why they do not get it, and has their client stop waiting.
-    fn refuse_with(&self, id: ConnectionId, text: &str) {
+    pub(super) fn refuse_with(&self, id: ConnectionId, text: &str) {
         self.tell(id, alert(text));
         self.tell(id, notice::setback(Setback::Told));
     }

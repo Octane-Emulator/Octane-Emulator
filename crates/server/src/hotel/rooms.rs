@@ -265,6 +265,16 @@ impl Hotel {
         }
     }
 
+    /// Tells somebody about the room they are in once more.
+    pub(super) fn tell_of_own_room(&self, id: ConnectionId, now: Moment) {
+        let Some(stay) = self.guest(id).and_then(|guest| guest.stay()) else {
+            return;
+        };
+        if let Some(open) = self.open.get(&stay.room) {
+            self.tell_of_room(id, &open.record, stay.standing, false, now);
+        }
+    }
+
     fn tell_of_room(
         &self,
         id: ConnectionId,
@@ -493,7 +503,7 @@ impl Hotel {
     fn go_in(
         &mut self,
         id: ConnectionId,
-        (room, mut standing): (RoomRecord, Standing),
+        (mut room, mut standing): (RoomRecord, Standing),
         now: Moment,
     ) {
         let Some(session) = self.sessions.get_mut(&id) else {
@@ -507,6 +517,7 @@ impl Hotel {
         };
         // Something may have become of them while their client put the room up.
         let expected = standing.rights(&room, &guest.account.rank);
+        room.group.clone_from(&open.record.group);
         open.amend(guest.account.id, &mut standing, now.seconds());
         if door::is_barred(&guest.account.rank, standing) {
             turn_away(session, Turned::Banned);

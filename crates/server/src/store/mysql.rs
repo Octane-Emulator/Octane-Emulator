@@ -2,11 +2,12 @@
 
 use std::collections::HashMap;
 
+use ::mysql::PooledConn;
 use polaris_game::furniture::Record;
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::{Item, ItemId};
-use polaris_persistence::Database;
+use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
@@ -51,6 +52,11 @@ impl MySqlStore {
             database,
             keep_tickets: false,
         }
+    }
+
+    /// A connection to it.
+    pub(crate) fn conn(&self) -> Result<Prepared<PooledConn>, StoreError> {
+        Ok(self.database.conn()?)
     }
 
     /// Leaves tickets good after they have been used, for working on the client. Never on a hotel

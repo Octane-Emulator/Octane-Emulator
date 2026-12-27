@@ -22,6 +22,7 @@ mod estate;
 mod friends;
 mod furniture;
 mod gifts;
+mod guilds;
 mod ledger;
 mod letters;
 mod member;
@@ -54,6 +55,7 @@ use crate::chat::Editor;
 use crate::command::Vocabulary;
 use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
+use crate::guild::badge::Parts;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::navigator::{Directory, Results, Saved};
@@ -309,6 +311,8 @@ pub enum Message {
     Voucher(voucher::News),
     /// Something has become of a room that is sold.
     Bundle(Box<bundles::News>),
+    /// Something has come of what somebody asked about groups, if anything has.
+    Guild(ConnectionId, Box<guilds::Answer>),
     /// Something has become of a deal.
     Deal(Box<deals::News>),
     /// Something has become of the furniture in a room, or of its bots or pets.
@@ -443,6 +447,10 @@ pub struct Hotel {
     deleted: HashSet<i32>,
     /// When rooms were last closed and opened again because somebody wanted that.
     reloads: HashMap<i32, Instant>,
+    /// What the badges of groups can be made of.
+    guild_parts: Parts,
+    /// When a group was last given another badge, or, where that is said, a forum or none.
+    guild_changes: HashMap<(i32, bool), Instant>,
     tries: PasswordTries,
     searches: Searches,
     brought_along: BroughtAlong,
@@ -514,6 +522,8 @@ impl Hotel {
             openings: HashMap::new(),
             deleted: HashSet::new(),
             reloads: HashMap::new(),
+            guild_parts: knowledge.guild_parts,
+            guild_changes: HashMap::new(),
             tries: PasswordTries::default(),
             searches: Searches::new(),
             brought_along: BroughtAlong::new(),
@@ -622,7 +632,7 @@ impl Hotel {
             }
             Message::RoomsCounted { id, count, most } => self.rooms_counted(id, count, most),
             Message::RoomFounded { id, founding, most } => self.room_founded(id, founding, most),
-            Message::RoomDeleted { room, cleared } => self.room_deleted(room, cleared),
+            Message::RoomDeleted { room, cleared } => self.room_deleted(room, cleared, now),
             Message::RoomChanged {
                 id,
                 change,
@@ -654,6 +664,7 @@ impl Hotel {
             Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),
+            Message::Guild(id, answer) => self.guild_moved(id, *answer, now),
             Message::Bundle(news) => self.bundle_moved(*news, now),
             Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
@@ -812,6 +823,7 @@ impl Hotel {
             Request::LeaveRoom => self.leave_room(id, now),
             Request::Estate(request) => self.see_to_rooms(id, request, now),
             Request::Door(request) => self.at_door(id, request, now),
+            Request::Guild(request) => self.see_to_guilds(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),

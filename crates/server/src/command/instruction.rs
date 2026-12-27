@@ -76,6 +76,7 @@ pub enum Verb {
     UpdateBots,
     UpdateBubbles,
     UpdateCatalogue,
+    UpdateGuildParts,
     UpdateNavigator,
     UpdatePermissions,
     UpdatePetData,
@@ -128,7 +129,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 79] = [
+pub(super) static ALL: [Instruction; 80] = [
     anybody(
         Verb::About,
         None,
@@ -436,6 +437,12 @@ pub(super) static ALL: [Instruction; 79] = [
         "cmd_update_catalogue",
         "reload_catalogue;reload_cata;update_catalogue;update_cata;update_catalog;update_shop",
         "UpdateCatalogCommand"
+    ),
+    permitted!(
+        UpdateGuildParts,
+        "cmd_update_guildparts",
+        "update_guildparts;update_guild_parts",
+        "UpdateGuildPartsCommand"
     ),
     permitted!(
         UpdateNavigator,

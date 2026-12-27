@@ -11,6 +11,7 @@ use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, R
 use crate::chat::{ChatRecord, table as chat};
 use crate::club::{Club, Membership, table as club};
 use crate::friend::{FriendList, table as friends};
+use crate::guild::table as guilds;
 use crate::navigator::{Personal, table as navigator};
 use crate::purse::{Purse, table as money};
 use crate::room::estate::table as estate;
@@ -116,6 +117,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         club::membership(conn, user, Club::Habbo)?,
         club::membership(conn, user, Club::Builders)?,
     ];
+    let guilds = guilds::of(conn, user)?;
     let purse = money::purse(conn, user, row.get("credits")?)?;
     let known = Known {
         purse,
@@ -125,6 +127,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         chat,
         friends,
         clubs,
+        guilds,
     };
     account(&mut row, known).map(Some)
 }
@@ -142,7 +145,8 @@ fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
              u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
              s.*, \
              {RANK}, \
-             g.id AS group_id, g.name AS group_name, \
+             g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
+             g.state AS group_state, \
              i.icon_key, v.display_order, \
              p.text AS prefix_text, p.color AS prefix_colour, p.icon AS prefix_icon, \
              p.effect AS prefix_effect, p.font AS prefix_font \
@@ -259,6 +263,7 @@ struct Known {
     chat: ChatRecord,
     friends: FriendList,
     clubs: [Membership; 2],
+    guilds: Vec<i32>,
 }
 
 fn account(
@@ -271,6 +276,7 @@ fn account(
         chat,
         friends,
         clubs: [club, builders],
+        guilds,
     }: Known,
 ) -> Result<Account, StoreError> {
     Ok(Account {
@@ -300,10 +306,8 @@ fn account(
             offset_y: row.get("profile_avatar_offset_y")?,
         },
         name_style: name_style(row)?,
-        favourite_group: row
-            .get::<Option<i32>>("group_id")?
-            .map(|id| row.get("group_name").map(|name| Group { id, name }))
-            .transpose()?,
+        favourite_group: group(row)?,
+        guilds,
         purse,
         achievement_score: row.get("achievement_score")?,
         respect: Respect {
@@ -326,6 +330,19 @@ fn account(
         chat,
         friends,
     })
+}
+
+/// The group they show, if there still is one.
+fn group(row: &mut Columns) -> Result<Option<Group>, StoreError> {
+    let Some(id) = row.get("group_id")? else {
+        return Ok(None);
+    };
+    Ok(Some(Group {
+        id,
+        name: row.get("group_name")?,
+        badge: row.get("group_badge")?,
+        state: row.get("group_state")?,
+    }))
 }
 
 fn name_style(row: &mut Columns) -> Result<NameStyle, StoreError> {

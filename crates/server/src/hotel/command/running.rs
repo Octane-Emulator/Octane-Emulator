@@ -237,6 +237,11 @@ impl Hotel {
                     "Petdata have been refreshed!",
                 )
             }
+            Lesson::GuildParts(parts) => {
+                self.guild_parts = parts;
+                // Whoever has typed it is told nothing.
+                return;
+            }
             Lesson::Directory(directory) => {
                 let heading = self.house.navigator.staff_picks;
                 self.directory = Arc::new(directory.with_picks_under(heading));

@@ -10,7 +10,7 @@ hotel with a different engine underneath.
 > **Status: early.** The existing client logs in with its ticket, goes to a room of the existing
 > database, and walks about in it with everybody else who is there. Rooms have their furniture, and
 > people put theirs down, move it, use it and take it back. They talk, shout and whisper to each other,
-> and 63 of the `:commands` do what they do in the existing hotel. Bots stroll about, serve drinks and tell
+> and 64 of the `:commands` do what they do in the existing hotel. Bots stroll about, serve drinks and tell
 > who has called. Pets do as they are told, or not, and get hungry, tired and bored. Rooms do things
 > by themselves with the first 41 wired boxes. The rest of those and of the hotel come next.
 
@@ -25,7 +25,7 @@ hotel with a different engine underneath.
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
 | [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 324 tests, held to the emulator's own classes |
 | [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java; not joined to the hotel yet |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 561 tests, 256 over real connections and 107 against a real MariaDB in CI |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 581 tests, 266 over real connections and 111 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite

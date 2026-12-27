@@ -121,6 +121,7 @@ fn profile(line: &mut Fields) -> Profile {
     let group = Group {
         id: line.read(),
         name: line.text(),
+        ..Group::default()
     };
     let achievement_score = line.read();
     let name_style = NameStyle {

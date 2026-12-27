@@ -30,6 +30,8 @@ use crate::store::{Store, StoreError};
 pub struct Cleared {
     /// What was in it, and is back with its owners.
     pub belongings: Belongings,
+    /// The group whose room it was, which is gone with it.
+    pub guild: Option<i32>,
     /// Why the room is still there, if it is.
     pub error: Option<StoreError>,
 }
@@ -234,7 +236,7 @@ impl Hotel {
                     room,
                     (&catalogue, &fauna),
                     now.seconds(),
-                    &mut cleared.belongings,
+                    &mut cleared,
                 )
                 .err();
                 Ok(cleared)
@@ -244,7 +246,12 @@ impl Hotel {
     }
 
     /// A room is gone, or at least what was in it.
-    pub(super) fn room_deleted(&mut self, room: i32, cleared: Result<Cleared, StoreError>) {
+    pub(super) fn room_deleted(
+        &mut self,
+        room: i32,
+        cleared: Result<Cleared, StoreError>,
+        now: Moment,
+    ) {
         let cleared = cleared.unwrap_or_else(|error| Cleared {
             error: Some(error),
             ..Cleared::default()
@@ -263,6 +270,9 @@ impl Hotel {
             self.pet_entered(room, PetEntry::MovedOut(Box::new(pet)));
         }
 
+        if let Some(guild) = cleared.guild {
+            self.forget_guild(guild, false, now);
+        }
         if let Some(error) = cleared.error {
             tracing::error!(room, %error, "it could not be deleted");
             self.deleted.remove(&room);
@@ -406,8 +416,9 @@ fn clear_away(
     room: i32,
     (catalogue, fauna): (&Catalogue, &Fauna),
     now: i64,
-    belongings: &mut Belongings,
+    cleared: &mut Cleared,
 ) -> Result<(), StoreError> {
+    let belongings = &mut cleared.belongings;
     store.end_loans(room)?;
     for item in catalogue.items(store.furniture_in(room)?, now) {
         if item.definition.kind.nature != Nature::Note {
@@ -424,6 +435,10 @@ fn clear_away(
     for lodging in store.pets_in(room, fauna)? {
         store.put_pet_away(&lodging.pet)?;
         belongings.pets.push(lodging.pet);
+    }
+    if let Some((_, guild)) = store.guild_of_room(room)?.filter(|&(_, guild)| guild > 0) {
+        store.delete_guild(guild)?;
+        cleared.guild = Some(guild);
     }
     store.delete_room(room)
 }

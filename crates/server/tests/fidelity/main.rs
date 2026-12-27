@@ -21,6 +21,7 @@ mod door;
 mod estate;
 mod friends;
 mod gifts;
+mod guilds;
 mod inventory;
 mod money;
 mod navigator;

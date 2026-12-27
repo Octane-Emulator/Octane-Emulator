@@ -33,7 +33,11 @@ impl Ear {
 
 impl Client for Ear {
     fn send(&self, packet: &Packet) {
-        self.note(in_words(packet));
+        let words = in_words(packet);
+        // Everybody who comes in is told which groups are shown there, which mostly is none.
+        if words != "groups:" {
+            self.note(words);
+        }
     }
 
     fn left(self, why: Departure) {
@@ -259,6 +263,17 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             .join(" "),
         1534 => format!("put down {}", body.read_i32().unwrap()),
         2703 => format!("picked up {}", body.read_string().unwrap()),
+        2402 => {
+            let groups = (0..body.read_i32().unwrap()).map(|_| {
+                let id = body.read_i32().unwrap();
+                format!(" {id}={}", body.read_string().unwrap())
+            });
+            format!("groups:{}", groups.collect::<String>())
+        }
+        3403 => {
+            let [unit, group, _] = std::array::from_fn(|_| body.read_i32().unwrap());
+            format!("{unit} shows {group}: {}", body.read_string().unwrap())
+        }
         other => panic!("a packet the tests do not know: {other}"),
     }
 }

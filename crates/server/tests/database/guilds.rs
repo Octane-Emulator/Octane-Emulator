@@ -1,0 +1,208 @@
+//! Groups, and who is what to them.
+
+use polaris_server::guild::affairs;
+use polaris_server::guild::badge::PartKind;
+use polaris_server::guild::records::GuildRecords;
+use polaris_server::guild::{Actor, Charter, Founded, Leaf, Openness, Tie};
+
+use crate::fixture::Fixture;
+
+const PEOPLE: &str = "
+INSERT INTO users (id, username, password, account_created, ip_register, ip_current, `rank`, look,
+        credits)
+    VALUES (1, 'Ada', '', 0, '', '', 1, 'hd-1', 100), (2, 'Zoe', '', 0, '', '', 1, 'hd-2', 0),
+        (3, 'Bo', '', 0, '', '', 1, 'hd-3', 0), (4, 'Al_x', '', 0, '', '', 1, 'hd-4', 0);
+INSERT INTO users_settings (user_id) VALUES (1), (2), (3), (4);
+INSERT INTO rooms (id, owner_id, owner_name, name) VALUES (5, 1, 'Ada', 'Five'), (6, 1, 'Ada', 'Six'),
+    (7, 2, 'Zoe', 'Seven');
+INSERT INTO room_rights (room_id, user_id) VALUES (5, 2);
+";
+
+fn hotel_with_people() -> Option<Fixture> {
+    let hotel = Fixture::new()?;
+    hotel.run(PEOPLE);
+    Some(hotel)
+}
+
+fn charter(price: i32) -> Charter {
+    Charter {
+        user: 1,
+        name: "Zoë's & co".to_owned(),
+        description: "What we do".to_owned(),
+        room: 5,
+        colours: (3, 4),
+        badge: "b001020".to_owned(),
+        price,
+        is_locked: false,
+    }
+}
+
+/// Has the group made that the tests are about, and tells its number.
+fn found(hotel: &Fixture) -> i32 {
+    match affairs::found(&hotel.store, &charter(10), None, 1000).unwrap() {
+        Founded::Done { guild, .. } => guild.id,
+        Founded::Refused(flaw) => panic!("{flaw:?}"),
+    }
+}
+
+fn actor(user: i32) -> Actor {
+    Actor {
+        user,
+        runs_all: false,
+    }
+}
+
+fn leaf(page: i32, level: i32, query: &str) -> Leaf {
+    Leaf {
+        page,
+        level,
+        query: query.to_owned(),
+    }
+}
+
+#[test]
+fn a_group_is_paid_for_and_made_or_neither() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let rooms = store.rooms_without_guild(1).unwrap();
+    let rooms: Vec<_> = rooms.iter().map(|r| (r.id, r.has_right_holders)).collect();
+    assert_eq!(rooms, [(6, false), (5, true)]);
+
+    assert!(store.found_guild(&charter(101), 1000).unwrap().is_none());
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM guilds"), "0");
+    assert_eq!(hotel.ask("SELECT credits FROM users WHERE id = 1"), "100");
+
+    let id = found(&hotel);
+    assert_eq!(hotel.ask("SELECT credits FROM users WHERE id = 1"), "90");
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM room_rights"), "0");
+    let guild = store.guild(id).unwrap().unwrap();
+    assert_eq!(guild.name, "Zoë's & co");
+    assert_eq!((guild.room, guild.room_name.as_str()), (5, "Five"));
+    assert_eq!((guild.owner_name.as_str(), guild.made), ("Ada", 1000));
+    assert_eq!((guild.members, guild.asking), (1, 0));
+    assert_eq!(guild.openness, Openness::Open);
+    assert_eq!(store.guild_of_room(5).unwrap(), Some((1, id)));
+    assert_eq!(store.guild_of_room(99).unwrap(), None);
+    assert_eq!(store.tie(id, 1).unwrap().unwrap().tie, Tie::Owner);
+    // The room has one now.
+    assert!(matches!(
+        affairs::found(store, &charter(0), None, 1000).unwrap(),
+        Founded::Refused(_)
+    ));
+}
+
+#[test]
+fn people_come_into_a_group_and_go() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let id = found(&hotel);
+    let mut guild = store.guild(id).unwrap().unwrap();
+    guild.openness = Openness::Exclusive;
+    guild.members_decorate = true;
+    guild.has_forum = true;
+    guild.members_invite = true;
+    guild.badge = "b003".to_owned();
+    store.set_guild(&guild).unwrap();
+    let kept = store.guild(id).unwrap().unwrap();
+    assert_eq!(kept, guild);
+
+    for user in [2, 3, 4] {
+        affairs::join(store, id, user, 2000 + i64::from(user)).unwrap();
+    }
+    assert_eq!(store.asking(id, 2).unwrap(), [2, 3]);
+    assert_eq!(store.count_guilds_of(2).unwrap(), 0);
+    let let_in = affairs::let_in(store, id, Some(2), actor(1), 3000).unwrap();
+    assert_eq!(let_in.unwrap().who, [2]);
+    assert_eq!(store.guilds_of(2).unwrap(), [id]);
+    affairs::let_in(store, id, None, actor(1), 3001).unwrap();
+    assert_eq!(store.guild(id).unwrap().unwrap().members, 4);
+
+    affairs::rank(store, id, 3, true, actor(1)).unwrap();
+    let page = |leaf: Leaf| {
+        let (members, count) = store.guild_members(id, &leaf).unwrap();
+        let users: Vec<i32> = members.iter().map(|member| member.user).collect();
+        (users, count)
+    };
+    assert_eq!(page(leaf(0, 0, "")), (vec![1, 3, 2, 4], 4));
+    assert_eq!(page(leaf(1, 0, "")), (vec![], 4));
+    assert_eq!(page(leaf(0, 1, "")), (vec![1, 3], 2));
+    assert_eq!(page(leaf(0, 0, "Zo")), (vec![2], 1));
+
+    affairs::remove(store, id, 2, true, actor(3))
+        .unwrap()
+        .unwrap();
+    assert_eq!(store.tie(id, 2).unwrap().unwrap().tie, Tie::Blocked);
+    assert_eq!(page(leaf(0, 3, "")), (vec![2], 1));
+    assert!(affairs::unblock(store, id, 2, actor(3)).unwrap());
+    assert_eq!(store.tie(id, 2).unwrap(), None);
+}
+
+#[test]
+fn what_is_a_groups_goes_with_it() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let id = found(&hotel);
+    hotel.run(&format!(
+        "INSERT INTO guilds_forums_threads (id, guild_id, opener_id, subject) VALUES
+             (1, {id}, 1, 'Ours'), (2, 999, 1, 'Theirs');
+         INSERT INTO guilds_forums_comments (id, thread_id, user_id, message, created_at) VALUES
+             (1, 1, 1, 'Hello', 0), (2, 2, 1, 'Hello', 0);
+         INSERT INTO items_base (id, sprite_id, item_name, public_name, type)
+             VALUES (1, 1, 'chair', 'Chair', 's');
+         INSERT INTO items (id, user_id, room_id, item_id, guild_id) VALUES (1, 2, 5, 1, {id});"
+    ));
+    assert_eq!(store.count_furniture(5, 2).unwrap(), 1);
+    assert!(store.is_in_room(1, 5).unwrap());
+    assert!(!store.is_in_room(1, 6).unwrap());
+    store.wear_guild(1, id).unwrap();
+
+    store.clear_forum(id).unwrap();
+    assert_eq!(
+        hotel.ask("SELECT GROUP_CONCAT(id) FROM guilds_forums_threads"),
+        "2"
+    );
+    assert_eq!(
+        hotel.ask("SELECT GROUP_CONCAT(id) FROM guilds_forums_comments"),
+        "2"
+    );
+    store.delete_guild(id).unwrap();
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM guilds"), "0");
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM guilds_members"), "0");
+    assert_eq!(hotel.ask("SELECT guild_id FROM rooms WHERE id = 5"), "0");
+    assert_eq!(hotel.ask("SELECT guild_id FROM items WHERE id = 1"), "0");
+    assert_eq!(
+        hotel.ask("SELECT guild_id FROM users_settings WHERE user_id = 1"),
+        "0"
+    );
+}
+
+#[test]
+fn a_hotel_knows_what_badges_are_made_of() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    hotel.run(
+        "INSERT INTO guilds_elements (id, firstvalue, secondvalue, type) VALUES
+             (1, 'base_1', 'mask_1', 'base'), (1, 'ffffff', '', 'base_color'), (2, '000000', '', 'symbol_color'),
+             (3, 'symbol_3', '', 'symbol'), (4, 'c0ffee', '', 'background_color')",
+    );
+    let mut kinds: Vec<_> = hotel.store.guild_parts().unwrap();
+    kinds.sort_by_key(|part| (part.id, part.first.clone()));
+    let kinds: Vec<_> = kinds.iter().map(|part| part.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            PartKind::Base,
+            PartKind::BaseColour,
+            PartKind::SymbolColour,
+            PartKind::Symbol,
+            PartKind::BackgroundColour
+        ]
+    );
+}
