@@ -4,7 +4,9 @@
 //! what [kind](Setup::kind) of box it is for.
 
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
+use super::path::{Detour, Heading, Turn};
 use super::source::{FurniSource, Picks, UserSource};
+use crate::floor::Direction;
 use crate::furniture::ItemId;
 
 /// What a box is set to.
@@ -44,6 +46,8 @@ pub enum Trigger {
     Enters(String),
     /// Somebody leaves, by name as well.
     Leaves(String),
+    /// A piece of furniture that wired moves runs into somebody.
+    Collides,
 }
 
 /// What somebody has to say.
@@ -168,7 +172,7 @@ impl Delay {
 }
 
 /// What an effect does, and when.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Effect {
     /// How long it waits first.
     pub delay: Delay,
@@ -177,7 +181,7 @@ pub struct Effect {
 }
 
 /// What an effect does.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Deed {
     /// It puts furniture in its next state, or the one before.
     Toggle {
@@ -220,6 +224,82 @@ pub enum Deed {
         /// Whether it does so when the conditions are not met.
         is_negative: bool,
     },
+    /// It puts furniture back the way it was when the box was set.
+    Restore(Snapshot),
+    /// It moves furniture by a square, and turns it. If it is to do neither, it puts it on top of whatever
+    /// else is on its square.
+    Move {
+        /// The furniture.
+        picks: Picks,
+        /// Where to.
+        heading: Heading,
+        /// How it is turned.
+        turn: Turn,
+    },
+    /// It has furniture go after whoever it sees, a square at a time.
+    Chase(Picks),
+    /// It has furniture run from whoever is nearest, a square at a time.
+    Flee(Picks),
+    /// It has furniture go on in one direction, and in another once something is in the way.
+    Patrol(Patrol),
+    /// It moves the furniture that set the trigger off next to some of these.
+    Join {
+        /// The furniture it comes to stand next to.
+        picks: Picks,
+        /// On which side of it, by the number of the direction.
+        side: i32,
+        /// How many squares further away it is put each time.
+        gap: u8,
+    },
+}
+
+impl Deed {
+    /// The greatest distance [`Join`](Self::Join) can add each time.
+    const WIDEST_GAP: i32 = 5;
+
+    /// The gap nearest to a number.
+    #[must_use]
+    pub fn gap(number: i32) -> u8 {
+        u8::try_from(number.clamp(0, Self::WIDEST_GAP)).unwrap_or_default()
+    }
+}
+
+/// Furniture that goes on in one direction until something is in the way.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Patrol {
+    /// The direction it sets out in.
+    pub start: Direction,
+    /// What it does when something is in the way.
+    pub detour: Detour,
+    /// Whether people are not in the way. It runs into them instead of turning.
+    pub hits_people: bool,
+    /// Where the furniture is found.
+    pub source: FurniSource,
+    /// What was picked, and where each piece is going.
+    pub courses: Vec<Course>,
+}
+
+impl Default for Patrol {
+    fn default() -> Self {
+        Self {
+            start: Direction::North,
+            detour: Detour::default(),
+            hits_people: false,
+            source: FurniSource::default(),
+            courses: Vec::new(),
+        }
+    }
+}
+
+/// Where a piece of furniture is going.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Course {
+    /// The piece.
+    pub id: ItemId,
+    /// The direction it goes in.
+    pub way: Direction,
+    /// The way it faces, which it is turned back to.
+    pub facing: Direction,
 }
 
 /// A message people are shown.
@@ -378,6 +458,11 @@ pub struct Looks {
     pub wall: Option<String>,
 }
 
+impl Looks {
+    /// What is recorded for the state of a piece that wired is not to put back in one.
+    pub const NO_STATE: &str = " ";
+}
+
 /// An extra.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Extra {
@@ -409,6 +494,10 @@ pub enum Extra {
         /// In so many thousandths of a second.
         window: u32,
     },
+    /// Furniture that is moved is put down where it goes, and does not slide there.
+    Still,
+    /// It takes so many thousandths of a second to slide there.
+    Pace(u16),
 }
 
 /// How many of some conditions have to be met.
@@ -531,7 +620,7 @@ impl Setup {
                 }
                 _ => false,
             },
-            Self::Effect(effect) => effect.deed.picks().is_some_and(has),
+            Self::Effect(effect) => effect.deed.mentions(id),
             Self::Condition(condition) => match &condition.check {
                 Check::Matches(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
                 Check::Alike { picks, others, .. } => has(picks) || has(others),
@@ -558,11 +647,7 @@ impl Setup {
                 }
                 _ => {}
             },
-            Self::Effect(effect) => {
-                if let Some(picks) = effect.deed.picks_mut() {
-                    drop_from(picks);
-                }
-            }
+            Self::Effect(effect) => effect.deed.forget(id),
             Self::Condition(condition) => match &mut condition.check {
                 Check::Matches(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
                 Check::Alike { picks, others, .. } => {
@@ -596,6 +681,7 @@ impl Trigger {
             TriggerKind::AtLong => Self::At(Beat::Long, 0),
             TriggerKind::Enters => Self::Enters(String::new()),
             TriggerKind::Leaves => Self::Leaves(String::new()),
+            TriggerKind::Collides => Self::Collides,
         }
     }
 
@@ -614,6 +700,7 @@ impl Trigger {
             Self::At(_, _) => TriggerKind::At,
             Self::Enters(_) => TriggerKind::Enters,
             Self::Leaves(_) => TriggerKind::Leaves,
+            Self::Collides => TriggerKind::Collides,
         }
     }
 }
@@ -645,6 +732,20 @@ impl Deed {
                 picks,
                 is_negative: kind == EffectKind::CallOtherwise,
             },
+            EffectKind::Restore => Self::Restore(Snapshot::default()),
+            EffectKind::Move => Self::Move {
+                picks,
+                heading: Heading::default(),
+                turn: Turn::default(),
+            },
+            EffectKind::Chase => Self::Chase(picks),
+            EffectKind::Flee => Self::Flee(picks),
+            EffectKind::Patrol => Self::Patrol(Patrol::default()),
+            EffectKind::Join => Self::Join {
+                picks,
+                side: 0,
+                gap: 1,
+            },
         }
     }
 
@@ -663,6 +764,12 @@ impl Deed {
                 is_negative: false, ..
             } => EffectKind::Call,
             Self::Call { .. } => EffectKind::CallOtherwise,
+            Self::Restore(_) => EffectKind::Restore,
+            Self::Move { .. } => EffectKind::Move,
+            Self::Chase(_) => EffectKind::Chase,
+            Self::Flee(_) => EffectKind::Flee,
+            Self::Patrol(_) => EffectKind::Patrol,
+            Self::Join { .. } => EffectKind::Join,
         }
     }
 
@@ -687,27 +794,47 @@ impl Deed {
             Self::Teleport { users, .. } | Self::Kick { users, .. } => {
                 matches!(users, UserSource::Trigger)
             }
-            Self::Toggle { .. } | Self::Shuffle(_) | Self::ResetTimers | Self::Call { .. } => false,
+            _ => false,
         }
     }
 
-    pub(super) const fn picks(&self) -> Option<&Picks> {
+    /// Whether it moves furniture a step at a time, after which it rests for half a second.
+    pub(crate) const fn is_step(&self) -> bool {
+        matches!(
+            self,
+            Self::Chase(_) | Self::Flee(_) | Self::Patrol(_) | Self::Join { .. }
+        )
+    }
+
+    fn mentions(&self, id: ItemId) -> bool {
         match self {
             Self::Toggle { picks, .. }
             | Self::Shuffle(picks)
             | Self::Teleport { picks, .. }
-            | Self::Call { picks, .. } => Some(picks),
-            Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => None,
+            | Self::Call { picks, .. }
+            | Self::Move { picks, .. }
+            | Self::Chase(picks)
+            | Self::Flee(picks)
+            | Self::Join { picks, .. } => picks.items.contains(&id),
+            Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
+            Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
+            Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => false,
         }
     }
 
-    const fn picks_mut(&mut self) -> Option<&mut Picks> {
+    fn forget(&mut self, id: ItemId) {
         match self {
             Self::Toggle { picks, .. }
             | Self::Shuffle(picks)
             | Self::Teleport { picks, .. }
-            | Self::Call { picks, .. } => Some(picks),
-            Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => None,
+            | Self::Call { picks, .. }
+            | Self::Move { picks, .. }
+            | Self::Chase(picks)
+            | Self::Flee(picks)
+            | Self::Join { picks, .. } => picks.items.retain(|item| *item != id),
+            Self::Restore(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
+            Self::Patrol(patrol) => patrol.courses.retain(|course| course.id != id),
+            Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => {}
         }
     }
 }
@@ -779,6 +906,9 @@ impl Extra {
     /// How long the stack is limited for unless somebody says otherwise, in thousandths of a second.
     const USUAL_WINDOW: u32 = 1_000;
 
+    /// How long furniture takes to slide to where it is moved, in thousandths of a second.
+    pub const USUAL_PACE: u16 = 500;
+
     fn fresh(kind: ExtraKind) -> Self {
         match kind {
             ExtraKind::Random => Self::Random { pick: 1, skip: 0 },
@@ -793,6 +923,8 @@ impl Extra {
                 times: 1,
                 window: Self::USUAL_WINDOW,
             },
+            ExtraKind::Still => Self::Still,
+            ExtraKind::Pace => Self::Pace(Self::USUAL_PACE),
         }
     }
 
@@ -803,6 +935,8 @@ impl Extra {
             Self::OrEval { .. } => ExtraKind::OrEval,
             Self::InOrder => ExtraKind::InOrder,
             Self::Limit { .. } => ExtraKind::Limit,
+            Self::Still => ExtraKind::Still,
+            Self::Pace(_) => ExtraKind::Pace,
         }
     }
 
@@ -813,6 +947,12 @@ impl Extra {
             pick: u8::try_from(pick.clamp(1, 100)).unwrap_or(1),
             skip: u8::try_from(skip.clamp(0, 100)).unwrap_or_default(),
         }
+    }
+
+    /// A time for furniture to slide in that is as near to this as can be, in thousandths of a second.
+    #[must_use]
+    pub fn pace(time: i32) -> Self {
+        Self::Pace(u16::try_from(time.clamp(50, 2_000)).unwrap_or(Self::USUAL_PACE))
     }
 
     /// A limit as near to these numbers as can be, the second in thousandths of a second.

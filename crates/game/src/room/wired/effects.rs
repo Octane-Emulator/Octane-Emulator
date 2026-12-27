@@ -95,6 +95,38 @@ impl<C: Client> Room<C> {
                 }
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
+            Deed::Restore(was) => {
+                let picked = was.looks.iter().map(|looks| looks.id);
+                let furniture = self.furniture_from(was.source, picked, scene);
+                self.restore(id, was, &furniture, scene.event.who);
+            }
+            Deed::Move {
+                picks,
+                heading,
+                turn,
+            } => {
+                let furniture = self.furniture_for(picks, scene);
+                self.nudge(id, furniture, *heading, *turn);
+            }
+            Deed::Chase(picks) => {
+                let furniture = self.furniture_for(picks, scene);
+                self.chase(id, furniture);
+            }
+            Deed::Flee(picks) => {
+                let furniture = self.furniture_for(picks, scene);
+                self.flee(id, furniture);
+            }
+            Deed::Patrol(patrol) => {
+                let picked = patrol.courses.iter().map(|course| course.id);
+                let furniture = self.furniture_from(patrol.source, picked, scene);
+                self.patrol(id, patrol, &furniture);
+            }
+            Deed::Join { picks, side, gap } => {
+                let beside = self.furniture_for(picks, scene);
+                if let Some(item) = scene.event.item {
+                    self.join(id, item, &beside, *side, *gap);
+                }
+            }
         }
     }
 
@@ -110,7 +142,7 @@ impl<C: Client> Room<C> {
         }
         let states = definition.states;
         if states <= 1
-            || definition.kind.resists_wired
+            || !definition.kind.yields.to_change
             || is_one_of(item, &NEVER_TOGGLED)
             || self.is_held_down(id)
         {
@@ -141,7 +173,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let is_touched = is_one_of(item, &ALWAYS_SHUFFLED)
-            || !(item.definition.kind.resists_wired || is_one_of(item, &NEVER_SHUFFLED));
+            || (item.definition.kind.yields.to_change && !is_one_of(item, &NEVER_SHUFFLED));
         if !is_touched {
             return;
         }
@@ -162,7 +194,13 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts something in a state, and tells everybody: of the whole piece, or of the state alone.
-    fn put_in_state(&mut self, id: ItemId, state: String, who: Option<Who>, is_drawn_anew: bool) {
+    pub(super) fn put_in_state(
+        &mut self,
+        id: ItemId,
+        state: String,
+        who: Option<Who>,
+        is_drawn_anew: bool,
+    ) {
         self.ground.arrangement.set_state(id, state);
         if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
             if is_drawn_anew || item.item.limited.is_some() {

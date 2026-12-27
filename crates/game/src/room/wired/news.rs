@@ -5,8 +5,10 @@
 
 use polaris_protocol::Packet;
 
-use super::Wired;
-use crate::furniture::{ItemId, packet};
+use super::moves::Slide;
+use super::{Wired, packet as wired_packet};
+use crate::floor::Direction;
+use crate::furniture::{FloorItem, ItemId, packet};
 use crate::room::Room;
 use crate::room::bot::BotId;
 use crate::room::visitor::{Client, VisitId};
@@ -16,6 +18,17 @@ use crate::room::visitor::{Client, VisitId};
 pub(super) struct News {
     /// What has another state, in the order it came by it.
     states: Vec<ItemId>,
+    /// What is drawn anew where it is, in the order it was first moved.
+    redrawn: Vec<ItemId>,
+    /// What slides somewhere, in the same order, and the stack that moved it. There is none if several did,
+    /// or if clients are to see it slide even where it comes back to.
+    slides: Vec<(Slide, Option<u32>)>,
+    /// The way everything faced that was touched, before it was.
+    faced: Vec<(ItemId, Direction)>,
+    /// The stacks that are going off, the innermost last, as far as clients need not see what they move
+    /// and put back again.
+    stacks: Vec<Option<u32>>,
+    last_stack: u32,
     /// What is read, in the order it was written.
     lines: Vec<Words>,
 }
@@ -35,6 +48,70 @@ impl News {
         if !self.states.contains(&id) {
             self.states.push(id);
         }
+    }
+
+    /// A stack goes off. If its effects go off at once, clients are not told of furniture that it moves and
+    /// puts back.
+    pub(super) fn begin(&mut self, is_at_once: bool) {
+        self.last_stack = self.last_stack.wrapping_add(1);
+        self.stacks.push(is_at_once.then_some(self.last_stack));
+    }
+
+    /// It is done.
+    pub(super) fn end(&mut self) {
+        self.stacks.pop();
+    }
+
+    /// Something is about to be moved.
+    pub(super) fn touch(&mut self, piece: &FloorItem) {
+        let id = piece.item.id;
+        if self.faced.iter().all(|&(other, _)| other != id) {
+            self.faced.push((id, piece.rotation));
+        }
+    }
+
+    /// Something has been put down somewhere.
+    pub(super) fn redraw(&mut self, id: ItemId) {
+        if !self.redrawn.contains(&id) {
+            self.redrawn.push(id);
+        }
+    }
+
+    /// Something slides somewhere. If it has slid already it goes on from there.
+    pub(super) fn slide(&mut self, piece: &FloorItem, moved: &FloorItem, pace: u16) {
+        let stack = self.stacks.last().copied().flatten();
+        let slide = Slide {
+            id: piece.item.id,
+            from: (piece.position, piece.z),
+            to: (moved.position, moved.z),
+            rotation: moved.rotation,
+            pace,
+        };
+        let known = self
+            .slides
+            .iter_mut()
+            .find(|(other, _)| other.id == slide.id);
+        if let Some((known, by)) = known {
+            known.to = slide.to;
+            known.rotation = slide.rotation;
+            known.pace = slide.pace;
+            if *by != stack {
+                *by = None;
+            }
+        } else {
+            self.slides.push((slide, stack));
+        }
+    }
+
+    /// What slides somewhere, but for what is back where it was.
+    fn slides(&self) -> Vec<Slide> {
+        let is_back = |slide: &Slide| {
+            let was = self.faced.iter().find(|&&(id, _)| id == slide.id);
+            slide.from == slide.to && was.is_some_and(|&(_, faced)| faced == slide.rotation)
+        };
+        let slides = self.slides.iter();
+        let slides = slides.filter(|(slide, by)| by.is_none() || !is_back(slide));
+        slides.map(|&(slide, _)| slide).collect()
     }
 
     pub(super) fn words(&mut self, words: Words) {
@@ -63,16 +140,25 @@ impl<C: Client> Room<C> {
 
     /// Tells everybody what there is to tell.
     pub(super) fn tell_news(&mut self) {
-        let News { states, lines } = std::mem::take(&mut self.wired.news);
+        let news = std::mem::take(&mut self.wired.news);
         let arrangement = &self.ground.arrangement;
-        let changed: Vec<_> = states
-            .into_iter()
-            .filter_map(|id| arrangement.floor_item(id))
+        let changed = news.states.iter();
+        let changed: Vec<_> = changed
+            .filter_map(|&id| arrangement.floor_item(id))
             .collect();
         if !changed.is_empty() {
             self.tell(packet::item_states(&changed));
         }
-        for words in lines {
+        for &id in &news.redrawn {
+            if let Some(item) = arrangement.floor_item(id) {
+                self.tell(packet::floor_item_changed(item));
+            }
+        }
+        let slides = news.slides();
+        if !slides.is_empty() {
+            self.tell(wired_packet::movements(&slides));
+        }
+        for words in news.lines {
             match words {
                 Words::Message(visit, packet) => {
                     if let Some(visitor) = self.visitor(visit) {
@@ -86,8 +172,13 @@ impl<C: Client> Room<C> {
 }
 
 impl Wired {
-    /// Whether there is nothing to tell.
+    /// Whether there is anything to tell.
     pub(super) const fn has_news(&self) -> bool {
-        !self.news.states.is_empty() || !self.news.lines.is_empty()
+        let news = &self.news;
+        !(news.states.is_empty()
+            && news.redrawn.is_empty()
+            && news.slides.is_empty()
+            && news.faced.is_empty()
+            && news.lines.is_empty())
     }
 }

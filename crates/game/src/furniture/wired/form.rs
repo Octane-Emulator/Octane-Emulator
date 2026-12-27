@@ -1,12 +1,14 @@
 //! Reading a form somebody has filled in to set a box.
 
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
+use super::path::{Detour, Heading, Turn};
 use super::setup::{
-    Aspects, Beat, Check, Condition, Deed, Delay, Effect, Extra, Keyword, Looks, Matching, Message,
-    Quantifier, Setup, Snapshot, Tally, Trigger, Watch,
+    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Keyword, Looks, Matching,
+    Message, Patrol, Quantifier, Setup, Snapshot, Tally, Trigger, Watch,
 };
 use super::sheet;
 use super::source::{FurniSource, Picks, UserSource};
+use crate::floor::Direction;
 use crate::furniture::{Arrangement, Item, ItemId, Nature};
 
 /// The longest delay the client's form has, in half seconds.
@@ -81,6 +83,12 @@ pub enum Fault {
     NotConditions,
     /// Something is missing from the form of a box of this family.
     Incomplete(Family),
+    /// There are fewer numbers on the form of an effect that moves furniture than it has.
+    TooFewNumbers(EffectKind),
+    /// Furniture is to set out in a direction there is none of.
+    StartDirection,
+    /// It is to do something there is no such thing as when something is in the way.
+    Detour,
     /// The form for a box of this family could not be read at all.
     Malformed(Family),
     /// There is no such effect or extra in the room.
@@ -110,6 +118,10 @@ impl Fault {
             Self::Incomplete(family) => {
                 format!("There was an error while saving that {}", named(family))
             }
+            Self::TooFewNumbers(EffectKind::Move | EffectKind::Join) => "invalid data".to_owned(),
+            Self::TooFewNumbers(_) => "Invalid data".to_owned(),
+            Self::StartDirection => "Start direction is invalid".to_owned(),
+            Self::Detour => "Blocked action is invalid".to_owned(),
             Self::Malformed(family) => format!("Invalid wired {} settings", named(family)),
             Self::NoSuchBox(id) => {
                 format!("Wired effect/extra with item id {id} not found in room")
@@ -379,6 +391,7 @@ impl Reading<'_> {
             TriggerKind::AtLong => Trigger::At(Beat::Long, time(Beat::Long)?),
             TriggerKind::Enters => Trigger::Enters(self.form.text.clone()),
             TriggerKind::Leaves => Trigger::Leaves(self.form.text.clone()),
+            TriggerKind::Collides => Trigger::Collides,
         })
     }
 
@@ -420,6 +433,72 @@ impl Reading<'_> {
                 picks: self.furni_present()?,
                 is_negative: kind == EffectKind::CallOtherwise,
             },
+            EffectKind::Restore => {
+                self.demand_numbers(kind, 4)?;
+                self.demand_all()?;
+                let mut was = self.snapshot()?;
+                for looks in &mut was.looks {
+                    looks.wall = None;
+                    let item = self.arrangement.item(looks.id);
+                    if !item.is_some_and(|item| item.definition.kind.yields.to_restoring) {
+                        Looks::NO_STATE.clone_into(&mut looks.state);
+                    }
+                }
+                Deed::Restore(was)
+            }
+            EffectKind::Move => {
+                let [heading, turn] = self.demand_numbers(kind, 2)?;
+                Deed::Move {
+                    picks: self.furni_from(self.furni_source(0)),
+                    heading: Heading(heading),
+                    turn: Turn(turn),
+                }
+            }
+            EffectKind::Chase => Deed::Chase(self.furni_present()?),
+            EffectKind::Flee => Deed::Flee(self.furni_present()?),
+            EffectKind::Patrol => Deed::Patrol(self.patrol()?),
+            EffectKind::Join => {
+                let [side, gap] = self.demand_numbers(kind, 2)?;
+                self.demand_all()?;
+                Deed::Join {
+                    picks: self.furni_from(self.furni_source(0)),
+                    side,
+                    gap: Deed::gap(gap),
+                }
+            }
+        })
+    }
+
+    /// The first two numbers of a form that has to have so many.
+    fn demand_numbers(&self, kind: EffectKind, count: usize) -> Result<[i32; 2], Fault> {
+        match *self.form.numbers {
+            [first, second, ..] if self.form.numbers.len() >= count => Ok([first, second]),
+            _ => Err(Fault::TooFewNumbers(kind)),
+        }
+    }
+
+    fn patrol(&self) -> Result<Patrol, Fault> {
+        let [start, detour] = self.demand_numbers(EffectKind::Patrol, 2)?;
+        let start = match start {
+            0..8 => Direction::from_rotation(start),
+            _ => return Err(Fault::StartDirection),
+        };
+        let detour = Detour::of(detour).ok_or(Fault::Detour)?;
+        let Picks { source, items } = self.furni_present()?;
+        let course = |id: ItemId| {
+            let floor = self.arrangement.floor_item(id);
+            Course {
+                id,
+                way: start,
+                facing: floor.map_or(Direction::North, |item| item.rotation),
+            }
+        };
+        Ok(Patrol {
+            start,
+            detour,
+            hits_people: self.is_ticked(2),
+            source,
+            courses: items.into_iter().map(course).collect(),
         })
     }
 
@@ -530,6 +609,17 @@ impl Reading<'_> {
             ExtraKind::Random => Extra::random(number(1, 1), number(0, 0)),
             ExtraKind::Unseen => Extra::Unseen,
             ExtraKind::InOrder => Extra::InOrder,
+            ExtraKind::Still => Extra::Still,
+            ExtraKind::Pace => {
+                let before = match before {
+                    Setup::Extra(Extra::Pace(time)) => *time,
+                    _ => Extra::USUAL_PACE,
+                };
+                // Without a number on it, what was typed may be one.
+                let typed = || self.form.text.trim().parse().ok();
+                let time = self.number(0).or_else(typed);
+                Extra::pace(time.unwrap_or_else(|| i32::from(before)))
+            }
             ExtraKind::Limit => {
                 let (times, window) = match before {
                     Setup::Extra(Extra::Limit { times, window }) => (*times, *window),

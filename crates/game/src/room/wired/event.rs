@@ -28,6 +28,8 @@ pub(in crate::room) enum Cause {
     Entered,
     /// Somebody is about to leave.
     Left,
+    /// A piece of furniture that wired moves has run into somebody.
+    Collided,
 }
 
 /// Somebody in the room.

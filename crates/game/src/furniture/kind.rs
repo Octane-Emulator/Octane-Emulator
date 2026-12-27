@@ -187,8 +187,28 @@ pub struct Kind {
     /// A number the client is told of when the piece is put down. Hardly any kind has another than
     /// one.
     pub extra: i32,
-    /// Whether wired leaves its state alone, for it stands for something.
-    pub resists_wired: bool,
+    /// What wired may do with its state.
+    pub yields: Yields,
+}
+
+/// What wired may do with the state of furniture, which may stand for something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Yields {
+    /// Whether it may put it in another state.
+    pub to_change: bool,
+    /// Whether it may put it back in a state it was in.
+    pub to_restoring: bool,
+}
+
+impl Yields {
+    const ALL: Self = Self {
+        to_change: true,
+        to_restoring: true,
+    };
+    const NOTHING: Self = Self {
+        to_change: false,
+        to_restoring: false,
+    };
 }
 
 /// What most furniture is: walked on when its definition allows it, and used to change its look.
@@ -202,7 +222,7 @@ const PLAIN: Kind = Kind {
     helper: None,
     is_one_high: false,
     extra: 1,
-    resists_wired: false,
+    yields: Yields::ALL,
 };
 
 /// Furniture that does something of its own when it is used, which it does not do yet.
@@ -228,7 +248,7 @@ const WIRED: Kind = Kind {
     nature: Nature::Wired(None),
     usage: Usage::Rights,
     shown: Shown::Lamp,
-    resists_wired: true,
+    yields: Yields::NOTHING,
     ..FLAT
 };
 
@@ -361,11 +381,83 @@ impl Kind {
             .unwrap_or(PLAIN);
         Self {
             nature: Nature::of(behaviour).unwrap_or(kind.nature),
-            resists_wired: kind.resists_wired || resists_wired(behaviour),
+            yields: Yields {
+                to_change: kind.yields.to_change && !resists_wired(behaviour),
+                to_restoring: RESTORABLE.binary_search(&behaviour).is_ok(),
+            },
             ..kind
         }
     }
 }
+
+/// The behaviours of furniture that wired may put back in a state it was in, in the order of the alphabet.
+/// A state it can toggle is not always one of these: a teleport's says who is in it.
+const RESTORABLE: [&str; 64] = [
+    "achievement_resolution",
+    "antenna",
+    "battlebanzai_puck",
+    "blackhole",
+    "club_gate",
+    "colorplate",
+    "conf_area_hide",
+    "conf_camera_disable",
+    "conf_chooser_disable",
+    "conf_dice_disable",
+    "conf_doorkick_disable",
+    "conf_handitem_block",
+    "conf_hidewired",
+    "conf_invis_control",
+    "conf_kickwars_enable",
+    "conf_pet_movement_disable",
+    "conf_queue_speed",
+    "conf_wired_disable",
+    "default",
+    "effect_gate",
+    "effect_giver",
+    "effect_tile",
+    "effect_tile_group",
+    "effect_toggle",
+    "football",
+    "fx_box",
+    "game_timer",
+    "game_upcounter",
+    "gate",
+    "guild_furni",
+    "guild_gate",
+    "gym_equipment",
+    "handitem",
+    "handitem_tile",
+    "multiheight",
+    "plants",
+    "pressureplate",
+    "pressureplate_group",
+    "pyramid",
+    "random_state",
+    "rebug_football",
+    "recolorable",
+    "room_invisible_click_tile",
+    "room_o_matic",
+    "snowboard_slope",
+    "sticky_pole",
+    "switch",
+    "switch_remote_control",
+    "talking_furni",
+    "tent",
+    "totem_head",
+    "totem_leg",
+    "totem_planet",
+    "trap",
+    "water_can",
+    "wf_blob",
+    "wf_conf_area_hide",
+    "wf_conf_dice_disable",
+    "wf_conf_doorkick_disable",
+    "wf_conf_handitem_block",
+    "wf_conf_hidewired",
+    "wf_conf_invis_control",
+    "wf_conf_queue_speed",
+    "wf_conf_wired_disable",
+];
 
 /// Whether the state of furniture with some behaviour stands for something that wired is not to touch: a
 /// score, what is in it, or whom it belongs to.

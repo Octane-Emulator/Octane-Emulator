@@ -14,6 +14,8 @@ use polaris_game::{
 };
 use polaris_runtime::Room as _;
 
+mod moves;
+
 use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
 
 const OWNER: u8 = 1;
@@ -147,6 +149,7 @@ fn behaviour(setup: &Setup) -> &'static str {
             Setup::Trigger(Trigger::Every(..)) => "wf_trg_periodically",
             Setup::Trigger(Trigger::At(..)) => "wf_trg_at_given_time",
             Setup::Trigger(Trigger::Enters(_)) => "wf_trg_enter_room",
+            Setup::Trigger(Trigger::Collides) => "wf_trg_collision",
             _ => "wf_trg_leave_room",
         },
         _ => "wf_act_toggle_state",

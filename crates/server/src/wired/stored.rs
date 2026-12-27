@@ -7,13 +7,13 @@
 //! Whatever is wrong in one text is wrong with that box alone: what cannot be made out is as it is on
 //! a box that nobody has set.
 
-use polaris_game::ItemId;
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
-    Aspects, Beat, BoxKind, Check, CheckKind, Condition, Deed, Delay, Effect, EffectKind, Extra,
-    ExtraKind, FurniSource, Keyword, Looks, Matching, Message, Picks, Quantifier, Setup, Snapshot,
-    Tally, Trigger, TriggerKind, UserSource, Watch,
+    Aspects, Beat, BoxKind, Check, CheckKind, Condition, Course, Deed, Delay, Detour, Effect,
+    EffectKind, Extra, ExtraKind, FurniSource, Heading, Keyword, Looks, Matching, Message, Patrol,
+    Picks, Quantifier, Setup, Snapshot, Tally, Trigger, TriggerKind, Turn, UserSource, Watch,
 };
+use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
 
 /// The longest a delay may be that is in the database already, in half seconds.
@@ -24,6 +24,18 @@ const LONGEST_OLD_DELAY: i32 = 20;
 
 /// How much of the state of some furniture is compared, in characters.
 const STATE_LENGTH: usize = 512;
+
+/// What the directions are called, beginning with north and going round to the right.
+const DIRECTIONS: [&str; 8] = [
+    "NORTH",
+    "NORTH_EAST",
+    "EAST",
+    "SOUTH_EAST",
+    "SOUTH",
+    "SOUTH_WEST",
+    "WEST",
+    "NORTH_WEST",
+];
 
 /// All the fields there are. Each box has its own few.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -79,7 +91,7 @@ struct Text {
     #[serde(skip_serializing_if = "Option::is_none")]
     position: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    direction: Option<bool>,
+    direction: Option<Facing>,
     #[serde(skip_serializing_if = "Option::is_none")]
     altitude: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -109,6 +121,30 @@ struct Text {
     max_executions: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     time_window_ms: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    duration_ms: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rotation: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spacing: Option<i32>,
+    #[serde(rename = "start_direction", skip_serializing_if = "Option::is_none")]
+    start_direction: Option<String>,
+    #[serde(rename = "blocked_action", skip_serializing_if = "Option::is_none")]
+    blocked_action: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    items: Option<Vec<Was>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    block_on_user_collision: Option<bool>,
+}
+
+/// Two boxes have a field of this name: whether it matters which way furniture faces, and which way it
+/// is moved.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(untagged)]
+enum Facing {
+    Matters(bool),
+    Way(i32),
 }
 
 /// Furniture whose state is watched, and the state it was in.
@@ -119,16 +155,22 @@ struct Watched {
     state: Option<String>,
 }
 
-/// How some furniture was.
-#[derive(Debug, Default, Serialize, Deserialize)]
+/// How some furniture was, or where it is going.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Was {
     item_id: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
     state: Option<String>,
     rotation: i32,
-    x: i32,
-    y: i32,
-    z: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    direction: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    x: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    y: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    z: Option<f64>,
     #[serde(rename = "wallPosition", skip_serializing_if = "Option::is_none")]
     wall: Option<String>,
 }
@@ -165,6 +207,9 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
 /// The text of what a box is set to.
 #[must_use]
 pub fn write(setup: &Setup) -> String {
+    if matches!(setup, Setup::Trigger(Trigger::Collides)) {
+        return String::new();
+    }
     let text = match setup {
         Setup::Trigger(trigger) => Text::of_trigger(trigger),
         Setup::Effect(effect) => Text {
@@ -369,6 +414,7 @@ impl Source<'_> {
             TriggerKind::AtLong => self.at(Beat::Long),
             TriggerKind::Enters => Trigger::Enters(self.name()),
             TriggerKind::Leaves => Trigger::Leaves(self.name()),
+            TriggerKind::Collides => Trigger::Collides,
         }
     }
 
@@ -385,6 +431,17 @@ impl Source<'_> {
             // These were nothing without something to say.
             EffectKind::Say | EffectKind::SayOtherwise if rest.is_empty() => ("", 0),
             EffectKind::Toggle | EffectKind::Teleport => (delay, LONGEST_OLD_DELAY),
+            // These had it at the end.
+            EffectKind::Restore => {
+                let delay = self.old.split(':').nth(5);
+                (delay.unwrap_or_default(), LONGEST_DELAY)
+            }
+            // This has it at the beginning, if there is anything else.
+            EffectKind::Patrol if self.old.split('\t').count() < 4 => ("", LONGEST_DELAY),
+            EffectKind::Move | EffectKind::Join => {
+                let delay = self.old_way().map(|(_, delay, _)| delay);
+                (delay.unwrap_or_default(), LONGEST_DELAY)
+            }
             _ => (delay, LONGEST_DELAY),
         };
         let old = old.trim().parse::<i32>().ok();
@@ -398,6 +455,84 @@ impl Source<'_> {
         let ids = self.old_effect().1;
         // What is not a list is something else.
         self.picks(if ids.contains(';') { ids } else { "" })
+    }
+
+    /// The four parts of an old text about furniture that is moved some way: two numbers, how long the
+    /// effect waits, and the furniture.
+    fn old_way(&self) -> Option<([Option<i32>; 2], &str, &str)> {
+        let old = self.old.trim_end_matches('\t');
+        let parts: Vec<&str> = old.split('\t').collect();
+        match *parts {
+            [first, second, delay, furniture] => {
+                let numbers = [first, second].map(|number| number.parse().ok());
+                Some((numbers, delay, furniture))
+            }
+            _ => None,
+        }
+    }
+
+    /// The furniture an old text about furniture that is moved some way has at its end.
+    fn way_picks(&self) -> Picks {
+        let furniture = self.old_way().map_or("", |(_, _, furniture)| furniture);
+        self.picks(&furniture.replace('\r', ";"))
+    }
+
+    /// The two numbers of an effect that moves furniture some way, one of the first and one of the second
+    /// field if there are any fields.
+    fn way(&self, second: impl Fn(&Text) -> &Option<i32>) -> [Option<i32>; 2] {
+        if self.text.is_none() {
+            return self.old_way().map_or([None; 2], |(numbers, _, _)| numbers);
+        }
+        let first = match self.field(|text| &text.direction) {
+            Some(Facing::Way(way)) => way,
+            _ => 0,
+        };
+        [first, self.field(second).unwrap_or_default()].map(Some)
+    }
+
+    /// `4\t3\t2\t1\t101:4:0` is how long the effect waits, which way furniture sets out, what it does when
+    /// something is in the way, and how many pieces there are; and then each with where it is going and
+    /// which way it faces, unless that is the way it does now.
+    fn patrol(&self) -> Patrol {
+        let old: Vec<&str> = self.old.split('\t').collect();
+        let (_, old) = old.split_first().unwrap_or((&"", &[]));
+        let (start, detour, courses) = match *old {
+            [start, detour, _, ref courses @ ..] => {
+                (start.parse().ok(), detour.parse().ok(), courses)
+            }
+            _ => (None, None, [].as_slice()),
+        };
+        let start = self
+            .field(|text| &text.start_direction)
+            .and_then(|name| direction_named(&name))
+            .or(start.map(Direction::from_rotation));
+        let start = start.unwrap_or(Direction::North);
+        let detour = self.field(|text| &text.blocked_action).or(detour);
+
+        let facing = |id: ItemId| self.arrangement.floor_item(id).map(|item| item.rotation);
+        let old_course = |course: &&str| {
+            let mut parts = course.split(':').map(|part| part.parse::<i32>().ok());
+            let id = ItemId::new(parts.next()??);
+            let way = Direction::from_rotation(parts.next()??);
+            let was = parts.next().flatten().map(Direction::from_rotation);
+            let facing = was.or_else(|| facing(id)).unwrap_or(Direction::North);
+            Some(Course { id, way, facing })
+        };
+        let mut courses: Vec<Course> = match self.field(|text| &text.items) {
+            Some(items) => items.iter().map(|item| course(item, start)).collect(),
+            None => courses.iter().filter_map(old_course).collect(),
+        };
+        courses.retain(|course| self.state(course.id).is_some());
+        Patrol {
+            start,
+            detour: detour.and_then(Detour::of).unwrap_or_default(),
+            hits_people: self.is_ticked(|text| &text.block_on_user_collision),
+            source: match self.furni_source() {
+                FurniSource::Trigger if !courses.is_empty() => FurniSource::Picked,
+                source => source,
+            },
+            courses,
+        }
     }
 
     fn effect(&self, kind: EffectKind) -> Effect {
@@ -439,6 +574,26 @@ impl Source<'_> {
                 picks: self.effect_picks(),
                 is_negative: kind == EffectKind::CallOtherwise,
             },
+            EffectKind::Restore => Deed::Restore(self.restored()),
+            EffectKind::Move => {
+                let [heading, turn] = self.way(|text| &text.rotation);
+                Deed::Move {
+                    picks: self.way_picks(),
+                    heading: Heading(heading.unwrap_or_default()),
+                    turn: Turn(turn.unwrap_or_default()),
+                }
+            }
+            EffectKind::Chase => Deed::Chase(self.effect_picks()),
+            EffectKind::Flee => Deed::Flee(self.effect_picks()),
+            EffectKind::Patrol => Deed::Patrol(self.patrol()),
+            EffectKind::Join => {
+                let [side, gap] = self.way(|text| &text.spacing);
+                Deed::Join {
+                    picks: self.way_picks(),
+                    side: side.unwrap_or_default(),
+                    gap: Deed::gap(gap.unwrap_or(1)),
+                }
+            }
         };
         Effect {
             delay: self.delay(kind),
@@ -549,32 +704,59 @@ impl Source<'_> {
 
     fn snapshot(&self) -> Snapshot {
         let mut snapshot = if self.text.is_some() {
-            Snapshot {
-                aspects: Aspects {
-                    state: self.is_ticked(|text| &text.state),
-                    rotation: self.is_ticked(|text| &text.direction),
-                    position: self.is_ticked(|text| &text.position),
-                    altitude: self.is_ticked(|text| &text.altitude),
-                },
-                source: self.furni_source(),
-                quantifier: self.quantifier(),
-                looks: self
-                    .field_ref(|text| text.settings.as_deref())
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(looks)
-                    .collect(),
-            }
+            self.recorded(|text| text.settings.as_deref())
         } else {
             old_snapshot(self.old).unwrap_or_default()
         };
-        snapshot
-            .looks
-            .retain(|looks| self.state(looks.id).is_some());
+        self.leave_out_missing(&mut snapshot);
         if snapshot.source == FurniSource::Trigger && !snapshot.looks.is_empty() {
             snapshot.source = FurniSource::Picked;
         }
         snapshot
+    }
+
+    /// How furniture was that an effect puts back. The text is that of the condition, but with how long it
+    /// waits at the end of an old one, and nothing in one without.
+    fn restored(&self) -> Snapshot {
+        if self.text.is_some() {
+            let mut snapshot = self.recorded(|text| text.items.as_deref());
+            self.leave_out_missing(&mut snapshot);
+            return snapshot;
+        }
+        let is_whole = self.old.split(':').count() >= 6;
+        let old = old_snapshot(self.old).filter(|_| is_whole);
+        let mut snapshot = old.unwrap_or_default();
+        self.leave_out_missing(&mut snapshot);
+        if !snapshot.looks.is_empty() {
+            snapshot.source = FurniSource::Picked;
+        }
+        snapshot
+    }
+
+    fn leave_out_missing(&self, snapshot: &mut Snapshot) {
+        let looks = &mut snapshot.looks;
+        looks.retain(|looks| self.state(looks.id).is_some());
+    }
+
+    /// How furniture was, by the fields of a text and the list in one of them.
+    fn recorded(&self, list: impl Fn(&Text) -> Option<&[Was]>) -> Snapshot {
+        let faces = self.field(|text| &text.direction);
+        Snapshot {
+            aspects: Aspects {
+                state: self.is_ticked(|text| &text.state),
+                rotation: matches!(faces, Some(Facing::Matters(true))),
+                position: self.is_ticked(|text| &text.position),
+                altitude: self.is_ticked(|text| &text.altitude),
+            },
+            source: self.furni_source(),
+            quantifier: self.quantifier(),
+            looks: self
+                .field_ref(list)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(looks)
+                .collect(),
+        }
     }
 
     fn extra(&self, kind: ExtraKind) -> Extra {
@@ -585,6 +767,14 @@ impl Source<'_> {
             ),
             ExtraKind::Unseen => Extra::Unseen,
             ExtraKind::InOrder => Extra::InOrder,
+            ExtraKind::Still => Extra::Still,
+            ExtraKind::Pace => {
+                // One without the field has a time of nothing, which is then as short as can be.
+                let has_none = self.text.is_some().then_some(0);
+                let time = self.field(|text| &text.duration_ms).or(has_none);
+                let time = time.or(self.old_number());
+                Extra::pace(time.unwrap_or_else(|| Extra::USUAL_PACE.into()))
+            }
             ExtraKind::Limit => {
                 if self.text.is_some() {
                     let number = |number: Option<i32>| number.unwrap_or_default();
@@ -645,6 +835,28 @@ const fn quantifier(is_for_any: bool) -> Quantifier {
     }
 }
 
+/// The direction with some name, if there is one.
+fn direction_named(name: &str) -> Option<Direction> {
+    let mut named = DIRECTIONS.into_iter().zip(Direction::ALL);
+    named.find_map(|(other, direction)| (other == name).then_some(direction))
+}
+
+/// What a direction is called.
+fn name_of(direction: Direction) -> Option<String> {
+    let mut named = DIRECTIONS.into_iter().zip(Direction::ALL);
+    named.find_map(|(name, other)| (other == direction).then(|| name.to_owned()))
+}
+
+/// Where a piece is going, which is the direction it set out in unless it says otherwise.
+fn course(item: &Was, start: Direction) -> Course {
+    let way = item.direction.as_deref().and_then(direction_named);
+    Course {
+        id: ItemId::new(item.item_id),
+        way: way.unwrap_or(start),
+        facing: Direction::from_rotation(item.rotation),
+    }
+}
+
 /// How some furniture was, if that is somewhere it can be.
 fn looks(was: &Was) -> Option<Looks> {
     let state = was.state.as_deref().unwrap_or_default();
@@ -654,8 +866,11 @@ fn looks(was: &Was) -> Option<Looks> {
         rotation: u8::try_from(was.rotation)
             .ok()
             .filter(|&facing| facing < 8)?,
-        square: (u16::try_from(was.x).ok()?, u16::try_from(was.y).ok()?),
-        z: Some(was.z).filter(|z| z.is_finite())?,
+        square: (
+            u16::try_from(was.x.unwrap_or_default()).ok()?,
+            u16::try_from(was.y.unwrap_or_default()).ok()?,
+        ),
+        z: Some(was.z.unwrap_or_default()).filter(|z| z.is_finite())?,
         wall: was.wall.clone(),
     })
 }
@@ -682,10 +897,10 @@ fn old_snapshot(old: &str) -> Option<Snapshot> {
             item_id: id,
             state: Some(state),
             rotation,
-            x,
-            y,
-            z: parts.next().and_then(|z| z.parse().ok()).unwrap_or(0.0),
-            wall: None,
+            x: Some(x),
+            y: Some(y),
+            z: parts.next().and_then(|z| z.parse().ok()),
+            ..Was::default()
         })
     };
     Some(Snapshot {
@@ -744,6 +959,7 @@ impl Text {
                 username: Some(name.clone()),
                 ..Self::default()
             },
+            Trigger::Collides => Self::default(),
         }
     }
 
@@ -753,7 +969,10 @@ impl Text {
                 toggle_type: Some((*backwards).into()),
                 ..Self::with(picks)
             },
-            Deed::Shuffle(picks) | Deed::Call { picks, .. } => Self::with(picks),
+            Deed::Shuffle(picks)
+            | Deed::Call { picks, .. }
+            | Deed::Chase(picks)
+            | Deed::Flee(picks) => Self::with(picks),
             Deed::ResetTimers => Self::default(),
             Deed::Say { message, .. } => Self {
                 message: Some(message.text.clone()),
@@ -777,6 +996,44 @@ impl Text {
                 user_source: Some(users.number()),
                 ..Self::default()
             },
+            Deed::Restore(snapshot) => Self {
+                items: Some(snapshot.looks.iter().map(Was::from).collect()),
+                ..Self::of_aspects(snapshot)
+            },
+            Deed::Move {
+                picks,
+                heading,
+                turn,
+            } => Self {
+                direction: Some(Facing::Way(heading.0)),
+                rotation: Some(turn.0),
+                ..Self::with(picks)
+            },
+            Deed::Patrol(patrol) => Self {
+                start_direction: name_of(patrol.start),
+                blocked_action: Some(patrol.detour.number()),
+                items: Some(patrol.courses.iter().map(Was::from).collect()),
+                furni_source: Some(patrol.source.number()),
+                block_on_user_collision: Some(patrol.hits_people),
+                ..Self::default()
+            },
+            Deed::Join { picks, side, gap } => Self {
+                direction: Some(Facing::Way(*side)),
+                spacing: Some((*gap).into()),
+                ..Self::with(picks)
+            },
+        }
+    }
+
+    /// What about some furniture matters, and where that is found.
+    fn of_aspects(snapshot: &Snapshot) -> Self {
+        Self {
+            state: Some(snapshot.aspects.state),
+            position: Some(snapshot.aspects.position),
+            direction: Some(Facing::Matters(snapshot.aspects.rotation)),
+            altitude: Some(snapshot.aspects.altitude),
+            furni_source: Some(snapshot.source.number()),
+            ..Self::default()
         }
     }
 
@@ -784,14 +1041,9 @@ impl Text {
         let any = |quantifier: Quantifier| Some(i32::from(quantifier == Quantifier::Any));
         match check {
             Check::Matches(snapshot) => Self {
-                state: Some(snapshot.aspects.state),
-                position: Some(snapshot.aspects.position),
-                direction: Some(snapshot.aspects.rotation),
-                altitude: Some(snapshot.aspects.altitude),
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
-                furni_source: Some(snapshot.source.number()),
                 quantifier: any(snapshot.quantifier),
-                ..Self::default()
+                ..Self::of_aspects(snapshot)
             },
             Check::Stands {
                 picks,
@@ -838,7 +1090,11 @@ impl Text {
                 skip_executions: Some((*skip).into()),
                 ..Self::default()
             },
-            Extra::Unseen | Extra::InOrder => Self::default(),
+            Extra::Unseen | Extra::InOrder | Extra::Still => Self::default(),
+            Extra::Pace(time) => Self {
+                duration_ms: Some((*time).into()),
+                ..Self::default()
+            },
             Extra::OrEval {
                 tally,
                 value,
@@ -864,10 +1120,22 @@ impl From<&Looks> for Was {
             item_id: looks.id.get(),
             state: Some(looks.state.clone()),
             rotation: looks.rotation.into(),
-            x: x.into(),
-            y: y.into(),
-            z: looks.z,
+            direction: None,
+            x: Some(x.into()),
+            y: Some(y.into()),
+            z: Some(looks.z),
             wall: looks.wall.clone(),
+        }
+    }
+}
+
+impl From<&Course> for Was {
+    fn from(course: &Course) -> Self {
+        Self {
+            item_id: course.id.get(),
+            rotation: course.facing.rotation().into(),
+            direction: name_of(course.way),
+            ..Self::default()
         }
     }
 }

@@ -100,6 +100,21 @@ impl Stack {
         })
     }
 
+    /// Whether furniture that is moved is put down where it goes.
+    pub(super) fn is_still(&self) -> bool {
+        self.extra(|extra| matches!(extra, Extra::Still).then_some(()))
+            .is_some()
+    }
+
+    /// How many thousandths of a second it takes furniture to slide somewhere, if an extra says so.
+    pub(super) fn pace(&self) -> Option<u16> {
+        let pace = self.extra(|extra| match *extra {
+            Extra::Pace(pace) => Some(pace),
+            _ => None,
+        });
+        pace.map(|(_, pace)| pace)
+    }
+
     /// The extra that has the effects go off one at a time, if there is one.
     pub(super) fn turns(&self) -> Option<ItemId> {
         self.extra(|extra| matches!(extra, Extra::Unseen).then_some(()))

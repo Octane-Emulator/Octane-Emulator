@@ -19,6 +19,7 @@ impl Trigger {
             Self::Every(..) | Self::At(..) => Cause::Time,
             Self::Enters(_) => Cause::Entered,
             Self::Leaves(_) => Cause::Left,
+            Self::Collides => Cause::Collided,
         }
     }
 
@@ -40,7 +41,7 @@ impl<C: Client> Room<C> {
                 FurniSource::Selector | FurniSource::Signal => false,
             },
             Trigger::Toggled(watch) | Trigger::Changed(watch) => self.is_seen(watch, event),
-            Trigger::Every(..) | Trigger::At(..) => true,
+            Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
             Trigger::Enters(name) | Trigger::Leaves(name) => {
                 let Some(Who::Visitor(visit)) = event.who else {
                     return false;

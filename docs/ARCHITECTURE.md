@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 317 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 330 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 360 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 362 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -801,12 +801,24 @@ all counted. What goes beyond that does not happen.
 in a cycle is done at its beginning, in the order it falls due, so nothing comes in the wrong order and
 nothing more than half a second late.
 
+**Furniture goes where it fits.** An effect says where a piece is to go, and `moves.rs` whether it can: not
+where there is no floor or nothing can be put, and not where somebody is. Whoever is in the way has been run
+into, which other boxes may wait for. A piece slides there in half a second. An extra beside the effect says how
+long it takes instead, or that nothing slides, and then the piece is drawn again where it has gone. What was
+moved several times in one go is told of once.
+
+**What a box has learnt is not what it is set to.** Which way a piece was turned that goes back and forth, and
+which has moved in this cycle, is in the room's `Memory`. It is gone when the room closes or the box is set
+anew.
+
 **The database keeps the emulator's text.** A hotel finds its boxes set as they were, and can go back.
 
 `wired.txt` in `server` holds every kind of box, set at random and with forms that will not do, by the
 emulator's own classes: what was sent in, what was written down, and what somebody who opens the box is shown.
-`furniture_wired.txt` in `game` holds what every behaviour is to wired. Beyond that, two clients did the same
-59 things in both hotels and were told the same, but for the order within one packet, and this:
+`wired_movers.txt` holds the same of the boxes that move furniture. `furniture_wired.txt` and
+`furniture_restored.txt` in `game` hold what every behaviour is to wired. `wired_moves.txt` is 190 rooms at
+random, in which two people walk about and set off what moves furniture: where all of it goes, and every packet
+about it. Beyond that, two clients did the same 59 things in both hotels and were told the same, but for the order within one packet, and this:
 
 | Thing | The emulator | Here |
 |---|---|---|
@@ -822,11 +834,15 @@ emulator's own classes: what was sent in, what was written down, and what somebo
 | Furniture with a state below nothing | is toggled to another such | is toggled to one it has |
 | Being shown out without a message | shows an empty bubble | shows none |
 | Saving boxes | one pause for all kinds | a pause for each kind |
+| A delay below nothing in the database | is kept by some effects | is none |
+| Furniture that goes back and forth, in a text without a direction or with one or a detour there is not | is kept as it was written | sets out to the north, and waits where it cannot go on |
 
-Not here yet: whatever moves furniture; selectors, signals, variables and links; what bots, games, scores,
-rewards and chests do; names for things in messages but the few of the first boxes, and the notice that a
-room's wired reads what is said; hiding the boxes of a room; and the menu for who may look into them, which
-goes by what the database says.
+Not here yet: people whom furniture takes along when it moves, turns or rises under them; which ways each piece
+can face, so that all of them turn by quarters; throwing furniture, having it fall or go in a curve, and moving
+it by heights, by distances or in groups; whatever moves people but the teleporter; selectors, signals,
+variables and links; what bots, games, scores, rewards and chests do; names for things in messages but the few
+of the first boxes, and the notice that a room's wired reads what is said; hiding the boxes of a room; and the
+menu for who may look into them, which goes by what the database says.
 
 ## Guild badges
 

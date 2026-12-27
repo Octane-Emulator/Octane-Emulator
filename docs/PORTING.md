@@ -7,13 +7,13 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**89 of 718** headers a client may send are read.
+**89 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
 | rooms/items | 7 | 55 | AdvertisingSave, ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions and 42 more |
 | wired | 5 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredAllVariablesRequest, WiredApplySetConditions, WiredArrayInspectionRequest and 38 more |
-| users | 3 | 44 | ActivateEffect, AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername and 35 more |
+| users | 3 | 45 | ActivateEffect, AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername and 36 more |
 | housekeeping | 0 | 34 | HousekeepingBanUser, HousekeepingDeleteRoom, HousekeepingFindRoomById, HousekeepingFindUserById, HousekeepingFindUserByName, HousekeepingForceDisconnectUser and 28 more |
 | guilds | 0 | 33 | CancelGroupInvitation, GetGroupInvitationSettings, GetGroupList, GetUserGuildBadgesMessage, GuildAcceptAllMemberships, GuildAcceptMembership and 27 more |
 | modtool | 0 | 33 | DeletePendingCallsForHelp, ModToolAlert, ModToolChangeRoomSettings, ModToolCloseTicket, ModToolDefaultSanction, ModToolIssueChangeTopic and 27 more |

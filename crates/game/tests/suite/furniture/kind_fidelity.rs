@@ -15,6 +15,9 @@
 //!
 //! `tests/golden/furniture_wired.txt` has one as well: the name, and `toggled` if wired puts it in other
 //! states, `left` if it does not, and `wired` if it is wired itself.
+//!
+//! `tests/golden/furniture_restored.txt` has one too: the name, and `restored` if wired puts it back in the
+//! state it was recorded in, `kept` if it does not.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -25,6 +28,7 @@ use polaris_protocol::PacketReader;
 
 const GOLDEN: &str = include_str!("../../golden/furniture_kinds.txt");
 const WIRED: &str = include_str!("../../golden/furniture_wired.txt");
+const RESTORED: &str = include_str!("../../golden/furniture_restored.txt");
 
 fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
     Item {
@@ -147,7 +151,19 @@ fn wired_leaves_the_same_kinds_alone_as_in_the_reference_implementation() {
     let kinds = WIRED.lines().filter(|line| !line.starts_with('#'));
     let is_wrong = |line: &&str| {
         let (name, theirs) = line.split_once(' ').unwrap();
-        Kind::named(name).resists_wired == (theirs == "toggled")
+        Kind::named(name).yields.to_change != (theirs == "toggled")
+    };
+    let wrong: Vec<&str> = kinds.clone().filter(is_wrong).collect();
+    assert_eq!(kinds.count(), 604);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn wired_puts_the_same_kinds_back_as_in_the_reference_implementation() {
+    let kinds = RESTORED.lines().filter(|line| !line.starts_with('#'));
+    let is_wrong = |line: &&str| {
+        let (name, theirs) = line.split_once(' ').unwrap();
+        Kind::named(name).yields.to_restoring != (theirs == "restored")
     };
     let wrong: Vec<&str> = kinds.clone().filter(is_wrong).collect();
     assert_eq!(kinds.count(), 604);

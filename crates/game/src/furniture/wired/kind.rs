@@ -62,6 +62,8 @@ pub enum TriggerKind {
     Enters,
     /// Somebody leaves.
     Leaves,
+    /// A piece that wired moves runs into somebody.
+    Collides,
 }
 
 /// What an effect does.
@@ -85,6 +87,18 @@ pub enum EffectKind {
     Call,
     /// The same, when the conditions are not met.
     CallOtherwise,
+    /// It puts furniture back the way it was when the box was set.
+    Restore,
+    /// It moves furniture by a square, and turns it.
+    Move,
+    /// It has furniture go after people.
+    Chase,
+    /// It has furniture run from people.
+    Flee,
+    /// It has furniture go on in one direction until something is in the way.
+    Patrol,
+    /// It moves the furniture that set the trigger off next to other furniture.
+    Join,
 }
 
 /// What a condition looks at.
@@ -121,6 +135,10 @@ pub enum ExtraKind {
     InOrder,
     /// How often the stack may go off.
     Limit,
+    /// Furniture that is moved is put down where it goes, and does not slide there.
+    Still,
+    /// How long it takes to slide there.
+    Pace,
 }
 
 /// The sources furniture may come from in an effect or a condition.
@@ -252,6 +270,7 @@ impl TriggerKind {
             Self::AtLong => Traits::of(1004, IDLE_PICKS),
             Self::Enters => Traits::of(7, IDLE_PICKS),
             Self::Leaves => Traits::of(23, IDLE_PICKS),
+            Self::Collides => Traits::of(11, PICKS),
         }
     }
 }
@@ -267,6 +286,18 @@ impl EffectKind {
             Self::Kick => Traits::of(19, IDLE_PICKS).and_people(),
             Self::Call => Traits::of(18, PICKS),
             Self::CallOtherwise => Traits::of(36, PICKS),
+            Self::Restore => Traits {
+                numbers: &[0; 4],
+                ..Traits::of(3, PICKS).about(ONE_LOT)
+            },
+            Self::Move => Traits {
+                numbers: &[0; 2],
+                ..Traits::of(4, PICKS)
+            },
+            Self::Chase => Traits::of(11, PICKS),
+            Self::Flee => Traits::of(12, PICKS),
+            Self::Patrol => Traits::of(13, PICKS),
+            Self::Join => Traits::of(16, PICKS),
         }
     }
 }
@@ -321,6 +352,8 @@ impl ExtraKind {
             Self::Unseen => Traits::of(2, 0),
             Self::Limit => Traits::of(5, 0),
             Self::InOrder => Traits::of(17, 0),
+            Self::Still => Traits::of(6, 0),
+            Self::Pace => Traits::of(9, 0),
         }
     }
 }
@@ -381,6 +414,7 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "at_time_long" => TriggerKind::AtLong,
         "enter_room" => TriggerKind::Enters,
         "leave_room" | "user_exits_room" => TriggerKind::Leaves,
+        "collision" => TriggerKind::Collides,
         _ => return None,
     })
 }
@@ -400,6 +434,16 @@ fn effect_named(name: &str) -> Option<EffectKind> {
             EffectKind::Call
         }
         "neg_call_stacks" | "neg_call_stack" => EffectKind::CallOtherwise,
+        "match_to_sshot" | "match_to_sshot_new" | "open_gates" | "set_state" | "set_trg_state" => {
+            EffectKind::Restore
+        }
+        "move_rotate" | "cnd_move_rotate" | "move_furni_from_stack" | "move_rotate_no_under" => {
+            EffectKind::Move
+        }
+        "chase" => EffectKind::Chase,
+        "flee" | "dont_chase" | "dont_chase_top" => EffectKind::Flee,
+        "move_to_dir" | "allign_furni_stack" => EffectKind::Patrol,
+        "move_furni_to" | "cnd_move_furni" => EffectKind::Join,
         _ => return None,
     })
 }
@@ -439,6 +483,8 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "or_eval" | "condition_change" | "one_condition" => ExtraKind::OrEval,
         "exec_in_order" => ExtraKind::InOrder,
         "execution_limit" => ExtraKind::Limit,
+        "mov_no_animation" => ExtraKind::Still,
+        "anim_time" => ExtraKind::Pace,
         _ => return None,
     })
 }

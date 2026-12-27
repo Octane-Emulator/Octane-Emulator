@@ -20,6 +20,9 @@ const CALLED_AT_ONCE: usize = 20;
 /// How many pulses an effect rests after it has called stacks.
 const REST_AFTER_CALL: u64 = 5;
 
+/// How many it rests after it has had furniture take a step.
+const REST_AFTER_STEP: u64 = 10;
+
 impl<C: Client> Room<C> {
     /// Has the stack of a trigger go off that has got what it waits for, or that another has called. Says
     /// whether it did.
@@ -67,7 +70,9 @@ impl<C: Client> Room<C> {
         for (extra, _) in &stack.extras {
             self.flash(*extra);
         }
+        self.wired.news.begin(!stack.is_in_order());
         self.set_going(scene, &stack, effects);
+        self.wired.news.end();
         true
     }
 
@@ -158,6 +163,7 @@ impl<C: Client> Room<C> {
     /// Has effects go off that have waited for it. They have lit up already.
     pub(super) fn act_late(&mut self, scene: &Scene, effects: &[ItemId]) {
         let is_somebody_there = self.is_somebody_there(&scene.event);
+        self.wired.news.begin(false);
         for &id in effects {
             let needs_somebody = self
                 .wired
@@ -168,6 +174,7 @@ impl<C: Client> Room<C> {
                 self.act(scene, id, false);
             }
         }
+        self.wired.news.end();
     }
 
     /// Has an effect go off, unless it has just done so.
@@ -179,8 +186,9 @@ impl<C: Client> Room<C> {
         let Some(effect) = stack::effect(&setup) else {
             return;
         };
-        let rest = match effect.deed {
+        let rest = match &effect.deed {
             Deed::Call { .. } => REST_AFTER_CALL,
+            deed if deed.is_step() => REST_AFTER_STEP,
             _ => 0,
         };
         if !placed.memory.may_act(&self.wired.clock, rest) {
@@ -241,13 +249,23 @@ impl<C: Client> Room<C> {
 
     /// The furniture a box is about, as far as it is in the room.
     pub(super) fn furniture_for(&self, picks: &Picks, scene: &Scene) -> Vec<ItemId> {
+        self.furniture_from(picks.source, picks.items.iter().copied(), scene)
+    }
+
+    /// The furniture from some source, these being the pieces that were picked.
+    pub(super) fn furniture_from(
+        &self,
+        source: FurniSource,
+        picked: impl Iterator<Item = ItemId>,
+        scene: &Scene,
+    ) -> Vec<ItemId> {
         let is_here = |id: &ItemId| self.ground.arrangement.item(*id).is_some();
-        match picks.source {
+        match source {
             FurniSource::Trigger | FurniSource::SecondPicks => {
                 let source = scene.event.item.unwrap_or(scene.trigger);
                 Some(source).into_iter().filter(is_here).collect()
             }
-            FurniSource::Picked => picks.items.iter().copied().filter(is_here).collect(),
+            FurniSource::Picked => picked.filter(is_here).collect(),
             FurniSource::Selector | FurniSource::Signal => Vec::new(),
         }
     }

@@ -6,7 +6,9 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::form::Fault;
 use super::kind::{BoxKind, EffectKind, Family};
-use super::setup::{Aspects, Beat, Check, Deed, Extra, Matching, Quantifier, Setup, Trigger};
+use super::setup::{
+    Aspects, Beat, Check, Deed, Extra, Matching, Quantifier, Setup, Snapshot, Trigger,
+};
 use super::source::{Picks, UserSource};
 use crate::furniture::{Arrangement, FloorItem, ItemId};
 
@@ -265,13 +267,17 @@ impl Sheet {
                 Self::default().and(&[steps(*beat, *time)])
             }
             Trigger::Enters(name) | Trigger::Leaves(name) => Self::written(name),
+            Trigger::Collides => Self::default(),
         }
     }
 
     fn of_deed(deed: &Deed) -> Self {
         match deed {
             Deed::Toggle { picks, backwards } => Self::with(picks).and(&[(*backwards).into()]),
-            Deed::Shuffle(picks) | Deed::Call { picks, .. } => Self::with(picks),
+            Deed::Shuffle(picks)
+            | Deed::Call { picks, .. }
+            | Deed::Chase(picks)
+            | Deed::Flee(picks) => Self::with(picks),
             Deed::ResetTimers => Self::default(),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
@@ -284,26 +290,44 @@ impl Sheet {
                 is_fast,
             } => Self::with(picks).about(*users).and(&[(*is_fast).into()]),
             Deed::Kick { users, message } => Self::written(message).about(*users),
+            Deed::Restore(snapshot) => Self::of_snapshot(snapshot),
+            Deed::Move {
+                picks,
+                heading,
+                turn,
+            } => Self::with(picks).and(&[heading.0, turn.0]),
+            Deed::Patrol(patrol) => Self {
+                picks: patrol.courses.iter().map(|course| course.id).collect(),
+                furni_sources: vec![patrol.source.number()],
+                ..Self::default()
+            }
+            .and(&[
+                patrol.start.rotation().into(),
+                patrol.detour.number(),
+                patrol.hits_people.into(),
+            ]),
+            Deed::Join { picks, side, gap } => Self::with(picks).and(&[*side, (*gap).into()]),
         }
+    }
+
+    fn of_snapshot(snapshot: &Snapshot) -> Self {
+        let Aspects {
+            state,
+            rotation,
+            position,
+            altitude,
+        } = snapshot.aspects;
+        Self {
+            picks: snapshot.looks.iter().map(|looks| looks.id).collect(),
+            furni_sources: vec![snapshot.source.number()],
+            ..Self::default()
+        }
+        .and(&[state, rotation, position, altitude].map(i32::from))
     }
 
     fn of_check(check: &Check, is_negated: bool) -> Self {
         match check {
-            Check::Matches(snapshot) => {
-                let Aspects {
-                    state,
-                    rotation,
-                    position,
-                    altitude,
-                } = snapshot.aspects;
-                Self {
-                    picks: snapshot.looks.iter().map(|looks| looks.id).collect(),
-                    furni_sources: vec![snapshot.source.number()],
-                    ..Self::default()
-                }
-                .and(&[state, rotation, position, altitude].map(i32::from))
-                .for_all(snapshot.quantifier)
-            }
+            Check::Matches(snapshot) => Self::of_snapshot(snapshot).for_all(snapshot.quantifier),
             Check::Stands {
                 picks,
                 users,
@@ -341,7 +365,8 @@ impl Sheet {
             Extra::Random { pick, skip } => {
                 Self::default().and(&[i32::from(*skip), i32::from(*pick)])
             }
-            Extra::Unseen | Extra::InOrder => Self::default(),
+            Extra::Unseen | Extra::InOrder | Extra::Still => Self::default(),
+            Extra::Pace(time) => Self::default().and(&[i32::from(*time)]),
             Extra::OrEval {
                 tally,
                 value,

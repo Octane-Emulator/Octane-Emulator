@@ -259,6 +259,15 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             .join(" "),
         1534 => format!("put down {}", body.read_i32().unwrap()),
         2703 => format!("picked up {}", body.read_string().unwrap()),
+        3999 => (0..body.read_i32().unwrap())
+            .map(|_| {
+                let [_, _, _, x, y] = std::array::from_fn(|_| body.read_i32().unwrap());
+                let [_, z] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
+                let [id, _, pace, _, _, _] = std::array::from_fn(|_| body.read_i32().unwrap());
+                format!("{id} slides to {x},{y} at {z} in {pace}")
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
         other => panic!("a packet the tests do not know: {other}"),
     }
 }

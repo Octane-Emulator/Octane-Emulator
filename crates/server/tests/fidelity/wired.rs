@@ -1,7 +1,8 @@
 //! What a client is shown of a wired box, what the box is set to when somebody sends the form back, and
 //! how that is written down.
 //!
-//! `tests/golden/wired.txt` goes through one box after the other: a `:` is followed by what a client is
+//! `tests/golden/wired.txt`, and `wired_movers.txt` for what moves furniture, go through one box after the
+//! other: a `:` is followed by what a client is
 //! shown of it, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form
 //! somebody sends in for it and a `*` by the answer. `again` is another box of the same kind.
 
@@ -19,6 +20,7 @@ use polaris_server::{House, Settings, sample};
 use serde_json::Value;
 
 const GOLDEN: &str = include_str!("../golden/wired.txt");
+const MOVERS: &str = include_str!("../golden/wired_movers.txt");
 
 /// Something on the floor: number, article, behaviour, state, square, height and rotation.
 type Standing = (i32, i32, &'static str, &'static str, (u16, u16), f64, i32);
@@ -130,11 +132,22 @@ impl Bench {
     }
 
     /// A text that cannot be read is as if nobody had set the box here. The emulator does any of several
-    /// things, and with a delay that is none keeps it for one of the boxes.
+    /// things, and with a delay that is none keeps it for some of the boxes.
     fn read(&mut self, text: &str) {
         let setup = stored::read(self.kind(), text, &self.arrangement);
+        let keeps_negative_delay = [
+            "wf_act_kick_user",
+            "wf_act_move_rotate",
+            "wf_act_chase",
+            "wf_act_flee",
+            "wf_act_move_furni_to",
+        ];
+        let is_patrol = self.behaviour == "wf_act_move_to_dir";
         self.is_apart = setup.is_none()
-            || (self.behaviour == "wf_act_kick_user" && text.contains(r#""delay":-4"#));
+            || (keeps_negative_delay.contains(&self.behaviour) && text.contains(r#""delay":-4"#))
+            // It keeps what is no direction and no detour.
+            || (is_patrol && text.starts_with("1\t0\t9"))
+            || (is_patrol && text.starts_with('{') && !text.contains("start_direction"));
         self.setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
         self.is_fresh = false;
     }
@@ -168,7 +181,11 @@ impl Bench {
     /// Compares what a client is shown. The emulator has the furniture whose looks it has recorded in
     /// no order, and it is put in one.
     fn compare_sheet(&mut self, line: usize, ours: &str, theirs: &str) {
-        if self.behaviour.contains("match_snap") {
+        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir"];
+        if has_recorded
+            .iter()
+            .any(|name| self.behaviour.contains(name))
+        {
             self.compare(
                 line,
                 &with_picks_in_order(ours),
@@ -196,9 +213,26 @@ impl Bench {
 /// What a box is written down as, without what makes no difference: the order of furniture that was
 /// recorded, a piece that is there twice, and a text that is not there at all.
 fn in_order(text: &str) -> String {
+    if text.is_empty() {
+        return String::new();
+    }
     let mut fields: serde_json::Map<String, Value> = serde_json::from_str(text).unwrap();
-    if let Some(Value::Array(settings)) = fields.get_mut("settings") {
-        settings.sort_by_key(|was| was["item_id"].as_i64());
+    for recorded in ["settings", "items"] {
+        if let Some(Value::Array(settings)) = fields.get_mut(recorded) {
+            settings.sort_by_key(|was| was["item_id"].as_i64());
+        }
+    }
+    if let Some(Value::Array(items)) = fields.get_mut("items") {
+        // In the hotel the file is from, what hangs on the walls is on a square as well.
+        let is_wall = |was: &Value| WALLS.iter().any(|(id, _, _)| was["item_id"] == *id);
+        for was in items.iter_mut().filter(|was| is_wall(was)) {
+            was["x"] = Value::Null;
+            was["y"] = Value::Null;
+        }
+        // A piece that was recorded without its state has one here that is empty.
+        for was in items.iter_mut().filter_map(Value::as_object_mut) {
+            was.retain(|_, value| *value != Value::String(String::new()));
+        }
     }
     if let Some(Value::Array(ids)) = fields.get_mut("itemIds") {
         ids.dedup();
@@ -233,6 +267,15 @@ fn bytes(hex: &str) -> Vec<u8> {
 
 #[test]
 fn boxes_are_shown_and_written_down_the_same() {
+    replay(GOLDEN);
+}
+
+#[test]
+fn boxes_that_move_furniture_are_too() {
+    replay(MOVERS);
+}
+
+fn replay(golden: &'static str) {
     // The hotel the file is from has room for longer goodbyes than most.
     let settings = [("hotel.wired.message.max_length", "500")];
     let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
@@ -251,7 +294,7 @@ fn boxes_are_shown_and_written_down_the_same() {
         answer: String::new(),
         faults: Vec::new(),
     };
-    for (index, line) in GOLDEN.lines().enumerate() {
+    for (index, line) in golden.lines().enumerate() {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {

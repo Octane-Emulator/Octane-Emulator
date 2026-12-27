@@ -19,12 +19,19 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Rights, kicks, bans and mutes in a room ("Who may do what in a room" in ARCHITECTURE.md). Before that making
-and deleting rooms, favourites and likes, and the window with their settings.
+The wired that moves furniture: putting it back as it was, moving and turning it, chasing, fleeing, going back
+and forth and being put beside something, with the trigger for running into people and the two extras for how
+things slide ("Wired" in ARCHITECTURE.md). Before that rights, kicks, bans and mutes in a room.
 
 ## In progress
 
-Nothing.
+Wired, a block at a time and each in a pull request of its own. The next is what goes along with furniture:
+people carried by it, things that fall, curve and are thrown, moving by heights, by distances and in groups,
+and which ways each piece can face. After it selectors and signals, whatever moves people, variables and links,
+bots, games and scores, rewards and chests, and the creator tools.
+
+`tests/fidelity/moves.rs` lists three rooms that end otherwise than in the emulator. The first of them, room 6,
+is to come off that list with the people who are carried; the test says so by failing.
 
 ## Next, as proposed
 
@@ -33,7 +40,7 @@ Nothing.
 3. Money, the shop and trading. Everything that pays out waits for this.
 4. Guilds and their forums (`badge` can draw theirs already).
 5. Moderation and housekeeping.
-6. The rest of furniture and wired, which is the largest by far, and then games.
+6. The rest of furniture, and then games.
 7. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for

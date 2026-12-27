@@ -11,7 +11,7 @@ use crate::floor::{Direction, Layout, Position, Tile, TileState, height};
 use crate::walking::Occupied;
 
 /// How high anything in a room may stand.
-const CEILING: f64 = 80.0;
+pub(crate) const CEILING: f64 = 80.0;
 
 /// How much furniture a room holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +62,15 @@ impl Refusal {
     }
 }
 
+/// What keeps a piece from being moved somewhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Obstacle {
+    /// There is no floor, or what is there takes nothing on top of it.
+    NoRoom,
+    /// Somebody stands on this square.
+    Somebody(Position),
+}
+
 /// A room somebody wants to put something in.
 #[derive(Debug, Clone, Copy)]
 pub struct Site<'a> {
@@ -76,6 +85,73 @@ pub struct Site<'a> {
 }
 
 impl Site<'_> {
+    /// What keeps a piece from being moved to a square by itself, or turned. Unlike [`shift`](Self::shift)
+    /// it minds people where the piece stands already too, and does not mind how high it would come to stand.
+    pub(crate) fn obstacle(
+        &self,
+        moving: &FloorItem,
+        position: Position,
+        rotation: Direction,
+    ) -> Option<Obstacle> {
+        let item = &moving.item;
+        let squares: Vec<Position> = footprint(&item.definition, position, rotation).collect();
+        if !squares.iter().all(|&square| self.layout.holds(square)) {
+            return Some(Obstacle::NoRoom);
+        }
+        if item.definition.kind.helper.is_some() {
+            return None;
+        }
+        let mut tiles = Vec::with_capacity(squares.len());
+        for tile in squares.into_iter().filter_map(|at| self.layout.tile(at)) {
+            if tile.state() == TileState::Invalid {
+                return Some(Obstacle::NoRoom);
+            }
+            if self.check_free(item, tile).is_err() {
+                return Some(Obstacle::Somebody(tile.position()));
+            }
+            tiles.push(tile);
+        }
+
+        // Raised or lowered it lands on nothing new, and what stands on it is not in its way.
+        let is_only_raised = position == moving.position && rotation == moving.rotation;
+        let takes_nothing = |tile: &&Tile| {
+            let at = tile.position();
+            let top = if is_only_raised {
+                self.arrangement.top_below(at, moving.z)
+            } else {
+                self.arrangement.top(at, Some(item.id))
+            };
+            top.is_some_and(|top| !top.item.definition.allows_stacking) && !tile.allows_stacking()
+        };
+        tiles.iter().any(takes_nothing).then_some(Obstacle::NoRoom)
+    }
+
+    /// Something as it is once it has been moved to a square, or turned, and put at some height there.
+    /// People are not in its way.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal`] when it may not be moved there.
+    pub(crate) fn raise(
+        &self,
+        moving: &FloorItem,
+        position: Position,
+        rotation: Direction,
+        z: f64,
+    ) -> Result<FloorItem, Refusal> {
+        let is_in_the_way = self.obstacle(moving, position, rotation) == Some(Obstacle::NoRoom);
+        let tiles = self.tiles(&moving.item, position, rotation)?;
+        let floor = tiles.first().map_or(0, |tile| tile.model_height());
+        if is_in_the_way || z > CEILING || z < f64::from(floor) {
+            return Err(Refusal::NoSpace);
+        }
+        let z = match moving.item.definition.kind.helper {
+            Some(Helper::StackAndWalk) => self.builders_height(&moving.item, position, &tiles),
+            _ => z,
+        };
+        Ok(put_down(moving, position, rotation, z.min(CEILING), floor))
+    }
+
     /// How high something new comes to stand on a square.
     ///
     /// # Errors
@@ -171,10 +247,7 @@ impl Site<'_> {
         let z = if let Some(helper) = helper {
             helper.z
         } else if item.definition.kind.helper == Some(Helper::StackAndWalk) {
-            tiles
-                .iter()
-                .map(|tile| f64::from(tile.model_height()))
-                .fold(helper_height(&item.state), f64::max)
+            self.builders_height(item, position, &tiles)
         } else if own_top.is_some() && other.is_none() {
             // Nothing is above it where it goes, so it stays as high as it is.
             moving.z
@@ -191,20 +264,17 @@ impl Site<'_> {
             return Err(Refusal::NoSpace);
         }
 
-        let mut moved = FloorItem {
-            position,
-            rotation,
-            z,
-            ..moving.clone()
-        };
-        if matches!(
-            item.definition.kind.helper,
-            Some(Helper::Stack | Helper::Walk)
-        ) {
-            moved.z = f64::from(floor);
-            moved.item.state = height::text(moved.z * 100.0);
-        }
-        Ok(moved)
+        Ok(put_down(moving, position, rotation, z, floor))
+    }
+
+    /// How high a tile stands that a builder has laid on a square, and that people walk on as well.
+    fn builders_height(&self, item: &Item, position: Position, tiles: &[&Tile]) -> f64 {
+        let helper = self.arrangement.helper(position, Some(item.id));
+        let set = helper.map_or_else(|| helper_height(&item.state), |helper| helper.z);
+        tiles
+            .iter()
+            .map(|tile| f64::from(tile.model_height()))
+            .fold(set, f64::max)
     }
 
     /// The squares something would cover, the one under its corner first, if they are all floor.
@@ -245,6 +315,31 @@ impl Site<'_> {
         }
         Ok(())
     }
+}
+
+/// Something as it is on another square. Two of the builder's tiles always lie on the floor, and have that
+/// height for their state.
+fn put_down(
+    moving: &FloorItem,
+    position: Position,
+    rotation: Direction,
+    z: f64,
+    floor: u8,
+) -> FloorItem {
+    let mut moved = FloorItem {
+        position,
+        rotation,
+        z,
+        ..moving.clone()
+    };
+    if matches!(
+        moving.item.definition.kind.helper,
+        Some(Helper::Stack | Helper::Walk)
+    ) {
+        moved.z = f64::from(floor);
+        moved.item.state = height::text(moved.z * 100.0);
+    }
+    moved
 }
 
 /// The height a builder's tile keeps in its state, in hundredths. One that keeps none is on the

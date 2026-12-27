@@ -11,6 +11,11 @@
 //! everything that came of the first thing is done, not in the middle of it. Clients are told of it all
 //! [at the end](news).
 //!
+//! # Furniture on the move
+//!
+//! Some [effects](movers) have furniture go somewhere, and it may run into people on its way, which is
+//! another thing a trigger can wait for. How a piece [gets there](moves) is the same for all of them.
+//!
 //! # Time
 //!
 //! Effects can wait, and triggers wait for a time. Both count in [pulses](clock) of a twentieth of a
@@ -28,7 +33,10 @@ mod effects;
 mod event;
 mod memory;
 mod meter;
+mod movers;
+mod moves;
 mod news;
+mod packet;
 mod run;
 mod setting;
 mod stack;
@@ -232,6 +240,7 @@ impl Wired {
             memory: Memory::default(),
         });
         placed.memory.wind(&setup, &self.clock);
+        placed.memory.set_out_anew();
         placed.setup = Arc::new(setup);
         placed.is_fresh = is_fresh;
     }
@@ -248,6 +257,7 @@ impl Wired {
         self.boxes.remove(&id);
         self.stop_listening(id);
         for placed in self.boxes.values_mut() {
+            placed.memory.forget(id);
             if placed.setup.mentions(id) {
                 Arc::make_mut(&mut placed.setup).forget(id);
             }

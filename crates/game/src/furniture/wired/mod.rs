@@ -13,13 +13,15 @@ pub mod sheet;
 
 mod form;
 mod kind;
+mod path;
 mod setup;
 mod source;
 
 pub use form::{Fault, Form, FormLimits};
 pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
+pub use path::{Detour, Heading, Turn};
 pub use setup::{
-    Aspects, Beat, Check, Condition, Deed, Delay, Effect, Extra, Keyword, Looks, Matching, Message,
-    Quantifier, Setup, Snapshot, Tally, Trigger, Watch,
+    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Keyword, Looks, Matching,
+    Message, Patrol, Quantifier, Setup, Snapshot, Tally, Trigger, Watch,
 };
 pub use source::{FurniSource, Picks, UserSource};
