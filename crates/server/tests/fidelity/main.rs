@@ -15,6 +15,7 @@ mod chat;
 mod commands;
 mod inventory;
 mod pets;
+mod wired;
 
 use std::collections::HashMap;
 use std::str::FromStr;

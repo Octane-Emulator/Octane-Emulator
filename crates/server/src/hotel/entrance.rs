@@ -129,6 +129,7 @@ impl Hotel {
         tracing::info!(user, name = account.name, "in");
         session.stage = Stage::In(Box::new(Guest::new(account)));
         self.connections.insert(user, id);
+        self.census.count_people(self.connections.len());
         self.names.insert(name, id);
 
         let caller = session.caller.clone();
@@ -151,6 +152,7 @@ impl Hotel {
         self.names.remove(&guest.account.name.to_lowercase());
         session.stage = Stage::Over;
         self.connections.remove(&user);
+        self.census.count_people(self.connections.len());
         tracing::info!(user, "out");
         self.desk.note(key(user), "who went out", move |store| {
             store.went_out(user, now.seconds())

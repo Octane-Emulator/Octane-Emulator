@@ -1,0 +1,228 @@
+//! What a box remembers for as long as the room is open.
+
+use std::collections::VecDeque;
+
+use super::clock::{Clock, pulses};
+use crate::furniture::ItemId;
+use crate::furniture::wired::{Beat, Setup, Trigger};
+use crate::room::chance::Chance;
+
+/// How many effects an extra remembers to have had their turn.
+const MOST_SEEN: usize = 1_000;
+
+/// What a box remembers.
+#[derive(Debug, Default)]
+pub(super) struct Memory {
+    /// The cycle it last lit up or went out in.
+    flashed_in: Option<u64>,
+    /// The occasion it last did something on, and the pulse that was in.
+    acted_on: Option<(u64, u64)>,
+    timer: Timer,
+    /// The effects that have had their turn, oldest first.
+    seen: Vec<ItemId>,
+    /// The effects chance chose the last few times.
+    choices: VecDeque<Vec<ItemId>>,
+    /// The pulses the stack has gone off in.
+    runs: VecDeque<u64>,
+}
+
+/// When a trigger that waits for a time is due.
+#[derive(Debug, Clone, Copy, Default)]
+struct Timer {
+    /// The pulse its time is counted from.
+    start: u64,
+    /// It has gone off, and waits for the clocks to be started again.
+    is_spent: bool,
+}
+
+impl Memory {
+    /// Whether the box may light up or go out in this cycle. It does so once in each at most.
+    pub(super) fn may_flash(&mut self, cycle: u64) -> bool {
+        self.flashed_in.replace(cycle) != Some(cycle)
+    }
+
+    /// Whether an effect may act: once on each occasion, and not until it has rested for so many pulses.
+    pub(super) fn may_act(&mut self, clock: &Clock, rest: u64) -> bool {
+        let has_rested = self.acted_on.is_none_or(|(occasion, pulse)| {
+            occasion != clock.occasion() && clock.now() >= pulse + rest
+        });
+        if has_rested {
+            self.acted_on = Some((clock.occasion(), clock.now()));
+        }
+        has_rested
+    }
+
+    /// Starts the timer of a box that has just been set, or put in the room. It goes by the clocks of the
+    /// room, and has missed its time if that is past; a long one starts anew.
+    pub(super) fn wind(&mut self, setup: &Setup, clock: &Clock) {
+        self.timer = match setup {
+            Setup::Trigger(Trigger::At(Beat::Long, _)) => Timer {
+                start: clock.next_cycle(),
+                is_spent: false,
+            },
+            Setup::Trigger(Trigger::At(_, time)) => Timer {
+                start: clock.start(),
+                is_spent: *time == 0 || clock.now() >= clock.start() + pulses(*time),
+            },
+            _ => Timer::default(),
+        };
+    }
+
+    /// Starts it again at some pulse.
+    pub(super) const fn rewind(&mut self, start: u64) {
+        self.timer = Timer {
+            start,
+            is_spent: false,
+        };
+    }
+
+    /// Whether a trigger that waits for a time goes off at the pulse it is.
+    pub(super) fn is_due(&mut self, trigger: &Trigger, clock: &Clock) -> bool {
+        match *trigger {
+            Trigger::Every(_, time) => clock
+                .now()
+                .checked_sub(clock.start())
+                .is_some_and(|elapsed| elapsed.is_multiple_of(pulses(time))),
+            Trigger::At(_, time) => {
+                let time = if time == 0 { 0 } else { pulses(time) };
+                let is_due = !self.timer.is_spent && clock.now() >= self.timer.start + time;
+                self.timer.is_spent |= is_due;
+                is_due
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the stack may go off again, which it may so many times in so many thousandths of a second.
+    pub(super) fn may_run(&mut self, now: u64, times: u8, window: u32) -> bool {
+        while let Some(&first) = self.runs.front()
+            && now >= first + pulses(window)
+        {
+            self.runs.pop_front();
+        }
+        self.runs.len() < usize::from(times)
+    }
+
+    /// The stack goes off.
+    pub(super) fn run(&mut self, now: u64) {
+        self.runs.push_back(now);
+    }
+
+    /// The next of some effects that has not had its turn yet.
+    pub(super) fn next_unseen(&mut self, effects: &[ItemId]) -> Option<ItemId> {
+        let unseen = effects.iter().find(|effect| !self.seen.contains(effect));
+        let next = if let Some(next) = unseen {
+            next
+        } else {
+            self.seen.clear();
+            effects.first()?
+        };
+        if self.seen.len() >= MOST_SEEN {
+            self.seen.remove(0);
+        }
+        self.seen.push(*next);
+        Some(*next)
+    }
+
+    /// So many of some effects, by chance. Those that were chosen in the last few times are passed over, as
+    /// long as there are others.
+    pub(super) fn choose(
+        &mut self,
+        effects: &[ItemId],
+        pick: usize,
+        skip: usize,
+        chance: &mut Chance,
+    ) -> Vec<ItemId> {
+        let mut shuffled = effects.to_vec();
+        chance.shuffle(&mut shuffled);
+        let pick = pick.min(shuffled.len());
+        while self.choices.len() > skip {
+            self.choices.pop_front();
+        }
+
+        let after = |forgotten: usize| {
+            let is_new = |effect: &ItemId| {
+                let remembered = self.choices.iter().skip(forgotten);
+                !remembered.flatten().any(|chosen| chosen == effect)
+            };
+            shuffled
+                .iter()
+                .copied()
+                .filter(is_new)
+                .take(pick)
+                .collect::<Vec<_>>()
+        };
+        let chosen = (0..=self.choices.len())
+            .map(after)
+            .find(|chosen| chosen.len() == pick)
+            .unwrap_or_default();
+
+        if skip > 0 {
+            self.choices.push_back(chosen.clone());
+            while self.choices.len() > skip {
+                self.choices.pop_front();
+            }
+        }
+        chosen
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Memory;
+    use crate::furniture::ItemId;
+    use crate::room::chance::Chance;
+
+    fn effects(count: i32) -> Vec<ItemId> {
+        (1..=count).map(ItemId::new).collect()
+    }
+
+    #[test]
+    fn every_effect_has_its_turn_before_any_has_another() {
+        let (mut memory, effects) = (Memory::default(), effects(3));
+        let turns = [(); 7].map(|()| memory.next_unseen(&effects).map(ItemId::get));
+        assert_eq!(turns, [1, 2, 3, 1, 2, 3, 1].map(Some));
+        assert_eq!(memory.next_unseen(&[]), None);
+    }
+
+    #[test]
+    fn what_was_chosen_is_passed_over_for_a_while() {
+        let (mut memory, effects) = (Memory::default(), effects(3));
+        let mut chance = Chance::from_seed(3);
+        let mut last = [None; 2];
+        for _ in 0..200 {
+            let chosen = memory.choose(&effects, 1, 2, &mut chance);
+            assert_eq!(chosen.len(), 1);
+            let chosen = chosen.first().copied();
+            assert!(!last.contains(&chosen), "{chosen:?} after {last:?}");
+            last = [last[1], chosen];
+        }
+    }
+
+    #[test]
+    fn as_many_are_chosen_as_there_are_to_be_even_if_they_were_before() {
+        let (mut memory, effects) = (Memory::default(), effects(3));
+        let mut chance = Chance::from_seed(3);
+        for _ in 0..50 {
+            let mut chosen = memory.choose(&effects, 2, 5, &mut chance);
+            chosen.sort_unstable();
+            chosen.dedup();
+            assert_eq!(chosen.len(), 2);
+        }
+        assert_eq!(memory.choose(&effects, 9, 5, &mut chance).len(), 3);
+    }
+
+    #[test]
+    fn a_stack_goes_off_only_so_often() {
+        let mut memory = Memory::default();
+        for now in [0, 3] {
+            assert!(memory.may_run(now, 2, 500));
+            memory.run(now);
+        }
+        assert!(!memory.may_run(9, 2, 500));
+        assert!(memory.may_run(10, 2, 500), "the first is half a second old");
+        memory.run(10);
+        assert!(!memory.may_run(12, 2, 500));
+        assert!(memory.may_run(13, 2, 500));
+    }
+}

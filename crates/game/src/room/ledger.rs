@@ -3,6 +3,7 @@
 use super::bot::BotEntry;
 use super::pet::PetEntry;
 use super::visitor::VisitId;
+use crate::furniture::wired::Setup;
 use crate::furniture::{Item, ItemId, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
@@ -27,6 +28,8 @@ pub enum Entry {
     PickedUp(VisitId, Box<Item>),
     /// These were taken out all at once, and are back with their owner: they all have the same.
     Cleared(Vec<Item>),
+    /// It is a box, and is set to something else.
+    Wired(ItemId, Box<Setup>),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

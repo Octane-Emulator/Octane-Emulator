@@ -5,16 +5,18 @@
 //! and once it has walls to show somebody in, it asks to enter ([`Hotel::enter_room`]). Whoever is
 //! the first in has to wait until its furniture has been looked up ([`Hotel::room_furnished`]).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_game::furniture::Owner;
+use polaris_game::furniture::wired::Setup;
 use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
-    Arrangement, Arrival, ChatRules, Command, Departure, Layout, Pace, Room, Rules, Settings,
-    VisitId,
+    Arrangement, Arrival, ChatRules, Command, Departure, ItemId, Layout, Pace, Room, Rules,
+    Settings, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -33,6 +35,7 @@ use crate::room::packet::{self, Occasion, Refusal};
 use crate::room::{RoomRecord, Standing};
 use crate::session::{Invitation, Place, Session, Stage, Stay};
 use crate::store::{Desk, StoreError};
+use crate::wired;
 
 /// Asking for the same room again this soon is the client stuttering.
 const STUTTER: Duration = Duration::from_secs(1);
@@ -65,6 +68,8 @@ pub type Found = Result<Option<Box<(RoomRecord, Standing)>>, StoreError>;
 pub struct Interior {
     /// The furniture in it.
     pub arrangement: Arrangement,
+    /// What its wired boxes are set to.
+    pub setups: HashMap<ItemId, Setup>,
     /// The bots in it.
     pub bots: Vec<Lodger>,
     /// The pets in it.
@@ -312,8 +317,11 @@ impl Hotel {
             MOVABLES,
             move |store| {
                 let stored = store.furniture_in(room)?;
+                let texts = wired::texts(&stored);
+                let arrangement = catalogue.arrange(stored, allows_underpass, now.seconds());
                 Ok(Box::new(Interior {
-                    arrangement: catalogue.arrange(stored, allows_underpass, now.seconds()),
+                    setups: wired::setups(&texts, &arrangement),
+                    arrangement,
                     bots: store.bots_in(room)?,
                     pets: store.pets_in(room, &fauna)?,
                     banned_words: store.banned_words(room)?,
@@ -409,6 +417,7 @@ impl Hotel {
             presence: chat::presence(&guest.account, &self.house.chat),
             ears: chat::ears(&guest.account),
             words: guest.words.clone(),
+            wired: self.house.wired.pass(&room, standing, &guest.account),
             effect: guest.effect,
             pace: if guest.walks_fast {
                 Pace::Fast
@@ -450,6 +459,7 @@ impl Hotel {
             Settings {
                 bots: self.bot_rules(),
                 pets: self.pet_rules(room),
+                wired: self.wired_rules(),
                 seed: seed(room.id, now),
                 ..settings(room, interior.banned_words, &self.house)
             },
@@ -457,7 +467,8 @@ impl Hotel {
             Books::new(room.id, self.inbox.clone()),
         )
         .with_bots(interior.bots)
-        .with_pets(interior.pets);
+        .with_pets(interior.pets)
+        .with_wired(interior.setups, Arc::clone(&self.census));
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
             return false;
@@ -474,6 +485,7 @@ impl Hotel {
                 closing: None,
             },
         );
+        self.census.count_rooms(self.open.len());
         true
     }
 
@@ -498,6 +510,7 @@ impl Hotel {
         let Some(open) = self.open.remove(&room) else {
             return;
         };
+        self.census.count_rooms(self.open.len());
         // Whoever has come to the door while it was closing.
         let waiting = self.openings.get(&room).and_then(|ids| {
             ids.iter().find_map(|&id| match &self.guest(id)?.place {
@@ -678,6 +691,7 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
         // They come with the hotel's.
         bots: BotRules::default(),
         pets: PetRules::default(),
+        wired: WiredRules::default(),
         seed: 0,
     }
 }

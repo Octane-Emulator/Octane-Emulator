@@ -7,7 +7,7 @@ use std::time::Duration;
 use polaris_game::furniture::{Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
-use polaris_game::{Bot, BotId, Direction, Item, Pet, PetId, Position};
+use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
@@ -237,6 +237,14 @@ impl Store for Memory {
         let stored = tables.furniture.get_mut(&item.id.get()).unwrap();
         stored.place.room = 0;
         stored.state.clone_from(&item.state);
+        stored.setup.clear();
+        Ok(())
+    }
+
+    fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let stored = tables.furniture.get_mut(&item.get()).unwrap();
+        setup.clone_into(&mut stored.setup);
         Ok(())
     }
 

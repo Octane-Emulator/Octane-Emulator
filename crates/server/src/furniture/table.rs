@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use mysql::{PooledConn, params};
-use polaris_game::furniture::{Kind, Limited, Mount, Record, Spot};
-use polaris_game::{Definition, Item};
+use polaris_game::furniture::{Kind, Limited, Mount, Nature, Record, Spot};
+use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
 use super::{Article, Category, Place, StoredItem};
@@ -19,7 +19,7 @@ const HARDLY_ANY_HEIGHT: f64 = 1e-6;
 /// Copies, with the names of their owners. What they are to be of follows.
 const ITEMS: &str = "\
     SELECT i.id, i.item_id, i.user_id, i.room_id, i.x, i.y, i.z, i.rot, i.wall_pos, i.extra_data, \
-        i.limited_data, i.expires, i.allow_underpass, u.username AS owner_name \
+        i.wired_data, i.limited_data, i.expires, i.allow_underpass, u.username AS owner_name \
     FROM items i LEFT JOIN users u ON u.id = i.user_id ";
 
 /// The whole catalogue. A piece that cannot be read is reported, and is not in it.
@@ -91,11 +91,22 @@ pub(crate) fn put(conn: &mut Conn, room: i32, record: &Record) -> Result<(), Sto
     )?)
 }
 
-/// Writes down that a copy is in no room, and its state.
+/// Writes down that a copy is in no room, and its state. A box is no longer set to anything then.
 pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
+    let is_wired = matches!(item.definition.kind.nature, Nature::Wired(_));
     Ok(conn.exec_drop(
-        "UPDATE items SET user_id = ?, room_id = 0, extra_data = ? WHERE id = ?",
-        (item.owner.id, &item.state, item.id.get()),
+        "UPDATE items SET user_id = ?, room_id = 0, extra_data = ?, \
+             wired_data = IF(?, '', wired_data) \
+         WHERE id = ?",
+        (item.owner.id, &item.state, is_wired, item.id.get()),
+    )?)
+}
+
+/// Writes down what a box is set to.
+pub(crate) fn wire(conn: &mut Conn, item: ItemId, setup: &str) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE items SET wired_data = ? WHERE id = ?",
+        (setup, item.get()),
     )?)
 }
 
@@ -161,6 +172,7 @@ fn stored(rows: Vec<mysql::Row>) -> Result<Vec<StoredItem>, StoreError> {
                     wall: row.get("wall_pos")?,
                 },
                 state: row.get("extra_data")?,
+                setup: row.get("wired_data")?,
                 limited: limited_of(&limited),
                 rented_until: (expires > 0).then_some(expires),
                 allows_underpass: row.flag("allow_underpass")?,

@@ -66,7 +66,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Has a bot say something, to everybody who listens to bots.
-    pub(super) fn speak(&mut self, bot: BotId, text: String) {
+    pub(in crate::room) fn speak(&mut self, bot: BotId, text: String) {
         let Some(speaker) = self.resident(bot) else {
             return;
         };

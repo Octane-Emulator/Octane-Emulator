@@ -2,6 +2,8 @@
 
 use polaris_game::IdleChoice;
 
+use crate::wired::Masks;
+
 /// Who a room is open to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {
@@ -176,4 +178,6 @@ pub struct RoomRecord {
     pub leaves_by_door: bool,
     /// How long its people may do nothing.
     pub idling: IdleChoice,
+    /// Whom its owner lets at its wired boxes, if they have said so.
+    pub wired: Option<Masks>,
 }

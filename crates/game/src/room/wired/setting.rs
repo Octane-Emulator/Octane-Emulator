@@ -1,0 +1,155 @@
+//! Boxes coming into a room, being opened and being set.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use super::Census;
+use crate::furniture::wired::{Family, Fault, Form, Setup, Trigger, sheet};
+use crate::furniture::{Item, ItemId, Nature};
+use crate::room::Room;
+use crate::room::ledger::Entry;
+use crate::room::visitor::{Client, VisitId};
+
+/// The state of a box that is not lit.
+pub(in crate::room) const DARK: &str = "0";
+
+impl<C: Client> Room<C> {
+    /// The room with its boxes set as they were when it closed. One that nobody has set has none of these.
+    #[must_use]
+    pub fn with_wired(
+        mut self,
+        setups: impl IntoIterator<Item = (ItemId, Setup)>,
+        census: Arc<Census>,
+    ) -> Self {
+        self.wired.census = census;
+        let mut setups: HashMap<ItemId, Setup> = setups.into_iter().collect();
+        let boxes: Vec<ItemId> = self
+            .ground
+            .arrangement
+            .floor_items()
+            .filter(|item| is_box(&item.item))
+            .map(|item| item.item.id)
+            .collect();
+        for id in boxes {
+            self.wire(id, setups.remove(&id));
+        }
+        self
+    }
+
+    /// Takes note of something that has come into the room, which may be a box.
+    pub(in crate::room) fn wire(&mut self, id: ItemId, setup: Option<Setup>) {
+        let arrangement = &mut self.ground.arrangement;
+        let nature = arrangement
+            .floor_item(id)
+            .map(|item| item.item.definition.kind.nature);
+        let Some(Nature::Wired(kind)) = nature else {
+            return;
+        };
+        arrangement.set_state(id, DARK.to_owned());
+        if let Some(kind) = kind {
+            let setup = setup.filter(|setup| setup.kind() == kind);
+            let is_fresh = setup.is_none();
+            let setup = setup.unwrap_or_else(|| Setup::fresh(kind));
+            self.wired.install(id, setup, is_fresh);
+        }
+    }
+
+    /// Somebody uses a box. It lights up, and they are shown what it is set to if they may see that.
+    pub(in crate::room) fn touch_box(&mut self, visit: VisitId, id: ItemId) {
+        if self.show_box(visit, id) {
+            self.flash(id);
+            self.tell_news();
+        }
+    }
+
+    /// Has somebody's client open a box they have put down, if they may see what it is set to.
+    pub(in crate::room) fn offer_box(&self, visit: VisitId, id: ItemId) {
+        if self.visitor(visit).is_some_and(|v| v.wired.may_look) {
+            self.tell_one(visit, sheet::open(id));
+        }
+    }
+
+    /// Somebody wants to know what a box is set to. Extras are only shown to those who use them.
+    pub(in crate::room) fn open_box(&self, visit: VisitId, id: ItemId) {
+        let setup = self.wired.setup(id);
+        if setup.is_some_and(|setup| setup.kind().family() != Family::Extra) {
+            self.show_box(visit, id);
+        }
+    }
+
+    /// Shows somebody what a box is set to, and says whether they may see it.
+    fn show_box(&self, visit: VisitId, id: ItemId) -> bool {
+        if !self.visitor(visit).is_some_and(|v| v.wired.may_look) {
+            return false;
+        }
+        let arrangement = &self.ground.arrangement;
+        let (Some(placed), Some(item)) = (self.wired.boxes.get(&id), arrangement.floor_item(id))
+        else {
+            return false;
+        };
+        let hears = arrangement.at(item.position).any(|beside| {
+            let setup = self.wired.setup(beside.item.id);
+            setup.is_some_and(|setup| matches!(**setup, Setup::Trigger(Trigger::Says(_))))
+        });
+        let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, hears, arrangement);
+        self.tell_one(visit, sheet);
+        true
+    }
+
+    /// Somebody sets a box, with a form for one of some family.
+    pub(in crate::room) fn set_box(
+        &mut self,
+        visit: VisitId,
+        id: ItemId,
+        family: Family,
+        form: Option<&Form>,
+    ) {
+        if !self.visitor(visit).is_some_and(|v| v.wired.may_set) {
+            return;
+        }
+        match self.read_form(id, family, form) {
+            Ok(Some(setup)) => {
+                self.wired.install(id, setup.clone(), false);
+                self.ledger.enter(Entry::Wired(id, Box::new(setup)));
+                self.tell_one(visit, sheet::saved());
+            }
+            Ok(None) => {}
+            Err(fault) => {
+                if let Some(packet) = sheet::refused(fault) {
+                    self.tell_one(visit, packet);
+                }
+            }
+        }
+    }
+
+    /// What a form sets a box to. There is nothing to say to whoever sets a box that is not there, if it
+    /// is a trigger or a condition.
+    fn read_form(
+        &self,
+        id: ItemId,
+        family: Family,
+        form: Option<&Form>,
+    ) -> Result<Option<Setup>, Fault> {
+        // The client has one form for effects and another for extras, and sends either as either.
+        let is_either = |family| matches!(family, Family::Effect | Family::Extra);
+        let before = self.wired.setup(id).filter(|setup| {
+            let own = setup.kind().family();
+            own == family || (is_either(own) && is_either(family))
+        });
+        let Some(before) = before else {
+            return if is_either(family) {
+                Err(Fault::NoSuchBox(id))
+            } else {
+                Ok(None)
+            };
+        };
+        let form = form.ok_or(Fault::Malformed(family))?;
+        form.read(before, &self.ground.arrangement, self.settings.wired.limits)
+            .map(Some)
+    }
+}
+
+/// Whether something is a box.
+pub(in crate::room) fn is_box(item: &Item) -> bool {
+    matches!(item.definition.kind.nature, Nature::Wired(_))
+}

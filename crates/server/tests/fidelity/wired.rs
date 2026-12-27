@@ -1,0 +1,304 @@
+//! What a client is shown of a wired box, what the box is set to when somebody sends the form back, and
+//! how that is written down.
+//!
+//! `tests/golden/wired.txt` goes through one box after the other: a `:` is followed by what a client is
+//! shown of it, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form
+//! somebody sends in for it and a `*` by the answer. `again` is another box of the same kind.
+
+use std::fmt::Write;
+use std::sync::Arc;
+
+use polaris_game::furniture::wired::{BoxKind, Fault, FormLimits, Setup, sheet};
+use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
+use polaris_game::{Definition, Direction, Item, ItemId, Position};
+use polaris_protocol::PacketReader;
+use polaris_server::account::{Account, Grant, Rank};
+use polaris_server::chat::Editor;
+use polaris_server::wired::{form, stored};
+use polaris_server::{House, Settings, sample};
+use serde_json::Value;
+
+const GOLDEN: &str = include_str!("../golden/wired.txt");
+
+/// Something on the floor: number, article, behaviour, state, square, height and rotation.
+type Standing = (i32, i32, &'static str, &'static str, (u16, u16), f64, i32);
+
+/// The furniture in the room the boxes are in.
+const FLOOR: [Standing; 8] = [
+    (101, 1, "default", "1", (1, 1), 0.0, 2),
+    (102, 1, "default", "0", (2, 1), 0.5, 4),
+    (103, 2, "default", "0", (3, 1), 0.0, 0),
+    (104, 3, "gate", "0", (4, 1), 0.0, 0),
+    (105, 4, "multiheight", "2", (5, 1), 0.0, 0),
+    (106, 5, "teleport", "0", (6, 1), 0.0, 0),
+    (107, 6, "default", "0", (1, 3), 0.0, 0),
+    (108, 7, "trophy", "Prova\t1-1-2020\tciao", (2, 3), 0.0, 0),
+];
+
+/// What hangs in it.
+const WALLS: [(i32, &str, &str); 2] = [
+    (109, "1", ":w=3,5 l=12,30 l"),
+    (110, "0", ":w=3,6 l=12,30 l"),
+];
+
+fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> Item {
+    Item {
+        id: ItemId::new(id),
+        definition: Arc::new(Definition {
+            id: article,
+            mount,
+            sprite: 70,
+            kind: Kind::of(behaviour, "", ""),
+            ..(*sample::article(article).definition).clone()
+        }),
+        owner: Owner {
+            id: 2,
+            name: "Prova".into(),
+        },
+        state: state.to_owned(),
+        limited: None,
+        rented_for: -1,
+        allows_underpass: false,
+    }
+}
+
+fn floor_item(item: Item, (x, y): (u16, u16), z: f64, rotation: i32) -> FloorItem {
+    FloorItem {
+        item,
+        position: Position::new(x, y),
+        rotation: Direction::from_rotation(rotation),
+        z,
+    }
+}
+
+fn arrangement() -> Arrangement {
+    let floor = FLOOR.map(|(id, article, behaviour, state, square, z, rotation)| {
+        floor_item(
+            item(id, article, behaviour, state, Mount::Floor),
+            square,
+            z,
+            rotation,
+        )
+    });
+    let walls = WALLS.map(|(id, state, place)| WallItem {
+        item: item(id, 8, "default", state, Mount::Wall),
+        place: WallPlace::parse(place).unwrap(),
+    });
+    Arrangement::new(floor, walls, false)
+}
+
+/// Whoever fills in the forms: they may do anything.
+fn author() -> Account {
+    let grants = ["acc_superwired", "acc_anychatcolor"];
+    let grants = grants.map(|grant| (grant.to_owned(), Grant::Held));
+    Account {
+        rank: Rank {
+            permissions: grants.into(),
+            ..Rank::default()
+        },
+        ..sample::account(2)
+    }
+}
+
+/// One box, on its way through the file.
+struct Bench {
+    house: House,
+    editor: Editor,
+    author: Account,
+    arrangement: Arrangement,
+    behaviour: &'static str,
+    shown: FloorItem,
+    setup: Setup,
+    is_fresh: bool,
+    /// Whether what became of it last is not what became of the emulator's: see [`Bench::read`] and
+    /// [`Bench::save`].
+    is_apart: bool,
+    answer: String,
+    /// Where the two are not the same.
+    faults: Vec<String>,
+}
+
+impl Bench {
+    fn kind(&self) -> BoxKind {
+        self.setup.kind()
+    }
+
+    fn another(&mut self) {
+        self.setup = Setup::fresh(self.kind());
+        self.is_fresh = true;
+        self.is_apart = false;
+    }
+
+    /// A text that cannot be read is as if nobody had set the box here. The emulator does any of several
+    /// things, and with a delay that is none keeps it for one of the boxes.
+    fn read(&mut self, text: &str) {
+        let setup = stored::read(self.kind(), text, &self.arrangement);
+        self.is_apart = setup.is_none()
+            || (self.behaviour == "wf_act_kick_user" && text.contains(r#""delay":-4"#));
+        self.setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
+        self.is_fresh = false;
+    }
+
+    /// A form that is refused changes nothing here. The emulator has changed some of the box by the time
+    /// it refuses it.
+    fn save(&mut self, body: &str) {
+        let body = bytes(body);
+        self.is_apart = false;
+        let family = self.kind().family();
+        let form = form::read(&mut PacketReader::new(&body), family);
+        let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
+            let care = &self.house.wired;
+            care.word(&mut form, &self.author, &self.editor, 100, 0);
+            form.read(&self.setup, &self.arrangement, FormLimits::default())
+        });
+        let answer = match read {
+            Ok(setup) => {
+                self.setup = setup;
+                self.is_fresh = false;
+                Some(sheet::saved())
+            }
+            Err(fault) => {
+                self.is_apart = true;
+                sheet::refused(fault)
+            }
+        };
+        self.answer = answer.map_or_else(|| "-".to_owned(), |answer| line_of(&answer.unwrap()));
+    }
+
+    /// Compares what a client is shown. The emulator has the furniture whose looks it has recorded in
+    /// no order, and it is put in one.
+    fn compare_sheet(&mut self, line: usize, ours: &str, theirs: &str) {
+        if self.behaviour.contains("match_snap") {
+            self.compare(
+                line,
+                &with_picks_in_order(ours),
+                &with_picks_in_order(theirs),
+            );
+        } else {
+            self.compare(line, ours, theirs);
+        }
+    }
+
+    fn compare(&mut self, line: usize, ours: &str, theirs: &str) {
+        if ours != theirs {
+            let mut fault = String::new();
+            let name = self.behaviour;
+            write!(
+                fault,
+                "{name}, line {line}\nours   {ours}\ntheirs {theirs}\n"
+            )
+            .unwrap();
+            self.faults.push(fault);
+        }
+    }
+}
+
+/// What a box is written down as, without what makes no difference: the order of furniture that was
+/// recorded, a piece that is there twice, and a text that is not there at all.
+fn in_order(text: &str) -> String {
+    let mut fields: serde_json::Map<String, Value> = serde_json::from_str(text).unwrap();
+    if let Some(Value::Array(settings)) = fields.get_mut("settings") {
+        settings.sort_by_key(|was| was["item_id"].as_i64());
+    }
+    if let Some(Value::Array(ids)) = fields.get_mut("itemIds") {
+        ids.dedup();
+    }
+    fields.retain(|_, value| *value != Value::String(String::new()));
+    Value::Object(fields).to_string()
+}
+
+/// A sheet with the furniture on it sorted: how many pieces can be picked comes first, and then how many
+/// there are.
+fn with_picks_in_order(sheet: &str) -> String {
+    let (header, body) = sheet.split_once(' ').unwrap();
+    let (count, rest) = body[8..].split_at(8);
+    let count = usize::from_str_radix(count, 16).unwrap();
+    let (picks, rest) = rest.split_at(8 * count);
+    let mut picks: Vec<&str> = (0..count).map(|at| &picks[8 * at..8 * at + 8]).collect();
+    picks.sort_unstable();
+    format!("{header} {} {count} {picks:?} {rest}", &body[..8])
+}
+
+/// A packet as the file has it: its number, and the rest of it.
+fn line_of(packet: &polaris_protocol::Packet) -> String {
+    let frame = crate::hex(packet);
+    let header = u16::from_str_radix(&frame[8..12], 16).unwrap();
+    format!("{header} {}", &frame[12..])
+}
+
+fn bytes(hex: &str) -> Vec<u8> {
+    let byte = |index: usize| u8::from_str_radix(&hex[2 * index..2 * index + 2], 16).unwrap();
+    (0..hex.len().div_euclid(2)).map(byte).collect()
+}
+
+#[test]
+fn boxes_are_shown_and_written_down_the_same() {
+    // The hotel the file is from has room for longer goodbyes than most.
+    let settings = [("hotel.wired.message.max_length", "500")];
+    let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
+    let house = House::new(&Settings::new(settings.into()));
+    let any = item(500, 20, "default", "0", Mount::Floor);
+    let mut bench = Bench {
+        editor: Editor::new(&house.chat, Vec::new(), Vec::new()),
+        house,
+        author: author(),
+        arrangement: arrangement(),
+        behaviour: "",
+        shown: floor_item(any, (3, 3), 0.0, 0),
+        setup: Setup::fresh(BoxKind::named("wf_trg_enter_room").unwrap()),
+        is_fresh: true,
+        is_apart: false,
+        answer: String::new(),
+        faults: Vec::new(),
+    };
+    for (index, line) in GOLDEN.lines().enumerate() {
+        let line_number = index + 1;
+        let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
+        match word {
+            "#" => {}
+            "box" => {
+                let (behaviour, id) = rest.split_once(' ').unwrap();
+                bench.behaviour = behaviour;
+                bench.shown.item.id = ItemId::new(id.parse().unwrap());
+                bench.setup = Setup::fresh(BoxKind::named(behaviour).unwrap());
+                bench.is_fresh = true;
+            }
+            "again" => {
+                bench.another();
+            }
+            "=" | ":" if rest == "!" || bench.is_apart => {}
+            ":" => {
+                let ours = sheet::sheet(
+                    &bench.shown,
+                    &bench.setup,
+                    bench.is_fresh,
+                    true,
+                    &bench.arrangement,
+                );
+                bench.compare_sheet(line_number, &line_of(&ours.unwrap()), rest);
+            }
+            "=" => {
+                let ours = in_order(&stored::write(&bench.setup));
+                let theirs = in_order(&crate::Fields(rest.split('\t')).unescaped());
+                bench.compare(line_number, &ours, &theirs);
+            }
+            "<" => bench.read(&crate::Fields(rest.split('\t')).unescaped()),
+            ">" => bench.save(rest),
+            "*" => {
+                let ours = bench.answer.clone();
+                bench.compare(line_number, &ours, rest);
+            }
+            _ => panic!("what is this: {line}"),
+        }
+    }
+    assert!(
+        bench.faults.is_empty(),
+        "{} faults\n{}",
+        bench.faults.len(),
+        bench
+            .faults
+            .iter()
+            .take(400)
+            .fold(String::new(), |all, fault| all + fault + "\n")
+    );
+}

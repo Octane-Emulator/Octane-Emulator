@@ -12,6 +12,9 @@
 //! 7. the number the client is told when it is put down;
 //! 8. what the client is shown for each of the states `0`, `2`, `abc` and `3:4;1`, or `special`
 //!    where that is in a format of its own.
+//!
+//! `tests/golden/furniture_wired.txt` has one as well: the name, and `toggled` if wired puts it in other
+//! states, `left` if it does not, and `wired` if it is wired itself.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -21,6 +24,7 @@ use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::PacketReader;
 
 const GOLDEN: &str = include_str!("../../golden/furniture_kinds.txt");
+const WIRED: &str = include_str!("../../golden/furniture_wired.txt");
 
 fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
     Item {
@@ -136,4 +140,16 @@ fn every_kind_is_what_it_is_in_the_reference_implementation() {
     }
     assert_eq!(kinds.count(), 603);
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn wired_leaves_the_same_kinds_alone_as_in_the_reference_implementation() {
+    let kinds = WIRED.lines().filter(|line| !line.starts_with('#'));
+    let is_wrong = |line: &&str| {
+        let (name, theirs) = line.split_once(' ').unwrap();
+        Kind::named(name).resists_wired == (theirs == "toggled")
+    };
+    let wrong: Vec<&str> = kinds.clone().filter(is_wrong).collect();
+    assert_eq!(kinds.count(), 603);
+    assert!(wrong.is_empty(), "{wrong:?}");
 }

@@ -1,0 +1,620 @@
+//! Reading a form somebody has filled in to set a box.
+
+use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
+use super::setup::{
+    Aspects, Beat, Check, Condition, Deed, Delay, Effect, Extra, Keyword, Looks, Matching, Message,
+    Quantifier, Setup, Snapshot, Tally, Trigger, Watch,
+};
+use super::sheet;
+use super::source::{FurniSource, Picks, UserSource};
+use crate::furniture::{Arrangement, Item, ItemId, Nature};
+
+/// The longest delay the client's form has, in half seconds.
+const LONGEST_DELAY: i32 = 120;
+
+/// The longest time the clocks can be compared with, in half seconds: a day.
+const LONGEST_TIME: i32 = 172_800;
+
+/// A form as somebody has filled it in. What is not on the form of a box is not looked at.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Form {
+    /// What was chosen on it, in the order the form has it.
+    pub numbers: Vec<i32>,
+    /// What was typed.
+    pub text: String,
+    /// The furniture that was picked. What hangs on a wall has its number below zero.
+    pub picks: Vec<i32>,
+    /// The furniture that was picked as the second lot.
+    pub second_picks: Vec<i32>,
+    /// Where furniture comes from, by the client's numbers.
+    pub furni_sources: Vec<i32>,
+    /// Where people come from, by the client's numbers.
+    pub user_sources: Vec<i32>,
+    /// How long an effect waits, as the client writes it.
+    pub delay: i32,
+    /// Whether a condition has to hold for all it is about, by the client's number.
+    pub quantifier: i32,
+    /// What was typed, as much of it as anybody can say.
+    pub keyword: String,
+    /// What was typed, as a message may say it in this hotel.
+    pub message: String,
+    /// What was typed, as somebody who is shown out may be told it.
+    pub farewell: String,
+    /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
+    pub bubble: i32,
+}
+
+/// How far people may go in setting boxes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FormLimits {
+    /// How many pieces of furniture they may pick for one.
+    pub picks: usize,
+    /// How long an effect may wait, in half seconds.
+    pub delay: i32,
+}
+
+impl Default for FormLimits {
+    fn default() -> Self {
+        Self {
+            picks: 20,
+            delay: LONGEST_DELAY,
+        }
+    }
+}
+
+/// Why a box could not be set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fault {
+    /// Too much furniture was picked, which the client does not allow by itself.
+    TooManyPicks,
+    /// The furniture is to come from somewhere it cannot for this box.
+    FurniSource,
+    /// The people are to come from somewhere they cannot.
+    UserSource,
+    /// The delay is none there is.
+    Delay,
+    /// The delay is longer than this hotel allows.
+    DelayTooLong,
+    /// A piece that was picked is not in the room.
+    Missing(ItemId),
+    /// Something other than conditions was picked for an extra that is about them.
+    NotConditions,
+    /// Something is missing from the form of a box of this family.
+    Incomplete(Family),
+    /// The form for a box of this family could not be read at all.
+    Malformed(Family),
+    /// There is no such effect or extra in the room.
+    NoSuchBox(ItemId),
+}
+
+impl Fault {
+    /// What whoever filled in the form is told: a key into the client's own texts, or a sentence. It
+    /// is nothing for what no client of ours sends.
+    #[must_use]
+    pub fn text(self) -> Option<String> {
+        const fn named(family: Family) -> &'static str {
+            match family {
+                Family::Trigger => "trigger",
+                Family::Effect | Family::Extra => "effect",
+                Family::Condition => "condition",
+            }
+        }
+        Some(match self {
+            Self::TooManyPicks => return None,
+            Self::FurniSource => "wiredfurni.error.invalid_furni_source".to_owned(),
+            Self::UserSource => "wiredfurni.error.invalid_user_source".to_owned(),
+            Self::Delay => "wiredfurni.error.invalid_delay".to_owned(),
+            Self::DelayTooLong => "Delay too long".to_owned(),
+            Self::Missing(id) => format!("Item {id} not found"),
+            Self::NotConditions => "wiredfurni.error.condition_evaluation_furni".to_owned(),
+            Self::Incomplete(family) => {
+                format!("There was an error while saving that {}", named(family))
+            }
+            Self::Malformed(family) => format!("Invalid wired {} settings", named(family)),
+            Self::NoSuchBox(id) => {
+                format!("Wired effect/extra with item id {id} not found in room")
+            }
+        })
+    }
+}
+
+/// A form that is being read, with its sources filled in and its picks made out.
+struct Reading<'a> {
+    form: &'a Form,
+    arrangement: &'a Arrangement,
+    kind: BoxKind,
+    picks: Vec<ItemId>,
+    second_picks: Vec<ItemId>,
+    furni_sources: Vec<i32>,
+}
+
+impl Form {
+    /// Reads the form for a box that was set to something `before`.
+    ///
+    /// # Errors
+    ///
+    /// The [`Fault`] in it, if the box cannot be set that way.
+    pub fn read(
+        &self,
+        before: &Setup,
+        arrangement: &Arrangement,
+        limits: FormLimits,
+    ) -> Result<Setup, Fault> {
+        let most = limits.picks.max(1);
+        if self.picks.len() > most || self.second_picks.len() > most {
+            return Err(Fault::TooManyPicks);
+        }
+        let kind = before.kind();
+        let reading = Reading {
+            form: self,
+            arrangement,
+            kind,
+            picks: made_out(&self.picks, kind, arrangement),
+            second_picks: made_out(&self.second_picks, kind, arrangement),
+            furni_sources: self.checked_sources(before)?,
+        };
+        match kind {
+            BoxKind::Trigger(kind) => reading.trigger(kind).map(Setup::Trigger),
+            BoxKind::Effect(kind) => {
+                let delay = Delay::of(self.delay)
+                    .filter(|delay| delay.number() <= LONGEST_DELAY)
+                    .ok_or(Fault::Delay)?;
+                let deed = reading.deed(kind)?;
+                if delay.number() > limits.delay {
+                    return Err(Fault::DelayTooLong);
+                }
+                Ok(Setup::Effect(Effect { delay, deed }))
+            }
+            BoxKind::Condition { what, is_negated } => {
+                let check = reading.check(what)?;
+                Ok(Setup::Condition(Condition { is_negated, check }))
+            }
+            BoxKind::Extra(kind) => reading.extra(kind, before).map(Setup::Extra),
+        }
+    }
+
+    /// The sources of furniture, one for each lot the box is about, if they are all allowed. One that
+    /// is not is let through where it is what the box was set to already.
+    fn checked_sources(&self, before: &Setup) -> Result<Vec<i32>, Fault> {
+        let lots = before.kind().traits().furni;
+        let mut sources = self.furni_sources.clone();
+        if !lots.is_empty() {
+            let usual = lots
+                .iter()
+                .skip(sources.len())
+                .map(|lot| lot.usual.number());
+            sources.extend(usual);
+            sources.truncate(lots.len());
+        }
+        let stored = sheet::furni_sources(before);
+        for (index, (lot, &source)) in lots.iter().zip(&sources).enumerate() {
+            let is_allowed = lot.allowed.iter().any(|allowed| allowed.number() == source);
+            if !is_allowed && stored.get(index) != Some(&source) {
+                return Err(Fault::FurniSource);
+            }
+        }
+
+        // Nothing here brings along somebody who was walked up to or clicked.
+        let has_people = before.kind().traits().has_people;
+        let users = self
+            .user_sources
+            .iter()
+            .take(if has_people { 1 } else { usize::MAX });
+        let is_absent = |&source: &i32| {
+            matches!(
+                UserSource::of(source),
+                Some(UserSource::Reached | UserSource::Clicked)
+            )
+        };
+        if users.copied().any(|source| is_absent(&source)) {
+            return Err(Fault::UserSource);
+        }
+        Ok(sources)
+    }
+}
+
+/// The pieces of furniture some numbers stand for, each once.
+///
+/// What hangs on a wall is only made out where it can be picked, and if it is there. Whatever else is
+/// not there is for the box to say something about.
+fn made_out(numbers: &[i32], kind: BoxKind, arrangement: &Arrangement) -> Vec<ItemId> {
+    let takes_walls = kind.traits().takes_walls();
+    let mut items = Vec::with_capacity(numbers.len());
+    for &number in numbers {
+        let item = if number > 0 {
+            Some(ItemId::new(number))
+        } else {
+            number
+                .checked_neg()
+                .map(ItemId::new)
+                .filter(|&id| takes_walls && arrangement.wall_item(id).is_some())
+        };
+        items.extend(item.filter(|item| !items.contains(item)));
+    }
+    items
+}
+
+impl Reading<'_> {
+    fn number(&self, index: usize) -> Option<i32> {
+        self.form.numbers.get(index).copied()
+    }
+
+    fn is_ticked(&self, index: usize) -> bool {
+        self.number(index) == Some(1)
+    }
+
+    fn incomplete(&self) -> Fault {
+        Fault::Incomplete(self.kind.family())
+    }
+
+    fn quantifier(&self) -> Quantifier {
+        if self.form.quantifier == 1 {
+            Quantifier::Any
+        } else {
+            Quantifier::All
+        }
+    }
+
+    fn item(&self, id: ItemId) -> Option<&Item> {
+        let floor = self.arrangement.floor_item(id).map(|item| &item.item);
+        floor.or_else(|| self.arrangement.wall_item(id).map(|item| &item.item))
+    }
+
+    /// The source of one lot of furniture.
+    fn furni_source(&self, lot: usize) -> FurniSource {
+        let number = self.furni_sources.get(lot).copied().unwrap_or_default();
+        FurniSource::of(number).unwrap_or_default()
+    }
+
+    /// Whom the box is about.
+    fn users(&self) -> UserSource {
+        let number = self.form.user_sources.first().copied();
+        number.and_then(UserSource::of).unwrap_or_default()
+    }
+
+    /// The source of the furniture of a box that is about one lot of it, and knows no second.
+    fn only_source(&self) -> FurniSource {
+        match self.furni_source(0) {
+            FurniSource::SecondPicks => FurniSource::Trigger,
+            source => source,
+        }
+    }
+
+    /// The furniture the box is about, without what is not there.
+    fn furni(&self) -> Picks {
+        self.furni_from(self.only_source())
+    }
+
+    /// The furniture from some source. Whoever picks something means it, though they leave the source
+    /// at what set the trigger off.
+    fn furni_from(&self, mut source: FurniSource) -> Picks {
+        if source == FurniSource::Trigger && !self.picks.is_empty() {
+            source = FurniSource::Picked;
+        }
+        let items = if source == FurniSource::Picked {
+            self.present(&self.picks)
+        } else {
+            Vec::new()
+        };
+        Picks { source, items }
+    }
+
+    /// The furniture an effect is about, all of which has to be there.
+    fn furni_present(&self) -> Result<Picks, Fault> {
+        // An effect that is said to be about a second lot is about nothing.
+        let picks = self.furni_from(self.furni_source(0));
+        if picks.source == FurniSource::Picked {
+            self.demand_all()?;
+        }
+        Ok(picks)
+    }
+
+    fn demand_all(&self) -> Result<(), Fault> {
+        let missing = self.picks.iter().find(|&&id| self.item(id).is_none());
+        missing.map_or(Ok(()), |&id| Err(Fault::Missing(id)))
+    }
+
+    fn present(&self, items: &[ItemId]) -> Vec<ItemId> {
+        let items = items.iter().copied();
+        items.filter(|&id| self.item(id).is_some()).collect()
+    }
+
+    /// Where the furniture a trigger is about comes from. Nothing comes along with a signal to it.
+    fn trigger_source(&self) -> FurniSource {
+        match self.furni_source(0) {
+            source @ (FurniSource::Picked | FurniSource::Selector) => source,
+            _ => FurniSource::Trigger,
+        }
+    }
+
+    fn watch(&self) -> Watch {
+        let states = self.picks.iter().filter_map(|&id| {
+            let item = self.item(id)?;
+            Some((id, item.state.clone()))
+        });
+        Watch {
+            only_saved: self.is_ticked(0),
+            source: self.trigger_source(),
+            states: states.collect(),
+        }
+    }
+
+    fn trigger(&self, kind: TriggerKind) -> Result<Trigger, Fault> {
+        let time = |beat: Beat| {
+            let steps = self.number(0).ok_or_else(|| self.incomplete())?;
+            Ok(beat.steps(steps))
+        };
+        Ok(match kind {
+            TriggerKind::Says => {
+                let matching = match self.number(1) {
+                    Some(1) => Matching::Whole,
+                    Some(2) => Matching::Anything,
+                    _ => Matching::Contains,
+                };
+                Trigger::Says(Keyword {
+                    key: if matching == Matching::Anything {
+                        String::new()
+                    } else {
+                        self.form.keyword.clone()
+                    },
+                    matching,
+                    by_owner: self.is_ticked(0),
+                    is_hidden: self.is_ticked(2),
+                })
+            }
+            TriggerKind::WalksOn => Trigger::WalksOn(self.furni_from(self.trigger_source())),
+            TriggerKind::WalksOff => Trigger::WalksOff(self.furni_from(self.trigger_source())),
+            TriggerKind::Clicks => Trigger::Clicks(self.furni_from(self.trigger_source())),
+            TriggerKind::Toggled => Trigger::Toggled(self.watch()),
+            TriggerKind::Changed => Trigger::Changed(self.watch()),
+            TriggerKind::Every => Trigger::Every(Beat::Normal, time(Beat::Normal)?),
+            TriggerKind::EveryShort => Trigger::Every(Beat::Short, time(Beat::Short)?),
+            TriggerKind::EveryLong => Trigger::Every(Beat::Long, time(Beat::Long)?),
+            TriggerKind::At => {
+                // This one can be right when the clocks are started.
+                let is_at_once = self.number(0).is_some_and(|steps| steps < 1);
+                let time = time(Beat::Normal)?;
+                Trigger::At(Beat::Normal, if is_at_once { 0 } else { time })
+            }
+            TriggerKind::AtLong => Trigger::At(Beat::Long, time(Beat::Long)?),
+            TriggerKind::Enters => Trigger::Enters(self.form.text.clone()),
+            TriggerKind::Leaves => Trigger::Leaves(self.form.text.clone()),
+        })
+    }
+
+    fn deed(&self, kind: EffectKind) -> Result<Deed, Fault> {
+        Ok(match kind {
+            EffectKind::Toggle => {
+                self.demand_all()?;
+                Deed::Toggle {
+                    // This one remembers what was picked, whatever it is about.
+                    picks: Picks {
+                        items: self.picks.clone(),
+                        ..self.furni_from(self.furni_source(0))
+                    },
+                    backwards: self.is_ticked(0),
+                }
+            }
+            EffectKind::Shuffle => Deed::Shuffle(self.furni_present()?),
+            EffectKind::ResetTimers => Deed::ResetTimers,
+            EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
+                message: Message {
+                    text: self.form.message.clone(),
+                    users: self.users(),
+                    to_everybody: self.is_ticked(0),
+                    bubble: self.form.bubble,
+                    width: self.number(2).and_then(Message::width_of),
+                },
+                is_negative: kind == EffectKind::SayOtherwise,
+            },
+            EffectKind::Teleport => Deed::Teleport {
+                picks: self.furni_present()?,
+                users: self.users(),
+                is_fast: self.is_ticked(0),
+            },
+            EffectKind::Kick => Deed::Kick {
+                users: self.users(),
+                message: self.form.farewell.clone(),
+            },
+            EffectKind::Call | EffectKind::CallOtherwise => Deed::Call {
+                picks: self.furni_present()?,
+                is_negative: kind == EffectKind::CallOtherwise,
+            },
+        })
+    }
+
+    fn check(&self, kind: CheckKind) -> Result<Check, Fault> {
+        let for_all = |is_for_all| {
+            if is_for_all {
+                Quantifier::All
+            } else {
+                Quantifier::Any
+            }
+        };
+        Ok(match kind {
+            CheckKind::Matches => Check::Matches(self.snapshot()?),
+            CheckKind::Stands => Check::Stands {
+                picks: self.furni(),
+                users: self.users(),
+                quantifier: self.quantifier(),
+            },
+            CheckKind::Occupied => Check::Occupied {
+                picks: self.furni(),
+                quantifier: match self.kind {
+                    // The form of the opposite has its choices the other way round.
+                    BoxKind::Condition {
+                        is_negated: true, ..
+                    } => for_all(self.number(0) == Some(0)),
+                    _ => for_all(self.is_ticked(0)),
+                },
+            },
+            CheckKind::Covered => {
+                self.number(0).ok_or_else(|| self.incomplete())?;
+                Check::Covered {
+                    picks: self.furni(),
+                    quantifier: for_all(self.is_ticked(0)),
+                }
+            }
+            CheckKind::Before => Check::Before(self.time()?),
+            CheckKind::After => Check::After(self.time()?),
+            CheckKind::Crowd => {
+                let (Some(one), Some(other)) = (self.number(0), self.number(1)) else {
+                    return Err(self.incomplete());
+                };
+                Check::crowd(one, other, self.users())
+            }
+            CheckKind::Alike => self.alike(),
+        })
+    }
+
+    /// The form counts from one and not from zero.
+    fn time(&self) -> Result<u32, Fault> {
+        let time = self.number(0).ok_or_else(|| self.incomplete())?;
+        let time = time.saturating_sub(1).clamp(0, LONGEST_TIME);
+        Ok(time.unsigned_abs())
+    }
+
+    fn snapshot(&self) -> Result<Snapshot, Fault> {
+        if self.form.numbers.len() < 3 {
+            return Err(self.incomplete());
+        }
+        let looks: Vec<Looks> = self
+            .picks
+            .iter()
+            .filter_map(|&id| Looks::of(id, self.arrangement))
+            .collect();
+        let mut source = self.furni_source(0);
+        if source == FurniSource::Trigger && !looks.is_empty() {
+            source = FurniSource::Picked;
+        }
+        Ok(Snapshot {
+            aspects: Aspects {
+                state: self.is_ticked(0),
+                rotation: self.is_ticked(1),
+                position: self.is_ticked(2),
+                altitude: self.is_ticked(3),
+            },
+            source,
+            quantifier: self.quantifier(),
+            looks,
+        })
+    }
+
+    fn alike(&self) -> Check {
+        let sources = [self.furni_source(0), self.furni_source(1)];
+        // Either lot may be compared with itself, so each is kept if either is from it.
+        let kept = |lot: FurniSource, picks: &[ItemId]| {
+            if sources.contains(&lot) {
+                self.present(picks)
+            } else {
+                Vec::new()
+            }
+        };
+        let [first, second] = sources;
+        Check::Alike {
+            picks: Picks {
+                source: first,
+                items: kept(FurniSource::Picked, &self.picks),
+            },
+            others: Picks {
+                source: second,
+                items: kept(FurniSource::SecondPicks, &self.second_picks),
+            },
+            quantifier: self.quantifier(),
+        }
+    }
+
+    fn extra(&self, kind: ExtraKind, before: &Setup) -> Result<Extra, Fault> {
+        let number = |index: usize, otherwise: i32| self.number(index).unwrap_or(otherwise);
+        Ok(match kind {
+            ExtraKind::Random => Extra::random(number(1, 1), number(0, 0)),
+            ExtraKind::Unseen => Extra::Unseen,
+            ExtraKind::InOrder => Extra::InOrder,
+            ExtraKind::Limit => {
+                let (times, window) = match before {
+                    Setup::Extra(Extra::Limit { times, window }) => (*times, *window),
+                    _ => (1, 0),
+                };
+                let window = i32::try_from(window).unwrap_or(i32::MAX);
+                let steps = self.number(1).map(|steps| steps.saturating_mul(500));
+                Extra::limit(number(0, i32::from(times)), steps.unwrap_or(window))
+            }
+            ExtraKind::OrEval => {
+                let picks = self.condition_picks()?;
+                // The client has one choice for the three that go with a number.
+                let tally = match number(0, 0) {
+                    -1 => 4 + number(1, 1).clamp(0, 2),
+                    tally => tally,
+                };
+                let tally = Tally::of(tally).unwrap_or_default();
+                let previous = match before {
+                    Setup::Extra(Extra::OrEval { value, .. }) => i32::from(*value),
+                    _ => 1,
+                };
+                Extra::OrEval {
+                    tally,
+                    value: tally.value(number(2, previous)),
+                    picks,
+                }
+            }
+        })
+    }
+
+    /// The conditions an extra is about, and nothing else.
+    fn condition_picks(&self) -> Result<Picks, Fault> {
+        let source = self.only_source();
+        if source != FurniSource::Picked {
+            return Ok(Picks {
+                source,
+                items: Vec::new(),
+            });
+        }
+        let is_condition = |id: &ItemId| {
+            self.item(*id)
+                .is_some_and(|item| is_condition(item.definition.kind.nature))
+        };
+        if !self.picks.iter().all(is_condition) {
+            return Err(Fault::NotConditions);
+        }
+        Ok(Picks {
+            source,
+            items: self.picks.clone(),
+        })
+    }
+}
+
+/// Whether something can be picked for an extra that is about conditions: they, and extras as well.
+#[must_use]
+pub(super) const fn is_condition(nature: Nature) -> bool {
+    match nature {
+        Nature::Wired(Some(kind)) => {
+            matches!(kind.family(), Family::Condition | Family::Extra)
+        }
+        _ => false,
+    }
+}
+
+impl Looks {
+    /// How something in a room is now, if it is there.
+    #[must_use]
+    pub fn of(id: ItemId, arrangement: &Arrangement) -> Option<Self> {
+        if let Some(floor) = arrangement.floor_item(id) {
+            return Some(Self {
+                id,
+                state: floor.item.state.clone(),
+                rotation: floor.rotation.rotation(),
+                square: (floor.position.x, floor.position.y),
+                z: floor.z,
+                wall: None,
+            });
+        }
+        arrangement.wall_item(id).map(|wall| Self {
+            id,
+            state: wall.item.state.clone(),
+            rotation: 0,
+            square: (0, 0),
+            z: 0.0,
+            wall: Some(wall.place.as_str().to_owned()),
+        })
+    }
+}

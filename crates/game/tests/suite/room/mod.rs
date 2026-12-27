@@ -10,3 +10,4 @@ mod pet_fidelity;
 mod pets;
 mod running;
 mod stage;
+mod wired;

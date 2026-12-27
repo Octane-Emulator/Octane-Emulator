@@ -1,0 +1,829 @@
+//! What a box is set to.
+//!
+//! Each kind of box has a variant with just what can be set on one, so that a [`Setup`] says by itself
+//! what [kind](Setup::kind) of box it is for.
+
+use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
+use super::source::{FurniSource, Picks, UserSource};
+use crate::furniture::ItemId;
+
+/// What a box is set to.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Setup {
+    /// A trigger.
+    Trigger(Trigger),
+    /// An effect.
+    Effect(Effect),
+    /// A condition.
+    Condition(Condition),
+    /// An extra.
+    Extra(Extra),
+}
+
+/// What a trigger waits for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Trigger {
+    /// Somebody says something.
+    Says(Keyword),
+    /// Somebody walks onto some furniture.
+    WalksOn(Picks),
+    /// Somebody walks off some furniture.
+    WalksOff(Picks),
+    /// Somebody clicks some furniture.
+    Clicks(Picks),
+    /// Somebody changes the state of some furniture by using it.
+    Toggled(Watch),
+    /// The state of some furniture changes, whoever or whatever did it.
+    Changed(Watch),
+    /// So many thousandths of a second go by, again and again.
+    Every(Beat, u32),
+    /// So many thousandths of a second have gone by since the clocks of the room were started. It is
+    /// [`Long`](Beat::Long) or [`Normal`](Beat::Normal).
+    At(Beat, u32),
+    /// Somebody comes in: whoever has this name, or anybody if there is none.
+    Enters(String),
+    /// Somebody leaves, by name as well.
+    Leaves(String),
+}
+
+/// What somebody has to say.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Keyword {
+    /// The words.
+    pub key: String,
+    /// What has to be the same.
+    pub matching: Matching,
+    /// Whether only the owner of the room can say it.
+    pub by_owner: bool,
+    /// Whether nobody hears it when it is said.
+    pub is_hidden: bool,
+}
+
+/// How a line is compared with a [`Keyword`]. Capitals make no difference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Matching {
+    /// The words are somewhere in it.
+    #[default]
+    Contains,
+    /// It is the words and nothing else.
+    Whole,
+    /// Anything will do.
+    Anything,
+}
+
+/// Furniture whose state is watched.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Watch {
+    /// Whether it matters only when it comes to the state it was in when the box was set.
+    pub only_saved: bool,
+    /// Where the furniture is found.
+    pub source: FurniSource,
+    /// What was picked, and the state it was in.
+    pub states: Vec<(ItemId, String)>,
+}
+
+/// In what steps a time can be set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Beat {
+    /// Fractions of a second, up to half of one.
+    Short,
+    /// Half seconds.
+    Normal,
+    /// Five seconds at a time.
+    Long,
+}
+
+impl Beat {
+    /// How many thousandths of a second a step is.
+    #[must_use]
+    pub const fn step(self) -> u32 {
+        match self {
+            Self::Short => 50,
+            Self::Normal => 500,
+            Self::Long => 5_000,
+        }
+    }
+
+    /// The longest time that can be set.
+    #[must_use]
+    pub const fn longest(self) -> u32 {
+        match self {
+            Self::Short => 500,
+            Self::Normal | Self::Long => 86_400_000,
+        }
+    }
+
+    /// The time of so many steps: one at least, and no longer than the longest.
+    #[must_use]
+    pub fn steps(self, steps: i32) -> u32 {
+        let steps = u32::try_from(steps).unwrap_or_default().max(1);
+        steps.saturating_mul(self.step()).min(self.longest())
+    }
+}
+
+/// How long an effect waits, as the client has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Delay(i32);
+
+/// How many pieces of fifty thousandths of a second there are in half of one.
+const PULSES_IN_HALF_A_SECOND: u32 = 10;
+
+/// How many thousandths of a second such a piece is.
+const PULSE: i32 = 50;
+
+impl Delay {
+    /// The longest one that can be set to the thousandth, which is a minute.
+    const LONGEST_FINE: i32 = -60_000;
+
+    /// The delay the client writes this way: half seconds from zero up, and below that thousandths of
+    /// a second, in steps of fifty. There is none for a number that is neither.
+    #[must_use]
+    pub const fn of(number: i32) -> Option<Self> {
+        let is_sound = number >= 0 || (number >= Self::LONGEST_FINE && number % PULSE == 0);
+        if is_sound { Some(Self(number)) } else { None }
+    }
+
+    /// As the client writes it.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        self.0
+    }
+
+    /// Whether there is any.
+    #[must_use]
+    pub const fn is_some(self) -> bool {
+        self.0 != 0
+    }
+
+    /// In pieces of fifty thousandths of a second.
+    #[must_use]
+    pub const fn pulses(self) -> u64 {
+        let length = self.0.unsigned_abs();
+        if self.0 < 0 {
+            length.div_euclid(PULSE.unsigned_abs()) as u64
+        } else {
+            length as u64 * PULSES_IN_HALF_A_SECOND as u64
+        }
+    }
+}
+
+/// What an effect does, and when.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Effect {
+    /// How long it waits first.
+    pub delay: Delay,
+    /// What it does.
+    pub deed: Deed,
+}
+
+/// What an effect does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Deed {
+    /// It puts furniture in its next state, or the one before.
+    Toggle {
+        /// The furniture.
+        picks: Picks,
+        /// Whether it goes backwards.
+        backwards: bool,
+    },
+    /// It puts furniture in any of its states.
+    Shuffle(Picks),
+    /// It starts the clocks of the room again.
+    ResetTimers,
+    /// It shows people a message.
+    Say {
+        /// The message.
+        message: Message,
+        /// Whether it does so when the conditions are not met.
+        is_negative: bool,
+    },
+    /// It takes people to furniture.
+    Teleport {
+        /// The furniture. Each of them is taken to one piece of it.
+        picks: Picks,
+        /// The people.
+        users: UserSource,
+        /// Whether it takes half a second and not a second and a half.
+        is_fast: bool,
+    },
+    /// It shows people out.
+    Kick {
+        /// The people.
+        users: UserSource,
+        /// What they are told.
+        message: String,
+    },
+    /// It has the stacks go off that lie where some furniture is.
+    Call {
+        /// The furniture.
+        picks: Picks,
+        /// Whether it does so when the conditions are not met.
+        is_negative: bool,
+    },
+}
+
+/// A message people are shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Message {
+    /// What it says.
+    pub text: String,
+    /// Whom it is about.
+    pub users: UserSource,
+    /// Whether the whole room is shown it, and not only them.
+    pub to_everybody: bool,
+    /// The speech bubble it is shown in, by its number.
+    pub bubble: i32,
+    /// How wide the bubble is, by the client's number, if it is not for the client to say.
+    pub width: Option<u8>,
+}
+
+impl Message {
+    /// The speech bubble messages are shown in, unless somebody chooses another.
+    pub const USUAL_BUBBLE: i32 = 34;
+
+    /// The width of a speech bubble the client knows by a number, if there is one.
+    #[must_use]
+    pub fn width_of(number: i32) -> Option<u8> {
+        u8::try_from(number).ok().filter(|&width| width <= 2)
+    }
+}
+
+impl Default for Message {
+    fn default() -> Self {
+        Self {
+            text: String::new(),
+            users: UserSource::Trigger,
+            to_everybody: false,
+            bubble: Self::USUAL_BUBBLE,
+            width: None,
+        }
+    }
+}
+
+/// A condition.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Condition {
+    /// Whether it wants the opposite.
+    pub is_negated: bool,
+    /// What it looks at.
+    pub check: Check,
+}
+
+/// What a condition looks at.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Check {
+    /// Whether furniture is as it was when the box was set.
+    Matches(Snapshot),
+    /// Whether people are on furniture.
+    Stands {
+        /// The furniture.
+        picks: Picks,
+        /// The people.
+        users: UserSource,
+        /// Whether all of them have to be.
+        quantifier: Quantifier,
+    },
+    /// Whether there is anybody on furniture.
+    Occupied {
+        /// The furniture.
+        picks: Picks,
+        /// Whether it has to be so for all of it.
+        quantifier: Quantifier,
+    },
+    /// Whether there is furniture on top of furniture.
+    Covered {
+        /// The furniture below.
+        picks: Picks,
+        /// Whether it has to be so for all of it.
+        quantifier: Quantifier,
+    },
+    /// Whether the clocks of the room have not come to some time yet, in half seconds.
+    Before(u32),
+    /// Whether they are past it.
+    After(u32),
+    /// Whether there are so many people.
+    Crowd {
+        /// No fewer than this.
+        least: u16,
+        /// No more than this.
+        most: u16,
+        /// Which people. Whoever set the trigger off stands for everybody in the room.
+        users: UserSource,
+    },
+    /// Whether furniture is of the same sort as other furniture.
+    Alike {
+        /// The first lot.
+        picks: Picks,
+        /// What of it is compared with it.
+        others: Picks,
+        /// Whether it has to be so for all of the first.
+        quantifier: Quantifier,
+    },
+}
+
+/// Whether something has to be so for all or for any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Quantifier {
+    /// For all of them.
+    #[default]
+    All,
+    /// For one of them at least.
+    Any,
+}
+
+/// How some furniture was when a box was set.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Snapshot {
+    /// What about it matters.
+    pub aspects: Aspects,
+    /// Where the furniture is found that is compared.
+    pub source: FurniSource,
+    /// Whether all of it has to be the same.
+    pub quantifier: Quantifier,
+    /// How each piece was.
+    pub looks: Vec<Looks>,
+}
+
+/// What about a piece of furniture is compared with how it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a box to tick, and any goes with any"
+)]
+pub struct Aspects {
+    /// Its state.
+    pub state: bool,
+    /// Which way it faces.
+    pub rotation: bool,
+    /// Where it is.
+    pub position: bool,
+    /// How high it is.
+    pub altitude: bool,
+}
+
+/// How a piece of furniture was.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Looks {
+    /// The piece.
+    pub id: ItemId,
+    /// Its state.
+    pub state: String,
+    /// Which way it faced, by its number.
+    pub rotation: u8,
+    /// Where it was: a column, and a row.
+    pub square: (u16, u16),
+    /// How high it was.
+    pub z: f64,
+    /// Where on the wall it was, if it hung on one.
+    pub wall: Option<String>,
+}
+
+/// An extra.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Extra {
+    /// Only some of the effects go off, by chance.
+    Random {
+        /// How many.
+        pick: u8,
+        /// For how many times after one has gone off it is passed over.
+        skip: u8,
+    },
+    /// One effect goes off at a time, each before any does again.
+    Unseen,
+    /// How many of the conditions have to be met.
+    OrEval {
+        /// How many.
+        tally: Tally,
+        /// The number that goes with it.
+        value: u16,
+        /// The conditions it is about. The others all have to be met. If there are none here, it is
+        /// about all that lie with it.
+        picks: Picks,
+    },
+    /// The effects go off one after the other as they lie.
+    InOrder,
+    /// How often the stack may go off.
+    Limit {
+        /// So many times.
+        times: u8,
+        /// In so many thousandths of a second.
+        window: u32,
+    },
+}
+
+/// How many of some conditions have to be met.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tally {
+    /// All of them.
+    #[default]
+    All,
+    /// One at least.
+    Some,
+    /// One at least, but not all of them.
+    NotAll,
+    /// None.
+    None,
+    /// Fewer than a number.
+    Fewer,
+    /// As many as a number.
+    Exactly,
+    /// More than a number.
+    More,
+}
+
+impl Tally {
+    /// The tally the client knows by a number, if there is one.
+    #[must_use]
+    pub const fn of(number: i32) -> Option<Self> {
+        Some(match number {
+            0 => Self::All,
+            1 => Self::Some,
+            2 => Self::NotAll,
+            3 => Self::None,
+            4 => Self::Fewer,
+            5 => Self::Exactly,
+            6 => Self::More,
+            _ => return None,
+        })
+    }
+
+    /// The number the client knows it by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::All => 0,
+            Self::Some => 1,
+            Self::NotAll => 2,
+            Self::None => 3,
+            Self::Fewer => 4,
+            Self::Exactly => 5,
+            Self::More => 6,
+        }
+    }
+
+    /// The nearest number that makes sense with it: fewer than none there never are.
+    #[must_use]
+    pub fn value(self, number: i32) -> u16 {
+        let least = i32::from(self == Self::Fewer);
+        u16::try_from(number.clamp(least, 1_000)).unwrap_or_default()
+    }
+
+    /// Whether this many met of all there are is enough. Where there are none it always is.
+    #[must_use]
+    pub fn is_met(self, met: usize, of: usize, value: u16) -> bool {
+        let value = usize::from(value);
+        of == 0
+            || match self {
+                Self::All => met == of,
+                Self::Some => met > 0,
+                Self::NotAll => met > 0 && met < of,
+                Self::None => met == 0,
+                Self::Fewer => met < value,
+                Self::Exactly => met == value,
+                Self::More => met > value,
+            }
+    }
+}
+
+impl Setup {
+    /// What a box is set to that nobody has set.
+    #[must_use]
+    pub fn fresh(kind: BoxKind) -> Self {
+        match kind {
+            BoxKind::Trigger(kind) => Self::Trigger(Trigger::fresh(kind)),
+            BoxKind::Effect(kind) => Self::Effect(Effect {
+                delay: Delay::default(),
+                deed: Deed::fresh(kind),
+            }),
+            BoxKind::Condition { what, is_negated } => Self::Condition(Condition {
+                is_negated,
+                check: Check::fresh(what, is_negated),
+            }),
+            BoxKind::Extra(kind) => Self::Extra(Extra::fresh(kind)),
+        }
+    }
+
+    /// The kind of box it is for.
+    #[must_use]
+    pub const fn kind(&self) -> BoxKind {
+        match self {
+            Self::Trigger(trigger) => BoxKind::Trigger(trigger.kind()),
+            Self::Effect(effect) => BoxKind::Effect(effect.deed.kind()),
+            Self::Condition(condition) => BoxKind::Condition {
+                what: condition.check.kind(),
+                is_negated: condition.is_negated,
+            },
+            Self::Extra(extra) => BoxKind::Extra(extra.kind()),
+        }
+    }
+
+    /// Whether some furniture was picked for it.
+    #[must_use]
+    pub fn mentions(&self, id: ItemId) -> bool {
+        let has = |picks: &Picks| picks.items.contains(&id);
+        match self {
+            Self::Trigger(trigger) => match trigger {
+                Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
+                    has(picks)
+                }
+                Trigger::Toggled(watch) | Trigger::Changed(watch) => {
+                    watch.states.iter().any(|(item, _)| *item == id)
+                }
+                _ => false,
+            },
+            Self::Effect(effect) => effect.deed.picks().is_some_and(has),
+            Self::Condition(condition) => match &condition.check {
+                Check::Matches(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
+                Check::Alike { picks, others, .. } => has(picks) || has(others),
+                Check::Stands { picks, .. }
+                | Check::Occupied { picks, .. }
+                | Check::Covered { picks, .. } => has(picks),
+                Check::Before(_) | Check::After(_) | Check::Crowd { .. } => false,
+            },
+            Self::Extra(Extra::OrEval { picks, .. }) => has(picks),
+            Self::Extra(_) => false,
+        }
+    }
+
+    /// Leaves some furniture out, which is not in the room any more.
+    pub fn forget(&mut self, id: ItemId) {
+        let drop_from = |picks: &mut Picks| picks.items.retain(|item| *item != id);
+        match self {
+            Self::Trigger(trigger) => match trigger {
+                Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
+                    drop_from(picks);
+                }
+                Trigger::Toggled(watch) | Trigger::Changed(watch) => {
+                    watch.states.retain(|(item, _)| *item != id);
+                }
+                _ => {}
+            },
+            Self::Effect(effect) => {
+                if let Some(picks) = effect.deed.picks_mut() {
+                    drop_from(picks);
+                }
+            }
+            Self::Condition(condition) => match &mut condition.check {
+                Check::Matches(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
+                Check::Alike { picks, others, .. } => {
+                    drop_from(picks);
+                    drop_from(others);
+                }
+                Check::Stands { picks, .. }
+                | Check::Occupied { picks, .. }
+                | Check::Covered { picks, .. } => drop_from(picks),
+                Check::Before(_) | Check::After(_) | Check::Crowd { .. } => {}
+            },
+            Self::Extra(Extra::OrEval { picks, .. }) => drop_from(picks),
+            Self::Extra(_) => {}
+        }
+    }
+}
+
+impl Trigger {
+    fn fresh(kind: TriggerKind) -> Self {
+        match kind {
+            TriggerKind::Says => Self::Says(Keyword::default()),
+            TriggerKind::WalksOn => Self::WalksOn(Picks::default()),
+            TriggerKind::WalksOff => Self::WalksOff(Picks::default()),
+            TriggerKind::Clicks => Self::Clicks(Picks::default()),
+            TriggerKind::Toggled => Self::Toggled(Watch::default()),
+            TriggerKind::Changed => Self::Changed(Watch::default()),
+            TriggerKind::Every => Self::Every(Beat::Normal, Beat::Normal.steps(10)),
+            TriggerKind::EveryShort => Self::Every(Beat::Short, Beat::Short.steps(10)),
+            TriggerKind::EveryLong => Self::Every(Beat::Long, Beat::Long.steps(10)),
+            TriggerKind::At => Self::At(Beat::Normal, 0),
+            TriggerKind::AtLong => Self::At(Beat::Long, 0),
+            TriggerKind::Enters => Self::Enters(String::new()),
+            TriggerKind::Leaves => Self::Leaves(String::new()),
+        }
+    }
+
+    const fn kind(&self) -> TriggerKind {
+        match self {
+            Self::Says(_) => TriggerKind::Says,
+            Self::WalksOn(_) => TriggerKind::WalksOn,
+            Self::WalksOff(_) => TriggerKind::WalksOff,
+            Self::Clicks(_) => TriggerKind::Clicks,
+            Self::Toggled(_) => TriggerKind::Toggled,
+            Self::Changed(_) => TriggerKind::Changed,
+            Self::Every(Beat::Short, _) => TriggerKind::EveryShort,
+            Self::Every(Beat::Normal, _) => TriggerKind::Every,
+            Self::Every(Beat::Long, _) => TriggerKind::EveryLong,
+            Self::At(Beat::Long, _) => TriggerKind::AtLong,
+            Self::At(_, _) => TriggerKind::At,
+            Self::Enters(_) => TriggerKind::Enters,
+            Self::Leaves(_) => TriggerKind::Leaves,
+        }
+    }
+}
+
+impl Deed {
+    fn fresh(kind: EffectKind) -> Self {
+        let picks = Picks::default();
+        match kind {
+            EffectKind::Toggle => Self::Toggle {
+                picks,
+                backwards: false,
+            },
+            EffectKind::Shuffle => Self::Shuffle(picks),
+            EffectKind::ResetTimers => Self::ResetTimers,
+            EffectKind::Say | EffectKind::SayOtherwise => Self::Say {
+                message: Message::default(),
+                is_negative: kind == EffectKind::SayOtherwise,
+            },
+            EffectKind::Teleport => Self::Teleport {
+                picks,
+                users: UserSource::Trigger,
+                is_fast: false,
+            },
+            EffectKind::Kick => Self::Kick {
+                users: UserSource::Trigger,
+                message: String::new(),
+            },
+            EffectKind::Call | EffectKind::CallOtherwise => Self::Call {
+                picks,
+                is_negative: kind == EffectKind::CallOtherwise,
+            },
+        }
+    }
+
+    const fn kind(&self) -> EffectKind {
+        match self {
+            Self::Toggle { .. } => EffectKind::Toggle,
+            Self::Shuffle(_) => EffectKind::Shuffle,
+            Self::ResetTimers => EffectKind::ResetTimers,
+            Self::Say {
+                is_negative: false, ..
+            } => EffectKind::Say,
+            Self::Say { .. } => EffectKind::SayOtherwise,
+            Self::Teleport { .. } => EffectKind::Teleport,
+            Self::Kick { .. } => EffectKind::Kick,
+            Self::Call {
+                is_negative: false, ..
+            } => EffectKind::Call,
+            Self::Call { .. } => EffectKind::CallOtherwise,
+        }
+    }
+
+    /// Whether it is for when the conditions are not met.
+    pub(crate) const fn is_negative(&self) -> bool {
+        matches!(
+            self,
+            Self::Say {
+                is_negative: true,
+                ..
+            } | Self::Call {
+                is_negative: true,
+                ..
+            }
+        )
+    }
+
+    /// Whether it is about whoever set the trigger off, and does nothing if nobody did.
+    pub(crate) const fn needs_somebody(&self) -> bool {
+        match self {
+            Self::Say { message, .. } => matches!(message.users, UserSource::Trigger),
+            Self::Teleport { users, .. } | Self::Kick { users, .. } => {
+                matches!(users, UserSource::Trigger)
+            }
+            Self::Toggle { .. } | Self::Shuffle(_) | Self::ResetTimers | Self::Call { .. } => false,
+        }
+    }
+
+    pub(super) const fn picks(&self) -> Option<&Picks> {
+        match self {
+            Self::Toggle { picks, .. }
+            | Self::Shuffle(picks)
+            | Self::Teleport { picks, .. }
+            | Self::Call { picks, .. } => Some(picks),
+            Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => None,
+        }
+    }
+
+    const fn picks_mut(&mut self) -> Option<&mut Picks> {
+        match self {
+            Self::Toggle { picks, .. }
+            | Self::Shuffle(picks)
+            | Self::Teleport { picks, .. }
+            | Self::Call { picks, .. } => Some(picks),
+            Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => None,
+        }
+    }
+}
+
+impl Check {
+    /// Whether there are so many people: from one number to the other, whichever is the greater, and
+    /// neither more than a thousand.
+    #[must_use]
+    pub fn crowd(one: i32, other: i32, users: UserSource) -> Self {
+        let bounded = |number: i32| u16::try_from(number.clamp(0, 1_000)).unwrap_or_default();
+        let (one, other) = (bounded(one), bounded(other));
+        Self::Crowd {
+            least: one.min(other),
+            most: one.max(other),
+            users,
+        }
+    }
+
+    fn fresh(kind: CheckKind, is_negated: bool) -> Self {
+        let picks = Picks::default();
+        match kind {
+            CheckKind::Matches => Self::Matches(Snapshot::default()),
+            CheckKind::Stands => Self::Stands {
+                picks,
+                users: UserSource::Trigger,
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Occupied => Self::Occupied {
+                picks,
+                quantifier: Quantifier::Any,
+            },
+            CheckKind::Covered => Self::Covered {
+                picks,
+                quantifier: Quantifier::Any,
+            },
+            CheckKind::Before => Self::Before(0),
+            CheckKind::After => Self::After(0),
+            CheckKind::Crowd => {
+                let (least, most) = if is_negated { (10, 20) } else { (0, 50) };
+                Self::Crowd {
+                    least,
+                    most,
+                    users: UserSource::Trigger,
+                }
+            }
+            CheckKind::Alike => Self::Alike {
+                picks,
+                others: Picks::default(),
+                quantifier: Quantifier::All,
+            },
+        }
+    }
+
+    const fn kind(&self) -> CheckKind {
+        match self {
+            Self::Matches(_) => CheckKind::Matches,
+            Self::Stands { .. } => CheckKind::Stands,
+            Self::Occupied { .. } => CheckKind::Occupied,
+            Self::Covered { .. } => CheckKind::Covered,
+            Self::Before(_) => CheckKind::Before,
+            Self::After(_) => CheckKind::After,
+            Self::Crowd { .. } => CheckKind::Crowd,
+            Self::Alike { .. } => CheckKind::Alike,
+        }
+    }
+}
+
+impl Extra {
+    /// How long the stack is limited for unless somebody says otherwise, in thousandths of a second.
+    const USUAL_WINDOW: u32 = 1_000;
+
+    fn fresh(kind: ExtraKind) -> Self {
+        match kind {
+            ExtraKind::Random => Self::Random { pick: 1, skip: 0 },
+            ExtraKind::Unseen => Self::Unseen,
+            ExtraKind::OrEval => Self::OrEval {
+                tally: Tally::All,
+                value: 1,
+                picks: Picks::default(),
+            },
+            ExtraKind::InOrder => Self::InOrder,
+            ExtraKind::Limit => Self::Limit {
+                times: 1,
+                window: Self::USUAL_WINDOW,
+            },
+        }
+    }
+
+    const fn kind(&self) -> ExtraKind {
+        match self {
+            Self::Random { .. } => ExtraKind::Random,
+            Self::Unseen => ExtraKind::Unseen,
+            Self::OrEval { .. } => ExtraKind::OrEval,
+            Self::InOrder => ExtraKind::InOrder,
+            Self::Limit { .. } => ExtraKind::Limit,
+        }
+    }
+
+    /// Some effects to be picked by chance, as near to these numbers as can be.
+    #[must_use]
+    pub fn random(pick: i32, skip: i32) -> Self {
+        Self::Random {
+            pick: u8::try_from(pick.clamp(1, 100)).unwrap_or(1),
+            skip: u8::try_from(skip.clamp(0, 100)).unwrap_or_default(),
+        }
+    }
+
+    /// A limit as near to these numbers as can be, the second in thousandths of a second.
+    #[must_use]
+    pub fn limit(times: i32, window: i32) -> Self {
+        const STEP: i32 = 500;
+        // To the nearest step, and up from half way.
+        let rounded = window.clamp(STEP, 10_000) + STEP.div_euclid(2);
+        Self::Limit {
+            times: u8::try_from(times.clamp(1, 100)).unwrap_or(1),
+            window: (rounded - rounded % STEP).unsigned_abs(),
+        }
+    }
+}

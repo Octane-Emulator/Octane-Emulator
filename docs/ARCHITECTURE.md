@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots and pets **done**, 274 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 307 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots, pets and the first commands **done**, 262 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 272 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -444,7 +444,7 @@ answer the same.
 **Some six hundred behaviours come down to a few questions.** The catalogue names one for every piece.
 `Kind` answers, for each, whether it can be walked on, who is offered to use it, what of its state is
 shown and what using it does; the answers are held to the emulator's for every name it knows. Most of the
-names stand for games, wired and other machinery that is not here yet. Such a piece stands where it
+names stand for games and other machinery that is not here yet. Such a piece stands where it
 should and can be moved, and does nothing when it is used.
 
 Where this differs from the emulator, on purpose:
@@ -489,7 +489,7 @@ Where this differs from the emulator, on purpose:
 | A line cut to length in the middle of an emoji | ends in half of one | ends before it |
 | A copy with somebody's own words taken out | loses the line's colour | keeps it |
 
-Not here yet: mentions; wired and furniture that listen; tents and places that mute; mutes by the
+Not here yet: mentions; furniture that listens; tents and places that mute; mutes by the
 owner of a room, but for the whole room at once; the ticket and the notice to staff
 that a reported word raises; and changing the words of a room or one's own.
 
@@ -636,6 +636,58 @@ Where bots may not walk, pets do nothing at all, as in the emulator.
 Not here yet: riding, breeding and monster plants, which are left alone in the database; what is fed to
 pets and what they retire to; football and swimming; the achievements and quests that come of looking after
 them; toys that only pets can walk on; and buying one, as there is no shop.
+
+## Wired
+
+Wired is boxes that have a room do things by itself. Those on one square work together: a trigger waits for
+something to happen, conditions say whether to go on, effects do something about it, and extras change how.
+
+| Where | Holds |
+|---|---|
+| `furniture/wired/` in `game` | a box by itself: which there are, what each can be set to, the form people fill in and what they are shown |
+| `room/wired/` in `game` | what happens: who has set off what, the stacks, time, and how much of it there may be |
+| `wired/` in `server` | what boxes are set to as the database has it, and who may look into them and set them |
+
+**What a box is set to says what box it is.** Each kind has a variant with just what can be set on one, so
+nothing asks a box for what it does not have. A form is read into one of these or refused as a whole.
+
+**One thing comes after the other.** An effect may do what another trigger waits for. That one has its turn
+when all that came of the first is done, and clients are told of everything at the end.
+
+**There is an end to it.** Two stacks can have each other go off for ever. How deep stacks call one another,
+how many a chain may take, how much a room does in a second and how often one person may set something off are
+all counted. What goes beyond that does not happen.
+
+**Time goes by the room.** Boxes are set to twentieths of a second and rooms run twice in one. What falls due
+in a cycle is done at its beginning, in the order it falls due, so nothing comes in the wrong order and
+nothing more than half a second late.
+
+**The database keeps the emulator's text.** A hotel finds its boxes set as they were, and can go back.
+
+`wired.txt` in `server` holds every kind of box, set at random and with forms that will not do, by the
+emulator's own classes: what was sent in, what was written down, and what somebody who opens the box is shown.
+`furniture_wired.txt` in `game` holds what every behaviour is to wired. Beyond that, two clients did the same
+59 things in both hotels and were told the same, but for the order within one packet, and this:
+
+| Thing | The emulator | Here |
+|---|---|---|
+| Effects that go off together, and stacks that are called together | go off as they come out of a hash set | go off from the floor up, and by their numbers |
+| A form that ends too early | is filled up with nothing, and the box set to that | is refused, and nothing changes |
+| A form that is refused halfway | may leave the box half set | changes nothing |
+| A box whose text in the database cannot be read | does nothing until the room is opened again with that put right | is as if nobody had set it |
+| The same furniture picked twice | is written down twice | is written down once |
+| A chain that reaches 25000 pieces of furniture and people | ends there | ends by the other limits alone |
+| A box | flashes at most once in 500 milliseconds | flashes at most once in a cycle |
+| An effect | rests for 50 milliseconds, so two things at once may count as one | goes off once for each thing that happens |
+| A window of a limit that is too long for a number | is over at once | is the longest there is |
+| Furniture with a state below nothing | is toggled to another such | is toggled to one it has |
+| Being shown out without a message | shows an empty bubble | shows none |
+| Saving boxes | one pause for all kinds | a pause for each kind |
+
+Not here yet: whatever moves furniture; selectors, signals, variables and links; what bots, games, scores,
+rewards and chests do; names for things in messages but the few of the first boxes, and the notice that a
+room's wired reads what is said; hiding the boxes of a room; and the menu for who may look into them, which
+goes by what the database says.
 
 ## Guild badges
 

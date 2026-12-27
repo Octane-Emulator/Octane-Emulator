@@ -8,6 +8,8 @@
 //! stands in the room as it should, can be placed, moved and picked up, and does nothing when it is
 //! used; one with a wire format of its own ([`Shown::Special`]) is shown in its first state.
 
+use super::wired::BoxKind;
+
 /// Whether a piece of furniture can be walked on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Footing {
@@ -57,6 +59,8 @@ pub enum Shown {
     Number,
     /// What comes before a semicolon.
     BeforeSemicolon,
+    /// Whether it is lit: `1` if that is its state, and `0` if it is anything else.
+    Lamp,
     /// Something in a format of its own, which is not written yet.
     Special,
 }
@@ -110,6 +114,8 @@ pub enum Nature {
     ForPets(PetFixture),
     /// A switch that keeps the pets of the room from strolling about while it is on.
     PetStop,
+    /// A wired box, or `None` for one that does nothing here yet.
+    Wired(Option<BoxKind>),
 }
 
 /// What pets use a piece of furniture for.
@@ -139,8 +145,9 @@ impl PetFixture {
 }
 
 impl Nature {
-    fn of(behaviour: &str) -> Self {
-        match behaviour {
+    /// What the furniture of some behaviour is, if the behaviour says any more than its kind does.
+    fn of(behaviour: &str) -> Option<Self> {
+        Some(match behaviour {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
             "nest" => Self::ForPets(PetFixture::Nest),
@@ -150,8 +157,8 @@ impl Nature {
             "pet_tree" => Self::ForPets(PetFixture::Tree),
             "pet_trampoline" => Self::ForPets(PetFixture::Trampoline),
             "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => Self::PetStop,
-            _ => Self::Ordinary,
-        }
+            _ => return None,
+        })
     }
 }
 
@@ -177,6 +184,8 @@ pub struct Kind {
     /// A number the client is told of when the piece is put down. Hardly any kind has another than
     /// one.
     pub extra: i32,
+    /// Whether wired leaves its state alone, for it stands for something.
+    pub resists_wired: bool,
 }
 
 /// What most furniture is: walked on when its definition allows it, and used to change its look.
@@ -190,6 +199,7 @@ const PLAIN: Kind = Kind {
     helper: None,
     is_one_high: false,
     extra: 1,
+    resists_wired: false,
 };
 
 /// Furniture that does something of its own when it is used, which it does not do yet.
@@ -212,8 +222,10 @@ const FLAT: Kind = Kind {
 
 /// A wired box.
 const WIRED: Kind = Kind {
+    nature: Nature::Wired(None),
     usage: Usage::Rights,
-    shown: Shown::Nothing,
+    shown: Shown::Lamp,
+    resists_wired: true,
     ..FLAT
 };
 
@@ -330,7 +342,10 @@ impl Kind {
     #[must_use]
     pub fn named(behaviour: &str) -> Self {
         if WIRED_NAMES.iter().any(|start| behaviour.starts_with(start)) {
-            return WIRED;
+            return Self {
+                nature: Nature::Wired(BoxKind::named(behaviour)),
+                ..WIRED
+            };
         }
         let kind = building(behaviour)
             .or_else(|| controls(behaviour))
@@ -339,10 +354,89 @@ impl Kind {
             .or_else(|| idle(behaviour))
             .unwrap_or(PLAIN);
         Self {
-            nature: Nature::of(behaviour),
+            nature: Nature::of(behaviour).unwrap_or(kind.nature),
+            resists_wired: kind.resists_wired || resists_wired(behaviour),
             ..kind
         }
     }
+}
+
+/// Whether the state of furniture with some behaviour stands for something that wired is not to touch: a
+/// score, what is in it, or whom it belongs to.
+fn resists_wired(behaviour: &str) -> bool {
+    const KINDS: [&str; 7] = [
+        "battlebanzai_counter_",
+        "battlebanzai_gate_",
+        "crackable",
+        "football_counter_",
+        "freeze_counter_",
+        "freeze_gate_",
+        "wf_storage_",
+    ];
+    KINDS.iter().any(|start| behaviour.starts_with(start))
+        || is_machinery(behaviour)
+        || is_playing_field(behaviour)
+}
+
+/// What takes people somewhere, gives them something or belongs to somebody.
+fn is_machinery(behaviour: &str) -> bool {
+    matches!(
+        behaviour,
+        "arrow"
+            | "badge_display"
+            | "breeding_nest"
+            | "clothing"
+            | "club_hopper"
+            | "club_teleporttile"
+            | "costume_hopper"
+            | "effect_tile"
+            | "effect_tile_group"
+            | "effect_vendingmachine"
+            | "effect_vendingmachine_no_sides"
+            | "gift"
+            | "gym_equipment"
+            | "hopper"
+            | "mannequin"
+            | "monsterplant_seed"
+            | "obstacle"
+            | "onewaygate"
+            | "pet_drink"
+            | "pet_food"
+            | "pet_toy"
+            | "pressureplate"
+            | "pressureplate_group"
+            | "puzzle_box"
+            | "roller"
+            | "switch"
+            | "teleport"
+            | "teleporttile"
+            | "tent"
+            | "trap"
+            | "trophy"
+            | "vendingmachine"
+            | "vendingmachine_no_sides"
+            | "water"
+            | "wf_room_linker"
+    )
+}
+
+/// What games are played with and on.
+fn is_playing_field(behaviour: &str) -> bool {
+    matches!(
+        behaviour,
+        "battlebanzai_puck"
+            | "battlebanzai_random_teleport"
+            | "battlebanzai_tile"
+            | "bunnyrun_field"
+            | "bunnyrun_pole"
+            | "football"
+            | "freeze_block"
+            | "freeze_exit"
+            | "freeze_tile"
+            | "icetag_field"
+            | "icetag_pole"
+            | "rollerskate_field"
+    )
 }
 
 /// Gates, lifts and the builders' tiles: what a room is built with.

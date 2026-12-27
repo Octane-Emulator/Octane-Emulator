@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::item::{FloorItem, ItemId, WallItem};
+use super::item::{FloorItem, Item, ItemId, WallItem};
 use super::kind::{Helper, Nature};
 use crate::floor::{Layout, Position, Tile, TileState};
 use crate::walking::{Cover, Rest, Seat, Surface};
@@ -70,6 +70,13 @@ impl Arrangement {
         self.walls.get(&id)
     }
 
+    /// Something in the room, wherever it is.
+    #[must_use]
+    pub fn item(&self, id: ItemId) -> Option<&Item> {
+        let on_floor = self.floor.get(&id).map(|item| &item.item);
+        on_floor.or_else(|| self.walls.get(&id).map(|item| &item.item))
+    }
+
     /// Puts something on the floor. If it stood somewhere else, it does no longer.
     ///
     /// No pet is busy with it yet, whatever its state says.
@@ -110,9 +117,11 @@ impl Arrangement {
         self.walls.remove(&id)
     }
 
-    /// Changes the state of something that stands on the floor.
+    /// Changes the state of something.
     pub(crate) fn set_state(&mut self, id: ItemId, state: String) {
         if let Some(item) = self.floor.get_mut(&id) {
+            item.item.state = state;
+        } else if let Some(item) = self.walls.get_mut(&id) {
             item.item.state = state;
         }
     }

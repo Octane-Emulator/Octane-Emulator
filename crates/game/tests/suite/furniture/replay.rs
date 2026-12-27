@@ -183,6 +183,7 @@ impl Stage {
                 presence: Presence::default(),
                 ears: Ears::default(),
                 words: polaris_game::room::pet::Words::default(),
+                wired: polaris_game::WiredPass::default(),
                 effect: 0,
                 pace: Pace::Walk,
                 welcome: Vec::new(),

@@ -14,10 +14,10 @@ mod mysql;
 use std::collections::HashMap;
 use std::net::IpAddr;
 
-use polaris_game::Item;
 use polaris_game::furniture::Record;
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
+use polaris_game::{Item, ItemId};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::Columns;
@@ -159,6 +159,13 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn put_away(&self, item: &Item) -> Result<(), StoreError>;
+
+    /// Notes what a wired box is set to.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError>;
 
     /// The bots in a room.
     ///

@@ -6,6 +6,7 @@ use super::{Ears, Emotion, Line, Presence, Voice, mask};
 use crate::floor::{Direction, Position};
 use crate::room::profile::NameStyle;
 use crate::room::visitor::{Client, VisitId, Visitor};
+use crate::room::wired::{Cause, Event, Who};
 use crate::room::{Rights, Room, packet};
 use crate::walking::Status;
 
@@ -71,25 +72,37 @@ impl<C: Client> Room<C> {
             return;
         }
         self.say_nothing(visit);
-        let Some(speaker) = self.visitor(visit) else {
-            return;
-        };
         if line.text.is_empty() {
             return;
         }
 
         // Bots are asked for things in words the room may not like.
         let said = line.text.clone();
-        let rules = &self.settings.chat;
-        if !speaker.presence.is_unfiltered {
-            line.text = mask::censor(&line.text, &rules.banned_words).into_owned();
+        let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;
+        if !self.visitor(visit).is_some_and(is_unfiltered) {
+            let banned = &self.settings.chat.banned_words;
+            line.text = mask::censor(&line.text, banned).into_owned();
         }
+        let heard = line.text.clone();
         line.text
             .truncate(line.text.trim_end_matches(is_space).len());
         if line.text.is_empty() {
             line.text.push(' ');
         }
 
+        // Wired does not hear what is whispered.
+        if !matches!(line.voice, Voice::Whisper(_))
+            && self.wired.waits_for(Cause::Said)
+            && self.happen(Event::said(Who::Visitor(visit), &heard))
+        {
+            self.keep_to_oneself(visit, line);
+            self.overhear(visit, &said);
+            self.command_pets(visit, &said);
+            return;
+        }
+        let Some(speaker) = self.visitor(visit) else {
+            return;
+        };
         let Some(spoken) = self.put_into_packets(speaker, &line) else {
             return;
         };
@@ -116,6 +129,15 @@ impl<C: Client> Room<C> {
         }
         self.overhear(visit, &said);
         self.command_pets(visit, &said);
+    }
+
+    /// Shows a line to whoever has said it and nobody else, for wired has heard it and wants no others to.
+    fn keep_to_oneself(&self, visit: VisitId, mut line: Line) {
+        if let Some(speaker) = self.visitor(visit) {
+            line.voice = Voice::Whisper(speaker.profile.id);
+            let style = &speaker.profile.name_style;
+            self.tell_one(visit, packet::line(&line, speaker.unit.id(), style));
+        }
     }
 
     /// Somebody has done with a line, whether it was said or not: they are awake, and not typing.

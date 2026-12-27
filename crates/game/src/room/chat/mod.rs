@@ -70,6 +70,8 @@ pub struct Ears {
     pub ignores_bots: bool,
     /// Whether they want to hear nothing of what pets say.
     pub ignores_pets: bool,
+    /// Whether they do not want to be shown the messages of wired.
+    pub ignores_wired: bool,
 }
 
 impl Ears {

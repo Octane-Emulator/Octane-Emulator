@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use polaris_game::IdleRules;
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
+use polaris_game::furniture::wired::FormLimits;
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_net::{Origins, Proxies};
@@ -18,6 +19,7 @@ use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::date::DateFormat;
 use crate::pet::PetCare;
+use crate::wired::WiredCare;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
 #[derive(Debug, Clone, Default)]
@@ -129,6 +131,8 @@ pub struct House {
     pub bots: BotCare,
     /// What holds for pets.
     pub pets: PetCare,
+    /// What holds for wired boxes.
+    pub wired: WiredCare,
 }
 
 impl House {
@@ -186,6 +190,7 @@ impl House {
             chat: etiquette(settings),
             bots: bot_care(settings),
             pets: pet_care(settings),
+            wired: wired_care(settings),
         }
     }
 }
@@ -283,6 +288,24 @@ fn pet_care(settings: &Settings) -> PetCare {
             happiness: settings.number("pet.command.min_happiness", otherwise.happiness),
             obeys: settings.number("pet.command.base_obey_chance", otherwise.obeys),
         },
+    }
+}
+
+fn wired_care(settings: &Settings) -> WiredCare {
+    let otherwise = FormLimits::default();
+    WiredCare {
+        limits: FormLimits {
+            picks: settings.number("hotel.wired.furni.selection.count", otherwise.picks),
+            delay: settings.number("hotel.wired.max_delay", otherwise.delay),
+        },
+        farewell_length: settings.number("hotel.wired.message.max_length", 100),
+        message_length: settings
+            .number("hotel.wired.show_message.max_length", 400)
+            .max(1),
+        message_lines: settings
+            .number("hotel.wired.show_message.max_lines", 8)
+            .max(1),
+        group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
     }
 }
 

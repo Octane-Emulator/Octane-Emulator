@@ -1,0 +1,877 @@
+//! What boxes are set to, as the database has it.
+//!
+//! It is the text the reference implementation writes, so a hotel keeps its rooms the way they are and
+//! can go back. Every box has a few of the fields of one `Text`. Older hotels have other texts still,
+//! with only separators between numbers, which are read but never written.
+//!
+//! Whatever is wrong in one text is wrong with that box alone: what cannot be made out is as it is on
+//! a box that nobody has set.
+
+use polaris_game::ItemId;
+use polaris_game::furniture::Arrangement;
+use polaris_game::furniture::wired::{
+    Aspects, Beat, BoxKind, Check, CheckKind, Condition, Deed, Delay, Effect, EffectKind, Extra,
+    ExtraKind, FurniSource, Keyword, Looks, Matching, Message, Picks, Quantifier, Setup, Snapshot,
+    Tally, Trigger, TriggerKind, UserSource, Watch,
+};
+use serde::{Deserialize, Serialize};
+
+/// The longest a delay may be that is in the database already, in half seconds.
+const LONGEST_DELAY: i32 = 3_600;
+
+/// The longest delay that very old texts have for some of the effects.
+const LONGEST_OLD_DELAY: i32 = 20;
+
+/// How much of the state of some furniture is compared, in characters.
+const STATE_LENGTH: usize = 512;
+
+/// All the fields there are. Each box has its own few.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Text {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delay: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    item_ids: Option<Vec<i32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    furni_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    user_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quantifier: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hide_message: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    owner_only: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    match_mode: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    username: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    trigger_mode: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    snapshots: Option<Vec<Watched>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    repeat_time: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    execute_time: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    toggle_type: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fast_teleport: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    visibility_selection: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bubble_style: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bubble_width_override: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    all: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    state: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    position: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    direction: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    altitude: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    settings: Option<Vec<Was>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cycles: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lower_limit: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    upper_limit: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    primary_item_ids: Option<Vec<i32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    secondary_item_ids: Option<Vec<i32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compare_furni_source: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pick_amount: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    skip_executions: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    evaluation_mode: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compare_value: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_executions: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    time_window_ms: Option<i32>,
+}
+
+/// Furniture whose state is watched, and the state it was in.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct Watched {
+    item_id: i32,
+    state: Option<String>,
+}
+
+/// How some furniture was.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Was {
+    item_id: i32,
+    state: Option<String>,
+    rotation: i32,
+    x: i32,
+    y: i32,
+    z: f64,
+    #[serde(rename = "wallPosition", skip_serializing_if = "Option::is_none")]
+    wall: Option<String>,
+}
+
+/// What a box of some kind is set to that has this text, in a room with this furniture. It is nothing
+/// if nobody has set it, or if the text cannot be read.
+#[must_use]
+pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setup> {
+    if text.is_empty() {
+        return None;
+    }
+    let source = Source {
+        // One that is broken is not one of the older kind either.
+        old: if text.starts_with('{') { "" } else { text },
+        text: text
+            .starts_with('{')
+            .then(|| serde_json::from_str(text))
+            .transpose()
+            .inspect_err(|error| tracing::warn!(%error, ?kind, "a wired box cannot be read"))
+            .ok()?,
+        arrangement,
+    };
+    Some(match kind {
+        BoxKind::Trigger(kind) => Setup::Trigger(source.trigger(kind)),
+        BoxKind::Effect(kind) => Setup::Effect(source.effect(kind)),
+        BoxKind::Condition { what, is_negated } => Setup::Condition(Condition {
+            is_negated,
+            check: source.check(what, is_negated),
+        }),
+        BoxKind::Extra(kind) => Setup::Extra(source.extra(kind)),
+    })
+}
+
+/// The text of what a box is set to.
+#[must_use]
+pub fn write(setup: &Setup) -> String {
+    let text = match setup {
+        Setup::Trigger(trigger) => Text::of_trigger(trigger),
+        Setup::Effect(effect) => Text {
+            delay: Some(effect.delay.number()),
+            ..Text::of_deed(&effect.deed)
+        },
+        Setup::Condition(condition) => Text::of_check(&condition.check),
+        Setup::Extra(extra) => Text::of_extra(extra),
+    };
+    serde_json::to_string(&text).unwrap_or_default()
+}
+
+/// The text of one box, of either kind.
+struct Source<'a> {
+    /// The fields of a text that has any.
+    text: Option<Text>,
+    /// All of one that has none.
+    old: &'a str,
+    arrangement: &'a Arrangement,
+}
+
+impl Source<'_> {
+    /// A field, if there are any.
+    fn field<T: Clone>(&self, field: impl Fn(&Text) -> &Option<T>) -> Option<T> {
+        self.text.as_ref().and_then(|text| field(text).clone())
+    }
+
+    fn is_ticked(&self, field: impl Fn(&Text) -> &Option<bool>) -> bool {
+        self.field(field).unwrap_or_default()
+    }
+
+    fn state(&self, id: ItemId) -> Option<&str> {
+        let floor = self.arrangement.floor_item(id).map(|item| &item.item);
+        let item = floor.or_else(|| self.arrangement.wall_item(id).map(|item| &item.item))?;
+        Some(&item.state)
+    }
+
+    /// The furniture with these numbers that is still there, each piece once.
+    fn present(&self, ids: impl IntoIterator<Item = i32>) -> Vec<ItemId> {
+        let mut items = Vec::new();
+        for id in ids.into_iter().map(ItemId::new) {
+            if self.state(id).is_some() && !items.contains(&id) {
+                items.push(id);
+            }
+        }
+        items
+    }
+
+    /// The furniture that is there with the numbers in an old text, whatever is between them.
+    fn present_in(&self, old: &str) -> Vec<ItemId> {
+        let ids = old.split([';', ':', '\t']);
+        self.present(ids.filter_map(|id| id.parse().ok()))
+    }
+
+    /// The furniture a box is about, of what is there. Old texts have it as `ids`.
+    fn picks(&self, ids: &str) -> Picks {
+        let items = match self.field(|text| &text.item_ids) {
+            Some(ids) => self.present(ids),
+            None => self.present_in(ids),
+        };
+        let source = match self.furni_source() {
+            FurniSource::Trigger if !items.is_empty() => FurniSource::Picked,
+            source => source,
+        };
+        Picks { source, items }
+    }
+
+    fn furni_source(&self) -> FurniSource {
+        self.field(|text| &text.furni_source)
+            .and_then(FurniSource::of)
+            .filter(|&source| source != FurniSource::SecondPicks)
+            .unwrap_or_default()
+    }
+
+    fn users(&self) -> UserSource {
+        self.field(|text| &text.user_source)
+            .and_then(UserSource::of)
+            .unwrap_or_default()
+    }
+
+    fn quantifier(&self) -> Quantifier {
+        quantifier(self.field(|text| &text.quantifier) == Some(1))
+    }
+
+    /// Where the furniture comes from that a trigger is about.
+    fn trigger_source(&self) -> FurniSource {
+        match self.furni_source() {
+            source @ (FurniSource::Picked | FurniSource::Selector) => source,
+            _ => FurniSource::Trigger,
+        }
+    }
+
+    /// What old texts have as the third of the parts that make up a trigger.
+    fn third_part(&self) -> &str {
+        self.old.split(':').nth(2).unwrap_or_default()
+    }
+
+    fn trigger_picks(&self) -> Picks {
+        if self.text.is_none() {
+            return self.picks(self.third_part());
+        }
+        // One that says to be about what set it off is, whatever is picked for it.
+        Picks {
+            source: self.trigger_source(),
+            ..self.picks("")
+        }
+    }
+
+    fn watch(&self) -> Watch {
+        let recorded = self
+            .field_ref(|text| text.snapshots.as_deref())
+            .unwrap_or_default();
+        let states: Vec<(ItemId, String)> = if recorded.is_empty() {
+            let items = self.picks(self.third_part()).items.into_iter();
+            items
+                .filter_map(|id| Some((id, self.state(id)?.to_owned())))
+                .collect()
+        } else {
+            recorded
+                .iter()
+                .map(|item| (ItemId::new(item.item_id), item))
+                .filter(|(id, _)| self.state(*id).is_some())
+                .map(|(id, item)| (id, item.state.clone().unwrap_or_default()))
+                .collect()
+        };
+        Watch {
+            only_saved: self.field(|text| &text.trigger_mode) == Some(1),
+            source: match self.trigger_source() {
+                FurniSource::Trigger if !states.is_empty() => FurniSource::Picked,
+                source => source,
+            },
+            states,
+        }
+    }
+
+    fn field_ref<T: ?Sized>(&self, field: impl Fn(&Text) -> Option<&T>) -> Option<&T> {
+        self.text.as_ref().and_then(field)
+    }
+
+    /// A time that goes by again and again.
+    fn every(&self, beat: Beat) -> Trigger {
+        let millis = self.field(|text| &text.repeat_time).or(self.old_number());
+        let millis = millis.and_then(|millis| u32::try_from(millis).ok());
+        let time = millis
+            .filter(|&millis| millis >= beat.step())
+            .unwrap_or(20 * beat.step());
+        Trigger::Every(beat, time.min(beat.longest()))
+    }
+
+    /// A time that goes by once.
+    fn at(&self, beat: Beat) -> Trigger {
+        let stored = self.field(|text| &text.execute_time);
+        let millis = stored.or(self.old_number().filter(|&millis| millis != 0));
+        let least = if beat == Beat::Long { beat.step() } else { 1 };
+        let time = millis
+            .and_then(|millis| u32::try_from(millis).ok())
+            .filter(|&millis| millis >= least)
+            .unwrap_or(20 * beat.step());
+        Trigger::At(beat, time.min(beat.longest()))
+    }
+
+    fn old_number(&self) -> Option<i32> {
+        self.old.parse().ok()
+    }
+
+    fn keyword(&self) -> Keyword {
+        let old = self.old.split_once('\t');
+        let old = old.filter(|(_, key)| !key.is_empty() && !key.contains('\t'));
+        Keyword {
+            key: self
+                .field(|text| &text.key)
+                .or_else(|| old.map(|(_, key)| key.to_owned()))
+                .unwrap_or_default(),
+            matching: match self.field(|text| &text.match_mode) {
+                Some(1) => Matching::Whole,
+                Some(2) => Matching::Anything,
+                _ => Matching::Contains,
+            },
+            by_owner: self.is_ticked(|text| &text.owner_only)
+                || old.is_some_and(|(owner, _)| owner == "1"),
+            is_hidden: self.is_ticked(|text| &text.hide_message),
+        }
+    }
+
+    fn name(&self) -> String {
+        self.field(|text| &text.username)
+            .unwrap_or_else(|| self.old.to_owned())
+    }
+
+    fn trigger(&self, kind: TriggerKind) -> Trigger {
+        match kind {
+            TriggerKind::Says => Trigger::Says(self.keyword()),
+            TriggerKind::WalksOn => Trigger::WalksOn(self.trigger_picks()),
+            TriggerKind::WalksOff => Trigger::WalksOff(self.trigger_picks()),
+            TriggerKind::Clicks => Trigger::Clicks(self.trigger_picks()),
+            TriggerKind::Toggled => Trigger::Toggled(self.watch()),
+            TriggerKind::Changed => Trigger::Changed(self.watch()),
+            TriggerKind::Every => self.every(Beat::Normal),
+            TriggerKind::EveryShort => self.every(Beat::Short),
+            TriggerKind::EveryLong => self.every(Beat::Long),
+            TriggerKind::At => self.at(Beat::Normal),
+            TriggerKind::AtLong => self.at(Beat::Long),
+            TriggerKind::Enters => Trigger::Enters(self.name()),
+            TriggerKind::Leaves => Trigger::Leaves(self.name()),
+        }
+    }
+
+    /// The two parts of an old text about an effect: how long it waits, and all the rest.
+    fn old_effect(&self) -> (&str, &str) {
+        self.old.split_once('\t').unwrap_or((self.old, ""))
+    }
+
+    fn delay(&self, kind: EffectKind) -> Delay {
+        let (delay, rest) = self.old_effect();
+        let (old, longest) = match kind {
+            // This one was its delay and nothing else.
+            EffectKind::ResetTimers => (self.old, LONGEST_DELAY),
+            // These were nothing without something to say.
+            EffectKind::Say | EffectKind::SayOtherwise if rest.is_empty() => ("", 0),
+            EffectKind::Toggle | EffectKind::Teleport => (delay, LONGEST_OLD_DELAY),
+            _ => (delay, LONGEST_DELAY),
+        };
+        let old = old.trim().parse::<i32>().ok();
+        let old = old.map(|delay| delay.clamp(0, longest));
+        let delay = self.field(|text| &text.delay).or(old).unwrap_or_default();
+        Delay::of(delay.min(LONGEST_DELAY)).unwrap_or_default()
+    }
+
+    /// The furniture an effect is about.
+    fn effect_picks(&self) -> Picks {
+        let ids = self.old_effect().1;
+        // What is not a list is something else.
+        self.picks(if ids.contains(';') { ids } else { "" })
+    }
+
+    fn effect(&self, kind: EffectKind) -> Effect {
+        let message = || {
+            let old = || self.old_effect().1.to_owned();
+            self.field(|text| &text.message).unwrap_or_else(old)
+        };
+        let deed = match kind {
+            EffectKind::Toggle => Deed::Toggle {
+                picks: self.effect_picks(),
+                backwards: self.field(|text| &text.toggle_type) == Some(1),
+            },
+            EffectKind::Shuffle => Deed::Shuffle(self.effect_picks()),
+            EffectKind::ResetTimers => Deed::ResetTimers,
+            EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
+                message: Message {
+                    text: message(),
+                    users: self.users(),
+                    to_everybody: self.field(|text| &text.visibility_selection) == Some(1),
+                    bubble: self
+                        .field(|text| &text.bubble_style)
+                        .unwrap_or(Message::USUAL_BUBBLE),
+                    width: self
+                        .field(|text| &text.bubble_width_override)
+                        .and_then(Message::width_of),
+                },
+                is_negative: kind == EffectKind::SayOtherwise,
+            },
+            EffectKind::Teleport => Deed::Teleport {
+                picks: self.effect_picks(),
+                users: self.users(),
+                is_fast: self.is_ticked(|text| &text.fast_teleport),
+            },
+            EffectKind::Kick => Deed::Kick {
+                users: self.users(),
+                message: message(),
+            },
+            EffectKind::Call | EffectKind::CallOtherwise => Deed::Call {
+                picks: self.effect_picks(),
+                is_negative: kind == EffectKind::CallOtherwise,
+            },
+        };
+        Effect {
+            delay: self.delay(kind),
+            deed,
+        }
+    }
+
+    fn check(&self, kind: CheckKind, is_negated: bool) -> Check {
+        // `1:12;34`: whether it is about all of them, and the furniture.
+        let old = self.old.split_once(':');
+        let old = old.filter(|(_, ids)| !ids.contains(':'));
+        let old_picks = || self.picks(old.map_or("", |(_, ids)| ids));
+        let is_for_all = self.is_ticked(|text| &text.all);
+        match kind {
+            CheckKind::Matches => Check::Matches(self.snapshot()),
+            CheckKind::Stands => Check::Stands {
+                picks: self.picks(self.old),
+                users: self.users(),
+                quantifier: self.quantifier(),
+            },
+            CheckKind::Occupied => Check::Occupied {
+                picks: old_picks(),
+                quantifier: quantifier(!is_for_all),
+            },
+            CheckKind::Covered => Check::Covered {
+                picks: old_picks(),
+                quantifier: quantifier(
+                    !(is_for_all || old.is_some_and(|(is_for_all, _)| is_for_all == "1")),
+                ),
+            },
+            CheckKind::Before | CheckKind::After => {
+                let cycles = self.field(|text| &text.cycles).or(self.old_number());
+                let cycles = u32::try_from(cycles.unwrap_or_default()).unwrap_or_default();
+                if kind == CheckKind::Before {
+                    Check::Before(cycles)
+                } else {
+                    Check::After(cycles)
+                }
+            }
+            CheckKind::Crowd => self.crowd(is_negated),
+            CheckKind::Alike => self.alike(),
+        }
+    }
+
+    fn crowd(&self, is_negated: bool) -> Check {
+        let limits = if self.text.is_some() {
+            let limit = |limit: Option<i32>| limit.unwrap_or_default();
+            Some((
+                limit(self.field(|text| &text.lower_limit)),
+                limit(self.field(|text| &text.upper_limit)),
+            ))
+        } else {
+            let mut parts = self.old.split(':').map(|part| part.parse().ok());
+            parts.next().flatten().zip(parts.next().flatten())
+        };
+        match (
+            limits,
+            Setup::fresh(BoxKind::Condition {
+                what: CheckKind::Crowd,
+                is_negated,
+            }),
+        ) {
+            (Some((one, other)), _) => Check::crowd(one, other, self.users()),
+            (None, Setup::Condition(fresh)) => fresh.check,
+            (None, _) => Check::crowd(0, 0, UserSource::Trigger),
+        }
+    }
+
+    fn alike(&self) -> Check {
+        // Where there was only one lot, it was what whatever set the trigger off is compared with.
+        let others = self
+            .field(|text| &text.secondary_item_ids)
+            .or_else(|| self.field(|text| &text.item_ids))
+            .unwrap_or_else(|| {
+                let old = self.old.split(';');
+                old.filter_map(|id| id.parse().ok()).collect()
+            });
+        let others = self.present(others);
+        let picks = self.field(|text| &text.primary_item_ids);
+        let picks = self.present(picks.unwrap_or_default());
+        let source = |number: Option<i32>, items: &[ItemId], lot: FurniSource| match number
+            .and_then(FurniSource::of)
+            .unwrap_or_default()
+        {
+            FurniSource::Trigger if !items.is_empty() => lot,
+            source => source,
+        };
+        Check::Alike {
+            picks: Picks {
+                source: source(
+                    self.field(|text| &text.furni_source),
+                    &picks,
+                    FurniSource::Picked,
+                ),
+                items: picks,
+            },
+            others: Picks {
+                source: source(
+                    self.field(|text| &text.compare_furni_source),
+                    &others,
+                    FurniSource::SecondPicks,
+                ),
+                items: others,
+            },
+            quantifier: quantifier(self.field(|text| &text.quantifier).unwrap_or(1) == 1),
+        }
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        let mut snapshot = if self.text.is_some() {
+            Snapshot {
+                aspects: Aspects {
+                    state: self.is_ticked(|text| &text.state),
+                    rotation: self.is_ticked(|text| &text.direction),
+                    position: self.is_ticked(|text| &text.position),
+                    altitude: self.is_ticked(|text| &text.altitude),
+                },
+                source: self.furni_source(),
+                quantifier: self.quantifier(),
+                looks: self
+                    .field_ref(|text| text.settings.as_deref())
+                    .unwrap_or_default()
+                    .iter()
+                    .filter_map(looks)
+                    .collect(),
+            }
+        } else {
+            old_snapshot(self.old).unwrap_or_default()
+        };
+        snapshot
+            .looks
+            .retain(|looks| self.state(looks.id).is_some());
+        if snapshot.source == FurniSource::Trigger && !snapshot.looks.is_empty() {
+            snapshot.source = FurniSource::Picked;
+        }
+        snapshot
+    }
+
+    fn extra(&self, kind: ExtraKind) -> Extra {
+        match kind {
+            ExtraKind::Random => Extra::random(
+                self.field(|text| &text.pick_amount).unwrap_or(1),
+                self.field(|text| &text.skip_executions).unwrap_or(0),
+            ),
+            ExtraKind::Unseen => Extra::Unseen,
+            ExtraKind::InOrder => Extra::InOrder,
+            ExtraKind::Limit => {
+                if self.text.is_some() {
+                    let number = |number: Option<i32>| number.unwrap_or_default();
+                    return Extra::limit(
+                        number(self.field(|text| &text.max_executions)),
+                        number(self.field(|text| &text.time_window_ms)),
+                    );
+                }
+                let mut old = self.old.split(';').map(str::parse);
+                let times = old.next().and_then(Result::ok);
+                times.map_or(Extra::limit(1, 1_000), |times| {
+                    Extra::limit(times, old.next().and_then(Result::ok).unwrap_or(1_000))
+                })
+            }
+            ExtraKind::OrEval => self.or_eval(),
+        }
+    }
+
+    fn or_eval(&self) -> Extra {
+        // `3;0;2` is how they are counted, where the conditions come from, and the number that goes
+        // with it.
+        let old = self.old.trim_end_matches([';', '\t']).split([';', '\t']);
+        let old: Vec<i32> = old
+            .map(str::parse)
+            .collect::<Result<_, _>>()
+            .unwrap_or_default();
+        let tally = self
+            .field(|text| &text.evaluation_mode)
+            .or(old.first().copied());
+        let tally = tally.and_then(Tally::of).unwrap_or_default();
+        let value = if self.text.is_some() {
+            self.field(|text| &text.compare_value).unwrap_or_default()
+        } else {
+            old.get(2).copied().unwrap_or(1)
+        };
+        let source = self.furni_source();
+        let picks = self.field(|text| &text.item_ids).unwrap_or_default();
+        Extra::OrEval {
+            tally,
+            value: tally.value(value),
+            picks: Picks {
+                source,
+                items: if source == FurniSource::Picked {
+                    self.present(picks)
+                } else {
+                    Vec::new()
+                },
+            },
+        }
+    }
+}
+
+const fn quantifier(is_for_any: bool) -> Quantifier {
+    if is_for_any {
+        Quantifier::Any
+    } else {
+        Quantifier::All
+    }
+}
+
+/// How some furniture was, if that is somewhere it can be.
+fn looks(was: &Was) -> Option<Looks> {
+    let state = was.state.as_deref().unwrap_or_default();
+    Some(Looks {
+        id: ItemId::new(was.item_id),
+        state: state.chars().take(STATE_LENGTH).collect(),
+        rotation: u8::try_from(was.rotation)
+            .ok()
+            .filter(|&facing| facing < 8)?,
+        square: (u16::try_from(was.x).ok()?, u16::try_from(was.y).ok()?),
+        z: Some(was.z).filter(|z| z.is_finite())?,
+        wall: was.wall.clone(),
+    })
+}
+
+/// `2:12-1-0-3-4;34-0-2-5-6;:1:0:1` is two pieces of furniture, each with its number, state, rotation
+/// and square, and then what of that matters: the state, the rotation and the square.
+fn old_snapshot(old: &str) -> Option<Snapshot> {
+    let mut parts = old.split(':').skip(1);
+    let items = parts.next()?;
+    let mut is_ticked = || parts.next().map(|part| part == "1");
+    let aspects = Aspects {
+        state: is_ticked()?,
+        rotation: is_ticked()?,
+        position: is_ticked()?,
+        altitude: false,
+    };
+    let read = |item: &str| {
+        let mut parts = item.split('-');
+        let id = parts.next()?.parse().ok()?;
+        let state = parts.next()?.to_owned();
+        let mut number = || parts.next()?.parse::<i32>().ok();
+        let (rotation, x, y) = (number()?, number()?, number()?);
+        looks(&Was {
+            item_id: id,
+            state: Some(state),
+            rotation,
+            x,
+            y,
+            z: parts.next().and_then(|z| z.parse().ok()).unwrap_or(0.0),
+            wall: None,
+        })
+    };
+    Some(Snapshot {
+        aspects,
+        looks: items.split(';').filter_map(read).collect(),
+        ..Snapshot::default()
+    })
+}
+
+impl Text {
+    fn with(picks: &Picks) -> Self {
+        Self {
+            furni_source: Some(picks.source.number()),
+            item_ids: Some(numbers(&picks.items)),
+            ..Self::default()
+        }
+    }
+
+    fn of_trigger(trigger: &Trigger) -> Self {
+        match trigger {
+            Trigger::Says(keyword) => Self {
+                hide_message: Some(keyword.is_hidden),
+                owner_only: Some(keyword.by_owner),
+                key: Some(keyword.key.clone()),
+                match_mode: Some(match keyword.matching {
+                    Matching::Contains => 0,
+                    Matching::Whole => 1,
+                    Matching::Anything => 2,
+                }),
+                ..Self::default()
+            },
+            Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
+                Self::with(picks)
+            }
+            Trigger::Toggled(watch) | Trigger::Changed(watch) => {
+                let states = watch.states.iter().map(|(id, state)| Watched {
+                    item_id: id.get(),
+                    state: Some(state.clone()),
+                });
+                Self {
+                    trigger_mode: Some(watch.only_saved.into()),
+                    furni_source: Some(watch.source.number()),
+                    snapshots: Some(states.collect()),
+                    ..Self::default()
+                }
+            }
+            Trigger::Every(_, time) => Self {
+                repeat_time: i32::try_from(*time).ok(),
+                ..Self::default()
+            },
+            Trigger::At(_, time) => Self {
+                execute_time: i32::try_from(*time).ok(),
+                ..Self::default()
+            },
+            Trigger::Enters(name) | Trigger::Leaves(name) => Self {
+                username: Some(name.clone()),
+                ..Self::default()
+            },
+        }
+    }
+
+    fn of_deed(deed: &Deed) -> Self {
+        match deed {
+            Deed::Toggle { picks, backwards } => Self {
+                toggle_type: Some((*backwards).into()),
+                ..Self::with(picks)
+            },
+            Deed::Shuffle(picks) | Deed::Call { picks, .. } => Self::with(picks),
+            Deed::ResetTimers => Self::default(),
+            Deed::Say { message, .. } => Self {
+                message: Some(message.text.clone()),
+                user_source: Some(message.users.number()),
+                visibility_selection: Some(message.to_everybody.into()),
+                bubble_style: Some(message.bubble),
+                bubble_width_override: Some(message.width.map_or(-1, i32::from)),
+                ..Self::default()
+            },
+            Deed::Teleport {
+                picks,
+                users,
+                is_fast,
+            } => Self {
+                fast_teleport: Some(*is_fast),
+                user_source: Some(users.number()),
+                ..Self::with(picks)
+            },
+            Deed::Kick { users, message } => Self {
+                message: Some(message.clone()),
+                user_source: Some(users.number()),
+                ..Self::default()
+            },
+        }
+    }
+
+    fn of_check(check: &Check) -> Self {
+        let any = |quantifier: Quantifier| Some(i32::from(quantifier == Quantifier::Any));
+        match check {
+            Check::Matches(snapshot) => Self {
+                state: Some(snapshot.aspects.state),
+                position: Some(snapshot.aspects.position),
+                direction: Some(snapshot.aspects.rotation),
+                altitude: Some(snapshot.aspects.altitude),
+                settings: Some(snapshot.looks.iter().map(Was::from).collect()),
+                furni_source: Some(snapshot.source.number()),
+                quantifier: any(snapshot.quantifier),
+                ..Self::default()
+            },
+            Check::Stands {
+                picks,
+                users,
+                quantifier,
+            } => Self {
+                user_source: Some(users.number()),
+                quantifier: any(*quantifier),
+                ..Self::with(picks)
+            },
+            Check::Occupied { picks, quantifier } | Check::Covered { picks, quantifier } => Self {
+                all: Some(*quantifier == Quantifier::All),
+                ..Self::with(picks)
+            },
+            Check::Before(cycles) | Check::After(cycles) => Self {
+                cycles: i32::try_from(*cycles).ok(),
+                ..Self::default()
+            },
+            Check::Crowd { least, most, users } => Self {
+                lower_limit: Some((*least).into()),
+                upper_limit: Some((*most).into()),
+                user_source: Some(users.number()),
+                ..Self::default()
+            },
+            Check::Alike {
+                picks,
+                others,
+                quantifier,
+            } => Self {
+                primary_item_ids: Some(numbers(&picks.items)),
+                secondary_item_ids: Some(numbers(&others.items)),
+                furni_source: Some(picks.source.number()),
+                compare_furni_source: Some(others.source.number()),
+                quantifier: any(*quantifier),
+                ..Self::default()
+            },
+        }
+    }
+
+    fn of_extra(extra: &Extra) -> Self {
+        match extra {
+            Extra::Random { pick, skip } => Self {
+                pick_amount: Some((*pick).into()),
+                skip_executions: Some((*skip).into()),
+                ..Self::default()
+            },
+            Extra::Unseen | Extra::InOrder => Self::default(),
+            Extra::OrEval {
+                tally,
+                value,
+                picks,
+            } => Self {
+                evaluation_mode: Some(tally.number()),
+                compare_value: Some((*value).into()),
+                ..Self::with(picks)
+            },
+            Extra::Limit { times, window } => Self {
+                max_executions: Some((*times).into()),
+                time_window_ms: i32::try_from(*window).ok(),
+                ..Self::default()
+            },
+        }
+    }
+}
+
+impl From<&Looks> for Was {
+    fn from(looks: &Looks) -> Self {
+        let (x, y) = looks.square;
+        Self {
+            item_id: looks.id.get(),
+            state: Some(looks.state.clone()),
+            rotation: looks.rotation.into(),
+            x: x.into(),
+            y: y.into(),
+            z: looks.z,
+            wall: looks.wall.clone(),
+        }
+    }
+}
+
+fn numbers(items: &[ItemId]) -> Vec<i32> {
+    items.iter().map(|id| id.get()).collect()
+}

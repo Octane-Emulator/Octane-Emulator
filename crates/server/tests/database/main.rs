@@ -14,6 +14,7 @@
 mod bots;
 mod fixture;
 mod pets;
+mod wired;
 
 use std::sync::Barrier;
 
@@ -552,6 +553,7 @@ fn copies_are_found_where_they_are() {
             wall: String::new(),
         },
         state: "1".to_owned(),
+        setup: String::new(),
         limited: Some(Limited { number: 3, of: 50 }),
         rented_until: Some(5000),
         allows_underpass: true,

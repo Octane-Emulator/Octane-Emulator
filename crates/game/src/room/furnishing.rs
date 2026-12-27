@@ -10,6 +10,7 @@ use super::ledger::Entry;
 use super::pet::is_filled;
 use super::rights::Rights;
 use super::visitor::{Client, VisitId};
+use super::wired::{Cause, DARK, Event, Who, is_box};
 use super::{Room, packet as room_packet};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::{Refusal, Site};
@@ -56,6 +57,9 @@ impl<C: Client> Room<C> {
         let mut item = item.clone();
         // It is up to whoever puts it down again whether people may walk under it.
         item.allows_underpass = false;
+        if is_box(&item) {
+            DARK.clone_into(&mut item.state);
+        }
         let placed = FloorItem {
             item,
             position,
@@ -65,10 +69,15 @@ impl<C: Client> Room<C> {
         let squares: Vec<Position> = placed.footprint().collect();
         self.ground.arrangement.put(placed.clone());
 
+        self.wire(placed.item.id, None);
+
         self.tell_heights(&squares);
         self.tell(packet::floor_item_added(&placed));
         self.settle_people(&squares);
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
+        if is_box(&placed.item) {
+            self.offer_box(visit, placed.item.id);
+        }
         Ok(())
     }
 
@@ -169,6 +178,7 @@ impl<C: Client> Room<C> {
         }
 
         self.free_fixture(id);
+        self.wired.forget(id);
         if let Some(taken) = self.ground.arrangement.take(id) {
             let squares: Vec<Position> = taken.footprint().collect();
             self.tell(packet::floor_item_removed(&taken));
@@ -220,6 +230,7 @@ impl<C: Client> Room<C> {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for id in items {
                 self.free_fixture(id);
+                self.wired.forget(id);
                 if let Some(item) = self.ground.arrangement.take(id) {
                     squares.extend(item.footprint());
                     from_floor.push(id);
@@ -253,11 +264,16 @@ impl<C: Client> Room<C> {
             self.approach(visit, bowl.position, Act::Fill(id));
             return;
         }
+        let used = self.ground.arrangement.floor_item(id);
+        if used.is_some_and(|used| is_box(&used.item)) {
+            self.touch_box(visit, id);
+            return;
+        }
         if self.check_rights(visit).is_err() {
             return;
         }
         if let Some(used) = self.ground.arrangement.floor_item(id).cloned() {
-            self.use_floor_item(used);
+            self.use_floor_item(visit, used);
         } else if let Some(mut used) = self.ground.arrangement.wall_item(id).cloned()
             && used.item.definition.kind.conduct == Conduct::Switch
             && !used.item.definition.name.eq_ignore_ascii_case(POSTER)
@@ -268,11 +284,29 @@ impl<C: Client> Room<C> {
             }
             self.tell(packet::wall_item_changed(&used));
             self.ledger.enter(Entry::Changed((&used).into()));
+            let has_states = used.item.definition.states > 1;
             self.ground.arrangement.hang(used);
+            if has_states {
+                self.notice_change(visit, id);
+            }
         }
     }
 
-    fn use_floor_item(&mut self, mut used: FloorItem) {
+    /// Somebody clicks something. It is up to wired whether anything comes of it.
+    pub(super) fn click(&mut self, visit: VisitId, id: ItemId) {
+        if self.ground.arrangement.item(id).is_some() {
+            self.happen(Event::new(Cause::Clicked, Some(Who::Visitor(visit))).with(id));
+        }
+    }
+
+    /// Lets wired know that somebody has changed the state of something.
+    fn notice_change(&mut self, visit: VisitId, id: ItemId) {
+        for cause in [Cause::Toggled, Cause::Changed] {
+            self.happen(Event::new(cause, Some(Who::Visitor(visit))).with(id));
+        }
+    }
+
+    fn use_floor_item(&mut self, visit: VisitId, mut used: FloorItem) {
         let squares: Vec<Position> = used.footprint().collect();
         let conduct = used.item.definition.kind.conduct;
         let states = match conduct {
@@ -318,10 +352,13 @@ impl<C: Client> Room<C> {
             self.lift_people(&used, &squares);
         }
         self.ledger.enter(Entry::Changed((&used).into()));
+        if states > 1 {
+            self.notice_change(visit, used.item.id);
+        }
     }
 
     /// Takes everybody, and every bot and pet, on something that has changed height along with it.
-    fn lift_people(&mut self, lift: &FloorItem, squares: &[Position]) {
+    pub(super) fn lift_people(&mut self, lift: &FloorItem, squares: &[Position]) {
         let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
         let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
         let pets = self
@@ -352,7 +389,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Sits people, bots and pets down, lays them down or stands them up where furniture has come or gone.
-    fn settle_people(&mut self, squares: &[Position]) {
+    pub(super) fn settle_people(&mut self, squares: &[Position]) {
         let mut records = Vec::new();
         let mut stopped = Vec::new();
         let people = self
@@ -390,7 +427,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Works out how high some squares have become, and tells everybody.
-    fn tell_heights(&mut self, squares: &[Position]) {
+    pub(super) fn tell_heights(&mut self, squares: &[Position]) {
         let tiles = self.ground.settle_tiles(squares);
         match packet::stack_heights(&tiles) {
             Ok(packets) => packets.iter().for_each(|packet| self.broadcast(packet)),

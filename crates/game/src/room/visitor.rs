@@ -10,6 +10,7 @@ use super::intent::Intent;
 use super::pet::Words;
 use super::profile::Profile;
 use super::rights::Rights;
+use super::wired::{Ration, WiredPass};
 use crate::floor::Position;
 use crate::walking::{Status, Unit};
 
@@ -19,7 +20,7 @@ use crate::walking::{Status, Unit};
 /// them afterwards names the visit and not the user: a request still on its way from a connection
 /// that has been replaced would otherwise act on the user's new visit, and the old connection saying
 /// goodbye would end it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct VisitId(u64);
 
 impl VisitId {
@@ -89,6 +90,10 @@ pub(super) struct Visitor<C> {
     pub(super) intent: Option<Intent>,
     /// Whom they are looking at for having said something.
     pub(super) glance: Option<Glance>,
+    /// What they may do with wired, and it with them.
+    pub(super) wired: WiredPass,
+    /// How many of its messages they have been shown.
+    pub(super) ration: Ration,
     /// They leap to where they click, and do not walk there.
     pub(super) leaps: bool,
     /// How many cycles they have left to walk out of the door, having been told to leave.

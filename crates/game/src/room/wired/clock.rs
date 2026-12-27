@@ -1,0 +1,145 @@
+//! Time as wired counts it: in pulses, of which there are ten to a cycle.
+//!
+//! A room runs twice a second, and wired is set to the twentieth of one. What falls due during a cycle is
+//! seen to at its beginning, pulse by pulse, so everything happens in the order it should. People do not
+//! keep to cycles. What comes of something they do between two of them has waited for as long as it was to
+//! when its turn comes, and for less than half a second more.
+
+/// How many pulses there are in a cycle.
+pub(super) const PULSES: u64 = 10;
+
+/// How many thousandths of a second a pulse is.
+const PULSE: u32 = 50;
+
+/// So many thousandths of a second in pulses: one at least.
+pub(super) fn pulses(thousandths: u32) -> u64 {
+    u64::from(thousandths.div_euclid(PULSE).max(1))
+}
+
+/// The clocks of a room.
+#[derive(Debug, Clone)]
+pub(super) struct Clock {
+    /// The pulse it is.
+    now: u64,
+    /// The pulse the clocks were started at.
+    start: u64,
+    /// The pulse they are to be started again at.
+    restart: Option<u64>,
+    /// How many occasions there have been: commands, pulses and rounds of steps.
+    occasion: u64,
+    /// Whether it is some time after the last pulse of a cycle, and before the first of the next.
+    is_between: bool,
+}
+
+impl Clock {
+    /// The clocks of a room that has just opened.
+    pub(super) const fn new() -> Self {
+        Self {
+            now: PULSES - 1,
+            start: 0,
+            restart: None,
+            occasion: 0,
+            is_between: true,
+        }
+    }
+
+    pub(super) const fn now(&self) -> u64 {
+        self.now
+    }
+
+    pub(super) const fn start(&self) -> u64 {
+        self.start
+    }
+
+    /// The first pulse by which so many have gone by.
+    pub(super) const fn after(&self, pulses: u64) -> u64 {
+        if self.is_between {
+            self.now + pulses + 1
+        } else {
+            self.now + pulses
+        }
+    }
+
+    /// The cycle it is.
+    pub(super) const fn cycle(&self) -> u64 {
+        self.now.div_euclid(PULSES)
+    }
+
+    /// The first pulse of the next cycle.
+    pub(super) const fn next_cycle(&self) -> u64 {
+        (self.cycle() + 1) * PULSES
+    }
+
+    /// The pulses of the cycle that comes so many after this one, which it is now.
+    pub(super) fn advance(&mut self, cycles: u32) -> std::ops::Range<u64> {
+        let first = (self.cycle() + u64::from(cycles)) * PULSES;
+        self.now = first;
+        if let Some(start) = self.restart.take_if(|restart| *restart <= first) {
+            self.start = start;
+        }
+        first..first + PULSES
+    }
+
+    /// Comes to a pulse.
+    pub(super) const fn come_to(&mut self, pulse: u64) {
+        self.now = pulse;
+        self.is_between = false;
+        self.begin();
+    }
+
+    /// Somebody is about to do something, for which they have not waited for a cycle.
+    pub(super) const fn interrupt(&mut self) {
+        self.is_between = true;
+        self.begin();
+    }
+
+    /// Something else is about to happen. All that comes of one thing counts as happening at once, and a box
+    /// acts only once at a time.
+    pub(super) const fn begin(&mut self) {
+        self.occasion += 1;
+    }
+
+    /// Which occasion this is.
+    pub(super) const fn occasion(&self) -> u64 {
+        self.occasion
+    }
+
+    /// Has the clocks started again at the next cycle, and says when that is.
+    pub(super) fn reset(&mut self) -> u64 {
+        let next = self.next_cycle();
+        *self.restart.get_or_insert(next)
+    }
+
+    /// How many cycles have gone by since the clocks were started, or are to be.
+    pub(super) const fn elapsed(&self) -> u64 {
+        if self.restart.is_some() {
+            return 0;
+        }
+        self.now.saturating_sub(self.start).div_euclid(PULSES)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Clock, pulses};
+
+    #[test]
+    fn a_reset_counts_from_the_next_cycle() {
+        let mut clock = Clock::new();
+        assert_eq!(clock.advance(3), 30..40);
+        clock.come_to(34);
+        assert_eq!(clock.elapsed(), 3);
+
+        assert_eq!(clock.reset(), 40);
+        assert_eq!(clock.elapsed(), 0, "no time has gone by since");
+        clock.advance(1);
+        assert_eq!((clock.start(), clock.elapsed()), (40, 0));
+        clock.advance(2);
+        assert_eq!(clock.elapsed(), 2);
+    }
+
+    #[test]
+    fn no_time_is_shorter_than_a_pulse() {
+        assert_eq!([0, 49, 50, 500, 5_000].map(pulses), [1, 1, 1, 10, 100]);
+    }
+}

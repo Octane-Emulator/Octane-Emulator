@@ -1,0 +1,293 @@
+//! What effects do.
+
+use super::event::{Cause, Event, Who};
+use super::news::Words;
+use super::stack::Scene;
+use super::teleport::GLOW;
+use super::{Job, clock::PULSES};
+use crate::floor::Position;
+use crate::furniture::wired::{Deed, Message, UserSource};
+use crate::furniture::{Item, ItemId, Nature, packet as furniture_packet};
+use crate::room::chat::{Emotion, Line, Voice};
+use crate::room::ledger::Entry;
+use crate::room::profile::NameStyle;
+use crate::room::visitor::{Client, VisitId};
+use crate::room::{Room, packet};
+
+/// How many pulses go by until somebody who is shown out is gone.
+const UNTIL_KICKED: u64 = 4 * PULSES;
+
+/// Furniture that wired never toggles, by the first word of its name. It has a state of its own accord:
+/// whether somebody is on it.
+const NEVER_TOGGLED: [&str; 12] = [
+    "wf_floor_switch1",
+    "wf_floor_switch2",
+    "wf_antenna1",
+    "wf_antenna2",
+    "wf_pressureplate",
+    "wf_arrowplate",
+    "wf_arrowplate_8dir",
+    "wf_ringplate",
+    "wf_box",
+    "wf_pyramid",
+    "wf_tile1",
+    "wf_tile2",
+];
+
+/// Furniture that it does not put in any of its states either, by the same.
+const NEVER_SHUFFLED: [&str; 15] = [
+    "wf_tile1",
+    "wf_tile2",
+    "wf_pyramid",
+    "wf_box",
+    "wf_arrowplate",
+    "wf_arrowplate_8dir",
+    "wf_pressureplate",
+    "wf_ringplate",
+    "wf_antenna1",
+    "wf_antenna2",
+    "wf_blob",
+    "wf_blob2",
+    "wf_button",
+    "wf_button_red",
+    "wf_button_x",
+];
+
+/// Furniture that it does put in any of its states, whatever its kind.
+const ALWAYS_SHUFFLED: [&str; 2] = ["wf_floor_switch1", "wf_floor_switch2"];
+
+/// Whether a piece goes by one of these names, whatever colour it is.
+fn is_one_of(item: &Item, names: &[&str]) -> bool {
+    let name = item.definition.name.split('*').next().unwrap_or_default();
+    names.contains(&name)
+}
+
+impl<C: Client> Room<C> {
+    /// Does what an effect does.
+    pub(super) fn carry_out(&mut self, scene: &Scene, id: ItemId, deed: &Deed) {
+        match deed {
+            Deed::Toggle { picks, backwards } => {
+                for item in self.furniture_for(picks, scene) {
+                    self.toggle(item, *backwards, scene.event.who);
+                }
+            }
+            Deed::Shuffle(picks) => {
+                for item in self.furniture_for(picks, scene) {
+                    self.put_in_any_state(item, scene.event.who);
+                }
+            }
+            Deed::ResetTimers => self.wired.reset_timers(),
+            Deed::Say { message, .. } => self.show(message, scene),
+            Deed::Teleport {
+                picks,
+                users,
+                is_fast,
+            } => {
+                let people = self.people_for(*users, scene);
+                let furniture = self.furniture_for(picks, scene);
+                self.take_away(&people, &furniture, *is_fast);
+            }
+            Deed::Kick { users, message } => {
+                for who in self.people_for(*users, scene) {
+                    if let Who::Visitor(visit) = who {
+                        self.show_to_the_door(visit, message);
+                    }
+                }
+            }
+            Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
+        }
+    }
+
+    /// Puts something in its next state, or the one before. A box that is toggled lights up.
+    fn toggle(&mut self, id: ItemId, backwards: bool, who: Option<Who>) {
+        let Some(item) = self.ground.arrangement.item(id) else {
+            return;
+        };
+        let definition = &item.definition;
+        if matches!(definition.kind.nature, Nature::Wired(_)) {
+            self.flash(id);
+            return;
+        }
+        let states = definition.states;
+        if states <= 1
+            || definition.kind.resists_wired
+            || is_one_of(item, &NEVER_TOGGLED)
+            || self.is_held_down(id)
+        {
+            return;
+        }
+        let state = if item.state.is_empty() {
+            Some(0)
+        } else {
+            item.state.parse::<i32>().ok()
+        };
+        let next = match (state, backwards) {
+            // What has a state that is no number begins again with the first, as if somebody used it.
+            (None, true) => return,
+            (None, false) => 1,
+            (Some(state), true) => state.saturating_sub(1).rem_euclid(states),
+            (Some(state), false) => state.saturating_add(1).rem_euclid(states),
+        };
+        if state != Some(next) {
+            self.put_in_state(id, next.to_string(), who, false);
+        }
+    }
+
+    /// Puts something in any of its states, be it the one it is in.
+    fn put_in_any_state(&mut self, id: ItemId, who: Option<Who>) {
+        let Some(item) = self.ground.arrangement.item(id) else {
+            return;
+        };
+        let is_touched = is_one_of(item, &ALWAYS_SHUFFLED)
+            || !(item.definition.kind.resists_wired || is_one_of(item, &NEVER_SHUFFLED));
+        if !is_touched {
+            return;
+        }
+        let states = usize::try_from(item.definition.states).unwrap_or(0).max(1);
+        let state = self.chance.below(states).to_string();
+        if state != item.state {
+            self.put_in_state(id, state, who, true);
+        }
+    }
+
+    /// Whether something would change its height under what stands on it.
+    fn is_held_down(&self, id: ItemId) -> bool {
+        let arrangement = &self.ground.arrangement;
+        arrangement.floor_item(id).is_some_and(|item| {
+            let is_above = |square| arrangement.at(square).any(|other| other.z > item.z);
+            item.item.definition.heights.len() > 1 && item.footprint().any(is_above)
+        })
+    }
+
+    /// Puts something in a state, and tells everybody: of the whole piece, or of the state alone.
+    fn put_in_state(&mut self, id: ItemId, state: String, who: Option<Who>, is_drawn_anew: bool) {
+        self.ground.arrangement.set_state(id, state);
+        if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
+            if is_drawn_anew || item.item.limited.is_some() {
+                self.tell(furniture_packet::floor_item_changed(&item));
+            } else {
+                self.wired.news.state(id);
+            }
+            let squares: Vec<Position> = item.footprint().collect();
+            self.tell_heights(&squares);
+            if item.item.definition.kind.has_heights {
+                self.lift_people(&item, &squares);
+            }
+            self.ledger.enter(Entry::Changed((&item).into()));
+        } else if let Some(item) = self.ground.arrangement.wall_item(id) {
+            self.tell(if is_drawn_anew {
+                furniture_packet::wall_item_changed(item)
+            } else {
+                furniture_packet::item_state(id, &item.item.state)
+            });
+            self.ledger.enter(Entry::Changed(item.into()));
+        }
+        self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
+    }
+
+    /// Shows people a message, or has a bot say it.
+    fn show(&mut self, message: &Message, scene: &Scene) {
+        if message.text.is_empty() {
+            return;
+        }
+        let about = self.people_for(message.users, scene);
+        let named = |who: &Who| match who {
+            Who::Visitor(visit) => self.visitor(*visit).map(|v| v.profile.name.clone()),
+            Who::Bot(_) | Who::Pet(_) => None,
+        };
+        let cycle = self.wired.clock.cycle();
+        if message.to_everybody {
+            if about.is_empty() && message.users != UserSource::Trigger {
+                return;
+            }
+            let name = about.iter().chain(&scene.event.who).find_map(named);
+            if let Some(Who::Bot(bot)) = about.first() {
+                if self.wired.ration.admits(cycle) {
+                    let text = self.filled_in(message, &name.unwrap_or_default(), scene);
+                    self.wired.news.words(Words::Speech(*bot, text));
+                }
+                return;
+            }
+            let everybody: Vec<VisitId> = self.visitors.iter().map(|v| v.visit).collect();
+            for visit in everybody {
+                self.show_one(visit, message, name.as_deref(), scene);
+            }
+            return;
+        }
+        for who in about {
+            if let Who::Visitor(visit) = who {
+                self.show_one(visit, message, None, scene);
+            }
+        }
+    }
+
+    /// Shows one person a message, about somebody by that name or else about themselves.
+    fn show_one(&mut self, visit: VisitId, message: &Message, about: Option<&str>, scene: &Scene) {
+        let cycle = self.wired.clock.cycle();
+        let Some(reader) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        if reader.ears.ignores_wired || !reader.ration.admits(cycle) {
+            return;
+        }
+        let name = about.unwrap_or(&reader.profile.name).to_owned();
+        let text = self.filled_in(message, &name, scene);
+        self.whisper(visit, text, message.bubble, message.width);
+    }
+
+    /// Has somebody read something in a bubble over their own head, and wakes them.
+    fn whisper(&mut self, visit: VisitId, text: String, bubble: i32, width: Option<u8>) {
+        self.wake(Who::Visitor(visit));
+        let Some(reader) = self.visitor(visit) else {
+            return;
+        };
+        let line = Line {
+            voice: Voice::Whisper(reader.profile.id),
+            text,
+            emotion: Emotion::None,
+            bubble,
+            colour: String::new(),
+        };
+        let packet = packet::line_as_wide(&line, reader.unit.id(), &NameStyle::default(), width);
+        if let Some(packet) = self.sound(packet) {
+            self.wired.news.words(Words::Message(visit, packet));
+        }
+    }
+
+    /// The text of a message with everything filled in.
+    fn filled_in(&self, message: &Message, name: &str, scene: &Scene) -> String {
+        let census = &self.wired.census;
+        let said = scene.event.said.as_deref().unwrap_or_default();
+        message
+            .text
+            .replace("%user%", name)
+            .replace("%online_count%", &census.people().to_string())
+            .replace("%room_count%", &census.rooms().to_string())
+            .replace("$(trigger_text)", said)
+    }
+
+    /// Tells somebody goodbye and has them gone in a moment, unless they cannot be.
+    fn show_to_the_door(&mut self, visit: VisitId, message: &str) {
+        let Some(visitor) = self.visitor(visit) else {
+            return;
+        };
+        let rules = &self.settings.wired;
+        let is_owner = visitor.profile.id == self.settings.owner.id;
+        let why_not = if visitor.wired.is_unkickable {
+            Some(rules.unkickable.clone())
+        } else {
+            is_owner.then(|| rules.owner_unkickable.clone())
+        };
+        if let Some(why_not) = why_not {
+            self.whisper(visit, why_not, Message::USUAL_BUBBLE, None);
+            return;
+        }
+
+        let due = self.wired.clock.after(UNTIL_KICKED);
+        self.wired.plan(due, Job::Kick(visit));
+        self.glow(Who::Visitor(visit), GLOW, due);
+        if !message.is_empty() {
+            self.whisper(visit, message.to_owned(), Message::USUAL_BUBBLE, None);
+        }
+    }
+}

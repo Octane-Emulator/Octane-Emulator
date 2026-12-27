@@ -1,0 +1,82 @@
+//! The forms people send in to have a box set.
+
+use polaris_game::furniture::wired::{Family, Form};
+use polaris_protocol::{PacketReader, ReadError};
+
+/// The most numbers there are on a form.
+const NUMBERS: i32 = 100;
+/// The most pieces of furniture that can be picked on one, whatever box it is for.
+const PICKS: i32 = 100;
+/// The most sources there are on one.
+const SOURCES: i32 = 12;
+/// The most variables there are on one.
+const VARIABLES: i32 = 20;
+/// How long what is typed may be, in the client's units.
+const TEXT_LENGTH: usize = 1_024;
+
+/// Reads the rest of a form for a box of some family. It is nothing if there is less of it than there
+/// should be, or more of anything on it than any form of the client's has.
+#[must_use]
+pub fn read(body: &mut PacketReader<'_>, family: Family) -> Option<Form> {
+    read_all(body, family).ok().flatten()
+}
+
+fn read_all(body: &mut PacketReader<'_>, family: Family) -> Result<Option<Form>, ReadError> {
+    let Some(chosen) = numbers(body, NUMBERS)? else {
+        return Ok(None);
+    };
+    let text = body.read_string()?.into_owned();
+    if text.encode_utf16().count() > TEXT_LENGTH {
+        return Ok(None);
+    }
+    let Some(picks) = numbers(body, PICKS)? else {
+        return Ok(None);
+    };
+    let (delay, quantifier) = match family {
+        Family::Effect => (body.read_i32()?, 0),
+        Family::Condition => (0, body.read_i32()?),
+        Family::Trigger | Family::Extra => (0, 0),
+    };
+    let Some(furni_sources) = numbers(body, SOURCES)? else {
+        return Ok(None);
+    };
+    let Some(user_sources) = numbers(body, SOURCES)? else {
+        return Ok(None);
+    };
+    // Variables, which there are none of yet.
+    let variables = body.read_i32()?;
+    if !(0..=VARIABLES).contains(&variables) {
+        return Ok(None);
+    }
+    for _ in 0..variables {
+        body.read_string()?;
+    }
+    let Some(second_picks) = numbers(body, PICKS)? else {
+        return Ok(None);
+    };
+    let real = |ids: Vec<i32>| {
+        let ids = ids.into_iter();
+        ids.filter(|&id| id != 0 && id != i32::MIN).collect()
+    };
+    Ok(Some(Form {
+        numbers: chosen,
+        text,
+        picks: real(picks),
+        second_picks: real(second_picks),
+        furni_sources,
+        user_sources,
+        delay,
+        quantifier,
+        ..Form::default()
+    }))
+}
+
+/// A list of numbers, or nothing if there are more of them than there may be.
+fn numbers(body: &mut PacketReader<'_>, most: i32) -> Result<Option<Vec<i32>>, ReadError> {
+    let count = body.read_i32()?;
+    if !(0..=most).contains(&count) {
+        return Ok(None);
+    }
+    let numbers = (0..count).map(|_| body.read_i32());
+    numbers.collect::<Result<_, _>>().map(Some)
+}

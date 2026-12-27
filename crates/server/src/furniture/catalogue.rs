@@ -66,6 +66,8 @@ pub struct StoredItem {
     pub place: Place,
     /// Its state.
     pub state: String,
+    /// What it is set to, if it is a wired box that somebody has set.
+    pub setup: String,
     /// Which copy of a limited edition it is, if it is one.
     pub limited: Option<Limited>,
     /// Until when it is rented, in seconds since 1970, or nothing when it is its owner's for good.

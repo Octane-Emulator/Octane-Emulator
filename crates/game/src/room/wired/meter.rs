@@ -1,0 +1,175 @@
+//! How much wired may do, so that no stack can keep a room, and with it the others, from running.
+
+use std::collections::{BTreeMap, VecDeque};
+
+use super::event::Cause;
+use crate::room::visitor::VisitId;
+
+/// How many cycles are counted together: a second.
+const SECOND: u64 = 2;
+
+/// How many things of one sort one person may set wired off with in a second.
+const BY_ONE_PERSON: u32 = 5;
+
+/// How many things of one sort may set it off in a second, whoever does them.
+const OF_ONE_SORT: u32 = 1_000;
+
+/// How many things that wired itself does may, in a second.
+const BY_WIRED: u32 = 1_000;
+
+/// How many times it may be set off by time in a second.
+const BY_TIME: u32 = 200;
+
+/// How much work it may do in a second.
+const WORK: u32 = 10_000;
+
+/// How much work it is to call a stack.
+pub(super) const CALL: u32 = 10;
+
+/// How many stacks may go off because of one that did.
+const STACKS_IN_A_CHAIN: u32 = 500;
+
+/// Counts what wired does in a second.
+#[derive(Debug, Default)]
+pub(super) struct Meter {
+    /// The cycle the second began in.
+    since: u64,
+    by_person: BTreeMap<(VisitId, Cause), u32>,
+    by_sort: BTreeMap<Cause, u32>,
+    by_wired: u32,
+    by_time: u32,
+    work: u32,
+}
+
+impl Meter {
+    /// Comes to a cycle. What was counted is forgotten once a second is over.
+    pub(super) fn come_to(&mut self, cycle: u64) {
+        if cycle >= self.since + SECOND {
+            *self = Self {
+                since: cycle,
+                ..Self::default()
+            };
+        }
+    }
+
+    /// Whether somebody may set wired off with something of this sort.
+    pub(super) fn admits_person(&mut self, visit: VisitId, cause: Cause) -> bool {
+        count(
+            self.by_person.entry((visit, cause)).or_default(),
+            1,
+            BY_ONE_PERSON,
+        )
+    }
+
+    /// Whether something of this sort may set it off.
+    pub(super) fn admits(&mut self, cause: Cause, is_by_wired: bool) -> bool {
+        match cause {
+            Cause::Time => count(&mut self.by_time, 1, BY_TIME),
+            _ if is_by_wired => count(&mut self.by_wired, 1, BY_WIRED),
+            _ => count(self.by_sort.entry(cause).or_default(), 1, OF_ONE_SORT),
+        }
+    }
+
+    /// Whether it may call a stack.
+    pub(super) const fn admits_call(&mut self) -> bool {
+        count(&mut self.by_wired, 1, BY_WIRED)
+    }
+
+    /// Whether there is time left for so much work.
+    pub(super) const fn admits_work(&mut self, work: u32) -> bool {
+        count(&mut self.work, work, WORK)
+    }
+}
+
+/// Counts so many more, if that is no more than there may be.
+const fn count(so_far: &mut u32, more: u32, most: u32) -> bool {
+    let counted = so_far.saturating_add(more);
+    let is_admitted = counted <= most;
+    if is_admitted {
+        *so_far = counted;
+    }
+    is_admitted
+}
+
+/// Counts the stacks that go off because of one that did.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Chain(u32);
+
+impl Chain {
+    /// Whether one more may.
+    pub(super) const fn admits(&mut self) -> bool {
+        count(&mut self.0, 1, STACKS_IN_A_CHAIN)
+    }
+}
+
+/// So many messages may be shown to somebody in so many cycles: ten in five seconds, and forty in thirty.
+const RATIONS: [(usize, u64); 2] = [(10, 10), (40, 60)];
+
+/// Keeps somebody from being shown message after message.
+#[derive(Debug, Clone, Default)]
+pub(in crate::room) struct Ration {
+    /// The cycles they were shown the last ones in.
+    shown: VecDeque<u64>,
+}
+
+impl Ration {
+    /// Whether they may be shown another in this cycle.
+    pub(super) fn admits(&mut self, cycle: u64) -> bool {
+        let within = |shown: &VecDeque<u64>, cycles: u64| {
+            let is_recent = |&&at: &&u64| at + cycles > cycle;
+            shown.iter().rev().take_while(is_recent).count()
+        };
+        let is_admitted = RATIONS
+            .iter()
+            .all(|&(most, cycles)| within(&self.shown, cycles) < most);
+        if is_admitted {
+            self.shown.push_back(cycle);
+            let kept = RATIONS.map(|(most, _)| most).into_iter().max();
+            while self.shown.len() > kept.unwrap_or_default() {
+                self.shown.pop_front();
+            }
+        }
+        is_admitted
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Meter, Ration};
+    use crate::room::visitor::VisitId;
+    use crate::room::wired::event::Cause;
+
+    #[test]
+    fn one_person_sets_off_no_more_than_five_a_second() {
+        let (mut meter, visit) = (Meter::default(), VisitId::new(1));
+        for _ in 0..5 {
+            assert!(meter.admits_person(visit, Cause::Said));
+        }
+        assert!(!meter.admits_person(visit, Cause::Said));
+        assert!(meter.admits_person(visit, Cause::Clicked));
+        assert!(meter.admits_person(VisitId::new(2), Cause::Said));
+
+        meter.come_to(1);
+        assert!(!meter.admits_person(visit, Cause::Said));
+        meter.come_to(2);
+        assert!(meter.admits_person(visit, Cause::Said));
+    }
+
+    #[test]
+    fn work_that_does_not_fit_takes_nothing_from_what_does() {
+        let mut meter = Meter::default();
+        assert!(meter.admits_work(9_999));
+        assert!(!meter.admits_work(2));
+        assert!(meter.admits_work(1));
+    }
+
+    #[test]
+    fn messages_are_rationed_for_a_while_and_for_longer() {
+        let mut ration = Ration::default();
+        let shown_in =
+            |ration: &mut Ration, cycle: u64| (0..20).filter(|_| ration.admits(cycle)).count();
+        let cycles = [0, 9, 10, 20, 30, 40, 59, 60];
+        let shown = cycles.map(|cycle| shown_in(&mut ration, cycle));
+        assert_eq!(shown, [10, 0, 10, 10, 10, 0, 0, 10]);
+    }
+}

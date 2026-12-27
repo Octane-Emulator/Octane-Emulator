@@ -11,6 +11,7 @@ use polaris_game::{Entry, Ledger};
 
 use super::{Hotel, Message};
 use crate::store::Desk;
+use crate::wired::stored;
 
 /// The key at the desk for everything that goes from hand to hand and from room to room. It is one
 /// for all of it: whoever looks something up next has to find it where it was last put.
@@ -62,6 +63,12 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
             let item = item.clone();
             desk.note(MOVABLES, "whose furniture is", move |store| {
                 store.put_away(&item)
+            });
+        }
+        Entry::Wired(item, setup) => {
+            let (item, setup) = (*item, stored::write(setup));
+            desk.note(MOVABLES, "what a box is set to", move |store| {
+                store.wire(item, &setup)
             });
         }
         Entry::Cleared(items) => {

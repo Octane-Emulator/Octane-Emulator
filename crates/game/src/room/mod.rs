@@ -8,13 +8,16 @@
 //!
 //! 1. Whoever stepped onto the door in the last cycle leaves. That is the half second the client
 //!    needs to draw the step.
-//! 2. Everybody is taken in turn, in the order they came in, and the [bots](bot) and [pets](pet)
+//! 2. What [wired](crate::furniture::wired) has waited with happens, and it goes off where it has waited
+//!    for a time.
+//! 3. Everybody is taken in turn, in the order they came in, and the [bots](bot) and [pets](pet)
 //!    after them: they grow idle, which bots and pets do not, and take a step. The others move out of
 //!    the way or into it as it happens, so somebody may step where the one before them has just left.
-//! 3. Whoever has been idle for too long leaves, and whoever was told to and has not found the door.
-//! 4. Everybody hears, in one packet, of all who moved.
+//!    Wired goes off for whoever has walked onto something or off it.
+//! 4. Whoever has been idle for too long leaves, and whoever was told to and has not found the door.
+//! 5. Everybody hears, in one packet, of all who moved.
 //!
-//! The order in the second step is where this is stricter than the reference implementation, which
+//! The order in the third step is where this is stricter than the reference implementation, which
 //! goes by a hash map's.
 //!
 //! # What a room does not decide
@@ -41,6 +44,7 @@ mod order;
 mod rights;
 mod survey;
 mod visitor;
+mod wired;
 
 use std::fmt;
 
@@ -57,6 +61,7 @@ pub use profile::Profile;
 pub use rights::{Licence, Rights};
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
+pub use wired::{Census, WiredPass, WiredRules};
 
 use crate::floor::{Layout, Position};
 use crate::furniture::placing::Limits;
@@ -71,6 +76,7 @@ use idle::Idleness;
 use intent::Act;
 use pet::{Companion, PetRules, WRITE_DOWN_EVERY};
 use visitor::{Clicks, Visitor};
+use wired::{Cause, Event, Ration, Who, Wired};
 
 /// How many cycles a room stays open with nobody in it: half a minute.
 const EMPTY_CYCLES: u32 = 60;
@@ -105,6 +111,8 @@ pub struct Settings {
     pub bots: BotRules,
     /// What holds for its pets.
     pub pets: PetRules,
+    /// What holds for its wired.
+    pub wired: WiredRules,
     /// What chance starts from in this room. Two rooms with the same have their bots and pets do the same.
     pub seed: u64,
 }
@@ -127,6 +135,7 @@ impl Default for Settings {
             chat: ChatRules::default(),
             bots: BotRules::default(),
             pets: PetRules::default(),
+            wired: WiredRules::default(),
             seed: 0,
         }
     }
@@ -143,6 +152,7 @@ pub struct Room<C> {
     residents: Vec<Resident>,
     /// The pets, in the order they came in.
     companions: Vec<Companion>,
+    wired: Wired,
     /// How long until the pets are written down again.
     pets_due: Countdown,
     /// The number the next unit gets. Never given out twice while the room is open, so that a client
@@ -184,6 +194,7 @@ impl<C: Client> Room<C> {
             visitors: Vec::new(),
             residents: Vec::new(),
             companions: Vec::new(),
+            wired: Wired::none(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
@@ -223,6 +234,8 @@ impl<C: Client> Room<C> {
             words: arrival.words,
             intent: None,
             glance: None,
+            wired: arrival.wired,
+            ration: Ration::default(),
             leaps: false,
             cycles_to_go: None,
             is_leaving: false,
@@ -252,6 +265,10 @@ impl<C: Client> Room<C> {
         self.describe_to_newcomer(&arrival.welcome);
         self.meet_owner(arrival.visit);
         self.greet(user);
+        self.happen(Event::new(
+            Cause::Entered,
+            Some(Who::Visitor(arrival.visit)),
+        ));
     }
 
     /// Tells the last to come in what the room looks like and who is in it, themselves included, and
@@ -418,6 +435,13 @@ impl<C: Client> Room<C> {
     /// Ends the visits of everybody `whom` is true of.
     fn show_out(&mut self, why: Departure, whom: impl Fn(&Visitor<C>) -> bool) {
         while let Some(index) = self.visitors.iter().position(&whom) {
+            let Some(who) = self.visitors.get(index).map(|visitor| visitor.visit) else {
+                return;
+            };
+            self.happen(Event::new(Cause::Left, Some(Who::Visitor(who))));
+            let Some(index) = self.visitors.iter().position(|v| v.visit == who) else {
+                continue;
+            };
             let visitor = self.visitors.remove(index);
             self.ground.occupied.remove(visitor.unit.position());
             if let Some(packet) = self.sound(packet::user_removed(visitor.unit.id())) {
@@ -482,6 +506,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
     }
 
     fn apply(&mut self, command: Self::Command) {
+        self.wired.interrupt();
         match command {
             Command::Enter(arrival) => self.enter(*arrival),
             Command::Leave(visit) => {
@@ -499,6 +524,11 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::MoveOnWall(visit, item, place) => self.move_wall_item(visit, item, place),
             Command::PickUp(visit, item) => self.pick_up(visit, item),
             Command::Use(visit, item) => self.use_item(visit, item),
+            Command::Click(visit, item) => self.click(visit, item),
+            Command::OpenBox(visit, item) => self.open_box(visit, item),
+            Command::SetBox(visit, item, family, form) => {
+                self.set_box(visit, item, family, form.as_deref());
+            }
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::Order(visit, order) => self.order(visit, order),
@@ -537,7 +567,10 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
 
         self.show_out(Departure::Door, |visitor| visitor.is_leaving);
 
+        self.run_wired(cycles);
+        let before = self.whereabouts_now();
         let records = self.take_turns(cycles);
+        self.notice_steps(&before);
         if let Some(rules) = self.settings.idling {
             self.show_out(Departure::Idle, |visitor| {
                 visitor.rights != Rights::Owner && visitor.idleness.has_outstayed(rules)

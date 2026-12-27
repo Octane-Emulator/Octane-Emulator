@@ -1,0 +1,25 @@
+//! Wired: boxes that have a room do things by itself.
+//!
+//! The boxes that lie on one square work together. A **trigger** waits for something to happen, such as
+//! somebody walking onto a carpet. When it does, the **conditions** beside it say whether to go on,
+//! and if they do, the **effects** do something about it. **Extras** change how: one effect at a time,
+//! say, or no more than twice a second.
+//!
+//! This module is about a box by itself: [which there are](BoxKind), [how one is set](Setup), the
+//! [form](Form) people fill in to set it, and what they are [shown](sheet) of it. What happens when
+//! they go off is the running room's, in `room::wired`.
+
+pub mod sheet;
+
+mod form;
+mod kind;
+mod setup;
+mod source;
+
+pub use form::{Fault, Form, FormLimits};
+pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
+pub use setup::{
+    Aspects, Beat, Check, Condition, Deed, Delay, Effect, Extra, Keyword, Looks, Matching, Message,
+    Quantifier, Setup, Snapshot, Tally, Trigger, Watch,
+};
+pub use source::{FurniSource, Picks, UserSource};

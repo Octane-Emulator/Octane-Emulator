@@ -130,6 +130,7 @@ pub fn ears(account: &Account) -> Ears {
         draws_old_chat: account.preferences.old_chat,
         ignores_bots: account.preferences.ignores_bots,
         ignores_pets: account.preferences.ignores_pets,
+        ignores_wired: account.preferences.no_wired_whispers,
     }
 }
 

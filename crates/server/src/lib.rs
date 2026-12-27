@@ -2,8 +2,8 @@
 //!
 //! - [`server`] puts a [`Hotel`] behind the network and runs it.
 //! - [`hotel`] knows who is in and where, and decides what comes of what they ask.
-//! - [`session`], [`account`], [`room`], [`furniture`], [`bot`], [`pet`], [`chat`] and [`command`] are what it
-//!   deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
+//! - [`session`], [`account`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`chat`] and
+//!   [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
 //!   and how it is read from the database.
 //! - [`store`] is what is asked of the database, and who goes and asks.
 //! - [`house`] is the hotel's own settings, and [`knowledge`] what else it reads before it opens.
@@ -42,6 +42,7 @@ pub mod sample;
 pub mod server;
 pub mod session;
 pub mod store;
+pub mod wired;
 
 pub use hotel::Hotel;
 pub use house::{House, Settings};

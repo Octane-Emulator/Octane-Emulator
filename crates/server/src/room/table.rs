@@ -7,6 +7,7 @@ use polaris_persistence::Prepared;
 use super::{Access, Chat, GroupRank, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing};
 use crate::bot::Visitor;
 use crate::store::{Columns, StoreError};
+use crate::wired::Masks;
 
 type Conn = Prepared<PooledConn>;
 
@@ -27,11 +28,13 @@ pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, Sto
              COALESCE(own.door_dir, plan.door_dir) AS door_dir, \
              COALESCE(own.heightmap, plan.heightmap) AS heightmap, \
              g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
-             g.rights AS group_rights \
+             g.rights AS group_rights, \
+             w.inspect_mask, w.modify_mask \
          FROM rooms r \
          LEFT JOIN room_models_custom own ON own.id = r.id AND r.override_model = '1' \
          LEFT JOIN room_models plan ON plan.name = r.model \
          LEFT JOIN guilds g ON g.id = r.guild_id \
+         LEFT JOIN room_wired_settings w ON w.room_id = r.id \
          WHERE r.id = ? LIMIT 1",
         (room,),
     )?;
@@ -219,6 +222,17 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
                 "idle_autokick_timeout_seconds",
             )?,
         },
+        wired: masks(row)?,
+    }))
+}
+
+fn masks(row: &mut Columns) -> Result<Option<Masks>, StoreError> {
+    let Some(inspect) = row.get("inspect_mask")? else {
+        return Ok(None);
+    };
+    Ok(Some(Masks {
+        inspect,
+        modify: row.get("modify_mask")?,
     }))
 }
 

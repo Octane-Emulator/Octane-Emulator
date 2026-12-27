@@ -16,4 +16,5 @@ mod memory;
 mod people;
 mod pets;
 mod rooms;
+mod wired;
 mod world;

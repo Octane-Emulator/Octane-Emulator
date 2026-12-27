@@ -1,4 +1,4 @@
-//! Chance: which square a bot strolls to, and which of its lines it says next.
+//! Chance: which square a bot strolls to, which of its lines it says next, and what wired picks.
 
 /// The increment of `SplitMix64`, which this is.
 const STRIDE: u64 = 0x9e37_79b9_7f4a_7c15;
@@ -28,6 +28,13 @@ impl Chance {
         from.get(self.below(from.len()))
     }
 
+    /// Puts these in any order, each as likely as the others.
+    pub(super) fn shuffle<T>(&mut self, these: &mut [T]) {
+        for last in (1..these.len()).rev() {
+            these.swap(last, self.below(last + 1));
+        }
+    }
+
     const fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(STRIDE);
         let mut mixed = self.0;
@@ -52,6 +59,19 @@ mod tests {
             9_817_491_932_198_370_423,
         ];
         assert_eq!(numbers, published);
+    }
+
+    #[test]
+    fn everything_ends_up_everywhere() {
+        let mut chance = Chance::from_seed(7);
+        let mut seen = std::collections::BTreeMap::new();
+        for _ in 0..6_000 {
+            let mut these = [1, 2, 3];
+            chance.shuffle(&mut these);
+            *seen.entry(these).or_insert(0) += 1;
+        }
+        assert_eq!(seen.len(), 6);
+        assert!(seen.values().all(|&times| times > 850), "{seen:?}");
     }
 
     #[test]

@@ -137,15 +137,24 @@ impl Bubbles {
     #[must_use]
     pub fn shown(&self, asked: i32, account: &Account, now: i64) -> i32 {
         let bubble = self.known(asked);
+        if !TEAMS.contains(&bubble) && self.may_use(bubble, account, now) {
+            bubble
+        } else {
+            PLAIN
+        }
+    }
+
+    /// Whether there is this bubble, and somebody may have something said in it.
+    #[must_use]
+    pub fn may_use(&self, bubble: i32, account: &Account, now: i64) -> bool {
         let takes = match self.listed.get(&bubble) {
             Some(listed) => listed.permission.as_str(),
             None if bubble == FOR_AMBASSADORS => AMBASSADOR,
             None => "",
         };
-        let may_be_seen = self.may_choose(bubble, account, now)
-            && !TEAMS.contains(&bubble)
-            && (takes.is_empty() || account.rank.holds(takes));
-        if may_be_seen { bubble } else { PLAIN }
+        self.known(bubble) == bubble
+            && self.may_choose(bubble, account, now)
+            && (takes.is_empty() || account.rank.holds(takes))
     }
 
     /// This bubble if there may be one with its number, and otherwise the plain one.

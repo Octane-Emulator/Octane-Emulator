@@ -97,6 +97,7 @@ pub fn room(id: i32) -> RoomRecord {
         allows_underpass: false,
         leaves_by_door: true,
         idling: IdleChoice::default(),
+        wired: None,
     }
 }
 
@@ -163,6 +164,7 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
             wall: String::new(),
         },
         state: "0".to_owned(),
+        setup: String::new(),
         limited: None,
         rented_until: None,
         allows_underpass: false,

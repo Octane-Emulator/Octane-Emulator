@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use polaris_game::Item;
 use polaris_game::furniture::Record;
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
+use polaris_game::{Item, ItemId};
 use polaris_persistence::Database;
 use polaris_session::Ticket;
 
@@ -151,6 +151,10 @@ impl Store for MySqlStore {
 
     fn put_away(&self, item: &Item) -> Result<(), StoreError> {
         furniture::put_away(&mut self.database.conn()?, item)
+    }
+
+    fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError> {
+        furniture::wire(&mut self.database.conn()?, item, setup)
     }
 
     fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {

@@ -14,6 +14,7 @@ use crate::floor::{Tile, height};
 const STACK_HEIGHTS: Header = Header::new(558);
 const WALL_ITEMS: Header = Header::new(1369);
 const FLOOR_ITEMS_REMOVED: Header = Header::new(1451);
+const ITEM_STATES: Header = Header::new(1453);
 const FLOOR_ITEM_ADDED: Header = Header::new(1534);
 const FLOOR_ITEMS: Header = Header::new(1778);
 const BUBBLE_ALERT: Header = Header::new(1992);
@@ -216,6 +217,21 @@ pub fn item_state(id: ItemId, state: &str) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// Some things on the floor have other states, and are otherwise as they were.
+///
+/// # Errors
+///
+/// [`WriteError`] when the states are too long to send.
+pub fn item_states(items: &[&FloorItem]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ITEM_STATES, 4 + items.len() * 12);
+    packet.write_i32(length(items.len()));
+    for item in items {
+        packet.write_i32(item.item.id.get());
+        state(&mut packet, &item.item)?;
+    }
+    Packet::seal(packet)
+}
+
 /// How high things stand now on some squares, in as many packets as it takes.
 ///
 /// # Errors
@@ -321,7 +337,8 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         Shown::AsSaved => item.state.as_str(),
         Shown::Number if item.state.parse::<i32>().is_ok() => item.state.as_str(),
         Shown::BeforeSemicolon => item.state.split(';').next().unwrap_or_default(),
-        Shown::Nothing | Shown::Number | Shown::Special => "0",
+        Shown::Lamp if item.state == "1" => "1",
+        Shown::Nothing | Shown::Number | Shown::Lamp | Shown::Special => "0",
     };
     packet.write_i32(if item.limited.is_some() {
         LIMITED_FLAG

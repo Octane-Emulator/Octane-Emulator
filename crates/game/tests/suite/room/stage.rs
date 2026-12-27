@@ -8,7 +8,7 @@ use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
-    Pace, Position, Presence, Profile, Rights, Room, Settings, VisitId, Voice,
+    Pace, Position, Presence, Profile, Rights, Room, Settings, VisitId, Voice, WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, Tick};
@@ -54,6 +54,11 @@ impl Pages {
             other => panic!("there are only bots here: {other:?}"),
         });
         bots.collect()
+    }
+
+    /// Everything that was entered since last asked.
+    pub(super) fn take_all(&self) -> Vec<Entry> {
+        std::mem::take(&mut *self.0.lock().unwrap())
     }
 
     /// What was entered about pets since last asked, and which furniture has changed to what state.
@@ -218,6 +223,42 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
             body.read_i32().unwrap();
             format!("renamed: {}", body.read_i32().unwrap())
         }
+        other => of_wired(other, body),
+    }
+}
+
+/// Reads a packet about wired, or about furniture that comes and goes.
+fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
+    match header {
+        156 => format!("not set: {}", body.read_string().unwrap()),
+        1155 => "set".to_owned(),
+        1830 => format!("may open {}", body.read_i32().unwrap()),
+        383 | 1108 | 1434 | 2168 => {
+            body.read_i32().unwrap();
+            let [picks, _] = std::array::from_fn(|_| {
+                let count = body.read_i32().unwrap();
+                (0..count)
+                    .map(|_| body.read_i32().unwrap())
+                    .collect::<Vec<_>>()
+            });
+            body.read_i32().unwrap();
+            let id = body.read_i32().unwrap();
+            let text = body.read_string().unwrap();
+            let rest = body.peek_rest();
+            let quotes = rest.windows(12).any(|part| part == b"trigger_text");
+            let what = if quotes { ", and may quote" } else { "" };
+            format!("box {id} with {picks:?}: {text}{what}")
+        }
+        1453 => (0..body.read_i32().unwrap())
+            .map(|_| {
+                let id = body.read_i32().unwrap();
+                body.read_i32().unwrap();
+                format!("{id}={}", body.read_string().unwrap())
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+        1534 => format!("put down {}", body.read_i32().unwrap()),
+        2703 => format!("picked up {}", body.read_string().unwrap()),
         other => panic!("a packet the tests do not know: {other}"),
     }
 }
@@ -293,6 +334,7 @@ pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
         presence: Presence::default(),
         ears: Ears::default(),
         words: Words::default(),
+        wired: WiredPass::default(),
         effect: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),

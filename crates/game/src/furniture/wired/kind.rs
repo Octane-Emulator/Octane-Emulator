@@ -1,0 +1,444 @@
+//! Which boxes there are.
+
+use super::source::FurniSource;
+
+/// What a box does in a stack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Family {
+    /// It waits for something to happen.
+    Trigger,
+    /// It does something about it.
+    Effect,
+    /// It says whether to.
+    Condition,
+    /// It says how to.
+    Extra,
+}
+
+/// A kind of box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BoxKind {
+    /// A trigger.
+    Trigger(TriggerKind),
+    /// An effect.
+    Effect(EffectKind),
+    /// A condition.
+    Condition {
+        /// What it looks at.
+        what: CheckKind,
+        /// Whether it wants the opposite.
+        is_negated: bool,
+    },
+    /// An extra.
+    Extra(ExtraKind),
+}
+
+/// What a trigger waits for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TriggerKind {
+    /// Somebody says something.
+    Says,
+    /// Somebody walks onto furniture.
+    WalksOn,
+    /// Somebody walks off furniture.
+    WalksOff,
+    /// Somebody clicks furniture.
+    Clicks,
+    /// Somebody changes the state of furniture by using it.
+    Toggled,
+    /// The state of furniture changes, whoever or whatever did it.
+    Changed,
+    /// Some time goes by, again and again.
+    Every,
+    /// The same, for times of less than a second.
+    EveryShort,
+    /// The same, for long times.
+    EveryLong,
+    /// Some time has gone by since the clocks of the room were started.
+    At,
+    /// The same, for long times.
+    AtLong,
+    /// Somebody comes in.
+    Enters,
+    /// Somebody leaves.
+    Leaves,
+}
+
+/// What an effect does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EffectKind {
+    /// It puts furniture in its next state.
+    Toggle,
+    /// It puts furniture in any of its states.
+    Shuffle,
+    /// It starts the clocks of the room again.
+    ResetTimers,
+    /// It shows somebody a message.
+    Say,
+    /// The same, when the conditions are not met.
+    SayOtherwise,
+    /// It takes people to furniture.
+    Teleport,
+    /// It shows people out.
+    Kick,
+    /// It has the stacks on other squares go off.
+    Call,
+    /// The same, when the conditions are not met.
+    CallOtherwise,
+}
+
+/// What a condition looks at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CheckKind {
+    /// Whether furniture is as it was when the box was set.
+    Matches,
+    /// Whether whoever it is about is on furniture.
+    Stands,
+    /// Whether anybody is on furniture.
+    Occupied,
+    /// Whether there is furniture on furniture.
+    Covered,
+    /// Whether the clocks of the room have not come to some time yet.
+    Before,
+    /// Whether they are past it.
+    After,
+    /// Whether there are so many people.
+    Crowd,
+    /// Whether furniture is the same as other furniture.
+    Alike,
+}
+
+/// What an extra changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExtraKind {
+    /// Only some of the effects go off, by chance.
+    Random,
+    /// One effect goes off at a time, each before any does again.
+    Unseen,
+    /// How many of the conditions have to be met.
+    OrEval,
+    /// The effects go off one after the other as they lie.
+    InOrder,
+    /// How often the stack may go off.
+    Limit,
+}
+
+/// The sources furniture may come from in an effect or a condition.
+const ANY_FURNI: &[FurniSource] = &[
+    FurniSource::Trigger,
+    FurniSource::Picked,
+    FurniSource::Selector,
+    FurniSource::Signal,
+];
+
+/// The sources furniture may come from in a trigger, which itself says what set it off.
+const TRIGGER_FURNI: &[FurniSource] = &[FurniSource::Picked, FurniSource::Selector];
+
+/// The sources furniture may come from where two lots are compared.
+const EITHER_FURNI: &[FurniSource] = &[
+    FurniSource::Trigger,
+    FurniSource::Picked,
+    FurniSource::SecondPicks,
+    FurniSource::Selector,
+    FurniSource::Signal,
+];
+
+/// How many pieces the client lets one pick for a box that is about furniture.
+const PICKS: i32 = 20;
+
+/// How many it lets one pick for some of those that are not, and do nothing with them.
+const IDLE_PICKS: i32 = 5;
+
+/// A lot of furniture a box is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Lot {
+    /// The sources it may come from.
+    pub(super) allowed: &'static [FurniSource],
+    /// Where it comes from unless somebody says otherwise.
+    pub(super) usual: FurniSource,
+}
+
+/// What the client has to know about a kind of box, whatever one of them is set to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Traits {
+    /// The number of its form.
+    pub(super) code: i32,
+    /// How many pieces of furniture can be picked for it.
+    pub(super) picks: i32,
+    /// The lots of furniture the client offers sources for.
+    pub(super) furni: &'static [Lot],
+    /// Whether the client offers sources for people.
+    pub(super) has_people: bool,
+    /// Whether what is offered includes things on the wall.
+    pub(super) offers_walls: bool,
+    /// The numbers its form starts with, where the client has to be told.
+    pub(super) numbers: &'static [i32],
+    /// What a condition asks when it is about several: nothing, of furniture or of people.
+    pub(super) quantifier: u8,
+}
+
+impl Traits {
+    const fn of(code: i32, picks: i32) -> Self {
+        Self {
+            code,
+            picks,
+            furni: &[],
+            has_people: false,
+            offers_walls: false,
+            numbers: &[],
+            quantifier: 0,
+        }
+    }
+
+    const fn about(self, furni: &'static [Lot]) -> Self {
+        Self { furni, ..self }
+    }
+
+    const fn and_people(self) -> Self {
+        Self {
+            has_people: true,
+            ..self
+        }
+    }
+
+    const fn and_walls(self) -> Self {
+        Self {
+            offers_walls: true,
+            ..self
+        }
+    }
+
+    /// Whether things on the wall can be picked. Where the client is offered no sources at all, it
+    /// goes by the box itself, and they can.
+    pub(super) const fn takes_walls(self) -> bool {
+        self.offers_walls || (self.furni.is_empty() && !self.has_people)
+    }
+}
+
+const TRIGGER_LOT: &[Lot] = &[Lot {
+    allowed: TRIGGER_FURNI,
+    usual: FurniSource::Picked,
+}];
+
+const ONE_LOT: &[Lot] = &[Lot {
+    allowed: ANY_FURNI,
+    usual: FurniSource::Picked,
+}];
+
+const TWO_LOTS: &[Lot] = &[
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Trigger,
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Picked,
+    },
+];
+
+impl TriggerKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Says => Traits::of(0, IDLE_PICKS),
+            Self::WalksOn => Traits::of(1, PICKS),
+            Self::WalksOff => Traits::of(2, PICKS).about(TRIGGER_LOT),
+            Self::Clicks => Traits::of(18, PICKS).about(TRIGGER_LOT).and_walls(),
+            Self::Toggled => Traits::of(4, PICKS).about(TRIGGER_LOT).and_walls(),
+            Self::Changed => Traits::of(20, PICKS).about(TRIGGER_LOT).and_walls(),
+            Self::Every => Traits::of(6, IDLE_PICKS),
+            Self::EveryShort => Traits::of(19, IDLE_PICKS),
+            Self::EveryLong => Traits::of(12, IDLE_PICKS),
+            Self::At => Traits::of(3, IDLE_PICKS),
+            Self::AtLong => Traits::of(1004, IDLE_PICKS),
+            Self::Enters => Traits::of(7, IDLE_PICKS),
+            Self::Leaves => Traits::of(23, IDLE_PICKS),
+        }
+    }
+}
+
+impl EffectKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Toggle => Traits::of(0, PICKS),
+            Self::Shuffle => Traits::of(15, PICKS).about(ONE_LOT).and_walls(),
+            Self::ResetTimers => Traits::of(1, IDLE_PICKS),
+            Self::Say | Self::SayOtherwise => Traits::of(7, 0).and_people(),
+            Self::Teleport => Traits::of(8, PICKS).about(ONE_LOT).and_people(),
+            Self::Kick => Traits::of(19, IDLE_PICKS).and_people(),
+            Self::Call => Traits::of(18, PICKS),
+            Self::CallOtherwise => Traits::of(36, PICKS),
+        }
+    }
+}
+
+impl CheckKind {
+    const fn traits(self, is_negated: bool) -> Traits {
+        let code = match (self, is_negated) {
+            (Self::Matches, false) => 0,
+            (Self::Occupied, false) => 1,
+            (Self::Stands, false) => 2,
+            (Self::After, _) => 3,
+            (Self::Before, _) => 4,
+            (Self::Crowd, false) => 5,
+            (Self::Covered, false) => 7,
+            (Self::Alike, false) => 8,
+            (Self::Matches, true) => 13,
+            (Self::Occupied, true) => 14,
+            (Self::Stands, true) => 15,
+            (Self::Crowd, true) => 16,
+            (Self::Covered, true) => 18,
+            (Self::Alike, true) => 19,
+        };
+        match self {
+            Self::Matches => Traits {
+                numbers: &[0; 4],
+                quantifier: 1,
+                ..Traits::of(code, PICKS).about(ONE_LOT).and_walls()
+            },
+            Self::Stands => Traits {
+                quantifier: 2,
+                ..Traits::of(code, PICKS).about(ONE_LOT).and_people()
+            },
+            Self::Alike => Traits {
+                quantifier: 1,
+                ..Traits::of(code, PICKS).about(TWO_LOTS)
+            },
+            Self::Occupied | Self::Covered => Traits::of(code, PICKS),
+            Self::Before | Self::After => Traits {
+                numbers: &[20],
+                ..Traits::of(code, IDLE_PICKS)
+            },
+            Self::Crowd => Traits::of(code, IDLE_PICKS),
+        }
+    }
+}
+
+impl ExtraKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::OrEval => Traits::of(0, PICKS),
+            Self::Random => Traits::of(1, 0),
+            Self::Unseen => Traits::of(2, 0),
+            Self::Limit => Traits::of(5, 0),
+            Self::InOrder => Traits::of(17, 0),
+        }
+    }
+}
+
+impl BoxKind {
+    /// The kind a behaviour's name stands for, if it is a box there is.
+    ///
+    /// Old catalogues have other names for some of them.
+    #[must_use]
+    pub fn named(behaviour: &str) -> Option<Self> {
+        let (family, name) = behaviour.strip_prefix("wf_")?.split_once('_')?;
+        match family {
+            "trg" => trigger_named(name).map(Self::Trigger),
+            "act" => effect_named(name).map(Self::Effect),
+            "cnd" => {
+                check_named(name).map(|(what, is_negated)| Self::Condition { what, is_negated })
+            }
+            "xtra" => extra_named(name).map(Self::Extra),
+            _ => None,
+        }
+    }
+
+    /// What it does in a stack.
+    #[must_use]
+    pub const fn family(self) -> Family {
+        match self {
+            Self::Trigger(_) => Family::Trigger,
+            Self::Effect(_) => Family::Effect,
+            Self::Condition { .. } => Family::Condition,
+            Self::Extra(_) => Family::Extra,
+        }
+    }
+
+    pub(super) const fn traits(self) -> Traits {
+        match self {
+            Self::Trigger(kind) => kind.traits(),
+            Self::Effect(kind) => kind.traits(),
+            Self::Condition { what, is_negated } => what.traits(is_negated),
+            Self::Extra(kind) => kind.traits(),
+        }
+    }
+}
+
+fn trigger_named(name: &str) -> Option<TriggerKind> {
+    Some(match name {
+        "says_something" | "exact_keyword" | "habbo_says_command" | "says_command" => {
+            TriggerKind::Says
+        }
+        "walks_on_furni" => TriggerKind::WalksOn,
+        "walks_off_furni" => TriggerKind::WalksOff,
+        "click_furni" | "double_click_furni" => TriggerKind::Clicks,
+        "stuff_state" => TriggerKind::Toggled,
+        "state_changed" => TriggerKind::Changed,
+        "periodically" => TriggerKind::Every,
+        "period_short" => TriggerKind::EveryShort,
+        "period_long" => TriggerKind::EveryLong,
+        "at_given_time" => TriggerKind::At,
+        "at_time_long" => TriggerKind::AtLong,
+        "enter_room" => TriggerKind::Enters,
+        "leave_room" | "user_exits_room" => TriggerKind::Leaves,
+        _ => return None,
+    })
+}
+
+fn effect_named(name: &str) -> Option<EffectKind> {
+    Some(match name {
+        "toggle_state" | "close_dice" | "close_gates" | "cnd_toggle_state" | "color_furni"
+        | "double_click" | "toggle_state_down" | "toggle_state_trg" => EffectKind::Toggle,
+        "toggle_to_rnd" => EffectKind::Shuffle,
+        "reset_timers" => EffectKind::ResetTimers,
+        "show_message" | "show_message_room" => EffectKind::Say,
+        "neg_show_message" => EffectKind::SayOtherwise,
+        "teleport_to" | "teleport_all" | "teleport_blue" | "teleport_green" | "teleport_red"
+        | "teleport_yellow" => EffectKind::Teleport,
+        "kick_user" => EffectKind::Kick,
+        "call_stacks" | "call_stacks_custom" | "execute_for_users" | "execute_stack_custom" => {
+            EffectKind::Call
+        }
+        "neg_call_stacks" | "neg_call_stack" => EffectKind::CallOtherwise,
+        _ => return None,
+    })
+}
+
+/// What a condition of some name looks at, and whether it wants the opposite.
+fn check_named(name: &str) -> Option<(CheckKind, bool)> {
+    Some(match name {
+        "match_snapshot"
+        | "match_snapshot_new"
+        | "furni_state_pattern"
+        | "is_state"
+        | "trg_state_is" => (CheckKind::Matches, false),
+        "not_match_snap" | "not_match_snap_new" => (CheckKind::Matches, true),
+        "trggrer_on_frn" => (CheckKind::Stands, false),
+        "not_trggrer_on" => (CheckKind::Stands, true),
+        "furnis_hv_avtrs"
+        | "furnis_hv_avtrs_custom"
+        | "tgr_furni_hv_avtrs"
+        | "x_habbos_on_furni" => (CheckKind::Occupied, false),
+        "not_hv_avtrs" | "not_tgr_furni_hv_avtrs" => (CheckKind::Occupied, true),
+        "has_furni_on" => (CheckKind::Covered, false),
+        "not_furni_on" => (CheckKind::Covered, true),
+        "time_less_than" => (CheckKind::Before, false),
+        "time_more_than" => (CheckKind::After, false),
+        "user_count_in" => (CheckKind::Crowd, false),
+        "not_user_count" => (CheckKind::Crowd, true),
+        "stuff_is" | "trgr_stuff_matches" => (CheckKind::Alike, false),
+        "not_stuff_is" => (CheckKind::Alike, true),
+        _ => return None,
+    })
+}
+
+fn extra_named(name: &str) -> Option<ExtraKind> {
+    Some(match name {
+        "random" => ExtraKind::Random,
+        "unseen" => ExtraKind::Unseen,
+        "or_eval" | "condition_change" | "one_condition" => ExtraKind::OrEval,
+        "exec_in_order" => ExtraKind::InOrder,
+        "execution_limit" => ExtraKind::Limit,
+        _ => return None,
+    })
+}

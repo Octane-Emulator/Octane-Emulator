@@ -3,11 +3,13 @@
 use std::time::Duration;
 
 use polaris_game::furniture::WallPlace;
+use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::room::pet::Words;
 use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use crate::chat::{Said, Tone};
+use crate::wired::form;
 
 const USE_FLOOR_ITEM: Header = Header::new(99);
 const PONG_ASKED: Header = Header::new(295);
@@ -16,20 +18,24 @@ const MOVE_WALL_ITEM: Header = Header::new(168);
 const USE_WALL_ITEM: Header = Header::new(210);
 const MOVE_ITEM: Header = Header::new(248);
 const USER_DATA: Header = Header::new(357);
+const OPEN_BOX: Header = Header::new(768);
 const CHOOSE_BUBBLE: Header = Header::new(1030);
 const IGNORE_IN_ROOM: Header = Header::new(1117);
 const PLACE_ITEM: Header = Header::new(1258);
 const TALK: Header = Header::new(1314);
 const STOP_TYPING: Header = Header::new(1474);
 const WHISPER: Header = Header::new(1543);
+const SET_TRIGGER: Header = Header::new(1520);
 const PLACE_BOT: Header = Header::new(1592);
 const PICK_UP_PET: Header = Header::new(1581);
 const START_TYPING: Header = Header::new(1597);
+const SET_EXTRA: Header = Header::new(1883);
 const BOT_SETTING: Header = Header::new(1986);
 const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
 const ASK_PET: Header = Header::new(2161);
 const ROOM_DATA: Header = Header::new(2230);
+const SET_EFFECT: Header = Header::new(2281);
 const ROOM_FLOOR: Header = Header::new(2300);
 const LOAD_ROOM: Header = Header::new(2312);
 const LOG_IN: Header = Header::new(2419);
@@ -42,6 +48,7 @@ const INSPECT_PET: Header = Header::new(2934);
 const PETS: Header = Header::new(3095);
 const INVENTORY: Header = Header::new(3150);
 const SCRATCH_PET: Header = Header::new(3202);
+const SET_CONDITION: Header = Header::new(3203);
 const LOOK: Header = Header::new(3301);
 const IGNORE: Header = Header::new(3314);
 const WALK: Header = Header::new(3320);
@@ -55,6 +62,7 @@ const IGNORED_USERS: Header = Header::new(3878);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
 const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
+const CLICK: Header = Header::new(6002);
 const MOVE_BOT: Header = Header::new(9498);
 const LET_PET_GO: Header = Header::new(10030);
 const RENAME_PET: Header = Header::new(10300);
@@ -81,7 +89,10 @@ const COLOUR_LENGTH: usize = 32;
 pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
-        TEACH_BOT => Some(Duration::from_millis(200)),
+        TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA => {
+            Some(Duration::from_millis(200))
+        }
+        OPEN_BOX => Some(Duration::from_millis(250)),
         INVENTORY | INVENTORY_FROM_OUTSIDE | LET_PET_GO | NAME_TRICKS => {
             Some(Duration::from_millis(500))
         }
@@ -141,6 +152,12 @@ pub enum Request {
     PickUp(ItemId),
     /// Somebody uses something.
     Use(ItemId),
+    /// Somebody has clicked something, whether they may use it or not.
+    Click(ItemId),
+    /// Somebody wants to know what a wired box is set to.
+    OpenBox(ItemId),
+    /// Somebody sets a wired box, with a form for one of some family. `None` is no form at all.
+    SetBox(ItemId, Family, Option<Form>),
     /// It wants to know what bots somebody has that are in no room.
     Bots,
     /// Somebody puts a bot of theirs in the room. `None` is no square that any floor has.
@@ -253,6 +270,14 @@ impl Request {
             }
             // Which state the client expects it to get follows. It gets the one that comes next.
             USE_FLOOR_ITEM | USE_WALL_ITEM => Self::Use(ItemId::new(body.read_i32()?)),
+            // What follows is for things that do something else for each way they are clicked. The
+            // client has the number of what is on a wall negated.
+            CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
+            OPEN_BOX => Self::OpenBox(ItemId::new(body.read_i32()?)),
+            SET_TRIGGER => form(&mut body, Family::Trigger)?,
+            SET_EFFECT => form(&mut body, Family::Effect)?,
+            SET_CONDITION => form(&mut body, Family::Condition)?,
+            SET_EXTRA => form(&mut body, Family::Extra)?,
             BOTS => Self::Bots,
             PLACE_BOT => Self::PlaceBot(bot(&mut body)?, position(&mut body)?),
             MOVE_BOT => Self::MoveBot(
@@ -309,6 +334,12 @@ impl Request {
             _ => return Ok(None),
         }))
     }
+}
+
+/// A form for a wired box, after which box it is for.
+fn form(body: &mut PacketReader<'_>, family: Family) -> Result<Request, ReadError> {
+    let item = ItemId::new(body.read_i32()?);
+    Ok(Request::SetBox(item, family, form::read(body, family)))
 }
 
 /// Something said, of which the words come first, and in them, for some, whom it is said to.

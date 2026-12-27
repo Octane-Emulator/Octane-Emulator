@@ -1,0 +1,168 @@
+//! The boxes that lie on one square and work together.
+
+use std::sync::Arc;
+
+use super::Wired;
+use super::event::Event;
+use crate::floor::Position;
+use crate::furniture::wired::{Condition, Effect, Extra, Family, Setup, Tally, Trigger};
+use crate::furniture::{Arrangement, ItemId};
+
+/// A box in a stack, and what it is set to.
+pub(super) type Laid = (ItemId, Arc<Setup>);
+
+/// What goes on when a trigger has gone off.
+#[derive(Debug, Clone)]
+pub(super) struct Scene {
+    /// The trigger.
+    pub(super) trigger: ItemId,
+    /// What set it off.
+    pub(super) event: Event,
+    /// Whether another stack has called this one, and nothing set the trigger off.
+    pub(super) is_called: bool,
+    /// Whether the caller wants it to do what it does when its conditions are not met, if they are.
+    pub(super) is_negated: bool,
+    /// How many stacks have called one another before it.
+    pub(super) depth: u32,
+}
+
+/// The conditions, the effects and the extras on one square, from the floor up.
+#[derive(Debug, Default)]
+pub(super) struct Stack {
+    pub(super) conditions: Vec<Laid>,
+    pub(super) effects: Vec<Laid>,
+    pub(super) extras: Vec<Laid>,
+}
+
+impl Stack {
+    /// What lies on a square.
+    pub(super) fn at(position: Position, arrangement: &Arrangement, wired: &Wired) -> Self {
+        let mut laid: Vec<_> = arrangement
+            .at(position)
+            .filter_map(|item| Some((item, wired.setup(item.item.id)?)))
+            .collect();
+        // Two at the same height stay in the order of their numbers.
+        laid.sort_by(|(one, _), (other, _)| one.z.total_cmp(&other.z));
+
+        let mut stack = Self::default();
+        for (item, setup) in laid {
+            let boxes = match setup.kind().family() {
+                Family::Trigger => continue,
+                Family::Condition => &mut stack.conditions,
+                Family::Effect => &mut stack.effects,
+                Family::Extra => &mut stack.extras,
+            };
+            boxes.push((item.item.id, Arc::clone(setup)));
+        }
+        stack
+    }
+
+    /// How much work it is.
+    pub(super) fn work(&self, depth: u32) -> u32 {
+        let effects = self.effects.iter().filter_map(|(_, setup)| effect(setup));
+        let effects: u32 = effects
+            .map(|effect| if effect.delay.is_some() { 7 } else { 3 })
+            .sum();
+        let conditions = u32::try_from(self.conditions.len()).unwrap_or(u32::MAX);
+        effects
+            .saturating_add(conditions)
+            .saturating_add(1 + depth * 2)
+    }
+
+    /// The first extra that `what` finds something in, and that.
+    fn extra<T>(&self, what: impl Fn(&Extra) -> Option<T>) -> Option<(ItemId, T)> {
+        self.extras.iter().find_map(|(id, setup)| match &**setup {
+            Setup::Extra(extra) => Some((*id, what(extra)?)),
+            _ => None,
+        })
+    }
+
+    /// How often it may go off, if there is an end to it, and the extra that says so.
+    pub(super) fn limit(&self) -> Option<(ItemId, (u8, u32))> {
+        self.extra(|extra| match *extra {
+            Extra::Limit { times, window } => Some((times, window)),
+            _ => None,
+        })
+    }
+
+    /// Whether the effects go off one after the other as they lie.
+    pub(super) fn is_in_order(&self) -> bool {
+        self.extra(|extra| matches!(extra, Extra::InOrder).then_some(()))
+            .is_some()
+    }
+
+    /// How many of the effects chance is to pick, how long each is passed over then, and the extra that
+    /// says so.
+    pub(super) fn draw(&self) -> Option<(ItemId, (u8, u8))> {
+        self.extra(|extra| match *extra {
+            Extra::Random { pick, skip } => Some((pick, skip)),
+            _ => None,
+        })
+    }
+
+    /// The extra that has the effects go off one at a time, if there is one.
+    pub(super) fn turns(&self) -> Option<ItemId> {
+        self.extra(|extra| matches!(extra, Extra::Unseen).then_some(()))
+            .map(|(id, ())| id)
+    }
+
+    /// Whether the conditions are met, those with these numbers being.
+    ///
+    /// All have to be, unless an extra says otherwise. It may do so of some, and then all of the others
+    /// still have to be.
+    pub(super) fn is_met(&self, met: &[ItemId]) -> bool {
+        let rule = self.extra(|extra| match extra {
+            Extra::OrEval {
+                tally,
+                value,
+                picks,
+            } => Some((*tally, *value, picks.items.clone())),
+            _ => None,
+        });
+        let (tally, value, picks) = rule.map_or((Tally::All, 1, Vec::new()), |(_, rule)| rule);
+        let (counted, others): (Vec<ItemId>, Vec<ItemId>) = self
+            .conditions
+            .iter()
+            .map(|&(id, _)| id)
+            .partition(|id| picks.is_empty() || picks.contains(id));
+        let how_many = |of: &[ItemId]| of.iter().filter(|id| met.contains(id)).count();
+        others.iter().all(|id| met.contains(id))
+            && tally.is_met(how_many(&counted), counted.len(), value)
+    }
+
+    /// The effects that go off when the conditions are met, or those that do when they are not. Without
+    /// any conditions there is nothing not to be met.
+    pub(super) fn effects_if(&self, is_met: bool) -> Vec<Laid> {
+        let goes_off =
+            |setup: &Setup| effect(setup).is_some_and(|effect| effect.deed.is_negative() != is_met);
+        if !is_met && self.conditions.is_empty() {
+            return Vec::new();
+        }
+        let effects = self.effects.iter().filter(|(_, setup)| goes_off(setup));
+        effects.cloned().collect()
+    }
+}
+
+/// What a trigger waits for.
+pub(super) fn trigger(setup: &Setup) -> Option<&Trigger> {
+    match setup {
+        Setup::Trigger(trigger) => Some(trigger),
+        _ => None,
+    }
+}
+
+/// What a condition looks at.
+pub(super) fn condition(setup: &Setup) -> Option<&Condition> {
+    match setup {
+        Setup::Condition(condition) => Some(condition),
+        _ => None,
+    }
+}
+
+/// What an effect does.
+pub(super) fn effect(setup: &Setup) -> Option<&Effect> {
+    match setup {
+        Setup::Effect(effect) => Some(effect),
+        _ => None,
+    }
+}

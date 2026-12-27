@@ -17,6 +17,7 @@ mod furniture;
 mod ledger;
 mod pets;
 mod rooms;
+mod wired;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -24,7 +25,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use polaris_game::room::bot::Serve;
-use polaris_game::{Command, Departure, Entry, Room, VisitId};
+use polaris_game::{Census, Command, Departure, Entry, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
@@ -188,6 +189,8 @@ pub struct Hotel {
     menu: Arc<[Serve]>,
     /// The animals there are.
     fauna: Fauna,
+    /// How many people there are, and how many rooms are open; for its wired.
+    census: Arc<Census>,
     desk: Desk,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
@@ -237,6 +240,7 @@ impl Hotel {
             ranks: knowledge.ranks,
             menu: knowledge.menu,
             fauna: knowledge.fauna,
+            census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
             house,
             inbox,
@@ -431,6 +435,9 @@ impl Hotel {
             }
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
             Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
+            Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
+            Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
+            Request::SetBox(item, family, form) => self.set_box(id, item, family, form, now),
             // Nowhere there is.
             Request::Walk(None)
             | Request::Look(None)

@@ -12,7 +12,9 @@ use super::profile::Profile;
 use super::rights::{Licence, Rights};
 use super::survey::Question;
 use super::visitor::VisitId;
+use super::wired::WiredPass;
 use crate::floor::{Direction, Position};
+use crate::furniture::wired::{Family, Form};
 use crate::furniture::{Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
@@ -32,6 +34,8 @@ pub struct Arrival<C> {
     pub ears: Ears,
     /// Their own words for what pets can do.
     pub words: Words,
+    /// What they may do with wired, and it with them.
+    pub wired: WiredPass,
     /// The effect they wear, by the client's number. Zero is none.
     pub effect: i32,
     /// How fast they walk.
@@ -86,6 +90,12 @@ pub enum Command<C> {
     PickUp(VisitId, ItemId),
     /// Somebody uses something.
     Use(VisitId, ItemId),
+    /// Somebody clicks something, whether they may use it or not.
+    Click(VisitId, ItemId),
+    /// Somebody wants to know what a box is set to.
+    OpenBox(VisitId, ItemId),
+    /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
+    SetBox(VisitId, ItemId, Family, Option<Box<Form>>),
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),
