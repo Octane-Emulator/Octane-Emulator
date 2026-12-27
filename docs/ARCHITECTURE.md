@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 307 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 321 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 328 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -205,6 +205,21 @@ deliberate one: the alternative is counting every client behind that proxy as a 
 which would cut the hotel off from all of them at once.
 
 Whose ticket it is, and everything that follows from knowing, needs a database, and is in `server`.
+
+## Where the settings come from
+
+[`config`](../crates/server/src/config.rs) reads the emulator's `config.ini`, in the same way as Java reads its
+`.properties`. As there, what is in `emulator_settings` goes before the file. A test holds `example/config.ini`
+to the settings the server asks for, and to what it takes without them.
+
+| | The emulator | Here |
+|---|---|---|
+| The environment | `DB_HOSTNAME` and its like, instead of the whole file | `POLARIS_DB_HOST` and its like, each before the file |
+| Letters outside ASCII | Latin-1 | UTF-8 |
+| Connections | 25 to 100 in its example | 10 to 50 unless the file says so |
+
+Not here yet: TLS to the database, `db.params`, `wired_emulator_settings`, and the settings of what is not
+here itself.
 
 ## The hotel
 

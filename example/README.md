@@ -1,0 +1,46 @@
+# Starting a hotel
+
+[`config.ini`](config.ini) holds everything the server can be told, with the database at the top. That is the
+only part you have to fill in.
+
+You need the database of a hotel that the Java emulator has brought up to date. Make a copy of it to try this
+on, and never use one the emulator is running on: starting marks everybody as offline.
+
+1. From the root of the repository, copy the file. Git leaves the copy alone, so your password stays with you.
+
+   ```bash
+   cp example/config.ini config.ini
+   ```
+
+2. Fill in `db.hostname`, `db.port`, `db.database`, `db.username` and `db.password` in the copy.
+
+3. Start the hotel.
+
+   ```bash
+   cargo run --release
+   ```
+
+It says `the hotel is open` with its address once it is. Let the client connect there: with the settings as they
+are, to `ws://localhost:2096`.
+
+## What goes first
+
+For the database: the environment, then `config.ini`, then what the server takes by itself. For everything else:
+the table `emulator_settings`, then `config.ini`, then what the server takes by itself. A hotel that has run
+before has most of its settings in that table, so change them there.
+
+| Variable | Instead of |
+|---|---|
+| `POLARIS_CONFIG` | `config.ini` in the folder you start from |
+| `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | `db.hostname`, `db.port` |
+| `POLARIS_DB_NAME` | `db.database` |
+| `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | `db.username`, `db.password` |
+| `POLARIS_BIND`, as in `0.0.0.0:2096` | `ws.host` and `ws.port`, those in the table too |
+| `RUST_LOG`, as in `debug` | how much is reported, which is `info` |
+
+## When it does not start
+
+- **`Could not connect to address`**: the host or port is wrong, or it is not running.
+- **`Access denied for user`**: the user or password is wrong, or that user may not use this database.
+- **A client is turned away**: its website has to be in `ws.whitelist` and its release in
+  `client.release.allowed`. Look in `emulator_settings` first.

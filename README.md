@@ -25,7 +25,7 @@ hotel with a different engine underneath.
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
 | [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 307 tests, held to the emulator's own classes |
 | [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java; not joined to the hotel yet |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, finding them in the navigator, making and deleting them, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 321 tests, 144 over real connections and 52 against a real MariaDB in CI |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, finding them in the navigator, making and deleting them, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 328 tests, 144 over real connections and 52 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
@@ -59,15 +59,19 @@ width mistakes.
 
 ## Running it
 
-It needs the database of a hotel that the Java emulator has brought up to date, and takes its settings
-from there.
+It needs the database of a hotel that the Java emulator has brought up to date. Copy the example, fill in
+where that database is, and start:
 
 ```bash
-POLARIS_DB_USER=polaris POLARIS_DB_PASSWORD=... POLARIS_DB_NAME=polaris cargo run --release
+cp example/config.ini config.ini
 ```
 
-`POLARIS_DB_HOST`, `POLARIS_DB_PORT` and `POLARIS_BIND` say where the database is and what address to
-listen on; `RUST_LOG=debug` says more of what goes on. Do not run it over a database the Java emulator is
+```bash
+cargo run --release
+```
+
+[`example/`](example/README.md) says what each setting is and which goes first. The emulator's own
+`config.ini` works as well. Do not run it over a database the Java emulator is
 running on: on starting it marks everybody as offline.
 
 ## Checking fidelity against the Java
@@ -107,6 +111,7 @@ crates/
     navigator/   how rooms are sorted, shown and found
     command/     what can be typed with a colon in front, and how it is read
     store/       what is asked of the database, and who goes and asks
+example/         a config.ini to begin with
 database/        the hotel's own tables, which the server does not use yet, and the way to them
 docs/            the design, and the contracts read out of the Java
 ```

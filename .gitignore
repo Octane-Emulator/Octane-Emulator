@@ -3,6 +3,9 @@
 /out
 *.png.actual
 
+# Where somebody's own database is, with the password to it.
+/config.ini
+
 # Personal to whoever works here, not to the project.
 CLAUDE.local.md
 .claude/settings.local.json
