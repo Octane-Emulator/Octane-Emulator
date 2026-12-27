@@ -233,6 +233,7 @@ async fn staff_add_a_playlist() {
     told(&mut one, "The playlist has been added successfully!").await;
     assert_eq!(asked.lock().unwrap().len(), before);
 
+    world.keeps(|tables| tables.playlists.len(), 5).await;
     world.change(|tables| tables.playlists.truncate(2));
     talk(&mut one, ":update_youtube").await;
     told(&mut one, "YouTube playlists have been refreshed!").await;
