@@ -10,7 +10,7 @@ use polaris_server::music::{Pause, Song};
 use polaris_server::sample;
 
 use crate::memory::Tables;
-use crate::world::{Client, World, number};
+use crate::world::{BETWEEN_QUESTIONS, Client, World, number};
 
 const DISCS: u16 = 34;
 const PLAYS: u16 = 469;
@@ -160,7 +160,7 @@ async fn a_jukebox_keeps_its_discs_when_it_is_moved_to_another_room() {
         if told_discs(&mut one).await == (100, vec![(10, 1)]) {
             return;
         }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        tokio::time::sleep(BETWEEN_QUESTIONS).await;
     }
     panic!("the disc is not in it any more");
 }
