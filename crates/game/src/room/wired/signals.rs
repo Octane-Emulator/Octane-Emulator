@@ -13,6 +13,7 @@ use std::sync::Arc;
 use super::event::{Event, Who};
 use super::stack::{self, Scene};
 use super::variables::scopes::ScopeId;
+use crate::floor::Position;
 use crate::furniture::wired::{FurniSource, Listening, Picks, Signal};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
@@ -44,6 +45,8 @@ pub(super) struct Carried {
     chain: Option<u64>,
     /// The variables of the stack that sent it.
     pub(super) scope: Option<ScopeId>,
+    /// How much furniture and how many people it was sent for, whatever became of them.
+    pub(super) sent: (usize, usize),
 }
 
 impl Carried {
@@ -117,6 +120,14 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        let sent = (
+            furni.len(),
+            match people.len() {
+                0 => usize::from(origin.is_some()),
+                many => many,
+            },
+        );
+
         // What each signal is about, and the people and the furniture that go along with it.
         let about: Vec<(Option<Who>, Vec<Who>)> = if signal.for_each_person {
             self.chance.shuffle(&mut people);
@@ -149,6 +160,7 @@ impl<C: Client> Room<C> {
                     depth: scene.depth,
                     chain: Some(chain),
                     scope: scene.scope,
+                    sent,
                 });
                 for &antenna in antennas.iter().take(left) {
                     let event = Event::signal(antenna, *who, Arc::clone(&carried));
@@ -170,7 +182,7 @@ impl<C: Client> Room<C> {
         if !picked.is_empty() {
             return picked;
         }
-        let found = scene.selection.furni.sought().unwrap_or_default();
+        let found = scene.selection.ask_for_furni();
         let found = found.iter().copied().filter(is_antenna);
         found.take(MOST_FOUND).collect()
     }
@@ -195,8 +207,11 @@ impl<C: Client> Room<C> {
         };
         if antenna.item.definition.states > 1 {
             let state = if antenna.item.state == "1" { "0" } else { "1" };
+            let squares: Vec<Position> = antenna.footprint().collect();
             self.ground.arrangement.set_state(id, state.to_owned());
             self.wired.news.state(id);
+            self.tell_at_once(true);
+            self.tell_heights(&squares);
         }
     }
 
@@ -210,6 +225,7 @@ impl<C: Client> Room<C> {
             depth: 0,
             chain: None,
             scope: None,
+            sent: (0, 0),
         };
         self.happen(Event::signal(antenna, who, Arc::new(carried)));
     }

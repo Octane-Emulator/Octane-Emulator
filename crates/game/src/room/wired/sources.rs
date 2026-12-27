@@ -28,7 +28,7 @@ impl<C: Client> Room<C> {
             }
             FurniSource::Picked => picked.filter(is_here).collect(),
             FurniSource::Selector => {
-                let found = scene.selection.furni.sought().unwrap_or_default();
+                let found = scene.selection.ask_for_furni();
                 found.iter().copied().filter(is_here).collect()
             }
             FurniSource::Signal => {
@@ -43,10 +43,7 @@ impl<C: Client> Room<C> {
         let people = match users {
             UserSource::Trigger => scene.event.who.into_iter().collect(),
             UserSource::Reached | UserSource::Clicked => Vec::new(),
-            UserSource::Selector => {
-                let found = scene.selection.people.sought();
-                found.unwrap_or_default().to_vec()
-            }
+            UserSource::Selector => scene.selection.ask_for_people().to_vec(),
             UserSource::Signal => match &scene.event.signal {
                 Some(signal) if !signal.people.is_empty() => signal.people.clone(),
                 Some(_) => scene.event.who.into_iter().collect(),

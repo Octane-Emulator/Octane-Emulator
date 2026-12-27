@@ -17,17 +17,21 @@
 //! when it opens again.
 
 pub(super) mod changes;
+mod choosing;
+mod facts;
 pub(super) mod folds;
 mod listing;
 pub(super) mod reading;
 pub(super) mod scopes;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub(super) use facts::setting::Strides;
 
 use super::event::Who;
 use super::{Wired, clock};
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Holder, Maker, Moments, Setup};
+use crate::furniture::wired::{Holder, Maker, Moments, Setup, Variable};
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
@@ -94,11 +98,25 @@ pub enum VariableEntry {
 }
 
 /// What has become of a variable.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Varied {
-    pub(super) variable: ItemId,
+    pub(super) variable: Variable,
     pub(super) holder: Holder,
     pub(super) became: Moments,
+    /// Its number before, and now.
+    pub(super) numbers: (i32, i32),
+}
+
+impl Varied {
+    /// Whether something has it that did not, or counts as having got it.
+    const fn is_new(&self) -> bool {
+        self.became.has(Moments::GOT)
+    }
+
+    /// Whether something has it no more.
+    const fn is_lost(&self) -> bool {
+        self.became.has(Moments::LOST)
+    }
 }
 
 /// Something, and a variable that it may have.
@@ -112,6 +130,8 @@ pub(super) struct Values {
     opened_at: i64,
     /// Whether a variable is just being given to something, and what comes of that done.
     is_giving: bool,
+    /// The furniture that wired has been told lets others through. Nothing goes by that yet but boxes that ask.
+    moving_freely: BTreeSet<ItemId>,
 }
 
 impl Values {
@@ -134,6 +154,18 @@ impl Values {
             self.held.remove(&keeper);
         }
         taken
+    }
+
+    fn moves_freely(&self, id: ItemId) -> bool {
+        self.moving_freely.contains(&id)
+    }
+
+    fn let_move_freely(&mut self, id: ItemId, is_free: bool) {
+        if is_free {
+            self.moving_freely.insert(id);
+        } else {
+            self.moving_freely.remove(&id);
+        }
     }
 
     /// Lets go of whatever `whether` is not true of.
@@ -260,6 +292,7 @@ impl<C: Client> Room<C> {
             }
             !is_its_own && variable != id
         });
+        values.let_move_freely(id, false);
         self.wired.values = values;
         if let Some(Setup::Maker(maker)) = self.wired.setup(id).map(|setup| &**setup)
             && maker.lasts.is_kept()

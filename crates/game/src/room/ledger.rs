@@ -122,6 +122,8 @@ pub enum Entry {
     Relinked(VisitId, ItemId, ItemId),
     /// The room is lit otherwise.
     Lit(Box<Lights>),
+    /// Wired gives a user rights in the room, or takes them.
+    Rights(i32, bool),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

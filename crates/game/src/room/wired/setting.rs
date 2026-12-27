@@ -63,7 +63,6 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn touch_box(&mut self, visit: VisitId, id: ItemId) {
         if self.show_box(visit, id) {
             self.flash(id);
-            self.tell_news();
         }
     }
 
@@ -171,7 +170,7 @@ impl<C: Client> Room<C> {
         let form = form.ok_or(Fault::Malformed(family))?;
         let others = self.wired.boxes.iter().filter(|(other, _)| **other != id);
         let terms = Terms::new(self.settings.wired.limits, may_give_rights);
-        let terms = terms.beside(others.map(|(_, placed)| &*placed.setup));
+        let terms = terms.beside(others.map(|(&other, placed)| (other, &*placed.setup)));
         form.read(before, &self.ground.arrangement, &terms)
             .map(Some)
     }

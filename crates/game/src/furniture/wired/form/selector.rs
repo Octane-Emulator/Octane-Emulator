@@ -1,6 +1,6 @@
 //! The forms of boxes that find something, that leave some of it or that count it.
 
-use super::{Fault, Reading};
+use super::{Fault, Reading, Terms};
 use crate::furniture::ItemId;
 use crate::furniture::wired::kind::SelectorKind;
 use crate::furniture::wired::selector::{
@@ -20,15 +20,15 @@ pub(super) const NAME_LENGTH: usize = 30;
 pub(super) const NAMES: usize = 20;
 
 impl Reading<'_> {
-    pub(super) fn selector(&self, kind: SelectorKind) -> Result<Selector, Fault> {
+    pub(super) fn selector(&self, kind: SelectorKind, terms: &Terms) -> Result<Selector, Fault> {
         Ok(Selector {
             narrows: self.form.narrows,
             inverts: self.form.inverts,
-            seeks: self.sought(kind)?,
+            seeks: self.sought(kind, terms)?,
         })
     }
 
-    fn sought(&self, kind: SelectorKind) -> Result<Sought, Fault> {
+    fn sought(&self, kind: SelectorKind, terms: &Terms) -> Result<Sought, Fault> {
         let number = |index: usize| self.number(index).unwrap_or_default();
         Ok(match kind {
             SelectorKind::FurniIn => Sought::FurniIn(Area::new([0, 1, 2, 3].map(number))),
@@ -82,6 +82,8 @@ impl Reading<'_> {
                 count: Sought::stacks(number(1)),
                 items: self.picks.clone(),
             },
+            SelectorKind::FurniHaving => Sought::Having(self.having(Holder::Furni, terms)?),
+            SelectorKind::PeopleHaving => Sought::Having(self.having(Holder::User, terms)?),
         })
     }
 

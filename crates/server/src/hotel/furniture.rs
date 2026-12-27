@@ -287,6 +287,7 @@ impl Hotel {
             | Entry::TouchedPole(_)
             | Entry::Departed(_)
             | Entry::Relinked(..)
+            | Entry::Rights(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
             Entry::Unwrapped(gift) => self.unwrap(&gift),

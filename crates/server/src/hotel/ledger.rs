@@ -86,6 +86,7 @@ impl Hotel {
                 self.disc_moved(room, Some(article));
             }
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
+            Entry::Rights(user, has_rights) => self.rights_entered(room, user, has_rights),
             entry => self.furniture_entered(entry),
         }
     }
@@ -145,9 +146,11 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         }
         Entry::Bot(entry) => write_down_bot(desk, room, entry),
         Entry::Pet(entry) => write_down_pet(desk, room, entry),
+        // Who may do what in a room is for the hotel to see to.
+        Entry::Rights(..)
         // Whoever has given something up is paid for it at the same time as it is taken from them,
         // and what is in a gift goes to somebody when its box goes.
-        Entry::Refused(..)
+        | Entry::Refused(..)
         | Entry::GivenUp(..)
         | Entry::RentAsked(..)
         | Entry::RanOut(..)

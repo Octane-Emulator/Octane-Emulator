@@ -624,6 +624,11 @@ impl Hotel {
             understands: guest.understands,
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
+            muted_until: open
+                .mutes
+                .get(&guest.account.id)
+                .copied()
+                .unwrap_or_default(),
             pace: if guest.walks_fast {
                 Pace::Fast
             } else {
@@ -659,7 +664,7 @@ impl Hotel {
             Settings {
                 bots: self.bot_rules(),
                 pets: self.pet_rules(room),
-                wired: self.wired_rules(),
+                wired: self.wired_rules(room),
                 lights: interior.lights,
                 seed: seed(room.id, now),
                 ..settings(room, interior.banned_words, &self.house, self.gear())
@@ -999,6 +1004,7 @@ fn settings(
         hold_for: (house.hold_for > 0).then(|| house.hold_for.saturating_mul(2)),
         is_public: room.is_public,
         name: room.name.clone(),
+        group: room.group.as_ref().map_or(0, |group| group.id),
         owner: Owner {
             id: room.owner_id,
             name: room.owner_name.as_str().into(),

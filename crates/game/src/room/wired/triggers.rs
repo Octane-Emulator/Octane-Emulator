@@ -58,7 +58,8 @@ impl<C: Client> Room<C> {
             Trigger::Signalled(listening) => self.is_received(id, listening, event),
             Trigger::Varied(watch) => event
                 .varied
-                .is_some_and(|varied| watch.awaits(varied.variable, varied.holder, varied.became)),
+                .as_ref()
+                .is_some_and(|varied| watch.awaits(&varied.variable, varied.holder, varied.became)),
             Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
             Trigger::Enters(name) | Trigger::Leaves(name) => {
                 let Some(Who::Visitor(visit)) = event.who else {

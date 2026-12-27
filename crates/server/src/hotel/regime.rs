@@ -277,6 +277,19 @@ impl Hotel {
         });
     }
 
+    /// Wired has given somebody rights in a room, or taken them.
+    pub(super) fn rights_entered(&self, room: i32, user: i32, has_rights: bool) {
+        self.decree(room, move |store| {
+            Ok(Some(if has_rights {
+                store.give_rights(room, user)?;
+                Decree::Given { user, name: None }
+            } else {
+                let had_any = store.take_rights(room, user)?;
+                Decree::Taken { user, had_any }
+            }))
+        });
+    }
+
     /// Somebody takes the rights of some people in the room they are in.
     fn take_rights(&self, id: ConnectionId, users: Vec<i32>) {
         let Some(room) = self.reign(id).map(|stay| stay.room) else {
@@ -578,10 +591,11 @@ impl Hotel {
             return;
         }
         let seconds = minutes.saturating_mul(60);
+        let until = now.seconds().saturating_add(seconds.into());
         if let Some(open) = self.open.get_mut(&room) {
-            let until = now.seconds().saturating_add(seconds.into());
             open.mutes.insert(user, until);
         }
+        self.act(whom, |visit| Command::Mute(visit, until));
         self.tell(whom, muted(seconds));
     }
 
@@ -607,6 +621,7 @@ impl Hotel {
         {
             open.mutes.remove(&user);
         }
+        self.act(id, |visit| Command::Mute(visit, 0));
         true
     }
 

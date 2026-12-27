@@ -14,12 +14,12 @@ a hotel to try things out in, and not one to open.
 |---|---:|---:|---:|
 | Requests of a client that are read | 322 | 719 | 45% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 113 | 317 | 36% |
+| Wired boxes | 117 | 317 | 37% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 1730 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1748 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -57,20 +57,21 @@ There are 1730 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Triggers | 16 | 45 |
 | 🟡 | Effects | 36 | 123 |
 | 🟡 | Conditions | 26 | 90 |
-| 🟡 | Extras | 17 | 39 |
-| 🟡 | Selectors | 18 | 20 |
+| 🟡 | Extras | 19 | 39 |
+| ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
 furniture that is moved, turned, sent after people or away from them, moved in groups, in curves or thrown, and
 those who go along with it. People are pushed, turned, held, seated, put on furniture and followed by it.
 Selectors find the furniture and the people that boxes are about, and stacks have others go off with signals.
 People, furniture and rooms have variables, which boxes make, give, take, change, ask for and wait for, and
-those that are for good are still there when the room opens again.
+those that are for good are still there when the room opens again. What there is to know of everything without a box
+is a variable as well: where somebody is, what they hold, how high a piece lies, what time it is. Boxes find, filter,
+count and move by them, and changing one does what it says. Furniture falls if it is told to.
 
 Still to come, in this order:
 
-1. the variables that are there by themselves, with what finds and filters by a variable, and furniture that
-   falls; then links, and variables with texts and levels
+1. links, and variables with texts and levels
 2. bots, games and scores
 3. rewards and chests
 4. the creator tools

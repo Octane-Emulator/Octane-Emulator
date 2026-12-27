@@ -4,8 +4,9 @@
 
 use polaris_game::ItemId;
 use polaris_game::furniture::wired::{
-    Age, Check, Deed, FurniSource, Holder, Maker, Moments, Operand, Operation, Order, Origins,
-    Picks, Quantifier, Setup, Subject, Trigger, Unit, UserSource, Variable, VariableWatch,
+    Age, Check, Deed, Extra, FurniSource, Having, Holder, Maker, Moments, Operand, Operation,
+    Order, Origins, Picks, Quantifier, Rank, Ranking, Selector, Setup, Sought, Subject, Trigger,
+    Unit, UserSource, Variable, VariableWatch,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -149,6 +150,49 @@ struct AgeText {
     duration_target: Option<i32>,
 }
 
+/// The text of a selector that finds what has one.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the text has as many fields that are true or false"
+)]
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct SelectorText {
+    select_by_value: bool,
+    comparison: i32,
+    reference_mode: i32,
+    reference_constant_value: i32,
+    reference_target_type: i32,
+    reference_user_source: i32,
+    reference_furni_source: i32,
+    filter_existing: bool,
+    same_holder: bool,
+    invert: bool,
+    variable_token: Option<String>,
+    variable_item_id: i32,
+    reference_variable_token: Option<String>,
+    reference_variable_item_id: i32,
+    selected_item_ids: Vec<i32>,
+    delay: i32,
+}
+
+/// The text of an extra that leaves only the first of what was found, in the order of one.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct RankingText {
+    sort_by: i32,
+    amount_mode: i32,
+    amount_constant_value: i32,
+    reference_target_type: i32,
+    reference_user_source: i32,
+    reference_furni_source: i32,
+    variable_token: Option<String>,
+    variable_item_id: i32,
+    reference_variable_token: Option<String>,
+    reference_variable_item_id: i32,
+    selected_item_ids: Vec<i32>,
+}
+
 /// The text of a trigger that waits for one to change.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -236,8 +280,16 @@ fn numbered(id: i32) -> Option<Variable> {
 }
 
 /// The number of the box that makes a variable, or zero.
+fn made(variable: Option<&Variable>) -> i32 {
+    match variable {
+        Some(Variable::Made(id)) => id.get(),
+        _ => 0,
+    }
+}
+
+/// The same of what a box is about.
 fn number(subject: &Subject) -> i32 {
-    subject.made().map_or(0, ItemId::get)
+    made(subject.variable.as_ref())
 }
 
 /// The name of a variable that is there by itself, if it is one.
@@ -521,6 +573,69 @@ impl Source<'_> {
         })
     }
 
+    pub(super) fn having(&self, of: Holder) -> Selector {
+        let text = self.own_fields().unwrap_or_else(|| SelectorText {
+            comparison: Order::Same.number(),
+            ..SelectorText::default()
+        });
+        let is_variable = text.reference_mode == 1;
+        Selector {
+            narrows: text.filter_existing,
+            inverts: text.invert,
+            seeks: Sought::Having(Having {
+                of,
+                variable: token(text.variable_token.as_deref(), text.variable_item_id),
+                by_number: text.select_by_value,
+                order: Order::of(text.comparison),
+                with: Operand {
+                    is_variable,
+                    number: text.reference_constant_value,
+                    what: Subject {
+                        variable: token(
+                            text.reference_variable_token.as_deref(),
+                            text.reference_variable_item_id,
+                        ),
+                        holder: Holder::of(text.reference_target_type),
+                        furni: Picks {
+                            source: second_furni_source(text.reference_furni_source),
+                            items: self.present(text.selected_item_ids),
+                        },
+                        users: users(text.reference_user_source),
+                    },
+                    is_own: is_variable && text.same_holder,
+                },
+            }),
+        }
+    }
+
+    pub(super) fn ranking(&self, of: Holder) -> Ranking {
+        let Some(text) = self.own_fields::<RankingText>() else {
+            return Ranking::new(of);
+        };
+        Ranking {
+            of,
+            variable: token(text.variable_token.as_deref(), text.variable_item_id),
+            rank: Rank::of(text.sort_by),
+            amount: Operand {
+                is_variable: text.amount_mode == 1,
+                number: Ranking::amount(text.amount_constant_value),
+                what: Subject {
+                    variable: token(
+                        text.reference_variable_token.as_deref(),
+                        text.reference_variable_item_id,
+                    ),
+                    holder: Holder::of(text.reference_target_type),
+                    furni: Picks {
+                        source: second_furni_source(text.reference_furni_source),
+                        items: self.present(text.selected_item_ids),
+                    },
+                    users: users(text.reference_user_source),
+                },
+                is_own: false,
+            },
+        }
+    }
+
     pub(super) fn varied(&self) -> VariableWatch {
         let Some(text) = self.own_fields::<WatchText>() else {
             return VariableWatch {
@@ -591,6 +706,11 @@ pub(super) fn write(setup: &Setup) -> Option<String> {
             Check::Aged(age) => serde_json::to_string(&AgeText::of(age)),
             _ => return None,
         },
+        Setup::Selector(selector) => match &selector.seeks {
+            Sought::Having(having) => serde_json::to_string(&SelectorText::of(selector, having)),
+            _ => return None,
+        },
+        Setup::Extra(Extra::Rank(ranking)) => serde_json::to_string(&RankingText::of(ranking)),
         _ => return None,
     };
     Some(text.unwrap_or_default())
@@ -727,16 +847,55 @@ impl AgeText {
     }
 }
 
+impl SelectorText {
+    fn of(selector: &Selector, having: &Having) -> Self {
+        let with = &having.with;
+        Self {
+            select_by_value: having.by_number,
+            comparison: having.order.number(),
+            reference_mode: with.is_variable.into(),
+            reference_constant_value: with.number,
+            reference_target_type: with.what.holder.number(),
+            reference_user_source: with.what.users.number(),
+            reference_furni_source: with.what.furni.source.number(),
+            filter_existing: selector.narrows,
+            same_holder: with.is_own,
+            invert: selector.inverts,
+            variable_token: Some(name(having.variable.as_ref())),
+            variable_item_id: made(having.variable.as_ref()),
+            reference_variable_token: Some(name(with.what.variable.as_ref())),
+            reference_variable_item_id: number(&with.what),
+            selected_item_ids: numbers(&with.what.furni.items),
+            delay: 0,
+        }
+    }
+}
+
+impl RankingText {
+    fn of(ranking: &Ranking) -> Self {
+        let amount = &ranking.amount;
+        Self {
+            sort_by: ranking.rank.number(),
+            amount_mode: amount.is_variable.into(),
+            amount_constant_value: amount.number,
+            reference_target_type: amount.what.holder.number(),
+            reference_user_source: amount.what.users.number(),
+            reference_furni_source: amount.what.furni.source.number(),
+            variable_token: Some(name(ranking.variable.as_ref())),
+            variable_item_id: made(ranking.variable.as_ref()),
+            reference_variable_token: Some(name(amount.what.variable.as_ref())),
+            reference_variable_item_id: number(&amount.what),
+            selected_item_ids: numbers(&amount.what.furni.items),
+        }
+    }
+}
+
 impl WatchText {
     fn of(watch: &VariableWatch) -> Self {
         let has = |moment: Moments| watch.moments.has(moment);
-        let made = match watch.variable {
-            Some(Variable::Made(id)) => id.get(),
-            _ => 0,
-        };
         Self {
             variable_token: Some(name(watch.variable.as_ref())),
-            variable_item_id: made,
+            variable_item_id: made(watch.variable.as_ref()),
             target_type: watch.holder.number(),
             created_enabled: has(Moments::GOT),
             value_changed_enabled: has(Moments::SET),

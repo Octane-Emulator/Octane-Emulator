@@ -16,9 +16,34 @@ use crate::room::bot::BotId;
 use crate::room::building::Tools;
 use crate::room::visitor::{Client, VisitId};
 
-/// What there is to tell.
+/// What there is to tell, and when.
 #[derive(Debug, Default)]
 pub(super) struct News {
+    batch: Batch,
+    /// How many things are being seen to, each because of the one before. Nobody is told of anything before the
+    /// first is done.
+    open: u32,
+    /// Whether an effect goes off by itself later than the others of its stack. What it does is told piece by piece,
+    /// as it does it.
+    is_loose: bool,
+    /// The boxes that have lit up or gone out, in the order they did.
+    flashes: Vec<ItemId>,
+    /// Whether any of them has as part of something that is being seen to. Then they are told of with it, and
+    /// otherwise with the next that is or when the room goes on.
+    is_lit: bool,
+    /// The stacks that are going off, the innermost last, as far as clients need not see what they move
+    /// and put back again.
+    stacks: Vec<Option<u32>>,
+    last_stack: u32,
+    /// Whether all of it comes of a line that somebody says.
+    is_answer: bool,
+    /// What is read once that line has been heard, for it took a signal to get to.
+    replies: Vec<Words>,
+}
+
+/// What is told together.
+#[derive(Debug, Default)]
+struct Batch {
     /// What has another state, in the order it came by it.
     states: Vec<ItemId>,
     /// What is drawn anew where it is, in the order it was first moved.
@@ -35,16 +60,8 @@ pub(super) struct News {
     turns: Vec<(i32, Direction)>,
     /// The way everything faced that was touched, before it was.
     faced: Vec<(ItemId, Direction)>,
-    /// The stacks that are going off, the innermost last, as far as clients need not see what they move
-    /// and put back again.
-    stacks: Vec<Option<u32>>,
-    last_stack: u32,
     /// What is read, in the order it was written.
     lines: Vec<Words>,
-    /// Whether all of it comes of a line that somebody says.
-    is_answer: bool,
-    /// What is read once that line has been heard, for it took a signal to get to.
-    replies: Vec<Words>,
 }
 
 /// Something that moves otherwise than usual.
@@ -80,12 +97,55 @@ pub(super) enum Words {
     Speech(BotId, String),
 }
 
+impl Batch {
+    /// What slides somewhere, but for what is back where it was, and whoever goes along with it. If anything
+    /// is left out, whoever is back where they were is too.
+    fn movements(&self) -> (Vec<Slide>, Vec<Ride>) {
+        let is_back = |slide: &Slide| {
+            let was = self.faced.iter().find(|&&(id, _)| id == slide.id);
+            slide.from == slide.to && was.is_some_and(|&(_, faced)| faced == slide.rotation)
+        };
+        let slides = self.slides.iter();
+        let slides = slides.filter(|(slide, by)| by.is_none() || !is_back(slide));
+        let slides: Vec<Slide> = slides.map(|&(slide, _)| slide).collect();
+        let is_all = slides.len() == self.slides.len();
+        let rides = self.rides.iter();
+        let rides =
+            rides.filter(|(ride, has_walked)| is_all || *has_walked || ride.from != ride.to);
+        (slides, rides.map(|&(ride, _)| ride).collect())
+    }
+}
+
 impl News {
+    /// Has what follows be told piece by piece, or not any more.
+    pub(super) const fn is_told_at_once(&mut self, is_loose: bool) {
+        self.is_loose = is_loose;
+    }
+
+    /// A box has lit up, or gone out again.
+    fn flash(&mut self, id: ItemId) {
+        self.is_lit |= self.open > 0;
+        if !self.flashes.contains(&id) {
+            self.flashes.push(id);
+        }
+    }
+
     /// Something on the floor has another state.
     pub(super) fn state(&mut self, id: ItemId) {
-        if !self.states.contains(&id) {
-            self.states.push(id);
+        if !self.batch.states.contains(&id) {
+            self.batch.states.push(id);
         }
+    }
+
+    /// Something is about to be seen to.
+    pub(super) const fn open(&mut self) {
+        self.open += 1;
+    }
+
+    /// It has been. Says whether it was not part of something else.
+    pub(super) const fn close(&mut self) -> bool {
+        self.open = self.open.saturating_sub(1);
+        self.open == 0
     }
 
     /// A stack goes off. If its effects go off at once, clients are not told of furniture that it moves and
@@ -103,34 +163,34 @@ impl News {
     /// Something is about to be moved.
     pub(super) fn touch(&mut self, piece: &FloorItem) {
         let id = piece.item.id;
-        if self.faced.iter().all(|&(other, _)| other != id) {
-            self.faced.push((id, piece.rotation));
+        if self.batch.faced.iter().all(|&(other, _)| other != id) {
+            self.batch.faced.push((id, piece.rotation));
         }
     }
 
     /// Something has been put down somewhere.
     pub(super) fn redraw(&mut self, id: ItemId) {
-        if !self.redrawn.contains(&id) {
-            self.redrawn.push(id);
+        if !self.batch.redrawn.contains(&id) {
+            self.batch.redrawn.push(id);
         }
     }
 
     /// Something is about to move, and how.
     pub(super) fn bend(&mut self, what: Bent, bend: Bend) {
-        if !bend.is_plain() && !self.bends.contains(&(what, bend)) {
-            self.bends.push((what, bend));
+        if !bend.is_plain() && !self.batch.bends.contains(&(what, bend)) {
+            self.batch.bends.push((what, bend));
         }
     }
 
     /// How many pieces slide somewhere so far.
     pub(super) const fn sliding(&self) -> usize {
-        self.slides.len()
+        self.batch.slides.len()
     }
 
     /// Has clients be told of the pieces that slide in the order these are in, but for the first so many.
     /// They are told of any other piece where they would have been.
     pub(super) fn put_in_order(&mut self, first: usize, order: &[ItemId]) {
-        let Some(slides) = self.slides.get_mut(first..) else {
+        let Some(slides) = self.batch.slides.get_mut(first..) else {
             return;
         };
         let place = |id: ItemId| order.iter().position(|&other| other == id);
@@ -147,6 +207,7 @@ impl News {
     pub(super) fn slide(&mut self, slide: Slide) {
         let stack = self.stacks.last().copied().flatten();
         let known = self
+            .batch
             .slides
             .iter_mut()
             .find(|(other, _)| other.id == slide.id);
@@ -159,13 +220,14 @@ impl News {
                 *by = None;
             }
         } else {
-            self.slides.push((slide, stack));
+            self.batch.slides.push((slide, stack));
         }
     }
 
     /// Somebody goes along with something. If they have already they go on from there.
     pub(super) fn ride(&mut self, ride: Ride) {
         let known = self
+            .batch
             .rides
             .iter_mut()
             .find(|(other, _)| other.unit == ride.unit);
@@ -176,33 +238,21 @@ impl News {
             };
             *has_walked |= ride.walks;
         } else {
-            self.rides.push((ride, ride.walks));
+            self.batch.rides.push((ride, ride.walks));
         }
     }
 
     /// Somebody turns where they are.
     pub(super) fn turn(&mut self, unit: i32, way: Direction) {
-        match self.turns.iter_mut().find(|(other, _)| *other == unit) {
+        match self
+            .batch
+            .turns
+            .iter_mut()
+            .find(|(other, _)| *other == unit)
+        {
             Some((_, known)) => *known = way,
-            None => self.turns.push((unit, way)),
+            None => self.batch.turns.push((unit, way)),
         }
-    }
-
-    /// What slides somewhere, but for what is back where it was, and whoever goes along with it. If anything
-    /// is left out, whoever is back where they were is too.
-    fn movements(&self) -> (Vec<Slide>, Vec<Ride>) {
-        let is_back = |slide: &Slide| {
-            let was = self.faced.iter().find(|&&(id, _)| id == slide.id);
-            slide.from == slide.to && was.is_some_and(|&(_, faced)| faced == slide.rotation)
-        };
-        let slides = self.slides.iter();
-        let slides = slides.filter(|(slide, by)| by.is_none() || !is_back(slide));
-        let slides: Vec<Slide> = slides.map(|&(slide, _)| slide).collect();
-        let is_all = slides.len() == self.slides.len();
-        let rides = self.rides.iter();
-        let rides =
-            rides.filter(|(ride, has_walked)| is_all || *has_walked || ride.from != ride.to);
-        (slides, rides.map(|&(ride, _)| ride).collect())
     }
 
     /// Something to read, which a signal has a stack write or something else does.
@@ -210,7 +260,7 @@ impl News {
         if is_signalled && self.is_answer {
             self.replies.push(words);
         } else {
-            self.lines.push(words);
+            self.batch.lines.push(words);
         }
     }
 
@@ -253,13 +303,13 @@ impl<C: Client> Room<C> {
             let item = self.ground.arrangement.item(id);
             let state = next(item.map_or("", |item| item.state.as_str()));
             self.ground.arrangement.set_state(id, state.to_owned());
-            self.wired.news.state(id);
+            self.wired.news.flash(id);
         }
     }
 
     /// Tells those whose clients understand it what is about to move otherwise than usual. What goes the same
     /// way is told of together.
-    pub(super) fn tell_of_bends(&mut self, bends: &[(Bent, Bend)]) {
+    pub(super) fn tell_of_bends(&self, bends: &[(Bent, Bend)]) {
         let mut groups: Vec<(bool, Bend, Vec<i32>)> = Vec::new();
         for &(what, bend) in bends {
             let (is_furniture, id) = match what {
@@ -293,27 +343,65 @@ impl<C: Client> Room<C> {
 
     /// Tells everybody what there is to tell.
     pub(super) fn tell_news(&mut self) {
-        let mut news = std::mem::take(&mut self.wired.news);
-        self.wired.news.replies = std::mem::take(&mut news.replies);
+        let mut batch = std::mem::take(&mut self.wired.news.batch);
+        if std::mem::take(&mut self.wired.news.is_lit) {
+            let lit = std::mem::take(&mut self.wired.news.flashes);
+            batch.states.extend(lit);
+        }
+        self.tell_states(&batch.states);
+        self.tell_moves(&batch);
+        self.tell_words(batch.lines);
+    }
+
+    /// Tells everybody what has just been done, if it is told piece by piece. A piece that has only moved as
+    /// furniture usually does goes the way things on a roller do.
+    pub(super) fn tell_at_once(&mut self, is_usual: bool) {
+        let news = &mut self.wired.news;
+        if !news.is_loose || news.open > 0 {
+            return;
+        }
+        let mut batch = std::mem::take(&mut news.batch);
+        for id in std::mem::take(&mut batch.states) {
+            if let Some(piece) = self.ground.arrangement.floor_item(id) {
+                self.tell(packet::item_state(id, &piece.item.state));
+            }
+        }
+        match batch.slides.as_slice() {
+            [(slide, _)] if is_usual && batch.rides.is_empty() => {
+                self.tell(wired_packet::slid(slide));
+            }
+            _ => self.tell_moves(&batch),
+        }
+        self.tell_words(batch.lines);
+    }
+
+    /// Tells everybody of the boxes that have lit up or gone out by themselves.
+    pub(in crate::room) fn tell_flashes(&mut self) {
+        self.wired.news.is_lit = false;
+        let lit = std::mem::take(&mut self.wired.news.flashes);
+        self.tell_states(&lit);
+    }
+
+    fn tell_states(&self, of: &[ItemId]) {
         let arrangement = &self.ground.arrangement;
-        let changed = news.states.iter();
-        let changed: Vec<_> = changed
-            .filter_map(|&id| arrangement.floor_item(id))
-            .collect();
+        let changed = of.iter().filter_map(|&id| arrangement.floor_item(id));
+        let changed: Vec<_> = changed.collect();
         if !changed.is_empty() {
             self.tell(packet::item_states(&changed));
         }
-        for &id in &news.redrawn {
-            if let Some(item) = arrangement.floor_item(id) {
+    }
+
+    fn tell_moves(&self, batch: &Batch) {
+        for &id in &batch.redrawn {
+            if let Some(item) = self.ground.arrangement.floor_item(id) {
                 self.tell(packet::floor_item_changed(item));
             }
         }
-        self.tell_of_bends(&news.bends);
-        let (slides, rides) = news.movements();
-        if !(slides.is_empty() && rides.is_empty() && news.turns.is_empty()) {
-            self.tell(wired_packet::movements(&slides, &rides, &news.turns));
+        self.tell_of_bends(&batch.bends);
+        let (slides, rides) = batch.movements();
+        if !(slides.is_empty() && rides.is_empty() && batch.turns.is_empty()) {
+            self.tell(wired_packet::movements(&slides, &rides, &batch.turns));
         }
-        self.tell_words(news.lines);
     }
 
     /// Has somebody who builds raise something where it is, or lower it, with whatever is on it. It goes the way
@@ -336,7 +424,7 @@ impl<C: Client> Room<C> {
         };
         let has_gone = self.go(&Manner::usual(), piece.item.id, step);
         if has_gone {
-            let (slides, rides) = self.wired.news.movements();
+            let (slides, rides) = self.wired.news.batch.movements();
             if let ([alone], []) = (&*slides, &*rides) {
                 self.tell(wired_packet::rolled(alone));
             } else if !slides.is_empty() {
@@ -378,14 +466,15 @@ impl<C: Client> Room<C> {
 impl Wired {
     /// Whether there is anything to tell.
     pub(super) const fn has_news(&self) -> bool {
-        let news = &self.news;
-        !(news.states.is_empty()
-            && news.redrawn.is_empty()
-            && news.bends.is_empty()
-            && news.slides.is_empty()
-            && news.rides.is_empty()
-            && news.turns.is_empty()
-            && news.faced.is_empty()
-            && news.lines.is_empty())
+        let batch = &self.news.batch;
+        self.news.is_lit
+            || !(batch.states.is_empty()
+                && batch.redrawn.is_empty()
+                && batch.bends.is_empty()
+                && batch.slides.is_empty()
+                && batch.rides.is_empty()
+                && batch.turns.is_empty()
+                && batch.faced.is_empty()
+                && batch.lines.is_empty())
     }
 }

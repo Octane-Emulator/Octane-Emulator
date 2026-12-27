@@ -14,7 +14,7 @@ use tokio::net::TcpListener;
 
 use crate::memory::Tables;
 use crate::people::*;
-use crate::world::{Client, World};
+use crate::world::{BETWEEN_QUESTIONS, Client, World};
 
 const PLAYLISTS: u16 = 1112;
 const VIDEO: u16 = 1411;
@@ -125,7 +125,7 @@ async fn open(youtube: YouTube) -> (World, Client) {
 
 /// The playlists somebody is told of for the screen, once there are as many as this, and the one that is on.
 async fn playlists(client: &mut Client, count: usize) -> (Vec<[String; 3]>, String) {
-    for _ in 0..200 {
+    for _ in 0..50 {
         client.say(336, |body| body.write_i32(5)).await;
         let body = client.until(PLAYLISTS).await;
         let mut body = PacketReader::new(&body);
@@ -137,7 +137,7 @@ async fn playlists(client: &mut Client, count: usize) -> (Vec<[String; 3]>, Stri
         if lists.len() == count {
             return (lists, body.read_string().unwrap().into_owned());
         }
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        tokio::time::sleep(BETWEEN_QUESTIONS).await;
     }
     panic!("there are not that many");
 }
@@ -233,6 +233,7 @@ async fn staff_add_a_playlist() {
     told(&mut one, "The playlist has been added successfully!").await;
     assert_eq!(asked.lock().unwrap().len(), before);
 
+    world.keeps(|tables| tables.playlists.len(), 5).await;
     world.change(|tables| tables.playlists.truncate(2));
     talk(&mut one, ":update_youtube").await;
     told(&mut one, "YouTube playlists have been refreshed!").await;

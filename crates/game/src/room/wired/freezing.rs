@@ -18,7 +18,7 @@ impl<C: Client> Room<C> {
 
     /// Holds somebody where they are, or on the square they are stepping onto.
     pub(super) fn freeze(&mut self, visit: VisitId, how: Freeze) {
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };

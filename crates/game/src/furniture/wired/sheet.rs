@@ -192,7 +192,7 @@ pub fn sheet(
     match setup {
         Setup::Maker(maker) if maker.is_named() => {
             let id = shown.item.id;
-            made(&mut packet, &Listed { id, maker }, &around.holders)?;
+            made(&mut packet, &Listed::made(id, maker), &around.holders)?;
         }
         _ => placeholders(&mut packet, kind, around.hears)?,
     }
@@ -288,7 +288,7 @@ fn made(
     listed: &Listed<'_>,
     holders: &[(i32, Option<i32>)],
 ) -> Result<(), WriteError> {
-    let part = match listed.maker.of {
+    let part = match listed.holder() {
         Holder::Context => {
             packet.write_i32(0);
             return Ok(());
@@ -788,7 +788,42 @@ impl Sheet {
                 count,
                 items,
             } => raw(items).and(&[i32::from(*by_all), i32::from(*count)]),
+            Sought::Having(having) => {
+                let with = &having.with;
+                let mode = match (having.by_number, with.is_variable) {
+                    (false, _) => 0,
+                    (true, false) => 1,
+                    (true, true) => 2,
+                };
+                let [high, low] = halves(with.number);
+                Self::of_choice((having.of, having.variable.as_ref()), with, mode == 2).and(&[
+                    having.order.on_the_wire(),
+                    mode,
+                    high,
+                    low,
+                    with.what.holder.on_the_wire(),
+                    with.is_own.into(),
+                ])
+            }
         }
+    }
+
+    /// Of a box that chooses among what has a variable, which goes by what another is if that `is_used`.
+    fn of_choice((of, variable): (Holder, Option<&Variable>), by: &Operand, is_used: bool) -> Self {
+        let other = by.what.named().filter(|_| is_used);
+        let is_picked =
+            by.what.holder == Holder::Furni && by.what.furni.source == FurniSource::SecondPicks;
+        Self {
+            picks: if is_used && is_picked {
+                by.what.furni.items.clone()
+            } else {
+                Vec::new()
+            },
+            furni_sources: vec![by.what.furni.source.number()],
+            variables: Variable::list(&[variable.map(|variable| (of, variable)), other]),
+            ..Self::default()
+        }
+        .about(by.what.users)
     }
 
     fn of_surroundings(near: &Surroundings) -> Self {
@@ -886,6 +921,16 @@ impl Sheet {
                     variable.is_some().into(),
                     holder.on_the_wire(),
                     is_random.into(),
+                ])
+            }
+            Extra::Rank(ranking) => {
+                let amount = &ranking.amount;
+                let variable = ranking.variable.as_ref();
+                Self::of_choice((ranking.of, variable), amount, amount.is_variable).and(&[
+                    amount.number,
+                    ranking.rank.number(),
+                    amount.is_variable.into(),
+                    amount.what.holder.on_the_wire(),
                 ])
             }
             Extra::OrEval {

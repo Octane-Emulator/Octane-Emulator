@@ -345,7 +345,7 @@ impl<C: Client> Room<C> {
 
     fn tell_where_pet_is(&mut self, id: PetId) {
         let companion = self.companions.iter_mut().find(|c| c.pet.id == id);
-        let now = self.wired.now();
+        let now = self.wired.seen();
         if let Some(status) = companion.and_then(|companion| companion.unit.report(now)) {
             self.tell(packet::user_status(&[status]));
         }

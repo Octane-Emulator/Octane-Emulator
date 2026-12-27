@@ -1,7 +1,6 @@
 //! Changing how a room is set up while people are in it.
 
 use super::{Client, IdleRules, Rights, Room, Understanding, VisitId, WiredPass};
-use crate::walking::Status;
 
 /// What the owner of a room may change about it with people in it, as it is from now on.
 #[derive(Debug, Clone, PartialEq)]
@@ -39,10 +38,15 @@ impl<C: Client> Room<C> {
     /// Has somebody hold other rights. Everybody sees it, by what they carry.
     pub(super) fn entitle(&mut self, visit: VisitId, rights: Rights, wired: WiredPass) {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
-            visitor.rights = rights;
             visitor.wired = wired;
-            let level = rights.level().to_string();
-            visitor.unit.set_status(Status::FlatControl, level);
+            visitor.entitle(rights);
+        }
+    }
+
+    /// Notes until when somebody may say nothing.
+    pub(super) fn mute(&mut self, visit: VisitId, until: i64) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.muted_until = until;
         }
     }
 

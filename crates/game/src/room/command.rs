@@ -61,6 +61,9 @@ pub struct Arrival<C> {
     pub effect: i32,
     /// How many seconds it lasts yet, or zero for as long as they have no other.
     pub effect_for: i32,
+    /// Until when they may say nothing in the room, in seconds since 1970. Nobody is kept from it here: only
+    /// wired goes by it.
+    pub muted_until: i64,
     /// How fast they walk.
     pub pace: Pace,
     /// The teleporter they come by. If it is not there they come by the door.
@@ -109,6 +112,8 @@ pub enum Command<C> {
     /// Somebody goes, to another room or out of the hotel. Their client is not shown the hotel view:
     /// whoever asks knows where they are going.
     Leave(VisitId),
+    /// Somebody may say nothing in the room until then, in seconds since 1970, or may again if that has been.
+    Mute(VisitId, i64),
     /// Somebody clicked a square to walk there.
     Walk(VisitId, Position),
     /// Somebody clicked a square to look at it.

@@ -4,7 +4,7 @@ use super::folds::Fold;
 use super::reading::{Pairing, References, Target};
 use super::{Held, Keeper, MOST_HELD, Place, VariableEntry, Varied};
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Deed, Holder, Moments, Operand, Operation, Subject};
+use crate::furniture::wired::{Deed, Holder, Moments, Operand, Operation, Subject, Variable};
 use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::event::{Cause, Event};
@@ -55,7 +55,26 @@ impl Sign {
 
 impl<C: Client> Room<C> {
     /// Does what an effect does with a variable.
-    pub(in crate::room::wired) fn deal_with_variables(&mut self, scene: &Scene, deed: &Deed) {
+    pub(in crate::room::wired) fn deal_with_variables(
+        &mut self,
+        scene: &Scene,
+        effect: ItemId,
+        deed: &Deed,
+    ) {
+        if let Deed::Give { what, .. } | Deed::Take(what) | Deed::Change { what, .. } = deed
+            && let Some(Variable::BuiltIn(name)) = &what.variable
+        {
+            match deed {
+                Deed::Give {
+                    number, replaces, ..
+                } => self.give_fact(scene, effect, name, (what, number), *replaces),
+                Deed::Change { operation, by, .. } => {
+                    self.change_fact(scene, effect, name, what, (*operation, by));
+                }
+                _ => self.take_fact(scene, effect, name, what),
+            }
+            return;
+        }
         match deed {
             Deed::Give {
                 what,
@@ -98,7 +117,8 @@ impl<C: Client> Room<C> {
                 let own = number.made();
                 own.and_then(|own| self.number_had(target, own, scene))
             } else if let Some(pairing) = &mut pairing {
-                pairing.next(&mut self.chance)
+                let number = pairing.next(&mut self.chance);
+                number.and_then(|number| i32::try_from(number).ok())
             } else {
                 shared
             };
@@ -144,6 +164,7 @@ impl<C: Client> Room<C> {
         };
         let targets = self.targets(&of, scene).into_iter();
         let numbers = targets.filter_map(|target| self.number_had(target, variable, scene));
+        let numbers = numbers.map(i64::from);
         Pairing::new(numbers.collect(), &mut self.chance)
     }
 
@@ -170,12 +191,14 @@ impl<C: Client> Room<C> {
     /// Takes a variable from the stacks that go off, which triggers can wait for as well. They do not hear of
     /// anything else that becomes of one.
     fn leave_behind(&mut self, variable: ItemId, scene: &Scene) -> bool {
+        let before = self.wired.scopes.get(scene.scope, variable).copied();
         let is_taken = self.wired.scopes.take(scene.scope, variable);
         if is_taken {
             let varied = Varied {
-                variable,
+                variable: Variable::Made(variable),
                 holder: Holder::Context,
                 became: Moments::LOST,
+                numbers: (before.and_then(|held| held.number).unwrap_or_default(), 0),
             };
             let event = Event::new(Cause::Varied, scene.event.who).by_wired();
             self.interject(&Event {
@@ -196,26 +219,18 @@ impl<C: Client> Room<C> {
         if !maker.is_some_and(|maker| maker.has_value) {
             return;
         }
-        let mut references = if operation.is_alone() {
-            Some(References::Fixed(0))
-        } else {
-            self.references(what, by, scene)
-        };
-        if let Some(References::Of { numbers, dealt, .. }) = &mut references
-            && by.what.holder == Holder::Furni
-        {
-            let numbers = numbers.iter().map(|&(_, number)| number);
-            *dealt = Pairing::new(numbers.collect(), &mut self.chance);
-        }
+        let mut references = self.references_for(what, operation, by, scene);
 
         let mut sign = None;
         for (index, target) in self.targets(what, scene).into_iter().enumerate() {
             let references = references.as_mut();
             let other = references.and_then(|all| all.number(target, index, &mut self.chance));
+            let other = other.and_then(|other| i32::try_from(other).ok());
             let Some(other) = other else {
                 continue;
             };
-            let is_there = target != Target::Occasion || self.has(target, variable, scene);
+            let is_there =
+                target != Target::Occasion || self.held(target, variable, scene).is_some();
             if !is_there {
                 continue;
             }
@@ -239,7 +254,28 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn reckon(&mut self, number: i32, operation: Operation, other: i32) -> i32 {
+    /// The numbers that go with what an effect does with those of others. Those of furniture are dealt out.
+    pub(super) fn references_for(
+        &mut self,
+        what: &Subject,
+        operation: Operation,
+        by: &Operand,
+        scene: &Scene,
+    ) -> Option<References> {
+        if operation.is_alone() {
+            return Some(References::Fixed(0));
+        }
+        let mut references = self.references(what, by, scene);
+        if let Some(References::Of { numbers, dealt, .. }) = &mut references
+            && by.what.holder == Holder::Furni
+        {
+            let numbers = numbers.iter().map(|&(_, number)| number);
+            *dealt = Pairing::new(numbers.collect(), &mut self.chance);
+        }
+        references
+    }
+
+    pub(super) fn reckon(&mut self, number: i32, operation: Operation, other: i32) -> i32 {
         operation.apply(number, other, |below| {
             let below = usize::try_from(below).unwrap_or(usize::MAX);
             i32::try_from(self.chance.below(below)).unwrap_or(i32::MAX)
@@ -358,10 +394,12 @@ impl<C: Client> Room<C> {
                 }
             }
         };
+        let number = |held: Option<Held>| held.map_or(0, number);
         let varied = Varied {
-            variable,
+            variable: Variable::Made(variable),
             holder,
             became,
+            numbers: (number(before), number(after)),
         };
         let event = Event::new(Cause::Varied, self.who_is(keeper));
         let item = match keeper {
@@ -388,6 +426,7 @@ impl<C: Client> Room<C> {
         let chain = wired.chain;
         let is_prompt = std::mem::take(&mut wired.is_prompt);
         wired.nesting += 1;
+        wired.news.open();
         if is_prompt {
             self.see_through(|room| {
                 room.rouse(event);
@@ -395,6 +434,7 @@ impl<C: Client> Room<C> {
         } else {
             self.rouse(event);
         }
+        self.publish();
         self.wired.nesting -= 1;
         self.wired.is_prompt = is_prompt;
         self.wired.chain = chain;

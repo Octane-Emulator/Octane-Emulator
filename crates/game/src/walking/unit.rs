@@ -478,6 +478,16 @@ impl Unit {
         self.announcement_due = false;
     }
 
+    /// The unit goes down with what it is on, which clients see. If it was on its way somewhere it gets no further,
+    /// but it does not count as having got there either: it only sits or lies down of its own accord once it has.
+    pub(crate) fn fall(&mut self, height: f64) {
+        self.statuses.remove(&Status::Move);
+        self.path.clear();
+        self.stand_at(height);
+        self.announced_position = self.position;
+        self.announcement_due = false;
+    }
+
     /// Has the clients hear next that the unit is somewhere.
     pub(crate) const fn is_seen_at(&mut self, position: Position, height: f64) {
         self.announced_position = position;
@@ -519,7 +529,7 @@ impl Unit {
     }
 
     /// Whether the clients are not to hear where the unit is.
-    pub(crate) fn is_held_back(&mut self, now: u64) -> bool {
+    fn is_held_back(&mut self, now: u64) -> bool {
         let is_held = self.hold.is_some_and(|hold| {
             hold.pose == self.pose_now() && !self.is_walking() && now < hold.until
         });

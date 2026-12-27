@@ -182,7 +182,7 @@ impl<C: Client> Room<C> {
         resident.unit.place(to, tile.stack_height());
         resident.unit.turn_to(facing);
         resident.home = to;
-        if let Some(status) = resident.unit.report(self.wired.now()) {
+        if let Some(status) = resident.unit.report(self.wired.seen()) {
             self.tell(packet::user_status(&[status]));
         }
         self.write_down(id);
@@ -245,7 +245,7 @@ impl<C: Client> Room<C> {
             Lesson::Turn => {
                 let rotation = i32::from(resident.unit.body().rotation()) + TURN;
                 resident.unit.turn_to(Direction::from_rotation(rotation));
-                let status = resident.unit.report(self.wired.now());
+                let status = resident.unit.report(self.wired.seen());
                 status.map(|status| packet::user_status(&[status]))
             }
         };

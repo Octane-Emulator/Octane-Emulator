@@ -2,7 +2,7 @@
 
 use super::{Held, Keeper};
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Age, Holder, Operand, Order, Quantifier, Subject};
+use crate::furniture::wired::{Age, Holder, Operand, Order, Quantifier, Subject, Variable};
 use crate::room::Room;
 use crate::room::chance::Chance;
 use crate::room::visitor::Client;
@@ -17,7 +17,7 @@ pub(super) enum Target {
 }
 
 impl Target {
-    const fn holder(self) -> Holder {
+    pub(super) const fn holder(self) -> Holder {
         match self {
             Self::Occasion => Holder::Context,
             Self::Lasting(keeper) => keeper.holder(),
@@ -30,10 +30,10 @@ impl Target {
 #[derive(Debug)]
 pub(super) enum References {
     /// It is always the same.
-    Fixed(i32),
+    Fixed(i64),
     /// It is what a variable is for these.
     Of {
-        numbers: Vec<(Target, i32)>,
+        numbers: Vec<(Target, i64)>,
         /// Whether each only goes by its own.
         is_own: bool,
         /// Whether the numbers of furniture are dealt out to other furniture.
@@ -51,7 +51,7 @@ impl References {
         target: Target,
         index: usize,
         chance: &mut Chance,
-    ) -> Option<i32> {
+    ) -> Option<i64> {
         if let Self::Of {
             numbers,
             is_own: false,
@@ -66,7 +66,7 @@ impl References {
     }
 
     /// The same, where none are dealt out.
-    fn number_in_place(&self, target: Target, index: usize) -> Option<i32> {
+    fn number_in_place(&self, target: Target, index: usize) -> Option<i64> {
         match self {
             Self::Fixed(number) => Some(*number),
             Self::Of {
@@ -84,13 +84,13 @@ impl References {
 /// Numbers that are dealt out in any order, and again in another when all have been.
 #[derive(Debug)]
 pub(super) struct Pairing {
-    numbers: Vec<i32>,
+    numbers: Vec<i64>,
     next: usize,
 }
 
 impl Pairing {
     /// Deals out some numbers, if there is any choice.
-    pub(super) fn new(mut numbers: Vec<i32>, chance: &mut Chance) -> Option<Self> {
+    pub(super) fn new(mut numbers: Vec<i64>, chance: &mut Chance) -> Option<Self> {
         if numbers.len() < 2 {
             return None;
         }
@@ -98,7 +98,7 @@ impl Pairing {
         Some(Self { numbers, next: 0 })
     }
 
-    pub(super) fn next(&mut self, chance: &mut Chance) -> Option<i32> {
+    pub(super) fn next(&mut self, chance: &mut Chance) -> Option<i64> {
         if self.next >= self.numbers.len() {
             chance.shuffle(&mut self.numbers);
             self.next = 0;
@@ -126,7 +126,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// What a variable is for something, if it has it.
+    /// What a variable that a box makes is for something, if it has it.
     pub(super) fn held(&self, target: Target, variable: ItemId, scene: &Scene) -> Option<&Held> {
         match target {
             Target::Occasion => self.wired.scopes.get(scene.scope, variable),
@@ -135,37 +135,48 @@ impl<C: Client> Room<C> {
     }
 
     /// Whether something has a variable. The room has all of its own.
-    pub(super) fn has(&self, target: Target, variable: ItemId, scene: &Scene) -> bool {
-        match target {
-            Target::Lasting(Keeper::Room) => self.wired.maker(variable, Holder::Room).is_some(),
-            _ => self.held(target, variable, scene).is_some(),
+    pub(super) fn has(&self, target: Target, variable: &Variable, scene: &Scene) -> bool {
+        match variable {
+            Variable::BuiltIn(name) => self.has_fact(target, name, scene),
+            Variable::Made(id) if target == Target::Lasting(Keeper::Room) => {
+                self.wired.maker(*id, Holder::Room).is_some()
+            }
+            Variable::Made(id) => self.held(target, *id, scene).is_some(),
         }
     }
 
-    /// The number of a variable that something has. It is zero for what does not have it, unless it goes with
-    /// an occasion.
-    fn number_of(&self, target: Target, variable: ItemId, scene: &Scene) -> Option<i32> {
-        let maker = self.wired.maker(variable, target.holder())?;
+    /// The number of a variable that something has. One that a box makes is zero for what does not have it,
+    /// unless it goes with an occasion.
+    pub(super) fn number_of(
+        &self,
+        target: Target,
+        variable: &Variable,
+        scene: &Scene,
+    ) -> Option<i64> {
+        let id = match variable {
+            Variable::BuiltIn(name) => return self.fact(target, name, scene),
+            Variable::Made(id) => *id,
+        };
+        let maker = self.wired.maker(id, target.holder())?;
         if !maker.has_value {
             return None;
         }
-        let number = self
-            .held(target, variable, scene)
-            .and_then(|held| held.number);
+        let number = self.held(target, id, scene).and_then(|held| held.number);
         match target {
             Target::Occasion => number,
             Target::Lasting(_) => Some(number.unwrap_or_default()),
         }
+        .map(i64::from)
     }
 
-    /// The number of a variable that something has, if it has it.
+    /// The number of a variable that a box makes, if something has it.
     pub(super) fn number_had(
         &self,
         target: Target,
         variable: ItemId,
         scene: &Scene,
     ) -> Option<i32> {
-        if !self.has(target, variable, scene) {
+        if !self.has(target, &Variable::Made(variable), scene) {
             return None;
         }
         let number = self
@@ -175,6 +186,23 @@ impl<C: Client> Room<C> {
             Target::Occasion => number,
             Target::Lasting(_) => Some(number.unwrap_or_default()),
         }
+    }
+
+    /// The number of a variable for the first of what has it that a box goes by.
+    pub(in crate::room::wired) fn number_by(&self, what: &Subject, scene: &Scene) -> Option<i32> {
+        let variable = what.variable.as_ref()?;
+        let number = |target| match variable {
+            Variable::BuiltIn(_) => {
+                let number = self.number_of(target, variable, scene)?;
+                i32::try_from(number).ok()
+            }
+            Variable::Made(id) => {
+                let maker = self.wired.maker(*id, what.holder)?;
+                let number = || self.number_had(target, *id, scene);
+                maker.has_value.then(number).flatten()
+            }
+        };
+        self.targets(what, scene).into_iter().find_map(number)
     }
 
     /// The number of a variable for the first that has it, among what `beside` says the box is about.
@@ -197,7 +225,8 @@ impl<C: Client> Room<C> {
             return None;
         }
         let targets = self.targets(&of, scene).into_iter();
-        let mut numbers = targets.filter(|&target| self.has(target, variable, scene));
+        let named = Variable::Made(variable);
+        let mut numbers = targets.filter(|&target| self.has(target, &named, scene));
         self.number_had(numbers.next()?, variable, scene)
     }
 
@@ -210,9 +239,9 @@ impl<C: Client> Room<C> {
         scene: &Scene,
     ) -> Option<References> {
         if !with.is_variable {
-            return Some(References::Fixed(with.number));
+            return Some(References::Fixed(with.number.into()));
         }
-        let variable = with.made()?;
+        let variable = with.what.variable.as_ref()?;
         let of = if with.is_own { what } else { &with.what };
         let of = Subject {
             holder: with.what.holder,
@@ -236,7 +265,7 @@ impl<C: Client> Room<C> {
         quantifier: Quantifier,
         scene: &Scene,
     ) -> bool {
-        let Some(variable) = what.made() else {
+        let Some(variable) = &what.variable else {
             return false;
         };
         let targets = self.targets(what, scene);
@@ -252,7 +281,7 @@ impl<C: Client> Room<C> {
         quantifier: Quantifier,
         scene: &Scene,
     ) -> bool {
-        let Some(variable) = what.made() else {
+        let Some(variable) = &what.variable else {
             return false;
         };
         let references = self.references(what, with, scene);

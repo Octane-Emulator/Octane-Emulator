@@ -42,8 +42,8 @@ pub use setup::{
 pub use signal::{Listening, Signal};
 pub use source::{FurniSource, Picks, Reach, Source, UserSource};
 pub use variable::{
-    Age, Holder, Hunt, Lasting, Listed, Maker, Moments, NameFault, Operand, Operation, Order,
-    Origins, Subject, Unit, Variable, VariableWatch,
+    Age, Having, Holder, Hunt, Lasting, Listed, Maker, Moments, NameFault, Operand, Operation,
+    Order, Origins, Rank, Ranking, Subject, Unit, Variable, VariableWatch,
 };
 
 pub(crate) use setup::hundredths;

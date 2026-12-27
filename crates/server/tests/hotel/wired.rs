@@ -439,6 +439,32 @@ fn behaves(tables: &mut Tables, id: i32, article: i32, behaviour: &str) {
 }
 
 #[tokio::test]
+async fn whoever_a_box_gives_rights_has_them_for_good() {
+    const RIGHTS: u16 = 780;
+    const GIVEN: u16 = 2088;
+    let world = World::with(|tables| {
+        set_to("")(tables);
+        behaves(tables, TELLS, 3, "wf_act_give_var");
+        tables.furniture.get_mut(&TELLS).unwrap().setup =
+            r#"{"internalVariableKey":"@has_rights","targetType":0,"overrideExisting":true}"#
+                .to_owned();
+    })
+    .await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    let mut guest = world.log_in(7).await;
+    guest.go_to(1).await;
+    guest.so_far().await;
+    owner.so_far().await;
+    assert!(!world.change(|tables| tables.standing(1, 7).has_rights));
+
+    talk(&mut guest, "hi").await;
+    assert_eq!(number(&guest.until(RIGHTS).await), 1);
+    owner.until(GIVEN).await;
+    assert!(world.change(|tables| tables.standing(1, 7).has_rights));
+}
+
+#[tokio::test]
 async fn a_variable_is_named_given_and_still_there_when_the_room_opens_again() {
     const SUM: u16 = 1646;
     const CHANGED: u16 = 2498;
@@ -463,12 +489,20 @@ async fn a_variable_is_named_given_and_still_there_when_the_room_opens_again() {
     let sum = number(&owner.until(SUM).await);
     assert_ne!(sum, empty, "there is another on the list");
     owner.say(1497, |body| body.write_i32(0)).await;
-    let list = owner.until(CHANGED).await;
-    let mut body = PacketReader::new(&list);
-    assert_eq!(body.read_i32().unwrap(), sum);
-    assert!(body.read_bool().unwrap(), "that is all of it");
-    let [gone, new] = [(); 2].map(|()| body.read_i32().unwrap());
-    assert_eq!([gone, new], [0, 1]);
+    let (mut listed, mut is_all) = (0, false);
+    while !is_all {
+        let list = owner.until(CHANGED).await;
+        let mut body = PacketReader::new(&list);
+        assert_eq!(body.read_i32().unwrap(), sum);
+        is_all = body.read_bool().unwrap();
+        let [gone, new, _digest] = [(); 3].map(|()| body.read_i32().unwrap());
+        assert_eq!(gone, 0);
+        if listed == 0 {
+            assert_eq!(body.read_string().unwrap(), format!("user:{SPARE}"));
+        }
+        listed += new;
+    }
+    assert!(listed > 100, "those that are there by themselves are too");
 
     let held = || world.change(|tables| tables.variables.clone());
     talk(&mut owner, "hi").await;

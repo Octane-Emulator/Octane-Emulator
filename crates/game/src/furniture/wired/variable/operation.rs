@@ -319,7 +319,7 @@ impl Order {
 
     /// Whether a number compares with another like that.
     #[must_use]
-    pub const fn holds(self, number: i32, other: i32) -> bool {
+    pub const fn holds(self, number: i64, other: i64) -> bool {
         match self {
             Self::Above => number > other,
             Self::AtLeast => number >= other,

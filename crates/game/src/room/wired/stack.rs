@@ -8,7 +8,7 @@ use super::selection::Selection;
 use super::variables::scopes::ScopeId;
 use crate::floor::Position;
 use crate::furniture::wired::{
-    Bend, Condition, Effect, Extra, Family, Physics, Reach, Setup, Shape, Tally, Throw, Trigger,
+    Condition, Curve, Effect, Extra, Family, Physics, Reach, Setup, Shape, Tally, Throw, Trigger,
     UserSource,
 };
 use crate::furniture::{Arrangement, ItemId};
@@ -33,6 +33,8 @@ pub(super) struct Scene {
     pub(super) firing: u64,
     /// What the selectors beside it have found.
     pub(super) selection: Selection,
+    /// Whether they are still looking.
+    pub(super) is_selecting: bool,
     /// The variables it has with it. Those of what had it go off, until it does.
     pub(super) scope: Option<ScopeId>,
 }
@@ -50,6 +52,7 @@ impl Scene {
             depth,
             firing,
             selection: Selection::default(),
+            is_selecting: false,
         }
     }
 
@@ -193,13 +196,13 @@ impl Stack {
             .is_some()
     }
 
-    /// How furniture moves on its way, if it does not go as usual.
-    pub(super) fn bend(&self) -> Option<Bend> {
-        let bend = self.extra(|extra| match extra {
-            Extra::Curve(curve) if curve.shape != Shape::Straight => Some(curve.bend()),
+    /// The curve furniture moves along, if it does not go as usual.
+    pub(super) fn curve(&self) -> Option<Curve> {
+        let curve = self.extra(|extra| match extra {
+            Extra::Curve(curve) if curve.shape != Shape::Straight => Some(curve.clone()),
             _ => None,
         });
-        bend.map(|(_, bend)| bend)
+        curve.map(|(_, curve)| curve)
     }
 
     /// How furniture is thrown, by each extra that says so.
