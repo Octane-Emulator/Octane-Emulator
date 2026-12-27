@@ -125,7 +125,7 @@ impl<C: Client> Room<C> {
             }
             "@level" => Some(visitor.map_or(0, |v| level(v.profile.achievement_score))),
             "@achievement_score" => visitor.map(|visitor| visitor.profile.achievement_score),
-            "@is_hc" => is_so(&|visitor| visitor.profile.is_in_club),
+            "@is_hc" => is_so(&|visitor| visitor.keys.is_in_club),
             "@has_rights" => is_so(&|visitor| visitor.rights > Rights::None),
             "@is_group_admin" => is_so(&Visitor::runs_group),
             "@is_owner" => is_so(&|visitor| visitor.rights == Rights::Owner),

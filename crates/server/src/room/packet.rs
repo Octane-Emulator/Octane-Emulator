@@ -5,8 +5,10 @@
 use polaris_game::Rights;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::line::{Aim, Position};
 use super::{Papers, RoomRecord, Standing, estate};
 
+const BUILD_HEIGHT: Header = Header::new(9350);
 const RIGHTS: Header = Header::new(780);
 const IS_OWNER: Header = Header::new(339);
 const ROOM_DATA: Header = Header::new(687);
@@ -20,6 +22,9 @@ const MODEL: Header = Header::new(2031);
 const PAPER: Header = Header::new(2454);
 const THICKNESS: Header = Header::new(3547);
 const DOORBELL_DONE: Header = Header::new(3783);
+const RINGS: Header = Header::new(2309);
+const IN_LINE: Header = Header::new(2208);
+const NO_LONGER_WATCHES: Header = Header::new(3242);
 
 /// Why the client is told that somebody cannot come in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,23 +74,67 @@ pub fn wrong_password() -> Result<Packet, WriteError> {
 ///
 /// None that can happen: the packet is a few bytes long.
 pub fn nobody_answered(room: i32) -> Result<Packet, WriteError> {
-    at_the_door(NOBODY_ANSWERED, room)
+    at_the_door(NOBODY_ANSWERED, room, "")
 }
 
-/// Takes the doorbell away: the door is open.
+/// Takes the doorbell away. Whoever has rung is told with nobody's name that the door is open, and those
+/// inside with the name of whoever does not ring any more.
+///
+/// # Errors
+///
+/// [`WriteError`] when the name is too long to send.
+pub fn doorbell_done(room: i32, who: &str) -> Result<Packet, WriteError> {
+    at_the_door(DOORBELL_DONE, room, who)
+}
+
+fn at_the_door(header: Header, room: i32, who: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(header);
+    packet.write_i32(room);
+    packet.write_string(who)?;
+    Packet::seal(packet)
+}
+
+/// Somebody rings the bell. Whoever does is told with nobody's name that they wait for an answer.
+///
+/// # Errors
+///
+/// [`WriteError`] when the name is too long to send.
+pub fn rings(who: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(RINGS);
+    packet.write_string(who)?;
+    Packet::seal(packet)
+}
+
+/// Where somebody is in the line before a room that is full.
 ///
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn doorbell_done(room: i32) -> Result<Packet, WriteError> {
-    at_the_door(DOORBELL_DONE, room)
+pub fn in_line(room: i32, at: Position) -> Result<Packet, WriteError> {
+    let (name, aim) = match at.aim {
+        Aim::Watch => ("spectators", 1),
+        Aim::Visit => ("visitors", 2),
+    };
+    let mut packet = PacketWriter::new(IN_LINE);
+    packet.write_i32(room);
+    // One set of lines, of which they are told the one they are in.
+    packet.write_i32(1);
+    packet.write_string(name)?;
+    packet.write_i32(aim);
+    packet.write_i32(1);
+    packet.write_string(if at.is_in_club { "c" } else { "d" })?;
+    packet.write_i32(at.ahead);
+    Packet::seal(packet)
 }
 
-fn at_the_door(header: Header, room: i32) -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::new(header);
+/// Somebody who waited to watch a room goes in instead.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn no_longer_watches(room: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(NO_LONGER_WATCHES);
     packet.write_i32(room);
-    // Who rang, for whoever answers; nobody, for the one who did.
-    packet.write_string("")?;
     Packet::seal(packet)
 }
 
@@ -145,6 +194,20 @@ pub fn is_owner() -> Result<Packet, WriteError> {
 pub fn rights(rights: Rights) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(RIGHTS);
     packet.write_i32(rights.level());
+    Packet::seal(packet)
+}
+
+/// Whether somebody may build at a height of their own, and from how far under the floor to how far above it
+/// that goes.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn build_height(may: bool, (least, most): (i32, i32)) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(BUILD_HEIGHT, 9);
+    packet.write_bool(may);
+    packet.write_i32(least);
+    packet.write_i32(most);
     Packet::seal(packet)
 }
 
@@ -219,6 +282,8 @@ pub struct Occasion<'a> {
     pub rights: Rights,
     /// Whether nobody but those with rights may speak in it.
     pub is_muted: bool,
+    /// Who may show people out for now, whatever the room says.
+    pub kicks_by: Option<i32>,
     /// Where the hotel is.
     pub timezone: &'a str,
     /// The time, in milliseconds since 1970.
@@ -279,7 +344,7 @@ pub fn room_data(room: &RoomRecord, occasion: &Occasion<'_>) -> Result<Packet, W
     packet.write_bool(occasion.standing.group.is_some());
     packet.write_bool(occasion.is_muted);
     packet.write_i32(room.moderation.mute);
-    packet.write_i32(room.moderation.kick);
+    packet.write_i32(occasion.kicks_by.unwrap_or(room.moderation.kick));
     packet.write_i32(room.moderation.ban);
     packet.write_bool(occasion.rights != Rights::None);
     packet.write_i32(room.chat.mode);

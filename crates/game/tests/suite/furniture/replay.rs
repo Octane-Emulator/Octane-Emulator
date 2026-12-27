@@ -177,16 +177,19 @@ impl Stage {
         ];
         for (who, (ear, rights)) in ears.iter().zip(rights).enumerate() {
             room.apply(Command::Enter(Box::new(Arrival {
+                by: None,
                 visit: visit(who),
                 profile: profile(who),
                 rights,
                 presence: Presence::default(),
                 ears: Ears::default(),
                 words: polaris_game::room::pet::Words::default(),
+                keys: polaris_game::Keys::default(),
                 wired: polaris_game::WiredPass::default(),
                 understands: polaris_game::Understanding::default(),
                 muted_until: 0,
                 effect: 0,
+                effect_for: 0,
                 pace: Pace::Walk,
                 welcome: Vec::new(),
                 client: ear.clone(),
@@ -241,7 +244,6 @@ fn profile(who: usize) -> Profile {
         favourite_group: None,
         group_role: GroupRole::None,
         groups: Vec::new(),
-        is_in_club: false,
         achievement_score: 0,
         badge_rank: None,
     }
@@ -285,8 +287,10 @@ fn definition(line: &str) -> Definition {
         allows_walking: allows(1),
         allows_sitting: allows(2),
         allows_lying: allows(3),
+        is_invisible: false,
         states: states.parse().unwrap(),
         kind: Kind::of(kind, name, name),
+        service: polaris_game::furniture::Service::default(),
         drawing: Drawing::default(),
     }
 }
@@ -321,6 +325,12 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 limited: None,
                 rented_for: -1,
                 allows_underpass: false,
+                stage: polaris_game::furniture::Stage::default(),
+                leads_to: None,
+                crest: None,
+                colour: None,
+                video: None,
+                growth: None,
             };
             let placement = if let [x, y, rotation] = spot
                 && !x.starts_with(':')

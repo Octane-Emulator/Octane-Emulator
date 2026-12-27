@@ -10,10 +10,11 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use polaris_net::{
-    CROSS_DOMAIN_POLICY, CloseReason, ConnectionEvent, KeepaliveConfig, Origins, Ping, Proxies,
-    RateLimitConfig, SendError, ServerConfig, Source, serve,
+    Answers, CROSS_DOMAIN_POLICY, CloseReason, ConnectionEvent, KeepaliveConfig, Origins, Ping,
+    Proxies, RateLimitConfig, SendError, ServerConfig, Source, Web, WebReply, WebRequest, serve,
 };
 use polaris_protocol::{Header, Packet, PacketWriter, frame};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 use tokio_tungstenite::tungstenite::Message;
@@ -604,4 +605,135 @@ async fn dropping_the_last_handle_closes_the_connection() {
 
     assert_eq!(closed(harness.next()), CloseReason::Abandoned);
     assert_eq!(goodbye(&mut client).await, (vec![], Some(CloseCode::Away)));
+}
+
+/// Says to a web page what it asked.
+#[derive(Debug)]
+struct Echo;
+
+impl Answers for Echo {
+    fn answer(&self, request: &WebRequest) -> WebReply {
+        let body = String::from_utf8_lossy(&request.body);
+        let WebRequest {
+            method,
+            path,
+            address,
+            ..
+        } = request;
+        WebReply {
+            status: 200,
+            headers: vec![("X-Two-Lines", "one\r\ntwo".to_owned())],
+            body: format!("{method} {path} {address} {body}").into_bytes(),
+        }
+    }
+
+    fn busy(&self) -> WebReply {
+        WebReply {
+            status: 503,
+            headers: Vec::new(),
+            body: Vec::new(),
+        }
+    }
+}
+
+/// A server that has web pages answered.
+async fn with_web() -> Harness {
+    Harness::start(ServerConfig {
+        origins: Origins::parse("hotel.com"),
+        proxies: Proxies::parse("X-Real-IP", "").0,
+        web: Some(Web::new(Arc::new(Echo), 2)),
+        patience: Duration::from_millis(300),
+        ..ServerConfig::default()
+    })
+    .await
+}
+
+/// Sends this, and gives back everything that is said to it until the server hangs up.
+async fn ask(harness: &Harness, what: &str) -> String {
+    let mut stream = TcpStream::connect(harness.addr).await.unwrap();
+    stream.write_all(what.as_bytes()).await.unwrap();
+    let mut told = String::new();
+    let reading = stream.read_to_string(&mut told);
+    let read = tokio::time::timeout(Duration::from_secs(5), reading).await;
+    read.expect("the server hangs up").unwrap();
+    told
+}
+
+#[tokio::test]
+async fn a_web_page_asks_several_things_over_one_connection() {
+    let harness = with_web().await;
+    let told = ask(
+        &harness,
+        "POST /a?b=c HTTP/1.1\r\nX-Real-IP: 9.9.9.9\r\nContent-Length: 5\r\n\r\nhello\
+         GET /d HTTP/1.1\r\nConnection: close\r\n\r\n",
+    )
+    .await;
+    assert!(
+        told.contains("\r\n\r\nPOST /a 9.9.9.9 helloHTTP/1.1 200 OK\r\n"),
+        "{told}"
+    );
+    assert!(told.ends_with("\r\n\r\nGET /d 127.0.0.1 "), "{told}");
+    assert!(!told.contains("two"), "no header has two lines");
+    assert!(harness.events.try_recv().is_err(), "nobody is in the hotel");
+}
+
+#[tokio::test]
+async fn only_the_hotels_own_pages_may_read_an_answer() {
+    let harness = with_web().await;
+    let allowed = "Access-Control-Allow-Origin: https://hotel.com:81\r\n";
+    for (page, may) in [("hotel.com:81", true), ("evil.com", false)] {
+        let told = ask(
+            &harness,
+            &format!("GET / HTTP/1.1\r\nOrigin: https://{page}\r\nConnection: close\r\n\r\n"),
+        )
+        .await;
+        assert_eq!(told.contains(allowed), may, "{told}");
+        assert_eq!(told.contains("Allow-Credentials"), may, "{told}");
+    }
+}
+
+#[tokio::test]
+async fn a_browser_is_told_what_it_may_ask() {
+    let harness = with_web().await;
+    let told = ask(
+        &harness,
+        "OPTIONS / HTTP/1.1\r\nAccess-Control-Request-Headers: x-one\r\n\r\n",
+    )
+    .await;
+    assert!(told.starts_with("HTTP/1.1 204 No Content\r\n"), "{told}");
+    assert!(
+        told.contains("Access-Control-Allow-Headers: x-one\r\n"),
+        "{told}"
+    );
+    let told = ask(&harness, "HEAD / HTTP/1.1\r\nConnection: close\r\n\r\n").await;
+    assert!(told.contains("Content-Length: 17\r\n"), "{told}");
+    assert!(told.ends_with("\r\n\r\n"), "{told}");
+}
+
+#[tokio::test]
+async fn a_request_that_is_too_much_or_makes_no_sense_is_the_last() {
+    let harness = with_web().await;
+    for (header, status) in [
+        ("Content-Length: 500001", "413"),
+        ("Content-Length: +5", "400"),
+        ("Content-Length: 5\r\nContent-Length: 6", "400"),
+        ("Transfer-Encoding: chunked", "411"),
+    ] {
+        let told = ask(&harness, &format!("POST / HTTP/1.1\r\n{header}\r\n\r\n")).await;
+        assert!(told.starts_with(&format!("HTTP/1.1 {status} ")), "{told}");
+    }
+    assert_eq!(ask(&harness, "nonsense\r\n\r\n").await, "");
+    let endless = format!("GET / HTTP/1.1\r\nX: {}", "x".repeat(17_000));
+    assert_eq!(ask(&harness, &endless).await, "");
+}
+
+#[tokio::test]
+async fn a_page_that_keeps_its_connection_does_not_keep_the_server_open() {
+    let harness = with_web().await;
+    let mut stream = TcpStream::connect(harness.addr).await.unwrap();
+    stream.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
+    assert!(stream.read(&mut [0; 4096]).await.unwrap() > 0);
+    harness.shutdown.send(()).unwrap();
+    let closed = tokio::time::timeout(Duration::from_secs(5), harness.server).await;
+    closed.expect("it does not wait").unwrap();
 }

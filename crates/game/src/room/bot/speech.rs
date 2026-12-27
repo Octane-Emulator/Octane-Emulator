@@ -79,6 +79,7 @@ impl<C: Client> Room<C> {
             text,
             bubble: speaker.bot.bubble,
             colour: String::new(),
+            stirs: None,
         };
         let Some(packet) = self.sound(packet::line(&line, unit, &NameStyle::default())) else {
             return;

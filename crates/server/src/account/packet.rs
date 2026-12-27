@@ -100,7 +100,7 @@ const ALL_PERKS: [Perk; 14] = [
 ];
 
 /// Whether somebody may trade in this hotel.
-const fn may_trade(account: &Account, house: &House) -> bool {
+pub(crate) const fn may_trade(account: &Account, house: &House) -> bool {
     account.may_trade && (account.has_earned_trading || !house.trading_is_earned)
 }
 

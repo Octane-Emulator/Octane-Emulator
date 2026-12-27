@@ -119,6 +119,7 @@ fn bots_are_told_of_as_the_emulator_tells_of_them() {
                     emotion: Emotion::None,
                     bubble: line.read(),
                     colour: String::new(),
+                    stirs: None,
                 };
                 packet::line(&said, unit, &NameStyle::default())
             }

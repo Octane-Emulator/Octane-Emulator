@@ -71,6 +71,16 @@ impl DateFormat {
         }
         written
     }
+
+    /// Writes when something was as Java does by itself: `Sun Jul 05 21:15:07 UTC 2026`.
+    #[must_use]
+    pub fn long(at: i64, timezone: &str) -> String {
+        let timezone = TimeZone::get(timezone).unwrap_or(TimeZone::UTC);
+        let at = Timestamp::from_second(at).unwrap_or_default();
+        at.to_zoned_datetime(timezone)
+            .strftime("%a %b %d %H:%M:%S %Z %Y")
+            .to_string()
+    }
 }
 
 #[cfg(test)]
@@ -95,6 +105,13 @@ mod tests {
         assert_eq!(written, "2026-07-05 21:15");
         let written = DateFormat::new("HH:mm dd-mm").write(EVENING, "UTC");
         assert_eq!(written, "21:15 05-07");
+    }
+
+    #[test]
+    fn a_date_is_written_as_java_does_by_itself() {
+        let written = |timezone| DateFormat::long(EVENING, timezone);
+        assert_eq!(written("UTC"), "Sun Jul 05 21:15:07 UTC 2026");
+        assert_eq!(written("Europe/Amsterdam"), "Sun Jul 05 23:15:07 CEST 2026");
     }
 
     #[test]

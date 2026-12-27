@@ -38,6 +38,7 @@ fn boxes(tables: &mut Tables) {
         let mut article = sample::article(id);
         article.definition = Arc::new(Definition {
             kind: Kind::named(behaviour),
+            service: polaris_game::furniture::Service::default(),
             height: 0.5,
             allows_walking: true,
             ..(*article.definition).clone()
@@ -262,6 +263,7 @@ async fn clicks_reach_the_boxes() {
         let click = tables.catalogue.first_mut().unwrap();
         click.definition = Arc::new(Definition {
             kind: Kind::named("wf_trg_click_furni"),
+            service: polaris_game::furniture::Service::default(),
             ..(*click.definition).clone()
         });
         let trigger = tables.furniture.get_mut(&SAYS).unwrap();
@@ -388,7 +390,7 @@ async fn a_selector_finds_the_members_of_the_group_it_is_set_to() {
             "{\"message\":\"member\",\"userSource\":200}".to_owned();
         // It has been left lit, which is not how it begins.
         tables.furniture.get_mut(&SAYS).unwrap().state = "1".to_owned();
-        with(tables, 2, |account| account.groups = vec![9]);
+        with(tables, 2, |account| account.guilds = vec![9]);
     })
     .await;
     let [mut one, mut two] = together(&world).await;

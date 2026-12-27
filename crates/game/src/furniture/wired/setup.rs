@@ -209,6 +209,8 @@ pub enum Deed {
     Shuffle(Picks),
     /// It starts the clocks of the room again.
     ResetTimers,
+    /// Switches the dimmer of the room.
+    Dim,
     /// It shows people a message.
     Say {
         /// The message.
@@ -1169,6 +1171,7 @@ impl Deed {
             },
             EffectKind::Shuffle => Self::Shuffle(picks),
             EffectKind::ResetTimers => Self::ResetTimers,
+            EffectKind::Dim => Self::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Self::Say {
                 message: Message::default(),
                 is_negative: kind == EffectKind::SayOtherwise,
@@ -1265,6 +1268,7 @@ impl Deed {
             Self::Toggle { .. } => EffectKind::Toggle,
             Self::Shuffle(_) => EffectKind::Shuffle,
             Self::ResetTimers => EffectKind::ResetTimers,
+            Self::Dim => EffectKind::Dim,
             Self::Say {
                 is_negative: false, ..
             } => EffectKind::Say,
@@ -1390,6 +1394,7 @@ impl Deed {
                 signal.antennas.items.contains(&id) || signal.furni.items.contains(&id)
             }
             Self::ResetTimers
+            | Self::Dim
             | Self::Say { .. }
             | Self::Kick { .. }
             | Self::Bid { .. }
@@ -1436,6 +1441,7 @@ impl Deed {
                 signal.furni.items.retain(|item| *item != id);
             }
             Self::ResetTimers
+            | Self::Dim
             | Self::Say { .. }
             | Self::Kick { .. }
             | Self::Bid { .. }

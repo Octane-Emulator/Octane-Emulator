@@ -26,6 +26,11 @@ impl Ranks {
         self.ranks.get(&id)
     }
 
+    /// Every rank, the lowest number first.
+    pub fn iter(&self) -> impl Iterator<Item = &Rank> {
+        self.ranks.values()
+    }
+
     /// The numbers of the ranks that hold a permission everywhere.
     #[must_use]
     pub fn holding(&self, permission: &str) -> Vec<i32> {
@@ -51,6 +56,15 @@ impl Ranks {
         self.effects
             .get(&effect)
             .is_none_or(|&lowest| lowest <= rank)
+    }
+
+    /// The lowest rank for each effect that is not for everybody.
+    #[must_use]
+    pub fn reserved_effects(&self) -> BTreeMap<i32, i32> {
+        self.effects
+            .iter()
+            .map(|(&effect, &rank)| (effect, rank))
+            .collect()
     }
 
     /// In how many places the ranks are not what they were `before`. A rank that is new or gone is

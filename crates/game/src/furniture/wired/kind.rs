@@ -95,6 +95,8 @@ pub enum EffectKind {
     Shuffle,
     /// It starts the clocks of the room again.
     ResetTimers,
+    /// It switches the dimmer of the room.
+    Dim,
     /// It shows somebody a message.
     Say,
     /// The same, when the conditions are not met.
@@ -573,7 +575,8 @@ impl EffectKind {
         match self {
             Self::Toggle => Traits::of(0, PICKS),
             Self::Shuffle => Traits::of(15, PICKS).about(ONE_LOT).and_walls(),
-            Self::ResetTimers => Traits::of(1, IDLE_PICKS),
+            // The client has no window for a dimmer, and is shown that for the timers.
+            Self::ResetTimers | Self::Dim => Traits::of(1, IDLE_PICKS),
             Self::Say | Self::SayOtherwise => Traits::of(7, 0).and_people(),
             Self::Teleport => Traits::of(8, PICKS).about(ONE_LOT).and_people(),
             Self::Kick => Traits::of(19, IDLE_PICKS).and_people(),
@@ -879,6 +882,7 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         | "double_click" | "toggle_state_down" | "toggle_state_trg" => EffectKind::Toggle,
         "toggle_to_rnd" => EffectKind::Shuffle,
         "reset_timers" => EffectKind::ResetTimers,
+        "toggle_moodlight" => EffectKind::Dim,
         "show_message" | "show_message_room" => EffectKind::Say,
         "neg_show_message" => EffectKind::SayOtherwise,
         "teleport_to" | "teleport_all" | "teleport_blue" | "teleport_green" | "teleport_red"

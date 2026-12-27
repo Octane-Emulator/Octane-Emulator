@@ -7,13 +7,21 @@ mod rank;
 mod ranks;
 pub(crate) mod table;
 
-use polaris_game::Profile;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
+use polaris_game::{Keys, Profile};
 
 use crate::chat::ChatRecord;
+use crate::club::Membership;
+use crate::effect::Owned;
+use crate::friend::FriendList;
+use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
-pub use rank::{Grant, Rank};
+use crate::purse::Purse;
+pub use rank::{Allowance, Grant, Rank};
 pub use ranks::Ranks;
+
+/// Whoever holds this may go through the gates of every group.
+const OPENS_GUILD_GATES: &str = "acc_guildgate";
 
 /// An account, as it is when its user comes in.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +46,10 @@ pub struct Account {
     pub home_room: i32,
     /// The rooms they like to come back to.
     pub favourites: Vec<i32>,
+    /// The clothing they have that is sold.
+    pub clothing: Vec<i32>,
+    /// The effects they have.
+    pub effects: Vec<Owned>,
     /// Whether they have been through the tour a new user gets.
     pub has_seen_the_tour: bool,
     /// What is behind them on their profile and info stand.
@@ -48,8 +60,12 @@ pub struct Account {
     pub name_style: NameStyle,
     /// The group they show.
     pub favourite_group: Option<Group>,
-    /// The groups they are in, by number.
-    pub groups: Vec<i32>,
+    /// The groups they are in, by their numbers.
+    pub guilds: Vec<i32>,
+    /// How many groups they have been asked to join.
+    pub invitations: i32,
+    /// Their money.
+    pub purse: Purse,
     /// Their achievement points.
     pub achievement_score: i32,
     /// Their respects.
@@ -58,8 +74,14 @@ pub struct Account {
     pub joined: i64,
     /// When they were last here before now, in seconds since 1970, or 0 when they never were.
     pub last_here: i64,
-    /// When their club membership ends, in seconds since 1970.
-    pub club_until: i64,
+    /// How they stand with the club.
+    pub club: Membership,
+    /// How they stand with the builders' club.
+    pub builders: Membership,
+    /// Which space in a room they rent, by its number as a piece of furniture, and until when, in seconds since 1970.
+    pub space: (i32, i64),
+    /// How many of its gifts they have taken.
+    pub club_gifts: i32,
     /// Whether they may change their name.
     pub may_change_name: bool,
     /// Whether they have been let trade at all.
@@ -68,12 +90,19 @@ pub struct Account {
     pub has_earned_trading: bool,
     /// Whether they have locked their account against being emptied.
     pub is_safety_locked: bool,
+    /// What was done to them, the oldest first. It is seen to when they come in.
+    pub sanctions: Vec<Sanction>,
+    /// Where the window with the calls for help is, for those who have one: how far from the left and
+    /// the top, and how wide and high.
+    pub tool_window: [i32; 4],
     /// How they like their client.
     pub preferences: Preferences,
     /// How they have their navigator.
     pub navigator: Personal,
     /// How they take part in chat.
     pub chat: ChatRecord,
+    /// Who their friends are.
+    pub friends: FriendList,
 }
 
 /// Respects given and received.
@@ -168,7 +197,18 @@ impl Account {
     /// Whether they are in the club at this moment.
     #[must_use]
     pub const fn is_in_club(&self, now: i64) -> bool {
-        self.club_until > now
+        self.club.runs(now)
+    }
+
+    /// What opens for them in a room, besides what is for everybody or for their groups.
+    #[must_use]
+    pub fn keys(&self, now: i64) -> Keys {
+        Keys {
+            is_in_club: self.is_in_club(now),
+            opens_guild_gates: self.rank.holds(OPENS_GUILD_GATES),
+            moves_furniture: self.rank.holds("acc_moverotate"),
+            rank: self.rank.id,
+        }
     }
 
     /// For how many whole days they have had their account at some time.
@@ -179,9 +219,22 @@ impl Account {
         i32::try_from(days).unwrap_or(i32::MAX)
     }
 
+    /// The number of the group they show, or 0.
+    #[must_use]
+    pub fn shown_guild(&self) -> i32 {
+        self.favourite_group.as_ref().map_or(0, |group| group.id)
+    }
+
+    /// They are in this group from now on.
+    pub fn enters_guild(&mut self, guild: i32) {
+        if !self.guilds.contains(&guild) {
+            self.guilds.push(guild);
+        }
+    }
+
     /// What the others in a room see of them, given what they are to the room's group.
     #[must_use]
-    pub fn profile(&self, group_role: GroupRole, now: i64) -> Profile {
+    pub fn profile(&self, group_role: GroupRole) -> Profile {
         Profile {
             id: self.id,
             name: self.name.clone(),
@@ -193,8 +246,7 @@ impl Account {
             name_style: self.name_style.clone(),
             favourite_group: self.favourite_group.clone(),
             group_role,
-            groups: self.groups.clone(),
-            is_in_club: self.is_in_club(now),
+            groups: self.guilds.clone(),
             achievement_score: self.achievement_score,
             // Comes with badges.
             badge_rank: None,

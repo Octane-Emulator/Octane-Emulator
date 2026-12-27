@@ -66,6 +66,7 @@ fn a_line_is_written_as_the_emulator_writes_it() {
             emotion: face,
             bubble: number(&bubble),
             colour,
+            stirs: None,
         };
         let [
             icon,

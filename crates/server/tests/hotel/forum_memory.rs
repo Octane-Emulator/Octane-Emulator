@@ -1,0 +1,225 @@
+//! The questions about forums, answered from memory.
+
+use polaris_server::guild::Guild;
+use polaris_server::guild::forum::records::ForumRecords;
+use polaris_server::guild::forum::{Condition, Last, Post, Reach, Reader, Thread, Totals};
+use polaris_server::store::StoreError;
+
+use crate::memory::{Memory, Tables};
+
+fn count<T>(all: impl Iterator<Item = T>) -> i32 {
+    i32::try_from(all.count()).unwrap()
+}
+
+fn posts(tables: &Tables, thread: i32) -> impl Iterator<Item = &Post> {
+    let posts = tables.posts.range((thread, 0)..=(thread, i32::MAX));
+    posts.map(|(_, post)| post)
+}
+
+fn last(post: &Post) -> Last {
+    Last {
+        id: post.id,
+        user: post.user,
+        name: post.name.clone(),
+        at: post.at,
+    }
+}
+
+/// A thread with what is known of it by what is written in it.
+fn thread(tables: &Tables, thread: &Thread, seen: i64) -> Thread {
+    Thread {
+        posts: count(posts(tables, thread.id)),
+        unread: count(posts(tables, thread.id).filter(|post| post.at > seen)),
+        last: posts(tables, thread.id).last().map(last),
+        ..thread.clone()
+    }
+}
+
+/// Writes something down, and gives back its number.
+fn write(tables: &mut Tables, thread: i32, user: i32, text: &str, now: i64) -> i32 {
+    let id = tables.posts.values().map(|post| post.id).max().unwrap_or(0) + 1;
+    let written = tables.written.entry(user).or_insert(0);
+    *written += 1;
+    let written = *written;
+    let post = Post {
+        id,
+        place: count(posts(tables, thread)),
+        user,
+        name: format!("user-{user}"),
+        figure: "hd-180-1".to_owned(),
+        written,
+        at: now,
+        text: text.to_owned(),
+        ..Post::default()
+    };
+    tables.posts.insert((thread, id), post);
+    id
+}
+
+/// The groups of which this is true, those with the most first.
+fn most(tables: &Tables, score: impl Fn(&Guild) -> Option<i32>) -> Vec<i32> {
+    let mut found: Vec<(i32, i32)> = tables
+        .guilds
+        .values()
+        .filter_map(|guild| Some((-score(guild)?, guild.id)))
+        .collect();
+    found.sort_unstable();
+    found.into_iter().map(|(_, guild)| guild).collect()
+}
+
+impl ForumRecords for Memory {
+    fn threads(
+        &self,
+        guild: i32,
+        reader: Reader,
+        from: i32,
+        seen: i64,
+    ) -> Result<Vec<Thread>, StoreError> {
+        let tables = self.tables()?;
+        let mut threads: Vec<Thread> = tables
+            .threads
+            .values()
+            .filter(|thread| thread.guild == guild && reader.sees(thread.condition))
+            .map(|found| thread(&tables, found, seen))
+            .collect();
+        threads.sort_by_key(|t| std::cmp::Reverse((t.is_pinned, t.updated, t.id)));
+        let from = usize::try_from(from).unwrap();
+        Ok(threads.into_iter().skip(from).take(20).collect())
+    }
+
+    fn thread(&self, id: i32) -> Result<Option<Thread>, StoreError> {
+        let tables = self.tables()?;
+        let found = tables.threads.get(&id);
+        Ok(found.map(|found| thread(&tables, found, i64::MAX)))
+    }
+
+    fn start_thread(
+        &self,
+        guild: i32,
+        user: i32,
+        subject: &str,
+        text: &str,
+        now: i64,
+    ) -> Result<i32, StoreError> {
+        let mut tables = self.tables()?;
+        let id = tables.threads.keys().last().map_or(1, |last| last + 1);
+        let thread = Thread {
+            id,
+            guild,
+            opener: (user, format!("user-{user}")),
+            subject: subject.to_owned(),
+            started: now,
+            updated: now,
+            ..Thread::default()
+        };
+        tables.threads.insert(id, thread);
+        write(&mut tables, id, user, text, now);
+        Ok(id)
+    }
+
+    fn write_post(&self, thread: i32, user: i32, text: &str, now: i64) -> Result<i32, StoreError> {
+        let mut tables = self.tables()?;
+        tables.threads.get_mut(&thread).unwrap().updated = now;
+        Ok(write(&mut tables, thread, user, text, now))
+    }
+
+    fn set_thread(&self, thread: &Thread) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.threads.insert(thread.id, thread.clone());
+        Ok(())
+    }
+
+    fn posts(&self, thread: i32, from: i32, most: i32) -> Result<Vec<Post>, StoreError> {
+        let tables = self.tables()?;
+        let (from, most) = (
+            usize::try_from(from).unwrap(),
+            usize::try_from(most).unwrap(),
+        );
+        Ok(posts(&tables, thread)
+            .skip(from)
+            .take(most)
+            .cloned()
+            .collect())
+    }
+
+    fn post(&self, thread: i32, id: i32) -> Result<Option<Post>, StoreError> {
+        Ok(self.tables()?.posts.get(&(thread, id)).cloned())
+    }
+
+    fn set_post(&self, id: i32, condition: Condition, by: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let post = tables.posts.values_mut().find(|post| post.id == id);
+        let post = post.unwrap();
+        post.condition = condition;
+        post.admin = (by, format!("user-{by}"));
+        Ok(())
+    }
+
+    fn forum_totals(&self, guild: i32, seen: i64) -> Result<Totals, StoreError> {
+        let tables = self.tables()?;
+        let threads = tables.threads.values().filter(|t| t.guild == guild);
+        let threads: Vec<Thread> = threads.map(|t| thread(&tables, t, seen)).collect();
+        Ok(Totals {
+            threads: count(threads.iter()),
+            posts: threads.iter().map(|thread| thread.posts).sum(),
+            unread: threads.iter().map(|thread| thread.unread).sum(),
+            last: threads
+                .into_iter()
+                .filter_map(|thread| thread.last)
+                .max_by_key(|last| (last.at, last.id)),
+        })
+    }
+
+    fn forum_seen(&self, user: i32, guild: i32) -> Result<i64, StoreError> {
+        let tables = self.tables()?;
+        Ok(tables.forums_seen.get(&(user, guild)).copied().unwrap_or(0))
+    }
+
+    fn visit_forum(&self, user: i32, guild: i32, now: i64) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.forums_seen.entry((user, guild)).or_insert(now);
+        Ok(())
+    }
+
+    fn read_forum(&self, user: i32, guild: i32, now: i64) -> Result<(), StoreError> {
+        self.tables()?.forums_seen.insert((user, guild), now);
+        Ok(())
+    }
+
+    fn active_forums(&self, since: i64) -> Result<Vec<i32>, StoreError> {
+        let tables = self.tables()?;
+        Ok(most(&tables, |guild| {
+            let threads = tables.threads.values();
+            let mut new = threads
+                .filter(|thread| thread.guild == guild.id && thread.started > since)
+                .map(|thread| count(posts(&tables, thread.id)))
+                .peekable();
+            (guild.has_forum && new.peek().is_some()).then(|| new.sum())
+        }))
+    }
+
+    fn visited_forums(&self, since: i64) -> Result<Vec<i32>, StoreError> {
+        let tables = self.tables()?;
+        Ok(most(&tables, |guild| {
+            let seen = tables.forums_seen.iter();
+            let visits = count(seen.filter(|&(&(_, of), &at)| of == guild.id && at > since));
+            (visits > 0 && guild.rules.read == Reach::Everyone).then_some(visits)
+        }))
+    }
+
+    fn forums_of(&self, user: i32) -> Result<Vec<i32>, StoreError> {
+        let tables = self.tables()?;
+        Ok(most(&tables, |guild| {
+            (guild.has_forum && tables.ties.contains_key(&(guild.id, user))).then_some(0)
+        }))
+    }
+
+    fn unread_forums(&self, user: i32) -> Result<i32, StoreError> {
+        let mut unread = 0;
+        for guild in self.forums_of(user)? {
+            let seen = self.forum_seen(user, guild)?;
+            unread += i32::from(self.forum_totals(guild, seen)?.unread > 0);
+        }
+        Ok(unread)
+    }
+}
