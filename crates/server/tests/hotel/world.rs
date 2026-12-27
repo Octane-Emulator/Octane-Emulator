@@ -136,6 +136,30 @@ impl World {
         );
     }
 
+    /// How many lines of chat are written down, once there are as many as this or it has taken too long.
+    /// A line is heard before a clerk has written it down.
+    pub(crate) async fn lines_kept(&self, lines: usize) -> usize {
+        for _ in 0..500 {
+            let kept = self.change(|tables| tables.chatlog.len());
+            if kept >= lines {
+                return kept;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        self.change(|tables| tables.chatlog.len())
+    }
+
+    /// Waits until it is written down that there are this many people in a room.
+    pub(crate) async fn people_in(&self, room: i32, people: i32) {
+        for _ in 0..500 {
+            if self.change(|tables| tables.people.get(&room) == Some(&people)) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("it is not written down that {people} are in {room}");
+    }
+
     /// A copy as it is stored, once it is in this room, or, with 0, in none.
     pub(crate) async fn stored(&self, item: i32, room: i32) -> StoredItem {
         for _ in 0..500 {

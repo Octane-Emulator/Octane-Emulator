@@ -15,6 +15,7 @@ mod command;
 mod entrance;
 mod furniture;
 mod ledger;
+mod navigator;
 mod pets;
 mod rooms;
 mod wired;
@@ -38,6 +39,7 @@ use crate::command::Vocabulary;
 use crate::furniture::Catalogue;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
+use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
 use crate::room::door::PasswordTries;
 use crate::room::occupant::Occupant;
@@ -105,6 +107,27 @@ pub enum Message {
         id: ConnectionId,
         /// Where.
         pets: Result<Vec<Whereabouts>, StoreError>,
+    },
+    /// What there is in a tab of the navigator has been looked up.
+    Browsed {
+        /// Which connection.
+        id: ConnectionId,
+        /// What there is, or `None` when there is no such tab.
+        results: Result<Option<Results>, StoreError>,
+    },
+    /// A search has been written down that somebody wants to keep.
+    SearchKept {
+        /// Which connection.
+        id: ConnectionId,
+        /// The search.
+        search: Result<Saved, StoreError>,
+    },
+    /// A room to meet people in has been looked for.
+    MeetingPlaceFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// The room, if there is one.
+        room: Result<Option<i32>, StoreError>,
     },
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
@@ -189,6 +212,8 @@ pub struct Hotel {
     menu: Arc<[Serve]>,
     /// The animals there are.
     fauna: Fauna,
+    /// How it sorts its rooms.
+    directory: Arc<Directory>,
     /// How many people there are, and how many rooms are open; for its wired.
     census: Arc<Census>,
     desk: Desk,
@@ -240,6 +265,11 @@ impl Hotel {
             ranks: knowledge.ranks,
             menu: knowledge.menu,
             fauna: knowledge.fauna,
+            directory: Arc::new(
+                knowledge
+                    .directory
+                    .with_picks_under(house.navigator.staff_picks),
+            ),
             census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
             house,
@@ -320,6 +350,9 @@ impl Hotel {
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
             Message::CallersFound { room, callers } => self.callers_found(room, callers),
             Message::PetsFound { id, pets } => self.pets_found(id, pets),
+            Message::Browsed { id, results } => self.browsed(id, results, now),
+            Message::SearchKept { id, search } => self.search_kept(id, search),
+            Message::MeetingPlaceFound { id, room } => self.meeting_place_found(id, room),
             Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
@@ -477,6 +510,7 @@ impl Hotel {
             Request::StopIgnoring(user) => self.stop_ignoring(id, user),
             Request::ChooseBubble(bubble, size) => self.choose_bubble(id, bubble, size, now),
             Request::LeaveRoom => self.leave_room(id),
+            Request::Navigator(request) => self.navigate(id, request, now),
         }
     }
 }

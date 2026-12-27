@@ -3,6 +3,7 @@
 pub mod packet;
 
 mod latency;
+mod navigator;
 mod request;
 
 use std::collections::HashMap;
@@ -16,6 +17,7 @@ use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
 
 pub use latency::Latency;
+pub use navigator::NavigatorRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
 

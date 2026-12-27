@@ -9,6 +9,7 @@ use polaris_session::Ticket;
 
 use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
+use crate::navigator::{Personal, table as navigator};
 use crate::store::{Caller, Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -97,7 +98,8 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let mut row = Columns(row);
     let rank = rank(conn, &mut row)?;
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
-    account(&mut row, rank, chat).map(Some)
+    let navigator = navigator::personal(conn, user)?;
+    account(&mut row, rank, chat, navigator).map(Some)
 }
 
 /// One row of it all. The user comes first: a name that their settings use as well is then theirs.
@@ -215,7 +217,12 @@ pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result
     )?)
 }
 
-fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, StoreError> {
+fn account(
+    row: &mut Columns,
+    rank: Rank,
+    chat: ChatRecord,
+    navigator: Personal,
+) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
         name: row.get("username")?,
@@ -261,6 +268,7 @@ fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, S
         has_earned_trading: row.flag("perk_trade")?,
         is_safety_locked: row.flag("safety_locked")?,
         preferences: preferences(row)?,
+        navigator,
         chat,
     })
 }

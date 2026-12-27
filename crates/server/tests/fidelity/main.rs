@@ -14,6 +14,7 @@ mod bots;
 mod chat;
 mod commands;
 mod inventory;
+mod navigator;
 mod pets;
 mod wired;
 

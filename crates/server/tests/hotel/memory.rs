@@ -13,8 +13,11 @@ use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::command;
 use polaris_server::furniture::{Article, StoredItem};
+use polaris_server::navigator::{
+    Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
+};
 use polaris_server::pet::{Fauna, Whereabouts};
-use polaris_server::room::{RoomRecord, Standing};
+use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_session::Ticket;
 
@@ -67,6 +70,18 @@ pub(crate) struct Tables {
     pub(crate) chatlog: Vec<Entry>,
     /// Whether it cannot say what people have.
     pub(crate) refuses_inventories: bool,
+    /// How the hotel sorts its rooms.
+    pub(crate) directory: Directory,
+    /// What is on in rooms.
+    pub(crate) events: HashMap<i32, Event>,
+    /// Which rooms users like best.
+    pub(crate) favourites: Vec<(i32, i32)>,
+    /// Who are friends.
+    pub(crate) friends: Vec<(i32, i32)>,
+    /// Who is in the hotel.
+    pub(crate) online: HashSet<i32>,
+    /// How many people it was last told are in each room.
+    pub(crate) people: BTreeMap<i32, i32>,
     /// Whether it answers at all.
     pub(crate) is_down: bool,
     /// Whoever came in and went out, in order.
@@ -104,6 +119,89 @@ impl Tables {
             facing: Direction::South,
         };
         self.pets.insert(lodging.pet.id, (room, lodging));
+    }
+}
+
+impl Tables {
+    fn has_rights(&self, room: &RoomRecord, seeker: &Seeker) -> bool {
+        let standing = self.standings.get(&(room.id, seeker.user));
+        seeker.owns_any
+            || seeker.at_home_in == Some(room.id)
+            || room.owner_id == seeker.user
+            || standing.is_some_and(|standing| standing.has_rights)
+    }
+
+    fn is_on(&self, room: &RoomRecord, which: &Shelf, seeker: &Seeker) -> bool {
+        let is_crowded = seeker.crowds.contains_key(&room.id);
+        let is_promoted = self.events.contains_key(&room.id);
+        let user = seeker.user;
+        match which {
+            Shelf::AtHand => {
+                room.is_public || is_crowded || is_promoted || self.online.contains(&room.owner_id)
+            }
+            Shelf::Crowded => is_crowded,
+            Shelf::Public => room.is_public,
+            Shelf::WithEvents => is_promoted,
+            Shelf::Own => room.owner_id == user,
+            Shelf::Favourites => {
+                let is_shown = room.access != Access::Invisible || self.has_rights(room, seeker);
+                self.favourites.contains(&(user, room.id)) && is_shown
+            }
+            Shelf::Visited => {
+                let mut visits = self.visits.iter();
+                room.owner_id != user && visits.any(|v| (v.room, v.user) == (room.id, user))
+            }
+            Shelf::OfGroups => self
+                .standings
+                .get(&(room.id, user))
+                .is_some_and(|standing| standing.group.is_some()),
+            Shelf::WithRights => self
+                .standings
+                .get(&(room.id, user))
+                .is_some_and(|standing| standing.has_rights),
+            Shelf::WithFriends => {
+                let is_there = |friend| seeker.whereabouts.get(&friend) == Some(&room.id);
+                let mut friends = self.friends.iter();
+                friends.any(|&(one, other)| {
+                    (one == user && is_there(other)) || (other == user && is_there(one))
+                }) && self.has_rights(room, seeker)
+            }
+            Shelf::BestLiked => true,
+            Shelf::These(rooms) => rooms.contains(&room.id),
+            Shelf::Found {
+                search,
+                with_hidden,
+                category,
+                ..
+            } => {
+                search.finds(&self.listing(room, seeker))
+                    && (*with_hidden || room.access != Access::Invisible)
+                    && category.is_none_or(|category| category == room.category)
+            }
+        }
+    }
+
+    fn listing(&self, room: &RoomRecord, seeker: &Seeker) -> Listing {
+        Listing {
+            id: room.id,
+            name: room.name.clone(),
+            description: room.description.clone(),
+            owner_id: room.owner_id,
+            owner_name: room.owner_name.clone(),
+            access: room.access,
+            people: seeker.crowds.get(&room.id).copied().unwrap_or(0),
+            max_users: room.max_users,
+            score: room.score,
+            category: room.category,
+            tags: room.tags.clone(),
+            is_public: room.is_public,
+            group: room.group.as_ref().map(|group| ListedGroup {
+                id: group.id,
+                name: group.name.clone(),
+                badge: group.badge.clone(),
+            }),
+            event: self.events.get(&room.id).cloned(),
+        }
     }
 }
 
@@ -154,7 +252,9 @@ impl Store for Memory {
     }
 
     fn came_in(&self, user: i32, _caller: &Caller, _now: i64) -> Result<(), StoreError> {
-        self.tables()?.book.push(format!("{user} in"));
+        let mut tables = self.tables()?;
+        tables.online.insert(user);
+        tables.book.push(format!("{user} in"));
         Ok(())
     }
 
@@ -164,7 +264,9 @@ impl Store for Memory {
     }
 
     fn went_out(&self, user: i32, _now: i64) -> Result<(), StoreError> {
-        self.tables()?.book.push(format!("{user} out"));
+        let mut tables = self.tables()?;
+        tables.online.remove(&user);
+        tables.book.push(format!("{user} out"));
         Ok(())
     }
 
@@ -468,6 +570,75 @@ impl Store for Memory {
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         tables.rooms.get_mut(&room).unwrap().allows_diagonals = are_allowed;
+        Ok(())
+    }
+    fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {
+        self.tables()?.people.insert(room, people);
+        Ok(())
+    }
+
+    fn directory(&self) -> Result<Directory, StoreError> {
+        Ok(self.tables()?.directory.clone())
+    }
+
+    fn shelf(&self, which: &Shelf, seeker: &Seeker) -> Result<Vec<Listing>, StoreError> {
+        let tables = self.tables()?;
+        let rooms = tables.rooms.values();
+        let mut rooms: Vec<Listing> = rooms
+            .filter(|room| tables.is_on(room, which, seeker))
+            .map(|room| tables.listing(room, seeker))
+            .collect();
+        if let Shelf::Found { search, limit, .. } = which {
+            rooms.sort_by_key(|room| (!search.names_owner(room), -room.people, room.id));
+            rooms.truncate(*limit);
+        }
+        Ok(rooms)
+    }
+
+    fn welcoming(
+        &self,
+        rooms: &[i32],
+        categories: &[i32],
+        user: i32,
+        _now: i64,
+    ) -> Result<Option<i32>, StoreError> {
+        let tables = self.tables()?;
+        let is_welcoming = |room: &RoomRecord| {
+            let standing = tables.standings.get(&(room.id, user));
+            room.access == Access::Open
+                && (room.is_public || categories.contains(&room.category))
+                && !standing.is_some_and(|standing| standing.is_banned)
+        };
+        Ok(rooms
+            .iter()
+            .copied()
+            .find(|id| tables.rooms.get(id).is_some_and(is_welcoming)))
+    }
+
+    fn keep_window(&self, user: i32, window: &Window) -> Result<(), StoreError> {
+        let entry = format!("{user} has the navigator at {},{}", window.x, window.y);
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn keep_block(&self, user: i32, block: &str, shown: Shown) -> Result<(), StoreError> {
+        let entry = format!(
+            "{user} has {block} as {:?}, closed: {}",
+            shown.mode, shown.is_closed
+        );
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn keep_search(&self, user: i32, view: &str, text: &str) -> Result<i32, StoreError> {
+        let mut tables = self.tables()?;
+        tables.book.push(format!("{user} keeps {view} {text}"));
+        Ok(i32::try_from(tables.book.len()).unwrap())
+    }
+
+    fn forget_search(&self, user: i32, search: i32) -> Result<(), StoreError> {
+        let entry = format!("{user} forgets {search}");
+        self.tables()?.book.push(entry);
         Ok(())
     }
 }

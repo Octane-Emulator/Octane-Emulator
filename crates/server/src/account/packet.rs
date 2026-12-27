@@ -120,8 +120,21 @@ pub fn home_room(account: &Account, house: &House) -> Result<Packet, WriteError>
         0
     };
 
+    home(account.home_room, start)
+}
+
+/// The room somebody calls home, which is the one to show them now as well.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn home_of(account: &Account) -> Result<Packet, WriteError> {
+    home(account.home_room, account.home_room)
+}
+
+fn home(home: i32, start: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(HOME_ROOM);
-    packet.write_i32(account.home_room);
+    packet.write_i32(home);
     packet.write_i32(start);
     Packet::seal(packet)
 }

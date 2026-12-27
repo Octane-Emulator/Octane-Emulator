@@ -96,6 +96,8 @@ pub(super) struct Visit {
 pub(super) struct OpenRoom {
     /// How many visits it has.
     crowd: i32,
+    /// What it is listed under.
+    pub(super) category: i32,
     /// Whose it is.
     pub(super) owner: i32,
     /// How many people fit in.
@@ -407,6 +409,7 @@ impl Hotel {
                 store.entered(place, user, came_at)
             });
         open.crowd = open.crowd.saturating_add(1);
+        write_down_crowd(&self.desk, place, open.crowd);
         // Where they may not hurry they stop doing so, for good.
         guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
 
@@ -477,6 +480,7 @@ impl Hotel {
             room.id,
             OpenRoom {
                 crowd: 0,
+                category: room.category,
                 owner: room.owner_id,
                 max_users: room.max_users,
                 allows_diagonals: room.allows_diagonals,
@@ -583,6 +587,7 @@ impl Hotel {
             people.push(id);
         }
         open.crowd = open.crowd.saturating_sub(1);
+        write_down_crowd(&self.desk, room, open.crowd);
         if open.crowd <= 0 {
             self.closed(room, now);
         }
@@ -619,6 +624,12 @@ impl Hotel {
         Some((stay.room, stay.visit))
     }
 
+    /// The rooms with people in them, and how many there are in each.
+    pub(super) fn crowds(&self) -> impl Iterator<Item = (i32, &OpenRoom, i32)> {
+        let rooms = self.open.iter();
+        rooms.filter_map(|(&id, room)| (room.crowd > 0).then_some((id, room, room.crowd)))
+    }
+
     pub(super) fn crowd(&self, room: i32) -> i32 {
         self.open.get(&room).map_or(0, |open| open.crowd)
     }
@@ -650,6 +661,13 @@ fn turn_away(session: &Session, room: &RoomRecord, why: Turned) {
 pub(super) fn write_down_exit(desk: &Desk, visit: Visit, now: Moment) {
     desk.note(key(visit.room), "who left a room", move |store| {
         store.left(visit.room, visit.user, visit.since, now.seconds())
+    });
+}
+
+/// Has the database take down how many people are in a room.
+fn write_down_crowd(desk: &Desk, room: i32, people: i32) {
+    desk.note(key(room), "how many are in a room", move |store| {
+        store.count_people(room, people)
     });
 }
 

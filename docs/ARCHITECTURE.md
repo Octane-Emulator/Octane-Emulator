@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 307 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 274 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 298 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -262,6 +262,39 @@ Not here yet: ringing a doorbell and having somebody answer, the queue of a full
 given to one user, and going on with a session after the connection was lost. The last one shows: the
 emulator puts the ticket back for a while when a line drops, so its client gets in again by itself. Here
 the ticket is spent, and whoever loses their connection has to load the page again.
+
+## The navigator
+
+How people find a room. [`browse`](../crates/server/src/navigator/browse.rs) decides what a tab shows and
+what a text finds, and asks for rooms by naming a shelf: *those of the groups they are in*, *what this text
+finds*. A clerk fetches them. So the rules can be held to the emulator's without a database, and the
+queries to a real MariaDB without a hotel.
+
+**How many people are in a room is for the hotel to say**, not for the database. It goes along with the
+question. It is written to `rooms.users` as well, as websites show it and a text finds the busiest first.
+
+**A text is looked for in two ways**: in the database for all rooms, and in memory for those of one tab.
+The emulator has both, and so has this. A test runs a couple of hundred texts through both.
+
+What looks odd and is the emulator's: `roomads_view` folds up with `official-root` and `favorites` with
+`popular`; a tab that is opened by itself hides nothing; and categories for higher ranks are shown to
+everybody, though they cannot be opened.
+
+| | The emulator | Here |
+|---|---|---|
+| Rooms in a category | those it has in memory: the hotel's own, those whose owner is in, and whatever else somebody has looked at of late | the hotel's own, those whose owner is in, those with people in them and those with something on |
+| Rooms with something on, and staff picks | only those in memory | all there are |
+| Hidden rooms among staff picks | gone for everybody once somebody has looked who may not see them, until the navigator is read again | hidden from those who may not see them |
+| Popular rooms | are up to a second old | are as they are |
+| Where the window is | is written down together with somebody's statistics | at once |
+| A search that could not be written down | is listed until they leave | is not listed |
+
+Not here yet: making and deleting rooms, liking them, adding to one's favourites, putting something on,
+picking them as staff, the lists older clients ask for (`SearchRooms*`, `RequestPopularRooms` and their
+like), rooms by the ids of another hotel, and plugins that change what is found.
+
+`golden/navigator.txt` is not in the repository yet, so the test that needs it is ignored; see
+[HANDOVER.md](HANDOVER.md).
 
 ## The database of a hotel that already exists
 
@@ -544,7 +577,7 @@ told the same, but for this:
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
 Not here yet, and said aloud until then: what gives and takes money, badges and furniture; rollers; bans, `:userinfo`, and what else is the moderators'; `:mimic`, `:transform` and `:control`; what
-has the shop, the navigator and other unwritten parts read anew; and stopping trades before the hotel
+has the shop and other unwritten parts read anew; and stopping trades before the hotel
 closes, as there are none.
 
 ## Bots

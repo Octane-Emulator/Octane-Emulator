@@ -51,6 +51,11 @@ pub(crate) fn set_max_users(conn: &mut Conn, room: i32, max_users: i32) -> Resul
     )?)
 }
 
+/// Writes down how many people there are in a room.
+pub(crate) fn count_people(conn: &mut Conn, room: i32, people: i32) -> Result<(), StoreError> {
+    Ok(conn.exec_drop("UPDATE rooms SET users = ? WHERE id = ?", (people, room))?)
+}
+
 /// Writes down whether people walk diagonally in a room.
 pub(crate) fn allow_diagonals(
     conn: &mut Conn,
@@ -274,7 +279,7 @@ fn choice(
 
 /// `a;b` is two tags. One that is empty at the end is none, and one in the middle is one, as the
 /// reference implementation splits them.
-fn tags_of(tags: &str) -> Vec<String> {
+pub(crate) fn tags_of(tags: &str) -> Vec<String> {
     let tags = tags.trim_end_matches(';');
     if tags.is_empty() {
         return Vec::new();

@@ -13,6 +13,7 @@
 
 mod bots;
 mod fixture;
+mod navigator;
 mod pets;
 mod tables;
 mod wired;

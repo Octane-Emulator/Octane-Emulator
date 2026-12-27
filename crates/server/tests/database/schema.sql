@@ -210,6 +210,46 @@ CREATE TABLE `messenger_friendships` (
   KEY `idx_messenger_friendships_user_category` (`user_one_id`,`category`,`user_two_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `navigator_flatcats` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `min_rank` int(11) NOT NULL DEFAULT 0,
+  `caption_save` varchar(32) NOT NULL DEFAULT 'caption_save',
+  `caption` varchar(100) NOT NULL,
+  `can_trade` enum('0','1') NOT NULL DEFAULT '1',
+  `max_user_count` int(11) NOT NULL DEFAULT 100,
+  `public` enum('0','1') NOT NULL DEFAULT '0',
+  `list_type` int(11) NOT NULL DEFAULT 0 COMMENT 'Display mode in the navigator. 0 for list, 1 for thumbnails.',
+  `order_num` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `navigator_lifted_rooms` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `room_id` int(11) NOT NULL,
+  `area_id` int(11) NOT NULL DEFAULT 0,
+  `image` varchar(255) NOT NULL DEFAULT '',
+  `caption` varchar(100) NOT NULL DEFAULT '',
+  `order_num` int(11) NOT NULL DEFAULT 0,
+  `visible` enum('0','1') NOT NULL DEFAULT '1',
+  PRIMARY KEY (`id`),
+  KEY `idx_navigator_lifted_rooms_order` (`visible`,`order_num`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `navigator_publiccats` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(32) NOT NULL DEFAULT 'Staff Picks',
+  `image` enum('0','1') NOT NULL DEFAULT '0',
+  `visible` enum('0','1') NOT NULL DEFAULT '1',
+  `order_num` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `navigator_publics` (
+  `public_cat_id` int(11) NOT NULL,
+  `room_id` int(11) NOT NULL,
+  `visible` enum('0','1') NOT NULL DEFAULT '1'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `permission_definitions` (
   `permission_key` varchar(64) NOT NULL,
   `max_value` tinyint(3) unsigned NOT NULL DEFAULT 1,
@@ -326,6 +366,16 @@ CREATE TABLE `room_models_custom` (
   `door_dir` int(11) NOT NULL,
   `heightmap` mediumtext NOT NULL,
   UNIQUE KEY `id` (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `room_promotions` (
+  `room_id` int(11) NOT NULL,
+  `title` varchar(127) NOT NULL,
+  `description` varchar(1024) NOT NULL,
+  `end_timestamp` int(11) NOT NULL DEFAULT 0,
+  `start_timestamp` int(11) NOT NULL DEFAULT -1,
+  `category` int(11) NOT NULL DEFAULT 0,
+  UNIQUE KEY `room_id` (`room_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `room_rights` (
@@ -467,6 +517,16 @@ CREATE TABLE `user_visual_settings` (
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
+CREATE TABLE `user_window_settings` (
+  `user_id` int(11) NOT NULL,
+  `x` int(11) NOT NULL DEFAULT 100,
+  `y` int(11) NOT NULL DEFAULT 100,
+  `width` int(11) NOT NULL DEFAULT 435,
+  `height` int(11) NOT NULL DEFAULT 535,
+  `open_searches` enum('0','1') NOT NULL DEFAULT '0',
+  KEY `idx_user_window_settings_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `username` varchar(25) NOT NULL,
@@ -537,10 +597,26 @@ CREATE TABLE `users_chat_styles` (
   KEY `style_id` (`style_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE `users_favorite_rooms` (
+  `user_id` int(11) NOT NULL,
+  `room_id` int(11) NOT NULL,
+  UNIQUE KEY `user_id` (`user_id`,`room_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `users_ignored` (
   `user_id` int(11) NOT NULL,
   `target_id` int(11) NOT NULL,
   KEY `user_id` (`user_id`,`target_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_navigator_settings` (
+  `user_id` int(11) NOT NULL,
+  `caption` varchar(128) NOT NULL,
+  `list_type` enum('list','thumbnails') NOT NULL DEFAULT 'list',
+  `display` enum('visible','collapsed') NOT NULL DEFAULT 'visible',
+  UNIQUE KEY `uq_users_navigator_settings_caption` (`user_id`,`caption`),
+  KEY `list_type` (`list_type`) USING BTREE,
+  KEY `display` (`display`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `users_pets` (
@@ -583,6 +659,15 @@ CREATE TABLE `users_pets` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idx_users_pets_user_room` (`user_id`,`room_id`),
   KEY `idx_users_pets_room_id` (`room_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_saved_searches` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `search_code` varchar(255) NOT NULL,
+  `filter` varchar(255) DEFAULT NULL,
+  `user_id` int(11) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_users_saved_searches_user_id` (`user_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `users_settings` (

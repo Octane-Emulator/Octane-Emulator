@@ -28,6 +28,7 @@ use crate::bot::Visitor;
 use crate::chat::{Bubble, Entry, Word};
 use crate::command;
 use crate::furniture::{Article, StoredItem};
+use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Whereabouts};
 use crate::room::{RoomRecord, Standing};
 
@@ -403,4 +404,67 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError>;
+
+    /// Notes how many people there are in a room, which websites like to show.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError>;
+
+    /// How the hotel sorts its rooms.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn directory(&self) -> Result<Directory, StoreError>;
+
+    /// The rooms on a shelf of the navigator, for somebody.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn shelf(&self, which: &Shelf, seeker: &Seeker) -> Result<Vec<Listing>, StoreError>;
+
+    /// One of these rooms, by chance, that somebody may just walk into, and that is the hotel's own or
+    /// in one of these categories.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn welcoming(
+        &self,
+        rooms: &[i32],
+        categories: &[i32],
+        user: i32,
+        now: i64,
+    ) -> Result<Option<i32>, StoreError>;
+
+    /// Notes where somebody has the window of their navigator.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_window(&self, user: i32, window: &Window) -> Result<(), StoreError>;
+
+    /// Notes how somebody has a block of their navigator.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_block(&self, user: i32, block: &str, shown: Shown) -> Result<(), StoreError>;
+
+    /// Notes a search somebody keeps, and gives back its number.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_search(&self, user: i32, view: &str, text: &str) -> Result<i32, StoreError>;
+
+    /// Forgets a search of somebody's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn forget_search(&self, user: i32, search: i32) -> Result<(), StoreError>;
 }
