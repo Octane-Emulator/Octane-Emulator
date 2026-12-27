@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 716 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 933 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 943 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -280,6 +280,17 @@ to the settings the server asks for, and to what it takes without them.
 
 Not here yet: TLS to the database, `db.params`, `wired_emulator_settings`, and the settings of what is not
 here itself.
+
+## The program
+
+`polaris` opens the hotel in three steps: it finds `config.ini`, reaches the database, and takes its address.
+Only then does it mark everybody as offline, so that starting it a second time does not touch the people in the
+hotel that is open already.
+
+Where somebody is watching it shows a console: what it is doing, what is wrong and what to do about that, and
+a few commands. It never closes by itself while there is something to read. Where nobody is, because its input
+or output is no terminal, it only reports, and ends with an error when it cannot go on. The emulator has a
+console of its own with other commands, which are not here yet.
 
 ## The hotel
 

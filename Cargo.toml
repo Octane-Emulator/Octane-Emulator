@@ -27,6 +27,7 @@ polaris-persistence = { path = "crates/persistence" }
 polaris-game = { path = "crates/game" }
 thiserror = "2"
 tracing = "0.1"
+nu-ansi-term = "0.50"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt"] }
 tokio = { version = "1", default-features = false }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }

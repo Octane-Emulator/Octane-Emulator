@@ -37,6 +37,9 @@ sha2 = { workspace = true }
 ureq = { workspace = true }
 lettre = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+nu-ansi-term = { workspace = true }
+
 [dev-dependencies]
 futures-util = { workspace = true }
 tokio = { workspace = true, features = ["time", "io-util"] }

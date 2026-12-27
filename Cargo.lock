@@ -933,6 +933,7 @@ dependencies = [
  "jiff",
  "lettre",
  "mysql",
+ "nu-ansi-term",
  "polaris-game",
  "polaris-net",
  "polaris-persistence",
