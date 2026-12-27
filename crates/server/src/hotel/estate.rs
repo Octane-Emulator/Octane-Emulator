@@ -268,6 +268,7 @@ impl Hotel {
             self.deleted.remove(&room);
             return;
         }
+        self.end_line(room);
         for session in self.sessions.values_mut() {
             let Some(guest) = session.guest() else {
                 continue;

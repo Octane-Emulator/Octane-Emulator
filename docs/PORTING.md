@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**89 of 718** headers a client may send are read.
+**91 of 718** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -21,7 +21,7 @@ for, such as wired, games and what happens by the clock.
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 17 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserDropHandItem, RoomUserGiveHandItem and 3 more |
 | friends | 0 | 25 | AcceptFriendRequest, AddFriendCategory, ChangeRelation, ConsoleTyping, DeclineFriendRequest, FindNewFriends and 19 more |
-| rooms | 16 | 25 | ChangeQueue, HandleDoorbell, RequestRoomWordFilter, RoomBackground, RoomPlacePaint, RoomRemoveBackground and 3 more |
+| rooms | 18 | 25 | RequestRoomWordFilter, RoomBackground, RoomPlacePaint, RoomRemoveBackground, RoomRemovePaint, RoomStaffPick and 1 more |
 | collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
 | rooms/pets | 9 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, HorseRemoveSaddle, PetPackageName, PetRide and 6 more |
 | catalog/marketplace | 0 | 17 | BuyItem, BuyMarketplaceTokens, BuyNftMarketplaceOffer, CancelAllOwnItems, ClearOwnHistory, GetPrivateMarketplaceOffers and 11 more |

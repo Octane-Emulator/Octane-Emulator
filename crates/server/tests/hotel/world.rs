@@ -44,14 +44,15 @@ pub(crate) struct World {
 impl World {
     /// A hotel with this in its database.
     pub(crate) async fn with(fill: impl FnOnce(&mut Tables)) -> Self {
-        Self::open(
-            House {
-                releases: "TEST".to_owned(),
-                ..House::default()
-            },
-            fill,
-        )
-        .await
+        Self::open(Self::house(), fill).await
+    }
+
+    /// How a hotel is set that clients of tests can get into.
+    pub(crate) fn house() -> House {
+        House {
+            releases: "TEST".to_owned(),
+            ..House::default()
+        }
     }
 
     pub(crate) async fn open(mut house: House, fill: impl FnOnce(&mut Tables)) -> Self {

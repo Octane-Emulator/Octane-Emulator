@@ -12,6 +12,7 @@ mod belongings;
 mod bots;
 mod chat;
 mod command;
+mod door;
 mod entrance;
 mod estate;
 mod furniture;
@@ -23,7 +24,7 @@ mod rooms;
 mod settings;
 mod wired;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -46,6 +47,7 @@ use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
 use crate::room::door::PasswordTries;
 use crate::room::estate::Founding;
+use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, packet};
@@ -259,6 +261,16 @@ impl Moment {
     }
 }
 
+/// What the hotel is to do next.
+enum Next {
+    /// To see to this.
+    Message(Message),
+    /// To look whether those came for whom a place was held.
+    Turn,
+    /// To close.
+    Close,
+}
+
 /// The hotel. See the [module](self) for how it works.
 #[derive(Debug)]
 pub struct Hotel {
@@ -300,6 +312,10 @@ pub struct Hotel {
     /// When rooms were last closed and opened again because somebody wanted that.
     reloads: HashMap<i32, Instant>,
     tries: PasswordTries,
+    /// Who waits for a place in which room.
+    lines: Lines,
+    /// When it is looked in which rooms whether those came for whom a place was held, soonest first.
+    turns: VecDeque<(Instant, i32)>,
     next_visit: u64,
     next_lookup: u64,
     opened_at: Instant,
@@ -336,6 +352,7 @@ impl Hotel {
             ),
             census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
+            lines: Lines::new(house.holds_places_for),
             house,
             inbox,
             sessions: HashMap::new(),
@@ -347,6 +364,7 @@ impl Hotel {
             deleted: HashSet::new(),
             reloads: HashMap::new(),
             tries: PasswordTries::default(),
+            turns: VecDeque::new(),
             next_visit: 0,
             next_lookup: 0,
             opened_at: Instant::now(),
@@ -357,8 +375,12 @@ impl Hotel {
     /// Runs the hotel until it is told to close or the time for it has come, and closes it: everybody is written down as gone,
     /// the rooms stop, and the clients are left to try again.
     pub fn run(mut self, messages: &Receiver<Message>) {
-        while let Some(message) = self.next(messages) {
-            self.handle(message, Moment::now());
+        loop {
+            match self.next(messages) {
+                Next::Message(message) => self.handle(message, Moment::now()),
+                Next::Turn => self.take_turns(Moment::now()),
+                Next::Close => break,
+            }
         }
 
         let ids: Vec<ConnectionId> = self.connections.values().copied().collect();
@@ -386,23 +408,26 @@ impl Hotel {
         // The desk goes last, and only when everything it was given has been written down.
     }
 
-    /// The next message to handle, or `None` when the hotel is to close.
-    fn next(&self, messages: &Receiver<Message>) -> Option<Message> {
-        let message = match self.closes_at {
-            None => messages.recv().ok(),
-            Some(at) => {
-                let left = at.checked_duration_since(Instant::now());
-                match left.map(|left| messages.recv_timeout(left)) {
-                    Some(Ok(message)) => Some(message),
-                    None | Some(Err(RecvTimeoutError::Timeout)) => {
-                        tracing::info!("the hotel closes, as was announced");
-                        None
-                    }
-                    Some(Err(RecvTimeoutError::Disconnected)) => None,
-                }
-            }
+    /// Waits for the next thing to do.
+    fn next(&self, messages: &Receiver<Message>) -> Next {
+        let turn = self.turns.front().map(|&(at, _)| at);
+        let wakes_at = turn.into_iter().chain(self.closes_at).min();
+        let message = match wakes_at {
+            None => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            Some(at) => match at.checked_duration_since(Instant::now()) {
+                Some(left) => messages.recv_timeout(left),
+                None => Err(RecvTimeoutError::Timeout),
+            },
         };
-        message.filter(|message| !matches!(message, Message::Close))
+        match message {
+            Ok(Message::Close) | Err(RecvTimeoutError::Disconnected) => Next::Close,
+            Ok(message) => Next::Message(message),
+            Err(RecvTimeoutError::Timeout) if wakes_at == self.closes_at => {
+                tracing::info!("the hotel closes, as was announced");
+                Next::Close
+            }
+            Err(RecvTimeoutError::Timeout) => Next::Turn,
+        }
     }
 
     fn handle(&mut self, message: Message, now: Moment) {
@@ -425,7 +450,7 @@ impl Hotel {
                 id,
                 change,
                 written,
-            } => self.room_changed(id, change, written),
+            } => self.room_changed(id, change, written, now),
             Message::RollRead {
                 id,
                 room,
@@ -589,8 +614,9 @@ impl Hotel {
             Request::Ignore(user) => self.ignore(id, user),
             Request::StopIgnoring(user) => self.stop_ignoring(id, user),
             Request::ChooseBubble(bubble, size) => self.choose_bubble(id, bubble, size, now),
-            Request::LeaveRoom => self.leave_room(id),
+            Request::LeaveRoom => self.leave_room(id, now),
             Request::Estate(request) => self.see_to_rooms(id, request, now),
+            Request::Door(request) => self.at_door(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Navigator(request) => self.navigate(id, request, now),
         }

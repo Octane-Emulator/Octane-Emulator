@@ -2,6 +2,7 @@
 
 pub mod packet;
 
+mod door;
 mod estate;
 mod latency;
 mod navigator;
@@ -18,6 +19,7 @@ use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
 
+pub use door::DoorRequest;
 pub use estate::EstateRequest;
 pub use latency::Latency;
 pub use navigator::NavigatorRequest;
@@ -88,6 +90,8 @@ pub(crate) struct Guest {
     pub(crate) effect: i32,
     /// Whether they walk fast, wherever they may.
     pub(crate) walks_fast: bool,
+    /// The room whose bell they have rung, or for a place in which they wait.
+    pub(crate) waits_at: Option<i32>,
     /// Where they are asked to come.
     pub(crate) invitation: Option<Invitation>,
 }
@@ -106,6 +110,7 @@ impl Guest {
             pace: Pace::default(),
             effect: 0,
             walks_fast: false,
+            waits_at: None,
             invitation: None,
         }
     }
@@ -152,6 +157,8 @@ pub(crate) struct Invitation {
     pub(crate) room: i32,
     /// Until when. A client that is told to go there does so at once.
     pub(crate) until: Instant,
+    /// Whether they are, because they have rung its bell.
+    pub(crate) is_by_bell: bool,
 }
 
 /// Where in the hotel somebody is.

@@ -146,28 +146,6 @@ async fn whoever_is_turned_away_is_told_as_much_as_they_may_know() {
 }
 
 #[tokio::test]
-async fn a_room_is_full_when_as_many_are_in_as_fit() {
-    let world = World::with(one_room(|room| room.max_users = 1)).await;
-    let mut first = world.log_in(7).await;
-    first.go_to(1).await;
-    let mut second = world.log_in(8).await;
-    assert_eq!(ask(&mut second, 1, "").await, [899, FRONT]);
-
-    first.say(105, |_| {}).await;
-    first.so_far().await;
-    // The room says so by itself, a moment later.
-    for _ in 0..50 {
-        tokio::time::sleep(Duration::from_millis(25)).await;
-        world.change(|tables| tables.rooms.insert(2, sample::room(2)));
-        ask(&mut second, 2, "").await;
-        if ask(&mut second, 1, "").await == AT_THE_DOOR {
-            return;
-        }
-    }
-    panic!("there is room again, and nobody gets in");
-}
-
-#[tokio::test]
 async fn somebody_ends_up_in_the_room_they_asked_for_last() {
     let world = World::with(|tables| {
         tables.rooms.insert(1, sample::room(1));

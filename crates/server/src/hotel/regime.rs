@@ -415,6 +415,7 @@ impl Hotel {
         }
         session.send(room_packet::rights(rights));
         self.tell_room(stay.room, Command::Entitle(stay.visit, rights, wired));
+        self.watch_bell(stay.room);
         if rights == Rights::Owner {
             self.read_roll(id, stay.room, Roll::Rights, now);
         }

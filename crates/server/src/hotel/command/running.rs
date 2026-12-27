@@ -24,7 +24,7 @@ const FIRST_RANK: i32 = 1;
 
 impl Hotel {
     /// Says how many people fit in the room.
-    pub(super) fn set_max(&mut self, by: &Typist, typed: &Typed) {
+    pub(super) fn set_max(&mut self, by: &Typist, typed: &Typed, now: Moment) {
         if typed.arguments() == 0 {
             self.answer(
                 by,
@@ -47,8 +47,11 @@ impl Hotel {
             return;
         };
         let room = by.room;
-        if let Some(open) = self.open.get_mut(&room) {
-            open.record.max_users = max;
+        let before = self.open.get_mut(&room).map_or(max, |open| {
+            std::mem::replace(&mut open.record.max_users, max)
+        });
+        if max > before {
+            self.take_turn(room, now);
         }
         self.desk
             .note(key(room), "how many people fit in a room", move |store| {

@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 315 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 360 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 371 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -273,7 +273,7 @@ Where it differs from the reference implementation, and on purpose:
 - **Somebody turned away by maintenance is told so with the client's own disconnect reason**, where the
   emulator shows an alert.
 
-Not here yet: ringing a doorbell and having somebody answer, the queue of a full room, permissions
+Not here yet: permissions
 given to one user, and going on with a session after the connection was lost. The last one shows: the
 emulator puts the ticket back for a while when a line drops, so its client gets in again by itself. Here
 the ticket is spent, and whoever loses their connection has to load the page again.
@@ -358,8 +358,7 @@ once something on it changes; and turning pets away sends home all but the owner
 | A category that is not theirs | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
 | Whoever did nothing for longer than the new time | never falls asleep | falls asleep at once |
 
-Not here yet: letting in who waits for a full room when more fit in, which comes with the queue. Whether the
-pets of others may eat is kept and shown, and does nothing in the emulator either.
+Whether the pets of others may eat is kept and shown, and does nothing in the emulator either.
 
 ## Who may do what in a room
 
@@ -390,6 +389,28 @@ on speaking; "for ever" is ten years; and nobody is told when nobody is banned.
 Not here yet: the Kick Wars switch, with which everybody may show out everybody; the height people build at,
 which their client is told with their rights; achievements for it, plugins that may stop it, and mutes by
 wired.
+
+## Before the door of a room
+
+Ringing the bell, and waiting while a room is full. Both are in
+[`hotel/door.rs`](../crates/server/src/hotel/door.rs). Whoever does either is at the front of the hotel, and
+the hotel notes for which room. The lines themselves are [`Lines`](../crates/server/src/room/line.rs), which
+know neither rooms nor clients, and are held to the emulator's own through some thousands of random events.
+
+A place that comes free is held for half a minute for whoever is first in line. Their client is told to go
+there, and asks for the room like any other. If they do not come, the next one is sent. For that the hotel's
+thread wakes up by itself; nothing else in it goes by the clock but the time it closes at.
+
+What looks odd and is the emulator's: whoever is sent into a room with a bell or a password has to ring or
+know it all the same; whoever is let in by the bell of a full room waits in line and cannot leave it; those who
+wait only to watch get in like the others, as there is no watching; whoever has rung is told that nobody
+answers as soon as the last person who could has gone, but stays where they are; and those behind somebody who
+leaves the hotel only hear that they have moved up with the next change.
+
+| | The emulator | Here |
+|---|---|---|
+| Somebody goes from a full room straight to another | nobody is let in for them until somebody else leaves | the next in line is |
+| A full room is read anew | those in line are sent there at once, before those who were in it | they get what is left half a minute later |
 
 ## The database of a hotel that already exists
 

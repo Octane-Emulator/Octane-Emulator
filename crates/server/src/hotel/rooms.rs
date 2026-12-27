@@ -47,7 +47,7 @@ const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
 const STUTTER: Duration = Duration::from_secs(1);
 
 /// How long the door of a room lets somebody in who was told to come. Their client asks at once.
-const INVITED_FOR: Duration = Duration::from_secs(30);
+pub(super) const INVITED_FOR: Duration = Duration::from_secs(30);
 
 /// What a room is looked up for.
 #[derive(Debug)]
@@ -130,6 +130,8 @@ pub(super) struct Visit {
 pub(super) struct OpenRoom {
     /// How many visits it has.
     crowd: i32,
+    /// Who has rung its bell and is not answered yet.
+    pub(super) ringers: Vec<i32>,
     /// How it is set, and how many have liked it.
     pub(super) record: RoomRecord,
     /// Whether people walk diagonally.
@@ -143,12 +145,12 @@ pub(super) struct OpenRoom {
     /// What has become of people since it opened.
     pub(super) amendments: HashMap<i32, Amendment>,
     /// How it is being closed, if it is. Nobody gets in any more.
-    closing: Option<Closing>,
+    pub(super) closing: Option<Closing>,
 }
 
 /// How a room is being closed.
 #[derive(Debug)]
-enum Closing {
+pub(super) enum Closing {
     /// Its people stay out.
     ForGood,
     /// They are asked back once all of them are out: these are so far.
@@ -300,12 +302,6 @@ impl Hotel {
         found: Option<Box<Finding>>,
         now: Moment,
     ) {
-        let open = found
-            .as_ref()
-            .and_then(|found| self.open.get(&found.room.id));
-        let crowd = open.map_or(0, |open| open.crowd);
-        // It may have been changed since it was looked up.
-        let max_users = open.map(|open| open.record.max_users);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -323,33 +319,65 @@ impl Hotel {
             return;
         };
         let Finding {
-            mut room,
+            room,
             standing,
             right_holders,
         } = *found;
-        room.max_users = max_users.unwrap_or(room.max_users);
         let is_invited = invitation.is_some_and(|to| to.room == room.id && now.instant < to.until);
 
         let caller = door::Caller {
             rank: &guest.account.rank,
             standing,
-            crowd,
         };
         let user = guest.account.id;
         let admitted = door::admit(&room, &caller, || {
             self.tries.check(user, &room, password, now.instant)
         });
+        let squeezes_in = door::squeezes_in(&guest.account.rank, standing);
+        if admitted.is_err() {
+            // Only a client that has been let in stutters when it asks again at once.
+            guest.last_asked = None;
+        }
         // Whoever is asked to come gets past the door, but not past the owner.
+        if let Err(turned @ (Turned::Banned | Turned::Blocked)) = admitted {
+            turn_away(session, turned);
+            return;
+        }
+        self.wait_no_longer_elsewhere(id, room.id);
         if let Err(turned) = admitted
-            && (!is_invited || matches!(turned, Turned::Banned | Turned::Blocked))
+            && !is_invited
         {
-            turn_away(session, &room, turned);
+            match (turned, self.sessions.get(&id)) {
+                (Turned::HasToRing, _) => self.ring(id, room.id),
+                (turned, Some(session)) => turn_away(session, turned),
+                (_, None) => {}
+            }
             return;
         }
 
+        // Those inside hear once more that somebody they have let in does not ring any more.
+        let is_by_bell = is_invited && invitation.is_some_and(|to| to.is_by_bell);
+        if is_by_bell {
+            self.leave_bell(id, room.id);
+        }
+        self.wait_no_longer(id, room.id, now);
+        self.tell(id, packet::doorbell_done(room.id, ""));
+        if !self.finds_place(id, &room, squeezes_in, now) {
+            // The emulator forgets for what they wait, so that they can only do so to the end.
+            if is_by_bell && let Some(guest) = self.guest_mut(id) {
+                guest.waits_at = None;
+            }
+            return;
+        }
+
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(guest) = session.guest() else {
+            return;
+        };
         let rights = standing.rights(&room, &guest.account.rank);
         guest.place = Place::AtDoor(Box::new((room.clone(), standing)));
-        session.send(packet::doorbell_done(room.id));
         session.send(packet::opened());
         session.send(packet::model(&room));
         for paper in packet::papers(&room.papers) {
@@ -481,9 +509,20 @@ impl Hotel {
         let expected = standing.rights(&room, &guest.account.rank);
         open.amend(guest.account.id, &mut standing, now.seconds());
         if door::is_barred(&guest.account.rank, standing) {
-            turn_away(session, &room, Turned::Banned);
+            turn_away(session, Turned::Banned);
             return;
         }
+        // Everybody who came to the door while there was one place left is here by now.
+        let squeezes_in = door::squeezes_in(&guest.account.rank, standing);
+        if !self.finds_place(id, &room, squeezes_in, now) {
+            return;
+        }
+        let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
+            return;
+        };
+        let Some(open) = self.open.get_mut(&room.id) else {
+            return;
+        };
         let rights = standing.rights(&room, &guest.account.rank);
         if rights != expected
             && let Ok(packet) = packet::rights(rights)
@@ -584,6 +623,7 @@ impl Hotel {
             room.id,
             OpenRoom {
                 crowd: 0,
+                ringers: Vec::new(),
                 record: room.clone(),
                 allows_diagonals: room.allows_diagonals,
                 lets_bots_walk: true,
@@ -645,6 +685,8 @@ impl Hotel {
             self.openings.remove(&room);
         }
         if let Some(Closing::ToOpenAgain(people)) = open.closing {
+            // Whoever was there goes before those in line, who get what is left a while later.
+            self.look_after_place(room, now);
             for id in people {
                 // Unless they have gone somewhere else meanwhile.
                 if self
@@ -713,14 +755,19 @@ impl Hotel {
         guest.invitation = now
             .instant
             .checked_add(INVITED_FOR)
-            .map(|until| Invitation { room, until });
+            .map(|until| Invitation {
+                room,
+                until,
+                is_by_bell: false,
+            });
         guest.last_asked = None;
         session.send(forward(room));
     }
 
     /// A client went back to the front of the hotel, and knows that it did.
-    pub(super) fn leave_room(&mut self, id: ConnectionId) {
+    pub(super) fn leave_room(&mut self, id: ConnectionId, now: Moment) {
         self.step_out(id);
+        self.give_up_waiting(id, now);
     }
 
     /// Wherever somebody was, they are at the front of the hotel now. Their client is not told.
@@ -750,7 +797,10 @@ impl Hotel {
         }
         open.crowd = open.crowd.saturating_sub(1);
         write_down_crowd(&self.desk, room, open.crowd);
-        if open.crowd <= 0 {
+        let is_empty = open.crowd <= 0;
+        self.watch_bell(room);
+        self.take_turn(room, now);
+        if is_empty {
             self.closed(room, now);
         }
     }
@@ -805,16 +855,15 @@ impl Hotel {
 }
 
 /// Tells somebody that they do not get in, as far as they are told.
-fn turn_away(session: &Session, room: &RoomRecord, why: Turned) {
+fn turn_away(session: &Session, why: Turned) {
     let refused = |why| session.send(packet::refused(why));
     match why {
         Turned::Banned => refused(Refusal::Banned),
         Turned::Blocked => refused(Refusal::Blocked),
-        Turned::Unanswered => session.send(packet::nobody_answered(room.id)),
+        // Whoever has to ring is not turned away.
+        Turned::HasToRing | Turned::Hidden => {}
         Turned::WrongPassword => session.send(packet::wrong_password()),
         Turned::NoFriend => refused(Refusal::FriendsOnly),
-        Turned::Hidden => {}
-        Turned::Full => refused(Refusal::Full),
     }
     session.send(hotel_view());
 }

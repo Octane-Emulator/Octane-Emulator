@@ -8,6 +8,7 @@ use polaris_game::room::pet::Words;
 use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::door::DoorRequest;
 use super::estate::{self, EstateRequest};
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
@@ -218,6 +219,8 @@ pub enum Request {
     LeaveRoom,
     /// It asks something about rooms as things to have.
     Estate(EstateRequest),
+    /// Something at the door of a room.
+    Door(DoorRequest),
     /// It asks something about who may do what in a room.
     Regime(RegimeRequest),
     /// It wants something for its navigator.
@@ -352,6 +355,9 @@ impl Request {
 fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = NavigatorRequest::read(header, body)? {
         return Ok(Some(Request::Navigator(request)));
+    }
+    if let Some(request) = DoorRequest::read(header, body)? {
+        return Ok(Some(Request::Door(request)));
     }
     if let Some(request) = RegimeRequest::read(header, body)? {
         return Ok(Some(Request::Regime(request)));

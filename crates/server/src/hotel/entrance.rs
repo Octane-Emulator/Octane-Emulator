@@ -154,6 +154,17 @@ impl Hotel {
             return;
         };
         let user = guest.account.id;
+        if let Some(room) = guest.waits_at {
+            self.leave_bell(id, room);
+        }
+        // Those behind them are told once somebody goes in.
+        self.lines.leave_all(user, 0);
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(guest) = session.guest() else {
+            return;
+        };
         self.names.remove(&guest.account.name.to_lowercase());
         session.stage = Stage::Over;
         self.connections.remove(&user);

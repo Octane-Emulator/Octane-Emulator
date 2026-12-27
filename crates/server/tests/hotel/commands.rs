@@ -6,7 +6,7 @@ use polaris_game::room::profile::Gender;
 use polaris_protocol::PacketReader;
 use polaris_server::account::{Grant, Rank, Ranks};
 use polaris_server::chat::{Bubble, Word};
-use polaris_server::room::Standing;
+use polaris_server::room::{Access, Standing};
 use polaris_server::sample;
 
 use crate::memory::Tables;
@@ -795,7 +795,7 @@ async fn somebody_is_followed_and_summoned() {
     let world = World::with(|tables| {
         staff(&["cmd_stalk", "cmd_summon"])(tables);
         // Nobody gets in there by themselves.
-        tables.rooms.get_mut(&1).unwrap().max_users = 1;
+        tables.rooms.get_mut(&1).unwrap().access = Access::Friends;
     })
     .await;
     let mut one = world.log_in(1).await;
@@ -903,7 +903,8 @@ async fn an_owner_changes_their_room() {
     }
     let mut two = world.log_in(2).await;
     two.ask_for_room(1, "").await;
-    two.until(899).await;
+    // There is a line for the one place.
+    two.until(2208).await;
     let (max, diagonals) = world.change(|tables| {
         let room = &tables.rooms[&1];
         (room.max_users, room.allows_diagonals)

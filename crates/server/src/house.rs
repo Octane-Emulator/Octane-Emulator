@@ -123,6 +123,8 @@ pub struct House {
     pub approaches_the_taken: bool,
     /// For how many seconds people hold what they were given, or 0 for as long as they stay.
     pub hold_for: u32,
+    /// How long a place in a full room is kept for whoever was next in line. No setting changes it.
+    pub holds_places_for: Duration,
     /// The lowest rank that counts as staff.
     pub staff_from: i32,
     /// Whether people may know how the hotel is doing.
@@ -193,6 +195,7 @@ impl House {
             allows_tight_corners: settings.flag("pathfinder.retro-style.diagonals", false),
             approaches_the_taken: settings.flag("pathfinder.occupied_goal.walk_adjacent", true),
             hold_for: settings.number("hotel.rooms.handitem.time", 10),
+            holds_places_for: Duration::from_secs(30),
             staff_from: settings.number("commands.cmd_staffonline.min_rank", 2),
             shows_statistics: settings.flag("info.shown", true),
             chat: etiquette(settings),

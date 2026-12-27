@@ -13,6 +13,7 @@
 mod bots;
 mod chat;
 mod commands;
+mod door;
 mod estate;
 mod inventory;
 mod navigator;
@@ -475,7 +476,7 @@ fn rights_echoes_and_doors_are_told_the_same() {
     }
     for mut line in lines("door") {
         let room = line.read();
-        line.compare("open", &room_packet::doorbell_done(room).unwrap());
+        line.compare("open", &room_packet::doorbell_done(room, "").unwrap());
         line.compare("shut", &room_packet::nobody_answered(room).unwrap());
     }
 }

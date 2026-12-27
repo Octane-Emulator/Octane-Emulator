@@ -173,7 +173,7 @@ impl Hotel {
             Verb::MutePets => self.mute_pets(by),
             Verb::EmptyPets => return self.empty_pets(by, typed),
 
-            Verb::SetMax => self.set_max(by, typed),
+            Verb::SetMax => self.set_max(by, typed, now),
             Verb::Diagonal => return self.toggle_diagonals(by),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),
@@ -192,7 +192,7 @@ impl Hotel {
     }
 
     /// Whoever in the hotel is called this, however it is written.
-    fn person(&self, name: &str) -> Option<ConnectionId> {
+    pub(in crate::hotel) fn person(&self, name: &str) -> Option<ConnectionId> {
         self.names.get(&name.to_lowercase()).copied()
     }
 

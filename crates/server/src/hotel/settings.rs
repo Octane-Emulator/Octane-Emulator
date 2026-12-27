@@ -109,6 +109,7 @@ impl Hotel {
         id: ConnectionId,
         change: Change,
         written: Result<(), StoreError>,
+        now: Moment,
     ) {
         if let Err(error) = written {
             tracing::error!(%error, "a room could not be changed");
@@ -122,6 +123,10 @@ impl Hotel {
             }
             Change::Settings(revised) => {
                 let room = &revised.room;
+                let more_fit_in = self
+                    .open
+                    .get(&room.id)
+                    .is_some_and(|open| open.record.max_users < room.max_users);
                 self.revise(room);
                 let people = self.people_in(room.id);
                 for told in [
@@ -132,6 +137,9 @@ impl Hotel {
                     self.tell_each(people.iter().copied(), &told);
                 }
                 self.tell(id, estate::packet::saved(room.id));
+                if more_fit_in {
+                    self.take_turn(room.id, now);
+                }
                 if revised.has_to_choose {
                     self.tell(id, packet::choose_category());
                 }

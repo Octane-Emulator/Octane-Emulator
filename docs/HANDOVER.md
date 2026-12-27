@@ -18,22 +18,25 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-Rights, kicks, bans and mutes in a room ("Who may do what in a room" in ARCHITECTURE.md). Before that making
-and deleting rooms, favourites and likes, and the window with their settings.
+The doorbell and the line before a full room ("Before the door of a room" in ARCHITECTURE.md), which was the last
+part of rooms. Before that rights, kicks, bans and mutes.
 
 ## In progress
 
-Nothing.
+Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
+`crates/server/tests/golden/`. Then the `#[ignore]`s in the test of the same name go, and it takes the file with
+`include_str!`, as `settings.rs` does. Until then the variable holds the test to a file anywhere:
+
+- `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 
 ## Next, as proposed
 
-1. The rest of rooms: the doorbell and the queue.
-2. Friends and messages.
-3. Money, the shop and trading. Everything that pays out waits for this.
-4. Guilds and their forums (`badge` can draw theirs already).
-5. Moderation and housekeeping.
-6. The rest of furniture and wired, which is the largest by far, and then games.
-7. What is left: quests, achievements, camera, marketplace, crafting and so on.
+1. Friends and messages.
+2. Money, the shop and trading. Everything that pays out waits for this.
+3. Guilds and their forums (`badge` can draw theirs already).
+4. Moderation and housekeeping.
+5. The rest of furniture and wired, which is the largest by far, and then games.
+6. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for
 

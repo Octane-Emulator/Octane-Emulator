@@ -10,6 +10,7 @@
 mod bots;
 mod chat;
 mod commands;
+mod door;
 mod entrance;
 mod estate;
 mod furniture;
