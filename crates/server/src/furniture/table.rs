@@ -178,9 +178,10 @@ pub(crate) fn offered_by(
 ) -> Result<Vec<StoredItem>, StoreError> {
     const KINDS: &str = "('wf_var_user', 'wf_var_room', 'wf_xtra_text_output_global')";
     let query = format!(
-        "{ITEMS} INNER JOIN rooms r ON r.id = i.room_id INNER JOIN items_base b ON b.id = i.item_id \
-         WHERE r.owner_id = ? AND r.id <> ? AND i.wired_data <> '' \
-             AND (b.interaction_type IN {KINDS} OR b.item_name IN {KINDS}) ORDER BY i.id"
+        "{ITEMS} INNER JOIN rooms home ON home.id = i.room_id \
+             INNER JOIN items_base base ON base.id = i.item_id \
+         WHERE home.owner_id = ? AND home.id <> ? AND i.wired_data <> '' \
+             AND (base.interaction_type IN {KINDS} OR base.item_name IN {KINDS}) ORDER BY i.id"
     );
     stored(conn.exec(query, (owner, but))?, Vec::new())
 }
