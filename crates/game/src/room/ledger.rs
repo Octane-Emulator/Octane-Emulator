@@ -4,6 +4,7 @@ use super::adorning::Objection;
 use super::bot::BotEntry;
 use super::cracking::Broken;
 use super::curios::Endowment;
+use super::letting::Space;
 use super::mystery::Pair;
 use super::pet::PetEntry;
 use super::rights::Rights;
@@ -72,6 +73,13 @@ pub enum Entry {
     Broken(Broken),
     /// Two people have opened a box together, and are to have what is in it.
     Unlocked(Pair),
+    /// Somebody wants to know who rents a space, and what it costs.
+    SpaceAsked(VisitId, Space),
+    /// Somebody wants to rent a space. Once it is paid for it is answered with
+    /// [`Command::LetSpace`](super::Command::LetSpace).
+    SpaceWanted(VisitId, Space),
+    /// This user does not rent this space any more. They have back what they had in it.
+    Vacated(ItemId, i32),
     /// Somebody has come to a way out, which leads to the room of this number.
     WayOut(VisitId, i32),
     /// Somebody is to have an effect.

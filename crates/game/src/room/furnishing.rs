@@ -9,6 +9,7 @@ use super::command::{Placement, Purpose};
 use super::curios::LOADED;
 use super::intent::Act;
 use super::ledger::Entry;
+use super::letting::VACANT;
 use super::neighbours::{DRY, floats};
 use super::pet::is_filled;
 use super::rights::Rights;
@@ -33,6 +34,9 @@ fn put_at_rest(item: &mut Item) {
     let kind = item.definition.kind;
     if kind.conduct == Conduct::Roll || kind.nature == Nature::Cannon {
         "0".clone_into(&mut item.state);
+    }
+    if kind.nature == Nature::Space {
+        VACANT.clone_into(&mut item.state);
     }
 }
 
@@ -71,8 +75,8 @@ impl<C: Client> Room<C> {
         rotation: Direction,
     ) -> Result<(), Refusal> {
         self.check_total()?;
-        self.check_build(visit, item, None, position)?;
         let rotation = put_down(item, rotation);
+        self.check_build(visit, item, None, (position, rotation))?;
         let z = self
             .site(&self.others(visit))
             .place(item, position, rotation)?;
@@ -165,8 +169,8 @@ impl<C: Client> Room<C> {
         let rotation = put_down(&moving.item, rotation);
         // The client has moved it already. Whoever may not is told, and where it still is.
         let moved = if self.ground.layout.holds(position) {
-            let from = Some(moving.position);
-            let checked = self.check_build(visit, &moving.item, from, position);
+            let from = Some(&moving);
+            let checked = self.check_build(visit, &moving.item, from, (position, rotation));
             checked.and_then(|()| {
                 self.site(&self.others(visit))
                     .shift(&moving, position, rotation)
@@ -340,7 +344,7 @@ impl<C: Client> Room<C> {
 
     /// Takes everything out that `whether` is true of, but for the notes on the walls and gifts that burst. It goes back
     /// to its owners, one after the other.
-    fn clear(&mut self, whether: impl Fn(&Item) -> bool) {
+    pub(super) fn clear(&mut self, whether: impl Fn(&Item) -> bool) {
         let arrangement = &self.ground.arrangement;
         let floor = arrangement.floor_items().map(|item| &item.item);
         let walls = arrangement.wall_items().map(|item| &item.item);
@@ -405,6 +409,7 @@ impl<C: Client> Room<C> {
             self.heed(&gone.item);
         }
         self.close_area(gone);
+        self.clear_space(gone);
     }
 
     /// Uses something: a lamp goes on, a gate opens.
@@ -460,7 +465,10 @@ impl<C: Client> Room<C> {
             }
             _ => {}
         }
-        let has_rights = self.check_rights(visit).is_ok();
+        // What only those with rights open or lift, whoever rents where it is does not either.
+        let takes_rights = matches!(conduct, Some(Conduct::Gate | Conduct::Lift));
+        let has_rights =
+            self.check_rights(visit).is_ok() || (!takes_rights && self.is_in_space_of(visit, id));
         if has_rights && let Some(used) = self.ground.arrangement.floor_item(id).cloned() {
             self.use_floor_item(visit, used);
         }

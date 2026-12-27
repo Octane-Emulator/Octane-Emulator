@@ -241,6 +241,20 @@ impl Booking {
         parts
     }
 
+    /// What somebody pays to rent a space in a room.
+    #[must_use]
+    pub fn for_space(user: i32, item: i32, price: i32) -> Self {
+        Self {
+            name: Name::New(format!("rentable_space:{item}:{user}"), String::new()),
+            ..Self::grant(
+                user,
+                Currency::CREDITS,
+                price.saturating_neg(),
+                "rentable_space.rent",
+            )
+        }
+    }
+
     /// Both sides of what one pays the other.
     #[must_use]
     pub fn payment(from: i32, to: i32, currency: Currency, amount: i32) -> [Self; 2] {

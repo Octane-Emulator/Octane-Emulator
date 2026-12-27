@@ -36,6 +36,8 @@ pub enum Details {
     Votes,
     /// A picture of the video it plays, which is none yet.
     Video,
+    /// Who rents it, if somebody does.
+    Tenant,
     /// Settings with a name each.
     Values(Values),
 }
@@ -551,6 +553,12 @@ fn coloured(state: &str) -> (&str, Option<[u8; 3]>) {
     (if state.is_empty() { "0" } else { state }, colour)
 }
 
+/// Who rents a space in this state, as clients are told it.
+fn tenant(state: &str) -> Option<(&'static str, &str)> {
+    let (tenant, _) = state.split_once(':')?;
+    (tenant != "0").then_some(("renterId", tenant))
+}
+
 /// Writes what a piece in this state shows. `limited` is the flag of one of a limited edition, or nothing.
 ///
 /// # Errors
@@ -633,6 +641,7 @@ pub(super) fn write(
             packet.write_i32(votes.count);
             Ok(())
         }
+        Details::Tenant => named(packet, tenant(state).as_slice()),
         Details::Video => named(packet, &[("THUMBNAIL_URL", "")]),
         Details::Values(Values::HiddenArea) => {
             /// In the order they are told.

@@ -75,6 +75,8 @@ pub struct Account {
     pub club: Membership,
     /// How they stand with the builders' club.
     pub builders: Membership,
+    /// Which space in a room they rent, by its number as a piece of furniture, and until when, in seconds since 1970.
+    pub space: (i32, i64),
     /// How many of its gifts they have taken.
     pub club_gifts: i32,
     /// Whether they may change their name.

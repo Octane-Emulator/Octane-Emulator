@@ -34,6 +34,7 @@ use crate::command;
 use crate::effect::{Gift as EffectGift, Given};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
+use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::guild::forum::records::ForumRecords;
@@ -228,6 +229,27 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError>;
+
+    /// Has somebody rent a space in a room and pay for it, or neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn let_space(&self, tenancy: &Tenancy) -> Result<Let, StoreError>;
+
+    /// Notes that somebody does not rent a space any more.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError>;
+
+    /// What a user is called.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn name_of(&self, user: i32) -> Result<Option<String>, StoreError>;
 
     /// What may be in a box of some colour, or of none, that two people open: what the shop sells, and how likely each
     /// is.

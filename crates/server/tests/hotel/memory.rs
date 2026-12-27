@@ -7,7 +7,7 @@ use std::time::Duration;
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
-use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
+use polaris_game::{Bot, BotId, Direction, Item, ItemId, Lease, Pet, PetId, Position};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
@@ -19,6 +19,7 @@ use polaris_server::command;
 use polaris_server::effect::{Gift as EffectGift, Given};
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
+use polaris_server::furniture::letting::{Hindrance, Let, Tenancy};
 use polaris_server::furniture::rental::{Extended, Extension, SLACK};
 use polaris_server::furniture::{Article, Haul, Remains, StoredItem};
 use polaris_server::guild::badge::Part;
@@ -761,6 +762,34 @@ impl Store for Memory {
         };
         tables.furniture.insert(prize.id, prize.clone());
         Ok(Some(vec![prize]))
+    }
+
+    fn let_space(&self, tenancy: &Tenancy) -> Result<Let, StoreError> {
+        let mut tables = self.tables()?;
+        let is_free = tables
+            .furniture
+            .get(&tenancy.item)
+            .is_some_and(|item| !Lease::read(&item.state).holds(tenancy.now));
+        if !is_free {
+            return Ok(Err(Hindrance::Taken));
+        }
+        let bookings: Vec<_> = tenancy.booking.iter().cloned().collect();
+        let Verdict::Done(lines) = tables.book_money(&bookings) else {
+            return Ok(Err(Hindrance::TooDear));
+        };
+        let item = tables.furniture.get_mut(&tenancy.item).unwrap();
+        item.state = tenancy.lease.state();
+        Ok(Ok(lines.first().copied()))
+    }
+
+    fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
+        let entry = format!("{tenant} left {item}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn name_of(&self, user: i32) -> Result<Option<String>, StoreError> {
+        Ok((user == 7).then(|| "seven".to_owned()))
     }
 
     fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {

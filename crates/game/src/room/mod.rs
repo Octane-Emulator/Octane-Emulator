@@ -53,6 +53,7 @@ mod handing;
 mod intent;
 mod journey;
 mod ledger;
+mod letting;
 mod mystery;
 mod neighbours;
 mod order;
@@ -90,6 +91,7 @@ pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
 pub use ledger::{Encounter, Entry, Ledger};
+pub use letting::{Lease, Space};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
 pub use profile::Profile;
@@ -761,6 +763,10 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::UseUp(visit, item, end) => self.use_up(visit, item, end),
             Command::Unpack(item, unpacked) => self.unpack(item, *unpacked),
             Command::Endow(visit, endowment) => self.endow(visit, endowment),
+            Command::AskSpace(visit, item) => self.ask_space(visit, item),
+            Command::WantSpace(visit, item) => self.want_space(visit, item),
+            Command::CancelSpace(visit, item) => self.cancel_space(visit, item),
+            Command::LetSpace(item, lease) => self.let_space(item, lease),
             Command::Engrave(visit, item, text) => self.engrave(visit, item, text),
             Command::CancelMystery(visit) => self.cancel_mystery(visit),
             Command::Unlocked(pair, is_done) => self.unlocked(pair, is_done),
@@ -772,11 +778,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::ReadNote(visit, note) => self.read_note(visit, note),
             Command::TearOff(visit, item) => self.tear_off(visit, item),
             Command::Link(visit, one, other) => self.link(visit, one, other),
-            Command::Unlink(items) => {
-                for item in items {
-                    self.ground.arrangement.link(item, None);
-                }
-            }
+            Command::Unlink(items) => self.unlink(&items),
             Command::OpenBox(visit, item) => self.open_box(visit, item),
             Command::SetBox(visit, item, family, form) => {
                 self.set_box(visit, item, family, form.as_deref());

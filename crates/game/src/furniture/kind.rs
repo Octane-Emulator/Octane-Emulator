@@ -273,6 +273,8 @@ pub enum Nature {
     Runestone,
     /// Two people open it together.
     MysteryBox,
+    /// A space that people rent to build in.
+    Space,
     /// The other of them has this.
     MysteryKey,
     /// Something is written on it.
@@ -1055,7 +1057,11 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             tread: Tread::Provide,
             ..showing(Details::Values(Values::Effect), FLAT)
         },
-        "football_gate" | "rentable_space" | "wf_highscore" => special(FLAT),
+        "rentable_space" => Kind {
+            nature: Nature::Space,
+            ..showing(Details::Tenant, FLAT)
+        },
+        "football_gate" | "wf_highscore" => special(FLAT),
         "badge_display" => showing(Details::Badge, SOLID),
         "buildarea" => showing(Details::Values(Values::BuildArea), SOLID),
         "clothing" => showing(Details::Clothing, SOLID),

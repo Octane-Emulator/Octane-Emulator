@@ -528,6 +528,13 @@ impl<C: Client> Room<C> {
         });
     }
 
+    /// These teleporters lead nowhere from now on.
+    pub(super) fn unlink(&mut self, items: &[ItemId]) {
+        for &item in items {
+            self.ground.arrangement.link(item, None);
+        }
+    }
+
     /// Somebody has two teleporters lead to each other, which have to be theirs.
     pub(super) fn relink(&mut self, visit: VisitId, one: ItemId, other: ItemId) {
         let Some(user) = self.visitor(visit).map(|visitor| visitor.profile.id) else {

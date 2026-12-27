@@ -130,6 +130,15 @@ impl Hotel {
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
             FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
             FurnitureRequest::Engrave(item, text) => self.engrave(id, item, &text, now),
+            FurnitureRequest::AskSpace(item) => {
+                self.act(id, |visit| Command::AskSpace(visit, item));
+            }
+            FurnitureRequest::WantSpace(item) => {
+                self.act(id, |visit| Command::WantSpace(visit, item));
+            }
+            FurnitureRequest::CancelSpace(item) => {
+                self.act(id, |visit| Command::CancelSpace(visit, item));
+            }
             FurnitureRequest::CancelMystery => self.act(id, Command::CancelMystery),
             FurnitureRequest::Redeem(item) => {
                 self.act(id, |visit| Command::UseUp(visit, item, End::Clothes));
@@ -259,6 +268,9 @@ impl Hotel {
             | Entry::Endowed(..)
             | Entry::WayOut(..)
             | Entry::Unlocked(..)
+            | Entry::SpaceAsked(..)
+            | Entry::SpaceWanted(..)
+            | Entry::Vacated(..)
             | Entry::UsedUp(..)
             | Entry::KickWars(_)
             | Entry::RentAsked(..)

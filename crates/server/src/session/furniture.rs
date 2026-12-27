@@ -27,6 +27,9 @@ const REDEEM: Header = Header::new(3374);
 const NAME_CLOTHES: Header = Header::new(2850);
 const ENGRAVE: Header = Header::new(3074);
 const CANCEL_MYSTERY: Header = Header::new(2012);
+const ASK_SPACE: Header = Header::new(872);
+const WANT_SPACE: Header = Header::new(2946);
+const CANCEL_SPACE: Header = Header::new(1667);
 const PUT_AWAY: Header = Header::new(2814);
 const HAND_TO: Header = Header::new(2941);
 const VOW: Header = Header::new(3775);
@@ -94,6 +97,12 @@ pub enum FurnitureRequest {
     Engrave(ItemId, String),
     /// Somebody does not wait any longer for whoever has to open a box with them.
     CancelMystery,
+    /// Somebody wants to know who rents a space, and what it costs.
+    AskSpace(ItemId),
+    /// Somebody wants to rent a space.
+    WantSpace(ItemId),
+    /// Somebody ends the rent of a space.
+    CancelSpace(ItemId),
     /// Somebody wants the clothing in it in their wardrobe.
     Redeem(ItemId),
     /// Somebody gives what a mannequin wears a name.
@@ -159,6 +168,9 @@ impl FurnitureRequest {
             }
             // Whose the box is follows, which the room knows.
             CANCEL_MYSTERY => return Ok(Some(Self::CancelMystery)),
+            ASK_SPACE => return Ok(Some(Self::AskSpace(ItemId::new(body.read_i32()?)))),
+            WANT_SPACE => return Ok(Some(Self::WantSpace(ItemId::new(body.read_i32()?)))),
+            CANCEL_SPACE => return Ok(Some(Self::CancelSpace(ItemId::new(body.read_i32()?)))),
             REDEEM => return Ok(Some(Self::Redeem(ItemId::new(body.read_i32()?)))),
             PUT_AWAY => return Ok(Some(Self::PutAway)),
             HAND_TO => return Ok(Some(Self::HandTo(body.read_i32()?))),

@@ -36,6 +36,7 @@ mod housekeeping_memory;
 mod invitation_memory;
 mod invitations;
 mod letters;
+mod letting;
 mod memory;
 mod moderation;
 mod moderation_memory;

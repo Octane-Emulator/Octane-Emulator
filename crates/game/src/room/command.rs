@@ -14,6 +14,7 @@ use super::curios::Endowment;
 use super::dimming::Dimming;
 use super::group::Keys;
 use super::journey::Lead;
+use super::letting::Lease;
 use super::mystery::Pair;
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
@@ -173,6 +174,14 @@ pub enum Command<C> {
     BreakUp(ItemId, Option<Box<Item>>),
     /// Somebody uses up something of theirs. The room answers with [`Entry::UsedUp`](super::Entry::UsedUp), if they may.
     UseUp(VisitId, ItemId, End),
+    /// Somebody wants to know who rents a space. The room answers with [`Entry::SpaceAsked`](super::Entry::SpaceAsked).
+    AskSpace(VisitId, ItemId),
+    /// Somebody wants to rent a space. The room answers with [`Entry::SpaceWanted`](super::Entry::SpaceWanted).
+    WantSpace(VisitId, ItemId),
+    /// Somebody ends the rent of a space, if they may.
+    CancelSpace(VisitId, ItemId),
+    /// Somebody has paid for a space, and rents it from now on.
+    LetSpace(ItemId, Lease),
     /// Somebody has this written on a trophy of theirs, which says who they are and when it was as well.
     Engrave(VisitId, ItemId, String),
     /// Somebody does not wait any longer for whoever has to open a box with them.

@@ -24,6 +24,7 @@ use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{
     Asker, Friend, Person, Prospect, Whom, post_table as letters, table as friends,
 };
+use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
@@ -269,6 +270,21 @@ impl Store for MySqlStore {
 
     fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError> {
         furniture::empty(&mut self.database.conn()?, remains)
+    }
+
+    fn let_space(&self, tenancy: &Tenancy) -> Result<Let, StoreError> {
+        furniture::let_space(&mut self.database.conn()?, tenancy)
+    }
+
+    fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
+        furniture::vacate(&mut self.database.conn()?, item, tenant)
+    }
+
+    fn name_of(&self, user: i32) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .database
+            .conn()?
+            .exec_first("SELECT username FROM users WHERE id = ?", (user,))?)
     }
 
     fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {

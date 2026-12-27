@@ -77,8 +77,8 @@ impl<C: Client> Room<C> {
         &self,
         visit: VisitId,
         item: &Item,
-        from: Option<Position>,
-        to: Position,
+        from: Option<&FloorItem>,
+        (to, rotation): (Position, Direction),
     ) -> Result<(), Refusal> {
         let tile = self.ground.layout.tile(to).ok_or(Refusal::NoSpace)?;
         if tile.state() == TileState::Invalid {
@@ -87,6 +87,16 @@ impl<C: Client> Room<C> {
         let visitor = self.visitor(visit).ok_or(Refusal::NoRights)?;
         if visitor.keys.moves_furniture || self.check_rights(visit).is_ok() {
             return Ok(());
+        }
+        if let Some(space) = self.space_of(visit) {
+            let moving = FloorItem {
+                item: item.clone(),
+                position: to,
+                rotation,
+                z: 0.0,
+            };
+            let may = self.may_furnish(visit, space, &moving, from);
+            return may.then_some(()).ok_or(Refusal::NoRights);
         }
         let is_theirs = item.owner.id == visitor.profile.id;
         let mut areas = self.ground.arrangement.floor_items().filter_map(|area| {
@@ -97,7 +107,7 @@ impl<C: Client> Room<C> {
         let (area, settings) = areas.next().ok_or(Refusal::NoRights)?;
         let may_move = is_theirs
             && !item.definition.kind.needs_rights
-            && from.is_none_or(|from| reaches(&settings, area.position, from));
+            && from.is_none_or(|from| reaches(&settings, area.position, from.position));
         may_move.then_some(()).ok_or(Refusal::NoRights)
     }
 

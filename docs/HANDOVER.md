@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Mystery boxes and mystery trophies (`room/mystery.rs`). Read from the Java and tested, not compared with the emulator's own
+Spaces that people rent (`room/letting.rs`), and before that mystery boxes and mystery trophies (`room/mystery.rs`). All of it is read from the Java and tested, not compared with the emulator's own
 classes, and not tried with a real client.
 
 Before that furniture that does something with people: traps, slopes, equipment to work out on, tiles that give an effect, ways out,

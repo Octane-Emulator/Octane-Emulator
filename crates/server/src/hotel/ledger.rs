@@ -58,6 +58,9 @@ impl Hotel {
             Entry::RentAsked(visit, item, article, is_for_good) => {
                 self.rent_asked(visit, room, (item, article), is_for_good, now);
             }
+            Entry::SpaceAsked(visit, space) => self.space_asked(visit, space, now),
+            Entry::SpaceWanted(visit, space) => self.space_wanted(visit, room, space, now),
+            Entry::Vacated(item, tenant) => self.vacated(item, tenant),
             Entry::Unlocked(pair) => self.unlocked(room, pair),
             Entry::WayOut(visit, room) => self.way_out(visit, room, now),
             Entry::Endowed(visit, endowment) => self.endow(visit, endowment, now),
@@ -151,6 +154,9 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::Endowed(..)
         | Entry::WayOut(..)
         | Entry::Unlocked(..)
+        | Entry::SpaceAsked(..)
+        | Entry::SpaceWanted(..)
+        | Entry::Vacated(..)
         | Entry::UsedUp(..)
         | Entry::Awake(..)
         // It is answered once it is written down.

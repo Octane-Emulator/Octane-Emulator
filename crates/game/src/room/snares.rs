@@ -53,6 +53,9 @@ impl<C: Client> Room<C> {
     pub(super) fn is_harmless(&self, who: Who, id: ItemId) -> bool {
         let item = self.ground.arrangement.item(id);
         let Some(item) = item else { return false };
+        if self.is_let_to_others(who, item) {
+            return true;
+        }
         match item.definition.kind.tread {
             Tread::Trap => item.state == AT_REST || !matches!(who, Who::Visitor(_)),
             Tread::Exercise => {

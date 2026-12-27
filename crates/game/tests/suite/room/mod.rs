@@ -12,6 +12,7 @@ mod dimmers;
 mod gates;
 mod heavy;
 mod hoppers;
+mod letting;
 mod machines;
 mod mystery;
 mod neighbours;

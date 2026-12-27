@@ -16,6 +16,8 @@ const BETWEEN_LOOKS: u32 = 60;
 pub(super) struct RentClock {
     /// In cycles that are no whole second yet.
     since_second: u32,
+    /// Whether it was looked at all since the room is open.
+    has_looked: bool,
     /// In cycles, since what has run out was taken away.
     since_look: u32,
 }
@@ -24,6 +26,7 @@ impl<C: Client> Room<C> {
     /// Lets time go by for what is rented. What has run out is gone, though not to the second.
     pub(super) fn run_rents(&mut self, cycles: u32) {
         let clock = &mut self.rents;
+        let is_first = !std::mem::replace(&mut clock.has_looked, true);
         let gone_by = clock.since_second.saturating_add(cycles);
         clock.since_second = gone_by.checked_rem(A_SECOND).unwrap_or(0);
         clock.since_look = clock.since_look.saturating_add(cycles);
@@ -33,6 +36,9 @@ impl<C: Client> Room<C> {
         }
         let seconds = gone_by.div_euclid(A_SECOND);
         self.ground.arrangement.count_down(seconds);
+        if is_first || seconds > 0 {
+            self.end_leases();
+        }
         if !is_time {
             return;
         }

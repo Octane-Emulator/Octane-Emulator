@@ -157,13 +157,17 @@ impl<C: Client> Room<C> {
                 let state = Votes::read(&item.state).switched().state();
                 self.adorn_with(id, state);
             }
-            Details::Values(values @ (Values::MuteArea | Values::HiddenArea)) if has_rights => {
+            Details::Values(values @ (Values::MuteArea | Values::HiddenArea))
+                if has_rights
+                    || (values == Values::HiddenArea && self.is_in_space_of(visit, id)) =>
+            {
                 let state = values.read(&item.state).switched();
                 self.adorn_with(id, state);
                 if has_states && values == Values::MuteArea {
                     self.notice_change(visit, id);
                 }
             }
+            Details::Tenant => self.ask_space(visit, id),
             Details::Mannequin => self.put_on(visit, id),
             Details::Lock => self.propose(visit, id),
             _ => {}

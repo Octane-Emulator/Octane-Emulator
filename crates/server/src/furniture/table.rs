@@ -9,9 +9,10 @@ use polaris_game::furniture::{
     Cracks, Crest, CrestLook, Drawing, Kind, Lights, Limited, Membership, Mount, Nature, Parcel,
     Record, Service, Shuffle, Spot,
 };
-use polaris_game::{Definition, Item, ItemId};
+use polaris_game::{Definition, Item, ItemId, Lease};
 use polaris_persistence::Prepared;
 
+use super::letting::{Hindrance, Let, Tenancy};
 use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem};
 use crate::purse::{Verdict, table::book_within};
@@ -318,6 +319,62 @@ pub(crate) fn extend_rent(
     )?;
     work.commit()?;
     Ok(Some(Extended { until, lines }))
+}
+
+/// Has somebody rent a space in a room, and pay for it. Nothing comes of it when somebody rents it by now, when they rent
+/// another, or when they cannot pay.
+pub(crate) fn let_space(conn: &mut Conn, tenancy: &Tenancy) -> Result<Let, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let (item, lease) = (tenancy.item, tenancy.lease);
+    let state: Option<String> = work.exec_first(
+        "SELECT extra_data FROM items WHERE id = ? FOR UPDATE",
+        (item,),
+    )?;
+    let other: Option<i32> = work.exec_first(
+        "SELECT rent_space_id FROM users_settings \
+         WHERE user_id = ? AND rent_space_endtime >= ? AND rent_space_id <> ? FOR UPDATE",
+        (lease.tenant, tenancy.now, item),
+    )?;
+    let hindrance = if state.is_none_or(|state| Lease::read(&state).holds(tenancy.now)) {
+        Some(Hindrance::Taken)
+    } else {
+        other.map(|_| Hindrance::HasAnother)
+    };
+    if let Some(hindrance) = hindrance {
+        work.rollback()?;
+        return Ok(Err(hindrance));
+    }
+    let mut line = None;
+    if let Some(booking) = &tenancy.booking {
+        let Verdict::Done(lines) = book_within(&mut work, std::slice::from_ref(booking))? else {
+            work.rollback()?;
+            return Ok(Err(Hindrance::TooDear));
+        };
+        line = lines.first().copied();
+    }
+    work.exec_drop(
+        "UPDATE items SET extra_data = ? WHERE id = ?",
+        (lease.state(), item),
+    )?;
+    work.exec_drop(
+        "UPDATE users_settings SET rent_space_id = ?, rent_space_endtime = ? WHERE user_id = ?",
+        (item, lease.until, lease.tenant),
+    )?;
+    work.commit()?;
+    Ok(Ok(line))
+}
+
+/// Somebody does not rent a space any more.
+pub(crate) fn vacate(conn: &mut Conn, item: i32, tenant: i32) -> Result<(), StoreError> {
+    conn.exec_drop(
+        "UPDATE items SET extra_data = '0:0' WHERE id = ? AND extra_data LIKE ?",
+        (item, format!("{tenant}:%")),
+    )?;
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET rent_space_id = 0, rent_space_endtime = 0 \
+         WHERE user_id = ? AND rent_space_id = ?",
+        (tenant, item),
+    )?)
 }
 
 /// Deletes a copy whose rent has run out, unless it has been rented for longer meanwhile.

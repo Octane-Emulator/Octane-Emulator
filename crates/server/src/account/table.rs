@@ -324,6 +324,7 @@ fn account(
         guilds,
         invitations,
         purse,
+        space: (row.get("rent_space_id")?, row.get("rent_space_endtime")?),
         achievement_score: row.get("achievement_score")?,
         respect: Respect {
             received: row.get("respects_received")?,

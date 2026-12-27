@@ -5,6 +5,7 @@
 //! always in exactly one place: in a room, or in its owner's inventory.
 
 pub mod drawing;
+pub mod letting;
 pub mod packet;
 pub mod rental;
 

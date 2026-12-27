@@ -99,6 +99,14 @@ async fn price(client: &mut Client) -> (String, bool, [i32; 3]) {
     (name, is_for_good, costs)
 }
 
+/// Logs somebody in, and waits until it is known what they have with them.
+async fn at_home(world: &World, user: i32) -> Client {
+    let mut client = world.log_in(user).await;
+    client.say(3150, |_| {}).await;
+    client.until(994).await;
+    client
+}
+
 async fn keep_in_room(client: &mut Client, item: i32, is_for_good: bool) {
     client
         .say(1071, |body| {
@@ -129,7 +137,7 @@ fn money(world: &World) -> (i32, i32) {
 #[tokio::test]
 async fn a_week_and_a_lamp_for_good_have_a_price_each() {
     let world = World::with(rented(A_DAY)).await;
-    let mut one = world.log_in(1).await;
+    let mut one = at_home(&world, 1).await;
     // What there is not is not answered.
     ask_price(&mut one, "chair", false).await;
     ask_price(&mut one, "LAMP", false).await;
@@ -142,7 +150,7 @@ async fn a_week_and_a_lamp_for_good_have_a_price_each() {
 #[tokio::test]
 async fn a_lamp_in_the_room_is_kept_for_a_week_and_then_for_good() {
     let world = World::with(rented(A_DAY)).await;
-    let mut one = world.log_in(1).await;
+    let mut one = at_home(&world, 1).await;
     one.go_to(1).await;
     let before = until(&world, 5).unwrap();
     keep_in_room(&mut one, 5, false).await;
@@ -162,7 +170,7 @@ async fn a_lamp_in_the_room_is_kept_for_a_week_and_then_for_good() {
 #[tokio::test]
 async fn a_lamp_somebody_has_with_them_is_kept_as_well() {
     let world = World::with(rented(A_DAY)).await;
-    let mut one = world.log_in(1).await;
+    let mut one = at_home(&world, 1).await;
     let before = until(&world, 6).unwrap();
     // Their own is nobody's to rent.
     keep(&mut one, 7, false).await;
@@ -193,12 +201,12 @@ async fn whoever_cannot_pay_or_may_not_keeps_nothing() {
         tables.furniture.insert(8, lamp);
     })
     .await;
-    let mut one = world.log_in(1).await;
+    let mut one = at_home(&world, 1).await;
     let before = until(&world, 6);
     keep(&mut one, 6, false).await;
     one.breathe().await;
     assert_eq!((until(&world, 6), money(&world)), (before, (2, 50)));
-    let mut two = world.log_in(2).await;
+    let mut two = at_home(&world, 2).await;
     keep(&mut two, 8, false).await;
     two.until(ALERT).await;
 }
@@ -206,7 +214,7 @@ async fn whoever_cannot_pay_or_may_not_keeps_nothing() {
 #[tokio::test]
 async fn what_has_run_out_is_gone_for_good() {
     let world = World::with(rented(1)).await;
-    let mut one = world.log_in(1).await;
+    let mut one = at_home(&world, 1).await;
     one.go_to(1).await;
     // It is looked every half a minute.
     tokio::time::sleep(Duration::from_secs(31)).await;

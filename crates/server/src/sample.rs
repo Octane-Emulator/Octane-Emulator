@@ -52,6 +52,7 @@ pub fn account(id: i32) -> Account {
         guilds: Vec::new(),
         invitations: 0,
         purse: Purse::default(),
+        space: (0, 0),
         achievement_score: 0,
         respect: Respect::default(),
         joined: 0,
