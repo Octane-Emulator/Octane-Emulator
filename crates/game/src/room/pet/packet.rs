@@ -78,7 +78,7 @@ fn write_in_room(packet: &mut PacketWriter, pet: &Pet, unit: &Unit) -> Result<()
     packet.write_bool(matches!(&pet.looks, Looks::Horse(horse) if horse.saddle.is_some()));
     // Whether it is ridden, and whether it can have offspring, be harvested, be revived and breed.
     // The second of those is said of every pet.
-    for flag in [false, false, true, false, false] {
+    for flag in [unit.is_ridden(), false, true, false, false] {
         packet.write_bool(flag);
     }
     packet.write_i32(pet.level());
@@ -96,9 +96,9 @@ fn write_in_room(packet: &mut PacketWriter, pet: &Pet, unit: &Unit) -> Result<()
 /// # Errors
 ///
 /// None that can happen: the packet is of a few bytes, and a colour is short.
-pub fn horse(pet: &Pet, unit: i32) -> Result<Packet, WriteError> {
+pub fn horse(pet: &Pet, unit: &Unit) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(HORSE);
-    for number in [unit, pet.id.get(), pet.species.number, pet.breed] {
+    for number in [unit.id(), pet.id.get(), pet.species.number, pet.breed] {
         packet.write_i32(number);
     }
     packet.write_string(&pet.colour.to_lowercase())?;
@@ -124,8 +124,8 @@ pub fn horse(pet: &Pet, unit: i32) -> Result<Packet, WriteError> {
         packet.write_i32(saddle.palette);
     }
     packet.write_bool(saddle.is_some());
-    // Whether it is ridden.
-    packet.write_bool(false);
+    // The client hides the saddle of one that is.
+    packet.write_bool(unit.is_ridden());
     Packet::seal(packet)
 }
 
@@ -216,7 +216,7 @@ fn write_kept(packet: &mut PacketWriter, pet: &Pet) -> Result<(), WriteError> {
 /// # Errors
 ///
 /// [`WriteError`] when it has a name too long to send.
-pub fn information(pet: &Pet, now: i64, may_ride: bool) -> Result<Packet, WriteError> {
+pub fn information(pet: &Pet, now: i64, may_ride: bool, rides: bool) -> Result<Packet, WriteError> {
     let is_for_all = matches!(&pet.looks, Looks::Horse(horse) if horse.is_for_all);
     let mut packet = PacketWriter::new(INFORMATION);
     packet.write_i32(pet.id.get());
@@ -239,7 +239,8 @@ pub fn information(pet: &Pet, now: i64, may_ride: bool) -> Result<Packet, WriteE
     packet.write_string(&pet.owner.name)?;
     packet.write_i32(0);
     packet.write_bool(may_ride);
-    packet.write_bool(false);
+    // Whether it is they who are on it.
+    packet.write_bool(rides);
     packet.write_i32(0);
     packet.write_i32(i32::from(is_for_all));
     // What there is to say of plants: whether they breed, are grown and are dead, how rare they are,

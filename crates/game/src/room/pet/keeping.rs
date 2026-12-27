@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::companion::Companion;
 use super::packet::{self as pet_packet, NameFault, PetRefusal};
-use super::{Lodging, Pet, PetEntry, PetId, Species, Vocal};
+use super::{Lodging, Looks, Pet, PetEntry, PetId, Species, Vocal};
 use crate::floor::{Direction, Position, Tile};
 use crate::furniture::Rule;
 use crate::room::intent::Act;
@@ -43,6 +43,11 @@ impl<C: Client> Room<C> {
 
     fn house(&mut self, pet: Pet, position: Position, height: f64, facing: Direction) {
         let unit = Unit::new(self.next_unit, position, height, facing);
+        let unit = if matches!(pet.looks, Looks::Horse(_)) {
+            unit.of_horse()
+        } else {
+            unit
+        };
         self.next_unit = self.next_unit.wrapping_add(1);
         self.ground.occupied.insert(position);
         self.companions.push(Companion::new(pet, unit));
@@ -180,6 +185,7 @@ impl<C: Client> Room<C> {
     }
 
     fn send_home(&mut self, id: PetId) {
+        self.throw_off(id, false);
         self.with_companion(id, Companion::leave_off);
         let Some(index) = self.companions.iter().position(|c| c.pet.id == id) else {
             return;
@@ -209,7 +215,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let is_taken = to != from && self.ground.occupied.contains(to);
-        if !has_rights || !tile.is_walkable() || is_taken {
+        if !has_rights || !tile.is_walkable() || is_taken || self.is_ridden(id) {
             return;
         }
 
@@ -222,15 +228,6 @@ impl<C: Client> Room<C> {
         });
         self.tell_where_pet_is(id);
         self.write_down_pet(id);
-    }
-
-    /// Shows somebody how a pet is.
-    pub(in crate::room) fn inspect_pet(&self, visit: VisitId, id: PetId, now: i64) {
-        if let Some(companion) = self.companion(id) {
-            // Nobody can ride yet, whatever is on its back.
-            let packet = pet_packet::information(&companion.pet, now, false);
-            self.tell_one(visit, packet);
-        }
     }
 
     /// Shows somebody what a pet can be told to do, if it listens to them.

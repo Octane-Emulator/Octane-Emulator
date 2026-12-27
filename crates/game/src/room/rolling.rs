@@ -15,7 +15,7 @@ use super::wired::Who;
 use super::{Entry, Room};
 use crate::floor::{Direction, Position, Tile, TileState};
 use crate::furniture::{Conduct, FloorItem, Footing, Gate, Goods, ItemId, Nature, Tread};
-use crate::walking::{Status, StatusRecord, Unit};
+use crate::walking::{IN_THE_SADDLE, Status, StatusRecord, Unit};
 
 /// How many cycles go by before what has been rolled somewhere is written down: half a minute.
 const WRITE_DOWN_EVERY: u32 = 60;
@@ -482,7 +482,7 @@ impl<C: Client> Room<C> {
         };
         let mut taken: usize = 0;
         for who in self.everybody_on(from) {
-            if turn.people.contains(&who) {
+            if turn.people.contains(&who) || matches!(who, Who::Pet(id) if self.is_ridden(id)) {
                 continue;
             }
             if taken >= self.settings.rollers.carries {
@@ -491,7 +491,7 @@ impl<C: Client> Room<C> {
             let Some(unit) = self.unit_of(who) else {
                 continue;
             };
-            let is_lifted = !is_onto_roller && height > unit.height() + ABOUT_AS_HIGH;
+            let is_lifted = !is_onto_roller && height > unit.foot() + ABOUT_AS_HIGH;
             let is_kept_out = top.as_ref().is_some_and(|top| {
                 self.passages
                     .iter()
@@ -511,6 +511,7 @@ impl<C: Client> Room<C> {
             if is_walking || self.ground.occupied.contains(to) {
                 continue;
             }
+            let height = self.roll_horse(who, roller.item.id, (from, to), height, records);
             self.tell(room_packet::leapt(
                 id,
                 Some(roller.item.id),
@@ -532,6 +533,33 @@ impl<C: Client> Room<C> {
                 due: Countdown::of(cycles_at(speed)),
             });
         }
+    }
+
+    /// Has the horse somebody is on go along before them. Gives back how high they are to come.
+    fn roll_horse(
+        &mut self,
+        who: Who,
+        roller: ItemId,
+        (from, to): (Position, Position),
+        height: f64,
+        records: &mut Vec<StatusRecord>,
+    ) -> f64 {
+        let Who::Visitor(visit) = who else {
+            return height;
+        };
+        let horse = self.companions.iter().find(|c| c.rider == Some(visit));
+        let Some((pet, id, was)) = horse.map(|c| (c.pet.id, c.unit.id(), c.unit.height())) else {
+            return height;
+        };
+        records.retain(|record| record.id != id);
+        self.tell(room_packet::leapt(
+            id,
+            Some(roller),
+            (from, was),
+            (to, height),
+        ));
+        self.ride(Who::Pet(pet), to, height);
+        height + IN_THE_SADDLE
     }
 
     /// Whether something on a roller can be on the square in front with all of it.

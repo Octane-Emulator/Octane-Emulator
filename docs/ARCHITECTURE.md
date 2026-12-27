@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 577 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 587 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 872 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 873 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -945,7 +945,7 @@ where the emulator walks a hash map whose order changes from run to run, and sto
 its path, where the emulator keeps the old squares and could walk them after a roller moved it.
 
 What stands on the floor reaches the walkers through `walking/surface.rs`: how high a square is, and
-whether somebody can walk, sit or lie there. Riding is not here yet.
+whether somebody can walk, sit or lie there. Somebody on a horse walks one higher (`Bond` in `walking/unit.rs`).
 
 ## A running room
 
@@ -1205,7 +1205,7 @@ Where this differs from the emulator, on purpose:
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks, by the stone, by building slopes, by working out, and by playing and buying music; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: what is achieved by jumping over fences; `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks, by the stone, by building slopes, by working out, and by playing and buying music; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 
@@ -1375,6 +1375,9 @@ hotels and were told the same, but for where pets stroll to, which is drawn, and
 | A pet that cannot get to its toy any more | plays with nothing for ever | is free again |
 | A pet nobody has told anything since the room was loaded | counts as told to be free, and never looks for a toy | looks for one when it is bored |
 | Being told to play where the pet comes across the toy | costs more and teaches more than walking onto it does | is the same |
+| Somebody who gets on a horse | goes to the first free square around it | goes to the nearest that is straight beside it, as for scratching it |
+| Where a horse and its rider are | is told in two packets | is told in one |
+| Wired that moves a rider by themselves | has the horse slide along | has the horse there a cycle later at most, without sliding |
 | A saddle taken off a horse | is made before the horse loses it | is made afterwards, so that nobody waits; if the database fails, it is lost and that is reported |
 | A saddle whose furniture the hotel no longer has | can never be taken off, or is any other saddle if nobody knows which it was | is any other saddle in both cases |
 | A pet whose kind the hotel knows nothing of | is a dog | is drawn as what it is, and can do nothing |
@@ -1392,7 +1395,18 @@ on a horse of one's own, whether it is in the room or not. What it does is in it
 `customparams`. A dyed horse keeps its marking. A saddle comes back when another takes its place or when it is
 taken off. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: riding, breeding and monster plants, which are left alone in the database; what is fed to
+**Whoever rides is who walks** (`room/pet/riding.rs`). The horse knows its rider, and that is all there is to it: each cycle, after
+everybody has taken their step, it is put under them, one lower, whatever it was that moved them. While it is ridden it has no
+turn of its own. Riders neither sit nor lie down, walk no faster than others, wear nothing but what the saddle gives them,
+and teleporters do nothing with them.
+
+**Fences are for horses** (`room/fence.rs`). To everybody else their squares are taken. A rider who comes straight at one has the bar
+taken out of their way, so that the step after it goes over two squares while the horse jumps; one who comes at it from
+aside knocks it. Somebody who stops at the bar is only sent on if the square before or behind it is no part of the
+fence, as those squares count as taken there too; that is so in the emulator. Riding and fences were read from the Java
+and tested, not compared with the emulator's own classes.
+
+Not here yet: breeding and monster plants, which are left alone in the database; what is fed to
 pets and what they retire to; football and swimming; the achievements and quests that come of looking after
 them; toys that only pets can walk on; and buying one, as there is no shop.
 

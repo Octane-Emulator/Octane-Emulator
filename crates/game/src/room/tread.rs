@@ -37,6 +37,11 @@ impl<C: Client> Room<C> {
     /// Gives somebody something to hold, or an effect, which lasts for some cycles or until they get another.
     /// Pets get nothing.
     pub(super) fn give(&mut self, who: Who, goods: Goods, what: i32, lasts: Option<u32>) {
+        if let (Who::Visitor(visit), Goods::Effect) = (who, goods)
+            && self.saddle_effect(visit).is_some_and(|only| only != what)
+        {
+            return;
+        }
         let (unit, bearing) = match who {
             Who::Visitor(visit) => {
                 let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {

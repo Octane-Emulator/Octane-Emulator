@@ -81,11 +81,16 @@ impl Ground {
             Some(Some(pillow)) => pillow.position,
             Some(None) => return false,
         };
+        let is_over = unit.goes_over();
+        let fence = self.arrangement.fence(goal).filter(|_| is_over.is_some());
+        let is_beside_bar = fence.is_some_and(|fence| !fence.is_bar);
         let is_goal = self.layout.tile(goal).is_some_and(|tile| {
             // A hole in the floor passes here for a place to go to, being bare. There is no way to
             // it, so whoever is about to set off somewhere else stays where they are instead.
             let is_something_else = self.arrangement.surface(tile).cover == Cover::Other;
-            tile.is_walkable() || (!is_something_else && !self.occupied.contains(goal))
+            tile.is_walkable()
+                || is_beside_bar
+                || (!is_something_else && !self.occupied.contains(goal))
         });
         if is_goal {
             unit.send_to(&mut self.search, &floor, &self.rules, goal);
@@ -109,7 +114,7 @@ impl Ground {
         self.occupied.remove(unit.position());
         unit.leap(to, height);
         self.occupied.insert(to);
-        Some(height)
+        Some(unit.height())
     }
 
     /// Some square of the floor, whether somebody is on it or not. In a room with little floor there may
@@ -163,6 +168,17 @@ impl Ground {
         self.nearest_beside(straight, other, from)
     }
 
+    /// The first square around another where somebody can go, beginning in the north.
+    pub(super) fn first_beside(&self, other: Position) -> Option<Position> {
+        (0..8)
+            .filter_map(|turn| self.layout.step(other, Direction::from_rotation(turn), 0))
+            .find(|&square| {
+                let tile = self.layout.tile(square);
+                let is_open = tile.is_some_and(|tile| tile.state() == TileState::Open);
+                is_open && !self.occupied.contains(square)
+            })
+    }
+
     fn nearest_beside(
         &self,
         sides: &[Direction],
@@ -199,6 +215,11 @@ impl Ground {
         self.layout
             .tile(square)
             .is_some_and(|tile| matches!(tile.state(), TileState::Open | TileState::Sit))
+    }
+
+    /// Whether somebody may be on a square in any way.
+    pub(super) fn may_stand_or_lie(&self, square: Position) -> bool {
+        self.layout.tile(square).is_some_and(may_go_to)
     }
 
     /// Whether people may walk diagonally from now on.

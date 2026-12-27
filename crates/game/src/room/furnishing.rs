@@ -302,6 +302,7 @@ impl<C: Client> Room<C> {
         self.cracked.retain(|cracked| cracked.item != id);
         self.spending.retain(|&other| other != id);
         self.stop_work(id);
+        self.take_fence_down(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.stir(&taken.item);
             if floats(&taken.item) {
@@ -704,7 +705,7 @@ impl<C: Client> Room<C> {
                 .top(position, None)
                 .is_none_or(|top| top.item.id == lift.item.id);
             let tile = self.ground.layout.tile(position);
-            unit.stand_at(match tile {
+            unit.stand_on(match tile {
                 Some(tile) if !is_on_top => tile.stack_height(),
                 _ => lift.top(),
             });

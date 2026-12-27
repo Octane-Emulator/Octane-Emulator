@@ -6,8 +6,16 @@ use std::sync::Arc;
 use super::crest::Crest;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature, Rule};
-use crate::floor::{Layout, Position, Tile, TileState};
+use crate::floor::{Direction, Layout, Position, Tile, TileState};
 use crate::walking::{Cover, Rest, Seat, Surface};
+
+/// A fence for horses, as one finds it on one of its squares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Fence {
+    pub(crate) item: ItemId,
+    /// Whether its bar is over this square.
+    pub(crate) is_bar: bool,
+}
 
 /// How much room there has to be under something for people to walk there.
 const HEADROOM: f64 = 1.5;
@@ -365,6 +373,9 @@ impl Arrangement {
 
     fn state(&self, tile: &Tile) -> TileState {
         let position = tile.position();
+        if self.fence(position).is_some() {
+            return TileState::Blocked;
+        }
         if self
             .at(position)
             .any(|item| item.item.definition.allows_lying)
@@ -394,6 +405,21 @@ impl Arrangement {
         } else {
             TileState::Blocked
         }
+    }
+
+    /// The fence on a square, if there is one.
+    pub(crate) fn fence(&self, position: Position) -> Option<Fence> {
+        let mut items = self.at(position);
+        let fence = items.find(|item| item.item.definition.kind.nature == Nature::Fence)?;
+        let corner = fence.position;
+        Some(Fence {
+            item: fence.item.id,
+            is_bar: match fence.rotation {
+                Direction::East => position.x == corner.x + 1,
+                Direction::South => position.y == corner.y + 1,
+                _ => false,
+            },
+        })
     }
 
     /// Whether people may walk under something that is high enough.
@@ -572,7 +598,7 @@ fn rest(seat: &FloorItem, position: Position) -> Rest {
 /// Lying in a bed, one faces one of only two ways: the client draws the other two the same.
 fn lying(bed: &FloorItem, pillow: Position) -> Rest {
     Rest {
-        facing: crate::floor::Direction::from_rotation(i32::from(bed.rotation.rotation() % 4)),
+        facing: Direction::from_rotation(i32::from(bed.rotation.rotation() % 4)),
         ..rest(bed, pillow)
     }
 }

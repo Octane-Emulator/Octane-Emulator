@@ -101,6 +101,9 @@ impl<C: Client> Room<C> {
 
     /// Somebody uses a booth. If they are not before it they walk there first.
     pub(super) fn board(&mut self, visit: VisitId, id: ItemId) {
+        if self.rides(visit) {
+            return;
+        }
         if let Some(which) = self.teleporter_of(id).filter(|which| which.is_hopper()) {
             return self.use_hopper(visit, id, which);
         }
@@ -172,6 +175,9 @@ impl<C: Client> Room<C> {
             return;
         };
         let (which, at) = (teleporter(item), item.position);
+        if self.rides(visit) {
+            return;
+        }
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };

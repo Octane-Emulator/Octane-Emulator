@@ -275,6 +275,8 @@ pub enum Nature {
     EffectBox,
     /// It keeps what is said in it.
     Tent,
+    /// Horses jump over it, and nobody else can.
+    Fence,
     /// It has something to say when somebody says something near it.
     Talker,
     /// Whoever wears a helmet of a viking, and owns it, hews at it.
@@ -424,6 +426,7 @@ impl Nature {
             "pyramid" => Self::Pyramid,
             "fx_box" => Self::EffectBox,
             "tent" => Self::Tent,
+            "obstacle" => Self::Fence,
             "talking_furni" => Self::Talker,
             "viking_cotie" => Self::Runestone,
             "achievement_resolution" => Self::Promise,

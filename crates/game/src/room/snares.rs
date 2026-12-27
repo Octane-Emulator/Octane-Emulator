@@ -220,7 +220,7 @@ impl<C: Client> Room<C> {
             .visitor(visit)
             .is_some_and(|visitor| visitor.unit.goal() == item.position && !visitor.is_travelling);
         let room = Values::Link.read(&item.item.state).number("internalLink");
-        if ends_here && room > 0 {
+        if ends_here && room > 0 && !self.rides(visit) {
             self.ledger.enter(Entry::WayOut(visit, room));
         }
     }

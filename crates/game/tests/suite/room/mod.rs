@@ -29,6 +29,7 @@ mod pets;
 mod plants;
 mod renting;
 mod revisions;
+mod riding;
 mod rolling;
 mod ruling;
 mod running;

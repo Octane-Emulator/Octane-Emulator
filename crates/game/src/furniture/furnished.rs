@@ -12,6 +12,8 @@ pub struct FurnishedFloor<'a> {
     occupied: &'a Occupied,
     /// A square whoever walks may cross though nobody else may.
     crossing: Option<Position>,
+    /// Whether they can go onto fences, and if so, over their bars as well.
+    goes_over: Option<bool>,
 }
 
 impl<'a> FurnishedFloor<'a> {
@@ -27,14 +29,16 @@ impl<'a> FurnishedFloor<'a> {
             arrangement,
             occupied,
             crossing: None,
+            goes_over: None,
         }
     }
 
     /// The floor as somebody finds it who may cross a square that nobody else may.
     #[must_use]
-    pub const fn crossed_by(self, unit: &Unit) -> Self {
+    pub fn crossed_by(self, unit: &Unit) -> Self {
         Self {
             crossing: unit.may_cross(),
+            goes_over: unit.goes_over(),
             ..self
         }
     }
@@ -59,6 +63,10 @@ impl Grid for FurnishedFloor<'_> {
 
     fn may_override(&self, position: Position) -> bool {
         self.crossing == Some(position)
+            || self.goes_over.is_some_and(|over_bars| {
+                let fence = self.arrangement.fence(position);
+                fence.is_some_and(|fence| over_bars || !fence.is_bar)
+            })
     }
 
     fn surface(&self, position: Position) -> Surface {

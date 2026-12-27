@@ -1,9 +1,10 @@
-//! What people do about the looks of their horses.
+//! What people do with horses.
 
 use std::sync::Arc;
 
 use polaris_game::PetId;
 use polaris_game::room::pet::{Attire, Horse, Looks, Saddle};
+use polaris_protocol::PacketReader;
 use polaris_server::sample;
 
 use crate::memory::Tables;
@@ -13,6 +14,8 @@ use crate::world::{Client, World};
 const HAS: u16 = 994;
 const LOOKS: u16 = 1924;
 const REMOVED: u16 = 159;
+const WEARS: u16 = 1167;
+const RIDE: u16 = 1036;
 const HORSE: i32 = 6;
 
 const fn saddle(article: i32) -> Saddle {
@@ -115,4 +118,31 @@ async fn nobody_does_up_the_horse_of_another() {
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     assert_eq!(world.change(|tables| (worn(tables), owned(tables))), before);
     assert_eq!(before.0, (sample::pet(HORSE, 1).breed, None, false));
+}
+
+#[tokio::test]
+async fn somebody_rides_their_horse_and_gets_off() {
+    let world = World::with(|tables| {
+        stable(tables);
+        let (_, lodging) = tables.pets.get_mut(&PetId::new(HORSE)).unwrap();
+        if let Looks::Horse(horse) = &mut lodging.pet.looks {
+            horse.saddle = Some(saddle(21));
+        }
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    let mut worn = Vec::new();
+    for gets_on in [true, false] {
+        one.say(RIDE, |body| {
+            body.write_i32(HORSE);
+            body.write_bool(gets_on);
+        })
+        .await;
+        let packet = one.until(WEARS).await;
+        let mut body = PacketReader::new(&packet);
+        body.read_i32().unwrap();
+        worn.push(body.read_i32().unwrap());
+    }
+    assert_eq!(worn, [77, 0]);
 }

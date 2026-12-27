@@ -5,6 +5,7 @@ use std::sync::Arc;
 use polaris_game::furniture::FloorItem;
 use polaris_game::room::pet::packet as pet_packet;
 use polaris_game::room::pet::{Attire, Grooming, Horse, Lodging, Looks, PetEntry, Saddle};
+use polaris_game::walking::Unit;
 use polaris_game::{
     Arrangement, Command, Direction, Entry, Item, ItemId, Pet, PetId, Rights, Room, Settings,
     VisitId,
@@ -182,7 +183,11 @@ fn the_owner_says_whether_anybody_may_ride() {
 #[test]
 fn a_client_is_told_how_a_horse_looks() {
     let told = |saddle| {
-        let packet = pet_packet::horse(&horse(saddle), 4).unwrap();
+        let packet = pet_packet::horse(
+            &horse(saddle),
+            &Unit::new(4, at(0, 0), 0.0, Direction::North),
+        )
+        .unwrap();
         let mut body = PacketReader::new(&packet.frame()[6..]);
         let mut numbers: Vec<i32> = (0..4).map(|_| body.read_i32().unwrap()).collect();
         assert_eq!(body.read_string().unwrap(), "ffffff");

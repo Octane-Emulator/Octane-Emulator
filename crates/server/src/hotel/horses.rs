@@ -1,4 +1,4 @@
-//! What people do about the looks of their horses.
+//! What people do with horses.
 
 use polaris_game::room::pet::Grooming;
 use polaris_game::{Command, ItemId, PetId, VisitId};
@@ -20,12 +20,13 @@ pub struct Unsaddled {
 }
 
 impl Hotel {
-    /// Somebody does something about the looks of a horse in the room they are in.
+    /// Somebody does something with a horse in the room they are in.
     pub(super) fn with_horse(&mut self, id: ConnectionId, horse: PetId, request: HorseRequest) {
         let Some((room, visit)) = self.whereabouts(id) else {
             return;
         };
         let grooming = match request {
+            HorseRequest::Ride => Grooming::Ride,
             HorseRequest::OpenOrClose => Grooming::OpenOrClose,
             HorseRequest::Unsaddle => Grooming::Unsaddle(self.catalogue.first_like("horse_saddle")),
             HorseRequest::Use(item) => {

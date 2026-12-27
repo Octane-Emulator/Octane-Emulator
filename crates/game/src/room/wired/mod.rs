@@ -520,7 +520,8 @@ impl<C: Client> Room<C> {
         let people = people.map(|v| (Who::Visitor(v.visit), v.unit.position()));
         let bots = self.residents.iter();
         let bots = bots.map(|r| (Who::Bot(r.bot.id), r.unit.position()));
-        let pets = self.companions.iter();
+        // A horse with somebody on it does not count as walking.
+        let pets = self.companions.iter().filter(|c| c.rider.is_none());
         let pets = pets.map(|c| (Who::Pet(c.pet.id), c.unit.position()));
         Whereabouts(people.chain(bots).chain(pets).collect())
     }
@@ -538,6 +539,9 @@ impl<C: Client> Room<C> {
                     self.turn_away(who, from, gate);
                 }
                 continue;
+            }
+            if let Who::Visitor(visit) = who {
+                self.ride_over(visit, from, to);
             }
             let arrangement = &self.ground.arrangement;
             let left = arrangement.top(from, None);

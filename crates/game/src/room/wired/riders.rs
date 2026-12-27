@@ -15,7 +15,7 @@ use crate::furniture::FloorItem;
 use crate::furniture::wired::{Bend, Extra, Shape};
 use crate::room::visitor::Client;
 use crate::room::{Room, packet};
-use crate::walking::{Status, Unit};
+use crate::walking::{IN_THE_SADDLE, Status, Unit};
 
 /// How far above or below a piece somebody may be who is said to be on it.
 const REACH: f64 = 0.1;
@@ -132,7 +132,7 @@ impl<C: Client> Room<C> {
     /// Whether somebody is on a piece, and not on something that lies on it.
     fn is_right_on(&self, piece: &FloorItem, unit: &Unit) -> bool {
         let top = self.ground.arrangement.top(unit.position(), None);
-        let z = unit.height();
+        let z = unit.foot();
         top.is_some_and(|top| top.item.id == piece.item.id)
             || (z - surface(piece, unit, z)).abs() <= REACH
     }
@@ -171,6 +171,8 @@ impl<C: Client> Room<C> {
     /// down with.
     fn standing_on(&self, piece: &FloorItem, foot: &FloorItem) -> Vec<Rider> {
         let is_held_up = |who: Who, unit: &Unit| match who {
+            // It goes along with whoever is on it.
+            Who::Pet(_) if unit.is_ridden() => false,
             Who::Pet(_) => {
                 let top = self.ground.arrangement.top(unit.position(), None);
                 top.is_some_and(|top| top.item.id == piece.item.id)
@@ -293,6 +295,21 @@ impl<C: Client> Room<C> {
         } else {
             unit.hold_back(until);
             self.ride(rider.who, to, z);
+        }
+        let horse = match rider.who {
+            Who::Visitor(visit) => self.horse_of(visit),
+            _ => None,
+        };
+        if let Some(horse) = horse {
+            let under = |(at, z): (Position, f64)| (at, z - IN_THE_SADDLE);
+            let (from, to) = (under(ride.from), under(ride.to));
+            let unit = horse.unit.id();
+            self.wired.news.ride(Ride {
+                unit,
+                from,
+                to,
+                ..ride
+            });
         }
         self.wired.news.ride(ride);
     }

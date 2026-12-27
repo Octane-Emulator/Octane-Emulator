@@ -19,7 +19,7 @@
 //!
 //! # What waits
 //!
-//! Horses can be done up, and not ridden. There is no breeding, no football, and there are no
+//! Horses can be done up and ridden. There is no breeding, no football, and there are no
 //! monster plants.
 
 pub mod packet;
@@ -31,6 +31,7 @@ mod keeping;
 mod living;
 mod obeying;
 mod performing;
+mod riding;
 mod species;
 mod speech;
 mod trick;

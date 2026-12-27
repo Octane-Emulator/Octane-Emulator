@@ -4,6 +4,7 @@ use polaris_game::{ItemId, PetId};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 const USE_ON: Header = Header::new(1328);
+const RIDE: Header = Header::new(1036);
 const UNSADDLE: Header = Header::new(186);
 const OPEN_OR_CLOSE: Header = Header::new(1472);
 
@@ -12,6 +13,8 @@ const OPEN_OR_CLOSE: Header = Header::new(1472);
 pub enum HorseRequest {
     /// To use a piece of furniture on it.
     Use(ItemId),
+    /// To get on it, or off the one they are on. The client says which of the two, which counts for nothing.
+    Ride,
     /// To take its saddle off.
     Unsaddle,
     /// To let anybody ride it, or nobody but its owner any more.
@@ -26,6 +29,7 @@ impl HorseRequest {
     ) -> Result<Option<(PetId, Self)>, ReadError> {
         let request = match header {
             USE_ON => Self::Use(ItemId::new(body.read_i32()?)),
+            RIDE => Self::Ride,
             UNSADDLE => Self::Unsaddle,
             OPEN_OR_CLOSE => Self::OpenOrClose,
             _ => return Ok(None),

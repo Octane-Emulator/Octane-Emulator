@@ -187,7 +187,7 @@ fn a_pet_is_told_of_as_the_emulator_tells_of_it() {
     }
     for mut line in lines("information") {
         let pet = line.pet();
-        let ours = packet::information(&pet, line.read(), line.read());
+        let ours = packet::information(&pet, line.read(), line.read(), false);
         assert_eq!(hex(&ours.unwrap()), line.text(), "{pet:#?}");
         compared += 1;
     }

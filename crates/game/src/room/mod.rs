@@ -45,6 +45,7 @@ mod command;
 mod cracking;
 mod curios;
 mod dimming;
+mod fence;
 mod furnishing;
 mod gate;
 mod gift;
@@ -247,18 +248,19 @@ pub struct Room<C> {
     shots: Vec<heavy::Shot>,
     /// Who is in a trap.
     snared: Vec<snares::Snared>,
-    /// How long it has been since the rents were last gone through.
     /// The plants.
     bed: plants::Bed,
     /// The jukebox, and what plays.
     music: music::Music,
     /// What is on each screen that shows something.
     screens: HashMap<ItemId, screens::Showing>,
+    /// How long it has been since the rents were last gone through.
     rents: renting::RentClock,
     /// Who is on their way through a gate.
     passages: Vec<passage::Passage>,
     /// Who is on their way through a teleporter.
     journeys: Vec<journey::Journey>,
+    fences: fence::Fences,
     /// What is told of people at the end of the cycle, after where everybody is, each by itself.
     afterwards: Vec<StatusRecord>,
     /// How long until the pets are written down again.
@@ -320,6 +322,7 @@ impl<C: Client> Room<C> {
             rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
+            fences: fence::Fences::default(),
             afterwards: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
@@ -502,7 +505,9 @@ impl<C: Client> Room<C> {
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
-        if !visitor.clicks.admit(to) {
+        if !visitor.clicks.admit(to)
+            || (!visitor.leaps && fence::is_jumping(&self.companions, visit))
+        {
             return;
         }
         let walked = visitor.walk(&mut self.ground, to);
@@ -522,6 +527,7 @@ impl<C: Client> Room<C> {
         }
         if let Some(leap) = walked.leapt {
             self.tread(Who::Visitor(visit), leap.from.0, leap.to.0);
+            self.bring_horses_at_once();
         }
     }
 
@@ -552,7 +558,9 @@ impl<C: Client> Room<C> {
             }
             news.extend(visitor.bearing.pass(unit, cycles, self.settings.hold_for));
             news.extend(visitor.bearing.pass_effect(unit, cycles));
-            if let Some(to) = visitor.clicks.renew() {
+            if let Some(to) = visitor.clicks.renew()
+                && !fence::is_jumping(&self.companions, visitor.visit)
+            {
                 let walked = visitor.walk(&mut self.ground, to);
                 news.extend(walked.woke.then(|| packet::user_idle(unit, false)));
                 let leap = walked.leapt;
@@ -599,6 +607,7 @@ impl<C: Client> Room<C> {
             }
         }
 
+        self.bring_horses(&mut records);
         for packet in news {
             self.tell(packet);
         }
@@ -629,6 +638,7 @@ impl<C: Client> Room<C> {
             let Some(index) = self.visitors.iter().position(|v| v.visit == who) else {
                 continue;
             };
+            self.dismount(who, false);
             let visitor = self.visitors.remove(index);
             let last_at = visitor.unit.position();
             self.ground.occupied.remove(last_at);
@@ -874,6 +884,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.tend_plants();
         self.run_rollers(cycles);
         self.run_journeys(cycles);
+        self.run_fences(cycles);
         let before = self.whereabouts_now();
         let mut records = self.take_turns(cycles);
         self.notice_steps(&before);

@@ -302,7 +302,7 @@ pub enum Command<C> {
     AskPet(VisitId, PetId),
     /// Somebody calls a pet something else, by a name the hotel has nothing against.
     RenamePet(VisitId, PetId, String),
-    /// Somebody does something about the looks of a horse.
+    /// Somebody does something with a horse.
     Groom(VisitId, PetId, Grooming),
     /// Somebody has other words for what pets can do from now on.
     NameTricks(VisitId, Words),

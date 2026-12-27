@@ -19,6 +19,8 @@ pub(super) struct Intent {
 pub(super) enum Act {
     /// Scratching a pet.
     Scratch(PetId),
+    /// Getting on a horse.
+    Mount(PetId),
     /// Giving a pet what they hold.
     HandOver(PetId),
     /// Giving somebody else what they hold.
@@ -35,6 +37,16 @@ pub(super) enum Act {
     Crack(ItemId),
     /// Stepping into a teleporter.
     Board(ItemId),
+}
+
+impl Intent {
+    pub(super) const fn new(goal: Position, act: Act) -> Self {
+        Self { goal, act }
+    }
+
+    pub(super) const fn act(self) -> Act {
+        self.act
+    }
 }
 
 impl<C: Client> Room<C> {
@@ -97,6 +109,7 @@ impl<C: Client> Room<C> {
     fn perform(&mut self, visit: VisitId, act: Act) {
         match act {
             Act::Scratch(pet) => self.reach_pet(visit, pet),
+            Act::Mount(horse) => self.mount(visit, horse),
             Act::HandOver(pet) => self.give_pet(visit, pet),
             Act::HandTo(whom) => self.hand_to(visit, whom),
             Act::Fill(bowl) => self.fill(bowl),

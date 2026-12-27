@@ -23,9 +23,11 @@ pub enum Attire {
     Saddle(Saddle),
 }
 
-/// Something somebody does about the looks of a horse of theirs, or about who may ride it.
+/// Something somebody does with a horse. But for riding, it has to be theirs.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Grooming {
+    /// They get on it, or off the one they are on.
+    Ride,
     /// They use something that is in the room.
     With(ItemId),
     /// They use something of their own that is in no room.
@@ -57,7 +59,7 @@ const fn dyed(coat: i32, colour: i32) -> i32 {
 }
 
 impl<C: Client> Room<C> {
-    /// Somebody does something about the looks of a horse, if it is theirs.
+    /// Somebody does something with a horse.
     pub(in crate::room) fn groom(&mut self, visit: VisitId, id: PetId, grooming: Grooming) {
         let user = self.visitor(visit).map(|visitor| visitor.profile.id);
         let horse = self.companion(id).map(|companion| &companion.pet);
@@ -65,13 +67,15 @@ impl<C: Client> Room<C> {
             Some(horse.owner.id) == user && matches!(horse.looks, Looks::Horse(_))
         });
         match grooming {
+            Grooming::Ride => self.ride_or_get_off(visit, id),
             Grooming::WithOwn(item) => {
                 let attire = item.definition.service.attire;
                 let attire = attire.filter(|_| is_theirs && item.rented_for < 0);
                 if let Some((attire, user)) = attire.zip(user) {
+                    self.dress_horse(user, id, attire);
+                    // The room has seen it by the time that they are told.
                     self.ledger
                         .enter(Entry::Pet(PetEntry::WornOut(visit, item.id)));
-                    self.dress_horse(user, id, attire);
                     self.ledger.enter(Entry::Discarded(item.id));
                 } else {
                     self.ledger.enter(Entry::Refused(visit, item.id));
@@ -92,8 +96,16 @@ impl<C: Client> Room<C> {
             Grooming::Unsaddle(otherwise) => self.unsaddle(id, otherwise),
             Grooming::OpenOrClose => {
                 self.change_horse(id, |_, horse| horse.is_for_all = !horse.is_for_all);
+                let horse = self.companion(id);
+                let is_shut = horse.is_some_and(|horse| {
+                    horse.rider != Some(visit)
+                        && matches!(&horse.pet.looks, Looks::Horse(looks) if !looks.is_for_all)
+                });
+                if is_shut {
+                    self.throw_off(id, true);
+                }
                 if let Some(horse) = self.companion(id) {
-                    self.tell_one(visit, pet_packet::horse(&horse.pet, horse.unit.id()));
+                    self.tell_one(visit, pet_packet::horse(&horse.pet, &horse.unit));
                 }
             }
         }
@@ -122,6 +134,9 @@ impl<C: Client> Room<C> {
         let Looks::Horse(horse) = &pet.looks else {
             return;
         };
+        if self.is_ridden(id) {
+            return;
+        }
         let user = pet.owner.id;
         let article = horse.saddle.map(|saddle| saddle.article);
         let known = article.filter(|&article| article > 0);
@@ -148,7 +163,7 @@ impl<C: Client> Room<C> {
     /// Shows everybody how a horse looks.
     fn show_horse(&self, id: PetId) {
         if let Some(horse) = self.companion(id) {
-            self.tell(pet_packet::horse(&horse.pet, horse.unit.id()));
+            self.tell(pet_packet::horse(&horse.pet, &horse.unit));
         }
     }
 }
