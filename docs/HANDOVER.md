@@ -20,15 +20,46 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Links ("Wired" in ARCHITECTURE.md): furniture that a stack in one room sends messages and frames through to stacks in others, the
+The rest of furniture that stands on its own. What each piece does and where it differs is in "Furniture" and "Pets" of
+ARCHITECTURE.md; the last pieces, latest first:
+
+- the effects somebody has, and wearing one (`effect/closet.rs` in `server`)
+- riding (`room/pet/riding.rs`), the fences that horses jump over (`room/fence.rs`) and what horses wear (`room/pet/attire.rs`)
+- tents and furniture that talks, plants to water, screens with videos, the jukebox
+- furniture in any colour, spaces to rent, mystery boxes
+
+All of these were read from the Java and tested, not compared with the emulator's own classes. Nothing of furniture was tried
+with a real client. How each earlier piece was checked is in the older versions of this file and in the commits.
+
+What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
+
+Beside that, links ("Wired" in ARCHITECTURE.md): furniture that a stack in one room sends messages and frames through to stacks in others, the
 five boxes for that, and the window in which owners put their Links on networks. Before that messages that have things written
 into them, what is said and taken apart, and variables with levels, times and names.
+
+## Known of wired
+
+Whether people have slid all the way is told apart from where they are: `Unit::shift` puts them there, and
+`Unit::report` says nothing of it until the pulse they were to keep still for is over. Whatever moves people next
+has to go through `pushing.rs` for that.
+
+Clients hear where people have stepped at the end of a cycle: `take_turns` says who, and `Room::tell_of_steps` where. Whoever
+is told of otherwise by then has to be taken off that list, as those are whom a roller takes along.
+
+`furniture/wired/variable/built_in.rs` says what there is and what can be done with it, and `room/wired/variables/facts/`
+what it is worth. Something new the hotel comes to have, such as teams or trades, is read there, and its row is on the
+list already.
+
+Clients are told of one thing that happens at a time, and only once all of it is done: whatever wired does goes through
+`news.rs`. An effect that waits alone is the exception (`tell_at_once`), so anything new that tells clients something has
+to call that as well.
 
 What goes from one room to another goes by the hotel: the room enters it in its ledger (`Entry::Sent`), `hotel/links.rs` says
 where it comes out, and the other room is told (`Command::Deliver`). Variables that several rooms share want the same way.
 
 Whatever takes a Link out of a room, or changes who has rights in one, has to have `hotel/links.rs` look at the networks again.
-Trading and giving furniture away will, once they are here.
+Handing a room to somebody else does, and so does what is rented when it runs out. What people only have with them is on no
+network, so trading and giving away need not.
 
 An effect goes off once for the same `Errand`, which says where and when it all began. What comes from another room brings its own
 along.
@@ -38,14 +69,6 @@ has to go through `variables/known.rs`, which knows both, and not ask `values` i
 
 An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those that
 hold in all of a room, and those for lists, are not here yet.
-
-`furniture/wired/variable/built_in.rs` says what there is and what can be done with it, and `room/wired/variables/facts/`
-what it is worth. Something new the hotel comes to have, such as teams or trades, is read there, and its row is on the
-list already.
-
-Clients are told of one thing that happens at a time, and only once all of it is done: whatever wired does goes through
-`news.rs`. An effect that waits alone is the exception (`tell_at_once`), so anything new that tells clients something has
-to call that as well.
 
 A variable that a box makes is changed only through `room/wired/variables/changes.rs`, which writes it down, has the
 triggers go off and lets the box show it. A trigger for variables goes off in the middle of the effect, so whatever
@@ -63,15 +86,40 @@ Wired, a block at a time and each in a pull request of its own. The next is what
 messages that hold in all of a room, variables that stand for others, and those that several rooms share. After them
 bots, games and scores, rewards and chests, and the creator tools, with lists and tables of numbers.
 
+Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
+`crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
+`include_str!`, as `settings.rs` does. Until then the variable holds the test to a file anywhere:
+
+- `details.txt`, `ruling.txt`, `rollers.txt` and `cracks.txt`: `POLARIS_CRACKS_GOLDEN=<file> POLARIS_DETAILS_GOLDEN=<file> POLARIS_RULING_GOLDEN=<file> POLARIS_ROLLERS_GOLDEN=<file> cargo test -p polaris-game --test suite -- --ignored`
+- `parcels.txt`: the same with `POLARIS_PARCELS_GOLDEN`.
+- `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
+- `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
+- `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
+- `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.
+- `money.txt`: the same with `POLARIS_MONEY_GOLDEN`.
+- `notes.txt`: the same with `POLARIS_NOTES_GOLDEN`.
+- `trade.txt`: the same with `POLARIS_TRADE_GOLDEN`.
+- `building.txt`: the same with `POLARIS_BUILDING_GOLDEN`. It holds what it costs to rent as well.
+- `buy.txt`: the same with `POLARIS_BUY_GOLDEN`.
+- `club.txt`: the same with `POLARIS_CLUB_GOLDEN`. It holds what is told of vouchers as well.
+- `bundles.txt`: the same with `POLARIS_BUNDLES_GOLDEN`.
+- `deals.txt`: the same with `POLARIS_DEALS_GOLDEN`.
+- `forums.txt`: `POLARIS_FORUMS_GOLDEN`, with `--test hotel everybody_is_answered -- --ignored`.
+- `gates.txt`: the same with `POLARIS_GATES_GOLDEN`.
+- `gifts.txt`: the same with `POLARIS_GIFTS_GOLDEN`.
+- `guilds.txt`: the same with `POLARIS_GUILDS_GOLDEN`. It holds invitations as well, and
+  `--test hotel groups_are_listed -- --ignored` reads the lists of groups in it.
+- `house.txt`: the same with `POLARIS_HOUSE_GOLDEN`. It is what the staff's own window is told.
+- `watch.txt`: the same with `POLARIS_WATCH_GOLDEN`. It is what moderators are told.
+- `shop.txt`: `POLARIS_SHOP_GOLDEN`, and it is a database test: `--test database a_shop_is -- --ignored`.
+
 ## Next, as proposed
 
-1. The rest of rooms: the doorbell and the queue.
-2. Friends and messages.
-3. Money, the shop and trading. Everything that pays out waits for this.
-4. Guilds and their forums (`badge` can draw theirs already).
-5. Moderation and housekeeping.
-6. The rest of furniture, and then games.
-7. What is left: quests, achievements, camera, marketplace, crafting and so on.
+1. The rest of wired, as above.
+2. Games, with the furniture that belongs to them. What else is left of furniture waits for another subject: seeds for monster
+   plants, chests and the key to press for wired, emeralds for collectibles, statues with a promise for achievements, and
+   checking sold clothing for changing one's looks.
+3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for
 

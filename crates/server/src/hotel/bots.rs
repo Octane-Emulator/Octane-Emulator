@@ -18,7 +18,7 @@ use crate::store::StoreError;
 /// Whoever holds this may put bots down and pick them up in rooms of others.
 const DECORATES: &str = "acc_placefurni";
 /// Whoever holds this may have as many as they like, in a room and of their own.
-const HAS_ANY_NUMBER: &str = "acc_unlimited_bots";
+pub(super) const HAS_ANY_NUMBER: &str = "acc_unlimited_bots";
 
 impl Hotel {
     /// A client wants to know what bots somebody has.
@@ -162,19 +162,20 @@ impl Hotel {
 
     /// Tells somebody that they have as many bots as they may keep.
     fn tell_of_limit(&self, visit: VisitId) {
-        let text = self
-            .texts
+        if let Some(visit) = self.visits.get(&visit) {
+            self.tell(visit.id, alert(&self.bot_limit()));
+        }
+    }
+
+    /// What somebody is told who has as many bots as they may keep.
+    pub(super) fn bot_limit(&self) -> String {
+        self.texts
             .say(
                 "error.bots.max.inventory",
                 "You can't buy or pickup anymore bots until you place some, the maximum amount of \
                  bots you are allowed is %amount%.",
             )
-            .replace("%amount%", &self.house.bots.per_person.to_string());
-        if let Some(visit) = self.visits.get(&visit)
-            && let Some(session) = self.sessions.get(&visit.id)
-        {
-            session.send(alert(&text));
-        }
+            .replace("%amount%", &self.house.bots.per_person.to_string())
     }
 
     /// Has it looked up who has called on somebody since they were last in the hotel.

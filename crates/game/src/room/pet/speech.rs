@@ -89,6 +89,7 @@ impl<C: Client> Room<C> {
             emotion: Emotion::None,
             bubble: BUBBLE,
             colour: String::new(),
+            stirs: None,
         };
         let packet = packet::line(&line, pet.unit.id(), &NameStyle::default());
         if let Some(packet) = self.sound(packet) {

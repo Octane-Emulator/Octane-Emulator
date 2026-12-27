@@ -275,18 +275,18 @@ mod tests {
             ..wish()
         };
         let mut account = sample::account(1);
-        account.club_until = NOW;
+        account.club.until = NOW;
         for plan in ["model_club", "lobby", "model_b", "MODEL_A", ""] {
             assert_eq!(check(&with(plan), &account), Err(Fault::Forged), "{plan}");
         }
-        account.club_until = NOW + 1;
+        account.club.until = NOW + 1;
         assert_eq!(check(&with("model_club"), &account), Ok(granted(4, false)));
         assert_eq!(check(&with("lobby"), &account), Err(Fault::Forged));
 
         let mut staff = sample::account(2);
         let permission = "acc_navigator_staff".to_owned();
         staff.rank.permissions.insert(permission, Grant::Held);
-        staff.club_until = 0;
+        staff.club.until = 0;
         assert_eq!(check(&with("lobby"), &staff), Ok(granted(4, false)));
         assert_eq!(check(&with("model_club"), &staff), Ok(granted(4, false)));
     }
@@ -360,13 +360,13 @@ mod tests {
             favourites: 30,
         };
         let mut account = sample::account(1);
-        account.club_until = NOW;
+        account.club.until = NOW;
         assert_eq!(care.rooms_for(&account, NOW), 50);
-        account.club_until = NOW + 1;
+        account.club.until = NOW + 1;
         assert_eq!(care.rooms_for(&account, NOW), 75);
         (account.rank.most_rooms, account.rank.most_favourites) = (60, 40);
         assert_eq!(care.rooms_for(&account, NOW), 75);
-        account.club_until = NOW;
+        account.club.until = NOW;
         assert_eq!(care.rooms_for(&account, NOW), 60);
         assert_eq!(care.favourites_for(&account.rank), 40);
     }

@@ -19,7 +19,8 @@ const USER_LEFT: u16 = 2661;
 const CHANGED: u16 = 3297;
 const THICKNESS: u16 = 3547;
 const CHOOSE_CATEGORY: u16 = 3896;
-const FULL: u16 = 899;
+const FORWARD: u16 = 160;
+const IN_LINE: u16 = 2208;
 
 /// How somebody sets a room, as far as it differs from one test to the next.
 struct Wish {
@@ -244,7 +245,7 @@ async fn the_door_goes_by_what_was_set_last() {
     owner.until(SAVED).await;
     let mut guest = world.log_in(7).await;
     guest.ask_for_room(1, "").await;
-    guest.until(FULL).await;
+    guest.until(IN_LINE).await;
 
     let secret = Wish {
         access: 2,
@@ -253,6 +254,8 @@ async fn the_door_goes_by_what_was_set_last() {
     };
     set(&mut owner, secret).await;
     owner.until(SAVED).await;
+    // More fit in, but there is a password now.
+    guest.until(FORWARD).await;
     // The password stays when none is typed.
     set(&mut owner, Wish { access: 2, ..WISH }).await;
     owner.until(SAVED).await;

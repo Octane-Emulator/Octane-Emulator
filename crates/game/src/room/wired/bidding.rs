@@ -36,7 +36,7 @@ impl<C: Client> Room<C> {
             Deed::Push { users, push } => {
                 let manner = self.manner_of(id, scene);
                 for who in self.people_for(*users, scene) {
-                    self.push(&manner, who, *push);
+                    self.push_somebody(&manner, who, *push);
                 }
             }
             Deed::PushFar {
@@ -80,7 +80,7 @@ impl<C: Client> Room<C> {
                 let manner = self.manner_of(id, scene);
                 for who in self.people_for(*users, scene) {
                     if matches!(who, Who::Visitor(_)) {
-                        self.put_on(&manner, who, onto, *resume);
+                        self.put_somebody_on(&manner, who, onto, *resume);
                     }
                 }
             }

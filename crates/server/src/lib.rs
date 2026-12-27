@@ -3,8 +3,9 @@
 //! - [`server`] puts a [`Hotel`] behind the network and runs it.
 //! - [`hotel`] knows who is in and where, and decides what comes of what they ask.
 //! - [`session`], [`account`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`chat`],
-//!   [`navigator`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
+//!   [`navigator`], [`friend`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
 //!   and how it is read from the database.
+//! - [`reception`] is where web pages ask for a ticket, before anybody is in.
 //! - [`store`] is what is asked of the database, and who goes and asks.
 //! - [`house`] is the hotel's own settings, and [`knowledge`] what else it reads before it opens.
 //!
@@ -30,24 +31,39 @@
 
 pub mod account;
 pub mod bot;
+pub mod bundle;
 pub mod chat;
+pub mod clothing;
+pub mod club;
 pub mod command;
 pub mod config;
 pub mod date;
+pub mod effect;
+pub mod friend;
 pub mod furniture;
+pub mod guild;
 pub mod hotel;
 pub mod house;
+pub mod housekeeping;
 mod inventory;
 pub mod knowledge;
 pub mod link;
+pub mod moderation;
+pub mod music;
 pub mod navigator;
 pub mod pet;
+pub mod purse;
+pub mod reception;
 pub mod room;
 #[doc(hidden)]
 pub mod sample;
 pub mod server;
 pub mod session;
+pub mod shop;
 pub mod store;
+pub mod trade;
+pub mod video;
+pub mod voucher;
 pub mod wired;
 
 pub use hotel::Hotel;

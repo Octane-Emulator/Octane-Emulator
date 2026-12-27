@@ -81,7 +81,7 @@ impl<C: Client> Room<C> {
                 what,
                 number,
                 replaces,
-            } => self.give(scene, what, number, *replaces),
+            } => self.give_variable(scene, what, number, *replaces),
             Deed::Take(what) => self.take(scene, what),
             Deed::Change {
                 what,
@@ -93,7 +93,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Gives a variable to whatever an effect is about.
-    fn give(&mut self, scene: &Scene, what: &Subject, number: &Operand, replaces: bool) {
+    fn give_variable(&mut self, scene: &Scene, what: &Subject, number: &Operand, replaces: bool) {
         let Some(variable) = what.made().filter(|_| what.holder != Holder::Room) else {
             return;
         };

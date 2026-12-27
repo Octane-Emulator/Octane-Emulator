@@ -2,6 +2,7 @@
 
 use super::facing::Drawing;
 use super::kind::Kind;
+use super::service::Service;
 
 /// Where a piece of furniture goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,10 +46,14 @@ pub struct Definition {
     pub allows_sitting: bool,
     /// Whether it may be lain on.
     pub allows_lying: bool,
+    /// Whether it is there to be out of sight, which some rooms want to see it be.
+    pub is_invisible: bool,
     /// How many states it has.
     pub states: i32,
     /// How it behaves.
     pub kind: Kind,
+    /// What it does for whoever uses it or stands on it.
+    pub service: Service,
     /// Which ways it is drawn facing.
     pub drawing: Drawing,
 }

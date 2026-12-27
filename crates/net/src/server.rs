@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use polaris_protocol::{Header, Packet};
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::connection::{ConnectionEvent, ConnectionId};
@@ -16,6 +17,7 @@ use crate::origin::Origins;
 use crate::proxy::Proxies;
 use crate::rate_limit::RateLimitConfig;
 use crate::socket;
+use crate::web::Web;
 
 /// The largest WebSocket message the server will accept, from the reference implementation's
 /// `MAX_FRAME_SIZE`.
@@ -63,6 +65,10 @@ pub struct ServerConfig {
     /// How long to wait for a client to do its part: to finish the handshake, to take in what it is
     /// sent, and to say goodbye.
     pub patience: Duration,
+    /// Who answers web pages, or `None` when there is nothing here for them.
+    pub web: Option<Web>,
+    /// How long a web page may keep a connection for what it asks next.
+    pub web_patience: Duration,
 }
 
 impl Default for ServerConfig {
@@ -76,6 +82,8 @@ impl Default for ServerConfig {
             ping: None,
             write_queue: 256,
             patience: Duration::from_secs(10),
+            web: None,
+            web_patience: Duration::from_secs(30),
         }
     }
 }
@@ -98,6 +106,7 @@ pub async fn serve<E>(
 {
     let config = Arc::new(config);
     let mut clients = JoinSet::new();
+    let (closes, is_closing) = watch::channel(false);
     let mut next_id: u64 = 1;
     let mut shutdown = std::pin::pin!(shutdown);
 
@@ -123,9 +132,12 @@ pub async fn serve<E>(
         next_id = next_id.wrapping_add(1);
         let config = Arc::clone(&config);
         let events = events.clone();
-        clients.spawn(async move { socket::serve(id, stream, &config, &events).await });
+        let is_closing = is_closing.clone();
+        clients.spawn(async move { socket::serve(id, stream, &config, &events, is_closing).await });
     }
 
     drop(listener);
+    // Web pages keep a connection open for what they may ask later, which nobody waits for now.
+    closes.send_replace(true);
     while clients.join_next().await.is_some() {}
 }

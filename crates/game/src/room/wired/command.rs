@@ -1,0 +1,50 @@
+//! What can be asked of the wired in a room.
+
+use crate::furniture::ItemId;
+use crate::furniture::wired::{Family, Form};
+use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::{Delivery, LinkWish};
+use crate::room::{Command, Room};
+
+/// Something for the wired in a room to do.
+#[derive(Debug)]
+pub enum WiredCommand {
+    /// Somebody wants to know what a box is set to.
+    OpenBox(VisitId, ItemId),
+    /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
+    SetBox(VisitId, ItemId, Family, Option<Box<Form>>),
+    /// Somebody's client wants to know whether the list of variables it has is still right.
+    SumUpVariables(VisitId),
+    /// Somebody's client has this list of variables, each by its name and its number, and wants to know what
+    /// is not right about it.
+    CompareVariables(VisitId, Vec<(String, i32)>),
+    /// Somebody wants something with a Link. The [`Ledger`](crate::Ledger) says whether it is theirs.
+    WishForLink(VisitId, ItemId, LinkWish),
+    /// Of all Links of a user that are here, only these are heard by anything from now on.
+    ConnectLinks(i32, Vec<ItemId>),
+    /// Something comes out of a Link.
+    Deliver(Box<Delivery>),
+}
+
+impl<C> From<WiredCommand> for Command<C> {
+    fn from(command: WiredCommand) -> Self {
+        Self::Wired(command)
+    }
+}
+
+impl<C: Client> Room<C> {
+    /// Does what is asked of the wired in the room.
+    pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
+        match command {
+            WiredCommand::OpenBox(visit, item) => self.open_box(visit, item),
+            WiredCommand::SetBox(visit, item, family, form) => {
+                self.set_box(visit, item, family, form.as_deref());
+            }
+            WiredCommand::SumUpVariables(visit) => self.sum_up_variables(visit),
+            WiredCommand::CompareVariables(visit, known) => self.compare_variables(visit, &known),
+            WiredCommand::WishForLink(visit, link, wish) => self.wish_for_link(visit, link, wish),
+            WiredCommand::ConnectLinks(owner, links) => self.connect_links(owner, links),
+            WiredCommand::Deliver(delivery) => self.receive(&delivery),
+        }
+    }
+}

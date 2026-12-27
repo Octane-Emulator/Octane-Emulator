@@ -187,7 +187,7 @@ const NETWORK: i32 = 5;
 
 /// Whoever says "hi" in room 1 has a message go through the Link there. Everybody in room 3 is told what comes out of
 /// the one in that.
-fn linked(tables: &mut Tables) {
+pub(crate) fn linked(tables: &mut Tables) {
     rooms(tables);
     let mut other = sample::room(3);
     other.owner_id = 7;
@@ -251,7 +251,7 @@ fn linked(tables: &mut Tables) {
 }
 
 /// Says the word, and gives back whether the Link in room 1 has lit up by the time the line is heard.
-async fn lights_up(client: &mut Client) -> bool {
+pub(crate) async fn lights_up(client: &mut Client) -> bool {
     talk(client, "hi").await;
     let before = client.all_before(TALK).await;
     let mut states = before.iter().filter(|(header, _)| *header == STATES);
@@ -326,6 +326,24 @@ async fn nothing_comes_out_of_a_link_that_has_been_taken_away() {
     })
     .await;
     one.until(PICKED_UP).await;
+    goes_out(&mut other).await;
+}
+
+#[tokio::test]
+async fn nothing_comes_out_of_a_link_whose_rent_has_run_out() {
+    let world = World::with(|tables| {
+        linked(tables);
+        let link = tables.furniture.get_mut(&THERE).unwrap();
+        link.rented_until = Some(now() + 1);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.go_to(3).await;
+    let mut other = world.log_in(12).await;
+    other.go_to(1).await;
+    assert!(lights_up(&mut other).await);
+    // It is looked every half a minute.
+    tokio::time::sleep(Duration::from_secs(31)).await;
     goes_out(&mut other).await;
 }
 

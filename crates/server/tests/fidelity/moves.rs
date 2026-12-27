@@ -94,8 +94,8 @@ use polaris_game::room::pet::Words;
 use polaris_game::room::profile::{Gender, GroupRole, Profile};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
-    Item, ItemId, Keeper, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules, Settings,
-    Understanding, VariableEntry, VisitId, WiredPass, WiredRules,
+    Item, ItemId, Keeper, Keys, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules,
+    Settings, Understanding, VariableEntry, VisitId, WiredCommand, WiredPass, WiredRules,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Room as _, RoomId, Tick};
@@ -429,8 +429,10 @@ fn definition(words: &[&str]) -> Definition {
         allows_walking: allows(1),
         allows_sitting: allows(2),
         allows_lying: allows(3),
+        is_invisible: false,
         states: states.parse().unwrap(),
         kind: Kind::of(behaviour, "", ""),
+        service: polaris_game::furniture::Service::default(),
         drawing: Drawing::of(facings),
     }
 }
@@ -449,6 +451,12 @@ fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) 
             limited: None,
             rented_for: -1,
             allows_underpass: false,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
+            crest: None,
+            colour: None,
+            video: None,
+            growth: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::from_rotation(rotation.parse().unwrap()),
@@ -508,7 +516,7 @@ impl Scene {
                         _ => Gender::Female,
                     };
                     person.achievement_score = score.parse().unwrap();
-                    person.club_until = club.parse().unwrap();
+                    person.club.until = club.parse().unwrap();
                     assert_eq!(group, "0", "nobody has a favourite group");
                 }
                 ["list", bytes] => scene.list = Some(bytes),
@@ -642,10 +650,10 @@ impl Stage {
             stage.enter(who, account, rights);
         }
         // One of the Links there is hears itself.
-        stage.apply(Command::ConnectLinks(2, vec![ItemId::new(LINK)]));
+        stage.apply(WiredCommand::ConnectLinks(2, vec![ItemId::new(LINK)]).into());
         stage.come_to_rest(has_bot);
         if let Some(list) = list {
-            let compare = Command::CompareVariables(visit(0), Vec::new());
+            let compare = WiredCommand::CompareVariables(visit(0), Vec::new()).into();
             stage.room.apply(compare);
             assert_eq!(stage.ears[0].0.lock().unwrap().list.whole(), list);
         }
@@ -672,16 +680,21 @@ impl Stage {
     /// Lets one of the two in. The client of the first understands more than that of the second.
     fn enter(&mut self, who: usize, account: &Account, rights: Rights) {
         self.room.apply(Command::Enter(Box::new(Arrival {
+            by: None,
             visit: visit(who),
             profile: Profile {
                 name: NAMES[who].to_owned(),
                 groups: if who == 0 { vec![5] } else { Vec::new() },
-                ..account.profile(GroupRole::None, 0)
+                ..account.profile(GroupRole::None)
             },
             rights,
             presence: Presence::default(),
             ears: Ears::default(),
             words: Words::default(),
+            keys: Keys {
+                is_in_club: account.is_in_club(0),
+                ..Keys::default()
+            },
             wired: WiredPass {
                 may_look: who == 0,
                 ..WiredPass::default()
@@ -692,6 +705,7 @@ impl Stage {
             },
             muted_until: 0,
             effect: 0,
+            effect_for: 0,
             pace: Pace::Walk,
             welcome: Vec::new(),
             client: self.ears[who].clone(),
@@ -729,7 +743,8 @@ impl Stage {
                 shipment,
                 from: 1,
             };
-            self.room.apply(Command::Deliver(Box::new(delivery)));
+            self.room
+                .apply(WiredCommand::Deliver(Box::new(delivery)).into());
         }
     }
 
@@ -787,6 +802,7 @@ impl Stage {
                         emotion: Emotion::None,
                         bubble: 0,
                         colour: String::new(),
+                        stirs: None,
                     };
                     self.apply(Command::Say(visit(who), Box::new(line)));
                 }

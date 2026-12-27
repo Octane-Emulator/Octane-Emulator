@@ -2,26 +2,47 @@
 
 use std::collections::HashMap;
 
-use polaris_game::furniture::Record;
+use ::mysql::PooledConn;
+use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, VariableEntry};
-use polaris_persistence::Database;
+use polaris_game::{Item, ItemId, Plant, VariableEntry};
+use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};
 use crate::bot::{Visitor, table as bots};
+use crate::bundle::{ForSale, Sale, Sold, table as bundles};
 use crate::chat::{Bubble, Entry, Word, table as chat};
+use crate::clothing::{Cloth, table as clothing};
+use crate::club::payday::{Payday, Payment};
+use crate::club::{Choice, Joined, Joining, Limits, table as club};
 use crate::command::{self, table as commands};
-use crate::furniture::{Article, StoredItem, table as furniture};
+use crate::effect::{Gift as EffectGift, Given, table as effect};
+use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
+use crate::friend::{
+    Asker, Friend, Person, Prospect, Whom, post_table as letters, table as friends,
+};
+use crate::furniture::letting::{Let, Tenancy};
+use crate::furniture::rental::{Extended, Extension};
+use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
 use crate::link::{Endpoint, Networks, table as link};
+use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
-use crate::pet::{Fauna, Whereabouts, table as pets};
+use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
+use crate::purse::{Booking, Verdict, table as money};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
+use crate::shop::{
+    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
+    table as shop, till,
+};
+use crate::trade::{self, Deal};
+use crate::video::table as video;
+use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
 use crate::wired::{Remembered, table as wired};
 
 /// Answers from the hotel's database.
@@ -39,6 +60,11 @@ impl MySqlStore {
             database,
             keep_tickets: false,
         }
+    }
+
+    /// A connection to it.
+    pub(crate) fn conn(&self) -> Result<Prepared<PooledConn>, StoreError> {
+        Ok(self.database.conn()?)
     }
 
     /// Leaves tickets good after they have been used, for working on the client. Never on a hotel
@@ -138,6 +164,230 @@ impl Store for MySqlStore {
         Ok(Some((room, standing)))
     }
 
+    fn book(&self, bookings: &[Booking]) -> Result<Verdict, StoreError> {
+        money::book(&mut self.database.conn()?, bookings)
+    }
+
+    fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError> {
+        money::exchange(&mut self.database.conn()?, item, booking)
+    }
+
+    fn assortment(&self) -> Result<Assortment, StoreError> {
+        shop::assortment(&mut self.database.conn()?)
+    }
+
+    fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError> {
+        club::join(&mut self.database.conn()?, joining)
+    }
+
+    fn leave_club(&self, user: i32, limits: Limits, now: i64) -> Result<(), StoreError> {
+        club::leave(&mut self.database.conn()?, user, limits, now)
+    }
+
+    fn spent_since_payday(&self, user: i32, payday: &Payday) -> Result<i32, StoreError> {
+        club::spent(&mut self.database.conn()?, user, payday)
+    }
+
+    fn hold_payday(&self, payday: &Payday, next: &str, now: i64) -> Result<Vec<i32>, StoreError> {
+        club::hold_payday(&mut self.database.conn()?, payday, next, now)
+    }
+
+    fn fetch_paydays(&self, user: i32) -> Result<Vec<Payment>, StoreError> {
+        club::fetch(&mut self.database.conn()?, user)
+    }
+
+    fn give_club_gift(&self, choice: &Choice) -> Result<Option<Vec<StoredItem>>, StoreError> {
+        club::give(&mut self.database.conn()?, choice)
+    }
+
+    fn voucher(&self, code: &str, user: i32) -> Result<Option<(Voucher, Validity)>, StoreError> {
+        vouchers::find(&mut self.database.conn()?, code, user)
+    }
+
+    fn take_voucher(&self, redemption: &Redemption, fauna: &Fauna) -> Result<Redeemed, StoreError> {
+        vouchers::redeem(&mut self.database.conn()?, redemption, fauna)
+    }
+
+    fn dealings(&self, user: i32, deal: i32) -> Result<Dealings, StoreError> {
+        shop::dealings(&mut self.database.conn()?, user, deal)
+    }
+
+    fn leave_deal(&self, user: i32, deal: i32, state: i32) -> Result<(), StoreError> {
+        shop::leave_deal(&mut self.database.conn()?, user, deal, state)
+    }
+
+    fn strike(
+        &self,
+        order: &Order,
+        bargain: &Bargain,
+        fauna: &Fauna,
+    ) -> Result<Struck, StoreError> {
+        till::strike(&mut self.database.conn()?, order, bargain, fauna)
+    }
+
+    fn inside(&self, room: i32) -> Result<Option<Vec<(i32, i64)>>, StoreError> {
+        bundles::inside(&mut self.database.conn()?, room)
+    }
+
+    fn buy_room(&self, sale: &Sale) -> Result<Sold, StoreError> {
+        bundles::buy(&mut self.database.conn()?, sale)
+    }
+
+    fn list_room(&self, listing: &ForSale) -> Result<Option<i32>, StoreError> {
+        bundles::list(&mut self.database.conn()?, listing)
+    }
+
+    fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {
+        shop::bought_by(&mut self.database.conn()?, user)
+    }
+
+    fn newest_seen(&self, user: i32) -> Result<i32, StoreError> {
+        shop::newest_seen(&mut self.database.conn()?, user)
+    }
+
+    fn buy(&self, order: &Order, fauna: &Fauna) -> Result<Outcome, StoreError> {
+        till::buy(&mut self.database.conn()?, order, fauna)
+    }
+
+    fn give(&self, order: &Order, parcel: &Parcel, fauna: &Fauna) -> Result<Outcome, StoreError> {
+        till::give(&mut self.database.conn()?, order, parcel, fauna)
+    }
+
+    fn addressee(
+        &self,
+        name: &str,
+        sender: i32,
+        badges: &[String],
+    ) -> Result<Option<Addressee>, StoreError> {
+        till::addressee(&mut self.database.conn()?, name, sender, badges)
+    }
+
+    fn unwrap_gift(
+        &self,
+        gift: i32,
+        owner: i32,
+        contents: &[i32],
+        money: Option<&Booking>,
+    ) -> Result<Option<Unwrapped>, StoreError> {
+        till::unwrap(&mut self.database.conn()?, gift, owner, contents, money)
+    }
+
+    fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError> {
+        furniture::empty(&mut self.database.conn()?, remains)
+    }
+
+    fn let_space(&self, tenancy: &Tenancy) -> Result<Let, StoreError> {
+        furniture::let_space(&mut self.database.conn()?, tenancy)
+    }
+
+    fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
+        furniture::vacate(&mut self.database.conn()?, item, tenant)
+    }
+
+    fn plants_in(&self, room: i32) -> Result<HashMap<ItemId, Plant>, StoreError> {
+        plants::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn keep_plant(&self, plant: ItemId, is: Option<Plant>) -> Result<(), StoreError> {
+        plants::keep(&mut self.database.conn()?, plant, is)
+    }
+
+    fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {
+        video::all(&mut self.database.conn()?)
+    }
+
+    fn add_playlist(&self, number: i32, playlist: &str) -> Result<(), StoreError> {
+        video::add(&mut self.database.conn()?, number, playlist)
+    }
+
+    fn songs(&self) -> Result<Vec<Song>, StoreError> {
+        music::songs(&mut self.database.conn()?)
+    }
+
+    fn music_in(&self, room: i32) -> Result<Option<Pause>, StoreError> {
+        music::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn set_jukebox(&self, room: i32, jukebox: Option<ItemId>) -> Result<(), StoreError> {
+        music::set_jukebox(&mut self.database.conn()?, room, jukebox)
+    }
+
+    fn keep_song(&self, room: i32, playing: Option<(ItemId, u32)>) -> Result<(), StoreError> {
+        music::keep_song(&mut self.database.conn()?, room, playing)
+    }
+
+    fn discs_in(&self, jukebox: ItemId) -> Result<Vec<StoredItem>, StoreError> {
+        music::discs_in(&mut self.database.conn()?, jukebox)
+    }
+
+    fn put_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError> {
+        music::put_disc(&mut self.database.conn()?, jukebox, disc)
+    }
+
+    fn take_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError> {
+        music::take_disc(&mut self.database.conn()?, jukebox, disc)
+    }
+
+    fn name_of(&self, user: i32) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .database
+            .conn()?
+            .exec_first("SELECT username FROM users WHERE id = ?", (user,))?)
+    }
+
+    fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {
+        furniture::mysteries(&mut self.database.conn()?, colour)
+    }
+
+    fn share_out(&self, haul: &Haul) -> Result<Option<[Vec<StoredItem>; 2]>, StoreError> {
+        furniture::share_out(&mut self.database.conn()?, haul)
+    }
+
+    fn see_newest(&self, user: i32, offer: i32) -> Result<(), StoreError> {
+        shop::see_newest(&mut self.database.conn()?, user, offer)
+    }
+
+    fn trade(&self, deal: &Deal) -> Result<Verdict, StoreError> {
+        trade::table::trade(&mut self.database.conn()?, deal)
+    }
+
+    fn allow_trading(&self, user: i32, is_allowed: bool) -> Result<(), StoreError> {
+        let (may, locks) = if is_allowed { ("1", 0) } else { ("0", 1) };
+        self.database.conn()?.exec_drop(
+            "UPDATE users_settings SET can_trade = ?, tradelock_amount = tradelock_amount + ? \
+             WHERE user_id = ?",
+            (may, locks, user),
+        )?;
+        Ok(())
+    }
+
+    fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError> {
+        Ok(self.database.conn()?.exec_first(
+            "SELECT id, `rank` FROM users WHERE username = ? LIMIT 1",
+            (name,),
+        )?)
+    }
+
+    fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
+        clothing::all(&mut self.database.conn()?)
+    }
+
+    fn give_effect(&self, gift: &EffectGift) -> Result<Given, StoreError> {
+        effect::give(&mut self.database.conn()?, gift)
+    }
+
+    fn begin_effect(&self, user: i32, effect: i32, now: i64) -> Result<(), StoreError> {
+        effect::begin(&mut self.database.conn()?, user, effect, now)
+    }
+
+    fn end_effect(&self, user: i32, effect: i32, since: i64) -> Result<(), StoreError> {
+        effect::end(&mut self.database.conn()?, user, effect, since)
+    }
+
+    fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError> {
+        clothing::redeem(&mut self.database.conn()?, user, cloth, item)
+    }
+
     fn catalogue(&self) -> Result<Vec<Article>, StoreError> {
         furniture::catalogue(&mut self.database.conn()?)
     }
@@ -156,6 +406,22 @@ impl Store for MySqlStore {
 
     fn put_away(&self, item: &Item) -> Result<(), StoreError> {
         furniture::put_away(&mut self.database.conn()?, item)
+    }
+
+    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError> {
+        furniture::discard_run_out(&mut self.database.conn()?, item.get(), now)
+    }
+
+    fn extend_rent(&self, extension: &Extension) -> Result<Option<Extended>, StoreError> {
+        furniture::extend_rent(&mut self.database.conn()?, extension)
+    }
+
+    fn dress(&self, user: i32, figure: &str) -> Result<(), StoreError> {
+        accounts::dress(&mut self.database.conn()?, user, figure)
+    }
+
+    fn discard(&self, item: ItemId) -> Result<(), StoreError> {
+        furniture::discard(&mut self.database.conn()?, item.get())
     }
 
     fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError> {
@@ -226,6 +492,14 @@ impl Store for MySqlStore {
         pets::of_user(&mut self.database.conn()?, user, fauna)
     }
 
+    fn unpack(
+        &self,
+        unpacking: &Unpacking,
+        fauna: &Fauna,
+    ) -> Result<Option<(Pet, Option<StoredItem>)>, StoreError> {
+        pets::unpack(&mut self.database.conn()?, unpacking, fauna)
+    }
+
     fn pets_out(&self, user: i32) -> Result<Vec<Whereabouts>, StoreError> {
         pets::whereabouts(&mut self.database.conn()?, user)
     }
@@ -262,6 +536,29 @@ impl Store for MySqlStore {
         chat::bubbles(&mut self.database.conn()?)
     }
 
+    fn leads_to(&self, item: ItemId) -> Result<Option<(i32, ItemId)>, StoreError> {
+        let to = furniture::leads_to(&mut self.database.conn()?, item.get())?;
+        Ok(to.map(|(room, item)| (room, ItemId::new(item))))
+    }
+
+    fn another_hopper(&self, item: ItemId, kind: i32) -> Result<Option<(i32, ItemId)>, StoreError> {
+        let to = furniture::another_hopper(&mut self.database.conn()?, item.get(), kind)?;
+        Ok(to.map(|(room, item)| (room, ItemId::new(item))))
+    }
+
+    fn relink(&self, one: ItemId, other: ItemId) -> Result<Vec<ItemId>, StoreError> {
+        let left = furniture::relink(&mut self.database.conn()?, one.get(), other.get())?;
+        Ok(left.into_iter().map(ItemId::new).collect())
+    }
+
+    fn lights(&self, room: i32) -> Result<Lights, StoreError> {
+        furniture::lights(&mut self.database.conn()?, room)
+    }
+
+    fn light(&self, room: i32, lights: &Lights) -> Result<(), StoreError> {
+        furniture::light(&mut self.database.conn()?, room, lights)
+    }
+
     fn banned_words(&self, room: i32) -> Result<Vec<String>, StoreError> {
         chat::banned_words(&mut self.database.conn()?, room)
     }
@@ -289,6 +586,112 @@ impl Store for MySqlStore {
         text_size: Option<i32>,
     ) -> Result<(), StoreError> {
         chat::choose_bubble(&mut self.database.conn()?, user, bubble, text_size)
+    }
+
+    fn askers(&self, user: i32) -> Result<Vec<Asker>, StoreError> {
+        friends::askers(&mut self.database.conn()?, user)
+    }
+
+    fn prospect(&self, whom: &Whom, asker: i32) -> Result<Option<Prospect>, StoreError> {
+        friends::prospect(&mut self.database.conn()?, whom, asker)
+    }
+
+    fn ask_for_friendship(&self, asker: i32, user: i32) -> Result<(), StoreError> {
+        friends::ask(&mut self.database.conn()?, asker, user)
+    }
+
+    fn befriend(&self, asker: i32, acceptor: i32, now: i64) -> Result<bool, StoreError> {
+        friends::befriend(&mut self.database.conn()?, asker, acceptor, now)
+    }
+
+    fn friend_in(&self, user: i32, other: i32) -> Result<Option<Friend>, StoreError> {
+        friends::friend_in(&mut self.database.conn()?, user, other)
+    }
+
+    fn forget_requests(&self, one: i32, other: i32) -> Result<(), StoreError> {
+        friends::forget_requests(&mut self.database.conn()?, one, other)
+    }
+
+    fn forget_all_requests(&self, user: i32) -> Result<(), StoreError> {
+        friends::forget_all_requests(&mut self.database.conn()?, user)
+    }
+
+    fn unfriend(&self, one: i32, other: i32) -> Result<(), StoreError> {
+        friends::unfriend(&mut self.database.conn()?, one, other)
+    }
+
+    fn set_relation(&self, user: i32, friend: i32, relation: i32) -> Result<(), StoreError> {
+        friends::set_relation(&mut self.database.conn()?, user, friend, relation)
+    }
+
+    fn move_friend(&self, user: i32, friend: i32, heading: i32) -> Result<(), StoreError> {
+        friends::move_friend(&mut self.database.conn()?, user, friend, heading)
+    }
+
+    fn add_heading(&self, user: i32, name: &str) -> Result<i32, StoreError> {
+        friends::add_heading(&mut self.database.conn()?, user, name)
+    }
+
+    fn rename_heading(&self, user: i32, heading: i32, name: &str) -> Result<(), StoreError> {
+        friends::rename_heading(&mut self.database.conn()?, user, heading, name)
+    }
+
+    fn drop_heading(&self, user: i32, heading: i32) -> Result<(), StoreError> {
+        friends::drop_heading(&mut self.database.conn()?, user, heading)
+    }
+
+    fn people_called(&self, beginning: &str, most: u32) -> Result<Vec<Person>, StoreError> {
+        friends::people_called(&mut self.database.conn()?, beginning, most)
+    }
+
+    fn bring_letters_along(&self, user: i32) -> Result<(), StoreError> {
+        letters::bring_along(&mut self.database.conn()?, user)
+    }
+
+    fn conversations(&self, user: i32) -> Result<Vec<Conversation>, StoreError> {
+        letters::conversations(&mut self.database.conn()?, user)
+    }
+
+    fn members(&self, conversation: i32) -> Result<Vec<i32>, StoreError> {
+        letters::members(&mut self.database.conn()?, conversation)
+    }
+
+    fn letters(
+        &self,
+        conversation: i32,
+        user: i32,
+        before: i32,
+        most: i32,
+    ) -> Result<Vec<Letter>, StoreError> {
+        letters::letters(&mut self.database.conn()?, conversation, user, before, most)
+    }
+
+    fn write_to(&self, user: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError> {
+        letters::write_to(&mut self.database.conn()?, user, draft, now)
+    }
+
+    fn write_in(&self, conversation: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError> {
+        letters::write_in(&mut self.database.conn()?, conversation, draft, now)
+    }
+
+    fn mark_read(&self, conversation: i32, user: i32, letter: i32) -> Result<bool, StoreError> {
+        letters::mark_read(&mut self.database.conn()?, conversation, user, letter)
+    }
+
+    fn throw_away_old_letters(&self) -> Result<(), StoreError> {
+        letters::throw_away_old(&mut self.database.conn()?)
+    }
+
+    fn log_letter(&self, from: i32, to: i32, text: &str, now: i64) -> Result<(), StoreError> {
+        letters::log(&mut self.database.conn()?, from, to, text, now)
+    }
+
+    fn keep_letter(&self, user: i32, from: i32, text: &str, now: i64) -> Result<(), StoreError> {
+        letters::keep_for(&mut self.database.conn()?, user, from, text, now)
+    }
+
+    fn hand_over(&self, user: i32) -> Result<Vec<Waiting>, StoreError> {
+        letters::hand_over(&mut self.database.conn()?, user)
     }
 
     fn ranks(&self) -> Result<Ranks, StoreError> {
@@ -334,6 +737,10 @@ impl Store for MySqlStore {
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
         rooms::allow_diagonals(&mut self.database.conn()?, room, are_allowed)
     }
+    fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
+        rooms::set_roller_speed(&mut self.database.conn()?, room, speed)
+    }
+
     fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {
         rooms::count_people(&mut self.database.conn()?, room, people)
     }

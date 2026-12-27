@@ -1,30 +1,55 @@
 //! A database that is not one.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use polaris_game::furniture::{Record, Spot};
+use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::{
-    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Pet, PetId, Position, VariableEntry,
+    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
+    VariableEntry,
 };
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
+use polaris_server::bundle::{ForSale, Sale, Sold};
 use polaris_server::chat::{Bubble, Entry, Word};
+use polaris_server::clothing::Cloth;
+use polaris_server::club::payday::{Payday, Payment};
+use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
 use polaris_server::command;
-use polaris_server::furniture::{Article, StoredItem};
+use polaris_server::effect::{Gift as EffectGift, Given};
+use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
+use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
+use polaris_server::furniture::letting::{Hindrance, Let, Tenancy};
+use polaris_server::furniture::rental::{Extended, Extension, SLACK};
+use polaris_server::furniture::{Article, Haul, Remains, StoredItem};
+use polaris_server::guild::badge::Part;
+use polaris_server::guild::forum::{Post, Thread};
+use polaris_server::guild::invitation::{Invitation, Openness};
+use polaris_server::guild::{Guild, Tie};
+use polaris_server::housekeeping::records::Permission;
 use polaris_server::link::{Endpoint, Network, Networks};
+use polaris_server::moderation::records::Sanction;
+use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
+use polaris_server::music::{Pause, Song};
 use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
-use polaris_server::pet::{Fauna, Whereabouts};
+use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
+use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
+use polaris_server::shop::{
+    Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
+    Refusal, StoredOffer, StoredPage, Struck, Unwrapped,
+};
 use polaris_server::store::{Caller, Login, Store, StoreError};
+use polaris_server::trade::Deal;
+use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
 use polaris_server::wired::Remembered;
 use polaris_session::Ticket;
 
@@ -36,6 +61,14 @@ pub(crate) struct Memory {
 
 #[derive(Debug, Default)]
 pub(crate) struct Tables {
+    /// What web pages ask about.
+    pub(crate) reception: crate::reception_memory::Desk,
+    /// How many of what is in a room that is sold.
+    pub(crate) inside: HashMap<i32, Vec<(i32, i64)>>,
+    /// Rooms that somebody wanted to buy.
+    pub(crate) sales: Vec<Sale>,
+    /// What comes of the next. Nothing is sold without it.
+    pub(crate) sold: Option<Sold>,
     /// Whose tickets there are.
     pub(crate) tickets: HashMap<String, Account>,
     pub(crate) bans: HashMap<i32, Ban>,
@@ -71,6 +104,8 @@ pub(crate) struct Tables {
     pub(crate) words: Vec<Word>,
     /// The bubbles it has listed.
     pub(crate) bubbles: Vec<Bubble>,
+    /// How rooms are lit.
+    pub(crate) lights: HashMap<i32, Lights>,
     /// The words rooms do not allow.
     pub(crate) banned_words: HashMap<i32, Vec<String>>,
     /// The variables that are for good, by room, what has them and the box that makes them.
@@ -89,8 +124,43 @@ pub(crate) struct Tables {
     pub(crate) events: HashMap<i32, Event>,
     /// Which rooms users like best.
     pub(crate) favourites: Vec<(i32, i32)>,
+    /// Who has which effect.
+    pub(crate) effects: Vec<(i32, i32)>,
+    /// Whose effects have begun to run out, and whose are over.
+    pub(crate) effects_begun: Vec<(i32, i32)>,
+    pub(crate) effects_over: Vec<(i32, i32)>,
+    /// What may be in the boxes that two people open: the colour, what the shop sells, and how likely it is.
+    pub(crate) mysteries: Vec<(String, i32, i32)>,
+    /// The songs there are.
+    pub(crate) songs: Vec<Song>,
+    /// How far each plant is.
+    pub(crate) plants: HashMap<ItemId, Plant>,
+    /// The playlists for screens.
+    pub(crate) playlists: Vec<(i32, String)>,
+    /// The jukebox of each room.
+    pub(crate) music: HashMap<i32, Pause>,
+    /// Which discs are in which jukebox.
+    pub(crate) discs: Vec<(ItemId, ItemId)>,
+    /// The clothing that is sold as furniture.
+    pub(crate) clothing: Vec<Cloth>,
+    /// Who has had which of it put in their wardrobe.
+    pub(crate) redeemed: Vec<(i32, i32)>,
     /// Who are friends.
     pub(crate) friends: Vec<(i32, i32)>,
+    /// Who has asked whom to be friends, whoever was asked first of the two.
+    pub(crate) requests: Vec<(i32, i32)>,
+    /// What users are like who may be asked. The rest are like everybody else.
+    pub(crate) prospects: HashMap<i32, Prospect>,
+    /// What was written down about friends, but for who they are.
+    pub(crate) friend_book: Vec<String>,
+    /// Who is in which conversation.
+    pub(crate) conversations: BTreeMap<i32, Vec<i32>>,
+    /// Everything that was written in them.
+    pub(crate) letters: Vec<Letter>,
+    /// What was put in the log of what friends write, how far somebody has read, and the like.
+    pub(crate) letter_book: Vec<String>,
+    /// What waits for whom.
+    pub(crate) waiting: Vec<(i32, Waiting)>,
     /// Until when who is banned from which room, by room and user.
     pub(crate) room_bans: BTreeMap<(i32, i32), i64>,
     /// The ranks of users who are not in the hotel.
@@ -103,6 +173,78 @@ pub(crate) struct Tables {
     pub(crate) homes: BTreeMap<i32, i32>,
     /// How many people it was last told are in each room.
     pub(crate) people: BTreeMap<i32, i32>,
+    /// What users have who do not have what their account says, by user and currency.
+    pub(crate) money: BTreeMap<(i32, i32), i32>,
+    /// What is in the shop.
+    pub(crate) assortment: Assortment,
+    /// The breeds of animals the shop has.
+    pub(crate) breeds: Vec<Breed>,
+    /// What users have done with which deals.
+    pub(crate) dealings: BTreeMap<(i32, i32), Dealings>,
+    /// Who has blocked whom.
+    pub(crate) blocked: Vec<(i32, i32)>,
+    /// The badges users have.
+    pub(crate) badges: Vec<(i32, String)>,
+    /// Everything that was sold.
+    pub(crate) orders: Vec<Order>,
+    pub(crate) memberships: HashMap<i32, Membership>,
+    /// Who was written down as out of the club, and what they may have since.
+    pub(crate) left_the_club: Vec<(i32, Limits)>,
+    /// What users have spent since the last payday of the club.
+    pub(crate) spent: HashMap<i32, i32>,
+    /// What users are still owed of the paydays there have been, and in what.
+    pub(crate) owed: Vec<(i32, i32, String)>,
+    /// When the next payday is, as it was last written down.
+    pub(crate) next_payday: String,
+    /// The gifts of the club that users have chosen.
+    pub(crate) club_gifts: Vec<Choice>,
+    pub(crate) vouchers: Vec<Voucher>,
+    /// Which voucher was handed in, and by whom.
+    pub(crate) handed_in: Vec<(i32, i32)>,
+    /// What users have bought, the latest first.
+    pub(crate) bought: BTreeMap<i32, Vec<i32>>,
+    /// The newest offer users have seen.
+    pub(crate) newest_seen: BTreeMap<i32, i32>,
+    /// Everything that was to change hands, whether it did or not.
+    pub(crate) deals: Vec<Deal>,
+    /// Who was let trade, or not any more.
+    pub(crate) traders: BTreeMap<i32, bool>,
+    /// Every booking there was.
+    pub(crate) bookings: Vec<Booking>,
+    /// The groups there are.
+    pub(crate) guilds: BTreeMap<i32, Guild>,
+    /// What users are to them, by group and user, and since when.
+    pub(crate) ties: BTreeMap<(i32, i32), (Tie, i64)>,
+    /// What there is in their forums.
+    pub(crate) threads: BTreeMap<i32, Thread>,
+    /// What is written there, by thread and number.
+    pub(crate) posts: BTreeMap<(i32, i32), Post>,
+    /// How much users have written there.
+    pub(crate) written: BTreeMap<i32, i32>,
+    /// Until when users have read them, by user and group.
+    pub(crate) forums_seen: BTreeMap<(i32, i32), i64>,
+    /// Who was asked to join which.
+    pub(crate) invitations: Vec<Invitation>,
+    /// Who may ask whom, for those who have said so.
+    pub(crate) may_be_invited: BTreeMap<i32, Openness>,
+    /// What badges can be made of.
+    pub(crate) guild_parts: Vec<Part>,
+    /// What users have come to show, by user.
+    pub(crate) worn: BTreeMap<i32, i32>,
+    /// What those who look after the hotel go by.
+    pub(crate) manual: Manual,
+    /// Every call for help there was.
+    pub(crate) calls: Vec<CallForHelp>,
+    /// What was done to whom.
+    pub(crate) sanctions: Vec<(i32, Sanction)>,
+    /// What was said wherever moderators look.
+    pub(crate) said: Vec<Line>,
+    /// The permissions there are, as housekeeping reads them.
+    pub(crate) permissions: Vec<Permission>,
+    /// Who has a rank for a while, until when, and which they have after that.
+    pub(crate) temporary_ranks: BTreeMap<i32, (i64, i32)>,
+    /// What else moderators had written down.
+    pub(crate) watch_book: Vec<String>,
     /// Whether it answers at all.
     pub(crate) is_down: bool,
     /// Whoever came in and went out, in order.
@@ -120,6 +262,22 @@ pub(crate) struct Visit {
 }
 
 impl Tables {
+    /// A Link is on no network any more.
+    fn forget_link(&mut self, link: ItemId) {
+        for networks in self.networks.values_mut() {
+            networks.links.retain(|own| own.link != link);
+        }
+    }
+
+    fn validity(&self, voucher: &Voucher, user: i32) -> Validity {
+        let times = self.handed_in.iter().filter(|(id, _)| *id == voucher.id);
+        let by_them = times.clone().filter(|(_, by)| *by == user).count();
+        voucher.validity(
+            times.count().try_into().unwrap(),
+            by_them.try_into().unwrap(),
+        )
+    }
+
     /// Puts a bot on a square of a room, or, with 0, in none.
     pub(crate) fn lodge(&mut self, bot: Bot, room: i32, x: u16, y: u16) {
         let lodger = Lodger {
@@ -140,6 +298,97 @@ impl Tables {
             facing: Direction::South,
         };
         self.pets.insert(lodging.pet.id, (room, lodging));
+    }
+}
+
+impl Tables {
+    /// What somebody has of a currency.
+    pub(crate) fn has(&self, user: i32, currency: i32) -> i32 {
+        let account = || {
+            let mut accounts = self.tickets.values();
+            let account = accounts.find(|account| account.id == user);
+            account.map(|account| account.purse.amount(Currency::new(currency)))
+        };
+        let money = self.money.get(&(user, currency)).copied();
+        money.or_else(account).unwrap_or(0)
+    }
+
+    fn hand_over(&mut self, order: &Order, good: &Good, receipt: &mut Receipt) {
+        match good {
+            Good::Furniture {
+                article,
+                state,
+                is_pair,
+                guild,
+                ..
+            } => {
+                for _ in 0..if *is_pair { 2 } else { 1 } {
+                    let id = self.furniture.keys().last().map_or(1, |last| last + 1);
+                    let item = StoredItem {
+                        article: *article,
+                        state: state.clone(),
+                        limited: order.edition,
+                        rented_until: order.rented_until,
+                        crest: guild.map(|mark| {
+                            let look = None;
+                            Arc::new(Crest {
+                                guild: mark.guild,
+                                look,
+                            })
+                        }),
+                        ..sample::stored(id, order.user)
+                    };
+                    self.furniture.insert(id, item.clone());
+                    receipt.furniture.push(item);
+                }
+            }
+            Good::Badge(code) => {
+                self.badges.push((order.user, code.clone()));
+                receipt.badges.push(NewBadge {
+                    id: self.badges.len().try_into().unwrap(),
+                    code: code.clone(),
+                    owners: 1,
+                });
+            }
+            Good::Effect(effect) => receipt.effects.push(*effect),
+            Good::Bot { name, .. } => {
+                let bot = Bot {
+                    name: name.clone(),
+                    ..sample::bot(self.bots.len().try_into().unwrap(), order.user)
+                };
+                self.lodge(bot.clone(), 0, 0, 0);
+                receipt.bots.push(bot);
+            }
+            Good::Pet { name, breed, .. } => {
+                let pet = Pet {
+                    name: name.clone(),
+                    breed: *breed,
+                    ..sample::pet(self.pets.len().try_into().unwrap(), order.user)
+                };
+                self.shelter(pet.clone(), 0, 0, 0);
+                receipt.pets.push(pet);
+            }
+        }
+    }
+
+    fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
+        let mut lines = Vec::new();
+        let before = self.money.clone();
+        for (index, booking) in bookings.iter().enumerate() {
+            let currency = booking.currency.get();
+            let Some(after) = booking.applied_to(self.has(booking.user, currency)) else {
+                self.money = before;
+                return Verdict::Refused(index);
+            };
+            self.money.insert((booking.user, currency), after);
+            let line = self.bookings.len() + index + 1;
+            lines.push(Booked {
+                after,
+                line: line.try_into().unwrap(),
+            });
+        }
+        self.bookings.extend_from_slice(bookings);
+        Verdict::Done(lines)
     }
 }
 
@@ -243,7 +492,7 @@ impl Tables {
 }
 
 impl Memory {
-    fn tables(&self) -> Result<std::sync::MutexGuard<'_, Tables>, StoreError> {
+    pub(crate) fn tables(&self) -> Result<std::sync::MutexGuard<'_, Tables>, StoreError> {
         let tables = self.tables.lock().unwrap();
         if tables.is_down {
             return Err(StoreError::Column {
@@ -331,6 +580,623 @@ impl Store for Memory {
         Ok(found)
     }
 
+    fn book(&self, bookings: &[Booking]) -> Result<Verdict, StoreError> {
+        let mut tables = self.tables.lock().unwrap();
+        Ok(tables.book_money(bookings))
+    }
+
+    fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError> {
+        let mut tables = self.tables.lock().unwrap();
+        let stored = tables.furniture.get(&item);
+        if stored.is_none_or(|stored| stored.owner != booking.user) {
+            return Ok(Verdict::Refused(0));
+        }
+        let verdict = tables.book_money(std::slice::from_ref(booking));
+        if verdict.first().is_some() {
+            tables.furniture.remove(&item);
+        }
+        Ok(verdict)
+    }
+
+    fn assortment(&self) -> Result<Assortment, StoreError> {
+        Ok(self.tables()?.assortment.clone())
+    }
+
+    fn buy(&self, order: &Order, _: &Fauna) -> Result<Outcome, StoreError> {
+        let mut tables = self.tables()?;
+        let mut receipt = Receipt::default();
+        for good in &order.goods {
+            if let Good::Badge(code) = good
+                && tables.badges.contains(&(order.user, code.clone()))
+            {
+                return Ok(Outcome::Refused(Refusal::HasBadge));
+            }
+        }
+        let (credits, points) = order.charge();
+        let part = |currency, amount| {
+            Booking::purchase(order.user, currency, amount, ("a purchase", "part"), false)
+        };
+        let bookings: Vec<Booking> = [
+            part(Currency::CREDITS, credits),
+            part(order.currency, points),
+        ]
+        .into_iter()
+        .filter(|booking| booking.amount != 0)
+        .collect();
+        let Verdict::Done(lines) = tables.book_money(&bookings) else {
+            return Ok(Outcome::Refused(Refusal::TooPoor));
+        };
+        let paid = bookings.iter().zip(lines);
+        receipt.paid = paid
+            .map(|(booking, line)| (booking.currency, booking.amount, line))
+            .collect();
+        for good in &order.goods {
+            tables.hand_over(order, good, &mut receipt);
+        }
+        tables.orders.push(order.clone());
+        let bought = tables.bought.entry(order.user).or_default();
+        bought.insert(0, order.offer);
+        Ok(Outcome::Done(Box::new(receipt)))
+    }
+
+    fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError> {
+        let mut tables = self.tables()?;
+        let bill = joining.bill;
+        let bookings: Vec<Booking> = [
+            (Currency::CREDITS, bill.credits),
+            (bill.currency, bill.points),
+        ]
+        .into_iter()
+        .filter(|(_, price)| *price > 0)
+        .map(|(currency, price)| {
+            Booking::purchase(joining.payer, currency, price, ("the club", "part"), true)
+        })
+        .collect();
+        let Verdict::Done(lines) = tables.book_money(&bookings) else {
+            return Ok(Joined::TooPoor);
+        };
+        let membership = tables.memberships.entry(joining.user).or_default();
+        let is_new = !membership.runs(joining.now);
+        if is_new {
+            (membership.since, membership.until) = (joining.now, joining.now);
+            membership.is_open = true;
+        }
+        membership.until += i64::from(bill.seconds);
+        Ok(Joined::Done {
+            membership: *membership,
+            is_new,
+            paid: bookings
+                .iter()
+                .zip(lines)
+                .map(|(booking, line)| (booking.currency, booking.amount, line))
+                .collect(),
+        })
+    }
+
+    fn give(&self, order: &Order, parcel: &Parcel, fauna: &Fauna) -> Result<Outcome, StoreError> {
+        let outcome = self.buy(order, fauna)?;
+        let Outcome::Done(mut receipt) = outcome else {
+            return Ok(outcome);
+        };
+        let mut tables = self.tables()?;
+        let contents: Vec<i32> = receipt.furniture.iter().map(|item| item.id).collect();
+        for item in &contents {
+            tables.furniture.get_mut(item).unwrap().owner = 0;
+        }
+        let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+        let card = Gift {
+            contents: Some(contents),
+            ..parcel.card.clone()
+        };
+        let gift = StoredItem {
+            article: parcel.wrapping,
+            state: card.write(),
+            ..sample::stored(id, parcel.to)
+        };
+        tables.furniture.insert(id, gift.clone());
+        receipt.furniture = vec![gift];
+        Ok(Outcome::Done(receipt))
+    }
+
+    fn dealings(&self, user: i32, deal: i32) -> Result<Dealings, StoreError> {
+        Ok(*self.tables()?.dealings.entry((user, deal)).or_default())
+    }
+
+    fn leave_deal(&self, user: i32, deal: i32, state: i32) -> Result<(), StoreError> {
+        if let Some(dealings) = self.tables()?.dealings.get_mut(&(user, deal)) {
+            dealings.state = state;
+        }
+        Ok(())
+    }
+
+    fn strike(
+        &self,
+        order: &Order,
+        bargain: &Bargain,
+        fauna: &Fauna,
+    ) -> Result<Struck, StoreError> {
+        let mut struck = Struck::default();
+        for _ in 0..bargain.times {
+            match self.buy(order, fauna)? {
+                Outcome::Done(receipt) => struck.receipts.push(*receipt),
+                Outcome::Refused(refusal) => {
+                    struck.refusal = Some(refusal);
+                    break;
+                }
+            }
+        }
+        let times = i32::try_from(struck.receipts.len()).unwrap();
+        let price = [
+            (Currency::CREDITS, bargain.credits * times),
+            (bargain.currency, bargain.points * times),
+        ];
+        let mut tables = self.tables()?;
+        for (currency, amount) in price.into_iter().filter(|(_, amount)| *amount > 0) {
+            let booking = Booking::purchase(order.user, currency, amount, ("deal", "price"), false);
+            let Verdict::Done(lines) = tables.book_money(&[booking]) else {
+                panic!("they have the money");
+            };
+            struck.paid.push((currency, amount, lines[0]));
+        }
+        tables
+            .dealings
+            .entry((order.user, bargain.deal))
+            .or_default()
+            .had += times;
+        Ok(struck)
+    }
+
+    fn addressee(
+        &self,
+        name: &str,
+        sender: i32,
+        badges: &[String],
+    ) -> Result<Option<Addressee>, StoreError> {
+        let tables = self.tables()?;
+        // As it is spelled, which is how the older structure compares.
+        let id = name.strip_prefix("user-").and_then(|id| id.parse().ok());
+        Ok(id.map(|id| Addressee {
+            id,
+            blocks_sender: tables.blocked.contains(&(id, sender)),
+            has_badge: badges
+                .iter()
+                .any(|badge| tables.badges.contains(&(id, badge.clone()))),
+        }))
+    }
+
+    fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError> {
+        let mut tables = self.tables()?;
+        let was = tables.furniture.get(&remains.item).cloned();
+        if remains.is_gone && tables.furniture.remove(&remains.item).is_none() {
+            return Ok(None);
+        }
+        let was = was.unwrap_or_else(|| sample::stored(0, remains.finder));
+        let Some(article) = remains.prize else {
+            return Ok(Some(Vec::new()));
+        };
+        let prize = StoredItem {
+            id: tables
+                .furniture
+                .keys()
+                .max()
+                .map_or(1, |last| last + 1)
+                .max(was.id + 1),
+            article,
+            owner: remains.finder,
+            state: remains.state.clone(),
+            limited: None,
+            place: polaris_server::furniture::Place {
+                room: 0,
+                ..was.place.clone()
+            },
+            ..was
+        };
+        tables.furniture.insert(prize.id, prize.clone());
+        Ok(Some(vec![prize]))
+    }
+
+    fn let_space(&self, tenancy: &Tenancy) -> Result<Let, StoreError> {
+        let mut tables = self.tables()?;
+        let is_free = tables
+            .furniture
+            .get(&tenancy.item)
+            .is_some_and(|item| !Lease::read(&item.state).holds(tenancy.now));
+        if !is_free {
+            return Ok(Err(Hindrance::Taken));
+        }
+        let bookings: Vec<_> = tenancy.booking.iter().cloned().collect();
+        let Verdict::Done(lines) = tables.book_money(&bookings) else {
+            return Ok(Err(Hindrance::TooDear));
+        };
+        let item = tables.furniture.get_mut(&tenancy.item).unwrap();
+        item.state = tenancy.lease.state();
+        Ok(Ok(lines.first().copied()))
+    }
+
+    fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
+        let entry = format!("{tenant} left {item}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn plants_in(&self, room: i32) -> Result<HashMap<ItemId, Plant>, StoreError> {
+        let tables = self.tables()?;
+        let is_there = |id: &ItemId| tables.furniture[&id.get()].place.room == room;
+        let plants = tables.plants.iter().filter(|(id, _)| is_there(id));
+        Ok(plants.map(|(&id, &plant)| (id, plant)).collect())
+    }
+
+    fn keep_plant(&self, plant: ItemId, is: Option<Plant>) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        match is {
+            Some(is) => tables.plants.insert(plant, is),
+            None => tables.plants.remove(&plant),
+        };
+        Ok(())
+    }
+
+    fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {
+        Ok(self.tables()?.playlists.clone())
+    }
+
+    fn add_playlist(&self, number: i32, playlist: &str) -> Result<(), StoreError> {
+        let listed = (number, playlist.to_owned());
+        self.tables()?.playlists.push(listed);
+        Ok(())
+    }
+
+    fn songs(&self) -> Result<Vec<Song>, StoreError> {
+        Ok(self.tables()?.songs.clone())
+    }
+
+    fn music_in(&self, room: i32) -> Result<Option<Pause>, StoreError> {
+        Ok(self.tables()?.music.get(&room).copied())
+    }
+
+    fn set_jukebox(&self, room: i32, jukebox: Option<ItemId>) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.music.remove(&room);
+        if let Some(jukebox) = jukebox {
+            let pause = Pause {
+                jukebox,
+                played: None,
+            };
+            tables.music.insert(room, pause);
+        }
+        Ok(())
+    }
+
+    fn keep_song(&self, room: i32, playing: Option<(ItemId, u32)>) -> Result<(), StoreError> {
+        if let Some(pause) = self.tables()?.music.get_mut(&room) {
+            pause.played = playing;
+        }
+        Ok(())
+    }
+
+    fn discs_in(&self, jukebox: ItemId) -> Result<Vec<StoredItem>, StoreError> {
+        let tables = self.tables()?;
+        let discs = tables.discs.iter().filter(|(of, _)| *of == jukebox);
+        Ok(discs
+            .filter_map(|(_, disc)| tables.furniture.get(&disc.get()).cloned())
+            .collect())
+    }
+
+    fn put_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.discs.push((jukebox, disc));
+        tables.furniture.get_mut(&disc.get()).unwrap().place.room = -1;
+        Ok(())
+    }
+
+    fn take_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.discs.retain(|listed| *listed != (jukebox, disc));
+        tables.furniture.get_mut(&disc.get()).unwrap().place.room = 0;
+        Ok(())
+    }
+
+    fn name_of(&self, user: i32) -> Result<Option<String>, StoreError> {
+        Ok((user == 7).then(|| "seven".to_owned()))
+    }
+
+    fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {
+        let tables = self.tables()?;
+        let mysteries = tables.mysteries.iter();
+        let fitting = mysteries.filter(|(of, ..)| of.is_empty() || Some(of.as_str()) == colour);
+        Ok(fitting.map(|&(_, offer, weight)| (offer, weight)).collect())
+    }
+
+    fn share_out(&self, haul: &Haul) -> Result<Option<[Vec<StoredItem>; 2]>, StoreError> {
+        let mut tables = self.tables()?;
+        let spent = haul
+            .spent
+            .map(|(item, _)| tables.furniture.get(&item).cloned());
+        let [Some(casket), Some(key)] = spent else {
+            return Ok(None);
+        };
+        let mut id = casket.id.max(key.id);
+        let mut shares = [Vec::new(), Vec::new()];
+        for (was, (prizes, share)) in [casket, key]
+            .into_iter()
+            .zip(haul.prizes.iter().zip(&mut shares))
+        {
+            tables.furniture.remove(&was.id);
+            for &article in prizes {
+                id += 1;
+                let mut prize = was.clone();
+                (prize.id, prize.article, prize.place.room) = (id, article, 0);
+                prize.state = String::new();
+                tables.furniture.insert(id, prize.clone());
+                share.push(prize);
+            }
+        }
+        Ok(Some(shares))
+    }
+
+    fn unwrap_gift(
+        &self,
+        gift: i32,
+        owner: i32,
+        contents: &[i32],
+        money: Option<&Booking>,
+    ) -> Result<Option<Unwrapped>, StoreError> {
+        let mut tables = self.tables()?;
+        if tables.furniture.remove(&gift).is_none() {
+            return Ok(None);
+        }
+        let mut unwrapped = Unwrapped::default();
+        for item in contents {
+            if let Some(item) = tables.furniture.get_mut(item) {
+                item.owner = owner;
+                unwrapped.furniture.push(item.clone());
+            }
+        }
+        if let Some(booking) = money
+            && let Verdict::Done(lines) = tables.book_money(std::slice::from_ref(booking))
+        {
+            unwrapped.money = lines.into_iter().next();
+        }
+        Ok(Some(unwrapped))
+    }
+
+    fn leave_club(&self, user: i32, limits: Limits, _: i64) -> Result<(), StoreError> {
+        self.tables()?.left_the_club.push((user, limits));
+        Ok(())
+    }
+
+    fn spent_since_payday(&self, user: i32, _: &Payday) -> Result<i32, StoreError> {
+        Ok(self.tables()?.spent.get(&user).copied().unwrap_or(0))
+    }
+
+    fn hold_payday(&self, payday: &Payday, next: &str, now: i64) -> Result<Vec<i32>, StoreError> {
+        let mut tables = self.tables()?;
+        next.clone_into(&mut tables.next_payday);
+        let members = tables.memberships.iter();
+        let owed: Vec<(i32, i32, String)> = members
+            .filter(|(_, club)| club.runs(now))
+            .map(|(user, club)| {
+                let spent = tables.spent.get(user).copied().unwrap_or(0);
+                let due = payday.due(club.since, spent, now);
+                (*user, due.total(), payday.currency.clone())
+            })
+            .filter(|(_, due, _)| *due > 0)
+            .collect();
+        tables.owed.extend(owed.iter().cloned());
+        Ok(owed.into_iter().map(|(user, ..)| user).collect())
+    }
+
+    fn fetch_paydays(&self, user: i32) -> Result<Vec<Payment>, StoreError> {
+        let mut tables = self.tables()?;
+        let (theirs, others): (Vec<_>, Vec<_>) = std::mem::take(&mut tables.owed)
+            .into_iter()
+            .partition(|(whose, ..)| *whose == user);
+        tables.owed = others;
+        Ok(theirs
+            .into_iter()
+            .map(|(_, amount, currency)| Payment {
+                amount,
+                booked: Payday::paid_in(&currency).and_then(|currency| {
+                    let booking = Booking::grant(user, currency, amount, "payday");
+                    match tables.book_money(&[booking]) {
+                        Verdict::Done(lines) => Some((currency, lines.into_iter().next()?)),
+                        Verdict::Refused(_) => None,
+                    }
+                }),
+            })
+            .collect())
+    }
+
+    fn give_club_gift(&self, choice: &Choice) -> Result<Option<Vec<StoredItem>>, StoreError> {
+        let mut tables = self.tables()?;
+        let taken = tables.club_gifts.iter();
+        let taken = taken.filter(|other| other.user == choice.user).count();
+        if i64::try_from(taken).unwrap() >= choice.gifts {
+            return Ok(None);
+        }
+        let mut given = Vec::new();
+        for &article in &choice.articles {
+            let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+            let item = StoredItem {
+                article,
+                ..sample::stored(id, choice.user)
+            };
+            tables.furniture.insert(id, item.clone());
+            given.push(item);
+        }
+        tables.club_gifts.push(choice.clone());
+        Ok(Some(given))
+    }
+
+    fn voucher(&self, code: &str, user: i32) -> Result<Option<(Voucher, Validity)>, StoreError> {
+        let tables = self.tables()?;
+        let voucher = tables.vouchers.iter().find(|voucher| voucher.code == code);
+        Ok(voucher.map(|voucher| (voucher.clone(), tables.validity(voucher, user))))
+    }
+
+    fn take_voucher(&self, redemption: &Redemption, fauna: &Fauna) -> Result<Redeemed, StoreError> {
+        let (voucher, user) = (&redemption.voucher, redemption.user);
+        let validity = self.tables()?.validity(voucher, user);
+        if validity != Validity::Good {
+            if validity == Validity::UsedUp {
+                let mut tables = self.tables()?;
+                tables.vouchers.retain(|other| other.id != voucher.id);
+            }
+            return Ok(Redeemed::Not(validity));
+        }
+        let receipt = match &redemption.order {
+            None => Box::default(),
+            Some(order) => match self.buy(order, fauna)? {
+                Outcome::Done(receipt) => receipt,
+                Outcome::Refused(refusal) => return Ok(Redeemed::Refused(refusal)),
+            },
+        };
+        let mut tables = self.tables()?;
+        let bookings = voucher.bookings(user);
+        let Verdict::Done(lines) = tables.book_money(&bookings) else {
+            return Ok(Redeemed::TooMuch);
+        };
+        tables.handed_in.push((voucher.id, user));
+        let given = bookings.iter().zip(lines);
+        Ok(Redeemed::Done {
+            receipt,
+            given: given
+                .map(|(booking, line)| (booking.currency, booking.amount, line))
+                .collect(),
+        })
+    }
+
+    fn inside(&self, room: i32) -> Result<Option<Vec<(i32, i64)>>, StoreError> {
+        Ok(self.tables()?.inside.get(&room).cloned())
+    }
+
+    fn buy_room(&self, sale: &Sale) -> Result<Sold, StoreError> {
+        let mut tables = self.tables()?;
+        let sold = tables.sold.clone();
+        tables.sales.push(sale.clone());
+        Ok(sold.unwrap_or(Sold::NoRoom))
+    }
+
+    fn list_room(&self, listing: &ForSale) -> Result<Option<i32>, StoreError> {
+        let mut tables = self.tables()?;
+        let page = 70;
+        tables.assortment.pages.push(StoredPage {
+            id: page,
+            parent: listing.parent,
+            name: format!("room_bundle_{}", listing.room),
+            layout: "room_bundle".to_owned(),
+            room: listing.room,
+            min_rank: listing.min_rank,
+            is_visible: true,
+            is_enabled: true,
+            ..StoredPage::default()
+        });
+        tables.assortment.offers.push(StoredOffer {
+            id: page,
+            page,
+            name: "room_bundle".to_owned(),
+            credits: listing.credits,
+            points: listing.points,
+            currency: listing.currency,
+            amount: 1,
+            ..StoredOffer::default()
+        });
+        Ok(Some(page))
+    }
+
+    fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {
+        Ok(self
+            .tables()?
+            .bought
+            .get(&user)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn newest_seen(&self, user: i32) -> Result<i32, StoreError> {
+        Ok(self.tables()?.newest_seen.get(&user).copied().unwrap_or(0))
+    }
+
+    fn see_newest(&self, user: i32, offer: i32) -> Result<(), StoreError> {
+        self.tables()?.newest_seen.insert(user, offer);
+        Ok(())
+    }
+
+    fn trade(&self, deal: &Deal) -> Result<Verdict, StoreError> {
+        let mut tables = self.tables.lock().unwrap();
+        let [one, two] = &deal.parties;
+        for (from, to) in [(one, two), (two, one)] {
+            for (item, _) in &from.gives {
+                let stored = tables.furniture.get(item);
+                if to.user == from.user || stored.is_none_or(|stored| stored.owner != from.user) {
+                    return Ok(Verdict::Refused(0));
+                }
+            }
+        }
+        let verdict = tables.book_money(&deal.bookings(1));
+        if matches!(verdict, Verdict::Done(_)) {
+            for (from, to) in [(one, two), (two, one)] {
+                for (item, credits) in &from.gives {
+                    if *credits > 0 {
+                        tables.furniture.remove(item);
+                    } else {
+                        tables.furniture.get_mut(item).unwrap().owner = to.user;
+                    }
+                }
+            }
+        }
+        tables.deals.push(deal.clone());
+        Ok(verdict)
+    }
+
+    fn allow_trading(&self, user: i32, is_allowed: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables.lock().unwrap();
+        tables.traders.insert(user, is_allowed);
+        Ok(())
+    }
+
+    fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError> {
+        let tables = self.tables.lock().unwrap();
+        let mut accounts = tables.tickets.values();
+        let found = accounts.find(|account| account.name == name);
+        Ok(found.map(|account| (account.id, account.rank.id)))
+    }
+
+    fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
+        Ok(self.tables()?.clothing.clone())
+    }
+
+    fn give_effect(&self, gift: &EffectGift) -> Result<Given, StoreError> {
+        let mut tables = self.tables()?;
+        if tables.effects.contains(&(gift.user, gift.effect)) {
+            return Ok(Given::Known { lasts: 0, left: 0 });
+        }
+        if let Some(item) = gift.from {
+            tables.furniture.remove(&item);
+        }
+        tables.effects.push((gift.user, gift.effect));
+        Ok(Given::New)
+    }
+
+    fn begin_effect(&self, user: i32, effect: i32, _: i64) -> Result<(), StoreError> {
+        self.tables()?.effects_begun.push((user, effect));
+        Ok(())
+    }
+
+    fn end_effect(&self, user: i32, effect: i32, _: i64) -> Result<(), StoreError> {
+        self.tables()?.effects_over.push((user, effect));
+        Ok(())
+    }
+
+    fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        let is_theirs = tables.furniture.get(&item).is_some_and(|i| i.owner == user);
+        if is_theirs {
+            tables.furniture.remove(&item);
+            tables.redeemed.push((user, cloth));
+        }
+        Ok(is_theirs)
+    }
+
     fn catalogue(&self) -> Result<Vec<Article>, StoreError> {
         Ok(self.tables()?.catalogue.clone())
     }
@@ -354,6 +1220,7 @@ impl Store for Memory {
         let mut tables = self.tables()?;
         let item = tables.furniture.get_mut(&record.id.get()).unwrap();
         item.state.clone_from(&record.state);
+        item.owner = record.owner;
         item.place.room = room;
         match &record.spot {
             Spot::Floor {
@@ -377,9 +1244,53 @@ impl Store for Memory {
         stored.place.room = 0;
         stored.state.clone_from(&item.state);
         stored.setup.clear();
-        for networks in tables.networks.values_mut() {
-            networks.links.retain(|own| own.link != item.id);
+        tables.forget_link(item.id);
+        Ok(())
+    }
+
+    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let until = tables
+            .furniture
+            .get(&item.get())
+            .and_then(|item| item.rented_until);
+        if until.is_some_and(|until| until <= now + SLACK) {
+            tables.furniture.remove(&item.get());
+            tables.forget_link(item);
         }
+        Ok(())
+    }
+
+    fn extend_rent(&self, extension: &Extension) -> Result<Option<Extended>, StoreError> {
+        let mut tables = self.tables()?;
+        let item = extension.item.get();
+        let Some(before) = tables
+            .furniture
+            .get(&item)
+            .and_then(|item| item.rented_until)
+        else {
+            return Ok(None);
+        };
+        if before <= extension.now {
+            return Ok(None);
+        }
+        let Verdict::Done(lines) = tables.book_money(&extension.bookings) else {
+            return Ok(None);
+        };
+        let until = extension.until(before);
+        tables.furniture.get_mut(&item).unwrap().rented_until = until;
+        Ok(Some(Extended { until, lines }))
+    }
+
+    fn dress(&self, user: i32, figure: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let entry = format!("{user} wears {figure}");
+        tables.book.push(entry);
+        Ok(())
+    }
+
+    fn discard(&self, item: ItemId) -> Result<(), StoreError> {
+        self.tables()?.furniture.remove(&item.get());
         Ok(())
     }
 
@@ -528,6 +1439,33 @@ impl Store for Memory {
         Ok(pets.filter(|pet| pet.owner.id == user).collect())
     }
 
+    fn unpack(
+        &self,
+        unpacking: &Unpacking,
+        fauna: &Fauna,
+    ) -> Result<Option<(Pet, Option<StoredItem>)>, StoreError> {
+        let mut tables = self.tables()?;
+        let last = tables.furniture.keys().max().copied().unwrap_or(0);
+        if tables.furniture.remove(&unpacking.item).is_none() {
+            return Ok(None);
+        }
+        let pet = Pet {
+            name: unpacking.name.clone(),
+            species: fauna.species(unpacking.pet.species),
+            breed: unpacking.pet.breed,
+            ..sample::pet(tables.pets.len().try_into().unwrap(), unpacking.owner)
+        };
+        tables.shelter(pet.clone(), 0, 0, 0);
+        let nest = unpacking.nest.map(|article| StoredItem {
+            article,
+            ..sample::stored(last + 1, unpacking.owner)
+        });
+        if let Some(nest) = &nest {
+            tables.furniture.insert(nest.id, nest.clone());
+        }
+        Ok(Some((pet, nest)))
+    }
+
     fn pets_out(&self, user: i32) -> Result<Vec<Whereabouts>, StoreError> {
         let tables = self.tables()?;
         let pets = tables.pets.values();
@@ -565,7 +1503,9 @@ impl Store for Memory {
     }
 
     fn fauna(&self) -> Result<Fauna, StoreError> {
-        Ok(self.tables()?.species.iter().cloned().collect())
+        let tables = self.tables()?;
+        let fauna: Fauna = tables.species.iter().cloned().collect();
+        Ok(fauna.with_breeds(tables.breeds.clone()))
     }
 
     fn serves(&self) -> Result<Vec<Serve>, StoreError> {
@@ -582,6 +1522,55 @@ impl Store for Memory {
 
     fn bubbles(&self) -> Result<Vec<Bubble>, StoreError> {
         Ok(self.tables()?.bubbles.clone())
+    }
+
+    fn leads_to(&self, item: ItemId) -> Result<Option<(i32, ItemId)>, StoreError> {
+        let furniture = &self.tables()?.furniture;
+        let to = furniture.get(&item.get()).and_then(|item| item.leads_to);
+        let to = to.and_then(|to| furniture.get(&to));
+        let to = to.filter(|to| to.place.room > 0);
+        Ok(to.map(|to| (to.place.room, ItemId::new(to.id))))
+    }
+
+    fn another_hopper(&self, item: ItemId, kind: i32) -> Result<Option<(i32, ItemId)>, StoreError> {
+        let tables = self.tables()?;
+        let mut others = tables.furniture.values().filter(|other| {
+            let room = tables.rooms.get(&other.place.room);
+            other.id != item.get()
+                && other.article == kind
+                && room.is_some_and(|room| room.access == Access::Open)
+        });
+        Ok(others
+            .next()
+            .map(|other| (other.place.room, ItemId::new(other.id))))
+    }
+
+    fn relink(&self, one: ItemId, other: ItemId) -> Result<Vec<ItemId>, StoreError> {
+        let mut tables = self.tables()?;
+        let pair = [one.get(), other.get()];
+        let mut left = Vec::new();
+        for item in tables.furniture.values_mut() {
+            if !pair.contains(&item.id) && item.leads_to.is_some_and(|to| pair.contains(&to)) {
+                item.leads_to = None;
+                left.push(ItemId::new(item.id));
+            }
+        }
+        for (from, to) in [(pair[0], pair[1]), (pair[1], pair[0])] {
+            if let Some(item) = tables.furniture.get_mut(&from) {
+                item.leads_to = Some(to);
+            }
+        }
+        Ok(left)
+    }
+
+    fn lights(&self, room: i32) -> Result<Lights, StoreError> {
+        let tables = self.tables()?;
+        Ok(tables.lights.get(&room).cloned().unwrap_or_default())
+    }
+
+    fn light(&self, room: i32, lights: &Lights) -> Result<(), StoreError> {
+        self.tables()?.lights.insert(room, lights.clone());
+        Ok(())
     }
 
     fn banned_words(&self, room: i32) -> Result<Vec<String>, StoreError> {
@@ -621,6 +1610,262 @@ impl Store for Memory {
         let entry = format!("{user} talks in {bubble} at {text_size:?}");
         self.tables()?.book.push(entry);
         Ok(())
+    }
+
+    fn askers(&self, user: i32) -> Result<Vec<Asker>, StoreError> {
+        let tables = self.tables()?;
+        let requests = tables.requests.iter().filter(|(to, _)| *to == user);
+        let asker = |&(_, from): &(i32, i32)| Asker {
+            id: from,
+            name: format!("user-{from}"),
+            figure: "hd-180-1".to_owned(),
+        };
+        Ok(requests.map(asker).collect())
+    }
+
+    fn prospect(&self, whom: &Whom, asker: i32) -> Result<Option<Prospect>, StoreError> {
+        let tables = self.tables()?;
+        let id = match whom {
+            Whom::User(id) => Some(*id),
+            Whom::Called(name) => name
+                .to_lowercase()
+                .strip_prefix("user-")
+                .and_then(|n| n.parse().ok()),
+        };
+        // Nobody else lives here.
+        let Some(id) = id.filter(|id| (1..100).contains(id)) else {
+            return Ok(None);
+        };
+        let them = tables.prospects.get(&id).copied().unwrap_or(Prospect {
+            rank: 1,
+            most: 300,
+            ..Prospect::default()
+        });
+        Ok(Some(Prospect {
+            id,
+            is_asked: tables.requests.contains(&(id, asker)),
+            has_asked: tables.requests.contains(&(asker, id)),
+            ..them
+        }))
+    }
+
+    fn ask_for_friendship(&self, asker: i32, user: i32) -> Result<(), StoreError> {
+        self.tables()?.requests.push((user, asker));
+        Ok(())
+    }
+
+    fn befriend(&self, asker: i32, acceptor: i32, _now: i64) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        if !tables.requests.contains(&(acceptor, asker)) {
+            return Ok(false);
+        }
+        let two = [(acceptor, asker), (asker, acceptor)];
+        tables.requests.retain(|request| !two.contains(request));
+        tables.friends.push((asker, acceptor));
+        Ok(true)
+    }
+
+    fn friend_in(&self, user: i32, other: i32) -> Result<Option<Friend>, StoreError> {
+        let tables = self.tables()?;
+        let are =
+            tables.friends.contains(&(user, other)) || tables.friends.contains(&(other, user));
+        Ok(are.then(|| Friend::new(&sample::account(other))))
+    }
+
+    fn forget_requests(&self, one: i32, other: i32) -> Result<(), StoreError> {
+        let two = [(one, other), (other, one)];
+        self.tables()?
+            .requests
+            .retain(|request| !two.contains(request));
+        Ok(())
+    }
+
+    fn forget_all_requests(&self, user: i32) -> Result<(), StoreError> {
+        self.tables()?.requests.retain(|&(to, _)| to != user);
+        Ok(())
+    }
+
+    fn unfriend(&self, one: i32, other: i32) -> Result<(), StoreError> {
+        let two = [(one, other), (other, one)];
+        self.tables()?
+            .friends
+            .retain(|friends| !two.contains(friends));
+        Ok(())
+    }
+
+    fn set_relation(&self, user: i32, friend: i32, relation: i32) -> Result<(), StoreError> {
+        let line = format!("{user}: {friend} is {relation}");
+        self.tables()?.friend_book.push(line);
+        Ok(())
+    }
+
+    fn move_friend(&self, user: i32, friend: i32, heading: i32) -> Result<(), StoreError> {
+        let line = format!("{user}: {friend} under {heading}");
+        self.tables()?.friend_book.push(line);
+        Ok(())
+    }
+
+    fn add_heading(&self, user: i32, name: &str) -> Result<i32, StoreError> {
+        let mut tables = self.tables()?;
+        tables.friend_book.push(format!("{user}: new {name}"));
+        Ok(i32::try_from(tables.friend_book.len()).unwrap() + 40)
+    }
+
+    fn rename_heading(&self, user: i32, heading: i32, name: &str) -> Result<(), StoreError> {
+        let line = format!("{user}: {heading} says {name}");
+        self.tables()?.friend_book.push(line);
+        Ok(())
+    }
+
+    fn drop_heading(&self, user: i32, heading: i32) -> Result<(), StoreError> {
+        let line = format!("{user}: no {heading}");
+        self.tables()?.friend_book.push(line);
+        Ok(())
+    }
+
+    fn people_called(&self, beginning: &str, most: u32) -> Result<Vec<Person>, StoreError> {
+        self.tables()?
+            .friend_book
+            .push(format!("looked for {beginning}"));
+        let person = |id: i32| Person {
+            id,
+            name: format!("user-{id}"),
+            figure: "hd-180-1".to_owned(),
+        };
+        let people = (1..100)
+            .map(person)
+            .filter(|p| p.name.starts_with(beginning));
+        Ok(people.take(usize::try_from(most).unwrap()).collect())
+    }
+
+    fn bring_letters_along(&self, user: i32) -> Result<(), StoreError> {
+        let line = format!("the log of {user}");
+        self.tables()?.letter_book.push(line);
+        Ok(())
+    }
+
+    fn conversations(&self, user: i32) -> Result<Vec<Conversation>, StoreError> {
+        let tables = self.tables()?;
+        let theirs = tables.conversations.iter();
+        let theirs = theirs.filter(|(_, members)| members.contains(&user));
+        let conversation = |(&id, members): (&i32, &Vec<i32>)| {
+            let with = members.iter().copied().find(|&member| member != user);
+            let written: Vec<&Letter> = tables
+                .letters
+                .iter()
+                .filter(|l| l.conversation == id)
+                .collect();
+            Conversation {
+                id,
+                is_group: members.len() > 2,
+                with: with.filter(|_| members.len() == 2).unwrap_or(0),
+                name: format!("user-{}", with.unwrap_or(0)),
+                last: written.last().map_or(0, |letter| letter.id),
+                unread: i32::try_from(written.iter().filter(|l| l.from != user).count()).unwrap(),
+                at: 5,
+            }
+        };
+        Ok(theirs.map(conversation).collect())
+    }
+
+    fn members(&self, conversation: i32) -> Result<Vec<i32>, StoreError> {
+        let tables = self.tables()?;
+        Ok(tables
+            .conversations
+            .get(&conversation)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn letters(
+        &self,
+        conversation: i32,
+        _user: i32,
+        before: i32,
+        most: i32,
+    ) -> Result<Vec<Letter>, StoreError> {
+        let tables = self.tables()?;
+        let letters = tables.letters.iter().rev();
+        let letters = letters
+            .filter(|l| l.conversation == conversation && (before == 0 || l.id < before))
+            .cloned();
+        Ok(letters.take(usize::try_from(most).unwrap()).collect())
+    }
+
+    fn write_to(&self, user: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError> {
+        let conversation = {
+            let mut tables = self.tables()?;
+            let two = vec![draft.from.min(user), draft.from.max(user)];
+            let known = tables
+                .conversations
+                .iter()
+                .find(|(_, members)| **members == two);
+            let known = known.map(|(&id, _)| id);
+            let id = known.unwrap_or(i32::try_from(tables.conversations.len()).unwrap() + 1);
+            tables.conversations.insert(id, two);
+            id
+        };
+        self.write_in(conversation, draft, now)
+    }
+
+    fn write_in(&self, conversation: i32, draft: &Draft, now: i64) -> Result<Letter, StoreError> {
+        let mut tables = self.tables()?;
+        let letter = Letter {
+            id: i32::try_from(tables.letters.len()).unwrap() + 1,
+            conversation,
+            from: draft.from,
+            kind: 0,
+            text: draft.text.clone(),
+            extra: draft.extra.clone().unwrap_or_default(),
+            at: now,
+        };
+        tables.letters.push(letter.clone());
+        Ok(letter)
+    }
+
+    fn mark_read(&self, conversation: i32, user: i32, letter: i32) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        let there_is = tables
+            .letters
+            .iter()
+            .any(|l| l.id == letter && l.conversation == conversation);
+        if there_is {
+            let line = format!("{user} has read {letter}");
+            tables.letter_book.push(line);
+        }
+        Ok(there_is)
+    }
+
+    fn throw_away_old_letters(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
+
+    fn log_letter(&self, from: i32, to: i32, text: &str, _now: i64) -> Result<(), StoreError> {
+        let line = format!("{from} to {to}: {text}");
+        self.tables()?.letter_book.push(line);
+        Ok(())
+    }
+
+    fn keep_letter(&self, user: i32, from: i32, text: &str, now: i64) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let letter = Waiting {
+            id: i32::try_from(tables.waiting.len()).unwrap(),
+            from,
+            text: text.to_owned(),
+            at: now,
+        };
+        tables.waiting.push((user, letter));
+        Ok(())
+    }
+
+    fn hand_over(&self, user: i32) -> Result<Vec<Waiting>, StoreError> {
+        let mut tables = self.tables()?;
+        let (theirs, others) = std::mem::take(&mut tables.waiting)
+            .into_iter()
+            .partition(|(to, _)| *to == user);
+        tables.waiting = others;
+        let theirs: Vec<(i32, Waiting)> = theirs;
+        Ok(theirs.into_iter().map(|(_, letter)| letter).collect())
     }
 
     fn ranks(&self) -> Result<Ranks, StoreError> {
@@ -701,6 +1946,11 @@ impl Store for Memory {
         tables.rooms.get_mut(&room).unwrap().allows_diagonals = are_allowed;
         Ok(())
     }
+    fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
+        self.tables()?.rooms.get_mut(&room).unwrap().roller_speed = speed;
+        Ok(())
+    }
+
     fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {
         self.tables()?.people.insert(room, people);
         Ok(())

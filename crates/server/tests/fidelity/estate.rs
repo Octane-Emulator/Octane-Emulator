@@ -24,7 +24,7 @@ fn asker(of: &Value) -> (Account, i32, i32) {
     let mut account = sample::account(1);
     account.rank.id = number(&of["rank"]);
     account.rank.most_rooms = number(&of["mostOfRank"]);
-    account.club_until = i64::from(of["club"].as_bool().unwrap());
+    account.club.until = i64::from(of["club"].as_bool().unwrap());
     if of["staff"].as_bool().unwrap() {
         let permission = "acc_navigator_staff".to_owned();
         account.rank.permissions.insert(permission, Grant::Held);

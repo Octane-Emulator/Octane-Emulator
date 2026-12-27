@@ -14,5 +14,7 @@ description: Run everything CI runs on polaris-rs, including the database tests 
 4. If a feature was finished, check that these were updated:
    - counts and status in the tables of `README.md` and `docs/ARCHITECTURE.md`
    - the subject's differences and "Not here yet" in `docs/ARCHITECTURE.md`
+   - `docs/STATUS.md`
    - `docs/HANDOVER.md`, if it speaks of this work
+   - `docs/LESSONS.md`, if something tricky was solved
 5. Report what ran and what did not. If the database tests could not run, say so.

@@ -12,23 +12,46 @@
 )]
 
 mod bots;
+mod bundles;
+mod buying;
+mod clothing;
+mod club;
+mod cracking;
+mod effects;
 mod estate;
 mod fixture;
+mod friends;
+mod guilds;
+mod housekeeping;
+mod letters;
+mod letting;
+mod mannequins;
+mod moderation;
+mod money;
+mod music;
 mod navigator;
 mod pets;
+mod plants;
+mod reception;
 mod regime;
+mod renting;
 mod settings;
+mod shop;
 mod tables;
+mod trading;
 mod wired;
 
 use std::sync::Barrier;
 
-use polaris_game::furniture::{Kind, Limited, Mount, Record, Spot, WallPlace};
+use polaris_game::furniture::{
+    Kind, Lights, Limited, Mount, Record, Service, Shuffle, Spot, WallPlace,
+};
 use polaris_game::room::profile::{Gender, Group};
 use polaris_game::{Direction, ItemId, Position};
 use polaris_server::account::Grant;
 use polaris_server::chat::{Bubble, ChatRecord, Entry, Word};
 use polaris_server::command;
+use polaris_server::effect::Owned;
 use polaris_server::furniture::{Catalogue, Place, StoredItem};
 use polaris_server::room::{Access, GroupRank, Idling, Standing};
 use polaris_server::sample;
@@ -137,7 +160,9 @@ fn an_account_is_read_whole() {
         account.favourite_group,
         Some(Group {
             id: 3,
-            name: "The Group".to_owned()
+            name: "The Group".to_owned(),
+            badge: "b0101".to_owned(),
+            state: 0,
         })
     );
     assert_eq!(account.achievement_score, 90);
@@ -151,7 +176,7 @@ fn an_account_is_read_whole() {
         ],
         [11, 2, 3, 1]
     );
-    assert_eq!(account.club_until, 2000, "the longest that still runs");
+    assert_eq!(account.club.until, 2000, "the longest that still runs");
     assert!(account.may_trade && !account.has_earned_trading);
     assert_eq!(account.preferences.volumes.system, 55);
     assert_eq!(account.preferences.volumes.wired, 66);
@@ -197,6 +222,30 @@ fn an_account_without_settings_gets_them() {
     if let Ok(Login::Known(account)) = login {
         assert_eq!(account.preferences.chat_text_size, None, "not chosen yet");
     }
+}
+
+#[test]
+fn an_account_has_its_effects_and_that_of_its_rank() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(
+        "UPDATE permission_ranks SET room_effect = 102 WHERE id = 2;
+INSERT INTO users_effects (user_id, effect, duration, activation_timestamp, total)
+    VALUES (7, 5, 0, -1, 1), (7, 4, 50, 1000, 2), (8, 9, 0, -1, 1);
+",
+    );
+    let login = hotel.store.redeem(&ticket("Ticket-7"), &caller(), NOW);
+    let Ok(Login::Known(account)) = login else {
+        panic!("they are not known: {login:?}");
+    };
+    assert_eq!(account.rank.effect, 102);
+    let one = |effect, lasts, since, total| Owned {
+        effect,
+        lasts,
+        since,
+        total,
+    };
+    assert_eq!(account.effects, [one(4, 50, 1_000, 2), one(5, 0, -1, 1)]);
 }
 
 /// An old hotel has columns with nothing in them, where a new one always has something.
@@ -248,7 +297,7 @@ fn an_account_has_the_groups_somebody_is_in() {
         panic!("they are not known");
     };
     // They have only asked to be in the fourth, and somebody else is in the fifth.
-    assert_eq!(account.groups, [3, 9]);
+    assert_eq!(account.guilds, [3, 9]);
 }
 
 #[test]
@@ -529,10 +578,10 @@ const FURNITURE: &str = "
 INSERT INTO items_base (id, sprite_id, public_name, item_name, type, width, length, stack_height,
         allow_stack, allow_sit, allow_lay, allow_walk, allow_trade, allow_recycle,
         allow_marketplace_sell, allow_inventory_stack, interaction_type, interaction_modes_count,
-        multiheight)
+        multiheight, customparams, vending_ids, effect_id_male, effect_id_female)
     VALUES (1, 70, 'A lift', 'lift', 's', 2, 3, 1.50, '1', '0', '1', '0', '1', '0', '1', '0', 'multiheight', 3,
-            '0.5;1;2'),
-        (2, 71, 'A lamp', 'lamp', 'i', 1, 1, 0, '0', '1', '0', '1', '0', '1', '0', '1', 'default', 2, '0');
+            '0.5;1;2', 'states=5,delay=500', '3, 4', 8, 9),
+        (2, 71, 'A lamp', 'lamp', 'i', 1, 1, 0, '0', '1', '0', '1', '0', '1', '0', '1', 'default', 2, '0', '', '0', 0, 0);
 INSERT INTO items (id, user_id, room_id, item_id, wall_pos, x, y, z, rot, extra_data, limited_data,
         expires, allow_underpass)
     VALUES (10, 7, 1, 1, '', 3, 4, 1.25, 2, '1', '50:3', 5000, 1),
@@ -562,6 +611,14 @@ fn the_catalogue_is_read_whole() {
     assert!(!definition.allows_sitting && !definition.allows_walking);
     assert_eq!(definition.states, 3);
     assert_eq!(definition.kind, Kind::named("multiheight"));
+    let service = &definition.service;
+    assert_eq!(service.hands_out, [3, 4]);
+    assert_eq!((service.effect_on_men, service.effect_on_women), (8, 9));
+    let shuffle = Shuffle {
+        states: 5,
+        takes: 500,
+    };
+    assert_eq!(service.shuffle, Some(shuffle));
     assert!(lift.is_tradable && lift.is_sellable);
     assert!(!lift.is_recyclable && !lift.is_stackable);
 
@@ -570,6 +627,7 @@ fn the_catalogue_is_read_whole() {
     assert_eq!(definition.mount, Mount::Wall);
     assert!(definition.height > 0.0 && definition.height < 0.001);
     assert_eq!(definition.heights, [0.0; 0]);
+    assert_eq!(definition.service, Service::default());
     assert!(!definition.allows_stacking && !definition.allows_lying);
     assert!(definition.allows_sitting && definition.allows_walking);
     assert!(!lamp.is_tradable && !lamp.is_sellable);
@@ -598,6 +656,8 @@ fn copies_are_found_where_they_are() {
             wall: String::new(),
         },
         state: "1".to_owned(),
+        leads_to: None,
+        crest: None,
         setup: String::new(),
         limited: Some(Limited { number: 3, of: 50 }),
         rented_until: Some(5000),
@@ -620,6 +680,71 @@ fn copies_are_found_where_they_are() {
     let theirs = hotel.store.furniture_of(7).unwrap();
     let theirs: Vec<i32> = theirs.iter().map(|item| item.id).collect();
     assert_eq!(theirs, [12], "the rest is in rooms, or on loan");
+}
+
+#[test]
+fn teleporters_lead_to_each_other() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(FURNITURE);
+    // One of a pair is gone, which leaves the other leading nowhere.
+    hotel.run(
+        "INSERT INTO items_teleports (teleport_one_id, teleport_two_id)
+             VALUES (10, 14), (12, 11), (13, 99);",
+    );
+    let leads = |id| hotel.store.leads_to(ItemId::new(id)).unwrap();
+    assert_eq!(leads(10), Some((2, ItemId::new(14))));
+    assert_eq!(leads(14), Some((1, ItemId::new(10))));
+    assert_eq!(leads(11), None, "the other is in no room");
+    assert_eq!(leads(13), None);
+    let kept = |items: Vec<StoredItem>| {
+        let mut all: Vec<_> = items.iter().map(|item| (item.id, item.leads_to)).collect();
+        all.sort_unstable();
+        all
+    };
+    let in_room = hotel.store.furniture_in(1).unwrap();
+    assert_eq!(kept(in_room), [(10, Some(14)), (11, Some(12))]);
+    let theirs = hotel.store.furniture_of(7).unwrap();
+    assert_eq!(kept(theirs), [(12, Some(11))]);
+
+    let left = hotel
+        .store
+        .relink(ItemId::new(10), ItemId::new(11))
+        .unwrap();
+    let mut left: Vec<i32> = left.into_iter().map(ItemId::get).collect();
+    left.sort_unstable();
+    assert_eq!(left, [12, 14]);
+    assert_eq!(leads(10), Some((1, ItemId::new(11))));
+    assert_eq!(leads(14), None);
+    let pairs = "SELECT GROUP_CONCAT(teleport_one_id, ' ', teleport_two_id ORDER BY 1) \
+         FROM items_teleports";
+    assert_eq!(hotel.ask(pairs), "10 11,13 99");
+}
+
+#[test]
+fn a_hopper_leads_to_any_other_in_a_room_open_to_everybody() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(FURNITURE);
+    hotel.run("INSERT INTO rooms (id, owner_id, state) VALUES (1, 1, 'open'), (2, 1, 'open');");
+    let to = |id, kind| {
+        let to = hotel.store.another_hopper(ItemId::new(id), kind).unwrap();
+        to.map(|(room, item)| (room, item.get()))
+    };
+    assert_eq!(to(10, 1), None);
+    // One is put away, one is of another kind, and one is gone.
+    hotel.run(
+        "INSERT INTO items_hoppers (item_id, base_item) \
+             VALUES (10, 1), (12, 1), (14, 1), (11, 2), (99, 1);",
+    );
+    assert_eq!(to(10, 1), Some((2, 14)));
+    assert_eq!(to(14, 1), Some((1, 10)));
+    assert_eq!(to(11, 2), None);
+    assert!([Some((1, 10)), Some((2, 14))].contains(&to(12, 1)));
+    for state in ["locked", "password", "invisible"] {
+        hotel.run(&format!("UPDATE rooms SET state = '{state}' WHERE id = 2"));
+        assert_eq!(to(10, 1), None, "{state}");
+    }
 }
 
 #[test]
@@ -660,6 +785,34 @@ fn where_furniture_is_is_written_down() {
     away.state = "1".to_owned();
     hotel.store.put_away(&away).unwrap();
     assert_eq!(item(12), "8 0 5 6 0.300000 6 1  -1 1 ");
+
+    away.colour = Some([1, 2, 3]);
+    hotel.store.put_away(&away).unwrap();
+    assert!(item(12).contains(" 1|1,2,3 "), "{}", item(12));
+
+    hotel.store.discard(ItemId::new(12)).unwrap();
+    let left = |id: i32| hotel.ask(&format!("SELECT COUNT(*) FROM items WHERE id = {id}"));
+    assert_eq!(
+        (&*left(12), &*left(10)),
+        ("0", "1"),
+        "only that one is gone"
+    );
+}
+
+#[test]
+fn how_a_room_is_lit_is_kept() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO rooms (id, owner_id, owner_name, name) VALUES (5, 7, 'Ada', 'Five'), (6, 7, 'Ada', 'Six');",
+    );
+    let new = "2,1,1,#000000,255;2,2,2,#000000,255;2,3,1,#000000,255;";
+    assert_eq!(hotel.store.lights(5).unwrap().to_string(), new);
+    let lit = "1,1,2,#74F5F5,100;2,2,1,#0053F7,76,1;1,3,1,#E759DE,200;";
+    hotel.store.light(5, &Lights::read(lit)).unwrap();
+    assert_eq!(hotel.store.lights(5).unwrap().to_string(), lit);
+    assert_eq!(hotel.store.lights(6).unwrap().to_string(), new);
+    let none = hotel.store.lights(9).unwrap();
+    assert_eq!(none, Lights::default(), "there is no such room");
 }
 
 #[test]
@@ -754,8 +907,8 @@ fn words_bubbles_and_texts_are_read() {
     hotel.run(
         "INSERT INTO wordfilter (`key`, replacement, hide, report, prefix_only)
              VALUES ('a', 'b', '1', '0', '0'), ('c', 'd', '0', '1', '0'), ('e', 'f', '0', '0', '1');
-         INSERT INTO chat_bubbles (type, name, permission, catalog_item_id)
-             VALUES (200, 'RED', '', 0), (1028, 'GOLD', 'acc_gold', 20569);
+         INSERT INTO chat_bubbles (type, name, permission, catalog_item_id, triggers_talking_furniture, overridable)
+             VALUES (200, 'RED', '', 0, 1, 0), (1028, 'GOLD', 'acc_gold', 20569, 0, 1);
          INSERT INTO room_wordfilter (room_id, word) VALUES (50, 'cheese'), (51, 'wine');
          INSERT INTO emulator_texts (`key`, value) VALUES ('hello', 'Hello, %name%!');\n",
     );
@@ -764,21 +917,24 @@ fn words_bubbles_and_texts_are_read() {
         replacement: replacement.to_owned(),
         hides,
         is_reported: !hides,
+        mute_for: 0,
     };
     let mut words = hotel.store.words().unwrap();
     words.sort_by(|a, b| a.text.cmp(&b.text));
     assert_eq!(words, [word("a", "b", true), word("c", "d", false)]);
 
-    let bubble = |number, permission: &str, is_sold| Bubble {
+    let bubble = |number, permission: &str, sold_by| Bubble {
         number,
         permission: permission.to_owned(),
-        is_sold,
+        sold_by,
+        stirs_furniture: sold_by == 0,
+        gives_way: sold_by != 0,
     };
     let mut bubbles = hotel.store.bubbles().unwrap();
     bubbles.sort_by_key(|bubble| bubble.number);
     assert_eq!(
         bubbles,
-        [bubble(200, "", false), bubble(1028, "acc_gold", true)]
+        [bubble(200, "", 0), bubble(1028, "acc_gold", 20569)]
     );
 
     assert_eq!(hotel.store.banned_words(50).unwrap(), ["cheese"]);
@@ -865,16 +1021,17 @@ fn what_commands_change_is_written_down() {
 
     let rooms = || {
         hotel.ask(
-            "SELECT GROUP_CONCAT(users_max, ':', move_diagonally ORDER BY id) \
+            "SELECT GROUP_CONCAT(users_max, ':', move_diagonally, ':', roller_speed ORDER BY id) \
              FROM rooms WHERE id IN (50, 51)",
         )
     };
-    assert_eq!(rooms(), "25:1,25:1");
+    assert_eq!(rooms(), "25:1:4,25:1:4");
     hotel.store.set_max_users(50, 40).unwrap();
     hotel.store.allow_diagonals(51, false).unwrap();
-    assert_eq!(rooms(), "40:1,25:0");
+    assert_eq!(rooms(), "40:1:4,25:0:4");
     hotel.store.allow_diagonals(51, true).unwrap();
-    assert_eq!(rooms(), "40:1,25:1");
+    hotel.store.set_roller_speed(50, -1).unwrap();
+    assert_eq!(rooms(), "40:1:-1,25:1:4");
 }
 
 #[test]

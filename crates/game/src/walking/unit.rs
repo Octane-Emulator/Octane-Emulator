@@ -12,9 +12,8 @@
 //! it sets off again. In the reference implementation somebody who has once lain down like this can
 //! neither turn nor lie down on a bed for as long as they are in the room.
 //!
-//! # What waits for the layers it needs
-//!
-//! Being turned away by a gate needs groups and clubs, and riding needs saddles.
+//! One that [rides](Bond::Rides) another is one higher than the ground, and the other
+//! follows it.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -43,6 +42,21 @@ pub enum Pace {
     Fast,
 }
 
+/// How much higher somebody is who sits on a horse.
+pub(crate) const IN_THE_SADDLE: f64 = 1.0;
+
+/// What a unit has to do with another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Bond {
+    /// Nothing.
+    #[default]
+    None,
+    /// It is on the other. It neither sits nor lies down, nor walks fast.
+    Rides,
+    /// It has the other on it.
+    Carries,
+}
+
 /// Somebody in the room.
 #[derive(Debug, Clone, PartialEq)]
 #[expect(
@@ -63,6 +77,8 @@ pub struct Unit {
     statuses: BTreeMap<Status, String>,
     pace: Pace,
     may_walk: bool,
+    /// Whether it faces whichever way it likes.
+    may_turn: bool,
     announcement_due: bool,
     /// Whether it sits down anew at the next cycle, though it may be sitting already: it has just
     /// arrived, or its seat has changed height under it.
@@ -74,9 +90,17 @@ pub struct Unit {
     steps_walked: u32,
     /// How many it has taken in all, so that one can be told from the next.
     strides: u32,
+    /// A square it may cross though nobody else may.
+    crossing: Option<Position>,
     hold: Option<Hold>,
+    /// Squares that it will be turned away from.
+    barred: [Option<Position>; 2],
+    /// The one it has been turned away from.
+    turned_away: Option<Position>,
     /// The pulse until which clients see it do something where it is.
     still_until: Option<u64>,
+    bond: Bond,
+    is_horse: bool,
 }
 
 /// While something takes a unit along, the clients are told of that and not of where the unit is, or it
@@ -130,13 +154,19 @@ impl Unit {
             statuses: BTreeMap::new(),
             pace: Pace::Walk,
             may_walk: true,
+            may_turn: true,
             announcement_due: false,
             sits_anew: false,
             rests_by_choice: false,
             steps_walked: 0,
             strides: 0,
+            crossing: None,
             hold: None,
+            barred: [None; 2],
+            turned_away: None,
             still_until: None,
+            bond: Bond::None,
+            is_horse: false,
         }
     }
 
@@ -144,6 +174,76 @@ impl Unit {
     #[must_use]
     pub const fn id(&self) -> i32 {
         self.id
+    }
+
+    /// The same as a horse, which can go over fences.
+    #[must_use]
+    pub(crate) const fn of_horse(mut self) -> Self {
+        self.is_horse = true;
+        self
+    }
+
+    /// Says what it has to do with another.
+    pub const fn set_bond(&mut self, bond: Bond) {
+        self.bond = bond;
+    }
+
+    /// Whether it has somebody on it.
+    #[must_use]
+    pub fn is_ridden(&self) -> bool {
+        self.bond == Bond::Carries
+    }
+
+    fn rides(&self) -> bool {
+        self.bond == Bond::Rides
+    }
+
+    /// How much higher it is than what it is over.
+    fn lift(&self) -> f64 {
+        if self.rides() { IN_THE_SADDLE } else { 0.0 }
+    }
+
+    /// Whether it can go onto a fence, and if so, over its bar as well.
+    pub(crate) fn goes_over(&self) -> Option<bool> {
+        (self.rides() || self.is_horse).then_some(self.bond != Bond::None)
+    }
+
+    /// Has it jump over what is ahead of it, if it comes straight at it and goes on behind it. Says whether it does.
+    pub(crate) fn jump_over(&mut self, is_bar: impl Fn(Position) -> bool) -> bool {
+        let is_straight = self.body.rotation().is_multiple_of(2);
+        let behind: VecDeque<Position> = self.path().filter(|&at| !is_bar(at)).collect();
+        let jumps = is_straight && !behind.is_empty() && behind.len() < self.path.len();
+        if jumps {
+            self.path = behind;
+        }
+        jumps
+    }
+
+    /// Has it be under whoever is on it: it takes the step they take, or is just there. Says whether the clients have
+    /// to be told.
+    pub(crate) fn follow(&mut self, rider: &Self) -> bool {
+        let height = rider.height - IN_THE_SADDLE;
+        let has_moved = self.position != rider.position;
+        let is_told = self.statuses.remove(&Status::Move).is_some()
+            || has_moved
+            || (self.height - height).abs() > 0.01;
+        let steps = has_moved && rider.statuses.contains_key(&Status::Move);
+        if steps {
+            self.announced_position = self.position;
+            self.announced_height = self.height;
+            self.statuses
+                .insert(Status::Move, step_to(rider.position, height));
+        } else if is_told {
+            self.announced_position = rider.position;
+            self.announced_height = height;
+        }
+        if has_moved {
+            self.face(rider.body);
+        }
+        self.position = rider.position;
+        self.height = height;
+        self.stand_here();
+        std::mem::take(&mut self.announcement_due) || is_told
     }
 
     /// The square it is on. While it walks this is the square it is stepping onto.
@@ -162,6 +262,12 @@ impl Unit {
     #[must_use]
     pub const fn height(&self) -> f64 {
         self.height
+    }
+
+    /// How high what carries it is: itself, or the horse it is on.
+    #[must_use]
+    pub(crate) fn foot(&self) -> f64 {
+        self.height - self.lift()
     }
 
     /// Where it is going, or where it is when it is going nowhere.
@@ -199,6 +305,27 @@ impl Unit {
         self.strides
     }
 
+    /// The square it may cross though nobody else may, if there is one.
+    #[must_use]
+    pub const fn may_cross(&self) -> Option<Position> {
+        self.crossing
+    }
+
+    /// Lets it cross a square that nobody else may, or no longer.
+    pub const fn let_across(&mut self, square: Option<Position>) {
+        self.crossing = square;
+    }
+
+    /// Says which squares it will be turned away from.
+    pub(crate) const fn bar(&mut self, squares: [Option<Position>; 2]) {
+        self.barred = squares;
+    }
+
+    /// The square it has been turned away from, told once.
+    pub(crate) const fn take_turned_away(&mut self) -> Option<Position> {
+        self.turned_away.take()
+    }
+
     /// Whether it is free to go anywhere.
     #[must_use]
     pub const fn may_walk(&self) -> bool {
@@ -223,6 +350,11 @@ impl Unit {
     /// it is let go.
     pub const fn allow_walking(&mut self, allowed: bool) {
         self.may_walk = allowed;
+    }
+
+    /// Has the unit keep facing the way it does, or lets it look around again.
+    pub const fn allow_turning(&mut self, allowed: bool) {
+        self.may_turn = allowed;
     }
 
     /// The value of a status, if the unit has it.
@@ -293,6 +425,7 @@ impl Unit {
 
     /// Puts the unit on a square without walking there, going nowhere.
     pub fn place(&mut self, position: Position, height: f64) {
+        let height = height + self.lift();
         self.position = position;
         self.height = height;
         self.announced_position = position;
@@ -300,6 +433,15 @@ impl Unit {
         self.statuses.remove(&Status::Move);
         self.stand_here();
         self.announcement_due = true;
+    }
+
+    /// What to tell the clients of a unit that is about to be [put](Self::place) on a square, for them to see it walk
+    /// there.
+    pub(crate) fn glide(&mut self, to: Position, height: f64, facing: Direction) -> StatusRecord {
+        self.face(facing);
+        let height = height + self.lift();
+        self.statuses.insert(Status::Move, step_to(to, height));
+        self.announce()
     }
 
     /// Puts the unit on a square it has leapt to. It gets up for that.
@@ -518,7 +660,7 @@ impl Unit {
     /// Turns the unit towards a square: the body unless it is sitting, and the head as far as it
     /// goes, which is an eighth turn from the body. One lying down does not turn.
     pub fn look_at(&mut self, position: Position) {
-        if self.statuses.contains_key(&Status::Lay) {
+        if !self.may_turn || self.statuses.contains_key(&Status::Lay) {
             return;
         }
         // Its own square is no direction. The reference implementation turns it north, which the
@@ -574,7 +716,11 @@ impl Unit {
 
         // The cycle after the last step, the unit has arrived.
         let mut changed = self.statuses.remove(&Status::Move).is_some();
-        if !self.is_walking() && !self.rests_by_choice {
+        if self.rides() {
+            for rest in [Status::Sit, Status::Lay] {
+                changed |= self.statuses.remove(&rest).is_some();
+            }
+        } else if !self.is_walking() && !self.rests_by_choice {
             match grid.seat(self.position) {
                 Seat::Free(seat) if self.sits_anew || self.status(Status::Sit).is_none() => {
                     self.sits_anew = false;
@@ -607,7 +753,9 @@ impl Unit {
     ///
     /// A unit on its way somewhere is put right as well, and walks on from there.
     pub fn settle(&mut self, seat: Option<Rest>, bed: Option<Rest>, standing: f64) {
-        if let Some(seat) = seat {
+        if self.rides() {
+            self.stand_at(standing + self.lift());
+        } else if let Some(seat) = seat {
             self.rests_by_choice = false;
             self.sit(seat);
             self.announced_height = self.height;
@@ -635,6 +783,11 @@ impl Unit {
     pub const fn sit_anew(&mut self) {
         self.sits_anew = true;
         self.announcement_due = true;
+    }
+
+    /// Has what the unit is on be this high.
+    pub fn stand_on(&mut self, height: f64) {
+        self.stand_at(height + self.lift());
     }
 
     /// Lifts or lowers the unit where it stands.
@@ -739,7 +892,7 @@ impl Unit {
         // the reference implementation asks it.
         let may_override = grid.may_override(next);
         let mut next = next;
-        if self.pace == Pace::Fast && self.path.len() > 1 {
+        if self.pace == Pace::Fast && !self.rides() && self.path.len() > 1 {
             next = self.path.pop_front().unwrap_or(next);
         }
 
@@ -776,7 +929,17 @@ impl Unit {
         let is_in_reach = surface
             .foot
             .is_some_and(|foot| foot - self.height <= rules.max_step_height);
-        if next == self.goal && is_rest && !may_override && !is_in_reach {
+        let is_bed = to.state() == TileState::Lay;
+        if next == self.goal
+            && ((is_rest && !may_override && !is_in_reach) || (is_bed && self.rides()))
+        {
+            return;
+        }
+
+        if self.barred.contains(&Some(next)) {
+            self.turned_away = Some(next);
+            self.statuses.remove(&Status::Move);
+            self.stand_here();
             return;
         }
 
@@ -789,7 +952,7 @@ impl Unit {
         self.announced_position = self.position;
         self.announced_height = self.height;
         self.position = next;
-        self.height = surface.height;
+        self.height = surface.height + self.lift();
         self.statuses
             .insert(Status::Move, step_to(next, self.height));
         self.hold = None;
