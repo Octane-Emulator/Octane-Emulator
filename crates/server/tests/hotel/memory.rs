@@ -11,7 +11,8 @@ use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
-use polaris_server::club::{Joined, Joining, Limits, Membership};
+use polaris_server::club::payday::{Payday, Payment};
+use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
 use polaris_server::command;
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -127,6 +128,14 @@ pub(crate) struct Tables {
     pub(crate) memberships: HashMap<i32, Membership>,
     /// Who was written down as out of the club, and what they may have since.
     pub(crate) left_the_club: Vec<(i32, Limits)>,
+    /// What users have spent since the last payday of the club.
+    pub(crate) spent: HashMap<i32, i32>,
+    /// What users are still owed of the paydays there have been, and in what.
+    pub(crate) owed: Vec<(i32, i32, String)>,
+    /// When the next payday is, as it was last written down.
+    pub(crate) next_payday: String,
+    /// The gifts of the club that users have chosen.
+    pub(crate) club_gifts: Vec<Choice>,
     pub(crate) vouchers: Vec<Voucher>,
     /// Which voucher was handed in, and by whom.
     pub(crate) handed_in: Vec<(i32, i32)>,
@@ -556,6 +565,69 @@ impl Store for Memory {
     fn leave_club(&self, user: i32, limits: Limits, _: i64) -> Result<(), StoreError> {
         self.tables()?.left_the_club.push((user, limits));
         Ok(())
+    }
+
+    fn spent_since_payday(&self, user: i32, _: &Payday) -> Result<i32, StoreError> {
+        Ok(self.tables()?.spent.get(&user).copied().unwrap_or(0))
+    }
+
+    fn hold_payday(&self, payday: &Payday, next: &str, now: i64) -> Result<Vec<i32>, StoreError> {
+        let mut tables = self.tables()?;
+        next.clone_into(&mut tables.next_payday);
+        let members = tables.memberships.iter();
+        let owed: Vec<(i32, i32, String)> = members
+            .filter(|(_, club)| club.runs(now))
+            .map(|(user, club)| {
+                let spent = tables.spent.get(user).copied().unwrap_or(0);
+                let due = payday.due(club.since, spent, now);
+                (*user, due.total(), payday.currency.clone())
+            })
+            .filter(|(_, due, _)| *due > 0)
+            .collect();
+        tables.owed.extend(owed.iter().cloned());
+        Ok(owed.into_iter().map(|(user, ..)| user).collect())
+    }
+
+    fn fetch_paydays(&self, user: i32) -> Result<Vec<Payment>, StoreError> {
+        let mut tables = self.tables()?;
+        let (theirs, others): (Vec<_>, Vec<_>) = std::mem::take(&mut tables.owed)
+            .into_iter()
+            .partition(|(whose, ..)| *whose == user);
+        tables.owed = others;
+        Ok(theirs
+            .into_iter()
+            .map(|(_, amount, currency)| Payment {
+                amount,
+                booked: Payday::paid_in(&currency).and_then(|currency| {
+                    let booking = Booking::grant(user, currency, amount, "payday");
+                    match tables.book_money(&[booking]) {
+                        Verdict::Done(lines) => Some((currency, lines.into_iter().next()?)),
+                        Verdict::Refused(_) => None,
+                    }
+                }),
+            })
+            .collect())
+    }
+
+    fn give_club_gift(&self, choice: &Choice) -> Result<Option<Vec<StoredItem>>, StoreError> {
+        let mut tables = self.tables()?;
+        let taken = tables.club_gifts.iter();
+        let taken = taken.filter(|other| other.user == choice.user).count();
+        if i64::try_from(taken).unwrap() >= choice.gifts {
+            return Ok(None);
+        }
+        let mut given = Vec::new();
+        for &article in &choice.articles {
+            let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+            let item = StoredItem {
+                article,
+                ..sample::stored(id, choice.user)
+            };
+            tables.furniture.insert(id, item.clone());
+            given.push(item);
+        }
+        tables.club_gifts.push(choice.clone());
+        Ok(Some(given))
     }
 
     fn voucher(&self, code: &str, user: i32) -> Result<Option<(Voucher, Validity)>, StoreError> {

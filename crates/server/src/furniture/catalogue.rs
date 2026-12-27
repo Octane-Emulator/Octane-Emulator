@@ -36,6 +36,8 @@ pub struct Article {
     pub is_of_a_guild: bool,
     /// What sort of thing it is.
     pub sort: Sort,
+    /// What else there is to know of it, such as which poster it is.
+    pub details: String,
     /// The effect that it is on a man, or 0.
     pub effect: i32,
     /// The effect that it is on a woman, or 0.

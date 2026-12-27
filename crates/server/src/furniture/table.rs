@@ -29,7 +29,7 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
         "SELECT id, sprite_id, public_name, item_name, type, width, length, stack_height, \
              allow_stack, allow_walk, allow_sit, allow_lay, allow_trade, allow_recycle, \
              allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, effect_id_female, \
-             interaction_type, interaction_modes_count, multiheight \
+             interaction_type, interaction_modes_count, multiheight, customparams \
          FROM items_base",
         (),
     )?;
@@ -139,6 +139,7 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
         is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
         sort: Sort::of(&mount),
         effect: row.get("effect_id_male")?,
+        details: row.get_or("customparams", String::new())?,
         effect_on_women: row.get("effect_id_female")?,
         make: Make::of(&behaviour, &name),
         definition: Arc::new(Definition {

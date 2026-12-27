@@ -13,7 +13,8 @@ use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};
 use crate::bot::{Visitor, table as bots};
 use crate::chat::{Bubble, Entry, Word, table as chat};
-use crate::club::{Joined, Joining, Limits, table as club};
+use crate::club::payday::{Payday, Payment};
+use crate::club::{Choice, Joined, Joining, Limits, table as club};
 use crate::command::{self, table as commands};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{
@@ -163,6 +164,22 @@ impl Store for MySqlStore {
 
     fn leave_club(&self, user: i32, limits: Limits, now: i64) -> Result<(), StoreError> {
         club::leave(&mut self.database.conn()?, user, limits, now)
+    }
+
+    fn spent_since_payday(&self, user: i32, payday: &Payday) -> Result<i32, StoreError> {
+        club::spent(&mut self.database.conn()?, user, payday)
+    }
+
+    fn hold_payday(&self, payday: &Payday, next: &str, now: i64) -> Result<Vec<i32>, StoreError> {
+        club::hold_payday(&mut self.database.conn()?, payday, next, now)
+    }
+
+    fn fetch_paydays(&self, user: i32) -> Result<Vec<Payment>, StoreError> {
+        club::fetch(&mut self.database.conn()?, user)
+    }
+
+    fn give_club_gift(&self, choice: &Choice) -> Result<Option<Vec<StoredItem>>, StoreError> {
+        club::give(&mut self.database.conn()?, choice)
     }
 
     fn voucher(&self, code: &str, user: i32) -> Result<Option<(Voucher, Validity)>, StoreError> {

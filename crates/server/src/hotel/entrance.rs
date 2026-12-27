@@ -147,6 +147,7 @@ impl Hotel {
             store.came_in(user, &caller, now.seconds())
         });
         self.tell_standing(id, Club::Habbo.name(), Occasion::Arrival, now);
+        self.greet_member(id, now);
         self.tell_friends(id);
         self.read_belongings(id, user, now);
     }

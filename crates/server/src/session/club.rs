@@ -5,6 +5,9 @@ use std::time::Duration;
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 const STAY: Header = Header::new(352);
+const GIFTS: Header = Header::new(487);
+const CENTRE: Header = Header::new(869);
+const CHOOSE: Header = Header::new(2276);
 const DEAL: Header = Header::new(2462);
 const STANDING: Header = Header::new(3166);
 const PLANS: Header = Header::new(3285);
@@ -29,6 +32,12 @@ pub enum ClubRequest {
     Deal,
     /// What it costs to stay in the club.
     Stay,
+    /// Which gifts there are to choose from.
+    Gifts,
+    /// Somebody chooses the gift of this name.
+    Choose(String),
+    /// What somebody is due on the next payday.
+    Centre,
     /// Somebody takes this offer to stay in it.
     TakeDeal(i32),
 }
@@ -42,6 +51,9 @@ impl ClubRequest {
         Ok(Some(match header {
             STANDING => Self::Standing(body.read_string()?.into_owned()),
             PLANS => Self::Plans(body.read_i32()?),
+            GIFTS => Self::Gifts,
+            CHOOSE => Self::Choose(body.read_string()?.into_owned()),
+            CENTRE => Self::Centre,
             DEAL => Self::Deal,
             STAY => Self::Stay,
             TAKE_DEAL => Self::TakeDeal(body.read_i32()?),

@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 318 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers and the club, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 516 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers and the club, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 531 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -554,6 +554,12 @@ a page that is hidden from them.
 how long they have been in all. What the clubs offer is read with the shop. Paying for it is one transaction, as buying
 is. Every ten seconds it is looked whose time is over.
 
+Every 31 days there is a gift to choose from the page for them. On payday ([`payday.rs`](../crates/server/src/club/payday.rs))
+everybody in the club gets something for having stayed and something back of what they have spent. What they are due
+is written down for all of them in one transaction, together with when the next payday is. Only then are those in the
+hotel paid, and the others when they come in. When it is next is kept in the database, so the server must be the only
+one that works on it.
+
 A voucher ([`voucher/`](../crates/server/src/voucher/mod.rs)) is looked up in the database whenever somebody hands in
 its code, and what it is good for is given in one transaction with the line that counts it.
 
@@ -562,10 +568,15 @@ its code, and what it is good for is given in one transaction with the line that
 | Vouchers | are read with the shop, so a new one is good after `:update_catalogue` | are read when they are handed in, so a new one is good at once |
 | A voucher for something that cannot be had after all | is counted, and that is taken back | is not counted |
 | Somebody in the club twice over | is in either of the two | is in the one that ends last |
+| Payday, when nobody can read how long it is to the next | is every ten seconds, for ever | is not held, and that is reported |
+| Payday, when something goes wrong half way | has been for some, and is held again for all | has been for nobody, and is held again |
+| Money of a payday in a currency somebody can have no more of | is gone | waits until they can |
+| A gift of the club | is counted before it is made and given back when it is not | is counted and made in one transaction |
 | Somebody whose club time was written off before it was over | has been in it until it was written off | counts as having been in it to the end |
 
 Not here yet: anything that comes of being in the builders' club, whose offers are shown and not sold; clothes that are
-only for the club, which stay on when it is over; achievements and the badge for being in it; its gifts and its payday.
+only for the club, which stay on when it is over; achievements and the badge for being in it; the window for what
+people have earned, in which a payday waits when `earnings.enabled` is on.
 
 ## The database of a hotel that already exists
 

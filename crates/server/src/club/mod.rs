@@ -1,11 +1,14 @@
 //! The club, and the builders' club: who is in it, until when, and what that costs.
 
 pub mod packet;
+pub mod payday;
 pub(crate) mod table;
 
 use crate::purse::{Booked, Currency};
 
 pub(crate) const A_DAY: i64 = 86_400;
+/// For every so many seconds in the club there is a gift.
+const A_GIFT: i64 = 31 * A_DAY;
 /// How long a month is in the shop, in days.
 const A_MONTH: i64 = 31;
 
@@ -32,6 +35,8 @@ impl Club {
 /// How somebody stands with a club.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Membership {
+    /// When they were first in it, in seconds since 1970, if they ever were.
+    pub first: Option<i64>,
     /// Since when they are in it without a break, in seconds since 1970.
     pub since: i64,
     /// When that ends, or has ended.
@@ -60,6 +65,7 @@ impl Membership {
     pub fn of(spells: &[Spell]) -> Self {
         let open = spells.iter().enumerate().filter(|(_, spell)| spell.is_open);
         let current = open.max_by_key(|(_, spell)| spell.since.saturating_add(spell.lasts));
+        let first = spells.iter().map(|spell| spell.since).min();
         let before = spells
             .iter()
             .enumerate()
@@ -68,10 +74,12 @@ impl Membership {
             .sum();
         current.map_or(
             Self {
+                first,
                 before,
                 ..Self::default()
             },
             |(_, spell)| Self {
+                first,
                 since: spell.since,
                 until: spell.since.saturating_add(spell.lasts),
                 before,
@@ -110,6 +118,20 @@ impl Membership {
     pub fn spent(&self, now: i64) -> i64 {
         let this_time = self.until.min(now).saturating_sub(self.since).max(0);
         self.before.saturating_add(this_time)
+    }
+
+    /// How many gifts they have had coming in all. The first is for having been in it at all.
+    #[must_use]
+    pub fn gifts(&self, now: i64) -> i64 {
+        let spent = self.spent(now);
+        spent.saturating_add(A_GIFT - 1).div_euclid(A_GIFT)
+    }
+
+    /// In how many seconds there is another.
+    #[must_use]
+    pub fn until_gift(&self, now: i64) -> i64 {
+        let gifts = self.gifts(now).saturating_mul(A_GIFT);
+        gifts.saturating_sub(self.spent(now))
     }
 
     /// When it ends, or 0 when they are not in it.
@@ -393,6 +415,8 @@ pub struct Joining {
     pub is_spared: (bool, bool),
     /// What they may have if they were not in the club until now.
     pub limits: Limits,
+    /// Since when it counts what they spend, for the next payday, if they were not.
+    pub counts_from: i64,
     /// When, in seconds since 1970.
     pub now: i64,
 }
@@ -411,6 +435,23 @@ pub enum Joined {
     },
     /// They cannot pay for it.
     TooPoor,
+}
+
+/// A gift that somebody in the club has chosen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    /// Who.
+    pub user: i32,
+    /// The offer it is.
+    pub offer: i32,
+    /// What that is called.
+    pub name: String,
+    /// What is in it.
+    pub articles: Vec<i32>,
+    /// How many gifts they have had coming in all.
+    pub gifts: i64,
+    /// When, in seconds since 1970.
+    pub now: i64,
 }
 
 #[cfg(test)]

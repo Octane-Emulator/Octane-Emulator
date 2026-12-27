@@ -42,6 +42,9 @@ impl Hotel {
                 let extension = self.shop.plans.extension(&self.house.club);
                 self.tell_extension(id, extension, now);
             }
+            ClubRequest::Gifts => self.tell_gifts(id, now),
+            ClubRequest::Choose(name) => self.choose_gift(id, name, now),
+            ClubRequest::Centre => self.look_at_centre(id, now),
             ClubRequest::TakeDeal(plan) => self.take_deal(id, *plan, now),
         }
     }
@@ -142,6 +145,7 @@ impl Hotel {
     /// Has the database put somebody in a club for so many times an offer.
     fn join(&mut self, id: ConnectionId, plan: &Plan, club: Club, amount: i32, now: Moment) {
         let limits = self.limits_in_club(true);
+        let counts_from = self.house.payday.counts_from(now.seconds());
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
@@ -168,6 +172,7 @@ impl Hotel {
             bill,
             is_spared: super::buying::is_spared(account),
             limits,
+            counts_from,
             now: now.seconds(),
         };
         guest.is_buying = true;
@@ -231,6 +236,9 @@ impl Hotel {
         for (currency, amount, _) in paid {
             self.tell_price(id, currency, amount);
         }
+        if is_new {
+            self.tell_gifts_wait(id, now);
+        }
         self.tell_changed(id, now);
         self.tell_standing(id, Club::Habbo.name(), Occasion::Purchase, now);
         self.tell(id, notice::done());
@@ -275,5 +283,6 @@ impl Hotel {
                 });
             self.tell_changed(id, now);
         }
+        self.hold_payday(now);
     }
 }

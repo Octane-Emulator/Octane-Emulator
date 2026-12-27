@@ -26,7 +26,8 @@ pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::bot::Visitor;
 use crate::chat::{Bubble, Entry, Word};
-use crate::club::{Joined, Joining, Limits};
+use crate::club::payday::{Payday, Payment};
+use crate::club::{Choice, Joined, Joining, Limits};
 use crate::command;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -178,6 +179,35 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn leave_club(&self, user: i32, limits: Limits, now: i64) -> Result<(), StoreError>;
+
+    /// What somebody has spent in the shop since the last payday of the club.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn spent_since_payday(&self, user: i32, payday: &Payday) -> Result<i32, StoreError>;
+
+    /// Holds payday for everybody in the club, and says who has something coming. `next` is when it is
+    /// again, as it is written down.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it, and nobody has anything coming then.
+    fn hold_payday(&self, payday: &Payday, next: &str, now: i64) -> Result<Vec<i32>, StoreError>;
+
+    /// Pays somebody what they are still owed of the paydays of the club.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn fetch_paydays(&self, user: i32) -> Result<Vec<Payment>, StoreError>;
+
+    /// Gives somebody a gift of the club. `None` when they have had all they had coming.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn give_club_gift(&self, choice: &Choice) -> Result<Option<Vec<StoredItem>>, StoreError>;
 
     /// What a code stands for, if anything, and whether it is still good for somebody.
     ///

@@ -65,6 +65,8 @@ pub struct Account {
     pub club: Membership,
     /// How they stand with the builders' club.
     pub builders: Membership,
+    /// How many of its gifts they have taken.
+    pub club_gifts: i32,
     /// Whether they may change their name.
     pub may_change_name: bool,
     /// Whether they have been let trade at all.

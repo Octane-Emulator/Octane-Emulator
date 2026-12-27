@@ -18,6 +18,7 @@ use polaris_session::{Limits, release};
 use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::club::ClubCare;
+use crate::club::payday::Payday;
 use crate::date::DateFormat;
 use crate::friend::FriendCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
@@ -154,6 +155,8 @@ pub struct House {
     pub shop: ShopCare,
     /// How the club is run.
     pub club: ClubCare,
+    /// When and how the club pays people.
+    pub payday: Payday,
     /// How people trade.
     pub trading: TradeCare,
     /// What only the hotel has in the tags of a room.
@@ -195,6 +198,7 @@ impl House {
                 && settings.flag("hotel.trading.requires.perk", false),
             shop: shop(settings),
             club: club(settings),
+            payday: payday(settings),
             trading: TradeCare {
                 is_open: settings.flag("hotel.trading.enabled", false),
                 is_logged: settings.flag("hotel.log.trades", false),
@@ -445,6 +449,42 @@ impl Default for House {
 }
 
 /// How the club is run.
+fn payday(settings: &Settings) -> Payday {
+    let timezone = settings.text("hotel.timezone", "UTC");
+    let next = settings.text("subscriptions.hc.payday.next_date", "");
+    let is_held = settings.flag("subscriptions.hc.payday.enabled", false);
+    let next = Payday::read(&next, &timezone);
+    if is_held && next.is_none() {
+        tracing::warn!("the club has a payday, but nobody can read when");
+    }
+    Payday {
+        is_held,
+        next,
+        every: settings.text("subscriptions.hc.payday.interval", ""),
+        question: settings.text("subscriptions.hc.payday.query", ""),
+        currency: settings.text("subscriptions.hc.payday.currency", ""),
+        percent: settings.number("subscriptions.hc.payday.percentage", 10),
+        for_staying: settings
+            .text(
+                "subscriptions.hc.payday.streak",
+                "7=5;30=10;60=15;90=20;180=25;365=30",
+            )
+            .split(';')
+            .filter_map(|step| {
+                let (days, much) = step.split_once('=')?;
+                Some((days.trim().parse().ok()?, much.trim().parse().ok()?))
+            })
+            .collect(),
+        begins_anew: settings.flag(
+            "subscriptions.hc.payday.creditsspent_reset_on_expire",
+            false,
+        ),
+        is_fetched: settings.flag("earnings.enabled", false)
+            && settings.flag("earnings.hc_payday.enabled", true)
+            && settings.flag("earnings.hc_payday.native.enabled", true),
+    }
+}
+
 fn club(settings: &Settings) -> ClubCare {
     ClubCare {
         deals_within: settings

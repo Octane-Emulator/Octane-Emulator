@@ -21,6 +21,7 @@ mod friends;
 mod furniture;
 mod ledger;
 mod letters;
+mod member;
 mod money;
 mod navigator;
 mod pets;
@@ -297,6 +298,8 @@ pub enum Message {
     },
     /// Something has become of somebody's membership of a club.
     Club(Box<club::News>),
+    /// The database has something to say of what the club gives.
+    Member(member::News),
     /// Something has become of a code somebody has handed in.
     Voucher(voucher::News),
     /// Something has become of the furniture in a room, or of its bots or pets.
@@ -388,6 +391,8 @@ pub struct Hotel {
     raffles: HashMap<i32, buying::Raffle>,
     /// When it is next looked who is out of the club.
     clubs_at: Option<Instant>,
+    /// Whether the database is busy with the club's payday.
+    is_payday: bool,
     /// Who has tried which codes, by their numbers.
     codes_tried: HashMap<i32, Tries>,
     /// When the shop was last read again.
@@ -510,6 +515,7 @@ impl Hotel {
             closes_at: None,
             raffles: HashMap::new(),
             clubs_at: None,
+            is_payday: false,
             codes_tried: HashMap::new(),
         };
         hotel.clubs_at = hotel.looks_at_clubs(Instant::now());
@@ -634,6 +640,7 @@ impl Hotel {
             Message::Money(news) => self.money_moved(news),
             Message::Buying(news) => self.buying_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
+            Message::Member(news) => self.member_moved(news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
             Message::TraderFound(trader, them) => self.trader_found(&trader, them),

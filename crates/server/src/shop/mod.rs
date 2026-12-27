@@ -320,6 +320,39 @@ impl Shop {
         self.club_offers.get(&id)
     }
 
+    /// What the club may choose from as a gift: what is on the first page for that which anybody may
+    /// see.
+    #[must_use]
+    pub fn club_gifts(&self) -> Vec<&Offer> {
+        self.gift_page().map_or_else(Vec::new, |page| {
+            let offers = page.offers.iter();
+            offers.filter_map(|id| self.normal.offers.get(id)).collect()
+        })
+    }
+
+    /// The gift of this name, whatever its capitals.
+    #[must_use]
+    pub fn club_gift(&self, name: &str) -> Option<&Offer> {
+        let page = self.gift_page()?;
+        let mut offers = page
+            .unsorted
+            .iter()
+            .filter_map(|id| self.normal.offers.get(id));
+        offers.find(|offer| offer.record.name.eq_ignore_ascii_case(name))
+    }
+
+    fn gift_page(&self) -> Option<&Page> {
+        let pages = &self.normal.pages;
+        let ids = in_map_order(pages.keys().copied().collect());
+        ids.iter().filter_map(|id| pages.get(id)).find(|page| {
+            let record = &page.record;
+            record.is_visible
+                && record.is_enabled
+                && record.min_rank < 2
+                && record.layout.eq_ignore_ascii_case("club_gift")
+        })
+    }
+
     /// How many of an offer are left, if there is an end to them.
     #[must_use]
     pub fn left_of(&self, offer: i32) -> i32 {

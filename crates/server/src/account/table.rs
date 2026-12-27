@@ -316,6 +316,7 @@ fn account(
         last_here: row.get("last_online")?,
         club,
         builders,
+        club_gifts: row.get_or("hc_gifts_claimed", 0)?,
         may_change_name: row.flag("allow_name_change")?,
         may_trade: row.flag("can_trade")?,
         has_earned_trading: row.flag("perk_trade")?,

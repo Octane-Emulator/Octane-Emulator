@@ -405,6 +405,22 @@ CREATE TABLE `logs_economy` (
   KEY `idx_logs_economy_reason_created` (`reason`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `logs_hc_payday` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `timestamp` int(10) unsigned DEFAULT NULL,
+  `user_id` int(10) unsigned DEFAULT NULL,
+  `hc_streak` int(10) unsigned DEFAULT NULL,
+  `total_coins_spent` int(10) unsigned DEFAULT NULL,
+  `reward_coins_spent` int(10) unsigned DEFAULT NULL,
+  `reward_streak` int(10) unsigned DEFAULT NULL,
+  `total_payout` int(10) unsigned DEFAULT NULL,
+  `currency` varchar(255) DEFAULT NULL,
+  `claimed` tinyint(1) DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `timestamp` (`timestamp`) USING BTREE,
+  KEY `user_id` (`user_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `logs_shop_purchases` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `timestamp` int(10) unsigned DEFAULT NULL,

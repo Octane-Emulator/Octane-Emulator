@@ -1,6 +1,7 @@
 //! The club and codes, in the database.
 
-use polaris_server::club::{Bill, Club, Joined, Joining, Limits, Sort};
+use polaris_server::club::payday::Payday;
+use polaris_server::club::{Bill, Choice, Club, Joined, Joining, Limits, Sort};
 use polaris_server::purse::Currency;
 use polaris_server::shop::{Good, Order, Way};
 use polaris_server::store::Store;
@@ -53,6 +54,7 @@ fn joining(user: i32, now: i64) -> Joining {
         },
         is_spared: (false, false),
         limits: IN_CLUB,
+        counts_from: 900,
         now,
     }
 }
@@ -210,4 +212,114 @@ fn a_code_for_what_cannot_be_had_stays_good() {
     };
     assert_eq!((receipt.furniture.len(), given.len()), (1, 0));
     assert_eq!(column(&hotel, "credits", "id", "users"), "100,1");
+}
+
+fn payday() -> Payday {
+    Payday {
+        is_held: true,
+        next: Some(2000),
+        every: "1 month".to_owned(),
+        question: "SELECT SUM(cost_credits) AS `amount_spent` FROM `logs_shop_purchases` \
+                   WHERE `user_id` = @user_id AND `timestamp` > @timestamp_start \
+                   AND `timestamp` <= @timestamp_end AND `catalog_name` NOT LIKE 'CF_%';"
+            .to_owned(),
+        currency: "diamonds".to_owned(),
+        percent: 10,
+        for_staying: vec![(0, 5)],
+        begins_anew: false,
+        is_fetched: false,
+    }
+}
+
+#[test]
+fn payday_is_written_down_and_paid_once() {
+    let Some(hotel) = hotel() else { return };
+    hotel.run(
+        "UPDATE users_settings SET last_hc_payday = 150;
+        INSERT INTO emulator_settings (`key`, `value`)
+            VALUES ('subscriptions.hc.payday.next_date', 'today') ON DUPLICATE KEY UPDATE `value` = 'today';
+        INSERT INTO logs_shop_purchases (`timestamp`, user_id, catalog_name, cost_credits) VALUES
+            (150, 1, 'before', 1000), (151, 1, 'chair', 60), (200, 1, 'CF_5', 500), (201, 2, 'chair', 90)",
+    );
+    assert_eq!(hotel.store.spent_since_payday(1, &payday()).unwrap(), 60);
+    let broken = Payday {
+        question: "SELECT nothing FROM nowhere".to_owned(),
+        ..payday()
+    };
+    assert_eq!(hotel.store.spent_since_payday(1, &broken).unwrap(), 0);
+
+    let paid = hotel.store.hold_payday(&payday(), "tomorrow", 250).unwrap();
+    assert_eq!(paid, [1], "the other is in no club");
+    let line = "CONCAT_WS('/', `timestamp`, hc_streak, total_coins_spent, reward_coins_spent, \
+                reward_streak, total_payout, currency, claimed)";
+    assert_eq!(
+        column(&hotel, line, "id", "logs_hc_payday"),
+        "250/0/60/6/5/11/diamonds/0"
+    );
+    assert_eq!(
+        column(&hotel, "last_hc_payday", "user_id", "users_settings"),
+        "250,150"
+    );
+    assert_eq!(
+        hotel.ask("SELECT `value` FROM emulator_settings WHERE `key` = 'subscriptions.hc.payday.next_date'"),
+        "tomorrow"
+    );
+
+    let payments = hotel.store.fetch_paydays(1).unwrap();
+    let paid: Vec<_> = payments.iter().map(|payment| payment.amount).collect();
+    assert_eq!(paid, [11]);
+    assert_eq!(hotel.store.fetch_paydays(1).unwrap(), []);
+    assert_eq!(
+        hotel.ask("SELECT amount FROM users_currency WHERE user_id = 1 AND type = 5"),
+        "21"
+    );
+}
+
+#[test]
+fn what_nobody_can_be_paid_in_is_not_paid_and_not_owed() {
+    let Some(hotel) = hotel() else { return };
+    let shells = Payday {
+        currency: "shells".to_owned(),
+        ..payday()
+    };
+    hotel.store.hold_payday(&shells, "tomorrow", 250).unwrap();
+    let payments = hotel.store.fetch_paydays(1).unwrap();
+    assert_eq!(payments[0].booked, None);
+    assert_eq!(column(&hotel, "claimed", "id", "logs_hc_payday"), "1");
+}
+
+#[test]
+fn a_gift_is_given_as_often_as_there_is_one() {
+    let Some(hotel) = hotel() else { return };
+    let choice = Choice {
+        user: 1,
+        offer: 41,
+        name: "g".repeat(150),
+        articles: vec![1, 1],
+        gifts: 1,
+        now: 250,
+    };
+    let given = hotel.store.give_club_gift(&choice).unwrap().unwrap();
+    assert_eq!(given.len(), 2);
+    assert_eq!(given[0].place.room, 0);
+    assert_eq!(hotel.store.give_club_gift(&choice).unwrap(), None);
+    assert_eq!(column(&hotel, "user_id", "id", "items"), "1,1");
+    assert_eq!(
+        column(&hotel, "LENGTH(catalog_name)", "id", "club_gift_claims"),
+        "100"
+    );
+    assert_eq!(
+        column(&hotel, "hc_gifts_claimed", "user_id", "users_settings"),
+        "1,0"
+    );
+}
+
+#[test]
+fn what_counts_for_payday_begins_with_the_club() {
+    let Some(hotel) = hotel() else { return };
+    hotel.store.join_club(&joining(1, 1_000_000)).unwrap();
+    assert_eq!(
+        column(&hotel, "last_hc_payday", "user_id", "users_settings"),
+        "900,0"
+    );
 }

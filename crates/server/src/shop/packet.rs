@@ -265,7 +265,7 @@ fn write_featured(packet: &mut PacketWriter, counter: Counter<'_>) -> Result<(),
 }
 
 /// An offer, as it is written wherever there is one.
-pub(super) fn write_offer(
+pub(crate) fn write_offer(
     packet: &mut PacketWriter,
     counter: Counter<'_>,
     offer: &Offer,

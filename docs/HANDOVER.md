@@ -18,7 +18,7 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-Vouchers and the club ("The club and vouchers" in ARCHITECTURE.md). Before that the shop and buying in it, trading, money, and friends with what they
+Vouchers and the club, with its gifts and payday ("The club and vouchers" in ARCHITECTURE.md). Before that the shop and buying in it, trading, money, and friends with what they
 write to each other.
 
 ## In progress
@@ -37,7 +37,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 ## Next, as proposed
 
-1. The rest of the shop: the club's gifts and payday, gifts, offers to somebody in particular. A gift is
+1. The rest of the shop: gifts, offers to somebody in particular. A gift is
    an `Order` for somebody else, and `is_free` is there for what a voucher or an offer has paid for already.
 2. Guilds and their forums (`badge` can draw theirs already).
 3. Moderation and housekeeping.

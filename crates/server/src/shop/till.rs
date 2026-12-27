@@ -224,7 +224,9 @@ fn hand_over(
 }
 
 /// The number of what was just written down.
-fn id_of<P: mysql::prelude::Protocol>(written: &mysql::QueryResult<'_, '_, '_, P>) -> i32 {
+pub(crate) fn id_of<P: mysql::prelude::Protocol>(
+    written: &mysql::QueryResult<'_, '_, '_, P>,
+) -> i32 {
     let id = written.last_insert_id().unwrap_or_default();
     i32::try_from(id).unwrap_or_default()
 }

@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use polaris_server::House;
-use polaris_server::club::{ClubCare, Limits, Membership, Plan, Sort};
+use polaris_server::club::payday::Payday;
+use polaris_server::club::{Choice, ClubCare, Limits, Membership, Plan, Sort};
 use polaris_server::purse::{Currency, Purse};
 use polaris_server::sample;
 use polaris_server::shop::{Assortment, ShopCare, StoredOffer, StoredPage};
@@ -146,6 +147,7 @@ fn quick() -> House {
 
 fn member_for(seconds: i64) -> Membership {
     Membership {
+        first: Some(now() - 40 * DAY),
         since: now() - 40 * DAY,
         until: now() + seconds,
         before: 0,
@@ -317,4 +319,150 @@ async fn a_code_that_cannot_be_taken_is_not_used_up() {
         assert_eq!(one.hear(1).await, [told], "{code}");
     }
     assert_eq!(world.change(|tables| tables.handed_in.len()), 0);
+}
+
+const ALERT: u16 = 3801;
+const GIFTS: u16 = 619;
+const GIFT_TAKEN: u16 = 659;
+const GIFTS_WAIT: u16 = 2188;
+const CENTRE: u16 = 3277;
+
+/// A hotel whose club pays people, for the first time at `next`.
+fn paying(next: i64) -> House {
+    House {
+        payday: Payday {
+            is_held: true,
+            next: Some(next),
+            every: "1 week".to_owned(),
+            currency: "credits".to_owned(),
+            percent: 10,
+            for_staying: vec![(30, 5)],
+            ..World::house().payday
+        },
+        ..quick()
+    }
+}
+
+/// User 1 is in the club for forty days, and has two gifts coming.
+fn with_gifts(tables: &mut Tables) {
+    shop(tables);
+    let gift = |id: i32, name: &str, after: &str| StoredOffer {
+        id,
+        contents: "1".to_owned(),
+        page: 4,
+        name: name.to_owned(),
+        details: after.to_owned(),
+        amount: 1,
+        ..StoredOffer::default()
+    };
+    tables.assortment.pages.push(page(4, "club_gift"));
+    let offers = &mut tables.assortment.offers;
+    offers.push(gift(41, "early", "31"));
+    offers.push(gift(42, "late", "62"));
+    with(tables, 1, |one| one.club = member_for(300 * DAY));
+}
+
+async fn choose(client: &mut Client, name: &str) {
+    client
+        .say(2276, |body| body.write_string(name).unwrap())
+        .await;
+}
+
+#[tokio::test]
+async fn whoever_is_in_the_club_chooses_a_gift_a_month() {
+    let world = World::open(quick(), with_gifts).await;
+    let mut one = world.log_in(1).await;
+    one.so_far().await;
+    one.say(487, |_| {}).await;
+    let gifts = one.until(GIFTS).await;
+    assert_eq!(gifts[..12], [0, 0, 0, 22, 0, 0, 0, 2, 0, 0, 0, 2]);
+    for name in ["", "late", "neither"] {
+        choose(&mut one, name).await;
+        assert_eq!(one.hear(1).await, [FAILED], "{name}");
+    }
+    for _ in 0..2 {
+        choose(&mut one, "EARLY").await;
+        assert_eq!(
+            one.hear(4).await,
+            [NEW_THINGS, GIFT_TAKEN, OUT_OF_DATE, GIFTS]
+        );
+    }
+    choose(&mut one, "early").await;
+    assert_eq!(one.hear(1).await, [FAILED], "there were two");
+    let mut two = world.log_in(2).await;
+    two.so_far().await;
+    choose(&mut two, "early").await;
+    assert_eq!(two.hear(1).await, [FAILED], "they are in no club");
+    assert_eq!(world.change(|tables| tables.club_gifts.len()), 2);
+}
+
+#[tokio::test]
+async fn two_wishes_at_once_are_not_two_gifts() {
+    let world = World::open(quick(), |tables| {
+        with_gifts(tables);
+        with(tables, 1, |one| one.club.since = now() - 31 * DAY + 60);
+        with(tables, 1, |one| one.club.before = DAY);
+        tables.club_gifts.push(Choice {
+            user: 1,
+            offer: 41,
+            name: "early".to_owned(),
+            articles: vec![1],
+            gifts: 1,
+            now: 0,
+        });
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.so_far().await;
+    choose(&mut one, "early").await;
+    choose(&mut one, "early").await;
+    one.until(FAILED).await;
+    assert_eq!(world.change(|tables| tables.club_gifts.len()), 2);
+}
+
+#[tokio::test]
+async fn people_are_paid_on_payday() {
+    let world = World::open(paying(now() + 2), |tables| {
+        with_gifts(tables);
+        for user in [1, 3] {
+            tables.memberships.insert(user, member_for(300 * DAY));
+        }
+        tables.spent.insert(1, 59);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    assert_eq!(one.hear(1).await, [GIFTS_WAIT]);
+    one.say(869, |_| {}).await;
+    let centre = one.until(CENTRE).await;
+    assert_eq!(
+        centre[centre.len() - 16..centre.len() - 4],
+        [0, 0, 0, 59, 0, 0, 0, 5, 0, 0, 0, 5]
+    );
+    assert_eq!(one.hear(2).await, [CREDITS, ALERT]);
+    assert_eq!(world.change(|tables| tables.money[&(1, -1)]), 110);
+    // It is not payday again until the next.
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert_eq!(one.so_far().await, [0; 0]);
+    let owed = world.change(|tables| tables.owed.clone());
+    assert_eq!(owed, [(3, 5, "credits".to_owned())]);
+
+    // Whoever was not in the hotel is paid when they come.
+    let mut three = world.log_in(3).await;
+    assert_eq!(three.hear(2).await, [CREDITS, ALERT]);
+    assert_eq!(world.change(|tables| tables.money[&(3, -1)]), 105);
+}
+
+#[tokio::test]
+async fn there_is_no_payday_without_a_next_one() {
+    let mut house = paying(now() - 10);
+    house.payday.every = "sometimes".to_owned();
+    let world = World::open(house, |tables| {
+        shop(tables);
+        tables.memberships.insert(1, member_for(300 * DAY));
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(one.so_far().await, [0; 0]);
+    assert_eq!(world.change(|tables| tables.next_payday.clone()), "");
 }
