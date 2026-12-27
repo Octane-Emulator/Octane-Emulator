@@ -1,14 +1,16 @@
 //! Reading a form somebody has filled in to set a box.
 
+use super::flight::{Curve, Shape, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
 use super::path::{Detour, Heading, Turn};
 use super::setup::{
-    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Keyword, Lift, LiftWay,
-    Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally, Trigger,
-    Watch,
+    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Flock, Keyword, Lift,
+    LiftWay, Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally,
+    Trigger, Watch,
 };
 use super::sheet;
 use super::source::{FurniSource, Picks, Reach, UserSource, WHOLE_ROOM};
+use super::variable::{Holder, Variable};
 use crate::floor::Direction;
 use crate::furniture::{Arrangement, Item, ItemId, Nature};
 
@@ -33,6 +35,8 @@ pub struct Form {
     pub furni_sources: Vec<i32>,
     /// Where people come from, by the client's numbers.
     pub user_sources: Vec<i32>,
+    /// The variables that were chosen, as the client calls them.
+    pub variables: Vec<String>,
     /// How long an effect waits, as the client writes it.
     pub delay: i32,
     /// Whether a condition has to hold for all it is about, by the client's number.
@@ -121,7 +125,9 @@ impl Fault {
             Self::Incomplete(family) => {
                 format!("There was an error while saving that {}", named(family))
             }
-            Self::TooFewNumbers(EffectKind::Move | EffectKind::Join) => "invalid data".to_owned(),
+            Self::TooFewNumbers(EffectKind::Move | EffectKind::Join | EffectKind::StepTogether) => {
+                "invalid data".to_owned()
+            }
             Self::TooFewNumbers(_) => "Invalid data".to_owned(),
             Self::StartDirection => "Start direction is invalid".to_owned(),
             Self::Detour => "Blocked action is invalid".to_owned(),
@@ -499,7 +505,30 @@ impl Reading<'_> {
                     lift: Lift::new(LiftWay::of(way), height),
                 }
             }
+            EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
+            EffectKind::StepTogether => {
+                let way = self.number(0).ok_or(Fault::TooFewNumbers(kind))?;
+                Deed::StepTogether {
+                    picks: self.furni_from(self.furni_source(0)),
+                    way: Direction::from_rotation(way),
+                }
+            }
         })
+    }
+
+    fn flock(&self) -> Flock {
+        let offset = |index: usize| Flock::offset(self.number(index).unwrap_or_default());
+        Flock {
+            picks: Picks {
+                source: self.furni_source(0),
+                items: self.present(&self.picks),
+            },
+            to_people: self.number(0).is_none_or(|to_people| to_people == 1),
+            users: self.users(),
+            beside: self.furni_source(1),
+            columns: offset(1),
+            rows: offset(2),
+        }
     }
 
     /// The first two numbers of a form that has to have so many.
@@ -658,6 +687,8 @@ impl Reading<'_> {
                 users: Reach::<UserSource>::of(number(1, WHOLE_ROOM)),
             },
             ExtraKind::Physics => Extra::Physics(self.physics()),
+            ExtraKind::Curve => Extra::Curve(self.curve()),
+            ExtraKind::Throw => Extra::Throw(self.throw()),
             ExtraKind::Limit => {
                 let (times, window) = match before {
                     Setup::Extra(Extra::Limit { times, window }) => (*times, *window),
@@ -706,6 +737,46 @@ impl Reading<'_> {
             },
             stopped_by: furni(1, 3),
         }
+    }
+
+    /// One of the variables that were chosen. An old client has typed its name.
+    fn variable(&self, index: usize, typed: &str) -> Option<Variable> {
+        let sent = &self.form.variables;
+        if Variable::are_sent(sent) {
+            sent.get(index).and_then(|name| Variable::sent(name))
+        } else {
+            Variable::stored(typed)
+        }
+    }
+
+    fn curve(&self) -> Curve {
+        let number = |index: usize, otherwise: i32| self.number(index).unwrap_or(otherwise);
+        Curve {
+            is_variable: self.is_ticked(0),
+            variable: self.variable(0, &self.form.text),
+            holder: self.number(2).map_or(Holder::User, Holder::sent),
+            users: self.users(),
+            furni: Picks {
+                source: match self.furni_source(0) {
+                    FurniSource::Picked => FurniSource::SecondPicks,
+                    source => source,
+                },
+                items: self.present(&self.picks),
+            },
+            ..Curve::new(
+                Shape::of(number(3, Shape::Jump.number())),
+                number(4, Curve::USUAL_INTENSITY),
+                number(1, Curve::USUAL_STRENGTH),
+            )
+        }
+    }
+
+    fn throw(&self) -> Throw {
+        let mut typed = self.form.text.split('\t');
+        let mut typed = || typed.next().unwrap_or_default();
+        let time = self.variable(0, typed());
+        let distance = self.variable(1, typed());
+        Throw::new(&self.form.numbers).of(self.present(&self.picks), time, distance)
     }
 
     /// The conditions an extra is about, and nothing else.

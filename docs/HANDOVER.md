@@ -20,15 +20,17 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Whoever is on furniture that wired moves goes along with it: the extra that takes people along and the one that
-says what furniture goes through, and the two effects that move it by a distance and up or down ("Wired" in
-ARCHITECTURE.md). Before that the rest of what moves furniture by itself.
+Furniture that wired moves in groups, in a curve or as if it were thrown, and which ways each piece can face
+("Wired" and "Furniture" in ARCHITECTURE.md). Before that whoever is on furniture that moves goes along with it.
+
+A box can name a variable already (`furniture/wired/variable/`), but variables are worth nothing yet. Where a
+curve or a throw goes by one, it goes as if the variable were not there.
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is furniture that is moved in groups,
-falls, goes in a curve or is thrown, and which ways each piece can face. After it selectors and signals,
-whatever moves people, variables and links, bots, games and scores, rewards and chests, and the creator tools.
+Wired, a block at a time and each in a pull request of its own. The next is selectors and signals. After it
+whatever moves people, variables and links (furniture falls once there are variables), bots, games and scores,
+rewards and chests, and the creator tools.
 
 ## Next, as proposed
 

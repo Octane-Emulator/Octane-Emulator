@@ -9,10 +9,10 @@
 use super::clock::pulses;
 use super::event::Who;
 use super::moves::{Manner, is_as_high};
-use super::news::Ride;
+use super::news::{Bent, Ride};
 use crate::floor::Position;
 use crate::furniture::FloorItem;
-use crate::furniture::wired::Extra;
+use crate::furniture::wired::{Bend, Extra, Shape};
 use crate::room::visitor::Client;
 use crate::room::{Room, packet};
 use crate::walking::{Status, Unit};
@@ -236,8 +236,16 @@ impl<C: Client> Room<C> {
         riders
     }
 
-    /// Takes everybody along with a piece that has got where it goes.
-    pub(super) fn take_along(&mut self, riders: &[Rider], piece: &FloorItem, manner: &Manner) {
+    /// Takes everybody along with a piece that has got where it goes, in so many thousandths of a second.
+    /// If it jumps they do too.
+    pub(super) fn take_along(
+        &mut self,
+        riders: &[Rider],
+        piece: &FloorItem,
+        manner: &Manner,
+        pace: u16,
+        jump: i16,
+    ) {
         let goes = |rider: &Rider| {
             let unit = self.unit_of(rider.who)?;
             Some((*rider, rider.goes_to(piece, unit)?))
@@ -247,7 +255,18 @@ impl<C: Client> Room<C> {
             if manner.is_still {
                 self.put_along(&rider, to, z);
             } else {
-                self.slide_along(&rider, to, z, manner.pace);
+                if jump != 0
+                    && let Some(unit) = self.unit_of(rider.who)
+                {
+                    let bend = Bend {
+                        shape: Shape::Jump,
+                        amount: jump,
+                        beyond: 0,
+                    };
+                    let unit = unit.id();
+                    self.wired.news.bend(Bent::Somebody(unit), bend);
+                }
+                self.slide_along(&rider, to, z, pace);
             }
         }
     }

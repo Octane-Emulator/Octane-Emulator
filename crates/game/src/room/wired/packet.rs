@@ -4,15 +4,23 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::moves::Slide;
 use super::news::Ride;
-use crate::floor::{Position, height};
+use crate::floor::{Direction, Position, height};
+use crate::furniture::wired::Bend;
 
 const MOVEMENTS: Header = Header::new(3999);
+const BENT: Header = Header::new(5110);
+
+/// How many pieces or people a packet can say of that they do not go the usual way.
+pub(super) const MOST_BENT: usize = 1_000;
 
 /// Somebody goes somewhere.
 const SOMEBODY: i32 = 0;
 
 /// Furniture slides somewhere. What hangs on the walls has another number.
 const FURNITURE: i32 = 1;
+
+/// Somebody turns.
+const TURNED: i32 = 3;
 
 /// Somebody goes on walking while they are taken along.
 const WALKING: i32 = 0;
@@ -52,6 +60,38 @@ pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, Writ
         packet.write_i32(ride.head.rotation().into());
         packet.write_i32(ride.pace.into());
     }
+    Packet::seal(packet)
+}
+
+/// Somebody turns, wherever they are.
+///
+/// # Errors
+///
+/// None that can come of a few numbers.
+pub(super) fn turned(unit: i32, way: Direction) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(MOVEMENTS, 5 * 4);
+    let way = i32::from(way.rotation());
+    for number in [1, TURNED, unit, way, way] {
+        packet.write_i32(number);
+    }
+    Packet::seal(packet)
+}
+
+/// Furniture or people are about to move otherwise than usual.
+///
+/// # Errors
+///
+/// [`WriteError`] when there are more of them than a packet holds. There is room for [`MOST_BENT`].
+pub(super) fn bent(ids: &[i32], bend: Bend, is_furniture: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(BENT, (ids.len() + 5) * 4);
+    packet.write_i32(i32::try_from(ids.len()).unwrap_or(i32::MAX));
+    for &id in ids {
+        packet.write_i32(id);
+    }
+    packet.write_i32(bend.shape.number());
+    packet.write_i32(bend.amount.into());
+    packet.write_i32(bend.beyond.into());
+    packet.write_i32((!is_furniture).into());
     Packet::seal(packet)
 }
 

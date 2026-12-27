@@ -70,6 +70,8 @@ pub struct Unit {
     rests_by_choice: bool,
     steps_walked: u32,
     hold: Option<Hold>,
+    /// The pulse until which clients see it do something where it is.
+    still_until: Option<u64>,
 }
 
 /// While something takes a unit along, the clients are told of that and not of where the unit is, or it
@@ -128,6 +130,7 @@ impl Unit {
             rests_by_choice: false,
             steps_walked: 0,
             hold: None,
+            still_until: None,
         }
     }
 
@@ -591,7 +594,24 @@ impl Unit {
 
     /// What to tell the clients, if they are to hear where the unit is.
     pub(crate) fn report(&mut self, now: u64) -> Option<StatusRecord> {
-        (!self.is_held_back(now)).then(|| self.announce())
+        let is_still = self.is_still(now);
+        (!self.is_held_back(now) && !is_still).then(|| self.announce())
+    }
+
+    /// Turns it where it is, body and all, without the clients being told by its next record.
+    pub(crate) const fn aim(&mut self, direction: Direction) {
+        self.face(direction);
+    }
+
+    /// Clients see it do something where it is, and are not told where that is before some pulse. It is over
+    /// as soon as it takes a step.
+    pub(crate) const fn keep_still(&mut self, until: u64) {
+        self.still_until = Some(until);
+    }
+
+    /// Whether the clients see it do something where it is.
+    pub(crate) fn is_still(&self, now: u64) -> bool {
+        self.still_until.is_some_and(|until| now < until)
     }
 
     /// Whether the unit is somewhere else than the clients were last told.
@@ -604,6 +624,7 @@ impl Unit {
     /// What to tell the clients of a unit that is somewhere else than they were last told: where it
     /// is now, as if it had been there all along.
     pub fn catch_up(&mut self) -> StatusRecord {
+        self.still_until = None;
         self.announced_position = self.position;
         self.announced_height = self.height;
         self.announce()
@@ -612,6 +633,7 @@ impl Unit {
     /// Takes a step, or ends the walk where something is in the way.
     fn step(&mut self, grid: &impl Grid, rules: &Rules, next: Position) {
         self.rests_by_choice = false;
+        self.still_until = None;
         let had = self.statuses.len();
         self.statuses.retain(|status, _| !status.ends_on_step());
         // Told now, and once more when the unit has come to a stop.

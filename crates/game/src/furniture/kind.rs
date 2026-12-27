@@ -334,6 +334,9 @@ const BY_ITEM_NAME: [NamedKind; 11] = [
     }),
 ];
 
+/// Boxes that are listed with the behaviour of another, by their item name, and that behaviour.
+const VARIANTS: [(&str, &str); 1] = [("wf_act_move_group_step", "wf_act_move_furni_as_group")];
+
 impl Kind {
     /// The kind of a piece of furniture, by the name of its behaviour and what it is called itself.
     ///
@@ -341,7 +344,11 @@ impl Kind {
     /// item name.
     #[must_use]
     pub fn of(behaviour: &str, public_name: &str, item_name: &str) -> Self {
-        let behaviour = behaviour.trim().to_ascii_lowercase();
+        let mut behaviour = behaviour.trim().to_ascii_lowercase();
+        let item_name = item_name.trim().to_ascii_lowercase();
+        if VARIANTS.contains(&(item_name.as_str(), behaviour.as_str())) {
+            behaviour.clone_from(&item_name);
+        }
         if !matches!(behaviour.as_str(), "" | "default") {
             return Self::named(&behaviour);
         }
@@ -354,7 +361,6 @@ impl Kind {
             }
         }
 
-        let item_name = item_name.trim().to_ascii_lowercase();
         let without_colour = item_name.split('*').next().unwrap_or_default();
         [item_name.as_str(), without_colour]
             .into_iter()
@@ -712,4 +718,20 @@ fn idle(behaviour: &str) -> Option<Kind> {
         name if name.starts_with("wf_ui_") => SOLID,
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Kind;
+
+    #[test]
+    fn a_box_listed_with_the_behaviour_of_another_is_known_by_its_name() {
+        let listed = |name| Kind::of("wf_act_move_furni_as_group", "", name);
+        assert_eq!(
+            listed("WF_ACT_MOVE_GROUP_STEP"),
+            Kind::named("wf_act_move_group_step")
+        );
+        assert_eq!(listed("a_box"), Kind::named("wf_act_move_furni_as_group"));
+        assert_ne!(listed("a_box"), listed("wf_act_move_group_step"));
+    }
 }

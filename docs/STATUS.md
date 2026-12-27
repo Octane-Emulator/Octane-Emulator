@@ -11,14 +11,14 @@ be done: friends, the shop, guilds, moderation, games. It is a hotel to try thin
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 89 | 719 | 12% |
+| Requests of a client that are read | 90 | 719 | 13% |
 | `:commands` | 63 | 145 | 43% |
-| Wired boxes | 54 | 317 | 17% |
+| Wired boxes | 58 | 317 | 18% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 915 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 939 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -54,23 +54,23 @@ There are 915 tests. Those named `fidelity` hold the Rust to what the emulator's
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 14 | 45 |
-| 🟡 | Effects | 17 | 123 |
+| 🟡 | Effects | 19 | 123 |
 | 🟡 | Conditions | 14 | 90 |
-| 🟡 | Extras | 9 | 39 |
+| 🟡 | Extras | 11 | 39 |
 | ⬜ | Selectors | 0 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
-furniture that is moved, turned, sent after people or away from them, and those who go along with it.
+furniture that is moved, turned, sent after people or away from them, moved in groups, in curves or thrown, and
+those who go along with it.
 
 Still to come, in this order:
 
-1. furniture moved in groups, falling, in curves and thrown
-2. selectors and signals
-3. whatever moves people
-4. variables and links
-5. bots, games and scores
-6. rewards and chests
-7. the creator tools
+1. selectors and signals
+2. whatever moves people
+3. variables and links, and with them furniture that falls
+4. bots, games and scores
+5. rewards and chests
+6. the creator tools
 
 ## What comes next
 

@@ -8,6 +8,7 @@ use polaris_protocol::Packet;
 use super::moves::Slide;
 use super::{Wired, packet as wired_packet};
 use crate::floor::{Direction, Position};
+use crate::furniture::wired::Bend;
 use crate::furniture::{FloorItem, ItemId, packet};
 use crate::room::Room;
 use crate::room::bot::BotId;
@@ -20,7 +21,10 @@ pub(super) struct News {
     states: Vec<ItemId>,
     /// What is drawn anew where it is, in the order it was first moved.
     redrawn: Vec<ItemId>,
-    /// What slides somewhere, in the same order, and the stack that moved it. There is none if several did,
+    /// What does not go the usual way, and how, in the order it was first said.
+    bends: Vec<(Bent, Bend)>,
+    /// What slides somewhere, in the order it was first moved, and the stack that moved it. There is none if
+    /// several did,
     /// or if clients are to see it slide even where it comes back to.
     slides: Vec<(Slide, Option<u32>)>,
     /// Whoever goes along with it, in the same order, and whether any of it was in the middle of a step.
@@ -33,6 +37,15 @@ pub(super) struct News {
     last_stack: u32,
     /// What is read, in the order it was written.
     lines: Vec<Words>,
+}
+
+/// Something that moves otherwise than usual.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Bent {
+    /// Furniture.
+    Piece(ItemId),
+    /// Somebody, by their number in the room.
+    Somebody(i32),
 }
 
 /// What clients are told of somebody whom a piece takes along.
@@ -91,6 +104,34 @@ impl News {
     pub(super) fn redraw(&mut self, id: ItemId) {
         if !self.redrawn.contains(&id) {
             self.redrawn.push(id);
+        }
+    }
+
+    /// Something is about to move, and how.
+    pub(super) fn bend(&mut self, what: Bent, bend: Bend) {
+        if !bend.is_plain() && !self.bends.contains(&(what, bend)) {
+            self.bends.push((what, bend));
+        }
+    }
+
+    /// How many pieces slide somewhere so far.
+    pub(super) const fn sliding(&self) -> usize {
+        self.slides.len()
+    }
+
+    /// Has clients be told of the pieces that slide in the order these are in, but for the first so many.
+    /// They are told of any other piece where they would have been.
+    pub(super) fn put_in_order(&mut self, first: usize, order: &[ItemId]) {
+        let Some(slides) = self.slides.get_mut(first..) else {
+            return;
+        };
+        let place = |id: ItemId| order.iter().position(|&other| other == id);
+        let is_listed = |(slide, _): &&mut (Slide, Option<u32>)| place(slide.id).is_some();
+        let mut sorted: Vec<_> = slides.to_vec();
+        sorted.retain(|(slide, _)| place(slide.id).is_some());
+        sorted.sort_by_key(|(slide, _)| place(slide.id));
+        for (slot, slide) in slides.iter_mut().filter(is_listed).zip(sorted) {
+            *slot = slide;
         }
     }
 
@@ -178,6 +219,40 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Tells those whose clients understand it what is about to move otherwise than usual. What goes the same
+    /// way is told of together.
+    pub(super) fn tell_of_bends(&mut self, bends: &[(Bent, Bend)]) {
+        let mut groups: Vec<(bool, Bend, Vec<i32>)> = Vec::new();
+        for &(what, bend) in bends {
+            let (is_furniture, id) = match what {
+                Bent::Piece(id) => (true, id.get()),
+                Bent::Somebody(unit) => (false, unit),
+            };
+            let group = groups
+                .iter_mut()
+                .find(|(kind, other, _)| (*kind, *other) == (is_furniture, bend));
+            if let Some((_, _, ids)) = group {
+                ids.push(id);
+            } else {
+                groups.push((is_furniture, bend, vec![id]));
+            }
+        }
+        for (is_furniture, bend, ids) in groups {
+            for ids in ids.chunks(wired_packet::MOST_BENT) {
+                let packet = wired_packet::bent(ids, bend, is_furniture);
+                let Some(packet) = self.sound(packet) else {
+                    continue;
+                };
+                for visitor in &self.visitors {
+                    let understands = visitor.understands;
+                    if (is_furniture && understands.bends) || (!is_furniture && understands.jumps) {
+                        visitor.client.send(&packet);
+                    }
+                }
+            }
+        }
+    }
+
     /// Tells everybody what there is to tell.
     pub(super) fn tell_news(&mut self) {
         let news = std::mem::take(&mut self.wired.news);
@@ -194,6 +269,7 @@ impl<C: Client> Room<C> {
                 self.tell(packet::floor_item_changed(item));
             }
         }
+        self.tell_of_bends(&news.bends);
         let (slides, rides) = news.movements();
         if !(slides.is_empty() && rides.is_empty()) {
             self.tell(wired_packet::movements(&slides, &rides));
@@ -217,6 +293,7 @@ impl Wired {
         let news = &self.news;
         !(news.states.is_empty()
             && news.redrawn.is_empty()
+            && news.bends.is_empty()
             && news.slides.is_empty()
             && news.rides.is_empty()
             && news.faced.is_empty()

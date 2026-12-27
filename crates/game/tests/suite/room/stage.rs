@@ -8,7 +8,8 @@ use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
-    Pace, Position, Presence, Profile, Rights, Room, Settings, VisitId, Voice, WiredPass,
+    Pace, Position, Presence, Profile, Rights, Room, Settings, Understanding, VisitId, Voice,
+    WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, Tick};
@@ -348,6 +349,7 @@ pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
         ears: Ears::default(),
         words: Words::default(),
         wired: WiredPass::default(),
+        understands: Understanding::default(),
         effect: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),

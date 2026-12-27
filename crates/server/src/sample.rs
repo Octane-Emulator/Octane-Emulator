@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Kind, Mount, Owner};
+use polaris_game::furniture::{Drawing, Kind, Mount, Owner};
 use polaris_game::room::bot::{Bot, BotId, Patter, Trade};
 use polaris_game::room::pet::{Looks, Needs, Pet, PetId, Species};
 use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
@@ -128,6 +128,7 @@ pub fn article(id: i32) -> Article {
             allows_lying: false,
             states: 2,
             kind: Kind::named("default"),
+            drawing: Drawing::default(),
         }),
         category: Category::Plain,
         is_tradable: true,

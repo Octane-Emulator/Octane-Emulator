@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use mysql::{PooledConn, params};
-use polaris_game::furniture::{Kind, Limited, Mount, Nature, Record, Spot};
+use polaris_game::furniture::{Drawing, Kind, Limited, Mount, Nature, Record, Spot};
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
@@ -147,6 +147,7 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
             allows_lying: row.flag("allow_lay")?,
             states: row.get("interaction_modes_count")?,
             kind: Kind::of(&behaviour, &public_name, &name),
+            drawing: Drawing::default(),
             name,
         }),
     })

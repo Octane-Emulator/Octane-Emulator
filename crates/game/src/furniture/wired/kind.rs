@@ -103,6 +103,10 @@ pub enum EffectKind {
     Shift,
     /// It raises or lowers furniture.
     Raise,
+    /// It moves furniture all together to where somebody or something is.
+    MoveTogether,
+    /// It moves furniture by a square, all together.
+    StepTogether,
 }
 
 /// What a condition looks at.
@@ -147,6 +151,10 @@ pub enum ExtraKind {
     Carry,
     /// What furniture that is moved goes through, and what stops it.
     Physics,
+    /// The curve it slides along.
+    Curve,
+    /// Furniture that is moved is thrown.
+    Throw,
 }
 
 /// The sources furniture may come from in an effect or a condition.
@@ -301,6 +309,24 @@ const TWO_LOTS: &[Lot] = &[
     },
 ];
 
+/// What has the variable that says how high a jump is.
+const HOLDER_LOT: &[Lot] = &[Lot {
+    allowed: ANY_FURNI,
+    usual: FurniSource::Trigger.number(),
+}];
+
+/// What is moved, and where to.
+const FLOCK_LOTS: &[Lot] = &[
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Trigger.number(),
+    },
+];
+
 /// What is gone through, and what stops a piece.
 const WHOLE_LOTS: &[Lot] = &[
     Lot {
@@ -362,6 +388,11 @@ impl EffectKind {
                 ..Traits::of(33, PICKS).about(ONE_LOT).and_walls()
             },
             Self::Raise => Traits::of(29, PICKS),
+            Self::MoveTogether => Traits::of(57, PICKS)
+                .about(FLOCK_LOTS)
+                .and_people()
+                .and_walls(),
+            Self::StepTogether => Traits::of(1154, PICKS),
         }
     }
 }
@@ -420,6 +451,11 @@ impl ExtraKind {
             Self::Pace => Traits::of(9, 0),
             Self::Carry => Traits::of(8, 0).and_everybody(),
             Self::Physics => Traits::of(7, 0).about(WHOLE_LOTS).and_everybody(),
+            Self::Curve => Traits {
+                numbers: &[0, 160, -20],
+                ..Traits::of(22, PICKS).about(HOLDER_LOT).and_people()
+            },
+            Self::Throw => Traits::of(21, PICKS),
         }
     }
 }
@@ -512,6 +548,8 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "move_furni_to" | "cnd_move_furni" => EffectKind::Join,
         "rel_mov" => EffectKind::Shift,
         "set_altitude" | "lower_furni" | "raise_furni" => EffectKind::Raise,
+        "move_furni_as_group" => EffectKind::MoveTogether,
+        "move_group_step" => EffectKind::StepTogether,
         _ => return None,
     })
 }
@@ -555,6 +593,8 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "anim_time" => ExtraKind::Pace,
         "mov_carry_users" => ExtraKind::Carry,
         "mov_physics" => ExtraKind::Physics,
+        "mov_curve" => ExtraKind::Curve,
+        "rotate_to_dir" => ExtraKind::Throw,
         _ => return None,
     })
 }

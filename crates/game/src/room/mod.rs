@@ -63,7 +63,7 @@ pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
-pub use wired::{Census, WiredPass, WiredRules};
+pub use wired::{Census, Understanding, WiredPass, WiredRules};
 
 use crate::floor::{Layout, Position};
 use crate::furniture::placing::Limits;
@@ -237,6 +237,7 @@ impl<C: Client> Room<C> {
             intent: None,
             glance: None,
             wired: arrival.wired,
+            understands: arrival.understands,
             ration: Ration::default(),
             leaps: false,
             cycles_to_go: None,
@@ -355,8 +356,9 @@ impl<C: Client> Room<C> {
         let walked = visitor.walk(&mut self.ground, to);
         let unit = visitor.unit.id();
         // A step the clients have not heard the end of is told before the next one begins.
-        let resync =
-            (walked.set_off && visitor.unit.is_ahead_of_clients()).then(|| visitor.unit.catch_up());
+        let is_behind =
+            visitor.unit.is_ahead_of_clients() || visitor.unit.is_still(self.wired.now());
+        let resync = (walked.set_off && is_behind).then(|| visitor.unit.catch_up());
         if walked.woke {
             self.tell_idle(unit, false);
         }
@@ -516,6 +518,11 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
                 self.show_out(Departure::Asked, |visitor| visitor.visit == visit);
             }
             Command::Walk(visit, to) => self.walk(visit, to),
+            Command::Understand(visit, what) => {
+                if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+                    visitor.understands = what;
+                }
+            }
             Command::Look(visit, at) => self.look(visit, at),
             Command::Say(visit, line) => self.say(visit, *line),
             Command::SayNothing(visit) => self.say_nothing(visit),

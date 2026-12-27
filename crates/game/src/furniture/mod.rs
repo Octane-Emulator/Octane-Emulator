@@ -15,12 +15,14 @@ pub mod wired;
 
 mod arrangement;
 mod definition;
+mod facing;
 mod furnished;
 mod item;
 mod kind;
 
 pub use arrangement::Arrangement;
 pub use definition::{Definition, Mount};
+pub use facing::{Drawing, Facings};
 pub use furnished::FurnishedFloor;
 pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, WallItem, WallPlace};
 pub use kind::{Conduct, Footing, Helper, Kind, Nature, PetFixture, Shown, Usage, Yields};

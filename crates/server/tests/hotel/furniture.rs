@@ -1,10 +1,16 @@
 //! Having furniture, and doing something with it.
 
+use std::io::Write as _;
+use std::path::PathBuf;
 use std::time::Duration;
 
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
+use polaris_game::Direction;
 use polaris_protocol::PacketReader;
 use polaris_server::furniture::StoredItem;
-use polaris_server::sample;
+use polaris_server::furniture::drawing::Drawings;
+use polaris_server::{House, sample};
 
 use crate::memory::Tables;
 use crate::world::{Client, World, number};
@@ -125,6 +131,57 @@ async fn something_goes_into_a_room_and_comes_back() {
     world.stored(5, 0).await;
     pause().await;
     assert_eq!(inventory(&mut owner).await, [5]);
+}
+
+/// A folder with the drawing of one piece, which faces one way.
+fn folder_with_a_drawing(name: &str) -> PathBuf {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("drawings");
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut packed = ZlibEncoder::new(Vec::new(), Compression::fast());
+    let description = br#"{"logic":{"model":{"directions":[90]}}}"#;
+    packed.write_all(description).unwrap();
+    let packed = packed.finish().unwrap();
+
+    let file = format!("{name}.json");
+    let length = |bytes: &[u8]| u16::try_from(bytes.len()).unwrap().to_be_bytes();
+    let mut drawing = Vec::new();
+    drawing.extend(1_u16.to_be_bytes());
+    drawing.extend(length(file.as_bytes()));
+    drawing.extend(file.as_bytes());
+    drawing.extend([0; 2]); // The upper half of the length.
+    drawing.extend(length(&packed));
+    drawing.extend(packed);
+    std::fs::write(folder.join(format!("{name}.nitro")), drawing).unwrap();
+    folder
+}
+
+#[tokio::test]
+async fn furniture_faces_the_ways_it_is_drawn() {
+    let article = sample::article(1);
+    let chair = article.definition;
+    let house = House {
+        drawings: Drawings {
+            folder: Some(folder_with_a_drawing(&chair.name)),
+            longest: 1 << 20,
+        },
+        releases: "TEST".to_owned(),
+        ..House::default()
+    };
+    let world = World::open(house, boxes([sample::stored(5, 1)])).await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    // Somebody has to look at the drawing first.
+    let looked_at = world.change(|tables| tables.catalogue[0].definition.clone());
+    for _ in 0..500 {
+        if looked_at.drawing.is_known() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+
+    put_down(&mut owner, 5, 2, 2).await;
+    let place = world.stored(5, 1).await.place;
+    assert_eq!(Direction::from_rotation(place.rotation), Direction::East);
 }
 
 #[tokio::test]

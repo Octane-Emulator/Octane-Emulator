@@ -33,6 +33,8 @@ pub(super) struct Memory {
     courses: BTreeMap<ItemId, Course>,
     /// How far away from each piece another was put last.
     gaps: BTreeMap<ItemId, u32>,
+    /// The occasion on which it last had somebody turn to where they throw something.
+    aimed_on: Option<u64>,
 }
 
 /// When a trigger that waits for a time is due.
@@ -109,6 +111,11 @@ impl Memory {
     /// Remembers how far away from a piece another has been put.
     pub(super) fn keep_gap(&mut self, id: ItemId, gap: u32) {
         self.gaps.insert(id, gap);
+    }
+
+    /// Whether somebody may turn to where they throw something. They do once for each time a stack goes off.
+    pub(super) fn may_aim(&mut self, firing: u64) -> bool {
+        self.aimed_on.replace(firing) != Some(firing)
     }
 
     /// Something has left the room.

@@ -20,6 +20,12 @@ use crate::walking::{Occupied, Status};
 /// What every poster is called. Its state is which one it is, and using it would make it another.
 const POSTER: &str = "poster";
 
+/// The way something comes to face that somebody puts down facing some way.
+fn put_down(item: &Item, rotation: Direction) -> Direction {
+    let facings = item.definition.drawing.facings();
+    facings.map_or(rotation, |facings| facings.placed(rotation))
+}
+
 impl<C: Client> Room<C> {
     /// Puts something new in the room, or gives it back.
     pub(super) fn place(&mut self, visit: VisitId, item: &Item, at: Placement) {
@@ -50,6 +56,7 @@ impl<C: Client> Room<C> {
     ) -> Result<(), Refusal> {
         self.check_total()?;
         self.check_floor(visit, position)?;
+        let rotation = put_down(item, rotation);
         let z = self
             .site(&self.others(visit))
             .place(item, position, rotation)?;
@@ -115,6 +122,7 @@ impl<C: Client> Room<C> {
         let Some(moving) = self.ground.arrangement.floor_item(id).cloned() else {
             return;
         };
+        let rotation = put_down(&moving.item, rotation);
         // The client has moved it already. Whoever may not is told, and where it still is.
         let moved = if self.ground.layout.holds(position) {
             self.check_floor(visit, position).and_then(|()| {

@@ -103,6 +103,15 @@ pub struct WiredPass {
     pub is_unkickable: bool,
 }
 
+/// What somebody's client understands of how furniture and people move. It is told of nothing else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Understanding {
+    /// That furniture goes along a curve, or is seen to go further than it does.
+    pub bends: bool,
+    /// That people jump.
+    pub jumps: bool,
+}
+
 /// How many people and rooms there are in the hotel, which messages can say.
 ///
 /// The hotel keeps it, and every room reads it whenever it likes.
@@ -176,6 +185,8 @@ pub(super) struct Wired {
     waiting: VecDeque<Event>,
     is_busy: bool,
     news: News,
+    /// How many times a stack has gone off, or tried to.
+    last_firing: u64,
     travellers: BTreeMap<Who, Traveller>,
     /// How much the bots of the room have said for it.
     ration: Ration,
@@ -196,6 +207,7 @@ impl Wired {
             waiting: VecDeque::new(),
             is_busy: false,
             news: News::default(),
+            last_firing: 0,
             travellers: BTreeMap::new(),
             ration: Ration::default(),
             census: Arc::default(),
@@ -217,6 +229,12 @@ impl Wired {
         self.listening
             .get(&cause)
             .is_some_and(|triggers| !triggers.is_empty())
+    }
+
+    /// The number of the next time a stack goes off.
+    const fn next_firing(&mut self) -> u64 {
+        self.last_firing += 1;
+        self.last_firing
     }
 
     /// What a box is set to.
@@ -365,12 +383,14 @@ impl<C: Client> Room<C> {
     /// Has the stack of a trigger go off by itself.
     fn start(&mut self, trigger: ItemId, event: Event) -> bool {
         self.wired.chain = Chain::default();
+        let firing = self.wired.next_firing();
         self.go_off(&Scene {
             trigger,
             event,
             is_called: false,
             is_negated: false,
             depth: 0,
+            firing,
         })
     }
 

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use polaris_game::Definition;
 use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
+use polaris_protocol::{PacketReader, PacketWriter};
 use polaris_server::chat::Word;
 use polaris_server::furniture::StoredItem;
 use polaris_server::room::Standing;
@@ -277,4 +277,72 @@ async fn clicks_reach_the_boxes() {
     })
     .await;
     assert_eq!(line(&mut two, WHISPER).await.0, "click");
+}
+
+#[tokio::test]
+async fn a_client_hears_of_curves_once_it_says_that_it_understands_them() {
+    const BENT: u16 = 5110;
+    const MOVED: u16 = 3999;
+    const LAMP: i32 = 13;
+    let world = World::with(|tables| {
+        boxes(tables);
+        for (article, behaviour) in [
+            (1, "wf_trg_click_furni"),
+            (2, "wf_act_rel_mov"),
+            (3, "wf_xtra_mov_curve"),
+            (4, "default"),
+        ] {
+            let mut made = sample::article(article);
+            made.definition = Arc::new(Definition {
+                kind: Kind::named(behaviour),
+                height: 0.5,
+                ..(*made.definition).clone()
+            });
+            let others = &mut tables.catalogue;
+            others.retain(|other| other.definition.id != article);
+            tables.catalogue.push(made);
+        }
+        let mut lamp = sample::stored(LAMP, 1);
+        lamp.article = 4;
+        (lamp.place.room, lamp.place.x, lamp.place.y) = (1, 1, 1);
+        tables.furniture.insert(LAMP, lamp);
+
+        let curve = tables.furniture.get_mut(&SPARE).unwrap();
+        (curve.article, curve.place.room) = (3, 1);
+        curve.setup = "{\"curveType\":4,\"intensity\":50}".to_owned();
+        let mut set = |id: i32, setup: String| {
+            tables.furniture.get_mut(&id).unwrap().setup = setup;
+        };
+        set(
+            SAYS,
+            format!("{{\"itemIds\":[{LAMP}],\"furniSource\":100}}"),
+        );
+        set(
+            TELLS,
+            format!(
+                "{{\"horizontalDirection\":1,\"horizontalDistance\":1,\"itemIds\":[{LAMP}],\"furniSource\":100}}"
+            ),
+        );
+    })
+    .await;
+    let [_one, mut two] = together(&world).await;
+    let click = |body: &mut PacketWriter| {
+        body.write_i32(LAMP);
+        body.write_i32(0);
+    };
+    two.say(6002, click).await;
+    two.until(MOVED).await;
+
+    two.say(10029, |body| {
+        body.write_i32(1);
+        body.write_i32(2);
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    two.say(6002, click).await;
+    let bent = two.until(BENT).await;
+    let mut body = PacketReader::new(&bent);
+    let numbers: Vec<i32> = std::iter::from_fn(|| body.read_i32().ok()).collect();
+    assert_eq!(numbers, [1, LAMP, 4, 50, 0, 0]);
+    two.until(MOVED).await;
 }

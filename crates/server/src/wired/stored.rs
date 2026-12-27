@@ -9,10 +9,10 @@
 
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
-    Aspects, Beat, BoxKind, Check, CheckKind, Condition, Course, Deed, Delay, Detour, Effect,
-    EffectKind, Extra, ExtraKind, FurniSource, Heading, Keyword, Lift, LiftWay, Looks, Matching,
-    Message, Patrol, Physics, Picks, Quantifier, Reach, Rule, Setup, Snapshot, Tally, Trigger,
-    TriggerKind, Turn, UserSource, Watch,
+    Aspects, Beat, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay, Detour,
+    Effect, EffectKind, Extra, ExtraKind, Flock, FurniSource, Heading, Holder, Keyword, Lift,
+    LiftWay, Looks, Matching, Message, Patrol, Physics, Picks, Quantifier, Reach, Rule, Setup,
+    Shape, Snapshot, Tally, Throw, Trigger, TriggerKind, Turn, UserSource, Variable, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -22,6 +22,9 @@ const LONGEST_DELAY: i32 = 3_600;
 
 /// The longest delay that very old texts have for some of the effects.
 const LONGEST_OLD_DELAY: i32 = 20;
+
+/// The form of the text of a throw that is written. Those before it had some of it in another order.
+const THROW_VERSION: i32 = 3;
 
 /// How much of the state of some furniture is compared, in characters.
 const STATE_LENGTH: usize = 512;
@@ -166,6 +169,43 @@ struct Text {
     block_by_furni_source: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     move_through_users_source: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_is_user: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offset_x: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    offset_y: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_furni_source: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    curve_type: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    intensity: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    strength: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    strength_mode: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variable_target: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variable_user_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variable_furni_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variable_token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    variable_furni_ids: Option<Vec<i32>>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    params: Option<Vec<i32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    time_token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    distance_token: Option<String>,
 }
 
 /// Two boxes have a field of this name: whether it matters which way furniture faces, and which way it
@@ -475,7 +515,10 @@ impl Source<'_> {
         let (delay, rest) = self.old_effect();
         let (old, longest) = match kind {
             // There are no old texts for these.
-            EffectKind::Shift | EffectKind::Raise => ("", 0),
+            EffectKind::Shift
+            | EffectKind::Raise
+            | EffectKind::MoveTogether
+            | EffectKind::StepTogether => ("", 0),
             // This one was its delay and nothing else.
             EffectKind::ResetTimers => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -668,10 +711,47 @@ impl Source<'_> {
                 picks: self.plain_picks(),
                 lift: self.lift(),
             },
+            EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
+            EffectKind::StepTogether => Deed::StepTogether {
+                picks: self.picks(""),
+                way: match self.field(|text| &text.direction) {
+                    Some(Facing::Way(way)) => Direction::from_rotation(way),
+                    _ => Direction::North,
+                },
+            },
         };
         Effect {
             delay: self.delay(kind),
             deed,
+        }
+    }
+
+    fn flock(&self) -> Flock {
+        let otherwise = Flock::default();
+        let source = |source: Option<i32>, otherwise: FurniSource| {
+            source.map_or(otherwise, |source| {
+                FurniSource::of(source).unwrap_or_default()
+            })
+        };
+        let offset = |squares: Option<i32>| Flock::offset(squares.unwrap_or_default());
+        Flock {
+            picks: Picks {
+                source: source(
+                    self.field(|text| &text.furni_source),
+                    otherwise.picks.source,
+                ),
+                items: self.present(self.field(|text| &text.item_ids).unwrap_or_default()),
+            },
+            to_people: self
+                .field(|text| &text.target_is_user)
+                .unwrap_or(otherwise.to_people),
+            users: self.users(),
+            beside: source(
+                self.field(|text| &text.target_furni_source),
+                otherwise.beside,
+            ),
+            columns: offset(self.field(|text| &text.offset_x)),
+            rows: offset(self.field(|text| &text.offset_y)),
         }
     }
 
@@ -879,6 +959,8 @@ impl Source<'_> {
                 }
             }
             ExtraKind::Physics => Extra::Physics(self.physics()),
+            ExtraKind::Curve => Extra::Curve(self.curve()),
+            ExtraKind::Throw => Extra::Throw(self.throw()),
             ExtraKind::Limit => {
                 if self.text.is_some() {
                     let number = |number: Option<i32>| number.unwrap_or_default();
@@ -936,6 +1018,58 @@ impl Source<'_> {
                 5,
             ),
         }
+    }
+
+    fn curve(&self) -> Curve {
+        // One without a shape goes straight, and one that is no number at all.
+        let shape = self.field(|text| &text.curve_type).or(self.old_number());
+        let shape = Shape::of(shape.unwrap_or_default());
+        let intensity = self.field(|text| &text.intensity);
+        let strength = self.field(|text| &text.strength);
+        let furni = self.field(|text| &text.variable_furni_source);
+        let ids = self.field(|text| &text.variable_furni_ids);
+        Curve {
+            is_variable: self.field(|text| &text.strength_mode) == Some(1),
+            variable: self.variable(|text| &text.variable_token),
+            holder: Holder::of(self.field(|text| &text.variable_target).unwrap_or_default()),
+            users: self
+                .field(|text| &text.variable_user_source)
+                .and_then(UserSource::of)
+                .unwrap_or_default(),
+            furni: Picks {
+                source: furni
+                    .and_then(FurniSource::of)
+                    .filter(|&source| source != FurniSource::Picked)
+                    .unwrap_or_default(),
+                items: self.present(ids.unwrap_or_default()),
+            },
+            ..Curve::new(
+                shape,
+                intensity.unwrap_or(Curve::USUAL_INTENSITY),
+                strength.unwrap_or(Curve::USUAL_STRENGTH),
+            )
+        }
+    }
+
+    fn throw(&self) -> Throw {
+        let Some(text) = &self.text else {
+            return Throw::default();
+        };
+        let throw = Throw::new(text.params.as_deref().unwrap_or_default());
+        let throw = if text.version.unwrap_or_default() < THROW_VERSION {
+            throw.with_old_reports()
+        } else {
+            throw
+        };
+        throw.of(
+            self.present(text.item_ids.clone().unwrap_or_default()),
+            self.variable(|text| &text.time_token),
+            self.variable(|text| &text.distance_token),
+        )
+    }
+
+    fn variable(&self, field: impl Fn(&Text) -> &Option<String>) -> Option<Variable> {
+        self.field(field).as_deref().and_then(Variable::stored)
     }
 
     fn or_eval(&self) -> Extra {
@@ -1178,6 +1312,18 @@ impl Text {
                 vertical_distance: Some(rows.unsigned_abs().into()),
                 ..Self::with(picks)
             },
+            Deed::MoveTogether(flock) => Self {
+                target_is_user: Some(flock.to_people),
+                offset_x: Some(flock.columns.into()),
+                offset_y: Some(flock.rows.into()),
+                target_furni_source: Some(flock.beside.number()),
+                user_source: Some(flock.users.number()),
+                ..Self::with(&flock.picks)
+            },
+            Deed::StepTogether { picks, way } => Self {
+                direction: Some(Facing::Way(way.rotation().into())),
+                ..Self::with(picks)
+            },
             Deed::Raise { picks, lift } => Self {
                 operator: Some(lift.way.number()),
                 altitude: Some(Height::Text(
@@ -1273,6 +1419,26 @@ impl Text {
                 move_through_users_source: Some(physics.through_people.reach.number()),
                 ..Self::default()
             },
+            Extra::Curve(curve) => Self {
+                curve_type: Some(curve.shape.number()),
+                intensity: Some(curve.intensity.into()),
+                strength: Some(curve.strength.into()),
+                strength_mode: Some(curve.is_variable.into()),
+                variable_target: Some(curve.holder.number()),
+                variable_user_source: Some(curve.users.number()),
+                variable_furni_source: Some(curve.furni.source.number()),
+                variable_token: Some(name(curve.variable.as_ref())),
+                variable_furni_ids: Some(numbers(&curve.furni.items)),
+                ..Self::default()
+            },
+            Extra::Throw(throw) => Self {
+                version: Some(THROW_VERSION),
+                params: Some(throw.numbers().to_vec()),
+                item_ids: Some(numbers(&throw.items)),
+                time_token: Some(name(throw.time.as_ref())),
+                distance_token: Some(name(throw.distance.as_ref())),
+                ..Self::default()
+            },
             Extra::OrEval {
                 tally,
                 value,
@@ -1316,6 +1482,11 @@ impl From<&Course> for Was {
             ..Self::default()
         }
     }
+}
+
+/// What a variable is stored as, or nothing if none was chosen.
+fn name(variable: Option<&Variable>) -> String {
+    variable.map(ToString::to_string).unwrap_or_default()
 }
 
 fn numbers(items: &[ItemId]) -> Vec<i32> {

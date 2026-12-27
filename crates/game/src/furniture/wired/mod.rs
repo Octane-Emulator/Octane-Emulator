@@ -11,18 +11,22 @@
 
 pub mod sheet;
 
+mod flight;
 mod form;
 mod kind;
 mod path;
 mod setup;
 mod source;
+mod variable;
 
+pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits};
 pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
 pub use path::{Detour, Heading, Turn};
 pub use setup::{
-    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Keyword, Lift, LiftWay,
-    Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally, Trigger,
-    Watch,
+    Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Flock, Keyword, Lift,
+    LiftWay, Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally,
+    Trigger, Watch,
 };
 pub use source::{FurniSource, Picks, Reach, UserSource};
+pub use variable::{Holder, Variable};

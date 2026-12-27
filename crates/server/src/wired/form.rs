@@ -1,5 +1,7 @@
 //! The forms people send in to have a box set.
 
+use std::borrow::Cow;
+
 use polaris_game::furniture::wired::{Family, Form};
 use polaris_protocol::{PacketReader, ReadError};
 
@@ -43,14 +45,12 @@ fn read_all(body: &mut PacketReader<'_>, family: Family) -> Result<Option<Form>,
     let Some(user_sources) = numbers(body, SOURCES)? else {
         return Ok(None);
     };
-    // Variables, which there are none of yet.
-    let variables = body.read_i32()?;
-    if !(0..=VARIABLES).contains(&variables) {
+    let count = body.read_i32()?;
+    if !(0..=VARIABLES).contains(&count) {
         return Ok(None);
     }
-    for _ in 0..variables {
-        body.read_string()?;
-    }
+    let variables = (0..count).map(|_| body.read_string().map(Cow::into_owned));
+    let variables = variables.collect::<Result<_, _>>()?;
     let Some(second_picks) = numbers(body, PICKS)? else {
         return Ok(None);
     };
@@ -65,6 +65,7 @@ fn read_all(body: &mut PacketReader<'_>, family: Family) -> Result<Option<Form>,
         second_picks: real(second_picks),
         furni_sources,
         user_sources,
+        variables,
         delay,
         quantifier,
         ..Form::default()

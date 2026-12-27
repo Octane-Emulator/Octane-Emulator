@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::{Kind, Mount, Owner, WallPlace};
+use polaris_game::furniture::{Drawing, Kind, Mount, Owner, WallPlace};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
@@ -184,6 +184,7 @@ impl Stage {
                 ears: Ears::default(),
                 words: polaris_game::room::pet::Words::default(),
                 wired: polaris_game::WiredPass::default(),
+                understands: polaris_game::Understanding::default(),
                 effect: 0,
                 pace: Pace::Walk,
                 welcome: Vec::new(),
@@ -283,6 +284,7 @@ fn definition(line: &str) -> Definition {
         allows_lying: allows(3),
         states: states.parse().unwrap(),
         kind: Kind::of(kind, name, name),
+        drawing: Drawing::default(),
     }
 }
 

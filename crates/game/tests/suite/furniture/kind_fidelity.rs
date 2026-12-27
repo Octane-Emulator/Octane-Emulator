@@ -22,7 +22,7 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Conduct, FloorItem, Kind, Mount, Owner, Shown, packet};
+use polaris_game::furniture::{Conduct, Drawing, FloorItem, Kind, Mount, Owner, Shown, packet};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::PacketReader;
 
@@ -48,6 +48,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             allows_lying: false,
             states,
             kind,
+            drawing: Drawing::default(),
         }),
         owner: Owner {
             id: 2,

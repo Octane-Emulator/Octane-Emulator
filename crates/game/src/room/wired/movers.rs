@@ -1,13 +1,19 @@
 //! The effects that move furniture.
 
+use std::cmp::Reverse;
+
 use super::event::{Cause, Event, Who};
 use super::moves::{Manner, Move, is_as_high};
+use super::stack::Scene;
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::Obstacle;
-use crate::furniture::wired::{Course, FurniSource, Heading, Lift, Looks, Patrol, Snapshot, Turn};
+use crate::furniture::wired::{
+    Course, Flock, FurniSource, Heading, Lift, Looks, Patrol, Snapshot, Turn,
+};
 use crate::furniture::{FloorItem, ItemId};
 use crate::room::Room;
 use crate::room::visitor::Client;
+use crate::walking::Unit;
 
 /// The four straight ways, in the order a chase looks at them.
 const STRAIGHT: [Direction; 4] = [
@@ -81,7 +87,10 @@ impl<C: Client> Room<C> {
             return;
         };
         let rotation = if aspects.rotation {
-            Direction::from_rotation(looks.rotation.into())
+            match piece.item.definition.drawing.facings() {
+                Some(facings) => facings.restored(piece.rotation, looks.rotation),
+                None => Direction::from_rotation(looks.rotation.into()),
+            }
         } else {
             piece.rotation
         };
@@ -173,7 +182,8 @@ impl<C: Client> Room<C> {
         turn: Turn,
     ) -> Option<Move> {
         let rotation = if turn.0 > 0 {
-            let ways = turn.from(piece.rotation);
+            let facings = piece.item.definition.drawing.facings();
+            let ways = turn.from(piece.rotation, facings);
             *self.chance.pick(&ways)?
         } else {
             piece.rotation
@@ -473,6 +483,77 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Moves furniture all together, so that the first piece comes to where somebody or something is, or as
+    /// far from there as is set. If any of it would not get to a square, none of it goes. On the way the
+    /// first piece that does not fit stops those that come after it.
+    pub(super) fn move_together(&mut self, effect: ItemId, flock: &Flock, scene: &Scene) {
+        let furniture = self.furniture_for(&flock.picks, scene);
+        let mut pieces: Vec<FloorItem> = furniture
+            .into_iter()
+            .filter_map(|id| self.piece(id))
+            .collect();
+        let target = if flock.to_people {
+            let people = self.people_for(flock.users, scene);
+            let first = people.first().and_then(|&who| self.unit_of(who));
+            first.map(Unit::position)
+        } else {
+            let others = self.furniture_from(flock.beside, std::iter::empty(), scene);
+            let first = others.first().and_then(|&id| self.piece(id));
+            first.map(|piece| piece.position)
+        };
+        let (Some(first), Some(target)) = (pieces.first(), target) else {
+            return;
+        };
+        let columns = i32::from(target.x) + i32::from(flock.columns) - i32::from(first.position.x);
+        let rows = i32::from(target.y) + i32::from(flock.rows) - i32::from(first.position.y);
+        if (columns, rows) == (0, 0) {
+            return;
+        }
+        let there = |from: Position| {
+            let to = |from: u16, by: i32| u16::try_from(i32::from(from) + by).ok();
+            let to = Position::new(to(from.x, columns)?, to(from.y, rows)?);
+            self.ground.layout.holds(to).then_some(to)
+        };
+        if pieces.iter().any(|piece| there(piece.position).is_none()) {
+            return;
+        }
+
+        pieces.sort_by_key(|piece| Reverse(along(piece, (columns.signum(), rows.signum()))));
+        let moves: Vec<(ItemId, Move)> = pieces
+            .iter()
+            .filter_map(|piece| Some((piece.item.id, Move::slide(piece, there(piece.position)?))))
+            .collect();
+        let manner = self.manner_of(effect, scene);
+        for (id, step) in moves {
+            if !self.go(&manner, id, step) {
+                break;
+            }
+        }
+    }
+
+    /// Moves furniture by two squares, those that go ahead first, so that they are not in the way of the
+    /// others. What cannot go stays where it is. Clients are told of it in the order it was picked.
+    ///
+    /// The emulator says it is one square, but it is the one beyond that it asks for.
+    pub(super) fn step_together(&mut self, manner: &Manner, furniture: &[ItemId], way: Direction) {
+        let before = self.wired.news.sliding();
+        let mut pieces: Vec<FloorItem> =
+            furniture.iter().filter_map(|&id| self.piece(id)).collect();
+        pieces.sort_by_key(|piece| Reverse(along(piece, way.offset())));
+        for piece in pieces {
+            let layout = &self.ground.layout;
+            let ahead = layout.step(piece.position, way, 1);
+            let takes_more = |to: &Position| {
+                let tile = layout.tile(*to);
+                tile.is_some_and(|tile| tile.allows_stacking())
+            };
+            if let Some(to) = ahead.filter(takes_more) {
+                self.go(manner, piece.item.id, Move::slide(&piece, to));
+            }
+        }
+        self.wired.news.put_in_order(before, furniture);
+    }
+
     /// Raises or lowers furniture where it is. It is put down there, unless an extra says how it moves.
     pub(super) fn raise(&mut self, manner: &Manner, furniture: Vec<ItemId>, lift: Lift) {
         for id in furniture {
@@ -531,6 +612,11 @@ impl<C: Client> Room<C> {
             memory.keep_gap(target, if has_gone { far } else { 0 });
         }
     }
+}
+
+/// How far ahead a piece is of others that go the same way.
+fn along(piece: &FloorItem, (columns, rows): (i32, i32)) -> i32 {
+    i32::from(piece.position.x) * columns + i32::from(piece.position.y) * rows
 }
 
 /// How many squares one has to go from one to the other, without going across corners.

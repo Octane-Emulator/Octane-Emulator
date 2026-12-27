@@ -1,6 +1,7 @@
 //! Which way furniture goes, by the numbers the client's forms have for it.
 
 use crate::floor::Direction;
+use crate::furniture::Facings;
 
 /// Which way a piece is moved, as the client's form has it.
 ///
@@ -38,9 +39,20 @@ impl Heading {
 pub struct Turn(pub i32);
 
 impl Turn {
-    /// The ways a piece may face after it that faces some way now, any of which will do.
+    /// The ways a piece may face after it that faces some way now, any of which will do. Where it is known
+    /// which ways it can face it is one of those.
     #[must_use]
-    pub fn from(self, facing: Direction) -> Vec<Direction> {
+    pub fn from(self, facing: Direction, facings: Option<Facings>) -> Vec<Direction> {
+        if let Some(facings) = facings {
+            return match self.0 {
+                1 => vec![facings.turned(facing, true)],
+                2 => vec![facings.turned(facing, false)],
+                3 if facings.iter().any(|way| way != facing) => {
+                    facings.iter().filter(|&way| way != facing).collect()
+                }
+                _ => vec![facing],
+            };
+        }
         let quarter = |by: i32| Direction::from_rotation(i32::from(facing.rotation()) + by);
         match self.0 {
             1 => vec![quarter(2)],
@@ -131,16 +143,16 @@ mod tests {
             assert!(Heading(number).ways().is_empty(), "{number}");
         }
         for number in [0, -1, 4] {
-            assert_eq!(Turn(number).from(Direction::West), [Direction::West]);
+            assert_eq!(Turn(number).from(Direction::West, None), [Direction::West]);
         }
     }
 
     #[test]
     fn a_piece_turned_by_chance_comes_to_face_another_way() {
-        let ways = Turn(3).from(Direction::East);
+        let ways = Turn(3).from(Direction::East, None);
         let others = [Direction::North, Direction::South, Direction::West];
         assert_eq!(ways, others);
-        assert_eq!(Turn(3).from(Direction::NorthEast).len(), 4);
+        assert_eq!(Turn(3).from(Direction::NorthEast, None).len(), 4);
     }
 
     #[test]

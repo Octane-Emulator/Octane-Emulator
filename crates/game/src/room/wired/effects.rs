@@ -140,6 +140,12 @@ impl<C: Client> Room<C> {
                 let manner = self.manner_of(id, scene);
                 self.raise(&manner, furniture, *lift);
             }
+            Deed::MoveTogether(flock) => self.move_together(id, flock, scene),
+            Deed::StepTogether { picks, way } => {
+                let furniture = self.furniture_for(picks, scene);
+                let manner = self.manner_of(id, scene);
+                self.step_together(&manner, &furniture, *way);
+            }
             Deed::Join { picks, side, gap } => {
                 let beside = self.furniture_for(picks, scene);
                 if let Some(item) = scene.event.item {

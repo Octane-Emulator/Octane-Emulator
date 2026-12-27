@@ -7,7 +7,7 @@ use polaris_game::furniture::wired::{
     FurniSource, Keyword, Looks, Matching, Message, Picks, Quantifier, Setup, Snapshot, Tally,
     Trigger, UserSource, Watch,
 };
-use polaris_game::furniture::{FloorItem, Kind, Mount, Owner};
+use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner};
 use polaris_game::{
     Arrangement, Census, Command, Definition, Direction, Entry, Item, ItemId, Placement, Position,
     Rights, Room, Settings, VisitId, Voice, WiredPass,
@@ -48,6 +48,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 allows_lying: false,
                 states,
                 kind: Kind::named(kind),
+                drawing: Drawing::default(),
             }),
             owner: owner(),
             state: "0".to_owned(),

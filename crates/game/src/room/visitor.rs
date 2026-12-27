@@ -10,7 +10,7 @@ use super::intent::Intent;
 use super::pet::Words;
 use super::profile::Profile;
 use super::rights::Rights;
-use super::wired::{Ration, WiredPass};
+use super::wired::{Ration, Understanding, WiredPass};
 use crate::floor::Position;
 use crate::walking::{Status, Unit};
 
@@ -92,6 +92,8 @@ pub(super) struct Visitor<C> {
     pub(super) glance: Option<Glance>,
     /// What they may do with wired, and it with them.
     pub(super) wired: WiredPass,
+    /// What their client understands of it.
+    pub(super) understands: Understanding,
     /// How many of its messages they have been shown.
     pub(super) ration: Ration,
     /// They leap to where they click, and do not walk there.

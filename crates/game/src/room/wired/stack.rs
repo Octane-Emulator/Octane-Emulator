@@ -6,7 +6,8 @@ use super::Wired;
 use super::event::Event;
 use crate::floor::Position;
 use crate::furniture::wired::{
-    Condition, Effect, Extra, Family, Physics, Reach, Setup, Tally, Trigger, UserSource,
+    Bend, Condition, Effect, Extra, Family, Physics, Reach, Setup, Shape, Tally, Throw, Trigger,
+    UserSource,
 };
 use crate::furniture::{Arrangement, ItemId};
 
@@ -26,6 +27,8 @@ pub(super) struct Scene {
     pub(super) is_negated: bool,
     /// How many stacks have called one another before it.
     pub(super) depth: u32,
+    /// Which time it is that a stack goes off. No other has the same number.
+    pub(super) firing: u64,
 }
 
 /// The conditions, the effects and the extras on one square, from the floor up.
@@ -134,6 +137,29 @@ impl Stack {
             _ => None,
         });
         physics.map(|(_, physics)| physics)
+    }
+
+    /// Whether an extra says along which curve furniture moves, be it the usual one.
+    pub(super) fn is_curved(&self) -> bool {
+        self.extra(|extra| matches!(extra, Extra::Curve(_)).then_some(()))
+            .is_some()
+    }
+
+    /// How furniture moves on its way, if it does not go as usual.
+    pub(super) fn bend(&self) -> Option<Bend> {
+        let bend = self.extra(|extra| match extra {
+            Extra::Curve(curve) if curve.shape != Shape::Straight => Some(curve.bend()),
+            _ => None,
+        });
+        bend.map(|(_, bend)| bend)
+    }
+
+    /// How furniture is thrown, by each extra that says so.
+    pub(super) fn throws(&self) -> impl Iterator<Item = (ItemId, &Throw)> {
+        self.extras.iter().filter_map(|(id, setup)| match &**setup {
+            Setup::Extra(Extra::Throw(throw)) => Some((*id, throw)),
+            _ => None,
+        })
     }
 
     /// The extra that has the effects go off one at a time, if there is one.

@@ -237,12 +237,14 @@ impl<C: Client> Room<C> {
                 return;
             }
             let event = Event::new(scene.event.cause, scene.event.who).by_wired();
+            let firing = self.wired.next_firing();
             self.go_off(&Scene {
                 trigger,
                 event,
                 is_called: true,
                 is_negated,
                 depth: scene.depth + 1,
+                firing,
             });
         }
     }

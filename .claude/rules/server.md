@@ -5,8 +5,9 @@ paths:
 
 # The hotel
 
-- Four kinds of thread, each owning its state and only sending messages: network tasks, the hotel's
-  thread, the desk's clerks, the rooms' workers. The diagram is in `crates/server/src/lib.rs`.
+- Five kinds of thread, each owning its state and only sending messages: network tasks, the hotel's
+  thread, the desk's clerks, the studio that reads drawings, the rooms' workers.
+  The diagram is in `crates/server/src/lib.rs`.
 - The hotel's thread never queries. It hands a question to `Desk`, and the answer arrives in its queue,
   by when the client may have left or asked for something else: check that it is still wanted.
 - Furniture, bots and pets are in exactly one place: an inventory, on the way, or a room. Take the thing

@@ -3,6 +3,7 @@
 //! Each kind of box has a variant with just what can be set on one, so that a [`Setup`] says by itself
 //! what [kind](Setup::kind) of box it is for.
 
+use super::flight::{Curve, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::path::{Detour, Heading, Turn};
 use super::source::{FurniSource, Picks, Reach, UserSource};
@@ -267,6 +268,61 @@ pub enum Deed {
         /// How high.
         lift: Lift,
     },
+    /// It moves furniture all together to where somebody or something is.
+    MoveTogether(Flock),
+    /// It moves furniture by a square, all together.
+    StepTogether {
+        /// The furniture.
+        picks: Picks,
+        /// The direction it goes in.
+        way: Direction,
+    },
+}
+
+/// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
+/// squares from there, and all others go as far as it does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Flock {
+    /// The furniture.
+    pub picks: Picks,
+    /// Whether it goes to people, and not to other furniture.
+    pub to_people: bool,
+    /// The people, of whom the first counts.
+    pub users: UserSource,
+    /// Where the other furniture is found, of which the first counts. None is picked for that.
+    pub beside: FurniSource,
+    /// How many columns further on it comes to be.
+    pub columns: i8,
+    /// How many rows further on.
+    pub rows: i8,
+}
+
+impl Flock {
+    /// The furthest from where somebody or something is.
+    const FURTHEST: i32 = 64;
+
+    /// The number of squares nearest to a number that the first piece can be from there.
+    #[must_use]
+    pub fn offset(number: i32) -> i8 {
+        let offset = number.clamp(-Self::FURTHEST, Self::FURTHEST);
+        i8::try_from(offset).unwrap_or_default()
+    }
+}
+
+impl Default for Flock {
+    fn default() -> Self {
+        Self {
+            picks: Picks {
+                source: FurniSource::Picked,
+                items: Vec::new(),
+            },
+            to_people: true,
+            users: UserSource::Trigger,
+            beside: FurniSource::Trigger,
+            columns: 0,
+            rows: 0,
+        }
+    }
 }
 
 impl Deed {
@@ -642,6 +698,10 @@ pub enum Extra {
     },
     /// What furniture that is moved goes through, and what stops it.
     Physics(Physics),
+    /// The curve it slides along.
+    Curve(Curve),
+    /// Furniture that is moved is thrown.
+    Throw(Throw),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -795,8 +855,12 @@ impl Setup {
                 | Check::Covered { picks, .. } => has(picks),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } => false,
             },
-            Self::Extra(Extra::OrEval { picks, .. }) => has(picks),
-            Self::Extra(_) => false,
+            Self::Extra(extra) => match extra {
+                Extra::OrEval { picks, .. } => has(picks),
+                Extra::Curve(curve) => has(&curve.furni),
+                Extra::Throw(throw) => throw.items.contains(&id),
+                _ => false,
+            },
         }
     }
 
@@ -825,8 +889,12 @@ impl Setup {
                 | Check::Covered { picks, .. } => drop_from(picks),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } => {}
             },
-            Self::Extra(Extra::OrEval { picks, .. }) => drop_from(picks),
-            Self::Extra(_) => {}
+            Self::Extra(extra) => match extra {
+                Extra::OrEval { picks, .. } => drop_from(picks),
+                Extra::Curve(curve) => drop_from(&mut curve.furni),
+                Extra::Throw(throw) => throw.items.retain(|item| *item != id),
+                _ => {}
+            },
         }
     }
 }
@@ -921,6 +989,11 @@ impl Deed {
                 picks,
                 lift: Lift::default(),
             },
+            EffectKind::MoveTogether => Self::MoveTogether(Flock::default()),
+            EffectKind::StepTogether => Self::StepTogether {
+                picks,
+                way: Direction::North,
+            },
         }
     }
 
@@ -947,6 +1020,8 @@ impl Deed {
             Self::Join { .. } => EffectKind::Join,
             Self::Shift { .. } => EffectKind::Shift,
             Self::Raise { .. } => EffectKind::Raise,
+            Self::MoveTogether(_) => EffectKind::MoveTogether,
+            Self::StepTogether { .. } => EffectKind::StepTogether,
         }
     }
 
@@ -979,7 +1054,12 @@ impl Deed {
     pub(crate) const fn is_step(&self) -> bool {
         matches!(
             self,
-            Self::Chase(_) | Self::Flee(_) | Self::Patrol(_) | Self::Join { .. }
+            Self::Chase(_)
+                | Self::Flee(_)
+                | Self::Patrol(_)
+                | Self::Join { .. }
+                | Self::MoveTogether(_)
+                | Self::StepTogether { .. }
         )
     }
 
@@ -994,7 +1074,9 @@ impl Deed {
             | Self::Flee(picks)
             | Self::Join { picks, .. }
             | Self::Shift { picks, .. }
-            | Self::Raise { picks, .. } => picks.items.contains(&id),
+            | Self::Raise { picks, .. }
+            | Self::MoveTogether(Flock { picks, .. })
+            | Self::StepTogether { picks, .. } => picks.items.contains(&id),
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => false,
@@ -1012,7 +1094,9 @@ impl Deed {
             | Self::Flee(picks)
             | Self::Join { picks, .. }
             | Self::Shift { picks, .. }
-            | Self::Raise { picks, .. } => picks.items.retain(|item| *item != id),
+            | Self::Raise { picks, .. }
+            | Self::MoveTogether(Flock { picks, .. })
+            | Self::StepTogether { picks, .. } => picks.items.retain(|item| *item != id),
             Self::Restore(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
             Self::Patrol(patrol) => patrol.courses.retain(|course| course.id != id),
             Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => {}
@@ -1111,6 +1195,8 @@ impl Extra {
                 users: Reach::Room,
             },
             ExtraKind::Physics => Self::Physics(Physics::default()),
+            ExtraKind::Curve => Self::Curve(Curve::default()),
+            ExtraKind::Throw => Self::Throw(Throw::default()),
         }
     }
 
@@ -1125,6 +1211,8 @@ impl Extra {
             Self::Pace(_) => ExtraKind::Pace,
             Self::Carry { .. } => ExtraKind::Carry,
             Self::Physics(_) => ExtraKind::Physics,
+            Self::Curve(_) => ExtraKind::Curve,
+            Self::Throw(_) => ExtraKind::Throw,
         }
     }
 

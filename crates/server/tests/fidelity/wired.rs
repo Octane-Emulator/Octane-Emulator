@@ -1,10 +1,11 @@
 //! What a client is shown of a wired box, what the box is set to when somebody sends the form back, and
 //! how that is written down.
 //!
-//! `tests/golden/wired.txt`, and `wired_movers.txt` for what moves furniture, go through one box after the
-//! other: a `:` is followed by what a client is
-//! shown of it, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form
-//! somebody sends in for it and a `*` by the answer. `again` is another box of the same kind.
+//! `tests/golden/wired.txt`, `wired_movers.txt` for what moves furniture and `wired_flights.txt` for what
+//! moves it in groups, along curves and through the air go through one box after the other: a `:` is
+//! followed by what a client is shown of it, a `=` by the text it is written down as, a `<` by one it is
+//! read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is another box of
+//! the same kind.
 
 use std::fmt::Write;
 use std::sync::Arc;
@@ -21,6 +22,7 @@ use serde_json::Value;
 
 const GOLDEN: &str = include_str!("../golden/wired.txt");
 const MOVERS: &str = include_str!("../golden/wired_movers.txt");
+const FLIGHTS: &str = include_str!("../golden/wired_flights.txt");
 
 /// Something on the floor: number, article, behaviour, state, square, height and rotation.
 type Standing = (i32, i32, &'static str, &'static str, (u16, u16), f64, i32);
@@ -36,6 +38,10 @@ const FLOOR: [Standing; 8] = [
     (107, 6, "default", "0", (1, 3), 0.0, 0),
     (108, 7, "trophy", "Prova\t1-1-2020\tciao", (2, 3), 0.0, 0),
 ];
+
+/// People no box can be about: the whole room, where the client has no such choice. One box keeps the number
+/// all the same, and is about whoever set it off.
+const STRAY_USERS: &str = r#""userSource":900"#;
 
 /// What hangs in it.
 const WALLS: [(i32, &str, &str); 2] = [
@@ -144,7 +150,10 @@ impl Bench {
             "wf_act_rel_mov",
         ];
         let is_patrol = self.behaviour == "wf_act_move_to_dir";
+        let is_group = self.behaviour.contains("group");
         self.is_apart = setup.is_none()
+            // These two keep any number for a source, and then go by what set them off.
+            || (is_group && text.contains("Source\":77"))
             || (keeps_negative_delay.contains(&self.behaviour) && text.contains(r#""delay":-4"#))
             // It keeps what is no direction and no detour.
             || (is_patrol && text.starts_with("1\t0\t9"))
@@ -251,6 +260,16 @@ fn in_order(text: &str) -> String {
     Value::Object(fields).to_string()
 }
 
+/// Whether a box is written down with a piece that is there twice.
+fn has_a_piece_twice(text: &str) -> bool {
+    let fields: Option<Value> = serde_json::from_str(text).ok();
+    let ids = fields.as_ref().and_then(|fields| fields.get("itemIds"));
+    let mut ids = ids.and_then(Value::as_array).cloned().unwrap_or_default();
+    let count = ids.len();
+    ids.dedup();
+    ids.len() < count
+}
+
 /// A sheet with the furniture on it sorted: how many pieces can be picked comes first, and then how many
 /// there are.
 fn with_picks_in_order(sheet: &str) -> String {
@@ -283,6 +302,11 @@ fn boxes_are_shown_and_written_down_the_same() {
 #[test]
 fn boxes_that_move_furniture_are_too() {
     replay(MOVERS);
+}
+
+#[test]
+fn boxes_that_move_it_in_groups_and_through_the_air_are_too() {
+    replay(FLIGHTS);
 }
 
 fn replay(golden: &'static str) {
@@ -332,8 +356,17 @@ fn replay(golden: &'static str) {
             }
             "=" => {
                 let ours = in_order(&stored::write(&bench.setup));
-                let theirs = in_order(&crate::Fields(rest.split('\t')).unescaped());
+                let theirs = crate::Fields(rest.split('\t')).unescaped();
+                let is_stray = bench.behaviour.contains("group") && theirs.contains(STRAY_USERS);
+                let theirs = if is_stray {
+                    theirs.replace(STRAY_USERS, r#""userSource":0"#)
+                } else {
+                    theirs
+                };
+                let theirs = in_order(&theirs);
                 bench.compare(line_number, &ours, &theirs);
+                // The emulator shows such a box with what is not there, or there twice.
+                bench.is_apart = is_stray || has_a_piece_twice(rest);
             }
             "<" => bench.read(&crate::Fields(rest.split('\t')).unescaped()),
             ">" => bench.save(rest),

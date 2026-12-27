@@ -1,7 +1,7 @@
 //! Setting the wired boxes in a room.
 
 use polaris_game::furniture::wired::{Family, Form};
-use polaris_game::{Command, ItemId, WiredRules};
+use polaris_game::{Command, ItemId, Understanding, WiredRules};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment};
@@ -32,6 +32,14 @@ impl Hotel {
             Box::new(form)
         });
         self.act(id, |visit| Command::SetBox(visit, item, family, form));
+    }
+
+    /// Somebody's client says what it understands of what wired does, in every room they go to.
+    pub(super) fn understand(&mut self, id: ConnectionId, what: Understanding) {
+        if let Some(guest) = self.guest_mut(id) {
+            guest.understands = what;
+            self.act(id, |visit| Command::Understand(visit, what));
+        }
     }
 
     /// What holds for wired in every room.

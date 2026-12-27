@@ -7,9 +7,11 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::form::Fault;
 use super::kind::{BoxKind, EffectKind, Family};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Extra, Matching, Physics, Quantifier, Setup, Snapshot, Trigger,
+    Aspects, Beat, Check, Deed, Extra, Flock, Matching, Physics, Quantifier, Setup, Snapshot,
+    Trigger,
 };
 use super::source::{Picks, UserSource};
+use super::variable::Variable;
 use crate::furniture::{Arrangement, FloorItem, ItemId};
 
 const REFUSED: Header = Header::new(156);
@@ -39,6 +41,7 @@ struct Sheet {
     numbers: Vec<i32>,
     furni_sources: Vec<i32>,
     user_sources: Vec<i32>,
+    variables: Vec<String>,
     delay: i32,
     quantifier: Quantifier,
 }
@@ -93,8 +96,10 @@ pub fn sheet(
     packet.write_i32(shown.item.id.get());
     packet.write_string(&sheet.text)?;
     numbers(&mut packet, &sheet.numbers);
-    // Variables, which there are none of yet.
-    packet.write_i32(0);
+    packet.write_i32(length(sheet.variables.len()));
+    for variable in &sheet.variables {
+        packet.write_string(variable)?;
+    }
     numbers(&mut packet, &sheet.furni_sources);
     numbers(&mut packet, &sheet.user_sources);
     packet.write_i32(traits.code);
@@ -310,6 +315,23 @@ impl Sheet {
             Deed::Raise { picks, lift } => {
                 Self::with(picks).and(&[lift.hundredths.into(), lift.way.number()])
             }
+            Deed::MoveTogether(flock) => {
+                let Flock {
+                    picks,
+                    to_people,
+                    users,
+                    beside,
+                    columns,
+                    rows,
+                } = flock;
+                Self {
+                    furni_sources: vec![picks.source.number(), beside.number()],
+                    ..Self::with(picks)
+                }
+                .about(*users)
+                .and(&[(*to_people).into(), (*columns).into(), (*rows).into()])
+            }
+            Deed::StepTogether { picks, way } => Self::with(picks).and(&[way.rotation().into()]),
         }
     }
 
@@ -397,6 +419,27 @@ impl Sheet {
                     stopped_by.is_ticked.into(),
                 ])
             }
+            Extra::Curve(curve) => {
+                let variable = curve.variable.as_ref().filter(|_| curve.is_variable);
+                Self {
+                    variables: Variable::list(&[variable.map(|named| (curve.holder, named))]),
+                    ..Self::with(&curve.furni)
+                }
+                .about(curve.users)
+                .and(&[
+                    curve.is_variable.into(),
+                    curve.strength.into(),
+                    curve.holder.on_the_wire(),
+                    curve.shape.number(),
+                    curve.intensity.into(),
+                ])
+            }
+            Extra::Throw(throw) => Self {
+                picks: throw.items.clone(),
+                variables: Variable::list(&throw.variables()),
+                ..Self::default()
+            }
+            .and(throw.numbers()),
             Extra::OrEval {
                 tally,
                 value,
