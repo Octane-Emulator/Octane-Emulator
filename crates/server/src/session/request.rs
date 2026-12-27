@@ -8,6 +8,7 @@ use polaris_game::room::pet::Words;
 use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::club::{self, ClubRequest};
 use super::door::DoorRequest;
 use super::estate::{self, EstateRequest};
 use super::friends::{self, FriendRequest};
@@ -113,6 +114,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             letters::pause_after(header),
             estate::pause_after(header),
             shop::pause_after(header),
+            club::pause_after(header),
         ]),
     }
 }
@@ -245,6 +247,8 @@ pub enum Request {
     Trade(TradeRequest),
     /// Something about the shop.
     Shop(ShopRequest),
+    /// Something of the clubs.
+    Club(ClubRequest),
     /// Something about money.
     Money(MoneyRequest),
     /// It wants something for its navigator.
@@ -394,6 +398,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = TradeRequest::read(header, body)? {
         return Ok(Some(Request::Trade(request)));
+    }
+    if let Some(request) = ClubRequest::read(header, body)? {
+        return Ok(Some(Request::Club(request)));
     }
     if let Some(request) = ShopRequest::read(header, body)? {
         return Ok(Some(Request::Shop(request)));

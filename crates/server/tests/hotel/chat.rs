@@ -30,7 +30,7 @@ async fn ignoring(client: &mut Client) -> (i32, i32) {
 async fn what_somebody_says_is_heard_and_written_down() {
     let world = World::open(careful(), |tables| {
         rooms(tables);
-        with(tables, 2, |two| two.club_until = i64::MAX);
+        with(tables, 2, |two| two.club.until = i64::MAX);
     })
     .await;
     let [mut one, mut two] = together(&world).await;

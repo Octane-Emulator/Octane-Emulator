@@ -26,6 +26,7 @@ pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::bot::Visitor;
 use crate::chat::{Bubble, Entry, Word};
+use crate::club::{Joined, Joining, Limits};
 use crate::command;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -38,6 +39,7 @@ use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
 use crate::shop::{Assortment, Order, Outcome};
 use crate::trade::Deal;
+use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 
 /// Where somebody is calling from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -161,6 +163,35 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn buy(&self, order: &Order, fauna: &Fauna) -> Result<Outcome, StoreError>;
+
+    /// Has somebody pay for a club and be in it, or neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError>;
+
+    /// Writes down that somebody's time in the club is over, and how many friends and rooms they may
+    /// have from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn leave_club(&self, user: i32, limits: Limits, now: i64) -> Result<(), StoreError>;
+
+    /// What a code stands for, if anything, and whether it is still good for somebody.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn voucher(&self, code: &str, user: i32) -> Result<Option<(Voucher, Validity)>, StoreError>;
+
+    /// Gives somebody all that a code is good for, or nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn take_voucher(&self, redemption: &Redemption, fauna: &Fauna) -> Result<Redeemed, StoreError>;
 
     /// The offers somebody has bought from last, the latest first.
     ///

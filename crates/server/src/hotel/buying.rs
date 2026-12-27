@@ -12,6 +12,7 @@ use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
+use crate::account::Account;
 use crate::bot::packet as bot_packet;
 use crate::command::packet::{alert, closing};
 use crate::date::DateFormat;
@@ -87,6 +88,12 @@ pub struct Lots {
     copies: usize,
 }
 
+/// Whether somebody has no end of credits and of everything else, and so pays none.
+pub(super) fn is_spared(account: &Account) -> (bool, bool) {
+    let rank = &account.rank;
+    (rank.holds(PAYS_NO_CREDITS), rank.holds(PAYS_NO_POINTS))
+}
+
 impl Hotel {
     /// Somebody wants to buy something.
     pub(super) fn buy(&mut self, id: ConnectionId, wish: Wish, now: Moment) {
@@ -128,6 +135,12 @@ impl Hotel {
             );
             return self.tell(id, notice::setback(Setback::Failure));
         };
+        if let Some(window) = page.sells_plans() {
+            return self.buy_plan(id, (window, wish.offer), wish.amount, now);
+        }
+        if !page.sells_offers() {
+            return self.tell(id, notice::setback(Setback::Failure));
+        }
         if has_recent(page) {
             let Some(user) = self.guest(id).map(|guest| guest.account.id) else {
                 return;
@@ -196,7 +209,6 @@ impl Hotel {
             wish.page
         };
         self.may_shop_on(id, page, now)
-            .filter(|page| page.sells_offers())
     }
 
     /// A page, if what is on it is for somebody.
@@ -370,19 +382,12 @@ impl Hotel {
         raffle: Option<Lots>,
         now: Moment,
     ) -> Option<Lots> {
-        let Some(mut order) = self.made_out(id, offer, (amount, text), now) else {
+        let Some(mut order) = self.made_out(id, offer, (amount, text), false, now) else {
             return raffle;
         };
-        let is_limited = self
-            .shop
-            .offer(Wing::Normal, offer)
-            .is_some_and(Offer::is_limited);
-        if is_limited {
-            order.edition = self.shop.take_copy(offer);
-            if order.edition.is_none() {
-                self.tell(id, notice::sold_out());
-                return raffle;
-            }
+        if !self.takes_copy(&mut order) {
+            self.tell(id, notice::sold_out());
+            return raffle;
         }
         if let Some(guest) = self.guest_mut(id) {
             guest.is_buying = true;
@@ -403,12 +408,24 @@ impl Hotel {
         None
     }
 
-    /// What somebody is about to buy. `None` when they cannot, and have been told.
-    fn made_out(
+    /// Takes the copy of an edition that an order is for, if it is for one. Whether there was any.
+    pub(super) fn takes_copy(&mut self, order: &mut Order) -> bool {
+        let offer = self.shop.offer(Wing::Normal, order.offer);
+        if !offer.is_some_and(Offer::is_limited) {
+            return true;
+        }
+        order.edition = self.shop.take_copy(order.offer);
+        order.edition.is_some()
+    }
+
+    /// What somebody is about to buy, or to get for nothing. `None` when they cannot, and have been
+    /// told.
+    pub(super) fn made_out(
         &self,
         id: ConnectionId,
         offer: i32,
         (amount, text): (i32, &str),
+        is_free: bool,
         now: Moment,
     ) -> Option<Order> {
         let guest = self.guest(id)?;
@@ -448,7 +465,7 @@ impl Hotel {
             credits > account.purse.amount(Currency::CREDITS),
             points > account.purse.amount(currency),
         );
-        if lacks.0 || lacks.1 {
+        if !is_free && (lacks.0 || lacks.1) {
             self.tell(id, notice::too_poor(lacks.0, lacks.1, record.currency));
             return None;
         }
@@ -480,11 +497,8 @@ impl Hotel {
             credits,
             points,
             currency,
-            is_spared: (
-                account.rank.holds(PAYS_NO_CREDITS),
-                account.rank.holds(PAYS_NO_POINTS),
-            ),
-            is_free: false,
+            is_spared: is_spared(account),
+            is_free,
             edition: None,
             daily: self.house.shop.daily.filter(|_| offer.is_limited()),
             rented_until: (rented_for > 0).then(|| now.seconds().saturating_add(rented_for)),
@@ -517,7 +531,7 @@ impl Hotel {
         Some(amount)
     }
 
-    fn censored(&self, text: &str, account: &crate::account::Account) -> String {
+    fn censored(&self, text: &str, account: &Account) -> String {
         let text = crate::chat::shorten(text, self.house.shop.longest_engraving);
         self.editor.censor_for(&text.replace('\t', ""), account)
     }
@@ -553,7 +567,7 @@ impl Hotel {
         false
     }
 
-    fn tell_refused(&self, id: ConnectionId, order: &Order, refusal: Refusal) {
+    pub(super) fn tell_refused(&self, id: ConnectionId, order: &Order, refusal: Refusal) {
         let limit = |key: &str, usual: &str, limit: i32| {
             let sold = self.shop.offer(Wing::Normal, order.offer);
             let what = sold.and_then(|offer| self.articles_of(offer).next());
@@ -595,7 +609,7 @@ impl Hotel {
     }
 
     /// Gives somebody what they have bought, and tells them.
-    fn hand_over(&mut self, order: &Order, receipt: Receipt, now: Moment) {
+    pub(super) fn hand_over(&mut self, order: &Order, receipt: Receipt, now: Moment) {
         let Some(&id) = self.connections.get(&order.user) else {
             return;
         };
@@ -669,7 +683,7 @@ impl Hotel {
 
     /// Tells somebody what they have left, who has paid. Of duckets they are told as of any other
     /// currency.
-    fn tell_price(&self, id: ConnectionId, currency: Currency, by: i32) {
+    pub(super) fn tell_price(&self, id: ConnectionId, currency: Currency, by: i32) {
         let Some(guest) = self.guest(id) else { return };
         let purse = &guest.account.purse;
         let packet = if currency == Currency::CREDITS {

@@ -11,6 +11,7 @@ use polaris_game::Profile;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
 
 use crate::chat::ChatRecord;
+use crate::club::Membership;
 use crate::friend::FriendList;
 use crate::navigator::Personal;
 use crate::purse::Purse;
@@ -60,8 +61,10 @@ pub struct Account {
     pub joined: i64,
     /// When they were last here before now, in seconds since 1970, or 0 when they never were.
     pub last_here: i64,
-    /// When their club membership ends, in seconds since 1970.
-    pub club_until: i64,
+    /// How they stand with the club.
+    pub club: Membership,
+    /// How they stand with the builders' club.
+    pub builders: Membership,
     /// Whether they may change their name.
     pub may_change_name: bool,
     /// Whether they have been let trade at all.
@@ -172,7 +175,7 @@ impl Account {
     /// Whether they are in the club at this moment.
     #[must_use]
     pub const fn is_in_club(&self, now: i64) -> bool {
-        self.club_until > now
+        self.club.runs(now)
     }
 
     /// For how many whole days they have had their account at some time.

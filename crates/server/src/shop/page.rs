@@ -276,6 +276,12 @@ impl Page {
             && (!self.record.is_for_the_club || is_in_club)
     }
 
+    /// The window with offers of a club that it is, if it is one.
+    #[must_use]
+    pub fn sells_plans(&self) -> Option<i32> {
+        crate::club::window::on(self.layout.name)
+    }
+
     /// Whether what is on it is bought like anything else. The club's own pages, gifts for it and
     /// whole rooms are not.
     #[must_use]

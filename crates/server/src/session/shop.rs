@@ -14,6 +14,7 @@ const PRODUCTS: Header = Header::new(10081);
 const BREEDS: Header = Header::new(1756);
 const CHECK_NAME: Header = Header::new(2109);
 const BUY: Header = Header::new(3492);
+const HAND_IN: Header = Header::new(339);
 const RUNTIME: Header = Header::new(10082);
 
 /// How many of the same may be bought at once.
@@ -26,7 +27,7 @@ const LONGEST_NAME: usize = 64;
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         PRODUCTS | RUNTIME | BUY => Some(Duration::from_millis(250)),
-        BREEDS => Some(Duration::from_millis(500)),
+        BREEDS | HAND_IN => Some(Duration::from_millis(500)),
         _ => None,
     }
 }
@@ -49,6 +50,8 @@ pub enum ShopRequest {
     Find(i32),
     /// Somebody wants to buy something.
     Buy(Wish),
+    /// Somebody hands in a code.
+    HandIn(String),
     /// Which breeds there are of the pet of this name.
     Breeds(String),
     /// Whether a pet may be called this.
@@ -112,6 +115,7 @@ impl ShopRequest {
                 text: body.read_string()?.into_owned(),
                 amount: body.read_i32()?.clamp(1, MOST_AT_ONCE),
             }),
+            HAND_IN => Self::HandIn(body.read_string()?.into_owned()),
             BREEDS => Self::Breeds(body.read_string()?.into_owned()),
             CHECK_NAME => Self::CheckName(body.read_string()?.into_owned()),
             DISCOUNT => Self::Discount,

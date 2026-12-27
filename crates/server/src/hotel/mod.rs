@@ -12,6 +12,7 @@ mod belongings;
 mod bots;
 mod buying;
 mod chat;
+mod club;
 mod command;
 mod door;
 mod entrance;
@@ -28,6 +29,7 @@ mod rooms;
 mod settings;
 mod shop;
 mod trade;
+mod voucher;
 mod wired;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -62,6 +64,7 @@ use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::shop::Shop;
 use crate::store::{Desk, Login, Store, StoreError};
 use crate::trade::Trade;
+use crate::voucher::Tries;
 pub use belongings::Belongings;
 pub use command::Trader;
 pub use estate::Cleared;
@@ -292,6 +295,10 @@ pub enum Message {
         /// What came of it.
         verdict: Result<Verdict, StoreError>,
     },
+    /// Something has become of somebody's membership of a club.
+    Club(Box<club::News>),
+    /// Something has become of a code somebody has handed in.
+    Voucher(voucher::News),
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
         /// Which room.
@@ -379,6 +386,10 @@ pub struct Hotel {
     shop: Shop,
     /// The editions that lots are to be drawn for, by their offers.
     raffles: HashMap<i32, buying::Raffle>,
+    /// When it is next looked who is out of the club.
+    clubs_at: Option<Instant>,
+    /// Who has tried which codes, by their numbers.
+    codes_tried: HashMap<i32, Tries>,
     /// When the shop was last read again.
     restocked_at: Option<Instant>,
     editor: Editor,
@@ -454,7 +465,7 @@ impl Hotel {
             offers = shop.len(),
             "the shop is open"
         );
-        Ok(Self {
+        let mut hotel = Self {
             shop,
             restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
@@ -498,7 +509,11 @@ impl Hotel {
                 .unwrap_or_else(Instant::now),
             closes_at: None,
             raffles: HashMap::new(),
-        })
+            clubs_at: None,
+            codes_tried: HashMap::new(),
+        };
+        hotel.clubs_at = hotel.looks_at_clubs(Instant::now());
+        Ok(hotel)
     }
 
     /// Runs the hotel until it is told to close or the time for it has come, and closes it: everybody is written down as gone,
@@ -512,6 +527,7 @@ impl Hotel {
                     self.clean_up(Moment::now());
                     self.pay_out(Moment::now());
                     self.draw_lots(Moment::now());
+                    self.close_clubs(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -550,6 +566,7 @@ impl Hotel {
             .chain(self.closes_at)
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at])
+            .chain(self.clubs_at)
             .chain(self.paydays.iter().map(|&(at, _)| at))
             .min();
         let message = match wakes_at {
@@ -616,6 +633,8 @@ impl Hotel {
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Money(news) => self.money_moved(news),
             Message::Buying(news) => self.buying_moved(*news, now),
+            Message::Club(news) => self.club_moved(*news, now),
+            Message::Voucher(news) => self.voucher_moved(news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
             Message::TraderFound(trader, them) => self.trader_found(&trader, them),
             Message::Traded { trade, verdict } => self.traded(&trade, verdict),
@@ -773,6 +792,7 @@ impl Hotel {
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),
+            Request::Club(request) => self.see_to_club(id, &request, now),
             Request::Shop(request) => self.serve_shop(id, request, now),
             Request::Trade(request) => self.see_to_trade(id, request, now),
             Request::Money(request) => self.see_to_money(id, request),

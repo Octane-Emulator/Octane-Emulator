@@ -401,7 +401,7 @@ async fn those_who_are_there_are_paid_every_so_often() {
                 ..Allowance::default()
             };
             if user == 3 {
-                account.club_until = i64::MAX;
+                account.club.until = i64::MAX;
             }
         }
     })

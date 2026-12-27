@@ -196,7 +196,7 @@ async fn people_have_themselves_do_things() {
             "cmd_moonwalk",
             "cmd_fastwalk",
         ])(tables);
-        tables.tickets.get_mut("a-ticket-for-4").unwrap().club_until = i64::MAX;
+        tables.tickets.get_mut("a-ticket-for-4").unwrap().club.until = i64::MAX;
     })
     .await;
     let mut one = world.log_in(1).await;

@@ -393,7 +393,7 @@ mod tests {
 
     fn apply(form: &SettingsForm, room: &RoomRecord, in_club: bool) -> Result<Revised, Fault> {
         let mut account = sample::account(1);
-        account.club_until = i64::from(in_club);
+        account.club.until = i64::from(in_club);
         let bylaws = Bylaws {
             directory: &Directory::default(),
             reserved_tags: &["staff".to_owned()],

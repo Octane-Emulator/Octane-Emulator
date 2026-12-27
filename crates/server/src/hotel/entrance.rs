@@ -5,6 +5,8 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
+use crate::club::Club;
+use crate::club::packet::Occasion;
 use crate::friend::Friend;
 use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
@@ -133,7 +135,9 @@ impl Hotel {
             session.send(packet);
         }
         tracing::info!(user, name = account.name, "in");
-        session.stage = Stage::In(Box::new(Guest::new(account)));
+        let mut guest = Guest::new(account);
+        guest.club_told_at = now.seconds();
+        session.stage = Stage::In(Box::new(guest));
         self.connections.insert(user, id);
         self.census.count_people(self.connections.len());
         self.names.insert(name, id);
@@ -142,6 +146,7 @@ impl Hotel {
         self.desk.note(key(user), "who came in", move |store| {
             store.came_in(user, &caller, now.seconds())
         });
+        self.tell_standing(id, Club::Habbo.name(), Occasion::Arrival, now);
         self.tell_friends(id);
         self.read_belongings(id, user, now);
     }

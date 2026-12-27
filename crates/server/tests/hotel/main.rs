@@ -10,6 +10,7 @@
 mod bots;
 mod buying;
 mod chat;
+mod club;
 mod commands;
 mod door;
 mod entrance;

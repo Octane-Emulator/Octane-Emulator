@@ -13,6 +13,7 @@ use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};
 use crate::bot::{Visitor, table as bots};
 use crate::chat::{Bubble, Entry, Word, table as chat};
+use crate::club::{Joined, Joining, Limits, table as club};
 use crate::command::{self, table as commands};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{
@@ -28,6 +29,7 @@ use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
 use crate::shop::{Assortment, Order, Outcome, table as shop, till};
 use crate::trade::{self, Deal};
+use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
 
 /// Answers from the hotel's database.
 #[derive(Debug, Clone)]
@@ -153,6 +155,22 @@ impl Store for MySqlStore {
 
     fn assortment(&self) -> Result<Assortment, StoreError> {
         shop::assortment(&mut self.database.conn()?)
+    }
+
+    fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError> {
+        club::join(&mut self.database.conn()?, joining)
+    }
+
+    fn leave_club(&self, user: i32, limits: Limits, now: i64) -> Result<(), StoreError> {
+        club::leave(&mut self.database.conn()?, user, limits, now)
+    }
+
+    fn voucher(&self, code: &str, user: i32) -> Result<Option<(Voucher, Validity)>, StoreError> {
+        vouchers::find(&mut self.database.conn()?, code, user)
+    }
+
+    fn take_voucher(&self, redemption: &Redemption, fauna: &Fauna) -> Result<Redeemed, StoreError> {
+        vouchers::redeem(&mut self.database.conn()?, redemption, fauna)
     }
 
     fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {

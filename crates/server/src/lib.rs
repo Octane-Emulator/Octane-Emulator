@@ -28,6 +28,7 @@
 pub mod account;
 pub mod bot;
 pub mod chat;
+pub mod club;
 pub mod command;
 pub mod config;
 pub mod date;
@@ -48,6 +49,7 @@ pub mod session;
 pub mod shop;
 pub mod store;
 pub mod trade;
+pub mod voucher;
 pub mod wired;
 
 pub use hotel::Hotel;

@@ -119,7 +119,7 @@ fn speaker(line: &mut Fields) -> Account {
         .filter(|_| is_so(line))
         .map(|permission| (permission.to_owned(), Grant::Held))
         .collect();
-    account.club_until = if is_so(line) { NOW + 1 } else { NOW };
+    account.club.until = if is_so(line) { NOW + 1 } else { NOW };
     account
 }
 

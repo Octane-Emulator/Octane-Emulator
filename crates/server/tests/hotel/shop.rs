@@ -191,7 +191,7 @@ async fn somebody_sees_the_pages_that_are_for_them() {
         shop(tables);
         with(tables, 2, |two| {
             two.rank.id = 7;
-            two.club_until = now() + 1000;
+            two.club.until = now() + 1000;
             grant(two, "acc_catalog_ids");
         });
     })

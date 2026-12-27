@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 318 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop and buying in it, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 494 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers and the club, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 516 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -543,11 +543,29 @@ somebody has changes only when it says so. The number of a limited copy is taken
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
 Not here yet: buying a whole room, furniture for guilds, discs with songs, clothes that are worn at once, icons of
-one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; vouchers, the
-club, gifts and offers made to somebody in particular; how a member of the
+one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; gifts and offers made to somebody in particular; how a member of the
 builders' club stands, which follows their index; a page that sells a room, which shows what is in that room; what
 the recycler and the marketplace are told after `:update_catalogue`; and the warning to staff when somebody asks for
 a page that is hidden from them.
+
+## The club and vouchers
+
+[`club/`](../crates/server/src/club/mod.rs) knows who is in the club, and in the builders' club, until when, and for
+how long they have been in all. What the clubs offer is read with the shop. Paying for it is one transaction, as buying
+is. Every ten seconds it is looked whose time is over.
+
+A voucher ([`voucher/`](../crates/server/src/voucher/mod.rs)) is looked up in the database whenever somebody hands in
+its code, and what it is good for is given in one transaction with the line that counts it.
+
+| | The emulator | Here |
+|---|---|---|
+| Vouchers | are read with the shop, so a new one is good after `:update_catalogue` | are read when they are handed in, so a new one is good at once |
+| A voucher for something that cannot be had after all | is counted, and that is taken back | is not counted |
+| Somebody in the club twice over | is in either of the two | is in the one that ends last |
+| Somebody whose club time was written off before it was over | has been in it until it was written off | counts as having been in it to the end |
+
+Not here yet: anything that comes of being in the builders' club, whose offers are shown and not sold; clothes that are
+only for the club, which stay on when it is over; achievements and the badge for being in it; its gifts and its payday.
 
 ## The database of a hotel that already exists
 

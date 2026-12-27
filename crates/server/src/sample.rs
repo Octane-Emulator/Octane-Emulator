@@ -11,6 +11,7 @@ use polaris_game::{Definition, Item, ItemId};
 
 use crate::account::{Account, Allowance, Preferences, Rank, Respect};
 use crate::chat::ChatRecord;
+use crate::club::Membership;
 use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::navigator::Personal;
@@ -52,7 +53,8 @@ pub fn account(id: i32) -> Account {
         respect: Respect::default(),
         joined: 0,
         last_here: 0,
-        club_until: 0,
+        club: Membership::default(),
+        builders: Membership::default(),
         may_change_name: false,
         may_trade: true,
         has_earned_trading: false,

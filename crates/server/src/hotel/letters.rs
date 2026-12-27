@@ -517,6 +517,8 @@ impl Hotel {
         }
         let next = now.instant.checked_add(BETWEEN_CLEANINGS);
         self.cleans_at = next.unwrap_or(now.instant);
+        self.codes_tried
+            .retain(|_, tries| !tries.are_over(now.instant));
         self.desk
             .note(super::friends::FRIENDSHIPS, "what is too old", |store| {
                 store.throw_away_old_letters()

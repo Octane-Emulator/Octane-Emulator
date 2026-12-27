@@ -11,6 +11,7 @@ use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
+use polaris_server::club::{Joined, Joining, Limits, Membership};
 use polaris_server::command;
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -27,6 +28,7 @@ use polaris_server::sample;
 use polaris_server::shop::{Assortment, Good, NewBadge, Order, Outcome, Receipt, Refusal};
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::trade::Deal;
+use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
 use polaris_session::Ticket;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
@@ -122,6 +124,12 @@ pub(crate) struct Tables {
     pub(crate) badges: Vec<(i32, String)>,
     /// Everything that was sold.
     pub(crate) orders: Vec<Order>,
+    pub(crate) memberships: HashMap<i32, Membership>,
+    /// Who was written down as out of the club, and what they may have since.
+    pub(crate) left_the_club: Vec<(i32, Limits)>,
+    pub(crate) vouchers: Vec<Voucher>,
+    /// Which voucher was handed in, and by whom.
+    pub(crate) handed_in: Vec<(i32, i32)>,
     /// What users have bought, the latest first.
     pub(crate) bought: BTreeMap<i32, Vec<i32>>,
     /// The newest offer users have seen.
@@ -149,6 +157,15 @@ pub(crate) struct Visit {
 }
 
 impl Tables {
+    fn validity(&self, voucher: &Voucher, user: i32) -> Validity {
+        let times = self.handed_in.iter().filter(|(id, _)| *id == voucher.id);
+        let by_them = times.clone().filter(|(_, by)| *by == user).count();
+        voucher.validity(
+            times.count().try_into().unwrap(),
+            by_them.try_into().unwrap(),
+        )
+    }
+
     /// Puts a bot on a square of a room, or, with 0, in none.
     pub(crate) fn lodge(&mut self, bot: Bot, room: i32, x: u16, y: u16) {
         let lodger = Lodger {
@@ -500,6 +517,83 @@ impl Store for Memory {
         let bought = tables.bought.entry(order.user).or_default();
         bought.insert(0, order.offer);
         Ok(Outcome::Done(Box::new(receipt)))
+    }
+
+    fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError> {
+        let mut tables = self.tables()?;
+        let bill = joining.bill;
+        let bookings: Vec<Booking> = [
+            (Currency::CREDITS, bill.credits),
+            (bill.currency, bill.points),
+        ]
+        .into_iter()
+        .filter(|(_, price)| *price > 0)
+        .map(|(currency, price)| {
+            Booking::purchase(joining.user, currency, price, ("the club", "part"), true)
+        })
+        .collect();
+        let Verdict::Done(lines) = tables.book_money(&bookings) else {
+            return Ok(Joined::TooPoor);
+        };
+        let membership = tables.memberships.entry(joining.user).or_default();
+        let is_new = !membership.runs(joining.now);
+        if is_new {
+            (membership.since, membership.until) = (joining.now, joining.now);
+            membership.is_open = true;
+        }
+        membership.until += i64::from(bill.seconds);
+        Ok(Joined::Done {
+            membership: *membership,
+            is_new,
+            paid: bookings
+                .iter()
+                .zip(lines)
+                .map(|(booking, line)| (booking.currency, booking.amount, line))
+                .collect(),
+        })
+    }
+
+    fn leave_club(&self, user: i32, limits: Limits, _: i64) -> Result<(), StoreError> {
+        self.tables()?.left_the_club.push((user, limits));
+        Ok(())
+    }
+
+    fn voucher(&self, code: &str, user: i32) -> Result<Option<(Voucher, Validity)>, StoreError> {
+        let tables = self.tables()?;
+        let voucher = tables.vouchers.iter().find(|voucher| voucher.code == code);
+        Ok(voucher.map(|voucher| (voucher.clone(), tables.validity(voucher, user))))
+    }
+
+    fn take_voucher(&self, redemption: &Redemption, fauna: &Fauna) -> Result<Redeemed, StoreError> {
+        let (voucher, user) = (&redemption.voucher, redemption.user);
+        let validity = self.tables()?.validity(voucher, user);
+        if validity != Validity::Good {
+            if validity == Validity::UsedUp {
+                let mut tables = self.tables()?;
+                tables.vouchers.retain(|other| other.id != voucher.id);
+            }
+            return Ok(Redeemed::Not(validity));
+        }
+        let receipt = match &redemption.order {
+            None => Box::default(),
+            Some(order) => match self.buy(order, fauna)? {
+                Outcome::Done(receipt) => receipt,
+                Outcome::Refused(refusal) => return Ok(Redeemed::Refused(refusal)),
+            },
+        };
+        let mut tables = self.tables()?;
+        let bookings = voucher.bookings(user);
+        let Verdict::Done(lines) = tables.book_money(&bookings) else {
+            return Ok(Redeemed::TooMuch);
+        };
+        tables.handed_in.push((voucher.id, user));
+        let given = bookings.iter().zip(lines);
+        Ok(Redeemed::Done {
+            receipt,
+            given: given
+                .map(|(booking, line)| (booking.currency, booking.amount, line))
+                .collect(),
+        })
     }
 
     fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {

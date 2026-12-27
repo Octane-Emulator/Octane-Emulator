@@ -6,7 +6,7 @@ use polaris_persistence::Prepared;
 use super::purchase::{Effect, Good, NewBadge, Order, Outcome, Receipt, Refusal, Way};
 use crate::pet::Fauna;
 use crate::purse::table::book_within;
-use crate::purse::{Booking, Currency, Verdict};
+use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::store::StoreError;
 use crate::{bot, furniture, pet};
 
@@ -30,7 +30,12 @@ pub(crate) fn buy(
     Ok(outcome)
 }
 
-fn buy_within(work: &mut Work<'_>, order: &Order, fauna: &Fauna) -> Result<Outcome, StoreError> {
+/// The same with whatever else is to be done together. Whoever calls this undoes it all when it is refused.
+pub(crate) fn buy_within(
+    work: &mut Work<'_>,
+    order: &Order,
+    fauna: &Fauna,
+) -> Result<Outcome, StoreError> {
     // Whatever else is done with their money waits for this.
     let who: Option<i32> = work.exec_first(
         "SELECT id FROM users WHERE id = ? FOR UPDATE",
@@ -281,44 +286,72 @@ fn give_effect(work: &mut Work<'_>, user: i32, effect: Effect) -> Result<Effect,
 
 /// Takes what it costs. Says whether they have it.
 fn pay(work: &mut Work<'_>, order: &Order, receipt: &mut Receipt) -> Result<bool, StoreError> {
-    let unique: Option<String> = work.exec_first("SELECT UUID()", ())?;
-    let name = if order.way == Way::Mixed {
+    let is_mixed = order.way == Way::Mixed;
+    let name = if is_mixed {
         format!("catalog-payment:{}", order.user)
     } else {
         format!("catalog:{}:{}", order.user, order.offer)
     };
-    let name = format!("{name}:{}", unique.unwrap_or_default());
     let (credits, points) = order.charge();
+    let price = Price {
+        credits,
+        points,
+        currency: order.currency,
+    };
+    let Some(paid) = take(work, order.user, price, &name, is_mixed)? else {
+        return Ok(false);
+    };
+    receipt.paid = paid;
+    Ok(true)
+}
+
+/// What something costs somebody.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Price {
+    pub(crate) credits: i32,
+    pub(crate) points: i32,
+    /// What the points are of.
+    pub(crate) currency: Currency,
+}
+
+/// What somebody has paid of each currency, and what the books say of it.
+type Paid = Vec<(Currency, i32, Booked)>;
+
+/// Takes a price from somebody, under a name nobody has had that begins like this. `None` when they
+/// do not have it.
+pub(crate) fn take(
+    work: &mut Work<'_>,
+    user: i32,
+    price: Price,
+    name: &str,
+    is_mixed: bool,
+) -> Result<Option<Paid>, StoreError> {
+    let unique: Option<String> = work.exec_first("SELECT UUID()", ())?;
+    let name = format!("{name}:{}", unique.unwrap_or_default());
     let bookings: Vec<Booking> = [
-        (Currency::CREDITS, credits, "credits"),
-        (order.currency, points, "points"),
+        (Currency::CREDITS, price.credits, "credits"),
+        (price.currency, price.points, "points"),
     ]
     .into_iter()
     .filter(|&(_, amount, _)| amount > 0)
     .map(|(currency, amount, what)| {
-        Booking::purchase(
-            order.user,
-            currency,
-            amount,
-            (&name, what),
-            order.way == Way::Mixed,
-        )
+        Booking::purchase(user, currency, amount, (&name, what), is_mixed)
     })
     .collect();
     if bookings.is_empty() {
-        return Ok(true);
+        return Ok(Some(Vec::new()));
     }
     let Verdict::Done(lines) = book_within(work, &bookings)? else {
-        return Ok(false);
+        return Ok(None);
     };
     let paid = bookings
         .iter()
         .map(|booking| (booking.currency, booking.amount.saturating_neg()));
-    receipt.paid = paid
-        .zip(lines)
-        .map(|((currency, amount), line)| (currency, amount, line))
-        .collect();
-    Ok(true)
+    Ok(Some(
+        paid.zip(lines)
+            .map(|((currency, amount), line)| (currency, amount, line))
+            .collect(),
+    ))
 }
 
 fn write_down(work: &mut Work<'_>, order: &Order, receipt: &Receipt) -> Result<(), StoreError> {

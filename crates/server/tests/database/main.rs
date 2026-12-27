@@ -13,6 +13,7 @@
 
 mod bots;
 mod buying;
+mod club;
 mod estate;
 mod fixture;
 mod friends;
@@ -157,7 +158,7 @@ fn an_account_is_read_whole() {
         ],
         [11, 2, 3, 1]
     );
-    assert_eq!(account.club_until, 2000, "the longest that still runs");
+    assert_eq!(account.club.until, 2000, "the longest that still runs");
     assert!(account.may_trade && !account.has_earned_trading);
     assert_eq!(account.preferences.volumes.system, 55);
     assert_eq!(account.preferences.volumes.wired, 66);

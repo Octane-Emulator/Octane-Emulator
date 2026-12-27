@@ -49,6 +49,7 @@ impl Hotel {
                 }
             }
             ShopRequest::Buy(wish) => self.buy(id, wish, now),
+            ShopRequest::HandIn(code) => self.hand_in(id, code, now),
             ShopRequest::Breeds(pet) => self.show_breeds(id, &pet),
             ShopRequest::CheckName(name) => self.check_pet_name(id, &name),
             ShopRequest::Discount => self.tell(id, packet::discount(care)),

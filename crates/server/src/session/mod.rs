@@ -2,6 +2,7 @@
 
 pub mod packet;
 
+mod club;
 mod door;
 mod estate;
 mod friends;
@@ -24,6 +25,7 @@ use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
 
+pub use club::ClubRequest;
 pub use door::DoorRequest;
 pub use estate::EstateRequest;
 pub use friends::FriendRequest;
@@ -114,6 +116,8 @@ pub(crate) struct Guest {
     pub(crate) bought_at: i64,
     /// Whether they are buying something, and it is not known what comes of it.
     pub(crate) is_buying: bool,
+    /// When they were last told how they stand with the club, in seconds since 1970.
+    pub(crate) club_told_at: i64,
 }
 
 impl Guest {
@@ -137,6 +141,7 @@ impl Guest {
             wrote_at: None,
             bought_at: 0,
             is_buying: false,
+            club_told_at: 0,
         }
     }
 

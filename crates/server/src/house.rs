@@ -17,6 +17,7 @@ use polaris_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
+use crate::club::ClubCare;
 use crate::date::DateFormat;
 use crate::friend::FriendCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
@@ -151,6 +152,8 @@ pub struct House {
     pub money: MoneyCare,
     /// How its shop is run.
     pub shop: ShopCare,
+    /// How the club is run.
+    pub club: ClubCare,
     /// How people trade.
     pub trading: TradeCare,
     /// What only the hotel has in the tags of a room.
@@ -191,6 +194,7 @@ impl House {
             trading_is_earned: settings.flag("hotel.talenttrack.enabled", false)
                 && settings.flag("hotel.trading.requires.perk", false),
             shop: shop(settings),
+            club: club(settings),
             trading: TradeCare {
                 is_open: settings.flag("hotel.trading.enabled", false),
                 is_logged: settings.flag("hotel.log.trades", false),
@@ -437,6 +441,19 @@ fn money_care(settings: &Settings) -> MoneyCare {
 impl Default for House {
     fn default() -> Self {
         Self::new(&Settings::default())
+    }
+}
+
+/// How the club is run.
+fn club(settings: &Settings) -> ClubCare {
+    ClubCare {
+        deals_within: settings
+            .flag("subscriptions.hc.discount.enabled", false)
+            .then(|| settings.number("subscriptions.hc.discount.days_before_end", 7)),
+        loyal_currency: settings.number("catalog.club.loyalty.points_type", -1),
+        looks_every: settings
+            .flag("subscriptions.scheduler.enabled", true)
+            .then(|| settings.number("subscriptions.scheduler.interval", 10)),
     }
 }
 

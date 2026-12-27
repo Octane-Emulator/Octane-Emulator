@@ -31,6 +31,7 @@ pub use purchase::{
 
 use polaris_game::furniture::Limited;
 
+use crate::club::{Plan, Plans};
 use crate::furniture::Catalogue;
 
 /// The page of all pages.
@@ -166,6 +167,8 @@ pub struct Assortment {
     pub featured: Vec<Featured>,
     /// What gifts are wrapped in.
     pub wrapping: Wrapping,
+    /// What the clubs offer.
+    pub plans: Vec<Plan>,
 }
 
 /// The pages of one of the two shops, and what they sell.
@@ -189,6 +192,13 @@ pub struct Shop {
     editions: HashMap<i32, VecDeque<i32>>,
     featured: Vec<Featured>,
     wrapping: Wrapping,
+    /// What the clubs offer.
+    pub plans: Plans,
+}
+
+/// The numbers of these in the order the emulator comes by them.
+pub(crate) fn in_map_order(numbers: Vec<i32>) -> Vec<i32> {
+    order::put(numbers)
 }
 
 impl Shop {
@@ -203,6 +213,7 @@ impl Shop {
             editions,
             mut featured,
             wrapping,
+            plans,
         } = assortment;
 
         for offer in &mut offers {
@@ -248,6 +259,7 @@ impl Shop {
                 paper: in_order(wrapping.paper),
                 boxes: in_order(wrapping.boxes),
             },
+            plans: Plans::new(plans),
         }
     }
 

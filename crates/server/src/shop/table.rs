@@ -6,6 +6,7 @@ use mysql::{PooledConn, Row};
 use polaris_persistence::Prepared;
 
 use super::{Assortment, Featured, Leads, Mode, StoredEdition, StoredOffer, StoredPage, Wrapping};
+use crate::club::table as club;
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -78,6 +79,7 @@ pub(crate) fn assortment(conn: &mut Conn) -> Result<Assortment, StoreError> {
             featured,
         ),
         wrapping: wrapping(conn)?,
+        plans: club::plans(conn)?,
     })
 }
 

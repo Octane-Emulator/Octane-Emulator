@@ -9,6 +9,7 @@ use polaris_session::Ticket;
 
 use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
+use crate::club::{Club, Membership, table as club};
 use crate::friend::{FriendList, table as friends};
 use crate::navigator::{Personal, table as navigator};
 use crate::purse::{Purse, table as money};
@@ -111,6 +112,10 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
     let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
+    let clubs = [
+        club::membership(conn, user, Club::Habbo)?,
+        club::membership(conn, user, Club::Builders)?,
+    ];
     let purse = money::purse(conn, user, row.get("credits")?)?;
     let known = Known {
         purse,
@@ -119,6 +124,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         navigator,
         chat,
         friends,
+        clubs,
     };
     account(&mut row, known).map(Some)
 }
@@ -138,9 +144,6 @@ fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
              {RANK}, \
              g.id AS group_id, g.name AS group_name, \
              i.icon_key, v.display_order, \
-             (SELECT MAX(c.timestamp_start + c.duration) FROM users_subscriptions c \
-              WHERE c.user_id = u.id AND c.subscription_type = 'HABBO_CLUB' AND c.active = 1) \
-                 AS club_until, \
              p.text AS prefix_text, p.color AS prefix_colour, p.icon AS prefix_icon, \
              p.effect AS prefix_effect, p.font AS prefix_font \
          FROM users u \
@@ -255,6 +258,7 @@ struct Known {
     navigator: Personal,
     chat: ChatRecord,
     friends: FriendList,
+    clubs: [Membership; 2],
 }
 
 fn account(
@@ -266,6 +270,7 @@ fn account(
         navigator,
         chat,
         friends,
+        clubs: [club, builders],
     }: Known,
 ) -> Result<Account, StoreError> {
     Ok(Account {
@@ -309,7 +314,8 @@ fn account(
         },
         joined: row.get_or("account_created", 0)?,
         last_here: row.get("last_online")?,
-        club_until: row.get_or("club_until", 0)?,
+        club,
+        builders,
         may_change_name: row.flag("allow_name_change")?,
         may_trade: row.flag("can_trade")?,
         has_earned_trading: row.flag("perk_trade")?,
