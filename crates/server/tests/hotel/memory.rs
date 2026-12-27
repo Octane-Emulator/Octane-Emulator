@@ -29,6 +29,7 @@ use polaris_server::guild::{Guild, Tie};
 use polaris_server::housekeeping::records::Permission;
 use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
+use polaris_server::music::{Pause, Song};
 use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
@@ -116,6 +117,12 @@ pub(crate) struct Tables {
     pub(crate) effects: Vec<(i32, i32)>,
     /// What may be in the boxes that two people open: the colour, what the shop sells, and how likely it is.
     pub(crate) mysteries: Vec<(String, i32, i32)>,
+    /// The songs there are.
+    pub(crate) songs: Vec<Song>,
+    /// The jukebox of each room.
+    pub(crate) music: HashMap<i32, Pause>,
+    /// Which discs are in which jukebox.
+    pub(crate) discs: Vec<(ItemId, ItemId)>,
     /// The clothing that is sold as furniture.
     pub(crate) clothing: Vec<Cloth>,
     /// Who has had which of it put in their wardrobe.
@@ -785,6 +792,56 @@ impl Store for Memory {
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
         let entry = format!("{tenant} left {item}");
         self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn songs(&self) -> Result<Vec<Song>, StoreError> {
+        Ok(self.tables()?.songs.clone())
+    }
+
+    fn music_in(&self, room: i32) -> Result<Option<Pause>, StoreError> {
+        Ok(self.tables()?.music.get(&room).copied())
+    }
+
+    fn set_jukebox(&self, room: i32, jukebox: Option<ItemId>) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.music.remove(&room);
+        if let Some(jukebox) = jukebox {
+            let pause = Pause {
+                jukebox,
+                played: None,
+            };
+            tables.music.insert(room, pause);
+        }
+        Ok(())
+    }
+
+    fn keep_song(&self, room: i32, playing: Option<(ItemId, u32)>) -> Result<(), StoreError> {
+        if let Some(pause) = self.tables()?.music.get_mut(&room) {
+            pause.played = playing;
+        }
+        Ok(())
+    }
+
+    fn discs_in(&self, jukebox: ItemId) -> Result<Vec<StoredItem>, StoreError> {
+        let tables = self.tables()?;
+        let discs = tables.discs.iter().filter(|(of, _)| *of == jukebox);
+        Ok(discs
+            .filter_map(|(_, disc)| tables.furniture.get(&disc.get()).cloned())
+            .collect())
+    }
+
+    fn put_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.discs.push((jukebox, disc));
+        tables.furniture.get_mut(&disc.get()).unwrap().place.room = -1;
+        Ok(())
+    }
+
+    fn take_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.discs.retain(|listed| *listed != (jukebox, disc));
+        tables.furniture.get_mut(&disc.get()).unwrap().place.room = 0;
         Ok(())
     }
 

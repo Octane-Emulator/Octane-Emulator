@@ -948,6 +948,14 @@ CREATE TABLE `room_trade_log_items` (
   KEY `user_id` (`user_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `room_trax` (
+  `room_id` int(11) NOT NULL,
+  `trax_item_id` int(11) NOT NULL,
+  `playing_item_id` int(11) NOT NULL DEFAULT 0,
+  `playing_position_ms` int(11) NOT NULL DEFAULT 0,
+  KEY `idx_room_trax_room_item` (`room_id`,`trax_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_votes` (
   `user_id` int(11) NOT NULL,
   `room_id` int(11) NOT NULL,
@@ -1062,6 +1070,16 @@ CREATE TABLE `sanctions` (
   KEY `idx_sanctions_habbo_trade_lock` (`habbo_id`,`trade_locked_until`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `soundtracks` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(32) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `author` varchar(50) NOT NULL,
+  `track` mediumtext NOT NULL,
+  `length` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `special_enables` (
   `effect_id` int(11) NOT NULL,
   `min_rank` int(11) NOT NULL,
@@ -1141,6 +1159,11 @@ CREATE TABLE `support_tickets` (
   KEY `room_id` (`room_id`) USING BTREE,
   KEY `issue` (`issue`) USING BTREE,
   KEY `sender_timestamp` (`sender_id`,`timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `trax_playlist` (
+  `trax_item_id` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `ui_news` (

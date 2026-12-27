@@ -42,6 +42,7 @@ use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::moderation::records::ModerationRecords;
+use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::purse::{Booking, Verdict};
@@ -243,6 +244,55 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError>;
+
+    /// The songs that may be on a disc.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn songs(&self) -> Result<Vec<Song>, StoreError>;
+
+    /// What the jukebox of a room is, and what played when the room closed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn music_in(&self, room: i32) -> Result<Option<Pause>, StoreError>;
+
+    /// Notes which jukebox is that of a room, if any is. None plays from then on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_jukebox(&self, room: i32, jukebox: Option<ItemId>) -> Result<(), StoreError>;
+
+    /// Notes which disc plays in a room, and how many milliseconds along it is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_song(&self, room: i32, playing: Option<(ItemId, u32)>) -> Result<(), StoreError>;
+
+    /// The discs in a jukebox. What is listed and somewhere else is not listed any more from then on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn discs_in(&self, jukebox: ItemId) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// Notes that a disc is in a jukebox, and nobody has it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError>;
+
+    /// Notes that a disc is out of a jukebox, and back with its owner.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn take_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError>;
 
     /// What a user is called.
     ///

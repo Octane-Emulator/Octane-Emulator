@@ -257,6 +257,11 @@ impl Hotel {
                 }
             }
             Entry::Changed(_)
+            | Entry::JukeboxIn(_)
+            | Entry::JukeboxOut
+            | Entry::DiscIn(..)
+            | Entry::DiscOut(..)
+            | Entry::Played(_)
             | Entry::Awake(..)
             | Entry::Met(..)
             | Entry::Wired(..)

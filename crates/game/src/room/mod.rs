@@ -55,6 +55,7 @@ mod intent;
 mod journey;
 mod ledger;
 mod letting;
+mod music;
 mod mystery;
 mod neighbours;
 mod order;
@@ -94,6 +95,7 @@ pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
 pub use ledger::{Encounter, Entry, Ledger};
 pub use letting::{Lease, Space};
+pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
 pub use profile::Profile;
@@ -159,6 +161,8 @@ pub struct Settings {
     pub pyramids_wait: usize,
     /// What is settled about furniture that people step onto.
     pub gear: Arc<Gear>,
+    /// What is settled about jukeboxes.
+    pub music: MusicRules,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -191,6 +195,7 @@ impl Default for Settings {
             rollers: RollerRules::default(),
             pyramids_wait: 18,
             gear: Arc::default(),
+            music: MusicRules::default(),
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -235,6 +240,8 @@ pub struct Room<C> {
     /// Who is in a trap.
     snared: Vec<snares::Snared>,
     /// How long it has been since the rents were last gone through.
+    /// The jukebox, and what plays.
+    music: music::Music,
     rents: renting::RentClock,
     /// Who is on their way through a gate.
     passages: Vec<passage::Passage>,
@@ -295,6 +302,7 @@ impl<C: Client> Room<C> {
             waiting: Vec::new(),
             shots: Vec::new(),
             snared: Vec::new(),
+            music: music::Music::default(),
             rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
@@ -762,6 +770,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::UseUp(visit, item, end) => self.use_up(visit, item, end),
             Command::Unpack(item, unpacked) => self.unpack(item, *unpacked),
             Command::Endow(visit, endowment) => self.endow(visit, endowment),
+            Command::Music(visit, order) => self.order_music(visit, order),
+            Command::LoadDiscs(jukebox, discs) => self.load_discs(jukebox, discs),
+            Command::UseAt(visit, item, place) => self.use_at(visit, item, place),
             Command::Recolour(visit, item, reach, to) => self.recolour(visit, item, reach, to),
             Command::AskSpace(visit, item) => self.ask_space(visit, item),
             Command::WantSpace(visit, item) => self.want_space(visit, item),
@@ -839,6 +850,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_mysteries(cycles);
         self.run_rents(cycles);
         self.run_signs(cycles);
+        self.run_music();
         self.run_rollers(cycles);
         self.run_journeys(cycles);
         let before = self.whereabouts_now();
@@ -868,6 +880,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.empty_cycles = self.empty_cycles.saturating_add(cycles);
         if self.empty_cycles > EMPTY_CYCLES {
             self.write_down_pets();
+            self.write_down_music();
             Next::Close
         } else {
             Next::Run

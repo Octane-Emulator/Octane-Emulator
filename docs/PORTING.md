@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**303 of 719** headers a client may send are read.
+**310 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -17,7 +17,7 @@ for, such as wired, games and what happens by the clock.
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
 | modtool | 32 | 33 | ReportPhoto |
-| catalog | 22 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer, JukeBoxRequestTrackCode, JukeBoxRequestTrackData and 1 more |
+| catalog | 24 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer, RequestMarketplaceConfig |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 19 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserGiveRespect, RoomUserSign and 1 more |
 | friends | 24 | 25 | RequestFriends |
@@ -45,7 +45,7 @@ for, such as wired, games and what happens by the clock.
 | camera | 0 | 6 | CameraPublishToWeb, CameraPurchase, CameraRoomPicture, CameraRoomThumbnail, PhotoCompetition, RequestCameraConfiguration |
 | inventory/prefixes | 0 | 6 | DeletePrefix, PurchaseCatalogPrefix, PurchasePrefix, RequestUserPrefixes, SetActivePrefix, SetDisplayOrder |
 | crafting | 0 | 5 | CraftingAddRecipe, CraftingCraftItem, CraftingCraftSecret, RequestCraftingRecipes, RequestCraftingRecipesAvailable |
-| rooms/items/jukebox | 0 | 5 | JukeBoxAddSoundTrack, JukeBoxEventOne, JukeBoxEventTwo, JukeBoxRemoveSoundTrack, JukeBoxRequestPlayList |
+| rooms/items/jukebox | 5 | 5 |  |
 | wheel | 0 | 5 | WheelAdminGetPrizes, WheelAdminSavePrizes, WheelBuySpin, WheelOpen, WheelSpin |
 | catalog/recycler | 1 | 4 | Recycle, ReloadRecycler, RequestRecyclerLogic |
 | helper | 3 | 4 | RequestTalentTrack |

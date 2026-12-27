@@ -42,6 +42,7 @@ mod memory;
 mod moderation;
 mod moderation_memory;
 mod money;
+mod music;
 mod mystery;
 mod navigator;
 mod notes;

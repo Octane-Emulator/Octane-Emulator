@@ -7,6 +7,7 @@ use polaris_protocol::PacketReader;
 use polaris_server::House;
 use polaris_server::chat::Bubble;
 use polaris_server::furniture::{Article, Make, Sort};
+use polaris_server::music::Song;
 use polaris_server::pet::Breed;
 use polaris_server::purse::{Currency, Purse};
 use polaris_server::sample;
@@ -480,4 +481,35 @@ async fn somebody_asks_about_a_pet_before_they_buy_it() {
         assert_eq!(body.read_i32().unwrap(), code);
         assert_eq!(body.read_string().unwrap(), detail);
     }
+}
+
+#[tokio::test]
+async fn a_disc_has_the_song_on_it_that_the_offer_names() {
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        tables.catalogue[0].make = Make::Disc;
+        tables.assortment.offers[0].details = "tune".to_owned();
+        tables.songs = vec![Song {
+            id: 7,
+            code: "tune".to_owned(),
+            name: "A tune".to_owned(),
+            author: "Ada".to_owned(),
+            notes: String::new(),
+            lasts: 90,
+        }];
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    buy(&mut one, 1, 1, "", 1).await;
+    one.until(BOUGHT).await;
+    let state = first_state(&world);
+    let lines: Vec<&str> = state.split('\n').collect();
+    let [name, day, month, year, rest @ ..] = lines.as_slice() else {
+        panic!("{state:?}")
+    };
+    assert_eq!((*name, rest), ("user-1", &["90", "A tune", "7"][..]));
+    let numbers = [day, month, year].map(|number| number.parse::<i32>().unwrap());
+    assert!(numbers[0] <= 31 && numbers[1] <= 12 && numbers[2] > 2000);
+
+    world.change(|tables| assert_eq!(tables.has(1, -1), 97));
 }

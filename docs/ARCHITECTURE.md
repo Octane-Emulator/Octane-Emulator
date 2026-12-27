@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 545 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 553 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 846 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 854 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -598,7 +598,7 @@ once. What is in the offer is made into a list of [`Good`](../crates/server/src/
 somebody has changes only when it says so. The number of a limited copy is taken before that and put back if nothing
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
-Not here yet: furniture for guilds, discs with songs, clothes that are worn at once, icons of
+Not here yet: furniture for guilds, clothes that are worn at once, icons of
 one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; how a member of the
 builders' club stands, which follows their index; and
 what the recycler and the marketplace are told after `:update_catalogue`.
@@ -1127,6 +1127,12 @@ the room is of the same colour, of the same kind, or both. After giving more tha
 Which colours a piece comes in is Habbo's own list (`furniture/palettes.properties`). Otherwise it is used as anything plain is; if it
 has heights, it is lifted with whoever is on it, and not while something else is.
 
+**A jukebox** (`room/music/`, `music/` in `server`): a room has one that counts, however many stand in it. The room keeps the discs that
+are in it and what plays; which song is on a disc, how long it lasts and its notes the hotel knows, from `soundtracks`. A disc
+goes from the hands of whoever puts it in to the room and back the way furniture does, so it is never in two places. When the
+room closes it is written down which disc plays and how far it is, and there it goes on. If the jukebox is taken away and there
+is another, that one takes its place, and the room asks the hotel for what is in it.
+
 **What two people open together** (`room/mystery.rs`, `hotel/mystery.rs`): a mystery box and a key of its colour, of two people
 who are both there. Whoever clicks first asks, and the other answers within a minute. Both then have something of
 `mystery_box_prizes`, which names what the shop sells, and box and key are gone, all in one transaction. Without something for
@@ -1180,12 +1186,13 @@ Where this differs from the emulator, on purpose:
 | Somebody who rents a space in a room they have rights in comes in | is not told of those rights | is told |
 | Two spaces rented by one person at the same moment | both are theirs | only one is |
 | Somebody who gave several things another colour and goes to another room | has to wait there as well | does not |
+| How far along a song is | to the millisecond | to the half second, for that is how often a room looks |
 | A box that is pushed | slides at the end of the cycle | slides at once |
 | Clothing in a piece that is gone by then | is had all the same | is not |
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks, by the stone, by building slopes and by working out; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks, by the stone, by building slopes, by working out, and by playing and buying music; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 

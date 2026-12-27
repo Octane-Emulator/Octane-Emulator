@@ -11,6 +11,7 @@ use crate::clothing::Clothing;
 use crate::furniture::Catalogue;
 use crate::guild::badge::Parts;
 use crate::moderation::{Manual, Ticket};
+use crate::music::Songs;
 use crate::navigator::Directory;
 use crate::pet::Fauna;
 use crate::shop::Assortment;
@@ -21,6 +22,8 @@ use crate::store::{Store, StoreError};
 pub struct Knowledge {
     /// What furniture there is.
     pub catalogue: Catalogue,
+    /// The songs that may be on a disc.
+    pub songs: Songs,
     /// The clothing that is sold as furniture.
     pub clothing: Clothing,
     /// The words it does not want to read.
@@ -56,6 +59,7 @@ impl Knowledge {
     pub fn gather(store: &dyn Store) -> Result<Self, StoreError> {
         Ok(Self {
             catalogue: store.catalogue()?.into_iter().collect(),
+            songs: store.songs()?.into_iter().collect(),
             clothing: store.clothing()?.into_iter().collect(),
             words: store.words()?,
             bubbles: store.bubbles()?,

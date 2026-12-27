@@ -32,7 +32,7 @@ const POSTER: &str = "poster";
 /// A dice that is taken out of a room has none of its sides up.
 fn put_at_rest(item: &mut Item) {
     let kind = item.definition.kind;
-    if kind.conduct == Conduct::Roll || kind.nature == Nature::Cannon {
+    if kind.conduct == Conduct::Roll || matches!(kind.nature, Nature::Cannon | Nature::Jukebox) {
         "0".clone_into(&mut item.state);
     }
     if kind.nature == Nature::Space {
@@ -105,6 +105,7 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.put(placed.clone());
 
         self.wire(placed.item.id, None);
+        self.plug_in(placed.item.id);
         self.stir(&placed.item);
         // Water is in another state now for what is around it.
         let there = self.ground.arrangement.floor_item(placed.item.id);
@@ -284,6 +285,7 @@ impl<C: Client> Room<C> {
         news: fn(&FloorItem) -> Result<Packet, WriteError>,
     ) -> Option<Item> {
         self.free_fixture(id);
+        self.unplug(id);
         self.wired.forget(id);
         self.rollers.forget(id);
         self.cracked.retain(|cracked| cracked.item != id);
@@ -364,6 +366,7 @@ impl<C: Client> Room<C> {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for id in items {
                 self.free_fixture(id);
+                self.unplug(id);
                 self.wired.forget(id);
                 self.rollers.forget(id);
                 self.cracked.retain(|cracked| cracked.item != id);
@@ -415,6 +418,16 @@ impl<C: Client> Room<C> {
     /// Uses something: a lamp goes on, a gate opens.
     ///
     /// Anybody may fill a bowl of water, and walks up to it to do so.
+    /// Somebody uses something, and says which of the things it does.
+    pub(super) fn use_at(&mut self, visit: VisitId, id: ItemId, place: i32) {
+        let item = self.ground.arrangement.item(id);
+        if item.is_some_and(|item| item.definition.kind.nature == Nature::Jukebox) {
+            self.use_jukebox(visit, id, place);
+        } else {
+            self.use_item(visit, id);
+        }
+    }
+
     pub(super) fn use_item(&mut self, visit: VisitId, id: ItemId) {
         let bowl = self.ground.arrangement.floor_item(id);
         if let Some(bowl) = bowl.filter(|b| b.item.definition.kind.conduct == Conduct::Fill) {

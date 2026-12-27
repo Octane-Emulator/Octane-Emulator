@@ -16,6 +16,7 @@ use super::dimming::Dimming;
 use super::group::Keys;
 use super::journey::Lead;
 use super::letting::Lease;
+use super::music::{Disc, MusicOrder};
 use super::mystery::Pair;
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
@@ -175,6 +176,13 @@ pub enum Command<C> {
     BreakUp(ItemId, Option<Box<Item>>),
     /// Somebody uses up something of theirs. The room answers with [`Entry::UsedUp`](super::Entry::UsedUp), if they may.
     UseUp(VisitId, ItemId, End),
+    /// Somebody wants something of the jukebox.
+    Music(VisitId, MusicOrder),
+    /// These discs are in a jukebox that has come into the room.
+    LoadDiscs(ItemId, Vec<Disc>),
+    /// Somebody uses something, and says which of the things it does. It matters to a jukebox only, which plays from that
+    /// disc on.
+    UseAt(VisitId, ItemId, i32),
     /// Somebody gives something another colour: how much red, green and blue there is in it.
     Recolour(VisitId, ItemId, Reach, [i32; 3]),
     /// Somebody wants to know who rents a space. The room answers with [`Entry::SpaceAsked`](super::Entry::SpaceAsked).

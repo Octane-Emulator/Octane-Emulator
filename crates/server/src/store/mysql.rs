@@ -27,6 +27,7 @@ use crate::friend::{
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, table as furniture};
+use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
 use crate::purse::{Booking, Verdict, table as money};
@@ -278,6 +279,34 @@ impl Store for MySqlStore {
 
     fn vacate(&self, item: i32, tenant: i32) -> Result<(), StoreError> {
         furniture::vacate(&mut self.database.conn()?, item, tenant)
+    }
+
+    fn songs(&self) -> Result<Vec<Song>, StoreError> {
+        music::songs(&mut self.database.conn()?)
+    }
+
+    fn music_in(&self, room: i32) -> Result<Option<Pause>, StoreError> {
+        music::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn set_jukebox(&self, room: i32, jukebox: Option<ItemId>) -> Result<(), StoreError> {
+        music::set_jukebox(&mut self.database.conn()?, room, jukebox)
+    }
+
+    fn keep_song(&self, room: i32, playing: Option<(ItemId, u32)>) -> Result<(), StoreError> {
+        music::keep_song(&mut self.database.conn()?, room, playing)
+    }
+
+    fn discs_in(&self, jukebox: ItemId) -> Result<Vec<StoredItem>, StoreError> {
+        music::discs_in(&mut self.database.conn()?, jukebox)
+    }
+
+    fn put_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError> {
+        music::put_disc(&mut self.database.conn()?, jukebox, disc)
+    }
+
+    fn take_disc(&self, jukebox: ItemId, disc: ItemId) -> Result<(), StoreError> {
+        music::take_disc(&mut self.database.conn()?, jukebox, disc)
     }
 
     fn name_of(&self, user: i32) -> Result<Option<String>, StoreError> {

@@ -15,6 +15,7 @@ mod heavy;
 mod hoppers;
 mod letting;
 mod machines;
+mod music;
 mod mystery;
 mod neighbours;
 mod notes;

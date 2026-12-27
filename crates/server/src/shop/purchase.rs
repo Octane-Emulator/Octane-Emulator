@@ -8,6 +8,7 @@ use super::Offer;
 use super::order;
 use crate::chat::shorten;
 use crate::furniture::{Article, Catalogue, Make, Sort, StoredItem, coloured};
+use crate::music::Songs;
 use crate::pet::Fauna;
 use crate::purse::{Booked, Currency};
 
@@ -40,6 +41,10 @@ pub struct Buyer<'a> {
     pub engraved: &'a str,
     /// What is written on it instead when they do not have the badge that it would show.
     pub mocked: &'a str,
+    /// Their name and the date, as they are on a disc.
+    pub signed: &'a str,
+    /// The songs that may be on a disc.
+    pub songs: &'a Songs,
 }
 
 /// Something that is in what somebody buys.
@@ -381,9 +386,24 @@ fn good(
         return of_a_guild(article, buyer).map(Some);
     }
     if article.make == Make::Disc {
-        return None;
+        // Which song it is the offer says.
+        let song = buyer.songs.of_code(&offer.record.details)?;
+        let written = song.written(buyer.signed);
+        return Some(Some(plain(article, written)));
     }
     Some(Some(piece(article, buyer)))
+}
+
+/// A copy of a piece of furniture in this state.
+fn plain(article: &Article, state: String) -> Good {
+    Good::Furniture {
+        article: article.definition.id,
+        state,
+        badge: None,
+        is_pair: false,
+        is_hopper: false,
+        guild: None,
+    }
 }
 
 /// A copy of a piece of furniture for a group, which their client says the number of. They have to be in it.

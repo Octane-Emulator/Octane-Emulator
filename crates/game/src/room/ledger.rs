@@ -88,6 +88,17 @@ pub enum Entry {
     Met(Encounter, Option<Encounter>),
     /// Everybody who is awake, as was asked for with this number.
     Awake(u32, Vec<i32>),
+    /// Somebody has put a disc in this jukebox. It is in the room, and nobody has it.
+    DiscIn(VisitId, ItemId, ItemId),
+    /// A disc is out of this jukebox, and back with its owner.
+    DiscOut(ItemId, Box<Item>),
+    /// This is the jukebox of the room from now on. It is answered with
+    /// [`Command::LoadDiscs`](super::Command::LoadDiscs).
+    JukeboxIn(ItemId),
+    /// There is no jukebox in the room any more.
+    JukeboxOut,
+    /// The room closes. This disc plays, and is as many milliseconds along.
+    Played(Option<(ItemId, u32)>),
     /// These were taken out all at once, and are back with their owner: they all have the same.
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.

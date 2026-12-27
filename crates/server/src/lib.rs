@@ -48,6 +48,7 @@ pub mod housekeeping;
 mod inventory;
 pub mod knowledge;
 pub mod moderation;
+pub mod music;
 pub mod navigator;
 pub mod pet;
 pub mod purse;

@@ -70,6 +70,21 @@ impl Hotel {
                 self.open_parcel(visit, *naming, &item, now);
             }
             Entry::Departed(visit) => self.departed(visit, now),
+            Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
+            Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
+            Entry::DiscOut(_, disc) => self.disc_out(room, *disc),
+            Entry::Placed(visit, record) => {
+                let held = self.guest_called(record.owner);
+                let held = held.and_then(|guest| guest.furniture.get(record.id));
+                let article = held.map(|item| item.definition.id);
+                self.furniture_entered(Entry::Placed(visit, record));
+                self.disc_moved(room, article);
+            }
+            Entry::PickedUp(visit, item) => {
+                let article = item.definition.id;
+                self.furniture_entered(Entry::PickedUp(visit, item));
+                self.disc_moved(room, Some(article));
+            }
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             entry => self.furniture_entered(entry),
         }
@@ -101,6 +116,9 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
             desk.note(MOVABLES, "what a box is set to", move |store| {
                 store.wire(item, &setup)
             });
+        }
+        Entry::DiscIn(..) | Entry::DiscOut(..) | Entry::JukeboxOut | Entry::Played(_) => {
+            write_down_music(desk, room, entry);
         }
         Entry::Lit(lights) => {
             let lights = lights.clone();
@@ -157,6 +175,7 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::SpaceAsked(..)
         | Entry::SpaceWanted(..)
         | Entry::Vacated(..)
+        | Entry::JukeboxIn(_)
         | Entry::UsedUp(..)
         | Entry::Awake(..)
         // It is answered once it is written down.
@@ -168,5 +187,33 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::Met(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
         | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}
+    }
+}
+
+/// The same for its jukebox.
+fn write_down_music(desk: &Desk, room: i32, entry: &Entry) {
+    match entry {
+        &Entry::DiscIn(_, jukebox, disc) => {
+            desk.note(MOVABLES, "a disc in a jukebox", move |store| {
+                store.put_disc(jukebox, disc)
+            });
+        }
+        Entry::DiscOut(jukebox, disc) => {
+            let (jukebox, disc) = (*jukebox, disc.id);
+            desk.note(MOVABLES, "a disc out of a jukebox", move |store| {
+                store.take_disc(jukebox, disc)
+            });
+        }
+        Entry::JukeboxOut => {
+            desk.note(MOVABLES, "that a room has no jukebox", move |store| {
+                store.set_jukebox(room, None)
+            });
+        }
+        &Entry::Played(playing) => {
+            desk.note(MOVABLES, "what a jukebox plays", move |store| {
+                store.keep_song(room, playing)
+            });
+        }
+        _ => {}
     }
 }

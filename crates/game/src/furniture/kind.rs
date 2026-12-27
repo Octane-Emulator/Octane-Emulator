@@ -245,6 +245,8 @@ pub enum Nature {
     Photo,
     /// What sets the light in the room.
     Dimmer,
+    /// What plays the discs in it.
+    Jukebox,
     /// It leads to another like it.
     Teleporter(Teleporter),
     /// A statue with what somebody has promised to achieve. Its state is that promise.
@@ -393,6 +395,7 @@ impl Nature {
             "mystery_key" => Self::MysteryKey,
             "trophy" => Self::Trophy,
             "cannon" => Self::Cannon,
+            "jukebox" => Self::Jukebox,
             "sticky_pole" => Self::StickyPole,
             "external_image" => Self::Photo,
             "dimmer" => Self::Dimmer,

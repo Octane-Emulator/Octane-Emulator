@@ -37,6 +37,7 @@ mod letting;
 mod member;
 mod moderation;
 mod money;
+mod music;
 mod mystery;
 mod navigator;
 mod notes;
@@ -61,7 +62,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use polaris_game::room::bot::Serve;
-use polaris_game::{Census, Command, Departure, Entry, ItemId, Room, VisitId};
+use polaris_game::{Census, Command, Departure, Disc, Entry, ItemId, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
@@ -80,6 +81,7 @@ use crate::guild::invitation::Throttle;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::moderation::Handbook;
+use crate::music::Songs;
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
 use crate::purse::Verdict;
@@ -367,6 +369,15 @@ pub enum Message {
     Endowed(effects::Endowing),
     /// The database has something to say of a space that is rented.
     Letting(letting::News),
+    /// Which discs are in a jukebox that has come into this room.
+    DiscsFound {
+        /// The room.
+        room: i32,
+        /// The jukebox.
+        jukebox: ItemId,
+        /// The discs.
+        discs: Result<Vec<Disc>, StoreError>,
+    },
     /// The database is done with a box that two people have opened.
     Mystery(mystery::News),
     /// Something has become of somebody's membership of a club.
@@ -495,6 +506,8 @@ pub struct Hotel {
     menu: Arc<[Serve]>,
     /// The animals there are.
     fauna: Fauna,
+    /// The songs that may be on a disc.
+    songs: Arc<Songs>,
     /// How it sorts its rooms.
     directory: Arc<Directory>,
     /// How many people there are, and how many rooms are open; for its wired.
@@ -600,6 +613,7 @@ impl Hotel {
             ),
             census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
+            songs: Arc::new(knowledge.songs),
             clothing: knowledge.clothing,
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
@@ -773,6 +787,11 @@ impl Hotel {
             Message::Unpacked(news) => self.parcel_opened(*news, now),
             Message::Endowed(endowing) => self.endowed(endowing),
             Message::Letting(news) => self.letting_moved(news, now),
+            Message::DiscsFound {
+                room,
+                jukebox,
+                discs,
+            } => self.discs_found(room, jukebox, discs),
             Message::Mystery(news) => self.mystery_moved(news, now),
             Message::Redeemed(redeeming, redeemed) => {
                 self.clothing_redeemed(&redeeming, redeemed);
@@ -894,7 +913,10 @@ impl Hotel {
                 self.act(id, |visit| Command::MoveOnWall(visit, item, to));
             }
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
-            Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
+            Request::Use(item, which) => {
+                self.act(id, |visit| Command::UseAt(visit, item, which));
+            }
+            Request::Music(request) => self.with_music(id, request),
             Request::Furniture(request) => self.with_furniture(id, request, now),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),

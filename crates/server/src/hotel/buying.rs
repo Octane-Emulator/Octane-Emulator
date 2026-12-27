@@ -508,6 +508,8 @@ impl Hotel {
             text,
             engraved: &engraved(text),
             mocked: &engraved(MOCKERY),
+            signed: &self.signature(&account.name, now),
+            songs: &self.songs,
         };
         let packed = pack(offer, amount, (&self.catalogue, &self.fauna), &buyer);
         let Some((way, goods)) = packed.filter(|_| record.icon <= 0) else {
@@ -570,6 +572,12 @@ impl Hotel {
     pub(super) fn censored(&self, text: &str, account: &Account) -> String {
         let text = crate::chat::shorten(text, self.house.shop.longest_engraving);
         self.editor.censor_for(&text.replace('\t', ""), account)
+    }
+
+    /// What is written on a disc of whoever has it made, and when.
+    fn signature(&self, name: &str, now: Moment) -> String {
+        let date = DateFormat::new("d\nM\nyyyy").write(now.seconds(), &self.house.timezone);
+        format!("{name}\n{date}")
     }
 
     /// What is written on a trophy: by whom, when and what.

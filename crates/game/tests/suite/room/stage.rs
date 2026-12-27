@@ -163,7 +163,6 @@ fn of_rules(packet: &Packet) -> Option<(String, bool)> {
     })
 }
 
-/// Reads a packet the way the client does, as far as the tests ask.
 /// Why nothing came of something, or that it is a cannonball that is told of.
 fn refused(body: &mut PacketReader<'_>) -> String {
     if body.read_string().unwrap() == "cannon.png" {
@@ -187,6 +186,28 @@ fn painted(body: &mut PacketReader<'_>) -> String {
     format!("{count} painted {}", parts.join(","))
 }
 
+/// What is told of a jukebox.
+fn of_music(header: u16, body: &mut PacketReader<'_>) -> String {
+    if header == 105 {
+        return "it is full".to_owned();
+    }
+    if header == 34 {
+        let lasts = body.read_i32().unwrap();
+        let discs = (0..body.read_i32().unwrap()).map(|_| {
+            let disc = body.read_i32().unwrap();
+            format!(" {disc}:{}", body.read_i32().unwrap())
+        });
+        return format!("discs of {lasts}{}", discs.collect::<String>());
+    }
+    match [(); 5].map(|()| body.read_i32().unwrap()) {
+        [-1, -1, -1, -1, -1] => "silence".to_owned(),
+        [song, place, next, then, at] => {
+            format!("plays {song} at {place}, then {next} at {then}, {at} on")
+        }
+    }
+}
+
+/// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
         .unwrap()
@@ -218,6 +239,7 @@ fn in_words(packet: &Packet) -> String {
         }
         1992 => refused(&mut body),
         181 => painted(&mut body),
+        34 | 105 | 469 => of_music(packet.header().get(), &mut body),
         558 => "heights have changed".to_owned(),
         596 => "a box waits no more".to_owned(),
         3201 => "a box waits".to_owned(),

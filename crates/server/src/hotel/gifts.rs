@@ -317,6 +317,8 @@ impl Hotel {
                 text: &wish.text,
                 engraved: &engraved(&wish.text),
                 mocked: &engraved(buying::MOCKERY),
+                signed: "",
+                songs: &self.songs,
             },
         );
         Ok(Order {

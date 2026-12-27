@@ -20,6 +20,7 @@ use super::invitations::{self, InvitationRequest};
 use super::letters::{self, LetterRequest};
 use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
+use super::music::MusicRequest;
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
 use super::shop::{self, ShopRequest};
@@ -189,7 +190,7 @@ pub enum Request {
     /// Somebody takes something out of the room.
     PickUp(ItemId),
     /// Somebody uses something.
-    Use(ItemId),
+    Use(ItemId, i32),
     /// Somebody has clicked something, whether they may use it or not.
     Click(ItemId),
     /// Somebody wants to know what a wired box is set to.
@@ -256,6 +257,8 @@ pub enum Request {
     Estate(EstateRequest),
     /// Something asked of a piece of furniture.
     Furniture(FurnitureRequest),
+    /// Something about songs, or the jukebox of a room.
+    Music(MusicRequest),
     /// Something at the door of a room.
     Door(DoorRequest),
     /// Something about friends.
@@ -343,7 +346,7 @@ impl Request {
                 Self::PickUp(ItemId::new(body.read_i32()?))
             }
             // Which state the client expects it to get follows. It gets the one that comes next.
-            USE_FLOOR_ITEM | USE_WALL_ITEM => Self::Use(ItemId::new(body.read_i32()?)),
+            USE_FLOOR_ITEM | USE_WALL_ITEM => use_of(&mut body)?,
             // What follows is for things that do something else for each way they are clicked. The
             // client has the number of what is on a wall negated.
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
@@ -424,6 +427,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = InvitationRequest::read(header, body)? {
         return Ok(Some(Request::Invitation(request)));
+    }
+    if let Some(request) = MusicRequest::read(header, body)? {
+        return Ok(Some(Request::Music(request)));
     }
     if let Some(request) = FurnitureRequest::read(header, body)? {
         return Ok(Some(Request::Furniture(request)));
@@ -549,6 +555,12 @@ fn placement(text: &str) -> (ItemId, Option<Placement>) {
         });
     let at = on_floor.or_else(|| WallPlace::parse(place).map(Placement::Wall));
     (ItemId::new(item), at)
+}
+
+/// Somebody uses something. Which of the things it does they want follows, which matters to a jukebox.
+fn use_of(body: &mut PacketReader<'_>) -> Result<Request, ReadError> {
+    let item = ItemId::new(body.read_i32()?);
+    Ok(Request::Use(item, body.read_i32().unwrap_or(0)))
 }
 
 #[cfg(test)]

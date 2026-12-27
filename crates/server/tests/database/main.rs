@@ -28,6 +28,7 @@ mod letting;
 mod mannequins;
 mod moderation;
 mod money;
+mod music;
 mod navigator;
 mod pets;
 mod reception;

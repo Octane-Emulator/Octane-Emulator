@@ -31,7 +31,7 @@
 //! done in a second and how often one person may set something off all have [limits](meter); what goes
 //! beyond them does not happen.
 
-mod clock;
+pub(super) mod clock;
 mod conditions;
 mod effects;
 mod event;

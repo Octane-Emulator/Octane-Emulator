@@ -12,7 +12,7 @@ use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_game::furniture::wired::FormLimits;
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
-use polaris_game::{IdleRules, mystery_colour};
+use polaris_game::{IdleRules, MusicRules, mystery_colour};
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
@@ -166,6 +166,8 @@ pub struct House {
     pub pyramids_wait: usize,
     /// The colours of the box and the key that clients show somebody to look for. `None` is none.
     pub mystery_colours: [Option<&'static str>; 2],
+    /// What is settled about jukeboxes.
+    pub music: MusicRules,
     /// For how many days somebody rents a space in a room.
     pub rent_days: i32,
     /// How long traps hold people, by their names and in milliseconds.
@@ -283,6 +285,7 @@ impl House {
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),
+            music: music(settings),
             rent_days: settings.number("hotel.rentablespace.days", 7),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
             traps: traps(settings),
@@ -357,6 +360,15 @@ fn mystery_colours(settings: &Settings) -> [Option<&'static str>; 2] {
         // A name that ends with a colour is none.
         mystery_colour(colour.trim()).filter(|_| !colour.contains('_'))
     })
+}
+
+/// What is settled about jukeboxes.
+fn music(settings: &Settings) -> MusicRules {
+    MusicRules {
+        holds: settings.number("hotel.jukebox.limit.normal", 10),
+        large_holds: settings.number("hotel.jukebox.limit.large", 20),
+        is_for_owner: settings.flag("hotel.jukebox.owner.only.enabled", false),
+    }
 }
 
 fn turns_freely(settings: &Settings) -> BTreeSet<String> {

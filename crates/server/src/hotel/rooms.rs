@@ -15,8 +15,8 @@ use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
-    Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Layout, Pace, RollerRules,
-    Room, Rules, Settings, VisitId, WiredRules,
+    Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Jukebox, Layout, Pace,
+    RollerRules, Room, Rules, Settings, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -25,6 +25,7 @@ use polaris_runtime::RoomId;
 use super::entrance::key;
 use super::furniture::may_build_high;
 use super::ledger::{Books, MOVABLES};
+use super::music::{discs, jukebox_in};
 use super::regime::{Amendment, Roll};
 use super::{Hotel, Message, Moment, command};
 use crate::account::Account;
@@ -109,6 +110,8 @@ pub struct Interior {
     pub bots: Vec<Lodger>,
     /// The pets in it.
     pub pets: Vec<Lodging>,
+    /// The jukebox in it, if there is one.
+    pub jukebox: Option<Jukebox>,
     /// How it is lit.
     pub lights: Lights,
     /// The words it does not allow.
@@ -452,15 +455,20 @@ impl Hotel {
     /// Has it looked up what is in a room that is to open.
     fn look_inside(&self, room: i32, now: Moment) {
         let (catalogue, fauna) = (Arc::clone(&self.catalogue), self.fauna.clone());
+        let songs = Arc::clone(&self.songs);
         self.desk.ask(
             MOVABLES,
             move |store| {
                 let stored = store.furniture_in(room)?;
                 let texts = wired::texts(&stored);
                 let arrangement = catalogue.arrange(stored, now.seconds());
+                let jukebox = jukebox_in(store, room, &arrangement, |stored| {
+                    discs(stored, &catalogue, &songs, now)
+                })?;
                 Ok(Box::new(Interior {
                     setups: wired::setups(&texts, &arrangement),
                     arrangement,
+                    jukebox,
                     bots: store.bots_in(room)?,
                     pets: store.pets_in(room, &fauna)?,
                     lights: store.lights(room)?,
@@ -652,7 +660,8 @@ impl Hotel {
         )
         .with_bots(interior.bots)
         .with_pets(interior.pets)
-        .with_wired(interior.setups, Arc::clone(&self.census));
+        .with_wired(interior.setups, Arc::clone(&self.census))
+        .with_music(interior.jukebox);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
             return false;
@@ -965,6 +974,7 @@ fn settings(
             carries: house.rollers_carry,
         },
         pyramids_wait: house.pyramids_wait,
+        music: house.music,
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {
