@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use polaris_game::furniture::{FloorItem, Kind, Mount, Owner};
+use polaris_game::room::Revision;
 use polaris_game::room::pet::{
     Horse, Lodging, Looks, Needs, PetEntry, PetRules, Saddle, Species, Teaching, Temper, Vocal,
     Words,
@@ -14,6 +15,7 @@ use polaris_game::{
 };
 use polaris_runtime::{Next, Room as _};
 
+use super::revisions::revision;
 use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
 
 /// Whose room it is.
@@ -418,6 +420,37 @@ fn a_pet_goes_home_with_its_owner_unless_it_lives_there() {
 
     room.apply(Command::Leave(owner));
     assert_eq!(pages.take_pets().0, []);
+}
+
+#[test]
+fn pets_go_home_from_a_room_that_no_longer_welcomes_them() {
+    let pets = [
+        standing(pet(50, OWNER), at(3, 1)),
+        standing(pet(51, GUEST), at(4, 2)),
+    ];
+    let (mut room, pages) = room_of(settings(), pets, []);
+    let (_, ear) = enter_owner(&mut room, at(1, 1));
+    let (guest, _) = enter(&mut room, GUEST);
+    pages.take_pets();
+    ear.take();
+    room.apply(Command::Revise(Box::new(revision())));
+    assert_eq!(pages.take_pets().0, []);
+
+    let revised = Revision {
+        welcomes_pets: false,
+        ..revision()
+    };
+    room.apply(Command::Revise(Box::new(revised)));
+    assert_eq!(ear.take(), ["removed 1"]);
+    let (entries, _) = pages.take_pets();
+    assert!(matches!(&entries[..], [PetEntry::MovedOut(pet)] if pet.id == PetId::new(51)));
+
+    place(&mut room, guest, 52, None, Licence::default());
+    let (entries, _) = pages.take_pets();
+    assert!(
+        matches!(entries[..], [PetEntry::Refused(..)]),
+        "{entries:?}"
+    );
 }
 
 #[test]

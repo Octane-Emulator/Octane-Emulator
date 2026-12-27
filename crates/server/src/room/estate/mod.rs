@@ -156,7 +156,7 @@ fn may_use(plan: &Plan, account: &Account, now: i64) -> bool {
 }
 
 /// The category of this number, if somebody of this rank may put a room under it.
-fn find_category(directory: &Directory, category: i32, rank: i32) -> Option<&Category> {
+pub(super) fn find_category(directory: &Directory, category: i32, rank: i32) -> Option<&Category> {
     let mut categories = directory.categories.iter();
     categories.find(|c| c.id == category && c.min_rank <= rank)
 }

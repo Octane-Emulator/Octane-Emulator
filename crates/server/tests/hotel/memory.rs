@@ -18,6 +18,7 @@ use polaris_server::navigator::{
 };
 use polaris_server::pet::{Fauna, Whereabouts};
 use polaris_server::room::estate::NewRoom;
+use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
 use polaris_server::store::{Caller, Login, Store, StoreError};
@@ -80,6 +81,10 @@ pub(crate) struct Tables {
     pub(crate) favourites: Vec<(i32, i32)>,
     /// Who are friends.
     pub(crate) friends: Vec<(i32, i32)>,
+    /// Until when who is banned from which room, by room and user.
+    pub(crate) room_bans: BTreeMap<(i32, i32), i64>,
+    /// The ranks of users who are not in the hotel.
+    pub(crate) ranks_of: HashMap<i32, i32>,
     /// Who is in the hotel.
     pub(crate) online: HashSet<i32>,
     /// Which rooms users have liked.
@@ -128,7 +133,23 @@ impl Tables {
     }
 }
 
+/// Users with their names, in the order of those.
+fn named(users: impl Iterator<Item = i32>) -> Vec<Named> {
+    let mut named: Vec<Named> = users.map(|user| (user, format!("user-{user}"))).collect();
+    named.sort_by(|a, b| a.1.cmp(&b.1));
+    named
+}
+
 impl Tables {
+    /// What a user is to a room, to change something about it.
+    pub(crate) fn standing(&mut self, room: i32, user: i32) -> &mut Standing {
+        let owner = self.rooms.get(&room).map(|room| room.owner_id);
+        self.standings.entry((room, user)).or_insert(Standing {
+            is_owner: owner == Some(user),
+            ..Standing::default()
+        })
+    }
+
     fn has_rights(&self, room: &RoomRecord, seeker: &Seeker) -> bool {
         let standing = self.standings.get(&(room.id, seeker.user));
         seeker.owns_any
@@ -626,6 +647,11 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError> {
+        self.tables()?.rooms.insert(room.id, room.clone());
+        Ok(())
+    }
+
     fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         let record = tables.rooms.get_mut(&room).unwrap();
@@ -635,6 +661,64 @@ impl Store for Memory {
         (standing.has_voted, standing.is_owner) = (true, is_owner);
         tables.likes.push((user, room));
         Ok(())
+    }
+
+    fn right_holders(&self, room: i32) -> Result<Vec<Named>, StoreError> {
+        let tables = self.tables()?;
+        let held = tables.standings.iter();
+        let held = held.filter(|&(&(at, _), standing)| at == room && standing.has_rights);
+        Ok(named(held.map(|(&(_, user), _)| user)))
+    }
+
+    fn give_rights(&self, room: i32, user: i32) -> Result<(), StoreError> {
+        self.tables()?.standing(room, user).has_rights = true;
+        Ok(())
+    }
+
+    fn take_rights(&self, room: i32, user: i32) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        Ok(std::mem::take(&mut tables.standing(room, user).has_rights))
+    }
+
+    fn take_all_rights(&self, room: i32) -> Result<Vec<i32>, StoreError> {
+        let holders = self.right_holders(room)?;
+        for &(user, _) in &holders {
+            self.take_rights(room, user)?;
+        }
+        Ok(holders.into_iter().map(|(user, _)| user).collect())
+    }
+
+    fn banned_from(&self, room: i32, now: i64) -> Result<Vec<Named>, StoreError> {
+        let tables = self.tables()?;
+        let bans = tables.room_bans.iter();
+        let bans = bans.filter(|&(&(at, _), &until)| at == room && until > now);
+        Ok(named(bans.map(|(&(_, user), _)| user)))
+    }
+
+    fn ban_from(&self, room: i32, user: i32, until: i64) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let ends = tables.room_bans.entry((room, user)).or_default();
+        *ends = until.max(*ends);
+        tables.standing(room, user).is_banned = true;
+        Ok(())
+    }
+
+    fn pardon(&self, room: i32, user: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.room_bans.remove(&(room, user));
+        tables.standing(room, user).is_banned = false;
+        Ok(())
+    }
+
+    fn rank_of(&self, user: i32) -> Result<Option<i32>, StoreError> {
+        Ok(self.tables()?.ranks_of.get(&user).copied())
+    }
+
+    fn friend(&self, user: i32, friend: i32) -> Result<Option<String>, StoreError> {
+        let tables = self.tables()?;
+        let mut pairs = tables.friends.iter();
+        let are_friends = pairs.any(|&pair| pair == (user, friend) || pair == (friend, user));
+        Ok(are_friends.then(|| format!("user-{friend}")))
     }
 
     fn set_home(&self, user: i32, room: i32) -> Result<(), StoreError> {

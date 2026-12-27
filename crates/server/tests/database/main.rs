@@ -16,6 +16,8 @@ mod estate;
 mod fixture;
 mod navigator;
 mod pets;
+mod regime;
+mod settings;
 mod tables;
 mod wired;
 
@@ -23,12 +25,12 @@ use std::sync::Barrier;
 
 use polaris_game::furniture::{Kind, Limited, Mount, Record, Spot, WallPlace};
 use polaris_game::room::profile::{Gender, Group};
-use polaris_game::{Direction, IdleChoice, ItemId, Position};
+use polaris_game::{Direction, ItemId, Position};
 use polaris_server::account::Grant;
 use polaris_server::chat::{Bubble, ChatRecord, Entry, Word};
 use polaris_server::command;
 use polaris_server::furniture::{Catalogue, Place, StoredItem};
-use polaris_server::room::{Access, GroupRank, Standing};
+use polaris_server::room::{Access, GroupRank, Idling, Standing};
 use polaris_server::sample;
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_session::{Ticket, ticket};
@@ -430,9 +432,11 @@ fn a_room_is_read_whole() {
     assert!(room.allows_underpass);
     assert_eq!(
         room.idling,
-        IdleChoice {
-            sleep_after_seconds: Some(60),
-            leave_after_seconds: None
+        Idling {
+            sleeps: true,
+            sleeps_after: 60,
+            leaves: false,
+            leaves_after: 90
         }
     );
     let group = room.group.unwrap();

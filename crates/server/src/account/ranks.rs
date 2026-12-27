@@ -26,6 +26,14 @@ impl Ranks {
         self.ranks.get(&id)
     }
 
+    /// The numbers of the ranks that hold a permission everywhere.
+    #[must_use]
+    pub fn holding(&self, permission: &str) -> Vec<i32> {
+        let ranks = self.ranks.values();
+        let holding = ranks.filter(|rank| rank.holds(permission));
+        holding.map(|rank| rank.id).collect()
+    }
+
     /// Whether somebody of a rank may do something to somebody else of another: only to those below
     /// them. The highest rank may do so to each other as well, or nobody could.
     #[must_use]

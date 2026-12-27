@@ -117,13 +117,8 @@ impl Catalogue {
             .collect()
     }
 
-    /// The furniture of a room.
-    pub(crate) fn arrange(
-        &self,
-        stored: Vec<StoredItem>,
-        allows_underpass: bool,
-        now: i64,
-    ) -> Arrangement {
+    /// The furniture of a room, for now as if nobody could walk under it.
+    pub(crate) fn arrange(&self, stored: Vec<StoredItem>, now: i64) -> Arrangement {
         let mut names = HashMap::new();
         let (mut floor, mut walls) = (Vec::new(), Vec::new());
         for stored in stored {
@@ -149,7 +144,7 @@ impl Catalogue {
                 }
             }
         }
-        Arrangement::new(floor, walls, allows_underpass)
+        Arrangement::new(floor, walls, false)
     }
 
     /// A copy, and where it is. A room's worth of them shares the names of their owners.

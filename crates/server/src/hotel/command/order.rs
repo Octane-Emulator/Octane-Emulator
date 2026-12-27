@@ -90,7 +90,11 @@ impl Hotel {
         let Some(guest) = self.guest_mut(whom) else {
             return;
         };
-        if guest.account.chat.mute_left(now.seconds()) <= 0 {
+        let user = guest.account.id;
+        let was_muted = guest.account.chat.mute_left(now.seconds()) > 0;
+        guest.account.chat.unmute();
+        let was_muted_here = self.unmute_in_room(whom, now);
+        if !was_muted && !was_muted_here {
             self.answer_about(
                 by,
                 "commands.error.cmd_unmute.not_muted",
@@ -99,13 +103,13 @@ impl Hotel {
             );
             return;
         }
-        guest.account.chat.unmute();
-        let user = guest.account.id;
-        self.desk
-            .note(key(user), "the end of a mute", move |store| {
-                store.mute(user, 0)
-            });
-        self.tell_each([whom], &silenced(WAIT_AFTER_MUTE));
+        if was_muted {
+            self.desk
+                .note(key(user), "the end of a mute", move |store| {
+                    store.mute(user, 0)
+                });
+            self.tell_each([whom], &silenced(WAIT_AFTER_MUTE));
+        }
         self.answer_about(
             by,
             "commands.succes.cmd_unmute",
@@ -359,7 +363,7 @@ impl Hotel {
             return;
         };
         let places = self.open.get(&by.room).map_or(0, |open| {
-            let left = open.max_users.saturating_sub(self.crowd(by.room));
+            let left = open.record.max_users.saturating_sub(self.crowd(by.room));
             usize::try_from(left).unwrap_or(0)
         });
         let summoned: Vec<ConnectionId> = self

@@ -32,6 +32,31 @@ impl Access {
         }
     }
 
+    /// Reads the number the client knows it by.
+    #[must_use]
+    pub const fn from_number(number: i32) -> Option<Self> {
+        Some(match number {
+            0 => Self::Open,
+            1 => Self::Doorbell,
+            2 => Self::Password,
+            3 => Self::Invisible,
+            7 => Self::Friends,
+            _ => return None,
+        })
+    }
+
+    /// What the database calls it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Doorbell => "locked",
+            Self::Password => "password",
+            Self::Invisible => "invisible",
+            Self::Friends => "friends_only",
+        }
+    }
+
     /// Reads what the database calls it.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
@@ -98,6 +123,32 @@ pub struct Moderation {
     pub ban: i32,
 }
 
+/// What the owner of a room chose about people who do nothing. A time stays known while it is switched
+/// off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Idling {
+    /// Whether they fall asleep after a time of the room's own.
+    pub sleeps: bool,
+    /// After how many seconds.
+    pub sleeps_after: i32,
+    /// Whether they are sent out after a time of the room's own.
+    pub leaves: bool,
+    /// After how many seconds.
+    pub leaves_after: i32,
+}
+
+impl Idling {
+    /// What of it is switched on.
+    #[must_use]
+    pub fn choice(self) -> IdleChoice {
+        let seconds = |seconds: i32| u32::try_from(seconds).unwrap_or(0);
+        IdleChoice {
+            sleep_after_seconds: self.sleeps.then(|| seconds(self.sleeps_after)),
+            leave_after_seconds: self.leaves.then(|| seconds(self.leaves_after)),
+        }
+    }
+}
+
 /// The group a room belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoomGroup {
@@ -146,6 +197,8 @@ pub struct RoomRecord {
     pub is_staff_pick: bool,
     /// Whether others may bring pets.
     pub allows_pets: bool,
+    /// Whether the pets of others may eat what there is in it.
+    pub feeds_pets: bool,
     /// Whether no pet in it says anything.
     pub silences_pets: bool,
     /// Who may trade in it.
@@ -177,7 +230,9 @@ pub struct RoomRecord {
     /// Whether stepping onto the door leaves.
     pub leaves_by_door: bool,
     /// How long its people may do nothing.
-    pub idling: IdleChoice,
+    pub idling: Idling,
+    /// Whether it is hidden for what is in it on loan from a builders' club.
+    pub is_locked_for_loans: bool,
     /// Whom its owner lets at its wired boxes, if they have said so.
     pub wired: Option<Masks>,
 }

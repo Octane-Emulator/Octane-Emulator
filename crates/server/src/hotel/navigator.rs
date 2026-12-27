@@ -87,7 +87,7 @@ impl Hotel {
             let categories = self.directory.categories_for(guest.account.rank.id);
             let people_in = |category| {
                 self.crowds()
-                    .filter(|(_, room, _)| room.category == category)
+                    .filter(|(_, room, _)| room.record.category == category)
                     .fold(0_i32, |sum, (_, _, people)| sum.saturating_add(people))
             };
             session.send(packet::people(&categories, people_in));
@@ -272,7 +272,7 @@ impl Hotel {
         let here = guest.stay().map(|stay| stay.room);
         let rooms: Vec<i32> = self
             .crowds()
-            .filter(|&(room, open, people)| people < open.max_users && Some(room) != here)
+            .filter(|&(room, open, people)| people < open.record.max_users && Some(room) != here)
             .map(|(room, _, _)| room)
             .collect();
         let categories = self.directory.categories_for(guest.account.rank.id);

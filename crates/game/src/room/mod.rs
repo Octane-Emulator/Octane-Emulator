@@ -41,6 +41,7 @@ mod ground;
 mod intent;
 mod ledger;
 mod order;
+mod revision;
 mod rights;
 mod survey;
 mod visitor;
@@ -58,6 +59,7 @@ pub use idle::{IdleChoice, IdleRules};
 pub use ledger::{Entry, Ledger};
 pub use order::{Force, Order, Shove};
 pub use profile::Profile;
+pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
@@ -531,10 +533,13 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             }
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
+            Command::ReturnTo(user) => self.return_to(user),
+            Command::Entitle(visit, rights, wired) => self.entitle(visit, rights, wired),
             Command::Order(visit, order) => self.order(visit, order),
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
             Command::Survey(visit, question) => self.survey(visit, question),
             Command::AllowDiagonals(allowed) => self.ground.allow_diagonals(allowed),
+            Command::Revise(revision) => self.revise(*revision),
             Command::PlaceBot(visit, bot, at, licence) => self.place_bot(visit, *bot, at, licence),
             Command::MoveBot(visit, bot, to, facing) => self.move_bot(visit, bot, to, facing),
             Command::TakeBot(visit, bot, licence) => self.take_bot(visit, bot, licence),

@@ -1,10 +1,11 @@
 //! Rooms, and what somebody is to one.
 
 use mysql::{PooledConn, params};
-use polaris_game::IdleChoice;
 use polaris_persistence::Prepared;
 
-use super::{Access, Chat, GroupRank, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing};
+use super::{
+    Access, Chat, GroupRank, Idling, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing,
+};
 use crate::bot::Visitor;
 use crate::store::{Columns, StoreError};
 use crate::wired::Masks;
@@ -190,6 +191,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         is_public: row.flag("is_public")?,
         is_staff_pick: row.flag("is_staff_picked")?,
         allows_pets: row.flag("allow_other_pets")?,
+        feeds_pets: row.flag("allow_other_pets_eat")?,
         silences_pets: row.flag("mute_all_pets")?,
         trade_mode: row.get("trade_mode")?,
         group: group(row)?,
@@ -219,14 +221,13 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         allows_diagonals: row.flag("move_diagonally")?,
         allows_underpass: row.flag("allow_underpass")?,
         leaves_by_door: row.flag("leave_on_door_tile")?,
-        idling: IdleChoice {
-            sleep_after_seconds: choice(row, "idle_sleep_enabled", "idle_sleep_timeout_seconds")?,
-            leave_after_seconds: choice(
-                row,
-                "idle_autokick_enabled",
-                "idle_autokick_timeout_seconds",
-            )?,
+        idling: Idling {
+            sleeps: row.flag("idle_sleep_enabled")?,
+            sleeps_after: row.get("idle_sleep_timeout_seconds")?,
+            leaves: row.flag("idle_autokick_enabled")?,
+            leaves_after: row.get("idle_autokick_timeout_seconds")?,
         },
+        is_locked_for_loans: row.flag("builders_club_trial_locked")?,
         wired: masks(row)?,
     }))
 }
@@ -267,16 +268,6 @@ fn group(row: &mut Columns) -> Result<Option<RoomGroup>, StoreError> {
 }
 
 /// How many seconds a room has chosen, if it has.
-fn choice(
-    row: &mut Columns,
-    is_chosen: &'static str,
-    seconds: &'static str,
-) -> Result<Option<u32>, StoreError> {
-    let is_chosen = row.flag(is_chosen)?;
-    let seconds: i32 = row.get(seconds)?;
-    Ok(is_chosen.then(|| u32::try_from(seconds).unwrap_or(0)))
-}
-
 /// `a;b` is two tags. One that is empty at the end is none, and one in the middle is one, as the
 /// reference implementation splits them.
 pub(crate) fn tags_of(tags: &str) -> Vec<String> {

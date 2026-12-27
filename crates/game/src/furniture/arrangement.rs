@@ -48,6 +48,12 @@ impl Arrangement {
         arrangement
     }
 
+    /// Whether people may walk under everything that is high enough from now on. A square is only
+    /// worked out again once something on it changes, as in the reference implementation.
+    pub const fn allow_underpass(&mut self, allowed: bool) {
+        self.allows_underpass = allowed;
+    }
+
     /// What stands on the floor, in the order of its numbers.
     pub fn floor_items(&self) -> impl ExactSizeIterator<Item = &FloorItem> + Clone {
         self.floor.values()

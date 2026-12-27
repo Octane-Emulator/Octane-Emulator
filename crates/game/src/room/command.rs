@@ -9,6 +9,7 @@ use super::chat::{Ears, Line, Presence};
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
 use super::profile::Profile;
+use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::survey::Question;
 use super::visitor::VisitId;
@@ -101,6 +102,11 @@ pub enum Command<C> {
     PickAll(VisitId),
     /// Somebody clears the room of what is not their own, if it is their room or their group's.
     EjectAll(VisitId),
+    /// Everything of a user's that is in the room goes back to them, but for notes on the wall. They need
+    /// not be there.
+    ReturnTo(i32),
+    /// What somebody may do in the room is something else from now on.
+    Entitle(VisitId, Rights, WiredPass),
     /// Somebody is made to do something.
     Order(VisitId, Order),
     /// Somebody makes somebody else go somewhere: the first the second.
@@ -109,6 +115,8 @@ pub enum Command<C> {
     Survey(VisitId, Question),
     /// Whether people may walk diagonally from now on.
     AllowDiagonals(bool),
+    /// The owner has changed how the room is set up.
+    Revise(Box<Revision>),
     /// Somebody puts a bot of theirs in the room. The [`Ledger`](super::Ledger) says what became of
     /// it, as for furniture.
     PlaceBot(VisitId, Box<Bot>, Position, Licence),

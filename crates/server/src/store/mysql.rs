@@ -18,6 +18,8 @@ use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Whereabouts, table as pets};
 use crate::room::estate::{NewRoom, table as estate};
+use crate::room::regime::{Named, table as regime};
+use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
 
 /// Answers from the hotel's database.
@@ -322,8 +324,48 @@ impl Store for MySqlStore {
         estate::classify(&mut self.database.conn()?, room, category, trade_mode)
     }
 
+    fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError> {
+        settings::save(&mut self.database.conn()?, room)
+    }
+
     fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError> {
         estate::like(&mut self.database.conn()?, room, user)
+    }
+
+    fn right_holders(&self, room: i32) -> Result<Vec<Named>, StoreError> {
+        regime::right_holders(&mut self.database.conn()?, room)
+    }
+
+    fn give_rights(&self, room: i32, user: i32) -> Result<(), StoreError> {
+        regime::give_rights(&mut self.database.conn()?, room, user)
+    }
+
+    fn take_rights(&self, room: i32, user: i32) -> Result<bool, StoreError> {
+        regime::take_rights(&mut self.database.conn()?, room, user)
+    }
+
+    fn take_all_rights(&self, room: i32) -> Result<Vec<i32>, StoreError> {
+        regime::take_all_rights(&mut self.database.conn()?, room)
+    }
+
+    fn banned_from(&self, room: i32, now: i64) -> Result<Vec<Named>, StoreError> {
+        regime::banned(&mut self.database.conn()?, room, now)
+    }
+
+    fn ban_from(&self, room: i32, user: i32, until: i64) -> Result<(), StoreError> {
+        regime::ban(&mut self.database.conn()?, room, user, until)
+    }
+
+    fn pardon(&self, room: i32, user: i32) -> Result<(), StoreError> {
+        regime::pardon(&mut self.database.conn()?, room, user)
+    }
+
+    fn rank_of(&self, user: i32) -> Result<Option<i32>, StoreError> {
+        regime::rank_of(&mut self.database.conn()?, user)
+    }
+
+    fn friend(&self, user: i32, friend: i32) -> Result<Option<String>, StoreError> {
+        regime::friend(&mut self.database.conn()?, user, friend)
     }
 
     fn set_home(&self, user: i32, room: i32) -> Result<(), StoreError> {

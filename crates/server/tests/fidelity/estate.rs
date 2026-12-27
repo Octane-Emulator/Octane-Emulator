@@ -9,14 +9,7 @@ use serde_json::Value;
 
 use super::hex;
 
-/// The answers, which only the emulator writes. They are looked for where the others are, unless this
-/// variable says where else.
-fn golden() -> String {
-    let path = std::env::var("POLARIS_ESTATE_GOLDEN").unwrap_or_else(|_| {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/estate.txt").to_owned()
-    });
-    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"))
-}
+const GOLDEN: &str = include_str!("../golden/estate.txt");
 
 fn number(of: &Value) -> i32 {
     of.as_i64().unwrap().try_into().unwrap()
@@ -98,10 +91,9 @@ fn told_of(of: &Value) -> Vec<Packet> {
 }
 
 #[test]
-#[ignore = "golden/estate.txt is still to be added; POLARIS_ESTATE_GOLDEN may name it meanwhile"]
 fn whoever_wishes_for_a_room_is_told_what_they_are_there() {
     let mut compared = 0;
-    for line in golden().lines().filter(|line| !line.starts_with('#')) {
+    for line in GOLDEN.lines().filter(|line| !line.starts_with('#')) {
         let fields: Vec<&str> = line.split('\t').collect();
         let id = |field: usize| fields[field].parse::<i32>().unwrap();
         let (told, expected) = match fields[0] {

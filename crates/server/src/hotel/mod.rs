@@ -18,7 +18,9 @@ mod furniture;
 mod ledger;
 mod navigator;
 mod pets;
+mod regime;
 mod rooms;
+mod settings;
 mod wired;
 
 use std::collections::{HashMap, HashSet};
@@ -45,12 +47,15 @@ use crate::pet::{Fauna, Whereabouts};
 use crate::room::door::PasswordTries;
 use crate::room::estate::Founding;
 use crate::room::occupant::Occupant;
+use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::store::{Desk, Login, Store, StoreError};
 pub use belongings::Belongings;
 pub use estate::Cleared;
-pub use rooms::{Found, Interior, Lookup};
+pub use regime::{Decree, Roll};
+pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
+pub use settings::Change;
 
 /// How many threads ask the database. What waits there waits for the network, not for a processor.
 const CLERKS: usize = 8;
@@ -156,6 +161,34 @@ pub enum Message {
         room: i32,
         /// What came of it.
         cleared: Result<Cleared, StoreError>,
+    },
+    /// A change to a room has been written down, if it could be.
+    RoomChanged {
+        /// The connection of whoever changed it.
+        id: ConnectionId,
+        /// What is different.
+        change: Change,
+        /// Whether it is written down.
+        written: Result<(), StoreError>,
+    },
+    /// Who has rights in a room, or is banned from it, has been looked up.
+    RollRead {
+        /// Which connection.
+        id: ConnectionId,
+        /// Which room.
+        room: i32,
+        /// Which of the two.
+        roll: Roll,
+        /// Who.
+        people: Result<Vec<Named>, StoreError>,
+    },
+    /// Something about who may do what in a room has been written down, if it could be. `None` when
+    /// nothing came of it.
+    Decreed {
+        /// Which room.
+        room: i32,
+        /// What.
+        decree: Result<Option<Decree>, StoreError>,
     },
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
@@ -388,6 +421,18 @@ impl Hotel {
             Message::RoomsCounted { id, count, most } => self.rooms_counted(id, count, most),
             Message::RoomFounded { id, founding, most } => self.room_founded(id, founding, most),
             Message::RoomDeleted { room, cleared } => self.room_deleted(room, cleared),
+            Message::RoomChanged {
+                id,
+                change,
+                written,
+            } => self.room_changed(id, change, written),
+            Message::RollRead {
+                id,
+                room,
+                roll,
+                people,
+            } => self.roll_read(id, room, roll, people),
+            Message::Decreed { room, decree } => self.decreed(room, decree, now),
             Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
@@ -546,6 +591,7 @@ impl Hotel {
             Request::ChooseBubble(bubble, size) => self.choose_bubble(id, bubble, size, now),
             Request::LeaveRoom => self.leave_room(id),
             Request::Estate(request) => self.see_to_rooms(id, request, now),
+            Request::Regime(request) => self.keep_order(id, request, now),
             Request::Navigator(request) => self.navigate(id, request, now),
         }
     }
