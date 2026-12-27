@@ -329,6 +329,15 @@ fn a_guest_clears_out_only_what_is_theirs() {
 }
 
 #[test]
+fn what_somebody_put_down_goes_back_to_them_but_the_notes() {
+    let (mut room, pages) = room_with(cluttered(), Limits::default());
+    room.apply(Command::ReturnTo(1));
+    assert_eq!(cleared(&pages), [(1, vec![1, 4])]);
+    room.apply(Command::ReturnTo(1));
+    assert_eq!(cleared(&pages), []);
+}
+
+#[test]
 fn owners_and_group_admins_send_home_what_is_not_their_own() {
     for rights in [Rights::Owner, Rights::GroupAdmin] {
         let (mut room, pages) = room_with(cluttered(), Limits::default());

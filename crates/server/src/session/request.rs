@@ -10,6 +10,7 @@ use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::estate::{self, EstateRequest};
 use super::navigator::{self, NavigatorRequest};
+use super::regime::{self, RegimeRequest};
 use crate::chat::{Said, Tone};
 use crate::wired::form;
 
@@ -99,9 +100,9 @@ pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
             Some(Duration::from_millis(500))
         }
         RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
-        _ => match navigator::pause_after(header) {
-            None => estate::pause_after(header),
-            pause => pause,
+        _ => match (navigator::pause_after(header), regime::pause_after(header)) {
+            (None, None) => estate::pause_after(header),
+            (Some(pause), _) | (None, Some(pause)) => Some(pause),
         },
     }
 }
@@ -217,6 +218,8 @@ pub enum Request {
     LeaveRoom,
     /// It asks something about rooms as things to have.
     Estate(EstateRequest),
+    /// It asks something about who may do what in a room.
+    Regime(RegimeRequest),
     /// It wants something for its navigator.
     Navigator(NavigatorRequest),
     /// It is going.
@@ -349,6 +352,9 @@ impl Request {
 fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = NavigatorRequest::read(header, body)? {
         return Ok(Some(Request::Navigator(request)));
+    }
+    if let Some(request) = RegimeRequest::read(header, body)? {
+        return Ok(Some(Request::Regime(request)));
     }
     Ok(EstateRequest::read(header, body)?.map(Request::Estate))
 }

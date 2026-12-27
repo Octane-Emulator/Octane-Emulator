@@ -31,6 +31,7 @@ use crate::furniture::{Article, StoredItem};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Whereabouts};
 use crate::room::estate::NewRoom;
+use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
 
 /// Where somebody is calling from.
@@ -327,6 +328,69 @@ pub trait Store: Send + Sync + 'static {
         bubble: i32,
         text_size: Option<i32>,
     ) -> Result<(), StoreError>;
+
+    /// Who has been given rights in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn right_holders(&self, room: i32) -> Result<Vec<Named>, StoreError>;
+
+    /// Notes that somebody has been given rights in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn give_rights(&self, room: i32, user: i32) -> Result<(), StoreError>;
+
+    /// Notes that somebody has no rights in a room any more. Says whether they had any.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn take_rights(&self, room: i32, user: i32) -> Result<bool, StoreError>;
+
+    /// Notes that nobody has rights in a room any more. Says who had any.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn take_all_rights(&self, room: i32) -> Result<Vec<i32>, StoreError>;
+
+    /// Who is banned from a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn banned_from(&self, room: i32, now: i64) -> Result<Vec<Named>, StoreError>;
+
+    /// Notes that somebody is banned from a room, unless they are for as long already.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn ban_from(&self, room: i32, user: i32, until: i64) -> Result<(), StoreError>;
+
+    /// Notes that somebody is not banned from a room any more.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn pardon(&self, room: i32, user: i32) -> Result<(), StoreError>;
+
+    /// The rank of a user, who need not be in the hotel. `None` when there is no such user.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn rank_of(&self, user: i32) -> Result<Option<i32>, StoreError>;
+
+    /// What a friend of a user is called. `None` when they are not one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn friend(&self, user: i32, friend: i32) -> Result<Option<String>, StoreError>;
 
     /// Every rank there is.
     ///

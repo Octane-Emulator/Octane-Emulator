@@ -5,6 +5,7 @@ pub mod packet;
 mod estate;
 mod latency;
 mod navigator;
+mod regime;
 mod request;
 
 use std::collections::HashMap;
@@ -20,6 +21,7 @@ use polaris_session::Visitor;
 pub use estate::EstateRequest;
 pub use latency::Latency;
 pub use navigator::NavigatorRequest;
+pub use regime::RegimeRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
 
@@ -178,6 +180,8 @@ pub(crate) struct Stay {
     pub(crate) room: i32,
     /// As what the room knows them.
     pub(crate) visit: VisitId,
+    /// What they are to it.
+    pub(crate) standing: Standing,
     /// What they may do there.
     pub(crate) rights: Rights,
     /// Whether they may still like it.

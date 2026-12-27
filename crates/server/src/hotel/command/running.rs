@@ -48,7 +48,7 @@ impl Hotel {
         };
         let room = by.room;
         if let Some(open) = self.open.get_mut(&room) {
-            open.max_users = max;
+            open.record.max_users = max;
         }
         self.desk
             .note(key(room), "how many people fit in a room", move |store| {
@@ -112,7 +112,7 @@ impl Hotel {
         let is_theirs = self
             .open
             .get(&by.room)
-            .is_some_and(|open| open.owner == by.user);
+            .is_some_and(|open| open.record.owner_id == by.user);
         let closes_any = self
             .guest(by.id)
             .is_some_and(|guest| guest.account.rank.holds(CLOSES_ROOMS));

@@ -17,6 +17,7 @@ mod estate;
 mod inventory;
 mod navigator;
 mod pets;
+mod regime;
 mod settings;
 mod wired;
 
@@ -394,6 +395,7 @@ fn a_room_is_described_the_same() {
             entering: it.entering,
             asked: it.asked,
             people: it.people,
+            is_muted: false,
             standing: it.standing,
             rights: it.rights,
             timezone: "Europe/Rome",

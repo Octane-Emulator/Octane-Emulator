@@ -16,6 +16,7 @@ mod estate;
 mod fixture;
 mod navigator;
 mod pets;
+mod regime;
 mod settings;
 mod tables;
 mod wired;

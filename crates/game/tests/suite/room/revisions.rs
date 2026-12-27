@@ -1,7 +1,9 @@
 //! What changes for the people in a room once its owner has set it otherwise.
 
 use polaris_game::room::Revision;
-use polaris_game::{Command, Departure, IdleRules, Layout, Rights, Room, Rules, Settings, Voice};
+use polaris_game::{
+    Command, Departure, IdleRules, Layout, Rights, Room, Rules, Settings, Voice, WiredPass,
+};
 use polaris_runtime::Room as _;
 
 use super::stage::{Ear, arrival, at, bare, enter, line, room_with, settle, tick};
@@ -121,4 +123,19 @@ fn the_door_keeps_people_in_from_then_on() {
     settle(&mut room, visit, at(0, 1));
     tick(&mut room);
     assert!(!ear.take().contains(&"hotel view".to_owned()));
+}
+
+#[test]
+fn everybody_sees_that_somebody_has_other_rights() {
+    let mut room = room_with(Settings::default());
+    let (visit, ear) = enter(&mut room, 1);
+    settle(&mut room, visit, at(1, 1));
+    ear.take();
+    room.apply(Command::Entitle(visit, Rights::Given, WiredPass::default()));
+    tick(&mut room);
+    let told = ear.take();
+    assert!(
+        told.iter().any(|line| line.contains("flatctrl 1")),
+        "{told:?}"
+    );
 }

@@ -29,15 +29,7 @@ pub enum Change {
 impl Hotel {
     /// Shows somebody how a room is set, which has been looked up, if they have rights in it.
     pub(super) fn show_settings(&self, id: ConnectionId, room: &RoomRecord, standing: Standing) {
-        let Some(guest) = self.guest(id) else {
-            return;
-        };
-        let is_owner = standing.rights(room, &guest.account.rank) == Rights::Owner;
-        // What somebody may do through the group of a room, they may only while they are there.
-        let has_rights_there = guest
-            .stay()
-            .is_some_and(|stay| stay.room == room.id && stay.rights != Rights::None);
-        if is_owner || standing.has_rights || has_rights_there {
+        if self.has_rights_in(id, room, standing) {
             self.tell(id, packet::settings(room));
         }
     }

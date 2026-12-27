@@ -533,6 +533,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             }
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
+            Command::ReturnTo(user) => self.return_to(user),
+            Command::Entitle(visit, rights, wired) => self.entitle(visit, rights, wired),
             Command::Order(visit, order) => self.order(visit, order),
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
             Command::Survey(visit, question) => self.survey(visit, question),

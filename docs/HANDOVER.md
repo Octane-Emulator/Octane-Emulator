@@ -18,23 +18,19 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-Two parts of rooms: making and deleting them, favourites and likes ("Having rooms" in ARCHITECTURE.md), and
-the window with their settings ("How a room is set").
+Rights, kicks, bans and mutes in a room ("Who may do what in a room" in ARCHITECTURE.md). Before that making
+and deleting rooms, favourites and likes, and the window with their settings.
 
 ## In progress
 
-Two files with the emulator's answers are still to be added by hand to `crates/server/tests/golden/`. Until
-then their tests in `tests/fidelity/` are ignored, and a variable can name the file instead. Once they are
-there, take the `#[ignore]` off and use `include_str!` as the others do.
-
-| File | Test | Variable |
-|---|---|---|
-| `estate.txt` | `estate.rs` | `POLARIS_ESTATE_GOLDEN` |
-| `settings.txt` | `settings.rs` | `POLARIS_SETTINGS_GOLDEN` |
+The emulator's answers for rights, kicks, bans and mutes are made and agree, but `regime.txt` still has to be
+put in `crates/server/tests/golden/` by somebody who may. Then take the two `#[ignore]`s out of
+`crates/server/tests/fidelity/regime.rs` and have it `include_str!` the file, as `settings.rs` beside it does.
+Until then `POLARIS_REGIME_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored` holds to it.
 
 ## Next, as proposed
 
-1. The rest of rooms: rights, kicks, bans and mutes; then the doorbell and the queue.
+1. The rest of rooms: the doorbell and the queue.
 2. Friends and messages.
 3. Money, the shop and trading. Everything that pays out waits for this.
 4. Guilds and their forums (`badge` can draw theirs already).

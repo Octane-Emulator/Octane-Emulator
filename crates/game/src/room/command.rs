@@ -102,6 +102,11 @@ pub enum Command<C> {
     PickAll(VisitId),
     /// Somebody clears the room of what is not their own, if it is their room or their group's.
     EjectAll(VisitId),
+    /// Everything of a user's that is in the room goes back to them, but for notes on the wall. They need
+    /// not be there.
+    ReturnTo(i32),
+    /// What somebody may do in the room is something else from now on.
+    Entitle(VisitId, Rights, WiredPass),
     /// Somebody is made to do something.
     Order(VisitId, Order),
     /// Somebody makes somebody else go somewhere: the first the second.

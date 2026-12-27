@@ -5,6 +5,7 @@
 
 pub mod estate;
 pub mod packet;
+pub mod regime;
 pub mod settings;
 
 pub(crate) mod door;

@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 313 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 315 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 342 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 360 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -331,7 +331,7 @@ with a wish is not answered at all, since a client would not have let it be aske
 | A room without any floor plan | can be deleted | cannot be: it is not a room to this hotel |
 | Trying to delete a room of somebody else | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
 
-Not here yet: giving and taking rights, kicks, bans and mutes, quests and plugins that hear of a new room.
+Not here yet: quests and plugins that hear of a new room.
 
 ## How a room is set
 
@@ -358,9 +358,38 @@ once something on it changes; and turning pets away sends home all but the owner
 | A category that is not theirs | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
 | Whoever did nothing for longer than the new time | never falls asleep | falls asleep at once |
 
-Not here yet: letting in who waits for a full room when more fit in, which comes with the queue. Who may
-mute, show out and ban is kept, and does something once one can. Whether the pets of others may eat is kept
-and shown, and does nothing in the emulator either.
+Not here yet: letting in who waits for a full room when more fit in, which comes with the queue. Whether the
+pets of others may eat is kept and shown, and does nothing in the emulator either.
+
+## Who may do what in a room
+
+Rights given and taken, and people shown out, banned and muted. Who may do that to whom is
+[`Party`](../crates/server/src/room/regime/mod.rs), which needs neither a database nor a room that is open,
+and is held to what the emulator's own handlers do in thousands of cases. What comes of it is in
+[`hotel/regime.rs`](../crates/server/src/hotel/regime.rs).
+
+**Whatever is to outlive the room is written down first.** Rights and bans go to the clerk who writes about
+that room, one after another, and only his answer changes anything or is told to anybody. For as long as the
+room is open it keeps what has become of people since it opened, so that whoever was looked up before a ban,
+and comes in after it, stays out all the same.
+
+What looks odd and is the emulator's: whoever is not in the room can only be given rights by a friend, and the
+room only hears of it if its owner is in the hotel and is their friend too; furniture goes back to whoever
+loses their rights if they are in the room, and to everybody who had any if all rights are taken at once; the
+hotel's staff can be banned by nobody, but only whoever tries to kick them is told so; a mute is only noticed
+on speaking; "for ever" is ten years; and nobody is told when nobody is banned.
+
+| | The emulator | Here |
+|---|---|---|
+| The lists of who has rights and who is banned | are in no particular order | go by name |
+| Rights or a ban that could not be written down | hold until the room closes | do not come about |
+| Somebody who is muted in a room | may still be when it is empty and somebody comes back | can speak once the room has closed |
+| Whoever is banned while their client puts the room up | gets in | is turned away |
+| A ban of somebody whose rank goes anywhere | is lifted when they come to the door | does nothing to them, and stays on the list until it ends |
+
+Not here yet: the Kick Wars switch, with which everybody may show out everybody; the height people build at,
+which their client is told with their rights; achievements for it, plugins that may stop it, and mutes by
+wired.
 
 ## The database of a hotel that already exists
 
@@ -532,8 +561,7 @@ Where this differs from the emulator, on purpose:
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
-An empty room asks its shard to close it after half a minute. Not here yet: who may come in at all
-(passwords, bans, doorbells, full rooms), teleporters, signs, the place people have among those with
+An empty room asks its shard to close it after half a minute. Not here yet: teleporters, signs, the place people have among those with
 most badges, which their client is told is none, and the reading of the client's own packets, which
 comes with joining this to `net` and `session`.
 
@@ -596,8 +624,7 @@ Where this differs from the emulator, on purpose:
 | A line cut to length in the middle of an emoji | ends in half of one | ends before it |
 | A copy with somebody's own words taken out | loses the line's colour | keeps it |
 
-Not here yet: mentions; furniture that listens; tents and places that mute; mutes by the
-owner of a room, but for the whole room at once; the ticket and the notice to staff
+Not here yet: mentions; furniture that listens; tents and places that mute; the ticket and the notice to staff
 that a reported word raises; and changing the words of a room or one's own.
 
 ## Commands
@@ -638,7 +665,7 @@ told the same, but for this:
 | The bubble of an answer | mostly the hotel's, now and then the asker's own | the hotel's |
 | That somebody stops typing | told twice | told once |
 | `:chatcolor` without a number | only written down | the client is told as well |
-| Somebody who is summoned | is put in the room, and once more when their client comes to it | is let past the door when their client comes to it, within half a minute |
+| Somebody who is summoned | is put in the room, and once more when their client comes to it | is let past the door when their client comes to it, within half a minute, unless they are banned |
 | Somebody who is kicked again while they walk to the door | has longer to get there | has not |
 | Somebody who has lain down by a command | can no longer turn, nor lie on a bed as others do | can |
 | Somebody who dances and does nothing else | never falls asleep | falls asleep once they stop |
