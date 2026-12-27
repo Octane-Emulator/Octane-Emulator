@@ -350,6 +350,7 @@ impl<C: Client> Room<C> {
         for packet in floor.into_iter().flatten() {
             newcomer.client.send(&packet);
         }
+        self.warn_of_repeats(newcomer.visit);
     }
 
     fn walk(&mut self, visit: VisitId, to: Position) {

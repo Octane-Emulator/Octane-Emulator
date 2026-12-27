@@ -2,7 +2,7 @@
 //!
 //! A [box](crate::furniture::wired::Maker) makes a variable, and as long as it is in the room, people,
 //! furniture and the room itself can have it. Effects [change](changes) what they have, and all that does
-//! with a variable what depends on another [reads](reading) it here. What goes with an occasion is had by the
+//! with a variable what depends on another [reads](reading) it here. Some are [worked out](known) of others. What goes with an occasion is had by the
 //! [stacks](scopes) that go off then, and is gone when they are done.
 //!
 //! # At once
@@ -20,9 +20,12 @@ pub(super) mod changes;
 mod choosing;
 mod facts;
 pub(super) mod folds;
+mod known;
 mod listing;
+mod news;
 pub(super) mod reading;
 pub(super) mod scopes;
+mod wording;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,7 +34,8 @@ pub(super) use facts::setting::Strides;
 use super::event::Who;
 use super::{Wired, clock};
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Holder, Maker, Moments, Setup, Variable};
+pub use crate::furniture::wired::Held;
+use crate::furniture::wired::{Holder, Moments, Setup, Variable};
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
@@ -73,17 +77,6 @@ impl Keeper {
         let number = id.checked_mul(-2).filter(|_| id > 0)?;
         Some(Self::Somebody(number.checked_sub(1)?))
     }
-}
-
-/// What a variable is for something that has it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Held {
-    /// The number, if one goes with it.
-    pub number: Option<i32>,
-    /// When it was got, in seconds since 1970. The room has always had its own, so there is no saying.
-    pub since: i32,
-    /// When it changed last, in the same.
-    pub changed: i32,
 }
 
 /// What has to be remembered of the variables of a room for when it is closed.
@@ -184,14 +177,6 @@ impl Values {
 }
 
 impl Wired {
-    /// The variable a box makes for some sort of thing, if there is such a box and it has been named.
-    pub(super) fn maker(&self, id: ItemId, holder: Holder) -> Option<&Maker> {
-        match &**self.setup(id)? {
-            Setup::Maker(maker) if maker.of == holder && maker.is_named() => Some(maker),
-            _ => None,
-        }
-    }
-
     /// Whether what a box makes for some sort of thing is remembered for good.
     fn is_kept(&self, id: ItemId, holder: Holder) -> bool {
         let maker = self.maker(id, holder);

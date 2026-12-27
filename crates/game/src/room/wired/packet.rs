@@ -1,4 +1,4 @@
-//! What clients are told about furniture that wired moves, and whoever goes along with it.
+//! What clients are told about furniture that wired moves, whoever goes along with it, and what wired hears.
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
@@ -10,6 +10,7 @@ use crate::furniture::wired::Bend;
 const MOVEMENTS: Header = Header::new(3999);
 const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
+const NOTICE: Header = Header::new(1992);
 
 /// How many pieces or people a packet can say of that they do not go the usual way.
 pub(super) const MOST_BENT: usize = 1_000;
@@ -44,6 +45,26 @@ pub(super) enum Motion {
     Goes(Ride),
     /// Somebody turns where they are, by their number in the room.
     Turns(i32, Direction),
+}
+
+/// Whoever comes in is told that messages repeat what people say here. The texts are the client's.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub(super) fn repeats_words() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NOTICE, 128);
+    packet.write_string("wired.error")?;
+    let texts = [
+        ("image", "${image.library.url}album1584/WIRD1.png"),
+        ("message", "${room.error.wired.trigger_text_capture}"),
+    ];
+    packet.write_i32(i32::try_from(texts.len()).unwrap_or(i32::MAX));
+    for (name, text) in texts {
+        packet.write_string(name)?;
+        packet.write_string(text)?;
+    }
+    Packet::seal(packet)
 }
 
 /// Things move, in this order.

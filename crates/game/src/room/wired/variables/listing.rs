@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::furniture::wired::{Holder, Listed, Setup, packet};
+use crate::furniture::wired::{Holder, Listed, packet};
 use crate::room::Room;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::event::Who;
@@ -13,12 +13,8 @@ const AT_ONCE: usize = 100;
 impl<C: Client> Room<C> {
     /// The variables there are in the room, in the order clients list them in.
     fn listed(&self) -> Vec<Listed<'_>> {
-        let boxes = self.wired.boxes.iter();
-        let makers = boxes.filter_map(|(&id, placed)| match &*placed.setup {
-            Setup::Maker(maker) => Some((id, maker)),
-            _ => None,
-        });
-        Listed::all(makers, |holder, name| self.is_had_by_any(holder, name))
+        let made = self.known_variables();
+        Listed::all(made, |holder, name| self.is_had_by_any(holder, name))
     }
 
     /// Whether any furniture on the floor has something that is there by itself, or any pet. Nobody else is

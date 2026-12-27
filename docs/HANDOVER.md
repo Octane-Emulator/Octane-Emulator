@@ -20,9 +20,15 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-What there is to know of everything without a box having made a variable of it ("Wired" in ARCHITECTURE.md): reading and
-changing it, the selectors and filters that go by a variable, amounts that do, and furniture that falls. Before that the
-variables that boxes make, and whatever moves people.
+Messages that have things written into them, what is said and taken apart, and variables with levels, times and names
+("Wired" in ARCHITECTURE.md): seven extras, all about texts and what is worked out of a variable. Before that what there
+is to know of everything without a box having made a variable of it, and furniture that falls.
+
+What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
+has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
+
+An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those that
+hold in all of a room, and those for lists, are not here yet.
 
 `furniture/wired/variable/built_in.rs` says what there is and what can be done with it, and `room/wired/variables/facts/`
 what it is worth. Something new the hotel comes to have, such as teams or trades, is read there, and its row is on the
@@ -44,8 +50,9 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next are links, and variables with texts and
-levels. After them bots, games and scores, rewards and chests, and the creator tools, with lists and tables of numbers.
+Wired, a block at a time and each in a pull request of its own. The next are links and what several rooms share: names in
+messages that hold in all of a room, variables that stand for others, and extras for more than their own stack. After them
+bots, games and scores, rewards and chests, and the creator tools, with lists and tables of numbers.
 
 ## Next, as proposed
 

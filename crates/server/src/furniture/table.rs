@@ -149,6 +149,7 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
             kind: Kind::of(&behaviour, &public_name, &name),
             drawing: Drawing::default(),
             name,
+            title: public_name,
         }),
     })
 }

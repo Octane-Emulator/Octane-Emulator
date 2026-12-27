@@ -1,6 +1,6 @@
 //! What variables are for whatever a box is about, and the conditions that ask for it.
 
-use super::{Held, Keeper};
+use super::Keeper;
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Age, Holder, Operand, Order, Quantifier, Subject, Variable};
 use crate::room::Room;
@@ -126,22 +126,15 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// What a variable that a box makes is for something, if it has it.
-    pub(super) fn held(&self, target: Target, variable: ItemId, scene: &Scene) -> Option<&Held> {
-        match target {
-            Target::Occasion => self.wired.scopes.get(scene.scope, variable),
-            Target::Lasting(keeper) => self.wired.values.get((keeper, variable)),
-        }
-    }
-
     /// Whether something has a variable. The room has all of its own.
     pub(super) fn has(&self, target: Target, variable: &Variable, scene: &Scene) -> bool {
         match variable {
             Variable::BuiltIn(name) => self.has_fact(target, name, scene),
-            Variable::Made(id) if target == Target::Lasting(Keeper::Room) => {
-                self.wired.maker(*id, Holder::Room).is_some()
+            Variable::Made(id) => {
+                let is_the_rooms = || self.wired.maker(*id, Holder::Room).is_some();
+                self.held(target, *id, scene).is_some()
+                    || (target == Target::Lasting(Keeper::Room) && is_the_rooms())
             }
-            Variable::Made(id) => self.held(target, *id, scene).is_some(),
         }
     }
 
@@ -157,8 +150,7 @@ impl<C: Client> Room<C> {
             Variable::BuiltIn(name) => return self.fact(target, name, scene),
             Variable::Made(id) => *id,
         };
-        let maker = self.wired.maker(id, target.holder())?;
-        if !maker.has_value {
+        if !self.known(id, target.holder())?.has_number {
             return None;
         }
         let number = self.held(target, id, scene).and_then(|held| held.number);
@@ -169,14 +161,17 @@ impl<C: Client> Room<C> {
         .map(i64::from)
     }
 
-    /// The number of a variable that a box makes, if something has it.
+    /// The number of a variable that a box makes, if something has it. The room has a number for all of its own,
+    /// also for what is worked out of one that nobody has set yet.
     pub(super) fn number_had(
         &self,
         target: Target,
         variable: ItemId,
         scene: &Scene,
     ) -> Option<i32> {
-        if !self.has(target, &Variable::Made(variable), scene) {
+        if target == Target::Lasting(Keeper::Room) {
+            self.known(variable, Holder::Room)?;
+        } else if !self.has(target, &Variable::Made(variable), scene) {
             return None;
         }
         let number = self
@@ -197,9 +192,9 @@ impl<C: Client> Room<C> {
                 i32::try_from(number).ok()
             }
             Variable::Made(id) => {
-                let maker = self.wired.maker(*id, what.holder)?;
+                let known = self.known(*id, what.holder)?;
                 let number = || self.number_had(target, *id, scene);
-                maker.has_value.then(number).flatten()
+                known.has_number.then(number).flatten()
             }
         };
         self.targets(what, scene).into_iter().find_map(number)
@@ -221,13 +216,11 @@ impl<C: Client> Room<C> {
             ..beside.clone()
         };
         let holder = of.holder;
-        if holder != Holder::Context && self.wired.maker(variable, holder).is_none() {
+        if holder != Holder::Context && self.known(variable, holder).is_none() {
             return None;
         }
-        let targets = self.targets(&of, scene).into_iter();
-        let named = Variable::Made(variable);
-        let mut numbers = targets.filter(|&target| self.has(target, &named, scene));
-        self.number_had(numbers.next()?, variable, scene)
+        let mut targets = self.targets(&of, scene).into_iter();
+        targets.find_map(|target| self.number_had(target, variable, scene))
     }
 
     /// The numbers that `with` stands for, for a box that is about `what`. There are none if it goes by a

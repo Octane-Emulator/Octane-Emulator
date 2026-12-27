@@ -13,12 +13,12 @@ be done: friends, the shop, guilds, moderation, games. It is a hotel to try thin
 |---|---:|---:|---:|
 | Requests of a client that are read | 94 | 719 | 13% |
 | `:commands` | 63 | 145 | 43% |
-| Wired boxes | 116 | 317 | 37% |
+| Wired boxes | 123 | 317 | 39% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 1021 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1055 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -56,7 +56,7 @@ There are 1021 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Triggers | 16 | 45 |
 | 🟡 | Effects | 35 | 123 |
 | 🟡 | Conditions | 26 | 90 |
-| 🟡 | Extras | 19 | 39 |
+| 🟡 | Extras | 26 | 39 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
@@ -67,10 +67,12 @@ People, furniture and rooms have variables, which boxes make, give, take, change
 those that are for good are still there when the room opens again. What there is to know of everything without a box
 is a variable as well: where somebody is, what they hold, how high a piece lies, what time it is. Boxes find, filter,
 count and move by them, and changing one does what it says. Furniture falls if it is told to.
+Points get people to levels, times come apart into days and hours, and numbers have names. Messages have all of
+that written into them, and what people say is taken apart into variables.
 
 Still to come, in this order:
 
-1. links, and variables with texts and levels
+1. links, and what several rooms share
 2. bots, games and scores
 3. rewards and chests
 4. the creator tools

@@ -25,6 +25,8 @@ pub struct Definition {
     pub sprite: i32,
     /// What it is called, which is never shown.
     pub name: String,
+    /// What people call it, if there is anything else.
+    pub title: String,
     /// Where it goes.
     pub mount: Mount,
     /// How many squares it takes across, unless it is turned.
@@ -52,6 +54,16 @@ pub struct Definition {
 }
 
 impl Definition {
+    /// What people read for it.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        if self.title.trim().is_empty() {
+            &self.name
+        } else {
+            &self.title
+        }
+    }
+
     /// Whether people can sit or lie on it.
     #[must_use]
     pub const fn is_for_rest(&self) -> bool {

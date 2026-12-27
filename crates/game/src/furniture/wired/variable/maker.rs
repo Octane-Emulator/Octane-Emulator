@@ -1,6 +1,7 @@
 //! Boxes that make variables.
 
 use super::Holder;
+use crate::furniture::wired::letters::{cut, length};
 
 /// The longest name a variable can have, in the client's units.
 const LONGEST_NAME: usize = 40;
@@ -143,19 +144,4 @@ fn joined(name: &str) -> String {
         }
     }
     joined
-}
-
-/// How long a text is in the client's units.
-fn length(text: &str) -> usize {
-    text.encode_utf16().count()
-}
-
-/// As much of a text as there is room for.
-fn cut(text: &str, most: usize) -> String {
-    let mut length = 0;
-    let fits = |character: &char| {
-        length += character.len_utf16();
-        length <= most
-    };
-    text.chars().take_while(fits).collect()
 }

@@ -1,22 +1,23 @@
 //! What a form goes by that is not on it.
 
 use super::{Fault, FormLimits};
-use crate::furniture::ItemId;
 use crate::furniture::wired::setup::Setup;
-use crate::furniture::wired::variable::{Holder, Maker, Subject, Variable};
+use crate::furniture::wired::variable::{Described, Holder, Maker, Subject, Variable};
 
 /// What holds for somebody who sets a box in a room.
 #[derive(Debug, Clone, Default)]
-pub struct Terms {
+pub struct Terms<'a> {
     /// How far people may go.
     pub(super) limits: FormLimits,
     /// Whether they may say who has rights in the room.
     may_give_rights: bool,
     /// The other boxes that make variables, and what those are.
-    makers: Vec<(ItemId, Maker)>,
+    makers: Vec<&'a Maker>,
+    /// The variables there are in the room.
+    known: Vec<Described<'a>>,
 }
 
-impl Terms {
+impl<'a> Terms<'a> {
     /// What holds where people may go this far, for somebody who may say who has rights in the room or may not.
     #[must_use]
     pub const fn new(limits: FormLimits, may_give_rights: bool) -> Self {
@@ -24,14 +25,15 @@ impl Terms {
             limits,
             may_give_rights,
             makers: Vec::new(),
+            known: Vec::new(),
         }
     }
 
     /// The same with what the other boxes of the room are set to.
     #[must_use]
-    pub fn beside<'a>(self, others: impl IntoIterator<Item = (ItemId, &'a Setup)>) -> Self {
-        let makers = others.into_iter().filter_map(|(id, setup)| match setup {
-            Setup::Maker(maker) => Some((id, maker.clone())),
+    pub fn beside(self, others: impl IntoIterator<Item = &'a Setup>) -> Self {
+        let makers = others.into_iter().filter_map(|setup| match setup {
+            Setup::Maker(maker) => Some(maker),
             _ => None,
         });
         Self {
@@ -40,9 +42,15 @@ impl Terms {
         }
     }
 
+    /// The same with the variables there are, whichever box makes them.
+    #[must_use]
+    pub fn knowing(self, known: Vec<Described<'a>>) -> Self {
+        Self { known, ..self }
+    }
+
     /// What the variables of the other boxes are called.
     pub(super) fn names(&self) -> Vec<&str> {
-        let names = self.makers.iter().map(|(_, maker)| maker.name.as_str());
+        let names = self.makers.iter().map(|maker| maker.name.as_str());
         names.collect()
     }
 
@@ -50,11 +58,23 @@ impl Terms {
     pub(super) fn knows(&self, of: Holder, variable: &Variable, has_number: bool) -> bool {
         match variable {
             Variable::BuiltIn(name) => of.can_have(name),
-            Variable::Made(id) => self.makers.iter().any(|(other, maker)| {
-                let is_it = other == id && maker.of == of && maker.is_named();
-                is_it && (maker.has_value || !has_number)
-            }),
+            Variable::Made(_) => self
+                .described(of, variable)
+                .is_some_and(|known| known.has_number() || !has_number),
         }
+    }
+
+    /// Whether the numbers of one that a box makes are called something.
+    pub(super) fn has_names(&self, of: Holder, variable: &Variable) -> bool {
+        let known = self.described(of, variable);
+        known.is_some_and(Described::has_names)
+    }
+
+    fn described(&self, of: Holder, variable: &Variable) -> Option<&Described<'a>> {
+        let Variable::Made(id) = variable else {
+            return None;
+        };
+        self.known.iter().find(|known| known.is(*id, of))
     }
 
     /// Whether the room remembers as many variables of some sort for good as it may.
@@ -68,7 +88,7 @@ impl Terms {
         let same = self
             .makers
             .iter()
-            .filter(|(_, maker)| maker.of == holder && maker.lasts.is_kept());
+            .filter(|maker| maker.of == holder && maker.lasts.is_kept());
         same.count() >= most
     }
 

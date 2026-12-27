@@ -408,7 +408,7 @@ impl<C: Client> Room<C> {
         self.tell_words(replies);
     }
 
-    fn tell_words(&mut self, lines: Vec<Words>) {
+    pub(super) fn tell_words(&mut self, lines: Vec<Words>) {
         for words in lines {
             match words {
                 Words::Message(visit, packet) => {

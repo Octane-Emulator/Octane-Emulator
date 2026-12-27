@@ -150,8 +150,8 @@ impl<C: Client> Room<C> {
                 return Some(if rank.is_by_number() { number } else { 0 });
             }
         };
-        let maker = self.wired.maker(id, target.holder())?;
-        if rank.is_by_number() && !maker.has_value {
+        let known = self.known(id, target.holder())?;
+        if rank.is_by_number() && !known.has_number {
             return None;
         }
         let held = self.held(target, id, scene)?;

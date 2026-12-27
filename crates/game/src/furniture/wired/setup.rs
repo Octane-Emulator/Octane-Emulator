@@ -3,6 +3,7 @@
 //! Each kind of box has a variant with just what can be set on one, so that a [`Setup`] says by itself
 //! what [kind](Setup::kind) of box it is for.
 
+use super::catching::Catcher;
 use super::flight::{Curve, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::path::{Detour, Heading, Turn};
@@ -11,8 +12,10 @@ use super::selector::{Comparison, Filter, Selector, Sought};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
 use super::variable::{
-    Age, Holder, Maker, Operand, Operation, Order, Ranking, Subject, VariableWatch,
+    Age, Calendar, Captions, Holder, Levels, Maker, Operand, Operation, Order, Ranking, Subject,
+    VariableWatch,
 };
+use super::wording::{Insert, Written};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
 
@@ -860,6 +863,16 @@ pub enum Extra {
     Filter(Filter),
     /// Only the first of what selectors have found is left, in the order of a variable.
     Rank(Ranking),
+    /// Something is written into messages.
+    Insert(Insert),
+    /// What is said in some place is a variable.
+    Catch(Catcher),
+    /// What the numbers of a variable are called.
+    Captions(Captions),
+    /// How far one gets with them.
+    Levels(Levels),
+    /// What they say as times.
+    Calendar(Calendar),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -1035,6 +1048,7 @@ impl Setup {
                 Extra::OrEval { picks, .. } => has(picks),
                 Extra::Curve(curve) => has(&curve.furni),
                 Extra::Rank(ranking) => has(&ranking.amount.what.furni),
+                Extra::Insert(insert) => insert.picks().is_some_and(has),
                 Extra::Throw(throw) => throw.items.contains(&id),
                 _ => false,
             },
@@ -1085,6 +1099,11 @@ impl Setup {
                 Extra::OrEval { picks, .. } => drop_from(picks),
                 Extra::Curve(curve) => drop_from(&mut curve.furni),
                 Extra::Rank(ranking) => drop_from(&mut ranking.amount.what.furni),
+                Extra::Insert(insert) => {
+                    if let Some(picks) = insert.picks_mut() {
+                        drop_from(picks);
+                    }
+                }
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
                 _ => {}
             },
@@ -1346,6 +1365,15 @@ impl Deed {
         }
     }
 
+    /// Whether people read something that other things can be written into. Those that are told to do something
+    /// are told what was typed as it is, and yet it counts for them who that is about.
+    pub(crate) const fn is_worded(&self) -> bool {
+        matches!(
+            self,
+            Self::Say { .. } | Self::Kick { .. } | Self::Bid { .. }
+        )
+    }
+
     /// Whether it moves something a step at a time, after which it rests for half a second.
     pub(crate) const fn is_step(&self) -> bool {
         matches!(
@@ -1592,6 +1620,18 @@ impl Extra {
             ExtraKind::FilterPeople => Self::Filter(Filter::new(true)),
             ExtraKind::RankFurni => Self::Rank(Ranking::new(Holder::Furni)),
             ExtraKind::RankPeople => Self::Rank(Ranking::new(Holder::User)),
+            ExtraKind::InsertPeople => {
+                Self::Insert(Insert::fresh(Written::People(UserSource::Trigger)))
+            }
+            ExtraKind::InsertFurni => Self::Insert(Insert::fresh(Written::Furni(Picks::default()))),
+            ExtraKind::InsertNumber => Self::Insert(Insert::fresh(Written::Number {
+                what: Subject::default(),
+                in_words: false,
+            })),
+            ExtraKind::Catch => Self::Catch(Catcher::default()),
+            ExtraKind::Captions => Self::Captions(Captions::default()),
+            ExtraKind::Levels => Self::Levels(Levels::default()),
+            ExtraKind::Calendar => Self::Calendar(Calendar::default()),
         }
     }
 
@@ -1614,6 +1654,15 @@ impl Extra {
             Self::Filter(_) => ExtraKind::FilterPeople,
             Self::Rank(ranking) if matches!(ranking.of, Holder::Furni) => ExtraKind::RankFurni,
             Self::Rank(_) => ExtraKind::RankPeople,
+            Self::Insert(insert) => match insert.what {
+                Written::People(_) => ExtraKind::InsertPeople,
+                Written::Furni(_) => ExtraKind::InsertFurni,
+                Written::Number { .. } => ExtraKind::InsertNumber,
+            },
+            Self::Catch(_) => ExtraKind::Catch,
+            Self::Captions(_) => ExtraKind::Captions,
+            Self::Levels(_) => ExtraKind::Levels,
+            Self::Calendar(_) => ExtraKind::Calendar,
         }
     }
 

@@ -12,10 +12,12 @@
 
 pub mod sheet;
 
+mod catching;
 mod drawing;
 mod flight;
 mod form;
 mod kind;
+mod letters;
 mod path;
 mod push;
 mod selector;
@@ -23,7 +25,10 @@ mod setup;
 mod signal;
 mod source;
 mod variable;
+mod wording;
 
+pub use catching::Catcher;
+pub(crate) use catching::catch;
 pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Lastings, Terms};
 pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
@@ -42,8 +47,12 @@ pub use setup::{
 pub use signal::{Listening, Signal};
 pub use source::{FurniSource, Picks, Reach, Source, UserSource};
 pub use variable::{
-    Age, Having, Holder, Hunt, Lasting, Listed, Maker, Moments, NameFault, Operand, Operation,
-    Order, Origins, Rank, Ranking, Subject, Unit, Variable, VariableWatch,
+    Age, Calendar, Captions, Described, Having, Held, Holder, Hunt, Ladder, Lasting, Levels,
+    Listed, Maker, Moments, NameFault, Naming, Occasion, Operand, Operation, Order, Origins, Rank,
+    Ranking, Rise, Subject, Unit, Variable, VariableWatch,
 };
+pub(crate) use variable::{Part, PartId, Trimmings};
+pub(crate) use wording::{Draft, SAID, place};
+pub use wording::{Insert, InsertFault, Written};
 
 pub(crate) use setup::hundredths;

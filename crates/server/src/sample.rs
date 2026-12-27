@@ -119,6 +119,7 @@ pub fn article(id: i32) -> Article {
             id,
             sprite: id.saturating_add(1000),
             name: format!("box-{id}"),
+            title: String::new(),
             mount: Mount::Floor,
             width: 1,
             length: 1,

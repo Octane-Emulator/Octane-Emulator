@@ -13,8 +13,8 @@ const PICKS: i32 = 100;
 const SOURCES: i32 = 12;
 /// The most variables there are on one.
 const VARIABLES: i32 = 20;
-/// How long what is typed may be, in the client's units.
-const TEXT_LENGTH: usize = 1_024;
+/// How long what is typed may be, in the client's units. Of most boxes the room takes less.
+const TEXT_LENGTH: usize = 32_768;
 
 /// Reads the rest of a form for a box of some family. It is nothing if there is less of it than there
 /// should be, or more of anything on it than any form of the client's has.

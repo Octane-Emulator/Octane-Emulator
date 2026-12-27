@@ -3,11 +3,13 @@
 mod selector;
 mod terms;
 mod variable;
+mod wording;
 
 pub use terms::Terms;
 
 use super::flight::{Curve, Shape, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
+use super::letters::length;
 use super::path::{Detour, Heading, Turn};
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::setup::{
@@ -18,7 +20,8 @@ use super::setup::{
 use super::sheet;
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, UserSource, WHOLE_ROOM};
-use super::variable::{Holder, NameFault, Variable};
+use super::variable::{Captions, Holder, NameFault, Variable};
+use super::wording::InsertFault;
 use crate::floor::Direction;
 use crate::furniture::{Arrangement, Item, ItemId, Nature};
 
@@ -27,6 +30,10 @@ const LONGEST_DELAY: i32 = 120;
 
 /// The longest time the clocks can be compared with, in half seconds: a day.
 const LONGEST_TIME: i32 = 172_800;
+
+/// How long what is typed may be, in the client's units. What numbers are called has a limit of its own, which
+/// whoever typed it is told.
+const LONGEST_TEXT: usize = 1_024;
 
 /// A form as somebody has filled it in. What is not on the form of a box is not looked at.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -59,6 +66,8 @@ pub struct Form {
     pub message: String,
     /// What was typed, as somebody who is shown out may be told it.
     pub farewell: String,
+    /// What was typed, as numbers may be called in this hotel.
+    pub captions: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
     pub bubble: i32,
 }
@@ -150,6 +159,16 @@ pub enum Fault {
     Name(NameFault),
     /// The variable an extra is to go by is none, or none of those it can go by.
     Variable,
+    /// No variable was chosen for an extra that is about one.
+    NoVariable,
+    /// What was typed is no place in messages, or nothing that can be between two.
+    Insert(InsertFault),
+    /// More was typed for what numbers are called than there is room for.
+    TooManyCaptions,
+    /// That is about the column of a table, and there is no such number for one.
+    Column,
+    /// There is no such table.
+    NoColumn,
     /// The room remembers as many variables of that sort for good as it may.
     TooManyLasting,
     /// What was typed describes a variable in more than a name.
@@ -186,7 +205,9 @@ impl Fault {
             Self::NotConditions => "wiredfurni.error.condition_evaluation_furni".to_owned(),
             Self::NotAntennas => "You can only select antenna furni.".to_owned(),
             Self::NoReceivers => "wiredfurni.error.require_antenna_furni".to_owned(),
-            Self::TooMuchText => "wiredfurni.error.too_much_text".to_owned(),
+            Self::TooMuchText | Self::TooManyCaptions => {
+                "wiredfurni.error.too_much_text".to_owned()
+            }
             Self::NameTooLong => "wiredfurni.error.username_length".to_owned(),
             Self::TooManyNames => "wiredfurni.error.usernames_count".to_owned(),
             Self::Unsaid(SelectorKind::High) => {
@@ -221,6 +242,21 @@ impl Fault {
                 format!("wiredfurni.error.variables.name_{fault}")
             }
             Self::Variable => "wiredfurni.params.variables.validation.invalid_variable".to_owned(),
+            Self::NoVariable => {
+                "wiredfurni.params.variables.validation.missing_variable".to_owned()
+            }
+            Self::Insert(fault) => {
+                let fault = match fault {
+                    InsertFault::Length => "name_length",
+                    InsertFault::Syntax => "name_syntax",
+                    InsertFault::Reserved => "reserved",
+                    InsertFault::NothingBetween => "delimiter_empty",
+                    InsertFault::TooMuchBetween => "delimiter_length",
+                };
+                format!("wiredfurni.error.placeholder.{fault}")
+            }
+            Self::Column => "Array connector field is invalid.".to_owned(),
+            Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
             Self::Description => "Invalid variable definition metadata.".to_owned(),
             Self::Address => {
@@ -239,6 +275,7 @@ impl Fault {
     pub(super) const fn bound(self) -> Option<(&'static str, usize)> {
         Some(match self {
             Self::TooMuchText => ("limit", selector::NAMES_LENGTH),
+            Self::TooManyCaptions => ("limit", Captions::LONGEST),
             Self::NameTooLong => ("max_username_length", selector::NAME_LENGTH),
             Self::TooManyNames => ("max_usernames", selector::NAMES),
             _ => return None,
@@ -266,14 +303,17 @@ impl Form {
         &self,
         before: &Setup,
         arrangement: &Arrangement,
-        terms: &Terms,
+        terms: &Terms<'_>,
     ) -> Result<Setup, Fault> {
+        let kind = before.kind();
+        if kind != BoxKind::Extra(ExtraKind::Captions) && length(&self.text) > LONGEST_TEXT {
+            return Err(Fault::Malformed(kind.family()));
+        }
         let limits = terms.limits;
         let most = limits.picks.max(1);
         if self.picks.len() > most || self.second_picks.len() > most {
             return Err(Fault::TooManyPicks);
         }
-        let kind = before.kind();
         let reading = Reading {
             form: self,
             arrangement,
@@ -563,7 +603,7 @@ impl Reading<'_> {
         })
     }
 
-    fn deed(&self, kind: EffectKind, terms: &Terms) -> Result<Deed, Fault> {
+    fn deed(&self, kind: EffectKind, terms: &Terms<'_>) -> Result<Deed, Fault> {
         Ok(match kind {
             EffectKind::Toggle => Deed::Toggle {
                 picks: self.furni_kept()?,
@@ -994,7 +1034,7 @@ impl Reading<'_> {
         }
     }
 
-    fn extra(&self, kind: ExtraKind, before: &Setup, terms: &Terms) -> Result<Extra, Fault> {
+    fn extra(&self, kind: ExtraKind, before: &Setup, terms: &Terms<'_>) -> Result<Extra, Fault> {
         let number = |index: usize, otherwise: i32| self.number(index).unwrap_or(otherwise);
         Ok(match kind {
             ExtraKind::Random => Extra::random(number(1, 1), number(0, 0)),
@@ -1022,6 +1062,13 @@ impl Reading<'_> {
             ExtraKind::FilterPeople => Extra::Filter(self.filter(true)?),
             ExtraKind::RankFurni => Extra::Rank(self.ranking(Holder::Furni, terms)?),
             ExtraKind::RankPeople => Extra::Rank(self.ranking(Holder::User, terms)?),
+            ExtraKind::InsertPeople | ExtraKind::InsertFurni | ExtraKind::InsertNumber => {
+                Extra::Insert(self.insert(kind, terms)?)
+            }
+            ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
+            ExtraKind::Captions => Extra::Captions(self.captions()?),
+            ExtraKind::Levels => Extra::Levels(self.levels(before)?),
+            ExtraKind::Calendar => Extra::Calendar(self.calendar(before)),
             ExtraKind::Limit => {
                 let (times, window) = match before {
                     Setup::Extra(Extra::Limit { times, window }) => (*times, *window),

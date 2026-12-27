@@ -4,8 +4,8 @@
 //! a number that goes with it. A [box](Maker) makes one, and then it can be given, taken, changed, compared
 //! and waited for. Who has which is the running room's, in `room::wired`.
 //!
-//! Those that are there by themselves are only known by name so far: a box remembers that it was set to one,
-//! and does what it does where nobody has it.
+//! Extras that lie with the box say more about it: what its numbers [are called](Captions), and which
+//! variables are [worked out](part) of it.
 //!
 //! One has three names. It is stored as `custom:` and the box that makes it, or as `internal:` and what it
 //! is called, if it is there by itself. The client has a number for most of the latter, and otherwise says
@@ -13,10 +13,15 @@
 
 mod age;
 mod built_in;
+mod calendar;
+mod captions;
 mod choice;
+mod described;
+mod levels;
 mod listed;
 mod maker;
 mod operation;
+mod part;
 mod subject;
 mod watch;
 
@@ -27,10 +32,16 @@ use built_in::BuiltIn;
 use crate::furniture::ItemId;
 
 pub use age::{Age, Unit};
+pub use calendar::{Calendar, Occasion};
+pub(super) use captions::HARD_SPACE;
+pub use captions::{Captions, Naming};
 pub use choice::{Having, Rank, Ranking};
+pub use described::Described;
+pub use levels::{Ladder, Levels, Rise};
 pub use listed::Listed;
 pub use maker::{Lasting, Maker, NameFault};
 pub use operation::{Hunt, Operation, Order};
+pub(crate) use part::{Part, PartId, Trimmings};
 pub use subject::{Operand, Subject};
 pub use watch::{Moments, Origins, VariableWatch};
 
@@ -42,6 +53,17 @@ const NONE: &str = "n";
 
 /// The longest number the client writes for a box.
 const LONGEST_NUMBER: usize = 10;
+
+/// What a variable is for something that has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Held {
+    /// The number, if one goes with it.
+    pub number: Option<i32>,
+    /// When it was got, in seconds since 1970. The room has always had its own, so there is no saying.
+    pub since: i32,
+    /// When it changed last, in the same.
+    pub changed: i32,
+}
 
 /// Whose a variable is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
@@ -116,6 +138,11 @@ impl Holder {
     /// Whether something of some sort can have a variable that is there by itself, and boxes can ask for it.
     pub(super) fn can_have(self, name: &str) -> bool {
         built_in::find(self, name).is_some_and(BuiltIn::can_be_asked_for)
+    }
+
+    /// Whether a variable that is there by itself, and that something of some sort has, is a number.
+    pub(crate) fn has_number(self, name: &str) -> bool {
+        built_in::find(self, name).is_none_or(BuiltIn::has_number)
     }
 
     /// Whether the number of a variable that is there by itself, and that something of some sort has, can be

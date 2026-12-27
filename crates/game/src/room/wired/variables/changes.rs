@@ -1,6 +1,7 @@
 //! Variables being given, taken and changed, and the triggers that wait for it.
 
 use super::folds::Fold;
+use super::known::{Known, WorkedOut};
 use super::reading::{Pairing, References, Target};
 use super::{Held, Keeper, MOST_HELD, Place, VariableEntry, Varied};
 use crate::furniture::ItemId;
@@ -17,7 +18,7 @@ const DEEPEST: u32 = 10;
 ///
 /// Each but the first has two pictures, the second of which it shows if it shows the first already.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Sign {
+pub(super) enum Sign {
     /// The number is set, and is what it was.
     Same,
     /// It is less than it was.
@@ -32,7 +33,7 @@ enum Sign {
 
 impl Sign {
     /// What has become of a number.
-    fn of(before: i32, after: i32) -> Self {
+    pub(super) fn of(before: i32, after: i32) -> Self {
         match after.cmp(&before) {
             std::cmp::Ordering::Less => Self::Lowered,
             std::cmp::Ordering::Equal => Self::Same,
@@ -104,10 +105,13 @@ impl<C: Client> Room<C> {
         if is_shared && shared.is_none() {
             return;
         }
-        let Some(maker) = self.wired.maker(variable, what.holder) else {
+        let Some(Known {
+            has_number: has_value,
+            ..
+        }) = self.known(variable, what.holder)
+        else {
             return;
         };
-        let has_value = maker.has_value;
 
         let mut is_given = false;
         for target in self.targets(what, scene) {
@@ -157,7 +161,7 @@ impl<C: Client> Room<C> {
             return None;
         }
         let variable = by.made()?;
-        self.wired.maker(variable, Holder::Furni)?;
+        self.known(variable, Holder::Furni)?;
         let of = Subject {
             holder: Holder::Furni,
             ..what.clone()
@@ -215,8 +219,8 @@ impl<C: Client> Room<C> {
         let Some(variable) = what.made() else {
             return;
         };
-        let maker = self.wired.maker(variable, what.holder);
-        if !maker.is_some_and(|maker| maker.has_value) {
+        let known = self.known(variable, what.holder);
+        if !known.is_some_and(|known| known.is_set) {
             return;
         }
         let mut references = self.references_for(what, operation, by, scene);
@@ -244,7 +248,9 @@ impl<C: Client> Room<C> {
                 }
                 Target::Lasting(keeper) => match self.wired.folds.last_mut() {
                     Some(fold) => fold.add((keeper, variable), (operation, other)),
-                    None => self.set((keeper, variable), after),
+                    None => {
+                        self.set((keeper, variable), after);
+                    }
                 },
             }
             sign = sign.max(Some(Sign::of(before, after)));
@@ -286,7 +292,7 @@ impl<C: Client> Room<C> {
     /// that stack.
     pub(in crate::room::wired) fn unfold(&mut self, fold: Fold) {
         for (place, steps) in fold.sorted() {
-            let held = self.wired.values.get(place);
+            let held = self.kept(place);
             let number = held.and_then(|held| held.number).unwrap_or_default();
             let number = steps
                 .into_iter()
@@ -297,8 +303,12 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Gives something a variable, and says whether it did. It only gets one anew if that is wanted.
+    /// Gives something a variable, and says whether it did. It only gets one anew if that is wanted. What is
+    /// worked out of another cannot be given, but it is set if it is there.
     fn assign(&mut self, place: Place, number: Option<i32>, replaces: bool) -> bool {
+        if let Some(part) = self.part_at(place) {
+            return replaces && number.is_some_and(|number| self.set_part(part, number));
+        }
         let before = self.wired.values.get(place).copied();
         let has_too_many = self.wired.values.count(place.0) >= MOST_HELD;
         if (before.is_some() && !replaces) || (before.is_none() && has_too_many) {
@@ -311,12 +321,36 @@ impl<C: Client> Room<C> {
             changed: now,
         };
         self.write(place, held);
-        self.tell_triggers(place, before, Some(held));
+        self.tell_triggers(place, before, Some(held), now);
         true
     }
 
-    /// Sets the number of a variable that something has. The room has all of its own, if only from now on.
-    fn set(&mut self, place: Place, number: i32) {
+    /// A variable at some place that is worked out of another, and where that is.
+    fn part_at(&self, (keeper, variable): Place) -> Option<(Place, ItemId)> {
+        let WorkedOut { of, .. } = self.worked_out(variable, keeper.holder())?;
+        Some(((keeper, of), variable))
+    }
+
+    /// Sets what is worked out of a variable, which changes that. Says whether it did.
+    fn set_part(&mut self, (whole, part): (Place, ItemId), number: i32) -> bool {
+        let (keeper, _) = whole;
+        let held = self.wired.values.get(whole).copied();
+        let held = held.or_else(|| (keeper == Keeper::Room).then(Held::default));
+        let zone = &self.settings.wired.zone;
+        let is_worked_out = self.worked_out(part, keeper.holder());
+        let number = held.zip(is_worked_out).and_then(|(held, worked_out)| {
+            let before = held.number.unwrap_or_default();
+            worked_out.part.whole(before, number, zone)
+        });
+        number.is_some_and(|number| self.set(whole, number))
+    }
+
+    /// Sets the number of a variable that something has, and says whether it was another. The room has all of
+    /// its own, if only from now on.
+    fn set(&mut self, place: Place, number: i32) -> bool {
+        if let Some(part) = self.part_at(place) {
+            return self.set_part(part, number);
+        }
         let before = self.wired.values.get(place).copied();
         let before = before.or_else(|| {
             let is_the_rooms = place.0 == Keeper::Room;
@@ -324,11 +358,12 @@ impl<C: Client> Room<C> {
         });
         let maker = self.wired.maker(place.1, place.0.holder());
         let Some(before) = before.filter(|_| maker.is_some_and(|maker| maker.has_value)) else {
-            return;
+            return false;
         };
         let is_new = self.wired.values.get(place).is_none();
         let mut held = before;
-        if before.number != Some(number) || is_new {
+        let is_changed = before.number != Some(number) || is_new;
+        if is_changed {
             held = Held {
                 number: Some(number),
                 changed: self.wired.seconds(),
@@ -336,7 +371,9 @@ impl<C: Client> Room<C> {
             };
             self.write(place, held);
         }
-        self.tell_triggers(place, Some(before), Some(held));
+        let changed = if is_new { held.changed } else { before.changed };
+        self.tell_triggers(place, Some(before), Some(held), changed);
+        is_changed
     }
 
     /// Takes a variable from something, and says whether it had it.
@@ -347,7 +384,7 @@ impl<C: Client> Room<C> {
         if self.wired.is_kept(place.1, place.0.holder()) {
             self.note(VariableEntry::Lost(place.0, place.1));
         }
-        self.tell_triggers(place, Some(before), None);
+        self.tell_triggers(place, Some(before), None, 0);
         true
     }
 
@@ -358,63 +395,8 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Has the triggers go off that wait for what has become of a variable.
-    ///
-    /// Whatever an effect gives something counts as new to it, even if it had it, unless it is what it was
-    /// anyway. So does everything that is done to a variable because of that.
-    fn tell_triggers(
-        &mut self,
-        (keeper, variable): Place,
-        before: Option<Held>,
-        after: Option<Held>,
-    ) {
-        let number = |held: Held| held.number.unwrap_or_default();
-        let holder = keeper.holder();
-        let maker = self.wired.maker(variable, holder);
-        let has_value = maker.is_some_and(|maker| maker.has_value);
-        let is_giving = self.wired.values.is_giving && keeper != Keeper::Room;
-        let became = match (before, after) {
-            (None, None) => return,
-            (None, Some(_)) => Moments::GOT,
-            (Some(_), None) => Moments::LOST,
-            (Some(before), Some(after)) => {
-                let (before, after) = (number(before), number(after));
-                if is_giving && (!has_value || before == after) {
-                    return;
-                }
-                let way = match Sign::of(before, after) {
-                    Sign::Raised => Moments::RAISED,
-                    Sign::Lowered => Moments::LOWERED,
-                    _ => Moments::SAME,
-                };
-                match (has_value, is_giving) {
-                    (true, true) => way.and(Moments::GOT),
-                    (true, false) => way,
-                    (false, _) => return,
-                }
-            }
-        };
-        let number = |held: Option<Held>| held.map_or(0, number);
-        let varied = Varied {
-            variable: Variable::Made(variable),
-            holder,
-            became,
-            numbers: (number(before), number(after)),
-        };
-        let event = Event::new(Cause::Varied, self.who_is(keeper));
-        let item = match keeper {
-            Keeper::Piece(id) => Some(id),
-            Keeper::Somebody(_) | Keeper::Room => None,
-        };
-        self.interject(&Event {
-            varied: Some(varied),
-            item,
-            ..event
-        });
-    }
-
     /// Sees to something in the middle of what it comes of, and not when that is done.
-    fn interject(&mut self, event: &Event) {
+    pub(super) fn interject(&mut self, event: &Event) {
         if !self.wired.waits_for(event.cause) {
             return;
         }
@@ -441,7 +423,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Has the box that makes a variable show what has become of it, and the extras that lie with it flash.
-    fn show_sign(&mut self, variable: ItemId, sign: Sign) {
+    pub(super) fn show_sign(&mut self, variable: ItemId, sign: Sign) {
         self.light(variable, |state| sign.after(state));
         let arrangement = &self.ground.arrangement;
         let Some(lies) = arrangement.floor_item(variable) else {

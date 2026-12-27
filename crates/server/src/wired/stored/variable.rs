@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{Source, name, numbers, quantifier};
+use super::{Source, name, numbers, quantifier, wording};
 
 /// The greatest number a variable is compared with, below zero as well.
 const GREATEST: i32 = 1_000_000_000;
@@ -267,7 +267,7 @@ impl Default for Places {
 }
 
 /// The variable a field names, or else the box with a number.
-fn token(token: Option<&str>, id: i32) -> Option<Variable> {
+pub(super) fn token(token: Option<&str>, id: i32) -> Option<Variable> {
     match token {
         Some(token) => Variable::stored(token),
         None => numbered(id),
@@ -280,7 +280,7 @@ fn numbered(id: i32) -> Option<Variable> {
 }
 
 /// The number of the box that makes a variable, or zero.
-fn made(variable: Option<&Variable>) -> i32 {
+pub(super) fn made(variable: Option<&Variable>) -> i32 {
     match variable {
         Some(Variable::Made(id)) => id.get(),
         _ => 0,
@@ -300,7 +300,7 @@ fn built_in(subject: &Subject) -> Option<String> {
     }
 }
 
-fn furni_source(number: i32) -> FurniSource {
+pub(super) fn furni_source(number: i32) -> FurniSource {
     let source = FurniSource::of(number);
     let source = source.filter(|&source| source != FurniSource::SecondPicks);
     source.unwrap_or_default()
@@ -312,7 +312,7 @@ fn second_furni_source(number: i32) -> FurniSource {
     source.unwrap_or_default()
 }
 
-fn users(number: i32) -> UserSource {
+pub(super) fn users(number: i32) -> UserSource {
     UserSource::of(number).unwrap_or_default()
 }
 
@@ -326,7 +326,7 @@ const fn number_of(quantifier: Quantifier) -> i32 {
 impl Source<'_> {
     /// The fields of a text that has any. Those that are of the wrong sort are none at all, and one that is
     /// there and empty is as good as not there.
-    fn own_fields<T: DeserializeOwned + Default>(&self) -> Option<T> {
+    pub(super) fn own_fields<T: DeserializeOwned + Default>(&self) -> Option<T> {
         self.text.as_ref()?;
         let fields: Result<Map<String, Value>, _> = serde_json::from_str(self.all);
         let fields = fields.and_then(|mut fields| {
@@ -711,7 +711,8 @@ pub(super) fn write(setup: &Setup) -> Option<String> {
             _ => return None,
         },
         Setup::Extra(Extra::Rank(ranking)) => serde_json::to_string(&RankingText::of(ranking)),
-        _ => return None,
+        Setup::Extra(extra) => wording::write(extra)?,
+        Setup::Trigger(_) => return None,
     };
     Some(text.unwrap_or_default())
 }

@@ -4,16 +4,21 @@
 //! `tests/golden/wired.txt` goes through one box after the other, and so do `wired_movers.txt` for what moves
 //! furniture, `wired_flights.txt` for what moves it in groups, along curves and through the air,
 //! `wired_selectors.txt` for what finds something or signals, `wired_people.txt` for what is done with
-//! people, `wired_made.txt` for what makes variables and does something with them, and `wired_chosen.txt` for
-//! what finds something by a variable or leaves the first of it. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
+//! people, `wired_made.txt` for what makes variables and does something with them, `wired_chosen.txt` for
+//! what finds something by a variable or leaves the first of it, and `wired_worded.txt` for what has to do
+//! with messages and says more about variables. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
 //! `<` by one it is read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is
-//! another box of the same kind.
+//! another box of the same kind. `lies` is a box in the room, with its square and its text, and `look` has the
+//! number of one that a client is shown then, and what has the variable it makes.
 
+use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::sheet::{self, Around};
-use polaris_game::furniture::wired::{BoxKind, Fault, FormLimits, Lastings, Setup, Terms};
+use polaris_game::furniture::wired::{
+    BoxKind, Described, Fault, FormLimits, Lastings, Setup, Terms,
+};
 use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::{Packet, PacketReader, WriteError};
@@ -30,6 +35,7 @@ const SELECTORS: &str = include_str!("../golden/wired_selectors.txt");
 const PEOPLE: &str = include_str!("../golden/wired_people.txt");
 const VARIABLES: &str = include_str!("../golden/wired_made.txt");
 const CHOICES: &str = include_str!("../golden/wired_chosen.txt");
+const WORDS: &str = include_str!("../golden/wired_worded.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -148,7 +154,28 @@ fn floor_item(item: Item, (x, y): (u16, u16), z: f64, rotation: i32) -> FloorIte
     }
 }
 
-fn arrangement() -> Arrangement {
+/// A box in the room: its number, its behaviour, its square and its text.
+type Box = (i32, &'static str, (u16, u16), &'static str);
+
+/// The boxes in the room of a file, or the usual ones if it says nothing of them.
+fn boxes(golden: &'static str) -> Vec<Box> {
+    let lies = golden.lines().filter_map(|line| line.strip_prefix("lies "));
+    let lies = lies.map(|line| {
+        let words: Vec<&str> = line.splitn(5, ' ').collect();
+        let square = (words[2].parse().unwrap(), words[3].parse().unwrap());
+        (words[0].parse().unwrap(), words[1], square, words[4])
+    });
+    let lies: Vec<Box> = lies.collect();
+    if lies.is_empty() {
+        MAKERS
+            .map(|(id, behaviour, text)| (id, behaviour, (7, 7), text))
+            .into()
+    } else {
+        lies
+    }
+}
+
+fn arrangement(boxes: &[Box]) -> Arrangement {
     let floor = FLOOR.map(|(id, article, behaviour, state, square, z, rotation)| {
         floor_item(
             item(id, article, behaviour, state, Mount::Floor),
@@ -157,14 +184,14 @@ fn arrangement() -> Arrangement {
             rotation,
         )
     });
-    let makers = MAKERS.map(|(id, behaviour, _)| {
-        floor_item(item(id, 10, behaviour, "0", Mount::Floor), (7, 7), 0.0, 0)
+    let boxes = boxes.iter().map(|&(id, behaviour, square, _)| {
+        floor_item(item(id, 10, behaviour, "0", Mount::Floor), square, 0.0, 0)
     });
     let walls = WALLS.map(|(id, state, place)| WallItem {
         item: item(id, 8, "default", state, Mount::Wall),
         place: WallPlace::parse(place).unwrap(),
     });
-    Arrangement::new(floor.into_iter().chain(makers), walls, false)
+    Arrangement::new(floor.into_iter().chain(boxes), walls, false)
 }
 
 /// Whoever fills in the forms: they may do anything.
@@ -186,6 +213,8 @@ struct Bench {
     editor: Editor,
     author: Account,
     arrangement: Arrangement,
+    /// What the other boxes in the room are set to.
+    boxes: HashMap<ItemId, Setup>,
     behaviour: &'static str,
     shown: FloorItem,
     setup: Setup,
@@ -218,6 +247,18 @@ impl Bench {
             &around,
             &self.arrangement,
         )
+    }
+
+    /// What a client is shown of another box in the room, `has` being what has the variable it makes.
+    fn look_at(&self, id: ItemId, has: &str) -> Packet {
+        let shown = self.arrangement.floor_item(id).unwrap();
+        let beside = self.arrangement.at(shown.position);
+        let beside = beside.filter_map(|item| self.boxes.get(&item.item.id));
+        let holders = has.split(',').filter_map(|held| held.split_once('='));
+        let holders = holders.map(|(id, number)| (id.parse().unwrap(), number.parse().ok()));
+        let around = Around::of(&self.boxes[&id], beside, self.boxes.values());
+        let around = around.had_by(holders.collect());
+        sheet::sheet(shown, &self.boxes[&id], false, &around, &self.arrangement).unwrap()
     }
 
     fn another(&mut self) {
@@ -259,7 +300,13 @@ impl Bench {
                 && (text == "-3" || text.starts_with("4000\t")))
             // It keeps what is no direction and no detour.
             || (is_patrol && text.starts_with("1\t0\t9"))
-            || (is_patrol && text.starts_with('{') && !text.contains("start_direction"));
+            || (is_patrol && text.starts_with('{') && !text.contains("start_direction"))
+            // It forgets that it was to write what a number is called where that has no name. Here it is
+            // remembered until there is one.
+            || (text.contains(r#""displayType":2"#)
+                && [130, 132].iter().any(|id| text.contains(&format!("custom:{id}"))))
+            // It writes down the name of a variable that no box can make.
+            || text.contains("custom:x");
         self.setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
         self.is_fresh = false;
     }
@@ -275,13 +322,11 @@ impl Bench {
         let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
-            let makers = MAKERS.map(|(id, behaviour, text)| {
-                let kind = BoxKind::named(behaviour).unwrap();
-                let setup = stored::read(kind, text, &self.arrangement).unwrap();
-                (ItemId::new(id), setup)
+            let known = Described::all(self.boxes.keys().copied(), &self.arrangement, |id| {
+                self.boxes.get(&id)
             });
-            let makers = makers.iter().map(|(id, setup)| (*id, setup));
-            let terms = Terms::new(self.limits, true).beside(makers);
+            let terms = Terms::new(self.limits, true);
+            let terms = terms.beside(self.boxes.values()).knowing(known);
             form.read(&self.setup, &self.arrangement, &terms)
         });
         let answer = match read {
@@ -369,6 +414,8 @@ fn in_order(text: &str) -> String {
         squares.retain(|square| square.as_array().is_some_and(|square| square.len() == 2));
     }
     settle_antennas(&mut fields);
+    // Where in a table a number is that no table has.
+    fields.remove("arrayAddress");
     if fields.contains_key("filterExisting") {
         // A selector waits for nothing, whatever is written there.
         fields.insert("delay".to_owned(), Value::from(0));
@@ -481,17 +528,30 @@ fn boxes_that_choose_by_a_variable_are_too() {
     replay(CHOICES);
 }
 
+#[test]
+fn boxes_about_messages_and_more_of_variables_are_too() {
+    replay(WORDS);
+}
+
 fn replay(golden: &'static str) {
     // The hotel the file is from has room for longer goodbyes than most.
     let settings = [("hotel.wired.message.max_length", "512")];
     let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
     let house = House::new(&Settings::new(settings.into()));
+    let lies = boxes(golden);
+    let arrangement = arrangement(&lies);
+    let boxes = lies.into_iter().map(|(id, behaviour, _, text)| {
+        let kind = BoxKind::named(behaviour).unwrap();
+        let setup = stored::read(kind, text, &arrangement);
+        (ItemId::new(id), setup.unwrap())
+    });
     let any = item(500, 20, "default", "0", Mount::Floor);
     let mut bench = Bench {
         editor: Editor::new(&house.chat, Vec::new(), Vec::new()),
         house,
         author: author(),
-        arrangement: arrangement(),
+        boxes: boxes.collect(),
+        arrangement,
         behaviour: "",
         shown: floor_item(any, (3, 3), 0.0, 0),
         setup: Setup::fresh(BoxKind::named("wf_trg_enter_room").unwrap()),
@@ -501,11 +561,16 @@ fn replay(golden: &'static str) {
         answer: String::new(),
         faults: Vec::new(),
     };
+    let mut looked = None;
     for (index, line) in golden.lines().enumerate() {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
-            "#" => {}
+            "#" | "lies" => {}
+            "look" => {
+                let (id, has) = rest.split_once(' ').unwrap();
+                looked = Some(bench.look_at(ItemId::new(id.parse().unwrap()), has));
+            }
             "box" => {
                 let (behaviour, id) = rest.split_once(' ').unwrap();
                 bench.behaviour = behaviour;
@@ -529,8 +594,8 @@ fn replay(golden: &'static str) {
             }
             "=" | ":" if rest == "!" || bench.is_apart => {}
             ":" => {
-                let ours = bench.sheet();
-                bench.compare_sheet(line_number, &line_of(&ours.unwrap()), rest);
+                let ours = looked.take().unwrap_or_else(|| bench.sheet().unwrap());
+                bench.compare_sheet(line_number, &line_of(&ours), rest);
             }
             "=" => {
                 let ours = stored::write(&bench.setup);

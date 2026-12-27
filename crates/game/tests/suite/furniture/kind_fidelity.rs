@@ -37,6 +37,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             id: 1,
             sprite: 1,
             name: "thing".to_owned(),
+            title: String::new(),
             mount: Mount::Floor,
             width: 1,
             length: 1,
