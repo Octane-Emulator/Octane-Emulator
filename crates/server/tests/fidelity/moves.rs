@@ -72,7 +72,7 @@ use polaris_game::room::profile::{GroupRole, Profile};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
     ItemId, Keeper, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules, Settings,
-    Understanding, VariableEntry, VisitId, WiredPass,
+    Understanding, VariableEntry, VisitId, WiredCommand, WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Room as _, RoomId, Tick};
@@ -495,7 +495,7 @@ impl Stage {
         }
         stage.come_to_rest(has_bot);
         if let Some(list) = list {
-            let compare = Command::CompareVariables(visit(0), Vec::new());
+            let compare = WiredCommand::CompareVariables(visit(0), Vec::new()).into();
             stage.room.apply(compare);
             assert_eq!(stage.ears[0].0.lock().unwrap().list.take(), Some(list));
         }

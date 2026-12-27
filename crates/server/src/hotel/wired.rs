@@ -1,7 +1,7 @@
 //! Setting the wired boxes in a room.
 
 use polaris_game::furniture::wired::{Family, Form};
-use polaris_game::{Command, ItemId, Understanding, WiredRules};
+use polaris_game::{Command, ItemId, Understanding, WiredCommand, WiredRules};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment};
@@ -11,12 +11,18 @@ impl Hotel {
     /// Somebody's client asks something about wired.
     pub(super) fn see_to_wired(&mut self, id: ConnectionId, request: WiredRequest, now: Moment) {
         match request {
-            WiredRequest::Open(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
+            WiredRequest::Open(item) => {
+                self.act(id, |visit| WiredCommand::OpenBox(visit, item).into());
+            }
             WiredRequest::Set(item, family, form) => self.set_box(id, item, family, form, now),
             WiredRequest::Understand(what) => self.understand(id, what),
-            WiredRequest::SumUpVariables => self.act(id, Command::SumUpVariables),
+            WiredRequest::SumUpVariables => {
+                self.act(id, |visit| WiredCommand::SumUpVariables(visit).into());
+            }
             WiredRequest::CompareVariables(known) => {
-                self.act(id, |visit| Command::CompareVariables(visit, known));
+                self.act(id, |visit| {
+                    WiredCommand::CompareVariables(visit, known).into()
+                });
             }
         }
     }
@@ -45,7 +51,9 @@ impl Hotel {
             );
             form
         });
-        self.act(id, |visit| Command::SetBox(visit, item, family, form));
+        self.act(id, |visit| {
+            WiredCommand::SetBox(visit, item, family, form).into()
+        });
     }
 
     /// Somebody's client says what it understands of what wired does, in every room they go to.

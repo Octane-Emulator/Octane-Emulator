@@ -44,6 +44,7 @@
 
 mod bidding;
 pub(super) mod clock;
+mod command;
 mod conditions;
 mod effects;
 mod event;
@@ -74,6 +75,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use clock::Clock;
+pub use command::WiredCommand;
 pub(super) use event::{Cause, Event, Who};
 use following::Follower;
 use memory::Memory;

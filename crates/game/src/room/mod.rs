@@ -113,7 +113,9 @@ pub use spending::{End, Naming, Unpacked};
 pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
-pub use wired::{Census, Held, Keeper, Sway, Understanding, VariableEntry, WiredPass, WiredRules};
+pub use wired::{
+    Census, Held, Keeper, Sway, Understanding, VariableEntry, WiredCommand, WiredPass, WiredRules,
+};
 
 use crate::floor::{Direction, Layout, Position};
 use crate::furniture::placing::Limits;
@@ -841,12 +843,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::TearOff(visit, item) => self.tear_off(visit, item),
             Command::Link(visit, one, other) => self.link(visit, one, other),
             Command::Unlink(items) => self.unlink(&items),
-            Command::OpenBox(visit, item) => self.open_box(visit, item),
-            Command::SetBox(visit, item, family, form) => {
-                self.set_box(visit, item, family, form.as_deref());
-            }
-            Command::SumUpVariables(visit) => self.sum_up_variables(visit),
-            Command::CompareVariables(visit, known) => self.compare_variables(visit, &known),
+            Command::Wired(command) => self.see_to_wired(command),
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnAll => self.return_all(),

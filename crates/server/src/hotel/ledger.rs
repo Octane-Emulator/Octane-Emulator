@@ -143,32 +143,8 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 items.iter().try_for_each(|item| store.put_away(item))
             });
         }
-        Entry::Bot(BotEntry::MovedIn(_, lodger) | BotEntry::Changed(lodger)) => {
-            let lodger = lodger.clone();
-            desk.note(MOVABLES, "where a bot is", move |store| {
-                store.put_bot(room, &lodger)
-            });
-        }
-        Entry::Bot(BotEntry::MovedOut(bot)) => {
-            let bot = bot.clone();
-            desk.note(MOVABLES, "whose a bot is", move |store| {
-                store.put_bot_away(&bot)
-            });
-        }
-        Entry::Pet(
-            PetEntry::MovedIn(_, lodging) | PetEntry::Changed(lodging) | PetEntry::Grew(lodging),
-        ) => {
-            let lodging = lodging.clone();
-            desk.note(MOVABLES, "where a pet is", move |store| {
-                store.put_pet(room, &lodging)
-            });
-        }
-        Entry::Pet(PetEntry::MovedOut(pet)) => {
-            let pet = pet.clone();
-            desk.note(MOVABLES, "whose a pet is", move |store| {
-                store.put_pet_away(&pet)
-            });
-        }
+        Entry::Bot(entry) => write_down_bot(desk, room, entry),
+        Entry::Pet(entry) => write_down_pet(desk, room, entry),
         // Whoever has given something up is paid for it at the same time as it is taken from them,
         // and what is in a gift goes to somebody when its box goes.
         Entry::Refused(..)
@@ -195,9 +171,49 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::TouchedPole(_)
         | Entry::Departed(_)
         | Entry::Relinked(..)
-        | Entry::Met(..)
-        | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
-        | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..) | PetEntry::WornOut(..) | PetEntry::SaddleOff(..)) => {}
+        | Entry::Met(..) => {}
+    }
+}
+
+/// The same for a bot.
+fn write_down_bot(desk: &Desk, room: i32, entry: &BotEntry) {
+    match entry {
+        BotEntry::MovedIn(_, lodger) | BotEntry::Changed(lodger) => {
+            let lodger = lodger.clone();
+            desk.note(MOVABLES, "where a bot is", move |store| {
+                store.put_bot(room, &lodger)
+            });
+        }
+        BotEntry::MovedOut(bot) => {
+            let bot = bot.clone();
+            desk.note(MOVABLES, "whose a bot is", move |store| {
+                store.put_bot_away(&bot)
+            });
+        }
+        BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_) => {}
+    }
+}
+
+/// The same for a pet.
+fn write_down_pet(desk: &Desk, room: i32, entry: &PetEntry) {
+    match entry {
+        PetEntry::MovedIn(_, lodging) | PetEntry::Changed(lodging) | PetEntry::Grew(lodging) => {
+            let lodging = lodging.clone();
+            desk.note(MOVABLES, "where a pet is", move |store| {
+                store.put_pet(room, &lodging)
+            });
+        }
+        PetEntry::MovedOut(pet) => {
+            let pet = pet.clone();
+            desk.note(MOVABLES, "whose a pet is", move |store| {
+                store.put_pet_away(&pet)
+            });
+        }
+        PetEntry::Refused(..)
+        | PetEntry::Kept(_)
+        | PetEntry::Reached(..)
+        | PetEntry::WornOut(..)
+        | PetEntry::SaddleOff(..) => {}
     }
 }
 

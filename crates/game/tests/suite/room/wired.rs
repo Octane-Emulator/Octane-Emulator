@@ -10,7 +10,7 @@ use polaris_game::furniture::wired::{
 use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, WallPlace};
 use polaris_game::{
     Arrangement, Census, Command, Definition, Direction, Entry, Item, ItemId, Placement, Position,
-    Rights, Room, Settings, Sway, VisitId, Voice, WiredPass,
+    Rights, Room, Settings, Sway, VisitId, Voice, WiredCommand, WiredPass,
 };
 use polaris_runtime::Room as _;
 
@@ -830,14 +830,16 @@ fn boxes_are_opened_and_set_by_those_who_may() {
     let [trigger, effect] = [10, 11].map(ItemId::new);
 
     stage.room.apply(Command::Use(guest, trigger));
-    stage.room.apply(Command::OpenBox(guest, trigger));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(guest, trigger).into());
     let form = Form {
         keyword: "dark".to_owned(),
         numbers: vec![0, 0, 0],
         ..Form::default()
     };
     let set = |visit, id, family, form: Option<&Form>| {
-        Command::SetBox(visit, id, family, form.cloned().map(Box::new))
+        WiredCommand::SetBox(visit, id, family, form.cloned().map(Box::new)).into()
     };
     let boxed = Some(&form);
     stage
@@ -848,7 +850,9 @@ fn boxes_are_opened_and_set_by_those_who_may() {
 
     stage.room.apply(Command::Use(owner, effect));
     assert_eq!(ear.take(), ["box 11 with [1, 2]: ", "11=1"]);
-    stage.room.apply(Command::OpenBox(owner, trigger));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(owner, trigger).into());
     assert_eq!(
         ear.take(),
         ["box 10 with []: light"],
@@ -894,14 +898,18 @@ fn only_a_message_next_to_what_hears_can_quote() {
         ..polaris_game::Ears::default()
     };
     let mut open = |id| {
-        stage.room.apply(Command::OpenBox(owner, ItemId::new(id)));
+        stage
+            .room
+            .apply(WiredCommand::OpenBox(owner, ItemId::new(id)).into());
         ear.take().remove(0)
     };
     assert_eq!(open(11), "box 11 with []: yes?, and may quote");
     assert_eq!(open(21), "box 21 with []: off!, and may quote");
     assert_eq!(open(30), "box 30 with []: alone");
     stage.room.apply(Command::Hear(owner, Box::new(ears)));
-    stage.room.apply(Command::OpenBox(owner, ItemId::new(11)));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(owner, ItemId::new(11)).into());
     assert_eq!(ear.take(), ["box 11 with []: yes?, and may quote"]);
 }
 
@@ -913,7 +921,9 @@ fn what_is_picked_up_is_forgotten() {
 
     stage.room.apply(Command::PickUp(owner, lamp));
     ear.take();
-    stage.room.apply(Command::OpenBox(owner, effect));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(owner, effect).into());
     assert_eq!(ear.take(), ["box 11 with [2]: "]);
 
     stage.room.apply(Command::PickUp(owner, trigger));
@@ -928,7 +938,9 @@ fn what_is_picked_up_is_forgotten() {
         .room
         .apply(Command::Place(owner, Box::new(again), place));
     assert_eq!(news(&ear), ["put down 10", "may open 10"]);
-    stage.room.apply(Command::OpenBox(owner, trigger));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(owner, trigger).into());
     assert_eq!(ear.take(), ["box 10 with []: "], "nobody has set it");
 }
 
