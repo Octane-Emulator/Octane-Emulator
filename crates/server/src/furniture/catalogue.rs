@@ -28,6 +28,79 @@ pub struct Article {
     pub is_sellable: bool,
     /// Whether an inventory shows copies of it as one pile.
     pub is_stackable: bool,
+    /// Whether it may be given to somebody.
+    pub is_giftable: bool,
+    /// Whether it is made for a guild.
+    pub is_of_a_guild: bool,
+    /// What sort of thing it is.
+    pub sort: Sort,
+    /// The effect that it is on a man, or 0.
+    pub effect: i32,
+}
+
+/// What sort of thing there is to have. Not all of it is furniture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sort {
+    /// Something for the floor.
+    #[default]
+    Floor,
+    /// Something for a wall.
+    Wall,
+    /// An effect on whoever has it.
+    Effect,
+    /// A badge.
+    Badge,
+    /// A bot.
+    Robot,
+    /// Membership of the club.
+    Club,
+    /// A pet.
+    Pet,
+}
+
+impl Sort {
+    /// The sort a letter stands for, which is something for the floor if there is none.
+    #[must_use]
+    pub fn of(letter: &str) -> Self {
+        match letter.to_ascii_lowercase().as_str() {
+            "i" => Self::Wall,
+            "e" => Self::Effect,
+            "b" => Self::Badge,
+            "r" => Self::Robot,
+            "h" => Self::Club,
+            "p" => Self::Pet,
+            _ => Self::Floor,
+        }
+    }
+
+    /// The letter a client knows it by.
+    #[must_use]
+    pub const fn letter(self) -> &'static str {
+        match self {
+            Self::Floor => "s",
+            Self::Wall => "i",
+            Self::Effect => "e",
+            Self::Badge => "b",
+            Self::Robot => "r",
+            Self::Club => "h",
+            Self::Pet => "p",
+        }
+    }
+}
+
+impl Article {
+    /// Whether it is a pet and no furniture.
+    #[must_use]
+    pub fn is_pet(&self) -> bool {
+        self.definition.name.to_lowercase().starts_with("a0 pet")
+    }
+
+    /// Whether it is a bot and no furniture.
+    #[must_use]
+    pub fn is_bot(&self) -> bool {
+        let name = &self.definition.name;
+        name.starts_with("bot_") || name.starts_with("rentable_bot_")
+    }
 }
 
 /// Every piece of furniture there is.

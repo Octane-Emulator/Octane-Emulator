@@ -11,12 +11,15 @@ use crate::account::packet::permissions;
 use crate::command::{Closing, Typed, Vocabulary, packet};
 use crate::hotel::Message;
 use crate::knowledge::{Lesson, Subject};
+use crate::shop::{Shop, packet as shop};
 use crate::store::StoreError;
 
 /// Whoever holds this may close any room.
 const CLOSES_ROOMS: &str = "acc_unload_any_room";
 /// How long a room stays open at least once it has been closed and opened again.
 const BETWEEN_RELOADS: Duration = Duration::from_secs(30);
+/// How long the shop stays as it is at least once it has been read again.
+const BETWEEN_RESTOCKINGS: Duration = Duration::from_secs(5);
 /// How many people can be let into a room.
 const MAX_USERS: std::ops::RangeInclusive<i32> = 1..=9998;
 /// The rank of those whose own is no longer there.
@@ -140,6 +143,35 @@ impl Hotel {
         );
     }
 
+    /// Has the shop read again, but not over and over.
+    pub(super) fn restock(&mut self, by: &Typist, now: Moment) {
+        let is_recent = self
+            .restocked_at
+            .is_some_and(|at| now.instant.saturating_duration_since(at) < BETWEEN_RESTOCKINGS);
+        if is_recent {
+            self.notify(
+                by.id,
+                "The catalog was just updated, please wait a few seconds before running this again."
+                    .to_owned(),
+            );
+            return;
+        }
+        self.restocked_at = Some(now.instant);
+        self.learn(by, Subject::Assortment);
+    }
+
+    /// Tells everybody that the shop is not what it was.
+    fn announce_shop(&self) {
+        let care = &self.house.shop;
+        for packet in [
+            shop::renewed(),
+            shop::discount(care),
+            shop::gifts(&self.shop, care),
+        ] {
+            self.tell_each(self.everybody(), &packet);
+        }
+    }
+
     /// Something has been read again, as somebody wanted.
     pub(in crate::hotel) fn learnt(
         &mut self,
@@ -211,6 +243,14 @@ impl Hotel {
                 self.texts.say(
                     "commands.succes.cmd_update_navigator",
                     "Navigator succesfully reloaded!",
+                )
+            }
+            Lesson::Assortment(assortment) => {
+                self.shop = Shop::new(*assortment, &self.catalogue, &self.house.shop);
+                self.announce_shop();
+                self.texts.say(
+                    "commands.succes.cmd_update_catalog",
+                    "Catalogue has been refreshed!",
                 )
             }
             Lesson::Ranks(ranks) => {

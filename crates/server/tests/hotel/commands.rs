@@ -1032,7 +1032,7 @@ async fn the_hotel_learns_while_it_is_open() {
         tables.bubbles.push(Bubble {
             number: 4,
             permission: "acc_blue".to_owned(),
-            is_sold: false,
+            sold_by: 0,
         });
         let user = Rank {
             id: 1,

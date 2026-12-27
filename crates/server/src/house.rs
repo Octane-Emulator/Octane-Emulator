@@ -23,6 +23,7 @@ use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
 use crate::room::estate::EstateCare;
+use crate::shop::{Discount, ShopCare};
 use crate::trade::TradeCare;
 use crate::wired::WiredCare;
 
@@ -148,6 +149,8 @@ pub struct House {
     pub friends: FriendCare,
     /// What holds for money.
     pub money: MoneyCare,
+    /// How its shop is run.
+    pub shop: ShopCare,
     /// How people trade.
     pub trading: TradeCare,
     /// What only the hotel has in the tags of a room.
@@ -187,6 +190,7 @@ impl House {
             notices: settings.flag("bubblealerts.enabled", false),
             trading_is_earned: settings.flag("hotel.talenttrack.enabled", false)
                 && settings.flag("hotel.trading.requires.perk", false),
+            shop: shop(settings),
             trading: TradeCare {
                 is_open: settings.flag("hotel.trading.enabled", false),
                 is_logged: settings.flag("hotel.log.trades", false),
@@ -433,6 +437,42 @@ fn money_care(settings: &Settings) -> MoneyCare {
 impl Default for House {
     fn default() -> Self {
         Self::new(&Settings::default())
+    }
+}
+
+/// How the shop is run.
+fn shop(settings: &Settings) -> ShopCare {
+    let usual = ShopCare::default();
+    let list = |name: &str, usual: Vec<i32>| {
+        settings.read(name, usual, |text| {
+            text.split(',').map(|number| number.parse().ok()).collect()
+        })
+    };
+    let most = Discount::default();
+    ShopCare {
+        sorts_by_position: settings.flag("hotel.catalog.items.display.ordernum", false),
+        sold_out_page: settings.number("catalog.ltd.page.soldout", 0),
+        shuffles_editions: settings.flag("catalog.ltd.random", true),
+        has_recycler: settings.flag("hotel.ecotron.enabled", false),
+        has_marketplace: settings.flag("hotel.marketplace.enabled", false),
+        announces_the_new: settings.flag("catalog.new_additions.enabled", true),
+        recycler_slots: settings.number("recycler.value", 8).clamp(1, 12),
+        wrapping_costs: settings.number("hotel.gifts.special.price", 2),
+        boxes: list("hotel.gifts.box_types", usual.boxes),
+        ribbons: list("hotel.gifts.ribbon_types", usual.ribbons),
+        discount: Discount {
+            most: settings.number("discount.max.allowed.items", most.most),
+            batch: settings.number("discount.batch.size", most.batch),
+            free_in_batch: settings.number("discount.batch.free.items", most.free_in_batch),
+            batches_for_bonus: settings
+                .number("discount.bonus.min.discounts", most.batches_for_bonus),
+            thresholds: settings.read(
+                "discount.additional.thresholds",
+                most.thresholds,
+                Discount::thresholds,
+            ),
+        }
+        .sound(),
     }
 }
 

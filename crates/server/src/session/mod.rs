@@ -11,6 +11,7 @@ mod money;
 mod navigator;
 mod regime;
 mod request;
+mod shop;
 mod trade;
 
 use std::collections::HashMap;
@@ -33,6 +34,7 @@ pub use navigator::NavigatorRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
+pub use shop::ShopRequest;
 pub use trade::TradeRequest;
 
 use crate::account::Account;

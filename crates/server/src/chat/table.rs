@@ -37,16 +37,16 @@ pub(crate) fn words(conn: &mut Conn) -> Result<Vec<Word>, StoreError> {
 
 /// The bubbles the hotel has listed.
 pub(crate) fn bubbles(conn: &mut Conn) -> Result<Vec<Bubble>, StoreError> {
-    let rows: Vec<(i32, String, bool)> = conn.exec(
-        "SELECT type, permission, catalog_item_id > 0 FROM chat_bubbles",
+    let rows: Vec<(i32, String, i32)> = conn.exec(
+        "SELECT type, permission, catalog_item_id FROM chat_bubbles",
         (),
     )?;
     Ok(rows
         .into_iter()
-        .map(|(number, permission, is_sold)| Bubble {
+        .map(|(number, permission, sold_by)| Bubble {
             number,
             permission,
-            is_sold,
+            sold_by,
         })
         .collect())
 }

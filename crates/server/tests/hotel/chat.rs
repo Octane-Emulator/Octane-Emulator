@@ -343,7 +343,7 @@ async fn a_bubble_is_worn_by_those_who_may() {
         tables.bubbles = vec![Bubble {
             number: 2000,
             permission: String::new(),
-            is_sold: true,
+            sold_by: 1,
         }];
         with(tables, 2, |two| {
             two.chat.owned_bubbles = [2000].into();

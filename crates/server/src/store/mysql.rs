@@ -26,6 +26,7 @@ use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
+use crate::shop::{Assortment, table as shop};
 use crate::trade::{self, Deal};
 
 /// Answers from the hotel's database.
@@ -148,6 +149,22 @@ impl Store for MySqlStore {
 
     fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError> {
         money::exchange(&mut self.database.conn()?, item, booking)
+    }
+
+    fn assortment(&self) -> Result<Assortment, StoreError> {
+        shop::assortment(&mut self.database.conn()?)
+    }
+
+    fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {
+        shop::bought_by(&mut self.database.conn()?, user)
+    }
+
+    fn newest_seen(&self, user: i32) -> Result<i32, StoreError> {
+        shop::newest_seen(&mut self.database.conn()?, user)
+    }
+
+    fn see_newest(&self, user: i32, offer: i32) -> Result<(), StoreError> {
+        shop::see_newest(&mut self.database.conn()?, user, offer)
     }
 
     fn trade(&self, deal: &Deal) -> Result<Verdict, StoreError> {

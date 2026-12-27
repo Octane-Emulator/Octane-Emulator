@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**126 of 718** headers a client may send are read.
+**134 of 718** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -17,7 +17,7 @@ for, such as wired, games and what happens by the clock.
 | housekeeping | 0 | 34 | HousekeepingBanUser, HousekeepingDeleteRoom, HousekeepingFindRoomById, HousekeepingFindUserById, HousekeepingFindUserByName, HousekeepingForceDisconnectUser and 28 more |
 | guilds | 0 | 33 | CancelGroupInvitation, GetGroupInvitationSettings, GetGroupList, GetUserGuildBadgesMessage, GuildAcceptAllMemberships, GuildAcceptMembership and 27 more |
 | modtool | 0 | 33 | DeletePendingCallsForHelp, ModToolAlert, ModToolChangeRoomSettings, ModToolCloseTicket, ModToolDefaultSanction, ModToolIssueChangeTopic and 27 more |
-| catalog | 0 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, CatalogBuyClubDiscount, CatalogBuyItem, CatalogBuyItemAsGift and 23 more |
+| catalog | 8 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, CatalogBuyClubDiscount, CatalogBuyItem, CatalogBuyItemAsGift and 15 more |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 17 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserDropHandItem, RoomUserGiveHandItem and 3 more |
 | friends | 24 | 25 | RequestFriends |

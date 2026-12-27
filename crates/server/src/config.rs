@@ -341,6 +341,8 @@ mod tests {
             "numbers(",
             "seconds(",
             "cycles(",
+            "list(",
+            "settings.read(",
         ];
         let known: BTreeSet<&str> = asks
             .iter()

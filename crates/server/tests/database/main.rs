@@ -21,6 +21,7 @@ mod navigator;
 mod pets;
 mod regime;
 mod settings;
+mod shop;
 mod tables;
 mod trading;
 mod wired;
@@ -758,16 +759,16 @@ fn words_bubbles_and_texts_are_read() {
     words.sort_by(|a, b| a.text.cmp(&b.text));
     assert_eq!(words, [word("a", "b", true), word("c", "d", false)]);
 
-    let bubble = |number, permission: &str, is_sold| Bubble {
+    let bubble = |number, permission: &str, sold_by| Bubble {
         number,
         permission: permission.to_owned(),
-        is_sold,
+        sold_by,
     };
     let mut bubbles = hotel.store.bubbles().unwrap();
     bubbles.sort_by_key(|bubble| bubble.number);
     assert_eq!(
         bubbles,
-        [bubble(200, "", false), bubble(1028, "acc_gold", true)]
+        [bubble(200, "", 0), bubble(1028, "acc_gold", 20569)]
     );
 
     assert_eq!(hotel.store.banned_words(50).unwrap(), ["cheese"]);

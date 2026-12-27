@@ -10,6 +10,7 @@ use crate::chat::{Bubble, Word};
 use crate::furniture::Catalogue;
 use crate::navigator::Directory;
 use crate::pet::Fauna;
+use crate::shop::Assortment;
 use crate::store::{Store, StoreError};
 
 /// Everything the hotel has to know before anybody comes in.
@@ -31,6 +32,8 @@ pub struct Knowledge {
     pub fauna: Fauna,
     /// How it sorts its rooms.
     pub directory: Directory,
+    /// What is in its shop.
+    pub assortment: Assortment,
 }
 
 impl Knowledge {
@@ -49,6 +52,7 @@ impl Knowledge {
             menu: store.serves()?.into(),
             fauna: store.fauna()?,
             directory: store.directory()?,
+            assortment: store.assortment()?,
         })
     }
 }
@@ -70,6 +74,8 @@ pub enum Subject {
     Fauna,
     /// How it sorts its rooms.
     Directory,
+    /// What is in its shop.
+    Assortment,
 }
 
 /// What came of reading it again.
@@ -89,6 +95,8 @@ pub enum Lesson {
     Fauna(Fauna),
     /// How it sorts its rooms.
     Directory(Directory),
+    /// What is in its shop.
+    Assortment(Box<Assortment>),
 }
 
 impl Subject {
@@ -106,6 +114,7 @@ impl Subject {
             Self::Menu => Lesson::Menu(store.serves()?.into()),
             Self::Fauna => Lesson::Fauna(store.fauna()?),
             Self::Directory => Lesson::Directory(store.directory()?),
+            Self::Assortment => Lesson::Assortment(Box::new(store.assortment()?)),
         })
     }
 }

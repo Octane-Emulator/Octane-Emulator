@@ -197,6 +197,7 @@ impl Hotel {
             Verb::UnloadRoom => self.unload_room(by),
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
+            Verb::UpdateCatalogue => self.restock(by, now),
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),

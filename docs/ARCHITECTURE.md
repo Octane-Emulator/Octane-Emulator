@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 318 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 444 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, looking around in the shop, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 470 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -513,6 +513,30 @@ otherwise; and confirming looks the same to the client as accepting.
 
 Not here yet: trades with chests and by contract, which are wired, and locks that a sanction puts on somebody.
 
+## The shop
+
+What there is to buy is read once and kept, in [`shop/`](../crates/server/src/shop/mod.rs): pages, offers, the
+numbers of limited editions that are left, and what is in front. A page is opened by asking a `Shop` that is put
+together already, so opening one costs no query. `:update_catalogue` reads all of it again and swaps it in one go.
+
+It is held to the emulator in two ways: a small shop with one of everything that is odd
+([`shop.sql`](../crates/server/tests/database/shop.sql)), and once, by hand, everything the emulator says of its own
+default shop, some 11 000 offers on 770 pages.
+
+What looks odd and is the emulator's, and is therefore reproduced in
+[`order.rs`](../crates/server/src/shop/order.rs): offers on the same place of a page, and rank inherited from a page
+above, go by the order of its hash maps. Players see that order.
+
+| | The emulator | Here |
+|---|---|---|
+| The numbers of a limited edition | shuffled, or highest first | shuffled, or lowest first |
+| What somebody bought lately | is kept while they are in, and is read when they come | is read when they open the page |
+
+Not here yet: buying, vouchers, the club, gifts and offers made to somebody in particular; how a member of the
+builders' club stands, which follows their index; a page that sells a room, which shows what is in that room; what
+the recycler and the marketplace are told after `:update_catalogue`; and the warning to staff when somebody asks for
+a page that is hidden from them.
+
 ## The database of a hotel that already exists
 
 Two structures have to work: the one the emulator's migrations leave, and the one of a hotel that has run for
@@ -755,7 +779,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 76 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 77 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 

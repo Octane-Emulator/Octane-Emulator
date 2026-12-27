@@ -25,6 +25,7 @@ mod pets;
 mod regime;
 mod rooms;
 mod settings;
+mod shop;
 mod trade;
 mod wired;
 
@@ -57,6 +58,7 @@ use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, packet};
+use crate::shop::Shop;
 use crate::store::{Desk, Login, Store, StoreError};
 use crate::trade::Trade;
 pub use belongings::Belongings;
@@ -275,6 +277,8 @@ pub enum Message {
     },
     /// Something has become of money.
     Money(News),
+    /// Something of the shop has been looked up for whoever is on a connection.
+    ShopBrowsed(ConnectionId, shop::Browse),
     /// Somebody who is not in the hotel, and is to be let trade or not, has been looked up: which user
     /// they are, and of which rank.
     TraderFound(Trader, Result<Option<(i32, i32)>, StoreError>),
@@ -369,6 +373,9 @@ enum Next {
 pub struct Hotel {
     house: House,
     catalogue: Arc<Catalogue>,
+    shop: Shop,
+    /// When the shop was last read again.
+    restocked_at: Option<Instant>,
     editor: Editor,
     texts: Texts,
     /// By which words people type what.
@@ -436,7 +443,15 @@ impl Hotel {
         store: &Arc<dyn Store>,
         inbox: Sender<Message>,
     ) -> Result<Self, OpenError> {
+        let shop = Shop::new(knowledge.assortment, &knowledge.catalogue, &house.shop);
+        tracing::info!(
+            pages = shop.pages(),
+            offers = shop.len(),
+            "the shop is open"
+        );
         Ok(Self {
+            shop,
+            restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
@@ -592,6 +607,7 @@ impl Hotel {
             } => self.written((from, to), text, at, kept),
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Money(news) => self.money_moved(news),
+            Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
             Message::TraderFound(trader, them) => self.trader_found(&trader, them),
             Message::Traded { trade, verdict } => self.traded(&trade, verdict),
             Message::Entered { room, entry } => self.entered(room, entry, now),
@@ -748,6 +764,7 @@ impl Hotel {
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),
+            Request::Shop(request) => self.serve_shop(id, request, now),
             Request::Trade(request) => self.see_to_trade(id, request, now),
             Request::Money(request) => self.see_to_money(id, request),
             Request::Navigator(request) => self.navigate(id, request, now),

@@ -36,6 +36,7 @@ use crate::purse::{Booking, Verdict};
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
+use crate::shop::Assortment;
 use crate::trade::Deal;
 
 /// Where somebody is calling from.
@@ -146,6 +147,34 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError>;
+
+    /// What is in the shop. The numbers of an edition that has none yet are written down.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn assortment(&self) -> Result<Assortment, StoreError>;
+
+    /// The offers somebody has bought from last, the latest first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError>;
+
+    /// The newest offer in the shop that somebody has seen on the page for what is new, or 0.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn newest_seen(&self, user: i32) -> Result<i32, StoreError>;
+
+    /// Writes down that somebody has seen that page, and which offer is the newest on it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn see_newest(&self, user: i32, offer: i32) -> Result<(), StoreError>;
 
     /// Has furniture change hands, all of it or nothing. It is refused when any of it is not whose it
     /// was, or somebody would have too much by it.

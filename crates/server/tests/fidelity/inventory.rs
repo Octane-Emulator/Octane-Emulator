@@ -55,6 +55,7 @@ fn piece(line: &mut Fields) -> (Article, Item) {
             name,
             ..Definition::clone(&plain.definition)
         }),
+        ..plain.clone()
     };
     let item = Item {
         definition: Arc::clone(&article.definition),

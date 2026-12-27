@@ -78,8 +78,8 @@ pub struct Bubble {
     pub number: i32,
     /// The permission it takes to be seen in it, or nothing.
     pub permission: String,
-    /// Whether it is sold, and so only for those who have bought it.
-    pub is_sold: bool,
+    /// The offer in the shop that it is, or 0 when it is not sold.
+    pub sold_by: i32,
 }
 
 /// Every bubble there is.
@@ -116,6 +116,16 @@ impl Bubbles {
         named.map_or_else(|| known.to_string(), |name| (*name).to_owned())
     }
 
+    /// Which bubble an offer in the shop is, or 0 when it is none.
+    #[must_use]
+    pub fn sold_as(&self, offer: i32) -> i32 {
+        let sold = self
+            .listed
+            .values()
+            .filter(|bubble| bubble.sold_by == offer);
+        sold.map(|bubble| bubble.number).max().unwrap_or(0)
+    }
+
     /// Whether somebody may choose a bubble to talk in.
     #[must_use]
     pub fn may_choose(&self, bubble: i32, account: &Account, now: i64) -> bool {
@@ -125,7 +135,7 @@ impl Bubbles {
         if self.banned.contains(&bubble) {
             return false;
         }
-        if self.listed.get(&bubble).is_some_and(|b| b.is_sold) {
+        if self.listed.get(&bubble).is_some_and(|b| b.sold_by > 0) {
             return account.chat.owned_bubbles.contains(&bubble);
         }
         FOR_EVERYBODY.contains(&bubble)

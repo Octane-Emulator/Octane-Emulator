@@ -15,6 +15,7 @@ use super::letters::{self, LetterRequest};
 use super::money::MoneyRequest;
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
+use super::shop::{self, ShopRequest};
 use super::trade::TradeRequest;
 use crate::chat::{Said, Tone};
 use crate::wired::form;
@@ -111,6 +112,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             friends::pause_after(header),
             letters::pause_after(header),
             estate::pause_after(header),
+            shop::pause_after(header),
         ]),
     }
 }
@@ -241,6 +243,8 @@ pub enum Request {
     Regime(RegimeRequest),
     /// Something about a trade.
     Trade(TradeRequest),
+    /// Something about the shop.
+    Shop(ShopRequest),
     /// Something about money.
     Money(MoneyRequest),
     /// It wants something for its navigator.
@@ -390,6 +394,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = TradeRequest::read(header, body)? {
         return Ok(Some(Request::Trade(request)));
+    }
+    if let Some(request) = ShopRequest::read(header, body)? {
+        return Ok(Some(Request::Shop(request)));
     }
     if let Some(request) = MoneyRequest::read(header, body)? {
         return Ok(Some(Request::Money(request)));

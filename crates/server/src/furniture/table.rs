@@ -7,7 +7,7 @@ use polaris_game::furniture::{Kind, Limited, Mount, Nature, Record, Spot};
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
-use super::{Article, Category, Place, StoredItem};
+use super::{Article, Category, Place, Sort, StoredItem};
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -27,7 +27,7 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
     let rows: Vec<mysql::Row> = conn.exec(
         "SELECT id, sprite_id, public_name, item_name, type, width, length, stack_height, \
              allow_stack, allow_walk, allow_sit, allow_lay, allow_trade, allow_recycle, \
-             allow_marketplace_sell, allow_inventory_stack, interaction_type, \
+             allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, interaction_type, \
              interaction_modes_count, multiheight \
          FROM items_base",
         (),
@@ -124,6 +124,10 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
         is_recyclable: row.flag("allow_recycle")?,
         is_sellable: row.flag("allow_marketplace_sell")?,
         is_stackable: row.flag("allow_inventory_stack")?,
+        is_giftable: row.flag("allow_gift")?,
+        is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
+        sort: Sort::of(&mount),
+        effect: row.get("effect_id_male")?,
         definition: Arc::new(Definition {
             id: row.get("id")?,
             sprite: row.get("sprite_id")?,

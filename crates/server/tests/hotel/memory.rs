@@ -24,6 +24,7 @@ use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
+use polaris_server::shop::Assortment;
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::trade::Deal;
 use polaris_session::Ticket;
@@ -113,6 +114,12 @@ pub(crate) struct Tables {
     pub(crate) people: BTreeMap<i32, i32>,
     /// What users have who do not have what their account says, by user and currency.
     pub(crate) money: BTreeMap<(i32, i32), i32>,
+    /// What is in the shop.
+    pub(crate) assortment: Assortment,
+    /// What users have bought, the latest first.
+    pub(crate) bought: BTreeMap<i32, Vec<i32>>,
+    /// The newest offer users have seen.
+    pub(crate) newest_seen: BTreeMap<i32, i32>,
     /// Everything that was to change hands, whether it did or not.
     pub(crate) deals: Vec<Deal>,
     /// Who was let trade, or not any more.
@@ -396,6 +403,28 @@ impl Store for Memory {
             tables.furniture.remove(&item);
         }
         Ok(verdict)
+    }
+
+    fn assortment(&self) -> Result<Assortment, StoreError> {
+        Ok(self.tables()?.assortment.clone())
+    }
+
+    fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {
+        Ok(self
+            .tables()?
+            .bought
+            .get(&user)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn newest_seen(&self, user: i32) -> Result<i32, StoreError> {
+        Ok(self.tables()?.newest_seen.get(&user).copied().unwrap_or(0))
+    }
+
+    fn see_newest(&self, user: i32, offer: i32) -> Result<(), StoreError> {
+        self.tables()?.newest_seen.insert(user, offer);
+        Ok(())
     }
 
     fn trade(&self, deal: &Deal) -> Result<Verdict, StoreError> {

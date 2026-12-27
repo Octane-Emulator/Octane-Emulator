@@ -60,6 +60,149 @@ CREATE TABLE `builders_club_items` (
   KEY `idx_builders_club_items_room_id` (`room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `catalog_clothing` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(75) NOT NULL,
+  `setid` varchar(75) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `catalog_club_offers` (
+  `id` int(11) NOT NULL,
+  `enabled` enum('0','1') NOT NULL DEFAULT '1',
+  `name` varchar(35) NOT NULL,
+  `days` int(11) NOT NULL,
+  `credits` int(11) NOT NULL DEFAULT 10,
+  `points` int(11) NOT NULL DEFAULT 0,
+  `points_type` int(11) NOT NULL DEFAULT 0,
+  `type` enum('HC','VIP','BUILDERS_CLUB','BUILDERS_CLUB_ADDON') NOT NULL DEFAULT 'HC',
+  `deal` enum('0','1') NOT NULL DEFAULT '0',
+  `giftable` enum('1','0') NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `catalog_featured_pages` (
+  `slot_id` int(11) NOT NULL,
+  `image` varchar(70) NOT NULL DEFAULT '',
+  `caption` varchar(130) NOT NULL DEFAULT '',
+  `type` enum('page_name','page_id','product_name') NOT NULL DEFAULT 'page_name',
+  `expire_timestamp` int(11) NOT NULL DEFAULT -1,
+  `page_name` varchar(30) NOT NULL DEFAULT '',
+  `page_id` int(11) NOT NULL DEFAULT 0,
+  `product_name` varchar(40) NOT NULL DEFAULT '',
+  PRIMARY KEY (`slot_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `catalog_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `item_ids` varchar(666) NOT NULL,
+  `page_id` int(11) NOT NULL,
+  `catalog_name` varchar(100) NOT NULL,
+  `cost_credits` int(11) NOT NULL DEFAULT 3,
+  `cost_points` int(11) NOT NULL DEFAULT 0,
+  `points_type` int(11) NOT NULL DEFAULT 0 COMMENT '0 for duckets; 5 for diamonds; and any seasonal/GOTW currencies you have in your emu_settings table.',
+  `amount` int(11) NOT NULL DEFAULT 1,
+  `limited_stack` int(11) NOT NULL DEFAULT 0 COMMENT 'Change this number to make the item limited.',
+  `limited_sells` int(11) NOT NULL DEFAULT 0 COMMENT 'This automatically logs from the emu; do not change it.',
+  `order_number` int(11) NOT NULL DEFAULT 1,
+  `offer_id` int(11) NOT NULL DEFAULT -1,
+  `song_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `extradata` varchar(500) NOT NULL DEFAULT '',
+  `have_offer` enum('0','1') NOT NULL DEFAULT '1',
+  `club_only` enum('0','1') NOT NULL DEFAULT '0',
+  `rent_days` int(11) NOT NULL DEFAULT 0,
+  `habbicon_id` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `page_id` (`page_id`) USING BTREE,
+  KEY `catalog_name` (`catalog_name`) USING BTREE,
+  KEY `costs` (`cost_credits`,`cost_points`,`points_type`) USING BTREE,
+  CONSTRAINT `fk_catitems_page` FOREIGN KEY (`page_id`) REFERENCES `catalog_pages` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `catalog_items_bc` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `item_ids` varchar(666) NOT NULL,
+  `page_id` int(11) NOT NULL,
+  `catalog_name` varchar(100) NOT NULL,
+  `order_number` int(11) NOT NULL DEFAULT 1,
+  `extradata` varchar(500) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `catalog_items_limited` (
+  `catalog_item_id` int(11) NOT NULL,
+  `number` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `timestamp` int(11) NOT NULL DEFAULT 0,
+  `item_id` int(11) NOT NULL DEFAULT 0,
+  UNIQUE KEY `catalog_item_id` (`catalog_item_id`,`number`) USING BTREE,
+  KEY `user_timestamp_index` (`user_id`,`timestamp`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `catalog_pages` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `parent_id` int(11) NOT NULL DEFAULT -1,
+  `caption_save` varchar(128) NOT NULL DEFAULT '',
+  `caption` varchar(128) NOT NULL,
+  `page_layout` enum('default_3x3','club_buy','club_gift','frontpage','spaces','recycler','recycler_info','recycler_prizes','trophies','plasto','marketplace','marketplace_own_items','spaces_new','soundmachine','guilds','guild_furni','info_duckets','info_rentables','info_pets','roomads','single_bundle','sold_ltd_items','badge_display','bots','pets','pets2','pets3','productpage1','room_bundle','recent_purchases','default_3x3_color_grouping','guild_forum','vip_buy','info_loyalty','loyalty_vip_buy','collectibles','petcustomization','frontpage_featured','builders_club_frontpage','builders_club_addons','builders_club_loyalty','root','monkey','niko','mad_money','recolorable_furniture','page_heading') NOT NULL DEFAULT 'default_3x3',
+  `icon_color` int(11) NOT NULL DEFAULT 1,
+  `icon_image` int(11) NOT NULL DEFAULT 1,
+  `min_rank` int(11) NOT NULL DEFAULT 1,
+  `order_num` int(11) NOT NULL DEFAULT 1,
+  `visible` enum('0','1') NOT NULL DEFAULT '1',
+  `enabled` enum('0','1') NOT NULL DEFAULT '1',
+  `club_only` enum('0','1') NOT NULL DEFAULT '0',
+  `catalog_mode` enum('NORMAL','BUILDER','BOTH') NOT NULL DEFAULT 'NORMAL',
+  `vip_only` enum('1','0') NOT NULL DEFAULT '0',
+  `page_headline` varchar(1024) NOT NULL DEFAULT '',
+  `page_teaser` varchar(64) NOT NULL DEFAULT '',
+  `page_special` varchar(2048) DEFAULT '' COMMENT 'Gold Bubble: catalog_special_txtbg1 // Speech Bubble: catalog_special_txtbg2 // Place normal text in page_text_teaser',
+  `page_text1` mediumtext DEFAULT NULL,
+  `page_text2` mediumtext DEFAULT NULL,
+  `page_text_details` mediumtext DEFAULT NULL,
+  `page_text_teaser` mediumtext DEFAULT NULL,
+  `room_id` int(11) DEFAULT 0,
+  `includes` varchar(128) NOT NULL DEFAULT '' COMMENT 'Example usage: 1;2;3\r\n This will include page 1, 2 and 3 in the current page.\r\n Note that permissions are only used for the current entry.',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `catalog_pages_bc` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `parent_id` int(11) NOT NULL DEFAULT -1,
+  `caption` varchar(128) NOT NULL,
+  `page_layout` enum('default_3x3','club_buy','club_gift','frontpage','spaces','recycler','recycler_info','recycler_prizes','trophies','plasto','marketplace','marketplace_own_items','spaces_new','soundmachine','guilds','guild_furni','info_duckets','info_rentables','info_pets','roomads','single_bundle','sold_ltd_items','badge_display','bots','pets','pets2','pets3','productpage1','room_bundle','recent_purchases','default_3x3_color_grouping','guild_forum','vip_buy','info_loyalty','loyalty_vip_buy','collectibles','petcustomization','frontpage_featured','builders_club_frontpage','builders_club_addons','builders_club_loyalty','root','monkey','niko','mad_money','recolorable_furniture','page_heading') NOT NULL DEFAULT 'default_3x3',
+  `icon_color` int(11) NOT NULL DEFAULT 1,
+  `icon_image` int(11) NOT NULL DEFAULT 1,
+  `order_num` int(11) NOT NULL DEFAULT 1,
+  `visible` enum('0','1') NOT NULL DEFAULT '1',
+  `enabled` enum('0','1') NOT NULL DEFAULT '1',
+  `page_headline` varchar(1024) NOT NULL DEFAULT '',
+  `page_teaser` varchar(64) NOT NULL DEFAULT '',
+  `page_special` varchar(2048) DEFAULT '' COMMENT 'Gold Bubble: catalog_special_txtbg1 // Speech Bubble: catalog_special_txtbg2 // Place normal text in page_text_teaser',
+  `page_text1` mediumtext DEFAULT NULL,
+  `page_text2` mediumtext DEFAULT NULL,
+  `page_text_details` mediumtext DEFAULT NULL,
+  `page_text_teaser` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `catalog_target_offers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `offer_code` varchar(32) NOT NULL,
+  `title` varchar(128) NOT NULL DEFAULT '',
+  `description` varchar(2048) NOT NULL DEFAULT '',
+  `image` varchar(128) NOT NULL,
+  `icon` varchar(128) NOT NULL,
+  `end_timestamp` int(11) NOT NULL,
+  `credits` int(11) NOT NULL DEFAULT 10,
+  `points` int(11) NOT NULL DEFAULT 10,
+  `points_type` int(11) NOT NULL DEFAULT 5,
+  `purchase_limit` int(11) NOT NULL DEFAULT 5,
+  `catalog_item` int(11) NOT NULL,
+  `vars` varchar(1024) NOT NULL DEFAULT '' COMMENT 'List of strings seperated by a ;',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `chat_bubbles` (
   `type` int(11) NOT NULL AUTO_INCREMENT COMMENT 'Only 46 and higher will work',
   `name` varchar(255) NOT NULL DEFAULT '',
@@ -95,6 +238,16 @@ CREATE TABLE `chatlogs_room` (
   KEY `room_id` (`room_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `club_gift_claims` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `catalog_item_id` int(11) NOT NULL,
+  `catalog_name` varchar(100) NOT NULL DEFAULT '',
+  `claimed_at` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_club_gift_claims_user` (`user_id`,`claimed_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `commandlogs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -118,6 +271,14 @@ CREATE TABLE `emulator_texts` (
   `key` varchar(100) NOT NULL,
   `value` varchar(4096) NOT NULL,
   PRIMARY KEY (`key`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `gift_wrappers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `sprite_id` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `type` enum('gift','wrapper') NOT NULL DEFAULT 'wrapper',
+  PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `guilds` (
@@ -229,6 +390,22 @@ CREATE TABLE `logs_economy` (
   KEY `idx_logs_economy_actor_created` (`actor_id`,`created_at`),
   KEY `idx_logs_economy_reason_created` (`reason`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `logs_shop_purchases` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `timestamp` int(10) unsigned DEFAULT NULL,
+  `user_id` int(11) DEFAULT NULL,
+  `catalog_item_id` int(10) unsigned DEFAULT NULL,
+  `item_ids` mediumtext DEFAULT NULL,
+  `catalog_name` varchar(255) DEFAULT NULL,
+  `cost_credits` int(11) DEFAULT NULL,
+  `cost_points` int(11) DEFAULT NULL,
+  `points_type` int(11) DEFAULT NULL,
+  `amount` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `timestamp` (`timestamp`) USING BTREE,
+  KEY `user_id` (`user_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `messenger_categories` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -710,6 +887,13 @@ CREATE TABLE `users_blocked` (
   PRIMARY KEY (`user_id`,`target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE `users_catalog_new_additions` (
+  `user_id` int(11) NOT NULL,
+  `last_seen_offer_id` int(11) NOT NULL DEFAULT 0,
+  `seen_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `users_chat_styles` (
   `user_id` int(11) NOT NULL,
   `style_id` int(11) NOT NULL,
@@ -717,6 +901,12 @@ CREATE TABLE `users_chat_styles` (
   PRIMARY KEY (`user_id`,`style_id`),
   KEY `style_id` (`style_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_clothing` (
+  `user_id` int(11) NOT NULL,
+  `clothing_id` int(11) NOT NULL,
+  UNIQUE KEY `user_id` (`user_id`,`clothing_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `users_currency` (
   `user_id` int(11) NOT NULL,
@@ -896,11 +1086,41 @@ CREATE TABLE `users_subscriptions` (
   KEY `active` (`active`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `users_target_offer_purchases` (
+  `user_id` int(11) NOT NULL,
+  `offer_id` int(11) NOT NULL,
+  `state` int(11) NOT NULL DEFAULT 0,
+  `amount` int(11) NOT NULL DEFAULT 0,
+  `last_purchase` int(11) NOT NULL DEFAULT 0,
+  UNIQUE KEY `use_id` (`user_id`,`offer_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `users_wordfilter` (
   `user_id` int(11) NOT NULL,
   `word` varchar(64) NOT NULL,
   PRIMARY KEY (`user_id`,`word`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `voucher_history` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `voucher_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_voucher_history_voucher_id` (`voucher_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `vouchers` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(10) NOT NULL,
+  `credits` int(11) NOT NULL DEFAULT 0,
+  `points` int(11) NOT NULL DEFAULT 0,
+  `points_type` int(11) NOT NULL DEFAULT 0,
+  `catalog_item_id` int(11) NOT NULL DEFAULT 0,
+  `amount` int(11) NOT NULL DEFAULT 1,
+  `limit` int(11) NOT NULL DEFAULT -1,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `wordfilter` (
   `key` varchar(256) NOT NULL COMMENT 'The word to filter.',

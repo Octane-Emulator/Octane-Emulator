@@ -45,6 +45,7 @@ pub mod room;
 pub mod sample;
 pub mod server;
 pub mod session;
+pub mod shop;
 pub mod store;
 pub mod trade;
 pub mod wired;

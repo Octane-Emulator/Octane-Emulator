@@ -10,5 +10,5 @@ mod catalogue;
 mod category;
 pub(crate) mod table;
 
-pub use catalogue::{Article, Catalogue, Place, StoredItem};
+pub use catalogue::{Article, Catalogue, Place, Sort, StoredItem};
 pub use category::Category;

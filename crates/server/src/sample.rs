@@ -143,6 +143,10 @@ pub fn article(id: i32) -> Article {
         is_recyclable: true,
         is_sellable: true,
         is_stackable: true,
+        is_giftable: true,
+        is_of_a_guild: false,
+        sort: crate::furniture::Sort::Floor,
+        effect: 0,
     }
 }
 
