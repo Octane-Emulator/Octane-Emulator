@@ -684,6 +684,9 @@ impl Hotel {
             packets.push(notice::badge_notice(&badge.code, &received));
         }
         for effect in &receipt.effects {
+            if let Some(guest) = self.guest_mut(id) {
+                guest.closet.add(effect.number, effect.lasts, None);
+            }
             packets.push(notice::effect(effect.number, effect.lasts));
         }
         packets.push(things_are_new(&new));

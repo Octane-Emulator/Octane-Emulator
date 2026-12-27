@@ -11,6 +11,7 @@ use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, R
 use crate::chat::{ChatRecord, table as chat};
 use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
+use crate::effect::{Owned, table as effects};
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
 use crate::guild::table as guilds;
@@ -26,7 +27,7 @@ type Conn = Prepared<PooledConn>;
 /// The columns of a rank `r`, under names no other table uses.
 const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
      r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
-     r.log_commands AS rank_logs_commands, r.max_rooms AS rank_rooms, \
+     r.log_commands AS rank_logs_commands, r.room_effect AS rank_effect, r.max_rooms AS rank_rooms, \
      r.max_favourite_rooms AS rank_favourites, r.max_friends AS rank_friends, \
      COALESCE(r.auto_credits_amount, 0) AS rank_credits, \
      COALESCE(r.auto_pixels_amount, 0) AS rank_duckets, \
@@ -116,7 +117,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
-    let clothing = clothing::of(conn, user)?;
+    let wardrobe = (clothing::of(conn, user)?, effects::of(conn, user)?);
     let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
     let clubs = [
         club::membership(conn, user, Club::Habbo)?,
@@ -128,7 +129,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         purse,
         rank,
         favourites,
-        clothing,
+        wardrobe,
         navigator,
         chat,
         friends,
@@ -181,6 +182,7 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         prefix: row.get("rank_prefix")?,
         prefix_colour: row.get("rank_prefix_colour")?,
         logs_commands: row.flag("rank_logs_commands")?,
+        effect: row.get("rank_effect")?,
         most_rooms: row.get("rank_rooms")?,
         most_favourites: row.get("rank_favourites")?,
         most_friends: row.get("rank_friends")?,
@@ -266,7 +268,8 @@ struct Known {
     purse: Purse,
     rank: Rank,
     favourites: Vec<i32>,
-    clothing: Vec<i32>,
+    /// The clothing they have that is sold, and their effects.
+    wardrobe: (Vec<i32>, Vec<Owned>),
     navigator: Personal,
     chat: ChatRecord,
     friends: FriendList,
@@ -283,7 +286,7 @@ fn account(
         purse,
         rank,
         favourites,
-        clothing,
+        wardrobe: (clothing, effects),
         navigator,
         chat,
         friends,
@@ -306,6 +309,7 @@ fn account(
         home_room: row.get("home_room")?,
         favourites,
         clothing,
+        effects,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
             background: row.get("background_id")?,

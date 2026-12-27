@@ -55,3 +55,23 @@ fn an_effect_is_had_once_and_its_box_is_gone_with_it() {
     assert_eq!(give(gift(25, 100, None, 1_300)), known, "the next of three");
     assert_eq!(hotel.ask(HAS), "9:0:1000:1,25:100:1300:2");
 }
+
+#[test]
+fn effects_begin_once_and_are_over_one_by_one() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run("INSERT INTO users_effects (user_id, effect, duration, total) VALUES (7, 4, 50, 2), (7, 5, 0, 1);");
+    let store = &hotel.store;
+    store.begin_effect(7, 4, 1_000).unwrap();
+    store.begin_effect(7, 4, 1_010).unwrap();
+    assert_eq!(hotel.ask(HAS), "4:50:1000:2,5:0:-1:1");
+    // One that began at another time is not this one.
+    store.end_effect(7, 4, 1_010).unwrap();
+    assert_eq!(hotel.ask(HAS), "4:50:1000:2,5:0:-1:1");
+    store.end_effect(7, 4, 1_000).unwrap();
+    assert_eq!(hotel.ask(HAS), "4:50:-1:1,5:0:-1:1");
+    store.begin_effect(7, 4, 2_000).unwrap();
+    store.end_effect(7, 4, 2_000).unwrap();
+    assert_eq!(hotel.ask(HAS), "5:0:-1:1");
+}

@@ -51,6 +51,7 @@ use polaris_game::{Direction, ItemId, Position};
 use polaris_server::account::Grant;
 use polaris_server::chat::{Bubble, ChatRecord, Entry, Word};
 use polaris_server::command;
+use polaris_server::effect::Owned;
 use polaris_server::furniture::{Catalogue, Place, StoredItem};
 use polaris_server::room::{Access, GroupRank, Idling, Standing};
 use polaris_server::sample;
@@ -221,6 +222,30 @@ fn an_account_without_settings_gets_them() {
     if let Ok(Login::Known(account)) = login {
         assert_eq!(account.preferences.chat_text_size, None, "not chosen yet");
     }
+}
+
+#[test]
+fn an_account_has_its_effects_and_that_of_its_rank() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(
+        "UPDATE permission_ranks SET room_effect = 102 WHERE id = 2;
+INSERT INTO users_effects (user_id, effect, duration, activation_timestamp, total)
+    VALUES (7, 5, 0, -1, 1), (7, 4, 50, 1000, 2), (8, 9, 0, -1, 1);
+",
+    );
+    let login = hotel.store.redeem(&ticket("Ticket-7"), &caller(), NOW);
+    let Ok(Login::Known(account)) = login else {
+        panic!("they are not known: {login:?}");
+    };
+    assert_eq!(account.rank.effect, 102);
+    let one = |effect, lasts, since, total| Owned {
+        effect,
+        lasts,
+        since,
+        total,
+    };
+    assert_eq!(account.effects, [one(4, 50, 1_000, 2), one(5, 0, -1, 1)]);
 }
 
 /// An old hotel has columns with nothing in them, where a new one always has something.

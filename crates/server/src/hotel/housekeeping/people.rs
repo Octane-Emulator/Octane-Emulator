@@ -361,6 +361,7 @@ impl Hotel {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
+        guest.closet.give_rank(rank.effect);
         guest.account.rank = rank;
         if let Some(badge) = badge {
             let received = self.texts.say(

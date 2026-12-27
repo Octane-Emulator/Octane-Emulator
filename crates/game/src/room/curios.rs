@@ -44,6 +44,12 @@ pub(super) struct Tide {
     next: u64,
 }
 
+/// So many seconds in cycles, or none for what lasts for good.
+pub(super) fn cycles_of(seconds: i32) -> Option<u32> {
+    let seconds = u32::try_from(seconds).ok().filter(|&seconds| seconds > 0)?;
+    Some(seconds.saturating_mul(2))
+}
+
 impl<C: Client> Room<C> {
     /// Somebody uses something with a trick of its own. Whether it has one.
     pub(super) fn use_curio(&mut self, visit: VisitId, id: ItemId) -> bool {
@@ -206,9 +212,7 @@ impl<C: Client> Room<C> {
             lasts,
             from,
         } = endowment;
-        let lasts = u32::try_from(lasts).ok().filter(|&lasts| lasts > 0);
-        let lasts = lasts.map(|lasts| lasts.saturating_mul(2));
-        self.give(Who::Visitor(visit), Goods::Effect, effect, lasts);
+        self.give(Who::Visitor(visit), Goods::Effect, effect, cycles_of(lasts));
         if let Some(id) = from.filter(|&id| self.is_being_used_up(id)) {
             self.ground.arrangement.set_state(id, OPEN.to_owned());
             self.show_state(id);

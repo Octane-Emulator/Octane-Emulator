@@ -45,7 +45,7 @@ pub(in crate::room) struct Resident {
 
 impl Resident {
     pub(super) fn new(bot: Bot, unit: Unit) -> Self {
-        let mut bearing = Bearing::wearing(bot.effect);
+        let mut bearing = Bearing::wearing(bot.effect, None);
         bearing.set_dance(bot.dance);
         Self {
             home: unit.position(),

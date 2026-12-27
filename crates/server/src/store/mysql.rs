@@ -374,6 +374,14 @@ impl Store for MySqlStore {
         effect::give(&mut self.database.conn()?, gift)
     }
 
+    fn begin_effect(&self, user: i32, effect: i32, now: i64) -> Result<(), StoreError> {
+        effect::begin(&mut self.database.conn()?, user, effect, now)
+    }
+
+    fn end_effect(&self, user: i32, effect: i32, since: i64) -> Result<(), StoreError> {
+        effect::end(&mut self.database.conn()?, user, effect, since)
+    }
+
     fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError> {
         clothing::redeem(&mut self.database.conn()?, user, cloth, item)
     }

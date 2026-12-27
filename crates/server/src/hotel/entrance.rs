@@ -8,6 +8,7 @@ use crate::account::{Account, Ban, packet as account_packet};
 use crate::clothing::packet::wardrobe;
 use crate::club::Club;
 use crate::club::packet::Occasion;
+use crate::effect::{Closet, packet as effect};
 use crate::friend::Friend;
 use crate::guild::invitation::packet as invitation;
 use crate::moderation;
@@ -121,10 +122,14 @@ impl Hotel {
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
+        let mut closet = Closet::new(account.effects.clone(), account.rank.effect);
+        let over = closet.end(now.seconds());
         for packet in [
             packet::logged_in(),
             account_packet::home_room(&account, &self.house),
+            effect::all(&closet, now.seconds()),
             wardrobe(&self.clothing, &account.clothing),
+            effect::wears(closet.wears()),
             account_packet::permissions(&account, now.seconds()),
             packet::availability(),
             packet::ping(),
@@ -141,6 +146,7 @@ impl Hotel {
         }
         tracing::info!(user, name = account.name, "in");
         let mut guest = Guest::new(account);
+        guest.closet = closet;
         guest.club_told_at = now.seconds();
         guest.came_at = now.seconds();
         session.stage = Stage::In(Box::new(guest));
@@ -149,6 +155,8 @@ impl Hotel {
         self.names.insert(name, id);
 
         let caller = session.caller.clone();
+        self.write_down_ends(user, over);
+        self.await_effects(now);
         self.desk.note(key(user), "who came in", move |store| {
             store.came_in(user, &caller, now.seconds())
         });

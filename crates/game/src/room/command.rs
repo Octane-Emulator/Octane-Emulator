@@ -59,6 +59,8 @@ pub struct Arrival<C> {
     pub understands: Understanding,
     /// The effect they wear, by the client's number. Zero is none.
     pub effect: i32,
+    /// How many seconds it lasts yet, or zero for as long as they have no other.
+    pub effect_for: i32,
     /// How fast they walk.
     pub pace: Pace,
     /// The teleporter they come by. If it is not there they come by the door.

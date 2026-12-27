@@ -565,6 +565,8 @@ pub struct Hotel {
     cleans_at: Instant,
     /// When it is next looked what of all that people have with them is not rented any more.
     rents_at: Instant,
+    /// When the next effect of somebody is over.
+    effects_at: Option<Instant>,
     /// Everybody who trades.
     trades: Vec<Trade>,
     /// When everybody is next given what for.
@@ -651,6 +653,7 @@ impl Hotel {
             cleans_at: Instant::now()
                 .checked_add(BETWEEN_CLEANINGS)
                 .unwrap_or_else(Instant::now),
+            effects_at: None,
             rents_at: Instant::now()
                 .checked_add(renting::BETWEEN_LOOKS)
                 .unwrap_or_else(Instant::now),
@@ -675,6 +678,7 @@ impl Hotel {
                     self.take_turns(Moment::now());
                     self.clean_up(Moment::now());
                     self.collect_rents(Moment::now());
+                    self.end_effects(Moment::now());
                     self.pay_out(Moment::now());
                     self.draw_lots(Moment::now());
                     self.close_clubs(Moment::now());
@@ -718,6 +722,7 @@ impl Hotel {
             .chain(self.closes_at)
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at, self.rents_at])
+            .chain(self.effects_at)
             .chain(self.clubs_at)
             .chain(self.office.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
@@ -795,7 +800,7 @@ impl Hotel {
             Message::Renewed(renewal) => self.renewed(*renewal, now),
             Message::Broken(news) => self.cracking_moved(*news, now),
             Message::Unpacked(news) => self.parcel_opened(*news, now),
-            Message::Endowed(endowing) => self.endowed(endowing),
+            Message::Endowed(endowing) => self.endowed(endowing, now),
             Message::Letting(news) => self.letting_moved(news, now),
             Message::Screening(news) => self.screening(news),
             Message::Unsaddled(news) => self.unsaddled(news, now),
@@ -932,6 +937,7 @@ impl Hotel {
                 self.act(id, |visit| Command::UseAt(visit, item, which));
             }
             Request::Music(request) => self.with_music(id, request),
+            Request::Effect(request) => self.with_effect(id, request, now),
             Request::Horse(horse, request) => self.with_horse(id, horse, request),
             Request::Screen(screen, request) => self.with_screen(id, screen, request),
             Request::Furniture(request) => self.with_furniture(id, request, now),

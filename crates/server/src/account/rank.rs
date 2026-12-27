@@ -43,6 +43,8 @@ pub struct Rank {
     pub prefix_colour: String,
     /// Whether what somebody of it types with a colon in front is written down.
     pub logs_commands: bool,
+    /// The effect that comes with it, or 0.
+    pub effect: i32,
     /// How many rooms somebody of it may have, if that is more than the hotel gives everybody.
     pub most_rooms: i32,
     /// How many favourite rooms somebody of it may have, if that is more than the hotel gives everybody.

@@ -606,6 +606,8 @@ impl Hotel {
         guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
 
         let by = guest.comes_by.take().filter(|(to, _)| *to == room.id);
+        // What they have on by a command goes before what they have.
+        let worn = guest.closet.worn().filter(|_| guest.effect == 0);
         let arrival = Arrival {
             visit,
             by: by.map(|(_, teleporter)| teleporter),
@@ -617,7 +619,8 @@ impl Hotel {
             keys: guest.account.keys(now.seconds()),
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
-            effect: guest.effect,
+            effect: worn.map_or(guest.effect, |worn| worn.effect),
+            effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
             pace: if guest.walks_fast {
                 Pace::Fast
             } else {

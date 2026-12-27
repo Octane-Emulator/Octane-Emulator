@@ -3,6 +3,7 @@
 use mysql::{PooledConn, TxOpts};
 use polaris_persistence::Prepared;
 
+use super::Owned;
 use crate::store::StoreError;
 
 type Conn = Prepared<PooledConn>;
@@ -103,4 +104,44 @@ pub(crate) fn give(conn: &mut Conn, gift: &Gift) -> Result<Given, StoreError> {
     )?;
     work.commit()?;
     Ok(Given::New)
+}
+
+/// What effects somebody has.
+pub(crate) fn of(conn: &mut Conn, user: i32) -> Result<Vec<Owned>, StoreError> {
+    let rows: Vec<(i32, i32, i64, i32)> = conn.exec(
+        "SELECT effect, duration, activation_timestamp, total FROM users_effects \
+         WHERE user_id = ? ORDER BY effect",
+        (user,),
+    )?;
+    let owned = |(effect, lasts, since, total)| Owned {
+        effect,
+        lasts,
+        since,
+        total,
+    };
+    Ok(rows.into_iter().map(owned).collect())
+}
+
+/// One of an effect begins to run out, unless one does already.
+pub(crate) fn begin(conn: &mut Conn, user: i32, effect: i32, now: i64) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_effects SET activation_timestamp = ? \
+         WHERE user_id = ? AND effect = ? AND activation_timestamp < 0",
+        (now, user, effect),
+    )?)
+}
+
+/// The one of an effect that has been going since then is over.
+pub(crate) fn end(conn: &mut Conn, user: i32, effect: i32, since: i64) -> Result<(), StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    work.exec_drop(
+        "UPDATE users_effects SET activation_timestamp = -1, total = total - 1 \
+         WHERE user_id = ? AND effect = ? AND activation_timestamp = ? AND duration > 0",
+        (user, effect, since),
+    )?;
+    work.exec_drop(
+        "DELETE FROM users_effects WHERE user_id = ? AND effect = ? AND total <= 0",
+        (user, effect),
+    )?;
+    Ok(work.commit()?)
 }

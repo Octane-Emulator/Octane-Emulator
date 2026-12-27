@@ -21,10 +21,11 @@ pub(super) struct Bearing {
 const SWIMMING: [i32; 3] = [29, 30, 185];
 
 impl Bearing {
-    /// Somebody who comes in wearing an effect.
-    pub(super) fn wearing(effect: i32) -> Self {
+    /// Somebody who comes in wearing an effect, for some cycles or until there is another.
+    pub(super) fn wearing(effect: i32, lasts: Option<u32>) -> Self {
         Self {
             effect,
+            worn_for: lasts,
             ..Self::default()
         }
     }

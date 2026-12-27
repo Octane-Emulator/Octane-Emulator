@@ -603,6 +603,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         wired: WiredPass::default(),
         understands: Understanding::default(),
         effect: 0,
+        effect_for: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),
         client: client.clone(),

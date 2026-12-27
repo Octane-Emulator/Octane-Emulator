@@ -465,6 +465,7 @@ impl Stage {
                 jumps: who == 0,
             },
             effect: 0,
+            effect_for: 0,
             pace: Pace::Walk,
             welcome: Vec::new(),
             client: self.ears[who].clone(),

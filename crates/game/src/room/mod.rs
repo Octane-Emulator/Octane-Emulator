@@ -350,7 +350,7 @@ impl<C: Client> Room<C> {
             ears: arrival.ears,
             client: arrival.client,
             unit,
-            bearing: Bearing::wearing(arrival.effect),
+            bearing: Bearing::wearing(arrival.effect, curios::cycles_of(arrival.effect_for)),
             idleness: Idleness::default(),
             clicks: Clicks::default(),
             words: arrival.words,

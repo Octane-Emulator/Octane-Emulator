@@ -513,6 +513,20 @@ pub trait Store:
     /// [`StoreError`] when the database cannot be asked. Nothing has changed then.
     fn give_effect(&self, gift: &EffectGift) -> Result<Given, StoreError>;
 
+    /// One of an effect somebody has begins to run out now, unless one does already.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot be asked.
+    fn begin_effect(&self, user: i32, effect: i32, now: i64) -> Result<(), StoreError>;
+
+    /// The one of an effect that has been going since then is over.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot be asked. Nothing has changed then.
+    fn end_effect(&self, user: i32, effect: i32, since: i64) -> Result<(), StoreError>;
+
     /// Every piece of furniture there is.
     ///
     /// # Errors

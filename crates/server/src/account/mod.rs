@@ -12,6 +12,7 @@ use polaris_game::{Keys, Profile};
 
 use crate::chat::ChatRecord;
 use crate::club::Membership;
+use crate::effect::Owned;
 use crate::friend::FriendList;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
@@ -47,6 +48,8 @@ pub struct Account {
     pub favourites: Vec<i32>,
     /// The clothing they have that is sold.
     pub clothing: Vec<i32>,
+    /// The effects they have.
+    pub effects: Vec<Owned>,
     /// Whether they have been through the tour a new user gets.
     pub has_seen_the_tour: bool,
     /// What is behind them on their profile and info stand.

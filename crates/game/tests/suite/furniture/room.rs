@@ -150,6 +150,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         wired: polaris_game::WiredPass::default(),
         understands: polaris_game::Understanding::default(),
         effect: 0,
+        effect_for: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),
         client: ear.clone(),

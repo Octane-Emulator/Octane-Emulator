@@ -115,6 +115,9 @@ pub(crate) struct Tables {
     pub(crate) favourites: Vec<(i32, i32)>,
     /// Who has which effect.
     pub(crate) effects: Vec<(i32, i32)>,
+    /// Whose effects have begun to run out, and whose are over.
+    pub(crate) effects_begun: Vec<(i32, i32)>,
+    pub(crate) effects_over: Vec<(i32, i32)>,
     /// What may be in the boxes that two people open: the colour, what the shop sells, and how likely it is.
     pub(crate) mysteries: Vec<(String, i32, i32)>,
     /// The songs there are.
@@ -1154,6 +1157,16 @@ impl Store for Memory {
         }
         tables.effects.push((gift.user, gift.effect));
         Ok(Given::New)
+    }
+
+    fn begin_effect(&self, user: i32, effect: i32, _: i64) -> Result<(), StoreError> {
+        self.tables()?.effects_begun.push((user, effect));
+        Ok(())
+    }
+
+    fn end_effect(&self, user: i32, effect: i32, _: i64) -> Result<(), StoreError> {
+        self.tables()?.effects_over.push((user, effect));
+        Ok(())
     }
 
     fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError> {

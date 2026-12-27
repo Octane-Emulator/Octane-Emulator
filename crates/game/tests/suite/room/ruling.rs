@@ -345,6 +345,7 @@ fn come(ear: &Raw) -> Arrival<Raw> {
         wired: arrival.wired,
         understands: arrival.understands,
         effect: arrival.effect,
+        effect_for: 0,
         pace: arrival.pace,
         welcome: arrival.welcome,
     }

@@ -4,6 +4,7 @@ pub mod packet;
 
 mod club;
 mod door;
+mod effects;
 mod estate;
 mod forums;
 mod friends;
@@ -36,6 +37,7 @@ use polaris_session::{Ticket, Visitor};
 
 pub use club::ClubRequest;
 pub use door::DoorRequest;
+pub use effects::EffectRequest;
 pub use estate::EstateRequest;
 pub use forums::ForumRequest;
 pub use friends::FriendRequest;
@@ -59,6 +61,7 @@ pub use trade::TradeRequest;
 
 use crate::account::Account;
 use crate::chat::Pace;
+use crate::effect::Closet;
 use crate::inventory::Inventory;
 use crate::room::{RoomRecord, Standing};
 use crate::store::Caller;
@@ -122,7 +125,9 @@ pub(crate) struct Guest {
     pub(crate) last_asked: Option<(i32, Instant)>,
     /// How much they have been saying.
     pub(crate) pace: Pace,
-    /// The effect they have put on, which they wear from room to room. Zero is none.
+    /// The effects they have, and the one of those that they wear from room to room.
+    pub(crate) closet: Closet,
+    /// The effect they have on by a command, which goes before that one. Zero is none.
     pub(crate) effect: i32,
     /// Whether they walk fast, wherever they may.
     pub(crate) walks_fast: bool,
@@ -156,6 +161,7 @@ impl Guest {
     /// Somebody who has just come in.
     pub(crate) fn new(account: Account) -> Self {
         Self {
+            closet: Closet::default(),
             account,
             place: Place::Front,
             furniture: Inventory::default(),
