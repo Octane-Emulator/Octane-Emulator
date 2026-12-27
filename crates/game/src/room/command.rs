@@ -29,9 +29,9 @@ use super::spending::{End, Unpacked};
 use super::sticking::Writing;
 use super::survey::Question;
 use super::visitor::VisitId;
+use super::wired::WiredCommand;
 use super::wired::{Understanding, WiredPass};
 use crate::floor::{Direction, Position};
-use crate::furniture::wired::{Family, Form};
 use crate::furniture::{Crest, Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
@@ -225,15 +225,8 @@ pub enum Command<C> {
     Link(VisitId, ItemId, ItemId),
     /// These teleporters lead nowhere any more, if they are here.
     Unlink(Vec<ItemId>),
-    /// Somebody wants to know what a box is set to.
-    OpenBox(VisitId, ItemId),
-    /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
-    SetBox(VisitId, ItemId, Family, Option<Box<Form>>),
-    /// Somebody's client wants to know whether the list of variables it has is still right.
-    SumUpVariables(VisitId),
-    /// Somebody's client has this list of variables, each by its name and its number, and wants to know what
-    /// is not right about it.
-    CompareVariables(VisitId, Vec<(String, i32)>),
+    /// Something is asked of its wired.
+    Wired(WiredCommand),
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),
