@@ -170,6 +170,11 @@ INSERT INTO room_enter_log (room_id, user_id, timestamp, exit_timestamp)
 fn the_database_finds_what_the_hotel_does() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(ROOMS);
+    // In an old hotel, and so in the emulator over it, a room is found by its owner only when their name
+    // is typed with the same capitals.
+    hotel.run(
+        "ALTER TABLE users MODIFY username VARCHAR(25) COLLATE utf8mb4_unicode_ci NOT NULL;\n",
+    );
     let one = seeker(1);
     let mut rooms = hotel.store.shelf(&everything(), &one).unwrap();
     let texts = [

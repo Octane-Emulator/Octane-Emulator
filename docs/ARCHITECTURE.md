@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 307 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 328 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 329 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -335,6 +335,11 @@ Not here yet: what a room is set to (`RoomSettingsSave` and the rest of that win
 rights, kicks, bans and mutes, quests and plugins that hear of a new room.
 
 ## The database of a hotel that already exists
+
+Two structures have to work: the one the emulator's migrations leave, and the one of a hotel that has run for
+years, in `Old_setup/export.sql`. The database tests run over both. Where they differ, the emulator's own
+queries and ours come to the same: over the old one, a room is only found by its owner's name when that is
+typed with the same capitals.
 
 A hotel moved to this server arrives with its data, a schema built by 278 Flyway migrations, and a
 `flyway_schema_history` table recording them. That history is the only record of what has been done

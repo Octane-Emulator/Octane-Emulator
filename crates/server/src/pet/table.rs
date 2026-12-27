@@ -142,7 +142,7 @@ pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
     let mut species = BTreeMap::new();
     let rows: Vec<(i32, String, String, String)> = conn.exec(
         "SELECT pet_type, happy_actions, tired_actions, random_actions FROM pet_actions \
-         ORDER BY pet_type, id",
+         ORDER BY pet_type",
         (),
     )?;
     for (number, happy, sad, any) in rows {

@@ -7,7 +7,12 @@ use mysql::prelude::Queryable;
 use polaris_persistence::{Database, DatabaseConfig};
 use polaris_server::store::MySqlStore;
 
+/// The tables as the emulator's migrations leave them.
 const SCHEMA: &str = include_str!("schema.sql");
+
+/// Those of a hotel that has been running for years, which has to keep working too. What it has more
+/// than the others is not looked at.
+const OLD_SCHEMA: &str = include_str!("../../../../Old_setup/export.sql");
 
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
@@ -23,7 +28,11 @@ impl Fixture {
     /// One with the emulator's tables, and nothing in them.
     pub(crate) fn new() -> Option<Self> {
         let fixture = Self::empty()?;
-        fixture.run(SCHEMA);
+        if std::env::var("POLARIS_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old") {
+            fixture.run(&old_schema());
+        } else {
+            fixture.run(SCHEMA);
+        }
         Some(fixture)
     }
 
@@ -72,8 +81,15 @@ impl Fixture {
     }
 
     /// Runs statements, separated by semicolons at the end of a line.
+    ///
+    /// These may name people and rooms there are not, which an old hotel would not take. It is only the
+    /// server that is held to that.
     pub(crate) fn run(&self, sql: &str) {
         let mut conn = self.conn();
+        conn.query_drop(
+            "SET FOREIGN_KEY_CHECKS = 0, SQL_MODE = CONCAT(@@SQL_MODE, ',NO_AUTO_VALUE_ON_ZERO')",
+        )
+        .unwrap();
         let sql: String = sql
             .lines()
             .filter(|line| !line.starts_with("--"))
@@ -100,6 +116,26 @@ impl Fixture {
         })
         .expect("a connection")
     }
+}
+
+/// The tables of [`SCHEMA`], as [`OLD_SCHEMA`] has them.
+fn old_schema() -> String {
+    let old = OLD_SCHEMA.replace('\r', "");
+    let tables = SCHEMA.lines().filter_map(|line| {
+        let name = line.strip_prefix("CREATE TABLE `")?;
+        name.split('`').next()
+    });
+    let mut schema = String::new();
+    for table in tables {
+        let start = format!("CREATE TABLE IF NOT EXISTS `{table}` (");
+        let from = old
+            .find(&start)
+            .unwrap_or_else(|| panic!("the old hotel has no {table}"));
+        let table = old.get(from..).and_then(|rest| rest.split(";\n").next());
+        schema.push_str(table.expect("the whole table"));
+        schema.push_str(";\n");
+    }
+    schema
 }
 
 impl Drop for Fixture {

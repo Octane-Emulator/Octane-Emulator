@@ -46,6 +46,9 @@ Read the matching section before working on a subject; do not load the whole fil
 
 - **Reproduce the emulator, quirks included.** Do not tidy odd behaviour in passing. A deliberate
   difference goes in that subject's table in `docs/ARCHITECTURE.md`.
+- **Two structures of the emulator's database have to work**: `crates/server/tests/database/schema.sql`, as
+  its migrations leave it, and `Old_setup/export.sql`, of a hotel that has run for years. A query uses only
+  what both have. `test-db.sh` runs the tests over each.
 - **Never edit `tests/golden/` by hand.** Those are the emulator's own answers. If one disagrees with the
   Rust, the Rust is wrong.
 - **Rooms are owned, not shared.** No `Arc<Room>`, no locks: send a `Command`.

@@ -41,3 +41,6 @@ it is there, take the `#[ignore]` off and use `include_str!` as the others do.
 
 The emulator lists rooms from what it has in memory. Where that shows, see the navigator's table in
 ARCHITECTURE.md.
+
+The hotel this is tried out on has the older structure in `Old_setup/export.sql`. Every query has to work over
+that one too; `test-db.sh` sees to it.

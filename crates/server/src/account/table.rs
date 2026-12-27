@@ -89,8 +89,10 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     if found.is_none() {
         // Websites make an account without its settings, and leave it to the hotel to add them.
         conn.exec_drop(
-            "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ?",
-            (user,),
+            // In a hotel that is old enough, nothing in the table keeps somebody from having two rows.
+            "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ? \
+             AND NOT EXISTS (SELECT 1 FROM users_settings WHERE user_id = ?)",
+            (user, user),
         )?;
         found = row(conn, user)?;
     }
@@ -267,7 +269,7 @@ fn account(
             for_pets: row.get("daily_pet_respect_points")?,
             replenishes_left: row.get("daily_respect_replenishes")?,
         },
-        joined: row.get("account_created")?,
+        joined: row.get_or("account_created", 0)?,
         last_here: row.get("last_online")?,
         club_until: row.get_or("club_until", 0)?,
         may_change_name: row.flag("allow_name_change")?,
