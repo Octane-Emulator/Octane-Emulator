@@ -289,6 +289,10 @@ impl<C: Client> Room<C> {
             self.touch_box(visit, id);
             return;
         }
+        if used.is_some_and(|used| used.item.definition.kind.nature == Nature::Link) {
+            self.touch_link(visit, id);
+            return;
+        }
         if self.check_rights(visit).is_err() {
             return;
         }

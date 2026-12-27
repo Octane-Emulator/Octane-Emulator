@@ -20,9 +20,18 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Messages that have things written into them, what is said and taken apart, and variables with levels, times and names
-("Wired" in ARCHITECTURE.md): seven extras, all about texts and what is worked out of a variable. Before that what there
-is to know of everything without a box having made a variable of it, and furniture that falls.
+Links ("Wired" in ARCHITECTURE.md): furniture that a stack in one room sends messages and frames through to stacks in others, the
+five boxes for that, and the window in which owners put their Links on networks. Before that messages that have things written
+into them, what is said and taken apart, and variables with levels, times and names.
+
+What goes from one room to another goes by the hotel: the room enters it in its ledger (`Entry::Sent`), `hotel/links.rs` says
+where it comes out, and the other room is told (`Command::Deliver`). Variables that several rooms share want the same way.
+
+Whatever takes a Link out of a room, or changes who has rights in one, has to have `hotel/links.rs` look at the networks again.
+Trading and giving furniture away will, once they are here.
+
+An effect goes off once for the same `Errand`, which says where and when it all began. What comes from another room brings its own
+along.
 
 What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
 has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
@@ -50,8 +59,8 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next are links and what several rooms share: names in
-messages that hold in all of a room, variables that stand for others, and extras for more than their own stack. After them
+Wired, a block at a time and each in a pull request of its own. The next is what holds in more than one stack: names in
+messages that hold in all of a room, variables that stand for others, and those that several rooms share. After them
 bots, games and scores, rewards and chests, and the creator tools, with lists and tables of numbers.
 
 ## Next, as proposed
@@ -71,3 +80,7 @@ ARCHITECTURE.md.
 
 The hotel this is tried out on has the older structure in `Old_setup/export.sql`. Every query has to work over
 that one too; `test-db.sh` sees to it.
+
+A few of the tests over real connections go by the clock, such as `commands::people_are_shown_out`,
+`commands::those_who_run_the_hotel_are_read` and `regime::whoever_is_banned_is_gone_and_stays_out_until_they_are_let_in`.
+On a machine that has far too much to do they fail now and then. They ought to wait for what they are about instead.

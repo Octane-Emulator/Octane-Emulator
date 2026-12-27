@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use polaris_game::furniture::wired::{
     Aspects, Beat, BoxKind, Check, Condition, Deed, Delay, Effect, Extra, Family, Form,
-    FurniSource, Keyword, Looks, Matching, Message, Picks, Quantifier, Setup, Snapshot, Tally,
-    Trigger, UserSource, Watch,
+    FurniSource, Holder, Keyword, Lasting, Looks, Maker, Matching, Message, Picks, Quantifier,
+    Setup, Snapshot, Tally, Trigger, UserSource, Watch,
 };
 use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner};
 use polaris_game::{
@@ -16,6 +16,7 @@ use polaris_runtime::Room as _;
 
 mod facts;
 mod finding;
+mod links;
 mod moves;
 mod people;
 mod riders;
@@ -123,6 +124,16 @@ fn tells(text: &str) -> Deed {
     }
 }
 
+/// A box that makes a variable which goes with an occasion, and has a number.
+fn makes_for_a_stack() -> Setup {
+    Setup::Maker(Maker {
+        of: Holder::Context,
+        name: "number".to_owned(),
+        has_value: true,
+        lasts: Lasting::Visit,
+    })
+}
+
 fn calls(ids: &[i32], is_negative: bool) -> Setup {
     effect(Deed::Call {
         picks: picked(ids),
@@ -185,7 +196,17 @@ impl Stage {
     }
 
     /// The same where other things hold for wired.
-    fn by(wired: WiredRules, mut floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+    fn by(wired: WiredRules, floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+        let settings = Settings {
+            owner: owner(),
+            wired,
+            ..Settings::default()
+        };
+        Self::opened(settings, floor, stacks)
+    }
+
+    /// The same where other things hold altogether.
+    fn opened(settings: Settings, mut floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
         let places = [STACK, at(4, 1), at(4, 2), at(3, 2)];
         let mut setups = Vec::new();
         for ((stack, position), first) in stacks.iter().zip(places).zip([10, 20, 30, 40]) {
@@ -202,11 +223,6 @@ impl Stage {
         let census = Census::default();
         census.count_people(7);
         census.count_rooms(3);
-        let settings = Settings {
-            owner: owner(),
-            wired,
-            ..Settings::default()
-        };
         let (room, pages) = furnished(settings, Arrangement::new(floor, [], false));
         Self {
             room: room.with_wired(setups, Arc::new(census)),

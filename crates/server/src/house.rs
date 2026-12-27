@@ -8,11 +8,11 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
 
-use polaris_game::IdleRules;
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_game::furniture::wired::{FormLimits, Lastings};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
+use polaris_game::{IdleRules, LinkRules};
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
@@ -79,6 +79,12 @@ impl Settings {
         })
     }
 }
+
+/// The most Links something may come through because of what was sent through the first, whatever is set.
+const MOST_HOPS: u32 = 10;
+
+/// The most that may go through the Links of a room in a second.
+const MOST_PARCELS: u32 = 1_000;
 
 /// What the hotel's settings come to.
 #[derive(Debug, Clone)]
@@ -340,7 +346,31 @@ fn wired_care(settings: &Settings) -> WiredCare {
         message_lines: settings
             .number("hotel.wired.show_message.max_lines", 8)
             .max(1),
+        links: link_rules(settings),
+        networks: at_most_networks(settings),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
+    }
+}
+
+/// How many networks somebody may have, as far as anybody can say so.
+fn at_most_networks(settings: &Settings) -> usize {
+    let most = settings.number("wired.link.max_networks", 50_i32);
+    usize::try_from(most.clamp(1, 1_000)).unwrap_or(1)
+}
+
+/// How much may go through the Links of a room, as far as anybody can say so.
+fn link_rules(settings: &Settings) -> LinkRules {
+    // A number that is too large for the emulator is as good as none.
+    let or = |usual: u32| i32::try_from(usual).unwrap_or(i32::MAX);
+    let usual = LinkRules::default();
+    let hops = settings.number("wired.link.max_hops", or(usual.hops));
+    let sends = settings.number("wired.link.sends_per_second", or(usual.sends));
+    let receives = settings.number("wired.link.receives_per_second", or(usual.receives));
+    let within = |number: i32, most| u32::try_from(number.max(1)).unwrap_or(1).min(most);
+    LinkRules {
+        hops: within(hops, MOST_HOPS),
+        sends: within(sends, MOST_PARCELS),
+        receives: within(receives, MOST_PARCELS),
     }
 }
 

@@ -99,10 +99,18 @@ impl Hotel {
             | Entry::Wired(..)
             | Entry::Variable(_)
             | Entry::Rights(..)
+            | Entry::Sent(_)
+            | Entry::Wished(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
-            Entry::PickedUp(visit, item) => self.picked_up(visit, *item),
-            Entry::Cleared(items) => self.given_back(items),
+            Entry::PickedUp(visit, item) => {
+                self.links_taken([&*item]);
+                self.picked_up(visit, *item);
+            }
+            Entry::Cleared(items) => {
+                self.links_taken(&items);
+                self.given_back(items);
+            }
         }
     }
 

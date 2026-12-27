@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{Form, FormLimits, Message, Setup};
-use polaris_game::{Arrangement, Held, ItemId, Keeper, Rights, Sway, WiredPass};
+use polaris_game::{Arrangement, Held, ItemId, Keeper, LinkRules, Rights, Sway, WiredPass};
 
 use crate::account::Account;
 use crate::chat::{Editor, shorten};
@@ -46,6 +46,10 @@ pub struct WiredCare {
     pub message_length: usize,
     /// How many lines it may have.
     pub message_lines: usize,
+    /// How much may go through the Links of a room.
+    pub links: LinkRules,
+    /// How many networks of Links somebody may have.
+    pub networks: usize,
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who
     /// may.
     pub group_admins: bool,

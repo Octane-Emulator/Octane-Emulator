@@ -8,6 +8,7 @@ use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
 use super::{Article, Category, Place, StoredItem};
+use crate::link::table as link;
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -91,9 +92,14 @@ pub(crate) fn put(conn: &mut Conn, room: i32, record: &Record) -> Result<(), Sto
     )?)
 }
 
-/// Writes down that a copy is in no room, and its state. A box is no longer set to anything then.
+/// Writes down that a copy is in no room, and its state. A box is no longer set to anything then, and a Link is on no
+/// network.
 pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
-    let is_wired = matches!(item.definition.kind.nature, Nature::Wired(_));
+    let nature = item.definition.kind.nature;
+    if nature == Nature::Link {
+        link::forget(conn, item.id)?;
+    }
+    let is_wired = matches!(nature, Nature::Wired(_));
     Ok(conn.exec_drop(
         "UPDATE items SET user_id = ?, room_id = 0, extra_data = ?, \
              wired_data = IF(?, '', wired_data) \

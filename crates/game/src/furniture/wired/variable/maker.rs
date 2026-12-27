@@ -50,6 +50,17 @@ pub enum NameFault {
     Taken,
 }
 
+impl NameFault {
+    /// What whoever has typed it is told: a key into the client's own texts.
+    pub(in crate::furniture::wired) const fn text(self) -> &'static str {
+        match self {
+            Self::Length => "wiredfurni.error.variables.name_length",
+            Self::Syntax => "wiredfurni.error.variables.name_syntax",
+            Self::Taken => "wiredfurni.error.variables.name_uniq",
+        }
+    }
+}
+
 impl Maker {
     pub(in crate::furniture::wired) fn fresh(of: Holder) -> Self {
         Self::new(of, String::new(), false, 0)

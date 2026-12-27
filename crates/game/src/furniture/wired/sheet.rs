@@ -2,6 +2,7 @@
 //!
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
+mod link;
 mod wording;
 
 use std::collections::BTreeSet;
@@ -82,6 +83,8 @@ pub struct Around<'a> {
     /// What has the variable it makes, by number, and what that is for them. For a variable of the room it is
     /// only the latter.
     holders: Vec<(i32, Option<i32>)>,
+    /// How many pieces of furniture can be picked on a form, if the hotel says something else than most do.
+    most_picks: Option<usize>,
 }
 
 impl<'a> Around<'a> {
@@ -97,8 +100,11 @@ impl<'a> Around<'a> {
         let mut captions = Vec::new();
         for beside in beside {
             match beside {
-                Setup::Trigger(Trigger::Says(_)) => {
+                Setup::Trigger(Trigger::Says(_) | Trigger::Message(_)) => {
                     places.insert(SAID.to_owned());
+                }
+                Setup::Trigger(Trigger::Frame(intake)) => {
+                    places.extend(intake.places().map(ToOwned::to_owned));
                 }
                 Setup::Extra(Extra::Insert(insert)) if !insert.name.is_empty() => {
                     places.insert(insert.name.clone());
@@ -128,6 +134,7 @@ impl<'a> Around<'a> {
             naming: Naming::of(captions),
             senders,
             holders: Vec::new(),
+            most_picks: None,
         }
     }
 
@@ -135,6 +142,13 @@ impl<'a> Around<'a> {
     #[must_use]
     pub fn had_by(self, holders: Vec<(i32, Option<i32>)>) -> Self {
         Self { holders, ..self }
+    }
+
+    /// The same where so many pieces of furniture can be picked.
+    #[must_use]
+    pub fn with_picks(self, most: usize) -> Self {
+        let most_picks = Some(most);
+        Self { most_picks, ..self }
     }
 }
 
@@ -189,7 +203,14 @@ pub fn sheet(
             id.get()
         }
     };
-    packet.write_i32(sheet.most_picks.unwrap_or(traits.picks));
+    // The usual number is the hotel's to say, and others are not.
+    let most = match sheet.most_picks.unwrap_or(traits.picks) {
+        PICKS => around
+            .most_picks
+            .map_or(PICKS, |most| i32::try_from(most).unwrap_or(i32::MAX)),
+        other => other,
+    };
+    packet.write_i32(most);
     for picks in [&sheet.picks, &sheet.second_picks] {
         let ids: Vec<i32> = picks.iter().map(on_the_wire).collect();
         numbers(&mut packet, &ids);
@@ -297,7 +318,7 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
 fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Result<(), WriteError> {
     let is_message = matches!(
         kind,
-        BoxKind::Effect(EffectKind::Say | EffectKind::SayOtherwise)
+        BoxKind::Effect(EffectKind::Say | EffectKind::SayOtherwise | EffectKind::Message)
     );
     if !is_message {
         packet.write_i32(0);
@@ -433,6 +454,8 @@ impl Sheet {
                 Self::with(&listening.antennas).and(&[listening.channel, 0, MOST_SENDERS])
             }
             Trigger::Varied(watch) => Self::of_varied(watch),
+            Trigger::Message(links) => Self::of_links(links),
+            Trigger::Frame(intake) => Self::of_intake(intake),
         }
     }
 
@@ -444,6 +467,8 @@ impl Sheet {
             | Deed::Chase(picks)
             | Deed::Flee(picks) => Self::with(picks),
             Deed::ResetTimers => Self::default(),
+            Deed::Message(letter) => Self::of_letter(letter),
+            Deed::Frame(frame) => Self::of_frame(frame),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,
@@ -960,6 +985,7 @@ impl Sheet {
             }
             Extra::Insert(insert) => Self::of_insert(insert),
             Extra::Catch(catcher) => Self::of_catcher(catcher),
+            Extra::Speaker(speaker) => Self::of_speaker(speaker),
             Extra::Captions(captions) => Self::of_captions(captions),
             Extra::Levels(levels) => Self::of_levels(levels),
             Extra::Calendar(calendar) => Self::of_calendar(*calendar),

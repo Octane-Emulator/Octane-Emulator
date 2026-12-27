@@ -16,6 +16,7 @@ mod entrance;
 mod estate;
 mod furniture;
 mod ledger;
+mod links;
 mod navigator;
 mod pets;
 mod regime;
@@ -28,8 +29,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use links::Switchboard;
 use polaris_game::room::bot::Serve;
-use polaris_game::{Census, Command, Departure, Entry, Room, VisitId};
+use polaris_game::{Census, Command, Departure, Entry, ItemId, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
@@ -43,6 +45,7 @@ use crate::furniture::Catalogue;
 use crate::furniture::drawing::Studio;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
+use crate::link::{Granted, Networks};
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
 use crate::room::door::PasswordTries;
@@ -102,6 +105,26 @@ pub enum Message {
         id: ConnectionId,
         /// What they have.
         belongings: Result<Belongings, StoreError>,
+    },
+    /// What somebody wanted with a Link has been seen to.
+    WishGranted {
+        /// Which connection.
+        id: ConnectionId,
+        /// Who wanted it.
+        user: i32,
+        /// The room they were in.
+        room: i32,
+        /// The Link.
+        link: ItemId,
+        /// What has become of it.
+        granted: Result<Box<Granted>, StoreError>,
+    },
+    /// The networks and Links of somebody have been looked up again.
+    NetworksRead {
+        /// Whose.
+        user: i32,
+        /// What they are.
+        networks: Result<Networks, StoreError>,
     },
     /// Who has called while the owner of a room was away has been looked up, for its doormen.
     CallersFound {
@@ -302,6 +325,7 @@ pub struct Hotel {
     /// When rooms were last closed and opened again because somebody wanted that.
     reloads: HashMap<i32, Instant>,
     tries: PasswordTries,
+    switchboard: Switchboard,
     next_visit: u64,
     next_lookup: u64,
     opened_at: Instant,
@@ -350,6 +374,7 @@ impl Hotel {
             deleted: HashSet::new(),
             reloads: HashMap::new(),
             tries: PasswordTries::default(),
+            switchboard: Switchboard::default(),
             next_visit: 0,
             next_lookup: 0,
             opened_at: Instant::now(),
@@ -416,6 +441,14 @@ impl Hotel {
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
+            Message::WishGranted {
+                id,
+                user,
+                room,
+                link,
+                granted,
+            } => self.wish_granted(id, user, (room, link), granted),
+            Message::NetworksRead { user, networks } => self.networks_read(user, networks),
             Message::CallersFound { room, callers } => self.callers_found(room, callers),
             Message::PetsFound { id, pets } => self.pets_found(id, pets),
             Message::Browsed { id, results } => self.browsed(id, results, now),

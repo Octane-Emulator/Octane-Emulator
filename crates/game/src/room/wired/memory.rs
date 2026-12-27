@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::clock::{Clock, MOMENTS, pulses};
+use super::links::Errand;
 use crate::floor::Direction;
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Beat, Course, Setup, Trigger};
@@ -17,7 +18,7 @@ pub(super) struct Memory {
     /// The moment from which it may light up or go out again.
     rests_until: u64,
     /// The occasion it last did something on, and the pulse that was in.
-    acted_on: Option<(u64, u64)>,
+    acted_for: Option<(Errand, u64)>,
     timer: Timer,
     /// The effects that have had their turn, oldest first.
     seen: Vec<ItemId>,
@@ -57,13 +58,13 @@ impl Memory {
         is_rested
     }
 
-    /// Whether an effect may act: once on each occasion, and not until it has rested for so many pulses.
-    pub(super) fn may_act(&mut self, clock: &Clock, rest: u64) -> bool {
-        let has_rested = self.acted_on.is_none_or(|(occasion, pulse)| {
-            occasion != clock.occasion() && clock.now() >= pulse + rest
-        });
+    /// Whether an effect may act: once for each thing that happens, and not until it has rested for so many pulses.
+    pub(super) fn may_act(&mut self, errand: Errand, now: u64, rest: u64) -> bool {
+        let has_rested = self
+            .acted_for
+            .is_none_or(|(last, pulse)| last != errand && now >= pulse + rest);
         if has_rested {
-            self.acted_on = Some((clock.occasion(), clock.now()));
+            self.acted_for = Some((errand, now));
         }
         has_rested
     }

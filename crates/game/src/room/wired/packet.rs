@@ -5,12 +5,14 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::moves::Slide;
 use super::news::Ride;
 use crate::floor::{Direction, Position, height};
+use crate::furniture::ItemId;
 use crate::furniture::wired::Bend;
 
 const MOVEMENTS: Header = Header::new(3999);
 const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
 const NOTICE: Header = Header::new(1992);
+const OPEN_LINK: Header = Header::new(9493);
 
 /// How many pieces or people a packet can say of that they do not go the usual way.
 pub(super) const MOST_BENT: usize = 1_000;
@@ -64,6 +66,31 @@ pub(super) fn repeats_words() -> Result<Packet, WriteError> {
         packet.write_string(name)?;
         packet.write_string(text)?;
     }
+    Packet::seal(packet)
+}
+
+/// Somebody's client opens the window for a Link of theirs.
+///
+/// # Errors
+///
+/// Never, in practice: it is one number.
+pub(super) fn open_link(link: ItemId) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(OPEN_LINK, 4);
+    packet.write_i32(link.get());
+    Packet::seal(packet)
+}
+
+/// Somebody has touched a Link that belongs to somebody else. The text is the client's.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub(super) fn not_their_link() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NOTICE, 80);
+    packet.write_string("wired.error")?;
+    packet.write_i32(1);
+    packet.write_string("message")?;
+    packet.write_string("${wiredfurni.error.link.not_owner}")?;
     Packet::seal(packet)
 }
 

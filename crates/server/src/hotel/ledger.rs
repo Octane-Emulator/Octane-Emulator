@@ -41,11 +41,19 @@ impl Ledger for Books {
 impl Hotel {
     /// A room has written something down.
     pub(super) fn entered(&mut self, room: i32, entry: Entry) {
+        // Everything in a room that is deleted is about to go back to its owners, or has done so.
+        if self.deleted.contains(&room) && !self.is_open(room) {
+            return;
+        }
         write_down(&self.desk, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
             Entry::Pet(entry) => self.pet_entered(room, entry),
             Entry::Rights(user, has_rights) => self.rights_entered(room, user, has_rights),
+            Entry::Sent(shipment) => self.deliver(room, &shipment),
+            Entry::Wished(visit, link, wish, standing) => {
+                self.link_wished(room, visit, link, wish, standing);
+            }
             entry => self.furniture_entered(entry),
         }
     }
@@ -110,8 +118,10 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.put_pet_away(&pet)
             });
         }
-        // Who may do what in a room is for the hotel to see to.
+        // Who may do what in a room is for the hotel to see to, and where something goes.
         Entry::Rights(..)
+        | Entry::Sent(_)
+        | Entry::Wished(..)
         | Entry::Refused(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
         | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}

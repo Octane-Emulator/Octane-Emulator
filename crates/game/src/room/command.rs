@@ -13,7 +13,7 @@ use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::survey::Question;
 use super::visitor::VisitId;
-use super::wired::{Understanding, WiredPass};
+use super::wired::{Delivery, LinkWish, Understanding, WiredPass};
 use crate::floor::{Direction, Position};
 use crate::furniture::wired::{Family, Form};
 use crate::furniture::{Item, ItemId, WallPlace};
@@ -109,6 +109,12 @@ pub enum Command<C> {
     /// Somebody's client has this list of variables, each by its name and its number, and wants to know what
     /// is not right about it.
     CompareVariables(VisitId, Vec<(String, i32)>),
+    /// Somebody wants something with a Link. The [`Ledger`](super::Ledger) says whether it is theirs.
+    WishForLink(VisitId, ItemId, LinkWish),
+    /// Of all Links of a user that are here, only these are heard by anything from now on.
+    ConnectLinks(i32, Vec<ItemId>),
+    /// Something comes out of a Link.
+    Deliver(Box<Delivery>),
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),

@@ -51,6 +51,7 @@ mod event;
 mod following;
 mod freezing;
 mod gravity;
+mod links;
 mod memory;
 mod meter;
 mod movers;
@@ -81,6 +82,8 @@ pub(super) use event::{Cause, Event, Who};
 use following::Follower;
 use gravity::Gravity;
 use jiff::tz::TimeZone;
+use links::Links;
+pub use links::{Delivery, Errand, LinkRules, LinkStanding, LinkWish, Shipment};
 use memory::Memory;
 pub(super) use meter::Ration;
 use meter::{Chain, Meter};
@@ -121,6 +124,8 @@ pub struct WiredRules {
     pub owner_unkickable: String,
     /// By which clocks boxes go that ask what time it is.
     pub zone: TimeZone,
+    /// How much may go through its Links.
+    pub links: LinkRules,
 }
 
 impl Default for WiredRules {
@@ -130,6 +135,7 @@ impl Default for WiredRules {
             unkickable: "I'm unkickable".to_owned(),
             owner_unkickable: "I'm the room owner".to_owned(),
             zone: TimeZone::UTC,
+            links: LinkRules::default(),
         }
     }
 }
@@ -265,6 +271,9 @@ pub(super) struct Wired {
     meter: Meter,
     chain: Chain,
     reception: Reception,
+    links: Links,
+    /// What is being done because something has come out of a Link.
+    errand: Option<Errand>,
     /// What is planned, by the pulse it is due in and then the order it was planned in.
     planned: BTreeMap<(u64, u64), Job>,
     next_plan: u64,
@@ -314,6 +323,8 @@ impl Wired {
             meter: Meter::default(),
             chain: Chain::default(),
             reception: Reception::default(),
+            links: Links::default(),
+            errand: None,
             planned: BTreeMap::new(),
             next_plan: 0,
             waiting: VecDeque::new(),

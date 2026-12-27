@@ -13,6 +13,7 @@ mod commands;
 mod entrance;
 mod estate;
 mod furniture;
+mod links;
 mod memory;
 mod navigator;
 mod people;

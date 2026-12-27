@@ -7,10 +7,29 @@ use crate::furniture::ItemId;
 use crate::furniture::wired::{FurniSource, Holder, Subject, Variable};
 use crate::room::Room;
 use crate::room::visitor::Client;
+use crate::room::wired::Wired;
 use crate::room::wired::stack::Scene;
 
 /// What is written where something does not have a variable, or one without a number.
 const NOTHING: &str = "null";
+
+impl Wired {
+    /// A variable that goes with an occasion, as it is for a stack that has just got it with this number. It is
+    /// nothing if there is no such variable, or no number goes with it.
+    pub(in crate::room::wired) fn new_for_a_stack(
+        &self,
+        variable: ItemId,
+        number: i32,
+    ) -> Option<Held> {
+        let maker = self.maker(variable, Holder::Context)?;
+        let now = self.seconds();
+        maker.has_value.then_some(Held {
+            number: Some(number),
+            since: now,
+            changed: now,
+        })
+    }
+}
 
 impl<C: Client> Room<C> {
     /// What a variable is for all that has it, with the number of each or what it is called. There is nothing to
@@ -23,8 +42,14 @@ impl<C: Client> Room<C> {
     ) -> Option<Vec<String>> {
         let variable = what.variable.as_ref()?;
         if let Variable::Made(id) = variable {
-            let holders = [Holder::User, Holder::Furni, Holder::Room, Holder::Context];
-            let is_known = holders.into_iter().any(|of| self.known(*id, of).is_some());
+            // One that goes with an occasion is not taken for one of the others, nor the other way round.
+            let holders: &[Holder] = match what.holder {
+                Holder::Context => &[Holder::Context],
+                Holder::User | Holder::Furni | Holder::Room => {
+                    &[Holder::User, Holder::Furni, Holder::Room]
+                }
+            };
+            let is_known = holders.iter().any(|&of| self.known(*id, of).is_some());
             if !is_known && self.ground.arrangement.item(*id).is_none() {
                 return None;
             }
@@ -78,6 +103,21 @@ impl<C: Client> Room<C> {
             }
         };
         let naming = self.naming(id, target.holder()).filter(|_| in_words);
+        Some(naming.map_or_else(|| number.to_string(), |naming| naming.name_of(number)))
+    }
+
+    /// The number of a variable for the first that has one, or what that is called.
+    pub(in crate::room::wired) fn first_in_words(
+        &self,
+        what: &Subject,
+        in_words: bool,
+        scene: &Scene,
+    ) -> Option<String> {
+        let number = self.number_by(what, scene)?;
+        let naming = match &what.variable {
+            Some(Variable::Made(id)) if in_words => self.naming(*id, what.holder),
+            _ => None,
+        };
         Some(naming.map_or_else(|| number.to_string(), |naming| naming.name_of(number)))
     }
 

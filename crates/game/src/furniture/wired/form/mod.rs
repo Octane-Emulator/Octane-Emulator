@@ -1,5 +1,6 @@
 //! Reading a form somebody has filled in to set a box.
 
+mod link;
 mod selector;
 mod terms;
 mod variable;
@@ -10,6 +11,7 @@ pub use terms::Terms;
 use super::flight::{Curve, Shape, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 use super::letters::length;
+use super::link::LinkFault;
 use super::path::{Detour, Heading, Turn};
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::setup::{
@@ -34,6 +36,10 @@ const LONGEST_TIME: i32 = 172_800;
 /// How long what is typed may be, in the client's units. What numbers are called has a limit of its own, which
 /// whoever typed it is told.
 const LONGEST_TEXT: usize = 1_024;
+
+/// How many sources of furniture there may be on a form, whether the box goes by them or not. Only that of an effect
+/// that sends frames through Links has more.
+const MOST_SOURCES: usize = 12;
 
 /// A form as somebody has filled it in. What is not on the form of a box is not looked at.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -125,8 +131,6 @@ pub enum Fault {
     UserSource,
     /// The delay is none there is.
     Delay,
-    /// The delay is longer than this hotel allows.
-    DelayTooLong,
     /// A piece that was picked is not in the room.
     Missing(ItemId),
     /// Something other than conditions was picked for an extra that is about them.
@@ -163,6 +167,8 @@ pub enum Fault {
     NoVariable,
     /// What was typed is no place in messages, or nothing that can be between two.
     Insert(InsertFault),
+    /// Something about Links.
+    Link(LinkFault),
     /// More was typed for what numbers are called than there is room for.
     TooManyCaptions,
     /// That is about the column of a table, and there is no such number for one.
@@ -200,7 +206,6 @@ impl Fault {
             Self::FurniSource => "wiredfurni.error.invalid_furni_source".to_owned(),
             Self::UserSource => "wiredfurni.error.invalid_user_source".to_owned(),
             Self::Delay => "wiredfurni.error.invalid_delay".to_owned(),
-            Self::DelayTooLong => "Delay too long".to_owned(),
             Self::Missing(id) => format!("Item {id} not found"),
             Self::NotConditions => "wiredfurni.error.condition_evaluation_furni".to_owned(),
             Self::NotAntennas => "You can only select antenna furni.".to_owned(),
@@ -233,28 +238,13 @@ impl Fault {
             Self::Detour => "Blocked action is invalid".to_owned(),
             Self::Height => "Invalid altitude value".to_owned(),
             Self::Freeze => "Invalid freeze effect".to_owned(),
-            Self::Name(fault) => {
-                let fault = match fault {
-                    NameFault::Length => "length",
-                    NameFault::Syntax => "syntax",
-                    NameFault::Taken => "uniq",
-                };
-                format!("wiredfurni.error.variables.name_{fault}")
-            }
+            Self::Name(fault) => fault.text().to_owned(),
             Self::Variable => "wiredfurni.params.variables.validation.invalid_variable".to_owned(),
             Self::NoVariable => {
                 "wiredfurni.params.variables.validation.missing_variable".to_owned()
             }
-            Self::Insert(fault) => {
-                let fault = match fault {
-                    InsertFault::Length => "name_length",
-                    InsertFault::Syntax => "name_syntax",
-                    InsertFault::Reserved => "reserved",
-                    InsertFault::NothingBetween => "delimiter_empty",
-                    InsertFault::TooMuchBetween => "delimiter_length",
-                };
-                format!("wiredfurni.error.placeholder.{fault}")
-            }
+            Self::Insert(fault) => fault.text().to_owned(),
+            Self::Link(fault) => fault.text().to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
@@ -306,7 +296,10 @@ impl Form {
         terms: &Terms<'_>,
     ) -> Result<Setup, Fault> {
         let kind = before.kind();
-        if kind != BoxKind::Extra(ExtraKind::Captions) && length(&self.text) > LONGEST_TEXT {
+        let has_long_text =
+            kind != BoxKind::Extra(ExtraKind::Captions) && length(&self.text) > LONGEST_TEXT;
+        let sources = kind.traits().furni.len().max(MOST_SOURCES);
+        if has_long_text || self.furni_sources.len() > sources {
             return Err(Fault::Malformed(kind.family()));
         }
         let limits = terms.limits;
@@ -323,7 +316,7 @@ impl Form {
             furni_sources: self.checked_sources(before)?,
         };
         match kind {
-            BoxKind::Trigger(kind) => reading.trigger(kind).map(Setup::Trigger),
+            BoxKind::Trigger(kind) => reading.trigger(kind, terms).map(Setup::Trigger),
             BoxKind::Effect(kind) => {
                 // Those about variables take a delay that is none for none at all.
                 let is_lenient = matches!(
@@ -339,9 +332,15 @@ impl Form {
                     .filter(|delay| delay.number() <= LONGEST_DELAY)
                     .ok_or(Fault::Delay)?;
                 let deed = reading.deed(kind, terms)?;
-                if delay.number() > limits.delay {
-                    return Err(Fault::DelayTooLong);
-                }
+                // What the hotel does not let anybody wait for is cut short without a word.
+                let delay = delay.within(limits.delay);
+                // Those that send something through Links do not wait for less than half a second.
+                let is_fine = delay.number() < 0;
+                let delay = if is_fine && matches!(kind, EffectKind::Message | EffectKind::Frame) {
+                    Delay::default()
+                } else {
+                    delay
+                };
                 Ok(Setup::Effect(Effect { delay, deed }))
             }
             BoxKind::Condition { what, is_negated } => {
@@ -527,10 +526,10 @@ impl Reading<'_> {
         }
     }
 
-    fn trigger(&self, kind: TriggerKind) -> Result<Trigger, Fault> {
+    fn trigger(&self, kind: TriggerKind, terms: &Terms<'_>) -> Result<Trigger, Fault> {
         let time = |beat: Beat| {
             let steps = self.number(0).ok_or_else(|| self.incomplete())?;
-            Ok(beat.steps(steps))
+            Ok::<_, Fault>(beat.steps(steps))
         };
         Ok(match kind {
             TriggerKind::Says => {
@@ -570,6 +569,8 @@ impl Reading<'_> {
             TriggerKind::Collides => Trigger::Collides,
             TriggerKind::Signalled => Trigger::Signalled(self.listening()?),
             TriggerKind::Varied => Trigger::Varied(self.varied()?),
+            TriggerKind::Message => Trigger::Message(self.links()?),
+            TriggerKind::Frame => Trigger::Frame(self.intake(terms)?),
         })
     }
 
@@ -611,6 +612,8 @@ impl Reading<'_> {
             },
             EffectKind::Shuffle => Deed::Shuffle(self.furni_present()?),
             EffectKind::ResetTimers => Deed::ResetTimers,
+            EffectKind::Message => Deed::Message(self.letter()?),
+            EffectKind::Frame => Deed::Frame(self.frame()?),
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
                 is_negative: kind == EffectKind::SayOtherwise,
@@ -1065,6 +1068,7 @@ impl Reading<'_> {
             ExtraKind::InsertPeople | ExtraKind::InsertFurni | ExtraKind::InsertNumber => {
                 Extra::Insert(self.insert(kind, terms)?)
             }
+            ExtraKind::Speaker => Extra::Speaker(self.speaker()?),
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Captions => Extra::Captions(self.captions()?),
             ExtraKind::Levels => Extra::Levels(self.levels(before)?),

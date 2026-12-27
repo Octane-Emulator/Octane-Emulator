@@ -247,7 +247,7 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
         1155 => "set".to_owned(),
         1830 => format!("may open {}", body.read_i32().unwrap()),
         383 | 1108 | 1434 | 2168 => {
-            body.read_i32().unwrap();
+            let most = body.read_i32().unwrap();
             let [picks, _] = std::array::from_fn(|_| {
                 let count = body.read_i32().unwrap();
                 (0..count)
@@ -260,7 +260,11 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             let rest = body.peek_rest();
             let quotes = rest.windows(12).any(|part| part == b"trigger_text");
             let what = if quotes { ", and may quote" } else { "" };
-            format!("box {id} with {picks:?}: {text}{what}")
+            let few = match most {
+                0 | 5 | 20 => String::new(),
+                other => format!(" of {other}"),
+            };
+            format!("box {id} with {picks:?}{few}: {text}{what}")
         }
         1453 => (0..body.read_i32().unwrap())
             .map(|_| {
@@ -290,6 +294,7 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             })
             .collect::<Vec<_>>()
             .join(", "),
+        9493 => format!("opens link {}", body.read_i32().unwrap()),
         other => panic!("a packet the tests do not know: {other}"),
     }
 }

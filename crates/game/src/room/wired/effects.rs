@@ -6,7 +6,7 @@ use super::stack::Scene;
 use super::teleport::GLOW;
 use super::{Job, clock::PULSES};
 use crate::floor::Position;
-use crate::furniture::wired::{Deed, Message, UserSource};
+use crate::furniture::wired::{Deed, Lift, Message, Picks, UserSource};
 use crate::furniture::{Item, ItemId, Nature, packet as furniture_packet};
 use crate::room::chat::{Emotion, Line, Voice};
 use crate::room::ledger::Entry;
@@ -94,6 +94,8 @@ impl<C: Client> Room<C> {
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
             Deed::Signal { signal, .. } => self.send_signal(scene, id, signal),
+            Deed::Message(letter) => self.send_letter(scene, id, letter),
+            Deed::Frame(frame) => self.send_frame(scene, id, frame),
             Deed::Restore(was) => {
                 let picked = was.looks.iter().map(|looks| looks.id);
                 let furniture = self.furniture_from(was.source, picked, scene);
@@ -134,11 +136,7 @@ impl<C: Client> Room<C> {
                 let manner = self.manner_of(id, scene);
                 self.shift(&manner, furniture, *columns, *rows);
             }
-            Deed::Raise { picks, lift } => {
-                let furniture = self.furniture_for(picks, scene);
-                let manner = self.manner_of(id, scene);
-                self.raise(&manner, furniture, *lift);
-            }
+            Deed::Raise { picks, lift } => self.raise_from(scene, id, picks, *lift),
             Deed::MoveTogether(flock) => self.move_together(id, flock, scene),
             Deed::StepTogether { picks, way } => {
                 let furniture = self.furniture_for(picks, scene);
@@ -165,6 +163,12 @@ impl<C: Client> Room<C> {
             | Deed::PutOn { .. }
             | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
         }
+    }
+
+    fn raise_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, lift: Lift) {
+        let furniture = self.furniture_for(picks, scene);
+        let manner = self.manner_of(id, scene);
+        self.raise(&manner, furniture, lift);
     }
 
     /// Puts something in its next state, or the one before. A box that is toggled lights up.

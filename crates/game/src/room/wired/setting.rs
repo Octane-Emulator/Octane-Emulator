@@ -98,6 +98,7 @@ impl<C: Client> Room<C> {
         let all = self.wired.boxes.values().map(|placed| &*placed.setup);
         let around = Around::of(&placed.setup, beside.map(|setup| &**setup), all);
         let around = around.had_by(self.holders_of(id));
+        let around = around.with_picks(self.settings.wired.limits.picks);
         let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
         self.tell_one(visit, sheet);
         true

@@ -118,6 +118,8 @@ pub enum Nature {
     PetStop,
     /// An antenna, which signals come to.
     Antenna,
+    /// A Link, which wired sends things through to others in the same room or elsewhere.
+    Link,
     /// A roller, which carries along what is on it.
     Roller,
     /// A wired box, or `None` for one that does nothing here yet.
@@ -157,6 +159,7 @@ impl Nature {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
             "antenna" => Self::Antenna,
+            "wf_link" => Self::Link,
             "roller" => Self::Roller,
             "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),

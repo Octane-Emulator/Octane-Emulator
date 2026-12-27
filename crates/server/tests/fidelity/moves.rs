@@ -70,6 +70,11 @@
 //!
 //! - `> say`: somebody says something, which is the rest of the line. One cycle follows.
 //!
+//! `tests/golden/wired_posts.txt` is the same with stacks that send things through Links and others that something
+//! comes out of one for. The Link `93` hears itself, so that all of it comes back to the room it was sent in, and
+//! nothing hears the Link `94`. What has gone through a Link comes out once the room is done with what it was doing,
+//! and before anybody does anything else.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -88,8 +93,8 @@ use polaris_game::room::chat::{Emotion, Line, Voice};
 use polaris_game::room::pet::Words;
 use polaris_game::room::profile::{Gender, GroupRole, Profile};
 use polaris_game::{
-    Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
-    ItemId, Keeper, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules, Settings,
+    Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
+    Item, ItemId, Keeper, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules, Settings,
     Understanding, VariableEntry, VisitId, WiredPass, WiredRules,
 };
 use polaris_protocol::{Packet, PacketReader};
@@ -103,6 +108,7 @@ const THROWS: &str = include_str!("../golden/wired_throws.txt");
 const FINDS: &str = include_str!("../golden/wired_finds.txt");
 const VALUES: &str = include_str!("../golden/wired_values.txt");
 const PHRASES: &str = include_str!("../golden/wired_phrases.txt");
+const POSTS: &str = include_str!("../golden/wired_posts.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
 
@@ -564,10 +570,10 @@ impl Stage {
             list,
         } = Scene::read(catalogue, lines);
 
-        // Of an antenna it is not written down which state a signal has left it in, and of a box nothing.
+        // Of an antenna and of a Link it is not written down which state they are left in, and of a box nothing.
         let is_kept = |item: &&FloorItem| {
             let nature = item.item.definition.kind.nature;
-            !matches!(nature, Nature::Antenna | Nature::Wired(_))
+            !matches!(nature, Nature::Antenna | Nature::Link | Nature::Wired(_))
         };
         let things = floor.iter().filter(is_kept).map(|item| {
             let words = in_words(item.position, item.z, item.rotation, &item.item.state);
@@ -635,6 +641,8 @@ impl Stage {
         for (who, (account, rights)) in persons.iter().zip(rights).enumerate() {
             stage.enter(who, account, rights);
         }
+        // One of the Links there is hears itself.
+        stage.apply(Command::ConnectLinks(2, vec![ItemId::new(LINK)]));
         stage.come_to_rest(has_bot);
         if let Some(list) = list {
             let compare = Command::CompareVariables(visit(0), Vec::new());
@@ -695,6 +703,34 @@ impl Stage {
             count: 0,
             skipped: 0,
         });
+        self.deliver();
+    }
+
+    /// Has somebody do something, and what comes of it that goes through a Link come out again.
+    fn apply(&mut self, command: Command<Ear>) {
+        self.room.apply(command);
+        self.deliver();
+    }
+
+    /// Has whatever has gone through a Link come out of it again, one after the other. The hotel would see to it.
+    fn deliver(&mut self) {
+        let is_sent = |entry: &Entry| matches!(entry, Entry::Sent(_));
+        loop {
+            let mut entries = self.pages.0.lock().unwrap();
+            let Some(place) = entries.iter().position(is_sent) else {
+                return;
+            };
+            let Entry::Sent(shipment) = entries.remove(place) else {
+                return;
+            };
+            drop(entries);
+            let delivery = Delivery {
+                link: shipment.link,
+                shipment,
+                from: 1,
+            };
+            self.room.apply(Command::Deliver(Box::new(delivery)));
+        }
     }
 
     /// What has been told since this was last asked, in the words of the recording.
@@ -736,7 +772,7 @@ impl Stage {
             ["walk", who, x, y, cycles] => {
                 let to = Position::new(x.parse().unwrap(), y.parse().unwrap());
                 let who = visit(who.parse().unwrap());
-                self.room.apply(Command::Walk(who, to));
+                self.apply(Command::Walk(who, to));
                 (0..cycles.parse().unwrap()).for_each(|_| self.tick());
                 self.heard('*')
             }
@@ -752,7 +788,7 @@ impl Stage {
                         bubble: 0,
                         colour: String::new(),
                     };
-                    self.room.apply(Command::Say(visit(who), Box::new(line)));
+                    self.apply(Command::Say(visit(who), Box::new(line)));
                 }
                 let mut lines = self.heard('*');
                 self.tick();
@@ -762,7 +798,7 @@ impl Stage {
             ["use", who, item] => {
                 let item = ItemId::new(item.parse().unwrap());
                 let who: usize = who.parse().unwrap();
-                self.room.apply(Command::Use(visit(who), item));
+                self.apply(Command::Use(visit(who), item));
                 let mut lines = self.heard('*');
                 self.tick();
                 lines.extend(self.heard('+'));
@@ -773,7 +809,7 @@ impl Stage {
                 let who: usize = who.parse().unwrap();
                 self.clicks[who] += 1;
                 if self.clicks[who] <= CLICKS {
-                    self.room.apply(Command::Click(visit(who), item));
+                    self.apply(Command::Click(visit(who), item));
                 }
                 let mut lines = self.heard('*');
                 self.tick();
@@ -853,6 +889,9 @@ fn remembered(entry: VariableEntry) -> (Keeper, ItemId, String) {
     }
 }
 
+/// The Link that hears itself.
+const LINK: i32 = 93;
+
 fn visit(who: usize) -> VisitId {
     VisitId::new(who as u64)
 }
@@ -884,6 +923,11 @@ fn wired_keeps_variables_the_same_way() {
 #[test]
 fn wired_writes_and_catches_words_the_same_way() {
     assert!(replay(PHRASES, Subject::Values) > 500);
+}
+
+#[test]
+fn wired_sends_things_through_links_the_same_way() {
+    assert!(replay(POSTS, Subject::Values) > 500);
 }
 
 #[test]

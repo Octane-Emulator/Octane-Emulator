@@ -6,6 +6,7 @@
 use super::catching::Catcher;
 use super::flight::{Curve, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
+use super::link::{Frame, Intake, Letter, Speaker};
 use super::path::{Detour, Heading, Turn};
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::selector::{Comparison, Filter, Selector, Sought};
@@ -66,6 +67,10 @@ pub enum Trigger {
     Signalled(Listening),
     /// Something gets a variable or loses it, or it changes.
     Varied(VariableWatch),
+    /// A message comes out of one of these Links.
+    Message(Vec<ItemId>),
+    /// A frame does, of which it takes something.
+    Frame(Intake),
 }
 
 /// What somebody has to say.
@@ -153,6 +158,9 @@ const PULSES_IN_HALF_A_SECOND: u32 = 10;
 /// How many thousandths of a second such a piece is.
 const PULSE: i32 = 50;
 
+/// How many there are in half a second.
+const HALF_A_SECOND: i32 = 500;
+
 impl Delay {
     /// The longest one that can be set to the thousandth, which is a minute.
     const LONGEST_FINE: i32 = -60_000;
@@ -169,6 +177,20 @@ impl Delay {
     #[must_use]
     pub const fn number(self) -> i32 {
         self.0
+    }
+
+    /// The same, or as long as it may be if so many half seconds are the most there can be.
+    #[must_use]
+    pub fn within(self, most: i32) -> Self {
+        let most = most.max(0);
+        if self.0 >= 0 {
+            Self(self.0.min(most))
+        } else {
+            Self(
+                self.0
+                    .max(most.saturating_mul(HALF_A_SECOND).saturating_neg()),
+            )
+        }
     }
 
     /// Whether there is any.
@@ -387,6 +409,10 @@ pub enum Deed {
         /// The number that is done with.
         by: Operand,
     },
+    /// A message is sent through Links.
+    Message(Letter),
+    /// A frame is.
+    Frame(Frame),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -873,6 +899,8 @@ pub enum Extra {
     Levels(Levels),
     /// What they say as times.
     Calendar(Calendar),
+    /// What the effects send through Links goes through these as well.
+    Speaker(Speaker),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -1027,6 +1055,9 @@ impl Setup {
                     has(&listening.antennas) || listening.channel == id.get()
                 }
                 Trigger::Varied(watch) => watch.items.contains(&id),
+                Trigger::Message(links) | Trigger::Frame(Intake { links, .. }) => {
+                    links.contains(&id)
+                }
                 _ => false,
             },
             Self::Effect(effect) => effect.deed.mentions(id),
@@ -1050,6 +1081,7 @@ impl Setup {
                 Extra::Rank(ranking) => has(&ranking.amount.what.furni),
                 Extra::Insert(insert) => insert.picks().is_some_and(has),
                 Extra::Throw(throw) => throw.items.contains(&id),
+                Extra::Speaker(speaker) => speaker.links.contains(&id),
                 _ => false,
             },
             Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
@@ -1070,6 +1102,9 @@ impl Setup {
                 }
                 Trigger::Signalled(listening) => listening.forget(id),
                 Trigger::Varied(watch) => watch.items.retain(|item| *item != id),
+                Trigger::Message(links) | Trigger::Frame(Intake { links, .. }) => {
+                    links.retain(|link| *link != id);
+                }
                 _ => {}
             },
             Self::Effect(effect) => effect.deed.forget(id),
@@ -1105,6 +1140,7 @@ impl Setup {
                     }
                 }
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
+                Extra::Speaker(speaker) => speaker.links.retain(|link| *link != id),
                 _ => {}
             },
             Self::Selector(selector) => {
@@ -1136,6 +1172,8 @@ impl Trigger {
             TriggerKind::Collides => Self::Collides,
             TriggerKind::Signalled => Self::Signalled(Listening::default()),
             TriggerKind::Varied => Self::Varied(VariableWatch::fresh()),
+            TriggerKind::Message => Self::Message(Vec::new()),
+            TriggerKind::Frame => Self::Frame(Intake::default()),
         }
     }
 
@@ -1157,6 +1195,8 @@ impl Trigger {
             Self::Collides => TriggerKind::Collides,
             Self::Signalled(_) => TriggerKind::Signalled,
             Self::Varied(_) => TriggerKind::Varied,
+            Self::Message(_) => TriggerKind::Message,
+            Self::Frame(_) => TriggerKind::Frame,
         }
     }
 }
@@ -1272,6 +1312,8 @@ impl Deed {
             },
             EffectKind::Take => Self::Take(Subject::default()),
             EffectKind::Change => Self::change_nothing(),
+            EffectKind::Message => Self::Message(Letter::fresh()),
+            EffectKind::Frame => Self::Frame(Frame::fresh()),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1324,6 +1366,8 @@ impl Deed {
             Self::Give { .. } => EffectKind::Give,
             Self::Take(_) => EffectKind::Take,
             Self::Change { .. } => EffectKind::Change,
+            Self::Message(_) => EffectKind::Message,
+            Self::Frame(_) => EffectKind::Frame,
         }
     }
 
@@ -1417,6 +1461,8 @@ impl Deed {
             Self::Signal { signal, .. } => {
                 signal.antennas.items.contains(&id) || signal.furni.items.contains(&id)
             }
+            Self::Message(letter) => letter.links.items.contains(&id),
+            Self::Frame(frame) => frame.links.items.contains(&id) || frame.furni.contains(&id),
             Self::ResetTimers
             | Self::Say { .. }
             | Self::Kick { .. }
@@ -1462,6 +1508,11 @@ impl Deed {
             Self::Signal { signal, .. } => {
                 signal.antennas.items.retain(|item| *item != id);
                 signal.furni.items.retain(|item| *item != id);
+            }
+            Self::Message(letter) => letter.links.items.retain(|link| *link != id),
+            Self::Frame(frame) => {
+                frame.links.items.retain(|link| *link != id);
+                frame.furni.retain(|item| *item != id);
             }
             Self::ResetTimers
             | Self::Say { .. }
@@ -1632,6 +1683,7 @@ impl Extra {
             ExtraKind::Captions => Self::Captions(Captions::default()),
             ExtraKind::Levels => Self::Levels(Levels::default()),
             ExtraKind::Calendar => Self::Calendar(Calendar::default()),
+            ExtraKind::Speaker => Self::Speaker(Speaker::default()),
         }
     }
 
@@ -1663,6 +1715,7 @@ impl Extra {
             Self::Captions(_) => ExtraKind::Captions,
             Self::Levels(_) => ExtraKind::Levels,
             Self::Calendar(_) => ExtraKind::Calendar,
+            Self::Speaker(_) => ExtraKind::Speaker,
         }
     }
 
@@ -1690,6 +1743,26 @@ impl Extra {
         Self::Limit {
             times: u8::try_from(times.clamp(1, 100)).unwrap_or(1),
             window: (rounded - rounded % STEP).unsigned_abs(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Delay;
+
+    #[test]
+    fn a_delay_is_as_long_as_it_may_be_at_most() {
+        let within = |number, most| Delay::of(number).map(|delay| delay.within(most).number());
+        for (number, most, right) in [
+            (100, 60, 60),
+            (60, 60, 60),
+            (-60_000, 60, -30_000),
+            (-50, 60, -50),
+            (5, -1, 0),
+            (-50, -1, 0),
+        ] {
+            assert_eq!(within(number, most), Some(right), "{number} within {most}");
         }
     }
 }

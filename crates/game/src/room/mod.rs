@@ -63,7 +63,10 @@ pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
-pub use wired::{Census, Held, Keeper, Sway, Understanding, VariableEntry, WiredPass, WiredRules};
+pub use wired::{
+    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Shipment, Sway,
+    Understanding, VariableEntry, WiredPass, WiredRules,
+};
 
 use crate::floor::{Layout, Position};
 use crate::furniture::placing::Limits;
@@ -579,6 +582,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             }
             Command::SumUpVariables(visit) => self.sum_up_variables(visit),
             Command::CompareVariables(visit, known) => self.compare_variables(visit, &known),
+            Command::WishForLink(visit, link, wish) => self.wish_for_link(visit, link, wish),
+            Command::ConnectLinks(owner, links) => self.connect_links(owner, links),
+            Command::Deliver(delivery) => self.receive(&delivery),
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnTo(user) => self.return_to(user),

@@ -838,3 +838,23 @@ CREATE TABLE `room_wired_variables` (
   `updated_at` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`room_id`,`variable_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `wired_link_networks` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `owner_id` int(11) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_wired_link_networks_owner` (`owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `wired_link_endpoints` (
+  `item_id` int(11) NOT NULL,
+  `network_id` int(10) unsigned DEFAULT NULL,
+  `room_id` int(11) NOT NULL,
+  `owner_id` int(11) NOT NULL,
+  `receive_local` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`item_id`),
+  UNIQUE KEY `uniq_wired_link_endpoints_network_room` (`network_id`,`room_id`),
+  KEY `idx_wired_link_endpoints_owner` (`owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -57,9 +57,11 @@ impl Scene {
     }
 
     /// The same for effects that wait. By the time they go off it is forgotten what a signal had with it, and
-    /// only whoever it was about is left. What selectors have found is not.
+    /// only whoever it was about is left, and which Link something came out of, but for a message and variables.
+    /// What selectors have found is not.
     pub(super) fn put_off(&self) -> Self {
         let mut scene = self.clone();
+        scene.event.arrival = None;
         if let Some(carried) = &mut scene.event.signal {
             Arc::make_mut(carried).lose_all();
         }

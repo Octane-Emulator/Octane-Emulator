@@ -27,8 +27,11 @@ pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
         }
         "@chat_type" => event.speech.map_or(UNSAID, |(voice, _)| voice).into(),
         "@chat_style" => event.speech.map_or(UNSAID, |(_, bubble)| bubble).into(),
-        // No signal comes from another room yet.
-        "@event.link.source_room_id" => 0,
+        "@event.link.source_room_id" => event
+            .arrival
+            .as_ref()
+            .map_or(0, |arrival| arrival.from)
+            .into(),
         _ => return None,
     })
 }
