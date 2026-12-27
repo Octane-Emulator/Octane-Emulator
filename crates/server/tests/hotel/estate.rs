@@ -329,6 +329,9 @@ async fn favourites_come_and_go_as_long_as_there_are_not_too_many() {
     assert_eq!(told(&mut client).await, (1, false));
     ask(&mut client, 309, 50).await;
     assert_eq!(told(&mut client).await, (50, false));
+    // What is asked about them afterwards is only answered once all of it is written down.
+    client.say(2128, |_| {}).await;
+    client.until(MAY_CREATE).await;
     assert_eq!(world.change(|tables| tables.favourites.clone()), [(7, 2)]);
 }
 

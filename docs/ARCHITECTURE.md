@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 325 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 346 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 680 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 681 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -938,6 +938,13 @@ shown and what using it does; the answers are held to the emulator's for every n
 names stand for games and other machinery that is not here yet. Such a piece stands where it
 should and can be moved, and does nothing when it is used.
 
+**What works by itself is a chore.** Dice, colour wheels, machines that hand something out and one-way
+gates take their time over it. `room/chore.rs` and `room/passage.rs` keep what they still have to do and
+look at it once a cycle; what is picked up is forgotten there. `room/tread.rs` is what comes of stepping
+onto something: plates that go down, tiles that count or hand something out, and effects that last
+as long as one stands there. Wired hears of a step first, as in the emulator. These were read from the Java and
+tested here; the two were not run side by side.
+
 Where this differs from the emulator, on purpose:
 
 | Thing | The emulator | Here |
@@ -946,9 +953,11 @@ Where this differs from the emulator, on purpose:
 | Turning a piece that may not stay | it is turned before that is known, and stays turned | nothing changes |
 | A piece turned to a direction in between | all of its squares count for some rules, its corner for others | always all of them |
 | Picking something up | the heights of its squares are sent twice | once |
+| A dice that was rolling when its room closed | is saved as rolling, and nobody can roll it again | shows the side it had before |
+| Putting down a one-way gate or something that changes at random | its state is told before clients have heard of it | only the piece itself is told |
 
-Not here yet: dimmers, vending machines, teleporters, games, stickies, the height people build at,
-and the countdown of what is rented.
+Not here yet: dimmers, teleporters, gates for a club, group or costume, games, stickies, the height people
+build at, and the countdown of what is rented.
 
 ## Talking
 

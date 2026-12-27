@@ -49,6 +49,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
             mount,
             sprite: 70,
             kind: Kind::of(behaviour, "", ""),
+            service: polaris_game::furniture::Service::default(),
             ..(*sample::article(article).definition).clone()
         }),
         owner: Owner {

@@ -23,6 +23,7 @@ const WALL_ITEM_CHANGED: Header = Header::new(2009);
 const WALL_ITEM_ADDED: Header = Header::new(2187);
 const WALL_ITEMS_REMOVED: Header = Header::new(2204);
 const ITEM_STATE: Header = Header::new(2376);
+const ITEM_STATE_NUMBER: Header = Header::new(3431);
 const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
 const WALL_ITEM_REMOVED: Header = Header::new(3208);
 const FLOOR_ITEM_CHANGED: Header = Header::new(3776);
@@ -231,6 +232,18 @@ pub fn item_state(id: ItemId, state: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(ITEM_STATE, 8);
     packet.write_i32(id.get());
     packet.write_i32(state.parse().unwrap_or(0));
+    Packet::seal(packet)
+}
+
+/// Something is shown in another state than its own.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn item_state_number(id: ItemId, state: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ITEM_STATE_NUMBER, 8);
+    packet.write_i32(id.get());
+    packet.write_i32(state);
     Packet::seal(packet)
 }
 

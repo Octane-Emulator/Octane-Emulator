@@ -52,6 +52,7 @@ fn piece(line: &mut Fields) -> (Article, Item) {
                 Mount::Floor
             },
             kind: Kind::of(&behaviour, &name, &name),
+            service: polaris_game::furniture::Service::default(),
             name,
             ..Definition::clone(&plain.definition)
         }),

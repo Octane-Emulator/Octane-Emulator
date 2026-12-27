@@ -413,11 +413,8 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Where everybody is, if any trigger waits for people to walk about.
+    /// Where everybody is.
     pub(super) fn whereabouts_now(&self) -> Whereabouts {
-        if !self.wired.waits_for(Cause::WalkedOn) && !self.wired.waits_for(Cause::WalkedOff) {
-            return Whereabouts::default();
-        }
         let people = self.visitors.iter();
         let people = people.map(|v| (Who::Visitor(v.visit), v.unit.position()));
         let bots = self.residents.iter();
@@ -453,11 +450,12 @@ impl<C: Client> Room<C> {
                     self.happen(Event::new(cause, Some(who)).with(item));
                 }
             }
+            self.tread(who, from, to);
         }
     }
 
     /// Whoever it is, as they walk about the room.
-    fn unit_of(&self, who: Who) -> Option<&Unit> {
+    pub(super) fn unit_of(&self, who: Who) -> Option<&Unit> {
         match who {
             Who::Visitor(visit) => self.visitor(visit).map(|visitor| &visitor.unit),
             Who::Bot(bot) => {
@@ -489,7 +487,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The effect somebody wears, by the client's number.
-    fn effect_of(&self, who: Who) -> i32 {
+    pub(super) fn effect_of(&self, who: Who) -> i32 {
         let bearing = match who {
             Who::Visitor(visit) => self.visitor(visit).map(|visitor| visitor.bearing),
             Who::Bot(bot) => {

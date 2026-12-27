@@ -37,6 +37,7 @@ fn crate_() -> Definition {
         allows_lying: false,
         states: 2,
         kind: Kind::named("default"),
+        service: polaris_game::furniture::Service::default(),
     }
 }
 
@@ -290,6 +291,7 @@ fn gift(id: i32, name: &str) -> FloorItem {
         Definition {
             name: name.to_owned(),
             kind: Kind::named("gift"),
+            service: polaris_game::furniture::Service::default(),
             ..crate_()
         },
     );
@@ -405,6 +407,7 @@ fn cluttered() -> Arrangement {
     let on_wall = |kind| Definition {
         mount: Mount::Wall,
         kind: Kind::named(kind),
+        service: polaris_game::furniture::Service::default(),
         ..crate_()
     };
     let hanging = |id, owner, kind| WallItem {

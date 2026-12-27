@@ -7,6 +7,7 @@ use polaris_protocol::Packet;
 
 use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::chat::{Ears, Line, Presence};
+use super::chore::Handling;
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
@@ -125,6 +126,8 @@ pub enum Command<C> {
     Use(VisitId, ItemId),
     /// Somebody clicks something, whether they may use it or not.
     Click(VisitId, ItemId),
+    /// Somebody does something with a piece of furniture other than using it.
+    Handle(VisitId, ItemId, Handling),
     /// Somebody wants to know what a box is set to.
     OpenBox(VisitId, ItemId),
     /// Somebody sets a box, with a form for one of some family, or one that could not be made out.

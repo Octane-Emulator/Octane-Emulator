@@ -4,6 +4,7 @@ mod bot_fidelity;
 mod bots;
 mod chat;
 mod chat_fidelity;
+mod machines;
 mod orders;
 mod packet_fidelity;
 mod pet_fidelity;

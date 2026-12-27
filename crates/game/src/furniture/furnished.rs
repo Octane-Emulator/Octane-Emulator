@@ -2,7 +2,7 @@
 
 use super::arrangement::Arrangement;
 use crate::floor::{Layout, Position, Tile};
-use crate::walking::{Grid, Occupied, Rest, Seat, Surface};
+use crate::walking::{Grid, Occupied, Rest, Seat, Surface, Unit};
 
 /// A room's floor with its furniture, and people standing on it.
 #[derive(Debug, Clone, Copy)]
@@ -10,6 +10,8 @@ pub struct FurnishedFloor<'a> {
     layout: &'a Layout,
     arrangement: &'a Arrangement,
     occupied: &'a Occupied,
+    /// A square whoever walks may cross though nobody else may.
+    crossing: Option<Position>,
 }
 
 impl<'a> FurnishedFloor<'a> {
@@ -24,6 +26,16 @@ impl<'a> FurnishedFloor<'a> {
             layout,
             arrangement,
             occupied,
+            crossing: None,
+        }
+    }
+
+    /// The floor as somebody finds it who may cross a square that nobody else may.
+    #[must_use]
+    pub const fn crossed_by(self, unit: &Unit) -> Self {
+        Self {
+            crossing: unit.may_cross(),
+            ..self
         }
     }
 }
@@ -45,8 +57,8 @@ impl Grid for FurnishedFloor<'_> {
         self.occupied.contains(position)
     }
 
-    fn may_override(&self, _position: Position) -> bool {
-        false
+    fn may_override(&self, position: Position) -> bool {
+        self.crossing == Some(position)
     }
 
     fn surface(&self, position: Position) -> Surface {

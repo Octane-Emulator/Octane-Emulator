@@ -34,7 +34,7 @@ mod wired;
 
 use std::sync::Barrier;
 
-use polaris_game::furniture::{Kind, Limited, Mount, Record, Spot, WallPlace};
+use polaris_game::furniture::{Kind, Limited, Mount, Record, Service, Shuffle, Spot, WallPlace};
 use polaris_game::room::profile::{Gender, Group};
 use polaris_game::{Direction, ItemId, Position};
 use polaris_server::account::Grant;
@@ -526,10 +526,10 @@ const FURNITURE: &str = "
 INSERT INTO items_base (id, sprite_id, public_name, item_name, type, width, length, stack_height,
         allow_stack, allow_sit, allow_lay, allow_walk, allow_trade, allow_recycle,
         allow_marketplace_sell, allow_inventory_stack, interaction_type, interaction_modes_count,
-        multiheight)
+        multiheight, customparams, vending_ids, effect_id_male, effect_id_female)
     VALUES (1, 70, 'A lift', 'lift', 's', 2, 3, 1.50, '1', '0', '1', '0', '1', '0', '1', '0', 'multiheight', 3,
-            '0.5;1;2'),
-        (2, 71, 'A lamp', 'lamp', 'i', 1, 1, 0, '0', '1', '0', '1', '0', '1', '0', '1', 'default', 2, '0');
+            '0.5;1;2', 'states=5,delay=500', '3, 4', 8, 9),
+        (2, 71, 'A lamp', 'lamp', 'i', 1, 1, 0, '0', '1', '0', '1', '0', '1', '0', '1', 'default', 2, '0', '', '0', 0, 0);
 INSERT INTO items (id, user_id, room_id, item_id, wall_pos, x, y, z, rot, extra_data, limited_data,
         expires, allow_underpass)
     VALUES (10, 7, 1, 1, '', 3, 4, 1.25, 2, '1', '50:3', 5000, 1),
@@ -559,6 +559,14 @@ fn the_catalogue_is_read_whole() {
     assert!(!definition.allows_sitting && !definition.allows_walking);
     assert_eq!(definition.states, 3);
     assert_eq!(definition.kind, Kind::named("multiheight"));
+    let service = &definition.service;
+    assert_eq!(service.hands_out, [3, 4]);
+    assert_eq!((service.effect_on_men, service.effect_on_women), (8, 9));
+    let shuffle = Shuffle {
+        states: 5,
+        takes: 500,
+    };
+    assert_eq!(service.shuffle, Some(shuffle));
     assert!(lift.is_tradable && lift.is_sellable);
     assert!(!lift.is_recyclable && !lift.is_stackable);
 
@@ -567,6 +575,7 @@ fn the_catalogue_is_read_whole() {
     assert_eq!(definition.mount, Mount::Wall);
     assert!(definition.height > 0.0 && definition.height < 0.001);
     assert_eq!(definition.heights, [0.0; 0]);
+    assert_eq!(definition.service, Service::default());
     assert!(!definition.allows_stacking && !definition.allows_lying);
     assert!(definition.allows_sitting && definition.allows_walking);
     assert!(!lamp.is_tradable && !lamp.is_sellable);

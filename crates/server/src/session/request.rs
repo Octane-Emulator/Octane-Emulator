@@ -13,6 +13,7 @@ use super::door::DoorRequest;
 use super::estate::{self, EstateRequest};
 use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
+use super::furniture::{self, FurnitureRequest};
 use super::guilds::{self, GuildRequest};
 use super::housekeeping::{self, HousekeepingRequest};
 use super::invitations::{self, InvitationRequest};
@@ -120,6 +121,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             friends::pause_after(header),
             letters::pause_after(header),
             estate::pause_after(header),
+            furniture::pause_after(header),
             shop::pause_after(header),
             club::pause_after(header),
             guilds::pause_after(header),
@@ -248,6 +250,8 @@ pub enum Request {
     LeaveRoom,
     /// It asks something about rooms as things to have.
     Estate(EstateRequest),
+    /// Something asked of a piece of furniture.
+    Furniture(FurnitureRequest),
     /// Something at the door of a room.
     Door(DoorRequest),
     /// Something about friends.
@@ -416,6 +420,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = InvitationRequest::read(header, body)? {
         return Ok(Some(Request::Invitation(request)));
+    }
+    if let Some(request) = FurnitureRequest::read(header, body)? {
+        return Ok(Some(Request::Furniture(request)));
     }
     if let Some(request) = GuildRequest::read(header, body)? {
         return Ok(Some(Request::Guild(request)));

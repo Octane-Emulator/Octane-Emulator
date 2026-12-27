@@ -38,6 +38,7 @@ fn boxes(tables: &mut Tables) {
         let mut article = sample::article(id);
         article.definition = Arc::new(Definition {
             kind: Kind::named(behaviour),
+            service: polaris_game::furniture::Service::default(),
             height: 0.5,
             allows_walking: true,
             ..(*article.definition).clone()
@@ -266,6 +267,7 @@ async fn clicks_reach_the_boxes() {
         let click = tables.catalogue.first_mut().unwrap();
         click.definition = Arc::new(Definition {
             kind: Kind::named("wf_trg_click_furni"),
+            service: polaris_game::furniture::Service::default(),
             ..(*click.definition).clone()
         });
         let trigger = tables.furniture.get_mut(&SAYS).unwrap();

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, params};
-use polaris_game::furniture::{Kind, Limited, Mount, Nature, Record, Spot};
+use polaris_game::furniture::{Kind, Limited, Mount, Nature, Record, Service, Shuffle, Spot};
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
@@ -29,7 +29,7 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
         "SELECT id, sprite_id, public_name, item_name, type, width, length, stack_height, \
              allow_stack, allow_walk, allow_sit, allow_lay, allow_trade, allow_recycle, \
              allow_marketplace_sell, allow_inventory_stack, allow_gift, effect_id_male, effect_id_female, \
-             interaction_type, interaction_modes_count, multiheight, customparams \
+             interaction_type, interaction_modes_count, multiheight, customparams, vending_ids \
          FROM items_base",
         (),
     )?;
@@ -127,6 +127,10 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
     let mount: String = row.get("type")?;
     let height: f64 = row.get("stack_height")?;
     let heights: String = row.get_or("multiheight", String::new())?;
+    let details: String = row.get_or("customparams", String::new())?;
+    let hands_out: String = row.get_or("vending_ids", String::new())?;
+    let (effect_on_men, effect_on_women) =
+        (row.get("effect_id_male")?, row.get("effect_id_female")?);
 
     Ok(Article {
         title: public_name.clone(),
@@ -138,9 +142,8 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
         is_giftable: row.flag("allow_gift")?,
         is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
         sort: Sort::of(&mount),
-        effect: row.get("effect_id_male")?,
-        details: row.get_or("customparams", String::new())?,
-        effect_on_women: row.get("effect_id_female")?,
+        effect: effect_on_men,
+        effect_on_women,
         make: Make::of(&behaviour, &name),
         definition: Arc::new(Definition {
             id: row.get("id")?,
@@ -165,8 +168,15 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
             allows_lying: row.flag("allow_lay")?,
             states: row.get("interaction_modes_count")?,
             kind: Kind::of(&behaviour, &public_name, &name),
+            service: Service {
+                hands_out: Service::hands_out(&hands_out),
+                effect_on_men,
+                effect_on_women,
+                shuffle: Shuffle::parse(&details),
+            },
             name,
         }),
+        details,
     })
 }
 

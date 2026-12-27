@@ -151,6 +151,7 @@ fn furniture(
         allows_lying: false,
         states,
         kind: Kind::named(behaviour),
+        service: polaris_game::furniture::Service::default(),
     };
     FloorItem {
         item: Item {

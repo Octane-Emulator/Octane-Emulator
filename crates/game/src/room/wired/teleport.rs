@@ -172,6 +172,7 @@ impl<C: Client> Room<C> {
         self.ground.occupied.remove(from);
         self.ground.occupied.insert(to);
         self.settle_people(&[to]);
+        self.tread(who, from, to);
     }
 
     /// The square somebody gets to who is taken to another: that, or one beside it if there is no standing

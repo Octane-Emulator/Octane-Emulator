@@ -45,6 +45,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 allows_lying: false,
                 states,
                 kind: Kind::named(kind),
+                service: polaris_game::furniture::Service::default(),
             }),
             owner: owner(),
             state: "0".to_owned(),

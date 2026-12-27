@@ -283,6 +283,7 @@ fn definition(line: &str) -> Definition {
         allows_lying: allows(3),
         states: states.parse().unwrap(),
         kind: Kind::of(kind, name, name),
+        service: polaris_game::furniture::Service::default(),
     }
 }
 

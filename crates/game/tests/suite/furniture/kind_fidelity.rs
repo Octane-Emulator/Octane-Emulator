@@ -44,6 +44,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             allows_lying: false,
             states,
             kind,
+            service: polaris_game::furniture::Service::default(),
         }),
         owner: Owner {
             id: 2,
@@ -109,6 +110,8 @@ fn line(name: &str, is_known: bool) -> String {
         Conduct::Lift => "lift",
         Conduct::Feed => "feed",
         Conduct::Fill => "fill",
+        // The recording has these for `other`.
+        _ => "of its own",
     };
 
     let (height, extra, _) = told(item(kind, false, 1, "0"));

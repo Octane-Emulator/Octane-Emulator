@@ -1,7 +1,9 @@
 //! Having furniture, and doing something with it.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use polaris_game::furniture::Kind;
 use polaris_protocol::PacketReader;
 use polaris_server::furniture::StoredItem;
 use polaris_server::sample;
@@ -282,4 +284,45 @@ async fn what_was_done_right_before_the_hotel_closed_counts() {
     let (store, _) = tokio::join!(world.close(), owner.farewell());
     let room = store.tables.lock().unwrap().furniture[&5].place.room;
     assert_eq!(room, 1);
+}
+
+#[tokio::test]
+async fn furniture_that_is_no_mere_box_is_handled_and_used() {
+    let of_kind = |id: i32, kind: &str| {
+        let mut article = sample::article(id);
+        let definition = Arc::make_mut(&mut article.definition);
+        definition.kind = Kind::named(kind);
+        definition.states = 1;
+        definition.service.hands_out = vec![7];
+        article
+    };
+    let world = World::with(|tables| {
+        boxes([])(tables);
+        tables.catalogue = vec![of_kind(1, "dice"), of_kind(2, "handitem")];
+        for (id, kind) in [(5, 1), (6, 2)] {
+            let mut item = in_room(sample::stored(id, 1), 1, 1, 1);
+            item.article = kind;
+            tables.furniture.insert(id, item);
+        }
+    })
+    .await;
+    let mut guest = world.log_in(3).await;
+    guest.go_to(1).await;
+    guest.say(1990, |body| body.write_i32(5)).await;
+    let told = guest.until(2376).await;
+    let mut body = PacketReader::new(&told);
+    assert_eq!(
+        (body.read_i32(), body.read_i32()),
+        (Ok(5), Ok(-1)),
+        "it rolls"
+    );
+    guest
+        .say(99, |body| {
+            body.write_i32(6);
+            body.write_i32(0);
+        })
+        .await;
+    let told = guest.until(1474).await;
+    let mut body = PacketReader::new(&told);
+    assert_eq!((body.read_i32(), body.read_i32()), (Ok(0), Ok(7)));
 }

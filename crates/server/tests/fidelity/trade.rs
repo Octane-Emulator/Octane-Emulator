@@ -29,6 +29,7 @@ fn offer(id: i32, behaviour: &str, name: &str, state: &str, stacks: bool) -> Off
             sprite: if id > 20 { id + 22 } else { id + 29 },
             mount: if on_wall { Mount::Wall } else { Mount::Floor },
             kind: Kind::of(behaviour, name, name),
+            service: polaris_game::furniture::Service::default(),
             name: name.to_owned(),
             ..Definition::clone(&sample::article(1).definition)
         }),

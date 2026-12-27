@@ -1,6 +1,7 @@
 //! One piece of furniture in the catalogue, of which people own copies.
 
 use super::kind::Kind;
+use super::service::Service;
 
 /// Where a piece of furniture goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +47,8 @@ pub struct Definition {
     pub states: i32,
     /// How it behaves.
     pub kind: Kind,
+    /// What it does for whoever uses it or stands on it.
+    pub service: Service,
 }
 
 impl Definition {

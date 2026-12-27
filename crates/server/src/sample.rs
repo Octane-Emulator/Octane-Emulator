@@ -144,6 +144,7 @@ pub fn article(id: i32) -> Article {
             allows_lying: false,
             states: 2,
             kind: Kind::named("default"),
+            service: polaris_game::furniture::Service::default(),
         }),
         title: format!("Box {id}"),
         category: Category::Plain,

@@ -23,6 +23,13 @@ use crate::walking::{Occupied, Status};
 /// What every poster is called. Its state is which one it is, and using it would make it another.
 const POSTER: &str = "poster";
 
+/// A dice that is taken out of a room has none of its sides up.
+fn put_at_rest(item: &mut Item) {
+    if item.definition.kind.conduct == Conduct::Roll {
+        "0".clone_into(&mut item.state);
+    }
+}
+
 impl<C: Client> Room<C> {
     /// Puts something new in the room, or gives it back.
     pub(super) fn place(&mut self, visit: VisitId, item: &Item, at: Placement) {
@@ -63,6 +70,9 @@ impl<C: Client> Room<C> {
         item.stage = Stage::Untouched;
         if is_box(&item) {
             DARK.clone_into(&mut item.state);
+        }
+        if item.definition.kind.nature == Nature::Shuffled {
+            item.state.clear();
         }
         let placed = FloorItem {
             item,
@@ -142,9 +152,11 @@ impl<C: Client> Room<C> {
         squares.dedup();
         self.ground.arrangement.put(moved.clone());
 
+        self.close_passage(id);
         self.tell(packet::floor_item_changed(&moved));
         self.tell_heights(&squares);
         self.settle_people(&squares);
+        self.moved_from_under(&moving, &moved);
         self.ledger.enter(Entry::Changed((&moved).into()));
     }
 
@@ -205,8 +217,10 @@ impl<C: Client> Room<C> {
     fn take_out(&mut self, id: ItemId) -> Option<Item> {
         self.free_fixture(id);
         self.wired.forget(id);
-        if let Some(taken) = self.ground.arrangement.take(id) {
+        self.stop_work(id);
+        if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.see_gone(&taken, packet::floor_item_removed(&taken));
+            put_at_rest(&mut taken.item);
             return Some(taken.item);
         }
         let taken = self.ground.arrangement.unhang(id)?;
@@ -217,6 +231,7 @@ impl<C: Client> Room<C> {
     /// Has everybody see that something is gone from the floor.
     pub(super) fn see_gone(&mut self, taken: &FloorItem, news: Result<Packet, WriteError>) {
         let squares: Vec<Position> = taken.footprint().collect();
+        self.taken_from_under(taken);
         self.tell(news);
         self.tell_heights(&squares);
         self.settle_people(&squares);
@@ -271,8 +286,11 @@ impl<C: Client> Room<C> {
             for id in items {
                 self.free_fixture(id);
                 self.wired.forget(id);
-                if let Some(item) = self.ground.arrangement.take(id) {
+                self.stop_work(id);
+                if let Some(mut item) = self.ground.arrangement.take(id) {
                     squares.extend(item.footprint());
+                    self.taken_from_under(&item);
+                    put_at_rest(&mut item.item);
                     from_floor.push(id);
                     taken.push(item.item);
                 } else if let Some(item) = self.ground.arrangement.unhang(id) {
@@ -309,27 +327,87 @@ impl<C: Client> Room<C> {
             self.touch_box(visit, id);
             return;
         }
-        if self.check_rights(visit).is_err() {
+        let conduct = self.ground.arrangement.item(id);
+        let conduct = conduct.map(|item| item.definition.kind.conduct);
+        match conduct {
+            Some(Conduct::Vend(..)) => return self.vend(visit, id),
+            Some(Conduct::Serve(_)) => return self.ask_for(visit, id),
+            Some(Conduct::Press) => return self.press_switch(visit, id),
+            _ => {}
+        }
+        let has_rights = self.check_rights(visit).is_ok();
+        if has_rights && let Some(used) = self.ground.arrangement.floor_item(id).cloned() {
+            self.use_floor_item(visit, used);
+        }
+        if conduct == Some(Conduct::PressFromAfar) {
+            self.press_from_afar(visit, id);
+        }
+        if !has_rights || self.ground.arrangement.floor_item(id).is_some() {
             return;
         }
-        if let Some(used) = self.ground.arrangement.floor_item(id).cloned() {
-            self.use_floor_item(visit, used);
-        } else if let Some(mut used) = self.ground.arrangement.wall_item(id).cloned()
-            && used.item.definition.kind.conduct == Conduct::Switch
-            && !used.item.definition.name.eq_ignore_ascii_case(POSTER)
-        {
-            if used.item.definition.states > 0 {
-                used.item.advance(used.item.definition.states);
-                self.tell(packet::item_state(id, &used.item.state));
-            }
-            self.tell(packet::wall_item_changed(&used));
-            self.ledger.enter(Entry::Changed((&used).into()));
-            let has_states = used.item.definition.states > 1;
-            self.ground.arrangement.hang(used);
-            if has_states {
-                self.notice_change(visit, id);
-            }
+        if conduct == Some(Conduct::Spin) {
+            self.spin(visit, id);
+            self.show_anew(id);
+        } else {
+            self.use_wall_item(visit, id);
         }
+    }
+
+    fn use_wall_item(&mut self, visit: VisitId, id: ItemId) {
+        let used = self.ground.arrangement.wall_item(id).cloned();
+        let Some(mut used) = used.filter(|used| {
+            used.item.definition.kind.conduct == Conduct::Switch
+                && !used.item.definition.name.eq_ignore_ascii_case(POSTER)
+        }) else {
+            return;
+        };
+        if used.item.definition.states > 0 {
+            used.item.advance(used.item.definition.states);
+            self.tell(packet::item_state(id, &used.item.state));
+        }
+        self.tell(packet::wall_item_changed(&used));
+        self.ledger.enter(Entry::Changed((&used).into()));
+        let has_states = used.item.definition.states > 1;
+        self.ground.arrangement.hang(used);
+        if has_states {
+            self.notice_change(visit, id);
+        }
+    }
+
+    /// Somebody presses a switch. If they are not beside it, they walk there first.
+    pub(super) fn press_switch(&mut self, visit: VisitId, id: ItemId) {
+        let Some(switch) = self.ground.arrangement.floor_item(id).cloned() else {
+            return;
+        };
+        if self.is_near(visit, id) {
+            self.use_floor_item(visit, switch);
+        } else {
+            self.approach(visit, switch.position, Act::Press(id));
+        }
+    }
+
+    /// Puts something in its next state for anybody. Wired does not hear of it.
+    fn press_from_afar(&mut self, visit: VisitId, id: ItemId) {
+        let Some(mut pressed) = self.ground.arrangement.floor_item(id).cloned() else {
+            return;
+        };
+        let states = pressed.item.definition.states;
+        if self.visitor(visit).is_some() && states > 0 {
+            pressed.item.advance(states);
+            self.ground.arrangement.set_state(id, pressed.item.state);
+            self.save(id);
+            self.show_state(id);
+        }
+    }
+
+    /// Whether somebody wears what something asks for that goes no further than its last state.
+    fn is_in_costume(&self, visit: VisitId, item: &Item) -> bool {
+        let state = item.state.parse::<i32>().unwrap_or(0);
+        state < item.definition.states.saturating_sub(1)
+            && self.visitor(visit).is_some_and(|visitor| {
+                let asked = item.definition.service.effect_on(visitor.profile.gender);
+                visitor.bearing.effect() == asked
+            })
     }
 
     /// Somebody clicks something. It is up to wired whether anything comes of it.
@@ -340,19 +418,30 @@ impl<C: Client> Room<C> {
     }
 
     /// Lets wired know that somebody has changed the state of something.
-    fn notice_change(&mut self, visit: VisitId, id: ItemId) {
+    pub(super) fn notice_change(&mut self, visit: VisitId, id: ItemId) {
         for cause in [Cause::Toggled, Cause::Changed] {
             self.happen(Event::new(cause, Some(Who::Visitor(visit))).with(id));
         }
     }
 
-    fn use_floor_item(&mut self, visit: VisitId, mut used: FloorItem) {
+    pub(super) fn use_floor_item(&mut self, visit: VisitId, mut used: FloorItem) {
         let squares: Vec<Position> = used.footprint().collect();
         let conduct = used.item.definition.kind.conduct;
         let states = match conduct {
             Conduct::Feed if !is_filled(&used) => return,
-            Conduct::Idle | Conduct::Fill => return,
-            Conduct::Switch | Conduct::Feed => used.item.definition.states,
+            Conduct::PressInCostume if !self.is_in_costume(visit, &used.item) => return,
+            Conduct::Idle
+            | Conduct::Fill
+            | Conduct::Roll
+            | Conduct::Spin
+            | Conduct::Vend(..)
+            | Conduct::Serve(_)
+            | Conduct::LetThrough => return,
+            Conduct::Switch
+            | Conduct::Feed
+            | Conduct::Press
+            | Conduct::PressFromAfar
+            | Conduct::PressInCostume => used.item.definition.states,
             Conduct::Gate => 2,
             Conduct::Lift => i32::try_from(used.item.definition.heights.len()).unwrap_or(i32::MAX),
         };
@@ -371,7 +460,7 @@ impl<C: Client> Room<C> {
                 .arrangement
                 .top(used.position, None)
                 .is_some_and(|top| top.item.id != used.item.id),
-            Conduct::Idle | Conduct::Switch | Conduct::Feed | Conduct::Fill => false,
+            _ => false,
         };
         if is_in_use {
             return;

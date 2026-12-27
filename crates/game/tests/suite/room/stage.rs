@@ -214,6 +214,11 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
             let item = body.read_i32().unwrap();
             format!("item {item} is {}", body.read_i32().unwrap())
         }
+        3431 => {
+            let gate = body.read_i32().unwrap();
+            let is_open = body.read_i32().unwrap() == 1;
+            format!("gate {gate} {}", if is_open { "opens" } else { "shuts" })
+        }
         2788 => format!("scratched {} times", body.read_i32().unwrap()),
         2824 => {
             let unit = body.read_i32().unwrap();

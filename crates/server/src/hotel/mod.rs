@@ -74,7 +74,7 @@ use crate::room::estate::Founding;
 use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
-use crate::session::{Guest, Latency, Request, Session, packet};
+use crate::session::{FurnitureRequest, Guest, Latency, Request, Session, packet};
 use crate::shop::Shop;
 use crate::store::{Desk, Login, Store, StoreError};
 use crate::trade::Trade;
@@ -814,6 +814,9 @@ impl Hotel {
             }
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
             Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
+            Request::Furniture(FurnitureRequest::Handle(item, how)) => {
+                self.act(id, |visit| Command::Handle(visit, item, how));
+            }
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
             Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
