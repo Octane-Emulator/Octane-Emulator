@@ -70,7 +70,7 @@ fn covers(piece: &FloorItem, square: Position) -> bool {
 impl<C: Client> Room<C> {
     /// Pushes somebody by a square and turns them. If there is no going there they are only turned. Somebody
     /// who walks is pushed off the square they are stepping onto, and then goes on to where they were going.
-    pub(super) fn push(&mut self, manner: &Manner, who: Who, push: Push) {
+    pub(super) fn push_somebody(&mut self, manner: &Manner, who: Who, push: Push) {
         let Some(unit) = self.unit_of(who) else {
             return;
         };
@@ -145,7 +145,13 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts somebody on a piece of furniture. If they were walking they may go on from there.
-    pub(super) fn put_on(&mut self, manner: &Manner, who: Who, piece: ItemId, resume: Resume) {
+    pub(super) fn put_somebody_on(
+        &mut self,
+        manner: &Manner,
+        who: Who,
+        piece: ItemId,
+        resume: Resume,
+    ) {
         let (Some(unit), Some(piece)) = (self.unit_of(who), self.piece(piece)) else {
             return;
         };
@@ -376,7 +382,8 @@ impl<C: Client> Room<C> {
                 .floor_item(id)
                 .map(|piece| piece.item.definition.kind)
         };
-        let is_new = |id| !is_on(id, from) || kind(id).is_some_and(|kind| kind.tread.begins_again);
+        let is_new =
+            |id| !is_on(id, from) || kind(id).is_some_and(|kind| kind.noticed.begins_again);
         let next = entered.filter(|&id| {
             let is_helper = kind(id).is_some_and(|kind| kind.helper.is_some());
             !is_helper && (left != Some(id) || is_new(id))
@@ -420,7 +427,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Somebody has slid to a square, and clients hear that they are there.
-    pub(super) fn come_to_rest(&mut self, who: Who, at: Position) {
+    pub(super) fn arrive_by_wired(&mut self, who: Who, at: Position) {
         let is_there = |unit: &&mut Unit| unit.position() == at && !unit.is_walking();
         if let Some(unit) = self.unit_of_mut(who).filter(is_there) {
             unit.show_itself();

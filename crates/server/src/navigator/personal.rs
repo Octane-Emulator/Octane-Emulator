@@ -107,7 +107,7 @@ pub fn trimmed(text: &str) -> &str {
 
 /// The beginning of a text, as long as the reference implementation measures it. A letter that would be
 /// cut in two is left out.
-pub(super) fn cut(text: &str, length: usize) -> &str {
+pub(crate) fn cut(text: &str, length: usize) -> &str {
     let mut left = length;
     let end = text.char_indices().find_map(|(at, char)| {
         let Some(rest) = left.checked_sub(char.len_utf16()) else {

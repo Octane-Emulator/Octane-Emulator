@@ -133,7 +133,16 @@ impl<C: Client> Room<C> {
 
         let resident = self.residents.remove(index);
         self.leave_variables(self.keeper_of(Who::Bot(id)));
-        self.ground.occupied.remove(resident.unit.position());
+        let last_at = resident.unit.position();
+        self.ground.occupied.remove(last_at);
+        if let Some(item) = self
+            .ground
+            .arrangement
+            .top(last_at, None)
+            .map(|i| i.item.id)
+        {
+            self.lighten(item);
+        }
         self.tell(packet::user_removed(resident.unit.id()));
         let bot = Bot {
             dance: 0,

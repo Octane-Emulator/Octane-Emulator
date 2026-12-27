@@ -8,7 +8,8 @@ use polaris_game::room::pet::{
 };
 use polaris_game::walking::Status;
 use polaris_game::{Direction, Pet, PetId, Position};
-use polaris_server::pet::{Fauna, Whereabouts};
+use polaris_server::furniture::Remains;
+use polaris_server::pet::{Fauna, Newborn, Unpacking, Whereabouts};
 use polaris_server::sample;
 use polaris_server::store::Store;
 
@@ -100,8 +101,10 @@ fn pets_are_found_where_they_are() {
         mane: 3,
         mane_colour: 61,
         saddle: Some(Saddle {
+            article: 90,
             part: 12,
             palette: 3,
+            effect: 77,
         }),
         is_for_all: true,
     });
@@ -190,8 +193,8 @@ fn what_is_known_of_animals_comes_from_all_over() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(
         r"
-INSERT INTO pet_actions (pet_type, pet_name, happy_actions, tired_actions, random_actions)
-    VALUES (1, 'Cat', '', '', ''), (0, 'Dog', 'jmp;wav', 'lay', 'sit;nonsense');
+INSERT INTO pet_actions (pet_type, pet_name, happy_actions, tired_actions, random_actions, can_swim)
+    VALUES (1, 'Cat', '', '', '', '0'), (0, 'Dog', 'jmp;wav', 'lay', 'sit;nonsense', '1');
 INSERT INTO pet_commands_data VALUES (1, 'sit', 2, 5, 3, 4), (2, 'free', 1, 0, 0, 0);
 INSERT INTO pet_commands VALUES (0, 1), (0, 2), (1, 2), (1, 9), (8, 1);
 INSERT INTO pet_vocals (pet_id, type, message) VALUES (-1, 'TIRED', 'Yawn'), (0, 'TIRED', 'Woof..'), (8, 'TIRED', 'Moo');
@@ -242,10 +245,12 @@ INSERT INTO pet_items (pet_id, item_id) VALUES (-1, 10), (0, 11), (0, 12), (0, 1
                 drinks: only(&[12]),
                 toys: only(&[13]),
             },
+            swims: true,
         }
     );
     let cat = &known[1];
     assert_eq!(cat.number, 1);
+    assert!(!cat.swims);
     assert_eq!(cat.tricks, [free]);
     assert_eq!(cat.uses.food, None, "it eats anything");
     assert_eq!(cat.uses.toys, only(&[14]));
@@ -266,4 +271,89 @@ fn a_pet_to_test_with_is_one() {
     pet.born = kept.born;
     let fauna = Fauna::default();
     assert_eq!(hotel.store.pets_of(7, &fauna).unwrap()[0], pet);
+}
+
+#[test]
+fn a_pet_comes_out_of_a_box_only_when_there_is_one() {
+    let Some(hotel) = hotel_with_pets() else {
+        return;
+    };
+    hotel.run(
+        "INSERT INTO items (id, user_id, room_id, item_id, extra_data) VALUES (700, 7, 5, 90, ''), (701, 7, 5, 90, '');\n",
+    );
+    let unpacking = |item, owner| Unpacking {
+        item,
+        owner,
+        name: "Bo".to_owned(),
+        pet: Newborn {
+            species: 26,
+            breed: 0,
+            colour: "FFFFFF".to_owned(),
+            looks: Some("5 0 -1 0".to_owned()),
+        },
+        nest: (item == 700).then_some(90),
+        now: 1_000,
+    };
+    let fauna = Fauna::default();
+    let unpack = |item, owner| hotel.store.unpack(&unpacking(item, owner), &fauna).unwrap();
+    assert!(unpack(700, 8).is_none(), "not theirs");
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM users_pets"), "6");
+
+    let (pet, nest) = unpack(700, 7).unwrap();
+    assert_eq!((&*pet.name, pet.owner.id, pet.born), ("Bo", 7, 1_000));
+    assert_eq!(pet.looks, Looks::Gnome("5 0 -1 0".to_owned()));
+    let nest = nest.unwrap();
+    assert_eq!((nest.article, nest.owner, nest.place.room), (90, 7, 0));
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM items WHERE id = 700"), "0");
+    assert!(unpack(700, 7).is_none(), "it is gone");
+
+    let (_, nest) = unpack(701, 7).unwrap();
+    assert_eq!(nest, None);
+    assert_eq!(hotel.ask("SELECT COUNT(*) FROM items"), "1");
+}
+
+#[test]
+fn how_a_horse_looks_is_written_down() {
+    let Some(hotel) = hotel_with_pets() else {
+        return;
+    };
+    let bella = || {
+        let pets = hotel.store.pets_in(5, &Fauna::default()).unwrap();
+        pets.into_iter()
+            .find(|lodging| lodging.pet.id == PetId::new(2))
+            .unwrap()
+    };
+    let mut lodging = bella();
+    let Looks::Horse(horse) = &mut lodging.pet.looks else {
+        panic!("a horse is none");
+    };
+    assert_eq!(horse.saddle.unwrap().article, 90);
+    (horse.mane, horse.mane_colour, horse.is_for_all) = (101, 50, false);
+    lodging.pet.breed = 7;
+    hotel.store.put_pet(5, &lodging).unwrap();
+    assert_eq!(bella().pet, lodging.pet);
+
+    if let Looks::Horse(horse) = &mut lodging.pet.looks {
+        horse.saddle = None;
+    }
+    hotel.store.put_pet(5, &lodging).unwrap();
+    assert_eq!(bella().pet, lodging.pet);
+    let last = "SELECT CONCAT_WS(' ', saddle, saddle_item_id) FROM users_pets WHERE id = 2";
+    assert_eq!(hotel.ask(last), "0 90", "which one it was stays known");
+}
+
+#[test]
+fn a_saddle_comes_back_to_whose_horse_it_is() {
+    let Some(hotel) = hotel_with_pets() else {
+        return;
+    };
+    let saddle = Remains {
+        item: 0,
+        is_gone: false,
+        finder: 7,
+        prize: Some(90),
+        state: String::new(),
+    };
+    let given = hotel.store.empty_broken(&saddle).unwrap().unwrap();
+    assert_eq!((given[0].owner, given[0].article), (7, 90));
 }

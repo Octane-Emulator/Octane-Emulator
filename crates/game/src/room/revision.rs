@@ -1,6 +1,6 @@
 //! Changing how a room is set up while people are in it.
 
-use super::{Client, IdleRules, Rights, Room, VisitId, WiredPass};
+use super::{Client, IdleRules, Rights, Room, Understanding, VisitId, WiredPass};
 use crate::walking::Status;
 
 /// What the owner of a room may change about it with people in it, as it is from now on.
@@ -29,6 +29,13 @@ pub struct Revision {
 }
 
 impl<C: Client> Room<C> {
+    /// Somebody's client understands more or less from now on.
+    pub(super) fn understand(&mut self, visit: VisitId, what: Understanding) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.understands = what;
+        }
+    }
+
     /// Has somebody hold other rights. Everybody sees it, by what they carry.
     pub(super) fn entitle(&mut self, visit: VisitId, rights: Rights, wired: WiredPass) {
         if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {

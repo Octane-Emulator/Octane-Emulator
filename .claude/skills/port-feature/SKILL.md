@@ -6,7 +6,8 @@ description: Step-by-step way to port a feature or packet of the Java Polaris em
 # Port a feature
 
 1. **Read what is known.** How far the port is: `docs/PORTING.md`, which `coverage.py` beside this file
-   writes; run it again when a subject is done. The subject's section in `docs/ARCHITECTURE.md`, above all its "Not here yet".
+   writes; run it again when a subject is done. The subject's section in `docs/ARCHITECTURE.md`, above all its "Not here yet",
+   and `docs/LESSONS.md`.
 2. **Read the Java.** The reference is the `dev` branch of `duckietm/Polaris-Emulator`; `main` is behind it.
    If it is not at hand, ask for it. Do not port from memory of other Habbo emulators: they differ.
    Note the headers, the order and width of every field, the checks and their order, limits, and SQL.

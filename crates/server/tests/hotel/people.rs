@@ -28,11 +28,9 @@ pub(crate) fn rooms(tables: &mut Tables) {
 
 /// A user with something about them.
 pub(crate) fn with(tables: &mut Tables, user: i32, change: impl FnOnce(&mut Account)) {
-    let mut account = sample::account(user);
-    change(&mut account);
-    tables
-        .tickets
-        .insert(format!("a-ticket-for-{user}"), account);
+    let ticket = format!("a-ticket-for-{user}");
+    let account = tables.tickets.entry(ticket);
+    change(account.or_insert_with(|| sample::account(user)));
 }
 
 pub(crate) fn grant(account: &mut Account, permission: &str) {

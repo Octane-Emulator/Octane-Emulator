@@ -179,6 +179,8 @@ pub(super) struct Move {
     pub(super) rotation: Direction,
     /// How high, if it is not to be on top of what is there.
     pub(super) z: Option<f64>,
+    /// How far above the floor whoever moves it has picked to build.
+    pub(super) picked: Option<f64>,
     /// Whether it slides, as far as the effect is concerned.
     pub(super) slides: bool,
     /// How it keeps up with somebody, if it goes there because they do. That matters only where an extra
@@ -209,6 +211,7 @@ impl Move {
             to,
             rotation: piece.rotation,
             z: None,
+            picked: None,
             slides: true,
             escort: None,
         }
@@ -220,6 +223,7 @@ impl Move {
             to,
             rotation,
             z: None,
+            picked: None,
             slides: false,
             escort: None,
         }
@@ -243,7 +247,7 @@ pub(super) struct Slide {
 
 impl Slide {
     /// Of a piece that has come to be another way.
-    fn of(piece: &FloorItem, moved: &FloorItem, pace: u16) -> Self {
+    pub(super) fn of(piece: &FloorItem, moved: &FloorItem, pace: u16) -> Self {
         Self {
             id: piece.item.id,
             from: (piece.position, piece.z),
@@ -491,7 +495,7 @@ impl<C: Client> Room<C> {
 
         let has_gone = piece.position != moved.position || !is_as_high(piece.z, moved.z);
         let along: Vec<Who> = riders.iter().map(|rider| rider.who).collect();
-        self.settle_piece(&piece, moved.clone(), is_redrawn, &along);
+        self.settle_piece(&piece, &moved, is_redrawn, &along);
         let mut pace = manner.pace;
         let mut jump = 0;
         let escort = step.escort.filter(|_| !manner.is_usual);
@@ -594,7 +598,7 @@ impl<C: Client> Room<C> {
             };
             let site = self.whole_site(people);
             return match step.z {
-                Some(z) => site.raise(piece, step.to, step.rotation, z),
+                Some(z) => site.raise(piece, step.to, step.rotation, (z, step.picked)),
                 None => site.shift(piece, step.to, step.rotation),
             };
         }
@@ -611,7 +615,7 @@ impl<C: Client> Room<C> {
         }
         let keeps_height = through.is_some_and(|through| through.keeps_height);
         match step.z.or(keeps_height.then_some(piece.z)) {
-            Some(z) => site.raise(piece, step.to, step.rotation, z),
+            Some(z) => site.raise(piece, step.to, step.rotation, (z, step.picked)),
             None => site.shift(piece, step.to, step.rotation),
         }
     }
@@ -638,8 +642,8 @@ impl<C: Client> Room<C> {
             }
             let nobody = self.nobody();
             let site = self.whole_site(&nobody);
-            if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, z) {
-                self.settle_piece(&piece, moved.clone(), is_redrawn, along);
+            if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, (z, None)) {
+                self.settle_piece(&piece, &moved, is_redrawn, along);
                 if !is_redrawn {
                     self.wired.news.slide(Slide::of(&piece, &moved, pace));
                 }
@@ -651,17 +655,18 @@ impl<C: Client> Room<C> {
     fn settle_piece(
         &mut self,
         piece: &FloorItem,
-        moved: FloorItem,
+        moved: &FloorItem,
         is_redrawn: bool,
         along: &[Who],
     ) {
         let mut squares: Vec<Position> = piece.footprint().chain(moved.footprint()).collect();
         squares.sort_unstable();
         squares.dedup();
-        self.ledger.enter(Entry::Changed((&moved).into()));
-        let to = moved.position;
-        self.ground.arrangement.put(moved);
-        self.notice_moved_away(piece, to);
+        self.ledger.enter(Entry::Changed(moved.into()));
+        self.ground.arrangement.put(moved.clone());
+        self.stir(&moved.item);
+        self.stack_totem(moved, piece.position);
+        self.notice_moved_away(piece, moved.position);
         if is_redrawn {
             self.wired.news.redraw(piece.item.id);
         }

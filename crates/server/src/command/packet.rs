@@ -57,9 +57,20 @@ pub fn room_alert(text: &str) -> Result<Packet, WriteError> {
 ///
 /// [`WriteError`] when it is too long to send.
 pub fn note(text: &str) -> Result<Packet, WriteError> {
+    notes(&[text.to_owned()])
+}
+
+/// The same of several texts, one below the other.
+///
+/// # Errors
+///
+/// [`WriteError`] when they are too long to send.
+pub fn notes(texts: &[String]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(NOTES);
-    packet.write_i32(1);
-    packet.write_string(text)?;
+    packet.write_i32(i32::try_from(texts.len()).unwrap_or(i32::MAX));
+    for text in texts {
+        packet.write_string(text)?;
+    }
     Packet::seal(packet)
 }
 

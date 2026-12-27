@@ -17,6 +17,8 @@ const BANNED: Header = Header::new(9471);
 pub enum Dismissal {
     /// Staff have shown them out.
     LoggedOut,
+    /// They have just been banned.
+    Banned,
     /// The hotel is closed for maintenance.
     Maintenance,
     /// The same user came in somewhere else.
@@ -27,6 +29,7 @@ impl Dismissal {
     const fn number(self) -> i32 {
         match self {
             Self::LoggedOut => 0,
+            Self::Banned => 1,
             Self::Maintenance => -2,
             Self::LoggedInElsewhere => 2,
         }

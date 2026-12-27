@@ -311,6 +311,15 @@ async fn favourites_come_and_go_as_long_as_there_are_not_too_many() {
     // There is no room for another, and one that is gone can only be let go of.
     ask(&mut client, 3817, 2).await;
     ask(&mut client, 3817, 99).await;
+    // Both were looked up once a room that was asked about after them is.
+    client
+        .say(2230, |body| {
+            for number in [2, 0, 0] {
+                body.write_i32(number);
+            }
+        })
+        .await;
+    client.until(687).await;
     ask(&mut client, 309, 0).await;
     ask(&mut client, 309, 99).await;
     assert_eq!(told(&mut client).await, (99, false));

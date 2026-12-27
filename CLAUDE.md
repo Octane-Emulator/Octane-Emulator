@@ -30,17 +30,18 @@ A feature usually touches both `game` and `server`:
 
 | What | Where |
 |---|---|
-| What a client asks: header numbers and parsing | `crates/server/src/session/request.rs` |
+| What a client asks: header numbers and parsing | `crates/server/src/session/<subject>.rs`, called from `request.rs` |
 | What comes of it | `crates/server/src/hotel/<subject>.rs` |
 | What happens in the room | `crates/game/src/room/<subject>/` |
 | What clients are told | `packet.rs` beside the subject, in either crate |
 | SQL | `crates/server/src/<subject>/table.rs`, reached through the `Store` trait in `store/` |
 
-Read the matching section before working on a subject; do not load the whole file (700+ lines):
+Read the matching section before working on a subject; do not load the whole file (1500+ lines):
 - `docs/ARCHITECTURE.md`: ownership, threads, wire contracts, and per subject the deliberate
   differences from the emulator and what is "Not here yet".
 - `docs/DATABASE.md`: the hotel's own future tables and their rules. **The server does not use them yet.**
 - `docs/HANDOVER.md`: where the last piece of work stopped.
+- `docs/LESSONS.md`: what went wrong before and how to avoid it. Short; read it before starting on a feature.
 - `docs/STATUS.md`: what is done and what is not, for people.
 
 ## Rules that are easy to break
@@ -65,5 +66,9 @@ Read the matching section before working on a subject; do not load the whole fil
 
 - Doc comments and commits are plain sentences saying what something does and why. Commit titles are
   imperative, without prefixes: "Let bots stroll, serve and tell who has called".
+- Commits carry the owner's name as author and Claude as co-author. In a fresh clone, first run
+  `git config author.name DuckieTM` and `git config author.email` with the address of their own latest upload
+  in `git log`; the committer stays as it is, for the signature.
 - Tests are named as statements: `a_long_stall_realigns_in_one_step`.
+- When something tricky is solved, add what was learnt to `docs/LESSONS.md`.
 - When work spans sessions, rewrite `docs/HANDOVER.md` before stopping.

@@ -11,7 +11,8 @@ repository.workspace = true
 polaris-protocol = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-tokio = { workspace = true, features = ["net", "rt", "sync", "time", "macros"] }
+tokio = { workspace = true, features = ["net", "rt", "sync", "time", "macros", "io-util"] }
+httparse = { workspace = true }
 tokio-tungstenite = { workspace = true }
 futures-util = { workspace = true }
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::channel;
 use std::thread::Builder;
 
-use polaris_net::{KeepaliveConfig, Ping, ServerConfig, serve};
+use polaris_net::{KeepaliveConfig, Ping, ServerConfig, Web, serve};
 use polaris_protocol::WriteError;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -12,6 +12,7 @@ use tokio::sync::oneshot;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
 use crate::knowledge::Knowledge;
+use crate::reception::Reception;
 use crate::session::{ENTRY_BURST, PONG, packet};
 use crate::store::{Store, StoreError};
 
@@ -43,7 +44,7 @@ pub async fn run(
     store: Arc<dyn Store>,
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), RunError> {
-    let config = ServerConfig {
+    let mut config = ServerConfig {
         origins: house.origins.clone(),
         proxies: house.proxies.clone(),
         exempt_from_global: Arc::new(ENTRY_BURST.into()),
@@ -54,6 +55,8 @@ pub async fn run(
         }),
         ..ServerConfig::default()
     };
+    let reception = house.reception.clone();
+    let origins = house.origins.clone();
 
     let asked = Arc::clone(&store);
     let knowledge = tokio::task::spawn_blocking(move || Knowledge::gather(&*asked))
@@ -67,6 +70,9 @@ pub async fn run(
 
     let (inbox, messages) = channel();
     let hotel = Hotel::open(house, knowledge, &store, inbox.clone())?;
+    let at_a_time = reception.at_a_time;
+    let reception = Reception::new(store, inbox.clone(), reception, origins);
+    config.web = Some(Web::new(Arc::new(reception), at_a_time));
     let (closed, mut has_closed) = oneshot::channel::<()>();
     let thread = Builder::new()
         .name("hotel".to_owned())
