@@ -25,6 +25,7 @@ pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::bot::Visitor;
+use crate::bundle::{ForSale, Sale, Sold};
 use crate::chat::{Bubble, Entry, Word};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
@@ -281,6 +282,28 @@ pub trait Store: Send + Sync + 'static {
     /// [`StoreError`] when the database does not take it.
     fn strike(&self, order: &Order, bargain: &Bargain, fauna: &Fauna)
     -> Result<Struck, StoreError>;
+
+    /// How many there are of each kind of furniture in a room, or `None` when there is no such room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn inside(&self, room: i32) -> Result<Option<Vec<(i32, i64)>>, StoreError>;
+
+    /// Gives somebody a room like another and takes what it costs, or neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn buy_room(&self, sale: &Sale) -> Result<Sold, StoreError>;
+
+    /// Puts up a room for sale on a page of its own, and gives back the number of that. `None` when there
+    /// is no such room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn list_room(&self, listing: &ForSale) -> Result<Option<i32>, StoreError>;
 
     /// The offers somebody has bought from last, the latest first.
     ///

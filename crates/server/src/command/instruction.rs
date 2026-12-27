@@ -55,6 +55,7 @@ pub enum Verb {
     RoomPoints,
     SayAll,
     Say,
+    SellRoom,
     SetMax,
     ShoutAll,
     Shout,
@@ -127,7 +128,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 78] = [
+pub(super) static ALL: [Instruction; 79] = [
     anybody(
         Verb::About,
         None,
@@ -311,6 +312,12 @@ pub(super) static ALL: [Instruction; 78] = [
         "cmd_roomalert",
         "roomalert;room_alert;ra",
         "RoomAlertCommand"
+    ),
+    permitted!(
+        SellRoom,
+        "cmd_bundle",
+        "bundle;roombundle",
+        "RoomBundleCommand"
     ),
     permitted!(
         RoomCredits,

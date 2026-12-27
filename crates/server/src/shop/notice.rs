@@ -206,7 +206,7 @@ pub fn remark(text: &str) -> Result<Packet, WriteError> {
     )
 }
 
-fn notice(name: &str, details: &[(&str, &str)]) -> Result<Packet, WriteError> {
+pub(crate) fn notice(name: &str, details: &[(&str, &str)]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(NOTICE);
     packet.write_string(name)?;
     packet.write_i32(i32::try_from(details.len()).unwrap_or(i32::MAX));

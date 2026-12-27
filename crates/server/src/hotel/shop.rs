@@ -157,6 +157,9 @@ impl Hotel {
         let Some(page) = self.page_for(id, Mode::of(&shop).wing(), number, now) else {
             return;
         };
+        if page.record.sells_room() && Mode::of(&shop).wing() == Wing::Normal {
+            return self.look_into_room(id, (number, page.record.room), first, shop);
+        }
         if !has_recent(page) {
             let packet = packet::opened(self.counter(now), page, &[], (first, &shop));
             self.tell(id, packet);

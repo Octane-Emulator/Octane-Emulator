@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts and deals, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 551 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 561 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -617,6 +617,23 @@ How often somebody has had it is looked up in the database whenever they are sho
 | How often somebody has had one, and how they left the window | is saved when they leave the hotel, and so is lost in a crash | is saved at once |
 | What the books call it | `economy.api.credits`, as anything a plugin takes | `catalog.purchase` |
 | A deal of which something cannot be made half way | leaves them with what was made before | leaves them with nothing, and nothing is paid |
+
+## Rooms for sale
+
+A page of the shop with the layout `room_bundle` stands for a room, and whoever buys on it gets one like it: how it looks,
+the furniture in it and, with `bundle.bots.enabled`, the bots
+([`bundle`](../crates/server/src/bundle/mod.rs), [`bundles.rs`](../crates/server/src/hotel/bundles.rs)). The badges among the
+offer's contents come with it. `:bundle` puts the room somebody is in on a page of its own. What the offer says is in the
+room is looked up when the page is opened. A `wf_xtra_var_web_api` box is not copied, and nothing is that a guild owns or
+there are only so many of: the copy is an ordinary one.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying | comes first, and is given back when there is no room | is in one transaction with making the room |
+| Somebody who has as many rooms as they may | is told before they pay, by a count from before | is told by a count in that transaction |
+| The order of what is in the room | is by chance, and another after each start | is by the numbers of the furniture |
+| Buying one with the page of what was looked up (-1) | sells the furniture in it as an offer | is refused |
+| Whoever sells the room through RCON, or gets it as a new user | is given it | not here yet, as neither is |
 
 ## The database of a hotel that already exists
 

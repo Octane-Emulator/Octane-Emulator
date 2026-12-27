@@ -12,6 +12,7 @@ use polaris_session::Ticket;
 use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};
 use crate::bot::{Visitor, table as bots};
+use crate::bundle::{ForSale, Sale, Sold, table as bundles};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
@@ -208,6 +209,18 @@ impl Store for MySqlStore {
         fauna: &Fauna,
     ) -> Result<Struck, StoreError> {
         till::strike(&mut self.database.conn()?, order, bargain, fauna)
+    }
+
+    fn inside(&self, room: i32) -> Result<Option<Vec<(i32, i64)>>, StoreError> {
+        bundles::inside(&mut self.database.conn()?, room)
+    }
+
+    fn buy_room(&self, sale: &Sale) -> Result<Sold, StoreError> {
+        bundles::buy(&mut self.database.conn()?, sale)
+    }
+
+    fn list_room(&self, listing: &ForSale) -> Result<Option<i32>, StoreError> {
+        bundles::list(&mut self.database.conn()?, listing)
     }
 
     fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {

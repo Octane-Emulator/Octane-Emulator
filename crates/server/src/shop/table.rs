@@ -9,6 +9,7 @@ use super::{
     Assortment, Deal, Dealings, Featured, Leads, Mode, StoredEdition, StoredOffer, StoredPage,
     Wrapping,
 };
+use crate::bundle::table as bundles;
 use crate::club::table as club;
 use crate::store::{Columns, StoreError};
 
@@ -21,7 +22,7 @@ const AT_ONCE: usize = 500;
 
 /// Everything about the shop. What cannot be read is reported, and is not in it.
 pub(crate) fn assortment(conn: &mut Conn) -> Result<Assortment, StoreError> {
-    let offers = read(
+    let mut offers = read(
         conn.exec(
             "SELECT id, item_ids, page_id, catalog_name, cost_credits, cost_points, points_type, \
                  amount, limited_stack, limited_sells, extradata, club_only, have_offer, offer_id, \
@@ -32,25 +33,28 @@ pub(crate) fn assortment(conn: &mut Conn) -> Result<Assortment, StoreError> {
         "an offer",
         offer,
     );
-    Ok(Assortment {
-        pages: read(
-            conn.exec(
-                "SELECT id, parent_id, caption_save, caption, page_layout, icon_image, min_rank, \
+    let pages = read(
+        conn.exec(
+            "SELECT id, parent_id, caption_save, caption, page_layout, icon_image, min_rank, \
                      order_num, visible, enabled, club_only, catalog_mode, page_headline, \
                      page_teaser, page_special, page_text1, page_text2, page_text_details, \
-                     page_text_teaser, includes \
+                     page_text_teaser, includes, room_id \
                  FROM catalog_pages ORDER BY parent_id, id",
-                (),
-            )?,
-            "a page",
-            page,
-        ),
+            (),
+        )?,
+        "a page",
+        page,
+    );
+    bundles::look_into_rooms(conn, &pages, &mut offers)?;
+    Ok(Assortment {
+        pages,
         builders_pages: read(
             conn.exec(
                 "SELECT id, parent_id, caption AS caption_save, caption, page_layout, icon_image, \
                      1 AS min_rank, order_num, visible, enabled, '0' AS club_only, \
                      'BUILDERS_CLUB' AS catalog_mode, page_headline, page_teaser, page_special, \
-                     page_text1, page_text2, page_text_details, page_text_teaser, '' AS includes \
+                     page_text1, page_text2, page_text_details, page_text_teaser, '' AS includes, \
+                     0 AS room_id \
                  FROM catalog_pages_bc ORDER BY parent_id, id",
                 (),
             )?,
@@ -134,6 +138,7 @@ fn page(row: &mut Columns) -> Result<StoredPage, StoreError> {
         second_text: row.get_or("page_text2", String::new())?,
         details: row.get_or("page_text_details", String::new())?,
         teaser_text: row.get_or("page_text_teaser", String::new())?,
+        room: row.get_or("room_id", 0)?,
         includes: includes
             .split(';')
             .filter_map(|page| page.parse().ok())

@@ -12,6 +12,7 @@
 )]
 
 mod bots;
+mod bundles;
 mod buying;
 mod club;
 mod estate;

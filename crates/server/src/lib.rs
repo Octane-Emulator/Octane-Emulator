@@ -27,6 +27,7 @@
 
 pub mod account;
 pub mod bot;
+pub mod bundle;
 pub mod chat;
 pub mod club;
 pub mod command;

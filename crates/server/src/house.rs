@@ -530,6 +530,7 @@ fn shop(settings: &Settings) -> ShopCare {
                     .number("hotel.catalog.ltd.raffle.seconds", 10)
                     .max(1)
             }),
+        rooms_have_bots: settings.flag("bundle.bots.enabled", usual.rooms_have_bots),
         deal: settings.number("hotel.targetoffer.id", usual.deal),
         longest_card: settings.number("hotel.gifts.length.max", usual.longest_card),
         longest_engraving: settings.number("hotel.trophies.length.max", usual.longest_engraving),

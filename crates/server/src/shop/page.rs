@@ -49,6 +49,9 @@ impl Mode {
     }
 }
 
+/// The layout of a page for a room.
+const ROOM: &str = "room_bundle";
+
 /// A picture on a page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Picture {
@@ -239,8 +242,18 @@ pub struct StoredPage {
     pub details: String,
     /// What it says before anything is.
     pub teaser_text: String,
+    /// The room it stands for, if it is for a room, or 0.
+    pub room: i32,
     /// The pages whose offers are on it as well.
     pub includes: Vec<i32>,
+}
+
+impl StoredPage {
+    /// Whether what it sells is a whole room.
+    #[must_use]
+    pub fn sells_room(&self) -> bool {
+        self.layout.eq_ignore_ascii_case(ROOM) && self.room > 0
+    }
 }
 
 /// A page of the shop.
@@ -274,6 +287,18 @@ impl Page {
         self.record.is_enabled
             && self.record.min_rank <= rank
             && (!self.record.is_for_the_club || is_in_club)
+    }
+
+    /// The offer the emulator comes by first on it.
+    #[must_use]
+    pub fn looks_first_at(&self) -> Option<i32> {
+        self.unsorted.first().copied()
+    }
+
+    /// Whether what is on it is a whole room.
+    #[must_use]
+    pub fn sells_room(&self) -> bool {
+        self.layout.name == ROOM
     }
 
     /// The window with offers of a club that it is, if it is one.

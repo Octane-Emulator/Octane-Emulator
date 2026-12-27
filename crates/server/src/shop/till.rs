@@ -368,6 +368,18 @@ fn has_badge(work: &mut Work<'_>, user: i32, code: &str) -> Result<bool, StoreEr
     Ok(has.is_some())
 }
 
+/// Gives somebody a badge, unless they have it.
+pub(crate) fn award(
+    work: &mut Work<'_>,
+    user: i32,
+    code: &str,
+) -> Result<Option<NewBadge>, StoreError> {
+    if has_badge(work, user, code)? {
+        return Ok(None);
+    }
+    give_badge(work, user, code).map(Some)
+}
+
 /// Makes one of the things that are in it for somebody, who need not be who pays. Says whether that can be done.
 fn hand_over(
     work: &mut Work<'_>,
@@ -414,9 +426,7 @@ fn hand_over(
                 .extend(furniture::table::one(work, first)?);
         }
         Good::Badge(code) => {
-            if !has_badge(work, order.user, code)? {
-                receipt.badges.push(give_badge(work, order.user, code)?);
-            }
+            receipt.badges.extend(award(work, order.user, code)?);
         }
         Good::Effect(effect) => receipt
             .effects

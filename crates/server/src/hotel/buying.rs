@@ -128,6 +128,10 @@ impl Hotel {
             );
             return self.tell(id, notice::setback(Setback::Failure));
         };
+        if page.sells_room() && !LOOKED_UP.contains(&wish.page) {
+            let page = page.record.id;
+            return self.buy_room(id, page, now);
+        }
         if let Some(window) = page.sells_plans() {
             return self.buy_plan(id, (window, wish.offer), wish.amount, now);
         }

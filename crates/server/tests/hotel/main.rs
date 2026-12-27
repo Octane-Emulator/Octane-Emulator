@@ -8,6 +8,7 @@
 )]
 
 mod bots;
+mod bundles;
 mod buying;
 mod chat;
 mod club;

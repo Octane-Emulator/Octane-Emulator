@@ -10,6 +10,7 @@
 
 mod belongings;
 mod bots;
+mod bundles;
 mod buying;
 mod chat;
 mod club;
@@ -306,6 +307,8 @@ pub enum Message {
     Member(member::News),
     /// Something has become of a code somebody has handed in.
     Voucher(voucher::News),
+    /// Something has become of a room that is sold.
+    Bundle(Box<bundles::News>),
     /// Something has become of a deal.
     Deal(Box<deals::News>),
     /// Something has become of the furniture in a room, or of its bots or pets.
@@ -651,6 +654,7 @@ impl Hotel {
             Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),
+            Message::Bundle(news) => self.bundle_moved(*news, now),
             Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),

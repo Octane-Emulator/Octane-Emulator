@@ -10,6 +10,7 @@ use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::{Bot, BotId, Direction, Item, ItemId, Pet, PetId, Position};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
+use polaris_server::bundle::{ForSale, Sale, Sold};
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
@@ -28,7 +29,7 @@ use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
 use polaris_server::shop::{
     Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
-    Refusal, Struck, Unwrapped,
+    Refusal, StoredOffer, StoredPage, Struck, Unwrapped,
 };
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::trade::Deal;
@@ -43,6 +44,12 @@ pub(crate) struct Memory {
 
 #[derive(Debug, Default)]
 pub(crate) struct Tables {
+    /// How many of what is in a room that is sold.
+    pub(crate) inside: HashMap<i32, Vec<(i32, i64)>>,
+    /// Rooms that somebody wanted to buy.
+    pub(crate) sales: Vec<Sale>,
+    /// What comes of the next. Nothing is sold without it.
+    pub(crate) sold: Option<Sold>,
     /// Whose tickets there are.
     pub(crate) tickets: HashMap<String, Account>,
     pub(crate) bans: HashMap<i32, Ban>,
@@ -790,6 +797,44 @@ impl Store for Memory {
                 .map(|(booking, line)| (booking.currency, booking.amount, line))
                 .collect(),
         })
+    }
+
+    fn inside(&self, room: i32) -> Result<Option<Vec<(i32, i64)>>, StoreError> {
+        Ok(self.tables()?.inside.get(&room).cloned())
+    }
+
+    fn buy_room(&self, sale: &Sale) -> Result<Sold, StoreError> {
+        let mut tables = self.tables()?;
+        let sold = tables.sold.clone();
+        tables.sales.push(sale.clone());
+        Ok(sold.unwrap_or(Sold::NoRoom))
+    }
+
+    fn list_room(&self, listing: &ForSale) -> Result<Option<i32>, StoreError> {
+        let mut tables = self.tables()?;
+        let page = 70;
+        tables.assortment.pages.push(StoredPage {
+            id: page,
+            parent: listing.parent,
+            name: format!("room_bundle_{}", listing.room),
+            layout: "room_bundle".to_owned(),
+            room: listing.room,
+            min_rank: listing.min_rank,
+            is_visible: true,
+            is_enabled: true,
+            ..StoredPage::default()
+        });
+        tables.assortment.offers.push(StoredOffer {
+            id: page,
+            page,
+            name: "room_bundle".to_owned(),
+            credits: listing.credits,
+            points: listing.points,
+            currency: listing.currency,
+            amount: 1,
+            ..StoredOffer::default()
+        });
+        Ok(Some(page))
     }
 
     fn bought_by(&self, user: i32) -> Result<Vec<i32>, StoreError> {

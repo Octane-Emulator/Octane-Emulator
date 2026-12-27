@@ -84,6 +84,8 @@ pub struct ShopCare {
     /// For how many seconds those are heard who want a copy of an edition, before lots are drawn for
     /// it. `None` when whoever comes first has it.
     pub draws_after: Option<u64>,
+    /// Whether the bots in a room come with it when it is sold.
+    pub rooms_have_bots: bool,
     /// The deal that is held out when the hotel opens, or 0.
     pub deal: i32,
     /// How long may be what is written on a trophy, in the client's way of counting.
@@ -110,6 +112,7 @@ impl Default for ShopCare {
             most_owned: 10_000,
             daily: None,
             draws_after: None,
+            rooms_have_bots: false,
             deal: 0,
             longest_engraving: 300,
             longest_card: 300,
@@ -277,6 +280,27 @@ impl Shop {
             plans: Plans::new(plans),
             deals: deals.into_iter().map(|deal| (deal.id, deal)).collect(),
         }
+    }
+
+    /// Has the offer for the room of a page say that this is in it.
+    pub(crate) fn look_into(&mut self, page: i32, inside: &[(i32, i64)], catalogue: &Catalogue) {
+        let shelves = &mut self.normal;
+        let first = shelves.pages.get(&page).and_then(Page::looks_first_at);
+        let Some(offer) = first.and_then(|offer| shelves.offers.get_mut(&offer)) else {
+            return;
+        };
+        let mut record = offer.record.clone();
+        record.contents = crate::bundle::written(inside, &record.details);
+        let contents = Contents::read((&record.contents, record.amount), |_| None);
+        *offer = Offer::new(record, contents, catalogue);
+    }
+
+    /// Whether there is a page that links know by this.
+    #[must_use]
+    pub fn has_page_named(&self, name: &str) -> bool {
+        let name = name.to_lowercase();
+        let mut pages = self.normal.pages.values();
+        pages.any(|page| page.record.name.to_lowercase() == name)
     }
 
     /// The deal of this number.
