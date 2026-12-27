@@ -8,12 +8,20 @@
 /// How many pulses there are in a cycle.
 pub(super) const PULSES: u64 = 10;
 
+/// How many moments there are in a cycle: each pulse, and the time after each.
+pub(super) const MOMENTS: u64 = 2 * PULSES;
+
 /// How many thousandths of a second a pulse is.
 pub(in crate::room) const PULSE: u32 = 50;
 
 /// So many thousandths of a second in pulses: one at least.
 pub(super) fn pulses(thousandths: u32) -> u64 {
     u64::from(thousandths.div_euclid(PULSE).max(1))
+}
+
+/// How many thousandths of a second so many pulses take.
+pub(super) fn thousandths(pulses: u64) -> u64 {
+    pulses.saturating_mul(PULSE.into())
 }
 
 /// The clocks of a room.
@@ -49,6 +57,11 @@ impl Clock {
 
     pub(super) const fn start(&self) -> u64 {
         self.start
+    }
+
+    /// The moment it is, which comes later for what people do than for the last pulse before that.
+    pub(super) const fn moment(&self) -> u64 {
+        2 * self.now + self.is_between as u64
     }
 
     /// The first pulse by which so many have gone by.

@@ -46,6 +46,14 @@
 //! - `* 1167`: the effect somebody has on them from now on, and how long it takes to show;
 //! - the pieces `90` and `91`, which another box toggles whenever somebody walks onto something, or off it.
 //!
+//! `tests/golden/wired_values.txt` is of variables, with the messages and states of the one before it:
+//!
+//! - `list`: what the client of the owner is told of the variables of the room before anybody does anything,
+//!   byte by byte, when it knows of none. The emulator has many that no box makes, and they are left out;
+//! - `~`: what a variable is for something from now on, if it is one that is remembered. It says which box
+//!   makes it, for whom or what, its number or `-` if none goes with it, and at which second it was got and
+//!   changed last, or `gone`. The room has always had what it has, and `0` is written there.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -63,8 +71,8 @@ use polaris_game::room::pet::Words;
 use polaris_game::room::profile::{GroupRole, Profile};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
-    ItemId, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules, Settings, Understanding,
-    VisitId, WiredPass,
+    ItemId, Keeper, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules, Settings,
+    Understanding, VariableEntry, VisitId, WiredCommand, WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Room as _, RoomId, Tick};
@@ -74,10 +82,14 @@ use polaris_server::wired::stored;
 const MOVES: &str = include_str!("../golden/wired_moves.txt");
 const THROWS: &str = include_str!("../golden/wired_throws.txt");
 const FINDS: &str = include_str!("../golden/wired_finds.txt");
+const VALUES: &str = include_str!("../golden/wired_values.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
 
 /// The names of the two who walk about.
 const NAMES: [&str; 2] = ["Prova", "Altra"];
+
+/// When a room with variables opened, in seconds since 1970.
+const OPENED: i64 = 1_800_000_000;
 
 /// How many clicks of one person the emulator takes in a second. All of a room took it less than that.
 const CLICKS: usize = 5;
@@ -91,6 +103,8 @@ enum Subject {
     States,
     /// Where people and furniture go, and what people read.
     People,
+    /// The same as with states, and what variables are for whoever has them.
+    Values,
 }
 
 /// What somebody has heard: of each square and each person the last, and of furniture everything.
@@ -103,6 +117,8 @@ struct Heard {
     /// The states that furniture has got.
     states: BTreeMap<i32, String>,
     messages: Vec<String>,
+    /// What was told of the variables there are, byte by byte.
+    list: Option<String>,
     /// Whether there is a bot, which was in the room before anybody and so has the first number.
     has_bot: bool,
 }
@@ -171,6 +187,11 @@ impl Heard {
                 let who = self.number(body.read_i32().unwrap());
                 let text = body.read_string().unwrap();
                 self.messages.push(format!("2704 {who} {text}"));
+                return;
+            }
+            2498 => {
+                let bytes: Vec<String> = frame.body.iter().map(|b| format!("{b:02x}")).collect();
+                self.list = Some(bytes.concat());
                 return;
             }
             3776 => {
@@ -253,7 +274,9 @@ impl Heard {
             Subject::Moves | Subject::People => {
                 lines.extend(together("558", squares.collect(), " "));
             }
-            Subject::States => lines.extend(together("1453", states.collect(), " ")),
+            Subject::States | Subject::Values => {
+                lines.extend(together("1453", states.collect(), " "));
+            }
         }
         lines.extend(together("1640", people.collect(), " ; "));
         lines
@@ -366,6 +389,8 @@ struct Stage {
     /// How often either has clicked.
     clicks: [usize; 2],
     subject: Subject,
+    /// Which variables something has that are remembered, by the box that makes them.
+    held: BTreeMap<(ItemId, Keeper), String>,
 }
 
 impl Stage {
@@ -376,6 +401,7 @@ impl Stage {
     ) -> Self {
         let (mut floor, mut boxes, mut bots, mut layout) =
             (Vec::new(), Vec::new(), Vec::new(), None);
+        let mut list = None;
         for line in lines {
             let words: Vec<&'static str> = line.splitn(7, ' ').collect();
             match *words {
@@ -387,6 +413,7 @@ impl Stage {
                     let (rotation, state) = rest.split_once(' ').unwrap();
                     floor.push(piece(id, &catalogue[what], [x, y, z, rotation], state));
                 }
+                ["list", bytes] => list = Some(bytes.to_owned()),
                 ["bot", x, y, z] => bots.push(Lodger {
                     bot: Bot {
                         name: "bot".to_owned(),
@@ -448,28 +475,45 @@ impl Stage {
                 ..Heard::default()
             })))
         };
+        // The second cycle there is with a bot is not one the recording has the clock go on in.
+        let opened = OPENED * 1_000 - if has_bot { 500 } else { 0 };
+        let room = room
+            .with_wired(setups, Arc::default())
+            .with_variables([], opened)
+            .with_bots(bots);
         let mut stage = Self {
-            room: room.with_wired(setups, Arc::default()).with_bots(bots),
+            room,
             ears: [ear(), ear()],
             pages,
             things,
             clicks: [0; 2],
             subject,
+            held: BTreeMap::new(),
         };
         for (who, rights) in [Rights::Owner, Rights::None].into_iter().enumerate() {
             stage.enter(who, rights);
         }
-        // Where both have come in is told together with what is done first.
-        stage.tick();
-        if has_bot {
-            // Two cycles go by there until it has settled, and what is told in them is not written down.
-            stage.tick();
-            stage.heard('*');
-        }
-        if subject == Subject::People {
-            stage.heard('*');
+        stage.come_to_rest(has_bot);
+        if let Some(list) = list {
+            let compare = WiredCommand::CompareVariables(visit(0), Vec::new()).into();
+            stage.room.apply(compare);
+            assert_eq!(stage.ears[0].0.lock().unwrap().list.take(), Some(list));
         }
         stage
+    }
+
+    /// Lets the time go by that does before anybody does anything.
+    fn come_to_rest(&mut self, has_bot: bool) {
+        // Where both have come in is told together with what is done first.
+        self.tick();
+        if has_bot {
+            // Two cycles go by there until it has settled, and what is told in them is not written down.
+            self.tick();
+            self.heard('*');
+        }
+        if matches!(self.subject, Subject::People | Subject::Values) {
+            self.heard('*');
+        }
     }
 
     /// Lets one of the two in. The client of the first understands more than that of the second.
@@ -488,7 +532,10 @@ impl Stage {
             ears: Ears::default(),
             words: Words::default(),
             keys: polaris_game::Keys::default(),
-            wired: WiredPass::default(),
+            wired: WiredPass {
+                may_look: who == 0,
+                ..WiredPass::default()
+            },
             understands: Understanding {
                 bends: true,
                 jumps: who == 0,
@@ -575,9 +622,16 @@ impl Stage {
         };
 
         let mut changed = BTreeMap::new();
+        let mut held = BTreeMap::new();
         for entry in std::mem::take(&mut *self.pages.0.lock().unwrap()) {
-            let Entry::Changed(record) = entry else {
-                continue;
+            let record = match entry {
+                Entry::Changed(record) => record,
+                Entry::Variable(entry) => {
+                    let (keeper, variable, words) = remembered(entry);
+                    held.insert((variable, keeper), words);
+                    continue;
+                }
+                _ => continue,
             };
             let Spot::Floor {
                 position,
@@ -596,7 +650,44 @@ impl Stage {
                 *was = now;
             }
         }
+        // The bot comes last there, and has a number below those of people here.
+        let is_bot = |keeper: Keeper| matches!(keeper, Keeper::Somebody(..=0));
+        let mut held: Vec<_> = held.into_iter().collect();
+        held.sort_by_key(|&((variable, keeper), _)| (variable, is_bot(keeper)));
+        for (place, now) in held {
+            let was = self.held.insert(place, now.clone());
+            if was.unwrap_or_else(|| GONE.to_owned()) != now {
+                let (variable, keeper) = place;
+                let whose = match keeper {
+                    Keeper::Somebody(id @ (2 | 3)) => format!("user {}", id - 2),
+                    Keeper::Somebody(_) => "user 2".to_owned(),
+                    Keeper::Piece(id) => format!("furni {id}"),
+                    Keeper::Room => "room room".to_owned(),
+                };
+                lines.push(format!("~ {variable} {whose} {now}"));
+            }
+        }
         lines
+    }
+}
+
+/// What is written where something has a variable no more.
+const GONE: &str = "gone";
+
+/// What was to be remembered of a variable, the way the recording writes it down.
+fn remembered(entry: VariableEntry) -> (Keeper, ItemId, String) {
+    match entry {
+        VariableEntry::Kept(keeper, variable, held) => {
+            let number = held.number.map_or("-".to_owned(), |n| n.to_string());
+            let at = |seconds: i32| match i64::from(seconds) {
+                0 => 0,
+                seconds => seconds - OPENED,
+            };
+            let (since, changed) = (at(held.since), at(held.changed));
+            (keeper, variable, format!("{number} {since} {changed}"))
+        }
+        VariableEntry::Lost(keeper, variable) => (keeper, variable, GONE.to_owned()),
+        VariableEntry::Gone(..) => panic!("no box was taken away"),
     }
 }
 
@@ -619,6 +710,12 @@ fn wired_moves_it_together_and_throws_it_the_same_way() {
 #[test]
 fn wired_finds_and_signals_the_same_way() {
     let steps = replay(FINDS, Subject::States);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_keeps_variables_the_same_way() {
+    let steps = replay(VALUES, Subject::Values);
     assert!(steps > 1_000, "only {steps} steps");
 }
 

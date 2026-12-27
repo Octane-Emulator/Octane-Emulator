@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::Definition;
 use polaris_game::furniture::Kind;
+use polaris_game::{Definition, ItemId, Keeper};
 use polaris_protocol::{PacketReader, PacketWriter};
 use polaris_server::chat::Word;
 use polaris_server::furniture::StoredItem;
@@ -422,4 +422,73 @@ async fn a_selector_finds_the_members_of_the_group_it_is_set_to() {
     assert_eq!(body.read_string().unwrap(), "1");
     assert_eq!(line(&mut two, WHISPER).await.0, "member");
     assert!(!one.so_far().await.contains(&WHISPER));
+}
+
+/// Has a box behave in another way.
+fn behaves(tables: &mut Tables, id: i32, article: i32, behaviour: &str) {
+    let mut other = sample::article(article);
+    other.definition = Arc::new(Definition {
+        kind: Kind::named(behaviour),
+        height: 0.5,
+        ..(*other.definition).clone()
+    });
+    tables.catalogue.retain(|old| old.definition.id != article);
+    tables.catalogue.push(other);
+    let stored = tables.furniture.get_mut(&id).unwrap();
+    (stored.article, stored.place.room) = (article, 1);
+}
+
+#[tokio::test]
+async fn a_variable_is_named_given_and_still_there_when_the_room_opens_again() {
+    const SUM: u16 = 1646;
+    const CHANGED: u16 = 2498;
+    let world = World::with(|tables| {
+        set_to("")(tables);
+        behaves(tables, TELLS, 3, "wf_act_give_var");
+        behaves(tables, SPARE, 4, "wf_var_user");
+        tables.furniture.get_mut(&TELLS).unwrap().setup =
+            format!("{{\"variableItemId\":{SPARE},\"targetType\":0,\"initialValue\":7}}");
+    })
+    .await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    owner.say(1735, |_| {}).await;
+    let empty = number(&owner.until(SUM).await);
+
+    // A number goes with it, and it is for good.
+    set(&mut owner, 2310, SPARE, &[10, 1], "points").await;
+    owner.until(SET).await;
+    stored(&world, SPARE, "points").await;
+    owner.say(1735, |_| {}).await;
+    let sum = number(&owner.until(SUM).await);
+    assert_ne!(sum, empty, "there is another on the list");
+    owner.say(1497, |body| body.write_i32(0)).await;
+    let list = owner.until(CHANGED).await;
+    let mut body = PacketReader::new(&list);
+    assert_eq!(body.read_i32().unwrap(), sum);
+    assert!(body.read_bool().unwrap(), "that is all of it");
+    let [gone, new] = [(); 2].map(|()| body.read_i32().unwrap());
+    assert_eq!([gone, new], [0, 1]);
+
+    let held = || world.change(|tables| tables.variables.clone());
+    talk(&mut owner, "hi").await;
+    heard(&mut owner).await;
+    let place = (1, Keeper::Somebody(1), ItemId::new(SPARE));
+    let mut first = held();
+    for _ in 0..500 {
+        if first.contains_key(&place) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        first = held();
+    }
+    assert_eq!(first[&place].number, Some(7));
+
+    // They still have it when they come back, and so do not get it again.
+    owner.go_to(2).await;
+    owner.go_to(1).await;
+    talk(&mut owner, "hi").await;
+    heard(&mut owner).await;
+    owner.go_to(2).await;
+    assert_eq!(held(), first);
 }

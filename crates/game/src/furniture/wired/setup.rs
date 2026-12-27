@@ -10,6 +10,7 @@ use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::selector::{Comparison, Filter, Selector, Sought};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
+use super::variable::{Age, Maker, Operand, Operation, Order, Subject, VariableWatch};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
 
@@ -26,6 +27,8 @@ pub enum Setup {
     Extra(Extra),
     /// A selector.
     Selector(Selector),
+    /// A maker of variables.
+    Maker(Maker),
 }
 
 /// What a trigger waits for.
@@ -56,6 +59,8 @@ pub enum Trigger {
     Collides,
     /// A signal comes to an antenna.
     Signalled(Listening),
+    /// Something gets a variable or loses it, or it changes.
+    Varied(VariableWatch),
 }
 
 /// What somebody has to say.
@@ -358,6 +363,26 @@ pub enum Deed {
         picks: Picks,
         /// The furniture it goes to.
         onto: Picks,
+    },
+    /// A variable is given to something.
+    Give {
+        /// The variable, and what gets it.
+        what: Subject,
+        /// The number that goes with it.
+        number: Operand,
+        /// Whether what has it already gets it anew.
+        replaces: bool,
+    },
+    /// A variable is taken from something.
+    Take(Subject),
+    /// The number of a variable something has changes.
+    Change {
+        /// The variable, and what has it.
+        what: Subject,
+        /// What is done with its number.
+        operation: Operation,
+        /// The number that is done with.
+        by: Operand,
     },
 }
 
@@ -699,6 +724,26 @@ pub enum Check {
         /// Whether it has to be so of all of them.
         quantifier: Quantifier,
     },
+    /// Something has a variable.
+    Has {
+        /// The variable, and what has it.
+        what: Subject,
+        /// Whether all of them have to have it.
+        quantifier: Quantifier,
+    },
+    /// The number of a variable something has compares with another in some way.
+    Compares {
+        /// The variable, and what has it.
+        what: Subject,
+        /// How they have to compare.
+        order: Order,
+        /// The other number.
+        with: Operand,
+        /// Whether that has to be so for all of them.
+        quantifier: Quantifier,
+    },
+    /// Something has had a variable for some time.
+    Aged(Age),
 }
 
 /// Whether something has to be so for all or for any.
@@ -931,6 +976,7 @@ impl Setup {
                 inverts: false,
                 seeks: Sought::fresh(kind),
             }),
+            BoxKind::Maker(holder) => Self::Maker(Maker::fresh(holder)),
         }
     }
 
@@ -946,6 +992,7 @@ impl Setup {
             },
             Self::Extra(extra) => BoxKind::Extra(extra.kind()),
             Self::Selector(selector) => BoxKind::Selector(selector.seeks.kind()),
+            Self::Maker(maker) => BoxKind::Maker(maker.of),
         }
     }
 
@@ -964,6 +1011,7 @@ impl Setup {
                 Trigger::Signalled(listening) => {
                     has(&listening.antennas) || listening.channel == id.get()
                 }
+                Trigger::Varied(watch) => watch.items.contains(&id),
                 _ => false,
             },
             Self::Effect(effect) => effect.deed.mentions(id),
@@ -974,6 +1022,9 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => has(picks),
                 Check::Count { items, .. } => items.contains(&id),
+                Check::Has { what, .. } => has(&what.furni),
+                Check::Compares { what, with, .. } => has(&what.furni) || has(&with.what.furni),
+                Check::Aged(age) => has(&age.what.furni),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
                     false
                 }
@@ -985,6 +1036,7 @@ impl Setup {
                 _ => false,
             },
             Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
+            Self::Maker(_) => false,
         }
     }
 
@@ -1000,6 +1052,7 @@ impl Setup {
                     watch.states.retain(|(item, _)| *item != id);
                 }
                 Trigger::Signalled(listening) => listening.forget(id),
+                Trigger::Varied(watch) => watch.items.retain(|item| *item != id),
                 _ => {}
             },
             Self::Effect(effect) => effect.deed.forget(id),
@@ -1013,6 +1066,15 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => drop_from(picks),
                 Check::Count { items, .. } => items.retain(|item| *item != id),
+                Check::Has { what, .. } => drop_from(&mut what.furni),
+                Check::Compares { what, with, .. } => {
+                    drop_from(&mut what.furni);
+                    drop_from(&mut with.what.furni);
+                }
+                Check::Aged(age) => {
+                    drop_from(&mut age.what.furni);
+                    drop_from(&mut age.time.what.furni);
+                }
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
                 }
             },
@@ -1027,6 +1089,7 @@ impl Setup {
                     drop_from(picks);
                 }
             }
+            Self::Maker(_) => {}
         }
     }
 }
@@ -1049,6 +1112,7 @@ impl Trigger {
             TriggerKind::Leaves => Self::Leaves(String::new()),
             TriggerKind::Collides => Self::Collides,
             TriggerKind::Signalled => Self::Signalled(Listening::default()),
+            TriggerKind::Varied => Self::Varied(VariableWatch::fresh()),
         }
     }
 
@@ -1069,6 +1133,7 @@ impl Trigger {
             Self::Leaves(_) => TriggerKind::Leaves,
             Self::Collides => TriggerKind::Collides,
             Self::Signalled(_) => TriggerKind::Signalled,
+            Self::Varied(_) => TriggerKind::Varied,
         }
     }
 }
@@ -1079,6 +1144,14 @@ impl Deed {
             what,
             users: UserSource::Trigger,
             message: String::new(),
+        }
+    }
+
+    fn change_nothing() -> Self {
+        Self::Change {
+            what: Subject::default(),
+            operation: Operation::Set,
+            by: Operand::default(),
         }
     }
 
@@ -1170,6 +1243,13 @@ impl Deed {
                 users,
                 resume: Resume::default(),
             },
+            EffectKind::Give => Self::Give {
+                what: Subject::default(),
+                number: Operand::fresh(),
+                replaces: false,
+            },
+            EffectKind::Take => Self::Take(Subject::default()),
+            EffectKind::Change => Self::change_nothing(),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1220,6 +1300,9 @@ impl Deed {
             Self::Bring { .. } => EffectKind::Bring,
             Self::PutOn { .. } => EffectKind::PutOn,
             Self::Gather { .. } => EffectKind::Gather,
+            Self::Give { .. } => EffectKind::Give,
+            Self::Take(_) => EffectKind::Take,
+            Self::Change { .. } => EffectKind::Change,
         }
     }
 
@@ -1254,6 +1337,9 @@ impl Deed {
             | Self::Thaw(users)
             | Self::Bring { users, .. }
             | Self::PutOn { users, .. } => matches!(users, UserSource::Trigger),
+            Self::Change { what, by, .. } => {
+                what.needs_somebody() || (by.is_variable && by.what.needs_somebody())
+            }
             _ => false,
         }
     }
@@ -1292,6 +1378,10 @@ impl Deed {
             | Self::Bring { picks, .. }
             | Self::PutOn { picks, .. } => picks.items.contains(&id),
             Self::Gather { picks, onto } => picks.items.contains(&id) || onto.items.contains(&id),
+            Self::Give { what, .. } | Self::Take(what) => what.furni.items.contains(&id),
+            Self::Change { what, by, .. } => {
+                what.furni.items.contains(&id) || by.what.furni.items.contains(&id)
+            }
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::Signal { signal, .. } => {
@@ -1329,6 +1419,14 @@ impl Deed {
             Self::Gather { picks, onto } => {
                 picks.items.retain(|item| *item != id);
                 onto.items.retain(|item| *item != id);
+            }
+            Self::Take(what) => what.furni.items.retain(|item| *item != id),
+            Self::Give {
+                what, number: by, ..
+            }
+            | Self::Change { what, by, .. } => {
+                what.furni.items.retain(|item| *item != id);
+                by.what.furni.items.retain(|item| *item != id);
             }
             Self::Restore(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
             Self::Patrol(patrol) => patrol.courses.retain(|course| course.id != id),
@@ -1372,6 +1470,20 @@ impl Check {
     fn fresh(kind: CheckKind, is_negated: bool) -> Self {
         let picks = Picks::default();
         match kind {
+            CheckKind::Has => Self::Has {
+                what: Subject::default(),
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Compares => Self::Compares {
+                what: Subject::default(),
+                order: Order::Same,
+                with: Operand::default(),
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Aged => Self::Aged(Age {
+                time: Operand::fresh(),
+                ..Age::default()
+            }),
             CheckKind::Matches => Self::Matches(Snapshot::default()),
             CheckKind::Stands => Self::Stands {
                 picks,
@@ -1433,6 +1545,9 @@ impl Check {
             Self::Crowd { .. } => CheckKind::Crowd,
             Self::Alike { .. } => CheckKind::Alike,
             Self::Count { .. } => CheckKind::Count,
+            Self::Has { .. } => CheckKind::Has,
+            Self::Compares { .. } => CheckKind::Compares,
+            Self::Aged(_) => CheckKind::Aged,
             Self::People { are, .. } => match are {
                 Being::Frozen(_) => CheckKind::Frozen,
                 Being::Wearing(_) => CheckKind::Wearing,

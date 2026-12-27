@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::Kind;
-use polaris_game::{Definition, ItemId};
+use polaris_game::furniture::wired::Holder;
+use polaris_game::{Definition, Held, ItemId, Keeper, VariableEntry};
 use polaris_server::sample;
 use polaris_server::store::Store;
 use polaris_server::wired::Masks;
@@ -63,4 +64,57 @@ fn a_room_says_whom_its_owner_lets_at_its_boxes() {
         modify: 2,
     };
     assert_eq!(masks(2), Some(said));
+}
+
+#[test]
+fn variables_are_kept_by_what_has_them_until_they_are_lost() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(ROOMS);
+    let [person, pet, piece, room] = [
+        (Keeper::Somebody(7), 20),
+        (Keeper::Somebody(-14), 20),
+        (Keeper::Piece(ItemId::new(12)), 21),
+        (Keeper::Room, 22),
+    ];
+    let held = |number, since, changed| Held {
+        number,
+        since,
+        changed,
+    };
+    let keep = |(keeper, id), held| {
+        let entry = VariableEntry::Kept(keeper, ItemId::new(id), held);
+        hotel.store.note_variable(1, entry).unwrap();
+    };
+    let kept = || -> Vec<_> {
+        let all = hotel.store.variables_in(1).unwrap().into_iter();
+        all.map(|(keeper, id, held)| ((keeper, id.get()), held))
+            .collect()
+    };
+    assert_eq!(kept(), []);
+
+    keep(person, held(Some(-5), 100, 100));
+    keep(pet, held(None, 100, 100));
+    keep(piece, held(Some(i32::MAX), 100, 100));
+    keep(room, held(Some(1), 0, 100));
+    // It is another number later, and is had since the same time.
+    keep(person, held(Some(6), 100, 200));
+    let all = [
+        (piece, held(Some(i32::MAX), 100, 100)),
+        (pet, held(None, 100, 100)),
+        (person, held(Some(6), 100, 200)),
+        (room, held(Some(1), 0, 100)),
+    ];
+    assert_eq!(kept(), all);
+    assert_eq!(hotel.store.variables_in(2).unwrap(), []);
+
+    let lose = |entry| hotel.store.note_variable(1, entry).unwrap();
+    lose(VariableEntry::Lost(person.0, ItemId::new(20)));
+    lose(VariableEntry::Lost(room.0, ItemId::new(22)));
+    // One of another sort does not go with this, whatever its number.
+    lose(VariableEntry::Gone(ItemId::new(20), Holder::Furni));
+    assert_eq!(kept(), all[..2]);
+    lose(VariableEntry::Gone(ItemId::new(20), Holder::User));
+    assert_eq!(kept(), all[..1]);
+    lose(VariableEntry::Gone(ItemId::new(21), Holder::Furni));
+    assert_eq!(kept(), []);
 }

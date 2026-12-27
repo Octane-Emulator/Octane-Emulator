@@ -302,6 +302,7 @@ impl<C: Client> Room<C> {
         self.unplug(id);
         self.switch_off(id);
         self.uproot(id);
+        self.drop_variables(id);
         self.wired.forget(id);
         self.rollers.forget(id);
         self.cracked.retain(|cracked| cracked.item != id);
@@ -383,6 +384,7 @@ impl<C: Client> Room<C> {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for id in items {
                 self.free_fixture(id);
+                self.drop_variables(id);
                 self.unplug(id);
                 self.switch_off(id);
                 let is_withered = self.is_withered(id);

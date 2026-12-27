@@ -11,6 +11,7 @@ use super::plants::Plant;
 use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
+use super::wired::VariableEntry;
 use crate::furniture::wired::Setup;
 use crate::furniture::{Item, ItemId, Lights, Record};
 
@@ -106,6 +107,8 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// Something got a variable that is for good, lost it, or it is another number now.
+    Variable(VariableEntry),
     /// Somebody is in a teleporter, and the room does not know where it leads. It is answered with
     /// [`Command::Lead`](super::Command::Lead).
     Boarded(VisitId, ItemId),

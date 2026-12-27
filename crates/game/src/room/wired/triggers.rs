@@ -21,12 +21,16 @@ impl Trigger {
             Self::Leaves(_) => Cause::Left,
             Self::Collides => Cause::Collided,
             Self::Signalled(_) => Cause::Signalled,
+            Self::Varied(_) => Cause::Varied,
         }
     }
 
     /// Whether somebody has to have set it off.
     pub(super) const fn needs_somebody(&self) -> bool {
-        !matches!(self, Self::Every(..) | Self::At(..) | Self::Signalled(_))
+        !matches!(
+            self,
+            Self::Every(..) | Self::At(..) | Self::Signalled(_) | Self::Varied(_)
+        )
     }
 
     /// Whether nobody hears a line that sets it off.
@@ -52,6 +56,9 @@ impl<C: Client> Room<C> {
             },
             Trigger::Toggled(watch) | Trigger::Changed(watch) => self.is_seen(id, watch, event),
             Trigger::Signalled(listening) => self.is_received(id, listening, event),
+            Trigger::Varied(watch) => event
+                .varied
+                .is_some_and(|varied| watch.awaits(varied.variable, varied.holder, varied.became)),
             Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
             Trigger::Enters(name) | Trigger::Leaves(name) => {
                 let Some(Who::Visitor(visit)) = event.who else {

@@ -9,7 +9,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
-use polaris_game::furniture::wired::FormLimits;
+use polaris_game::furniture::wired::{FormLimits, Lastings};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{IdleRules, MusicRules, PlantRules, mystery_colour};
@@ -549,10 +549,19 @@ fn building(settings: &Settings) -> (i32, i32) {
 
 fn wired_care(settings: &Settings) -> WiredCare {
     let otherwise = FormLimits::default();
+    let lasting = |of: &str, otherwise: usize| {
+        let name = format!("wired.monitor.permanent.{of}.variables.limit");
+        settings.number(&name, otherwise)
+    };
     WiredCare {
         limits: FormLimits {
             picks: settings.number("hotel.wired.furni.selection.count", otherwise.picks),
             delay: settings.number("hotel.wired.max_delay", otherwise.delay),
+            lasting: Lastings {
+                furni: lasting("furni", otherwise.lasting.furni),
+                users: lasting("user", otherwise.lasting.users),
+                room: lasting("global", otherwise.lasting.room),
+            },
         },
         farewell_length: settings.number("hotel.wired.message.max_length", 100),
         message_length: settings

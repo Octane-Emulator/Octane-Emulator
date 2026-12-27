@@ -61,7 +61,7 @@ pub enum Shown {
     Number,
     /// What comes before a semicolon.
     BeforeSemicolon,
-    /// Whether it is lit, and in which colour: a state from `1` up to `5`, and `0` if it is anything else.
+    /// Whether it is lit, and in which colour: a state from `1` up to `9`, and `0` if it is anything else.
     Lamp,
     /// The card on a gift.
     Gift,

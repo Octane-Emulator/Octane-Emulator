@@ -3,8 +3,8 @@
 //!
 //! `tests/golden/wired.txt` goes through one box after the other, and so do `wired_movers.txt` for what moves
 //! furniture, `wired_flights.txt` for what moves it in groups, along curves and through the air,
-//! `wired_selectors.txt` for what finds something or signals, and `wired_people.txt` for what is done with
-//! people. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
+//! `wired_selectors.txt` for what finds something or signals, `wired_people.txt` for what is done with
+//! people, and `wired_made.txt` for what makes variables and does something with them. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
 //! `<` by one it is read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is
 //! another box of the same kind.
 
@@ -12,7 +12,7 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::sheet::{self, Around};
-use polaris_game::furniture::wired::{BoxKind, Fault, FormLimits, Setup};
+use polaris_game::furniture::wired::{BoxKind, Fault, FormLimits, Lastings, Setup, Terms};
 use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::{Packet, PacketReader, WriteError};
@@ -27,6 +27,7 @@ const MOVERS: &str = include_str!("../golden/wired_movers.txt");
 const FLIGHTS: &str = include_str!("../golden/wired_flights.txt");
 const SELECTORS: &str = include_str!("../golden/wired_selectors.txt");
 const PEOPLE: &str = include_str!("../golden/wired_people.txt");
+const VARIABLES: &str = include_str!("../golden/wired_made.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -49,7 +50,46 @@ const FLOOR: [Standing; 10] = [
 ];
 
 /// What the furniture that was picked for a box is written down as.
-const PICKS: [&str; 3] = ["itemIds", "pickedFurniIds", "targetItemIds"];
+const PICKS: [&str; 9] = [
+    "itemIds",
+    "pickedFurniIds",
+    "targetItemIds",
+    "selectedFurniIds",
+    "destinationSelectedFurniIds",
+    "referenceSelectedFurniIds",
+    "selectedItemIds",
+    "referenceSelectedItemIds",
+    "pickedBoxIds",
+];
+
+/// The boxes in the room that make variables, and what they are set to.
+const MAKERS: [(i32, &str, &str); 5] = [
+    (
+        130,
+        "wf_var_user",
+        r#"{"variableName":"punti","hasValue":true,"availability":10}"#,
+    ),
+    (
+        131,
+        "wf_var_furni",
+        r#"{"variableName":"oro","hasValue":true,"availability":10}"#,
+    ),
+    (
+        132,
+        "wf_var_room",
+        r#"{"variableName":"mobile","availability":1}"#,
+    ),
+    (
+        133,
+        "wf_var_context",
+        r#"{"variableName":"giro","hasValue":true}"#,
+    ),
+    (
+        134,
+        "wf_var_user",
+        r#"{"variableName":"visto","hasValue":false,"availability":0}"#,
+    ),
+];
 
 /// People no box can be about: the whole room, where the client has no such choice. Some boxes keep the
 /// number all the same, and are about whoever set them off.
@@ -122,11 +162,14 @@ fn arrangement() -> Arrangement {
             rotation,
         )
     });
+    let makers = MAKERS.map(|(id, behaviour, _)| {
+        floor_item(item(id, 10, behaviour, "0", Mount::Floor), (7, 7), 0.0, 0)
+    });
     let walls = WALLS.map(|(id, state, place)| WallItem {
         item: item(id, 8, "default", state, Mount::Wall),
         place: WallPlace::parse(place).unwrap(),
     });
-    Arrangement::new(floor, walls, false)
+    Arrangement::new(floor.into_iter().chain(makers), walls, false)
 }
 
 /// Whoever fills in the forms: they may do anything.
@@ -152,6 +195,7 @@ struct Bench {
     shown: FloorItem,
     setup: Setup,
     is_fresh: bool,
+    limits: FormLimits,
     /// Whether what became of it last is not what became of the emulator's: see [`Bench::read`] and
     /// [`Bench::save`].
     is_apart: bool,
@@ -176,7 +220,7 @@ impl Bench {
             &self.shown,
             &self.setup,
             self.is_fresh,
-            around,
+            &around,
             &self.arrangement,
         )
     }
@@ -232,13 +276,22 @@ impl Bench {
         self.is_apart = false;
         let family = self.kind().family();
         let form = form::read(&mut PacketReader::new(&body), family);
+        let delay = form.as_ref().map_or(0, |form| form.delay);
         let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
-            form.read(&self.setup, &self.arrangement, FormLimits::default())
+            let makers = MAKERS.map(|(_, behaviour, text)| {
+                stored::read(BoxKind::named(behaviour).unwrap(), text, &self.arrangement).unwrap()
+            });
+            let terms = Terms::new(self.limits, true).beside(&makers);
+            form.read(&self.setup, &self.arrangement, &terms)
         });
         let answer = match read {
             Ok(setup) => {
+                // The emulator keeps a delay that is none for some of the boxes, and waits for nothing.
+                let is_kept = ["give_var", "remove_var", "change_var_val"];
+                let is_kept = is_kept.iter().any(|name| self.behaviour.ends_with(name));
+                self.is_apart = is_kept && delay < 0;
                 self.setup = setup;
                 self.is_fresh = false;
                 Some(sheet::saved())
@@ -420,6 +473,11 @@ fn boxes_about_what_is_done_with_people_are_too() {
     replay(PEOPLE);
 }
 
+#[test]
+fn boxes_that_make_variables_and_do_something_with_them_are_too() {
+    replay(VARIABLES);
+}
+
 fn replay(golden: &'static str) {
     // The hotel the file is from has room for longer goodbyes than most.
     let settings = [("hotel.wired.message.max_length", "512")];
@@ -435,6 +493,7 @@ fn replay(golden: &'static str) {
         shown: floor_item(any, (3, 3), 0.0, 0),
         setup: Setup::fresh(BoxKind::named("wf_trg_enter_room").unwrap()),
         is_fresh: true,
+        limits: FormLimits::default(),
         is_apart: false,
         answer: String::new(),
         faults: Vec::new(),
@@ -450,9 +509,20 @@ fn replay(golden: &'static str) {
                 bench.shown.item.id = ItemId::new(id.parse().unwrap());
                 bench.setup = Setup::fresh(BoxKind::named(behaviour).unwrap());
                 bench.is_fresh = true;
+                bench.is_apart = false;
+                bench.limits = FormLimits::default();
             }
             "again" => {
                 bench.another();
+            }
+            // The same in a room that remembers all it may.
+            "full" => {
+                bench.another();
+                bench.limits.lasting = Lastings {
+                    furni: 1,
+                    users: 1,
+                    room: 0,
+                };
             }
             "=" | ":" if rest == "!" || bench.is_apart => {}
             ":" => {
@@ -520,7 +590,7 @@ fn a_box_that_switches_the_dimmer_is_shown_the_same() {
         let shown = floor_item(shown, (3, 3), 0.0, 0);
         let says = Setup::fresh(BoxKind::named("wf_trg_says_something").unwrap());
         let around = Around::of(&setup, [&says], [&says]);
-        let ours = sheet::sheet(&shown, &setup, false, around, &arrangement());
+        let ours = sheet::sheet(&shown, &setup, false, &around, &arrangement());
         assert_eq!(line_of(&ours.unwrap()), theirs);
         assert_eq!(stored::write(&setup), written);
     }

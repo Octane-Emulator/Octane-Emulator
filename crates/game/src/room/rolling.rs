@@ -605,7 +605,7 @@ impl<C: Client> Room<C> {
             (front.tile.position(), was.z + front.rise),
         );
         self.free_fixture(id);
-        self.leave_behind(was);
+        self.roll_from_under(was);
         let Some(mut moved) = self.ground.arrangement.floor_item(id).cloned() else {
             return;
         };
@@ -625,7 +625,7 @@ impl<C: Client> Room<C> {
 
     /// Something is about to be rolled away. Whoever is still there comes to have its effect, oddly enough, and a
     /// plate goes by who is on it now.
-    fn leave_behind(&mut self, was: &FloorItem) {
+    fn roll_from_under(&mut self, was: &FloorItem) {
         let id = was.item.id;
         let squares: Vec<Position> = was.footprint().collect();
         match was.item.definition.kind.tread {

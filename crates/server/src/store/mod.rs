@@ -17,7 +17,7 @@ use std::net::IpAddr;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, Plant};
+use polaris_game::{Item, ItemId, Plant, VariableEntry};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
@@ -55,6 +55,7 @@ use crate::shop::{
 };
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
+use crate::wired::Remembered;
 
 /// Where somebody is calling from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -598,6 +599,20 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError>;
+
+    /// The variables that whoever and whatever is in a room has for good, and the room itself.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError>;
+
+    /// Notes what has become of such a variable.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError>;
 
     /// The bots in a room.
     ///

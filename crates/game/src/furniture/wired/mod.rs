@@ -4,6 +4,7 @@
 //! somebody walking onto a carpet. When it does, **selectors** beside it find the furniture and the
 //! people it is to be about, the **conditions** say whether to go on, and if they do, the **effects** do
 //! something about it. **Extras** change how: one effect at a time, say, or no more than twice a second.
+//! **Makers** are for the whole room: each makes a variable, which people and furniture can then have.
 //!
 //! This module is about a box by itself: [which there are](BoxKind), [how one is set](Setup), the
 //! [form](Form) people fill in to set it, and what they are [shown](sheet) of it. What happens when
@@ -24,8 +25,10 @@ mod source;
 mod variable;
 
 pub use flight::{Bend, Curve, Shape, Throw};
-pub use form::{Fault, Form, FormLimits};
+pub use form::{Fault, Form, FormLimits, Lastings, Terms};
 pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
+pub(crate) mod packet;
+
 pub use path::{Detour, Heading, Turn};
 pub use push::{Being, Bidding, Freeze, Push, Resume, Spin};
 pub use selector::{
@@ -38,6 +41,9 @@ pub use setup::{
 };
 pub use signal::{Listening, Signal};
 pub use source::{FurniSource, Picks, Reach, Source, UserSource};
-pub use variable::{Holder, Variable};
+pub use variable::{
+    Age, Holder, Hunt, Lasting, Listed, Maker, Moments, NameFault, Operand, Operation, Order,
+    Origins, Subject, Unit, Variable, VariableWatch,
+};
 
 pub(crate) use setup::hundredths;

@@ -24,6 +24,7 @@ mod request;
 mod screens;
 mod shop;
 mod trade;
+mod wired;
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -58,6 +59,7 @@ pub use request::{ENTRY_BURST, PONG, Request};
 pub use screens::ScreenRequest;
 pub use shop::{ShopRequest, Wish, Wrap};
 pub use trade::TradeRequest;
+pub use wired::WiredRequest;
 
 use crate::account::Account;
 use crate::chat::Pace;

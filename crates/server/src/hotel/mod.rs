@@ -943,9 +943,6 @@ impl Hotel {
             Request::Furniture(request) => self.with_furniture(id, request, now),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
-            Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
-            Request::Understand(what) => self.understand(id, what),
-            Request::SetBox(item, family, form) => self.set_box(id, item, family, form, now),
             // Nowhere there is.
             Request::Walk(None)
             | Request::Look(None)
@@ -993,6 +990,7 @@ impl Hotel {
             Request::Moderation(request) => self.look_after(id, request, now),
             Request::Housekeeping(request) => self.keep_house(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
+            Request::Wired(request) => self.see_to_wired(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),
             Request::Club(request) => self.see_to_club(id, &request, now),

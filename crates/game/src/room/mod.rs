@@ -113,7 +113,9 @@ pub use spending::{End, Naming, Unpacked};
 pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
-pub use wired::{Census, Understanding, WiredPass, WiredRules};
+pub use wired::{
+    Census, Held, Keeper, Sway, Understanding, VariableEntry, WiredCommand, WiredPass, WiredRules,
+};
 
 use crate::floor::{Direction, Layout, Position};
 use crate::furniture::placing::Limits;
@@ -659,8 +661,10 @@ impl<C: Client> Room<C> {
                 continue;
             };
             self.dismount(who, false);
+            let keeper = self.keeper_of(Who::Visitor(who));
             let visitor = self.visitors.remove(index);
             self.wired.part_with(who);
+            self.leave_variables(keeper);
             let last_at = visitor.unit.position();
             self.ground.occupied.remove(last_at);
             if let Some(item) = self
@@ -839,10 +843,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::TearOff(visit, item) => self.tear_off(visit, item),
             Command::Link(visit, one, other) => self.link(visit, one, other),
             Command::Unlink(items) => self.unlink(&items),
-            Command::OpenBox(visit, item) => self.open_box(visit, item),
-            Command::SetBox(visit, item, family, form) => {
-                self.set_box(visit, item, family, form.as_deref());
-            }
+            Command::Wired(command) => self.see_to_wired(command),
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnAll => self.return_all(),

@@ -10,6 +10,7 @@
 mod finding;
 mod pushing;
 mod signal;
+mod variable;
 
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
@@ -23,6 +24,9 @@ use serde::{Deserialize, Serialize};
 
 /// The longest a delay may be that is in the database already, in half seconds.
 const LONGEST_DELAY: i32 = 3_600;
+
+/// The same for an effect that gives a variable.
+const LONGEST_GIVING: i32 = 120;
 
 /// The longest delay that very old texts have for some of the effects.
 const LONGEST_OLD_DELAY: i32 = 20;
@@ -381,6 +385,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
     let source = Source {
         // One that is broken is not one of the older kind either.
         old: if text.starts_with('{') { "" } else { text },
+        all: text,
         text: text
             .starts_with('{')
             .then(|| serde_json::from_str(text))
@@ -398,6 +403,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
         }),
         BoxKind::Extra(kind) => Setup::Extra(source.extra(kind)),
         BoxKind::Selector(kind) => Setup::Selector(source.selector(kind)),
+        BoxKind::Maker(holder) => Setup::Maker(source.maker(holder)?),
     })
 }
 
@@ -406,6 +412,9 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
 pub fn write(setup: &Setup) -> String {
     if matches!(setup, Setup::Trigger(Trigger::Collides)) {
         return String::new();
+    }
+    if let Some(text) = variable::write(setup) {
+        return text;
     }
     let text = match setup {
         Setup::Trigger(trigger) => Text::of_trigger(trigger),
@@ -416,6 +425,7 @@ pub fn write(setup: &Setup) -> String {
         Setup::Condition(condition) => Text::of_check(&condition.check),
         Setup::Extra(extra) => Text::of_extra(extra),
         Setup::Selector(selector) => Text::of_selector(selector),
+        Setup::Maker(_) => return String::new(),
     };
     serde_json::to_string(&text).unwrap_or_default()
 }
@@ -426,6 +436,8 @@ struct Source<'a> {
     text: Option<Text>,
     /// All of one that has none.
     old: &'a str,
+    /// All of it, whichever it is.
+    all: &'a str,
     arrangement: &'a Arrangement,
 }
 
@@ -623,6 +635,7 @@ impl Source<'_> {
             TriggerKind::Leaves => Trigger::Leaves(self.name()),
             TriggerKind::Collides => Trigger::Collides,
             TriggerKind::Signalled => Trigger::Signalled(self.listening()),
+            TriggerKind::Varied => Trigger::Varied(self.varied()),
         }
     }
 
@@ -644,7 +657,10 @@ impl Source<'_> {
             | EffectKind::Push
             | EffectKind::PushFar
             | EffectKind::Freeze
-            | EffectKind::Thaw => ("", 0),
+            | EffectKind::Thaw
+            | EffectKind::Give
+            | EffectKind::Take
+            | EffectKind::Change => ("", 0),
             // These were their delay and nothing else.
             EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -674,7 +690,12 @@ impl Source<'_> {
         let old = old.trim().parse::<i32>().ok();
         let old = old.map(|delay| delay.clamp(0, longest));
         let delay = self.field(|text| &text.delay).or(old).unwrap_or_default();
-        Delay::of(delay.min(LONGEST_DELAY)).unwrap_or_default()
+        let longest = if kind == EffectKind::Give {
+            LONGEST_GIVING
+        } else {
+            LONGEST_DELAY
+        };
+        Delay::of(delay.min(longest)).unwrap_or_default()
     }
 
     /// The furniture an effect is about.
@@ -762,6 +783,13 @@ impl Source<'_> {
         }
     }
 
+    fn raise(&self) -> Deed {
+        Deed::Raise {
+            picks: self.plain_picks(),
+            lift: self.lift(),
+        }
+    }
+
     fn effect(&self, kind: EffectKind) -> Effect {
         let deed = match kind {
             EffectKind::Toggle => Deed::Toggle {
@@ -769,6 +797,9 @@ impl Source<'_> {
                 backwards: self.field(|text| &text.toggle_type) == Some(1),
             },
             EffectKind::Shuffle => Deed::Shuffle(self.effect_picks()),
+            EffectKind::Give => self.give(),
+            EffectKind::Take => self.take(),
+            EffectKind::Change => self.change(),
             EffectKind::ResetTimers => Deed::ResetTimers,
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
@@ -809,10 +840,7 @@ impl Source<'_> {
                 }
             }
             EffectKind::Shift => self.shift(),
-            EffectKind::Raise => Deed::Raise {
-                picks: self.plain_picks(),
-                lift: self.lift(),
-            },
+            EffectKind::Raise => self.raise(),
             EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
             EffectKind::StepTogether => Deed::StepTogether {
                 picks: self.picks(""),
@@ -982,6 +1010,9 @@ impl Source<'_> {
             CheckKind::Crowd => self.crowd(is_negated),
             CheckKind::Alike => self.alike(),
             CheckKind::Count => self.count(),
+            CheckKind::Has => self.has(),
+            CheckKind::Compares => self.compares(),
+            CheckKind::Aged => self.aged(),
             CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
                 self.people(kind)
             }
@@ -1425,7 +1456,8 @@ impl Text {
                 username: Some(name.clone()),
                 ..Self::default()
             },
-            Trigger::Collides => Self::default(),
+            // The latter has a text of its own, as the others about variables have.
+            Trigger::Collides | Trigger::Varied(_) => Self::default(),
             Trigger::Signalled(listening) => Self::of_listening(listening),
         }
     }
@@ -1440,7 +1472,11 @@ impl Text {
             | Deed::Call { picks, .. }
             | Deed::Chase(picks)
             | Deed::Flee(picks) => Self::with(picks),
-            Deed::ResetTimers | Deed::Dim => Self::default(),
+            Deed::ResetTimers
+            | Deed::Dim
+            | Deed::Give { .. }
+            | Deed::Take(_)
+            | Deed::Change { .. } => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
@@ -1477,13 +1513,7 @@ impl Text {
                 picks,
                 columns,
                 rows,
-            } => Self {
-                horizontal_direction: Some((*columns >= 0).into()),
-                horizontal_distance: Some(columns.unsigned_abs().into()),
-                vertical_direction: Some((*rows >= 0).into()),
-                vertical_distance: Some(rows.unsigned_abs().into()),
-                ..Self::with(picks)
-            },
+            } => Self::of_shift(picks, *columns, *rows),
             Deed::MoveTogether(flock) => Self::of_flock(flock),
             Deed::Signal { signal, .. } => Self::of_signal(signal),
             Deed::StepTogether { picks, way } => Self {
@@ -1530,6 +1560,16 @@ impl Text {
                 ..Self::with_and_about(picks, *users)
             },
             Deed::Gather { picks, onto } => Self::of_gathering(picks, onto),
+        }
+    }
+
+    fn of_shift(picks: &Picks, columns: i8, rows: i8) -> Self {
+        Self {
+            horizontal_direction: Some((columns >= 0).into()),
+            horizontal_distance: Some(columns.unsigned_abs().into()),
+            vertical_direction: Some((rows >= 0).into()),
+            vertical_distance: Some(rows.unsigned_abs().into()),
+            ..Self::with(picks)
         }
     }
 
@@ -1581,6 +1621,7 @@ impl Text {
     fn of_check(check: &Check) -> Self {
         let any = |quantifier: Quantifier| Some(i32::from(quantifier == Quantifier::Any));
         match check {
+            Check::Has { .. } | Check::Compares { .. } | Check::Aged(_) => Self::default(),
             Check::Matches(snapshot) => Self {
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
                 quantifier: any(snapshot.quantifier),

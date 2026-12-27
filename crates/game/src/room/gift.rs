@@ -89,6 +89,7 @@ impl<C: Client> Room<C> {
 
     /// The box of a gift is of no more use.
     fn take_box_away(&mut self, id: ItemId) {
+        self.drop_variables(id);
         self.wired.forget(id);
         if let Some(gone) = self.ground.arrangement.take(id) {
             self.see_gone(&gone, packet::box_removed(&gone));

@@ -266,6 +266,7 @@ impl Hotel {
             | Entry::Awake(..)
             | Entry::Met(..)
             | Entry::Wired(..)
+            | Entry::Variable(_)
             | Entry::Lit(_)
             | Entry::Boarded(..)
             | Entry::Hopped(..)

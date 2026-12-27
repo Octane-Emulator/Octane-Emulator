@@ -27,10 +27,11 @@ pub use room::pet::{Pet, PetId};
 pub use room::{
     Adorning, Answer, Arrival, Broken, Census, ChatRules, Client, ColourReach, Command, Departure,
     Dimming, Disc, Ears, Echoes, Emotion, Encounter, End, Endowment, Entry, ExactSpot, Force, Gear,
-    Handling, IdleChoice, IdleRules, Jukebox, Keys, Lead, Lease, Ledger, Level, Licence, Line,
-    MusicOrder, MusicRules, Naming, Objection, Order, Pair, Placement, Plant, PlantRules, Playlist,
-    Playlists, Presence, Profile, Purpose, Question, Rights, RollerRules, Room, ScreenOrder,
-    Settings, Shove, Space, Survey, Talker, Tool, Understanding, Unpacked, Video, VisitId, Voice,
-    WiredPass, WiredRules, Writing, mystery_colour,
+    Handling, Held, IdleChoice, IdleRules, Jukebox, Keeper, Keys, Lead, Lease, Ledger, Level,
+    Licence, Line, MusicOrder, MusicRules, Naming, Objection, Order, Pair, Placement, Plant,
+    PlantRules, Playlist, Playlists, Presence, Profile, Purpose, Question, Rights, RollerRules,
+    Room, ScreenOrder, Settings, Shove, Space, Survey, Sway, Talker, Tool, Understanding, Unpacked,
+    VariableEntry, Video, VisitId, Voice, WiredCommand, WiredPass, WiredRules, Writing,
+    mystery_colour,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

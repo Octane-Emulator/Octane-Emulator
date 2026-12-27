@@ -6,7 +6,7 @@ use super::stack::Scene;
 use super::teleport::GLOW;
 use super::{Job, clock::PULSES};
 use crate::floor::Position;
-use crate::furniture::wired::{Deed, Message, UserSource};
+use crate::furniture::wired::{Deed, Lift, Message, Picks, UserSource};
 use crate::furniture::{Conduct, Item, ItemId, Nature, packet as furniture_packet};
 use crate::room::adorning::switched;
 use crate::room::chat::{Emotion, Line, Voice};
@@ -91,9 +91,7 @@ impl<C: Client> Room<C> {
             }
             Deed::Kick { users, message } => {
                 for who in self.people_for(*users, scene) {
-                    if let Who::Visitor(visit) = who {
-                        self.show_to_the_door(visit, message);
-                    }
+                    self.show_to_the_door(who, message);
                 }
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
@@ -138,11 +136,7 @@ impl<C: Client> Room<C> {
                 let manner = self.manner_of(id, scene);
                 self.shift(&manner, furniture, *columns, *rows);
             }
-            Deed::Raise { picks, lift } => {
-                let furniture = self.furniture_for(picks, scene);
-                let manner = self.manner_of(id, scene);
-                self.raise(&manner, furniture, *lift);
-            }
+            Deed::Raise { picks, lift } => self.raise_from(scene, id, picks, *lift),
             Deed::MoveTogether(flock) => self.move_together(id, flock, scene),
             Deed::StepTogether { picks, way } => {
                 let furniture = self.furniture_for(picks, scene);
@@ -156,6 +150,9 @@ impl<C: Client> Room<C> {
                     self.join(id, &manner, item, &beside, *side, *gap);
                 }
             }
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } => {
+                self.deal_with_variables(scene, deed);
+            }
             Deed::WalkTo { .. }
             | Deed::Bid { .. }
             | Deed::Push { .. }
@@ -166,6 +163,12 @@ impl<C: Client> Room<C> {
             | Deed::PutOn { .. }
             | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
         }
+    }
+
+    fn raise_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, lift: Lift) {
+        let furniture = self.furniture_for(picks, scene);
+        let manner = self.manner_of(id, scene);
+        self.raise(&manner, furniture, lift);
     }
 
     /// Puts something in its next state, or the one before. A box that is toggled lights up.
@@ -368,7 +371,10 @@ impl<C: Client> Room<C> {
     }
 
     /// Tells somebody goodbye and has them gone in a moment, unless they cannot be.
-    fn show_to_the_door(&mut self, visit: VisitId, message: &str) {
+    fn show_to_the_door(&mut self, who: Who, message: &str) {
+        let Who::Visitor(visit) = who else {
+            return;
+        };
         let Some(visitor) = self.visitor(visit) else {
             return;
         };

@@ -6,7 +6,7 @@ use ::mysql::PooledConn;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, Plant};
+use polaris_game::{Item, ItemId, Plant, VariableEntry};
 use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
 
@@ -42,6 +42,7 @@ use crate::shop::{
 use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
+use crate::wired::{Remembered, table as wired};
 
 /// Answers from the hotel's database.
 #[derive(Debug, Clone)]
@@ -424,6 +425,14 @@ impl Store for MySqlStore {
 
     fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError> {
         furniture::wire(&mut self.database.conn()?, item, setup)
+    }
+
+    fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError> {
+        wired::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {
+        wired::note(&mut self.database.conn()?, room, entry)
     }
 
     fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {

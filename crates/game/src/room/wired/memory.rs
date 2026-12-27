@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use super::clock::{Clock, pulses};
+use super::clock::{Clock, MOMENTS, pulses};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Beat, Course, Setup, Trigger};
@@ -14,8 +14,8 @@ const MOST_SEEN: usize = 1_000;
 /// What a box remembers.
 #[derive(Debug, Default)]
 pub(super) struct Memory {
-    /// The cycle it last lit up or went out in.
-    flashed_in: Option<u64>,
+    /// The moment from which it may light up or go out again.
+    rests_until: u64,
     /// The occasion it last did something on, and the pulse that was in.
     acted_on: Option<(u64, u64)>,
     timer: Timer,
@@ -47,9 +47,14 @@ struct Timer {
 }
 
 impl Memory {
-    /// Whether the box may light up or go out in this cycle. It does so once in each at most.
-    pub(super) fn may_flash(&mut self, cycle: u64) -> bool {
-        self.flashed_in.replace(cycle) != Some(cycle)
+    /// Whether the box may light up or go out. It does so twice in a second at most.
+    pub(super) fn may_flash(&mut self, clock: &Clock) -> bool {
+        let moment = clock.moment();
+        let is_rested = moment >= self.rests_until;
+        if is_rested {
+            self.rests_until = moment + MOMENTS;
+        }
+        is_rested
     }
 
     /// Whether an effect may act: once on each occasion, and not until it has rested for so many pulses.
