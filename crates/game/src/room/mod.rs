@@ -114,7 +114,8 @@ pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{
-    Census, Held, Keeper, Sway, Understanding, VariableEntry, WiredCommand, WiredPass, WiredRules,
+    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Shipment, Sway,
+    Understanding, VariableEntry, WiredCommand, WiredPass, WiredRules,
 };
 
 use crate::floor::{Direction, Layout, Position};

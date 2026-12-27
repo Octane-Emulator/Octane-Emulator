@@ -18,6 +18,7 @@ mod flight;
 mod form;
 mod kind;
 mod letters;
+mod link;
 mod path;
 mod push;
 mod selector;
@@ -34,6 +35,7 @@ pub use form::{Fault, Form, FormLimits, Lastings, Terms};
 pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 pub(crate) mod packet;
 
+pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Worth};
 pub use path::{Detour, Heading, Turn};
 pub use push::{Being, Bidding, Freeze, Push, Resume, Spin};
 pub use selector::{

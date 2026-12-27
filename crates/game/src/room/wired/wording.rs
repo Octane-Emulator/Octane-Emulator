@@ -50,6 +50,7 @@ impl<C: Client> Room<C> {
         let said = place(SAID);
         let repeats = |setup: &Setup| match stack::effect(setup).map(|effect| &effect.deed) {
             Some(Deed::Say { message, .. }) => message.text.contains(&said),
+            Some(Deed::Message(letter)) => letter.text.contains(&said),
             _ => false,
         };
         let mut boxes = self.wired.boxes.values();
@@ -77,6 +78,17 @@ impl<C: Client> Room<C> {
         let said = place(SAID);
         if draft.has(&said) {
             draft.write(&said, scene.event.said.as_deref().unwrap_or_default());
+        }
+        if let Some(arrival) = &scene.event.arrival {
+            for (name, words) in &arrival.written {
+                let place = place(name);
+                if draft.has(&place) {
+                    draft.write(&place, words);
+                }
+                if draft.is_full() {
+                    break;
+                }
+            }
         }
         let extras = self.extras_beside(scene.trigger);
         let glossary = &scene.event.glossary;

@@ -26,6 +26,11 @@ impl Hotel {
                     WiredCommand::CompareVariables(visit, known).into()
                 });
             }
+            WiredRequest::Link(link, wish) => {
+                self.act(id, |visit| {
+                    WiredCommand::WishForLink(visit, link, wish).into()
+                });
+            }
         }
     }
 
@@ -85,6 +90,7 @@ impl Hotel {
                 &otherwise.owner_unkickable,
             ),
             zone: zone.unwrap_or(TimeZone::UTC),
+            links: self.house.wired.links,
         }
     }
 }

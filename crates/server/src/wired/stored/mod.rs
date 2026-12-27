@@ -8,6 +8,7 @@
 //! a box that nobody has set.
 
 mod finding;
+mod link;
 mod pushing;
 mod signal;
 mod variable;
@@ -390,7 +391,13 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
         all: text,
         text: text
             .starts_with('{')
-            .then(|| serde_json::from_str(text))
+            .then(|| {
+                if link::has_own_text(kind) {
+                    link::common(text)
+                } else {
+                    serde_json::from_str(text)
+                }
+            })
             .transpose()
             .inspect_err(|error| tracing::warn!(%error, ?kind, "a wired box cannot be read"))
             .ok()?,
@@ -423,6 +430,9 @@ pub fn write(setup: &Setup) -> String {
     }
     if let Some(text) = variable::write(setup) {
         return text;
+    }
+    if let Some(text) = link::write(setup) {
+        return text.unwrap_or_default();
     }
     let text = match setup {
         Setup::Trigger(trigger) => Text::of_trigger(trigger),
@@ -644,6 +654,8 @@ impl Source<'_> {
             TriggerKind::Collides => Trigger::Collides,
             TriggerKind::Signalled => Trigger::Signalled(self.listening()),
             TriggerKind::Varied => Trigger::Varied(self.varied()),
+            TriggerKind::Message => Trigger::Message(self.letter_box()),
+            TriggerKind::Frame => Trigger::Frame(self.intake()),
         }
     }
 
@@ -668,7 +680,9 @@ impl Source<'_> {
             | EffectKind::Thaw
             | EffectKind::Give
             | EffectKind::Take
-            | EffectKind::Change => ("", 0),
+            | EffectKind::Change
+            | EffectKind::Message
+            | EffectKind::Frame => ("", 0),
             // These were their delay and nothing else.
             EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -703,7 +717,12 @@ impl Source<'_> {
         } else {
             LONGEST_DELAY
         };
-        Delay::of(delay.min(longest)).unwrap_or_default()
+        let least = if matches!(kind, EffectKind::Message | EffectKind::Frame) {
+            0
+        } else {
+            i32::MIN
+        };
+        Delay::of(delay.clamp(least, longest)).unwrap_or_default()
     }
 
     /// The furniture an effect is about.
@@ -809,6 +828,8 @@ impl Source<'_> {
             EffectKind::Take => self.take(),
             EffectKind::Change => self.change(),
             EffectKind::ResetTimers => Deed::ResetTimers,
+            EffectKind::Message => Deed::Message(self.letter()),
+            EffectKind::Frame => Deed::Frame(self.frame()),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -873,11 +894,7 @@ impl Source<'_> {
                 users: self.users(),
                 push: self.push(),
             },
-            EffectKind::PushFar => Deed::PushFar {
-                users: self.users(),
-                push: self.push(),
-                squares: Push::squares(self.field(|text| &text.tile_count).unwrap_or_default()),
-            },
+            EffectKind::PushFar => self.push_far(),
             EffectKind::Freeze => Deed::Freeze {
                 users: self.users(),
                 freeze: self.freeze(),
@@ -897,6 +914,14 @@ impl Source<'_> {
         Effect {
             delay: self.delay(kind),
             deed,
+        }
+    }
+
+    fn push_far(&self) -> Deed {
+        Deed::PushFar {
+            users: self.users(),
+            push: self.push(),
+            squares: Push::squares(self.field(|text| &text.tile_count).unwrap_or_default()),
         }
     }
 
@@ -1211,6 +1236,7 @@ impl Source<'_> {
             ExtraKind::Captions => Extra::Captions(self.captions()),
             ExtraKind::Levels => Extra::Levels(self.levels()),
             ExtraKind::Calendar => Extra::Calendar(self.calendar()),
+            ExtraKind::Speaker => Extra::Speaker(self.speaker()),
         }
     }
 
@@ -1473,8 +1499,10 @@ impl Text {
                 username: Some(name.clone()),
                 ..Self::default()
             },
-            // The latter has a text of its own, as the others about variables have.
-            Trigger::Collides | Trigger::Varied(_) => Self::default(),
+            // The others have texts of their own.
+            Trigger::Collides | Trigger::Varied(_) | Trigger::Message(_) | Trigger::Frame(_) => {
+                Self::default()
+            }
             Trigger::Signalled(listening) => Self::of_listening(listening),
         }
     }
@@ -1493,7 +1521,9 @@ impl Text {
             | Deed::Dim
             | Deed::Give { .. }
             | Deed::Take(_)
-            | Deed::Change { .. } => Self::default(),
+            | Deed::Change { .. }
+            | Deed::Message(_)
+            | Deed::Frame(_) => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
@@ -1713,7 +1743,8 @@ impl Text {
             | Extra::Catch(_)
             | Extra::Captions(_)
             | Extra::Levels(_)
-            | Extra::Calendar(_) => Self::default(),
+            | Extra::Calendar(_)
+            | Extra::Speaker(_) => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
                 ..Self::default()

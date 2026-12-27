@@ -32,6 +32,7 @@ use crate::account::Account;
 use crate::chat::{self, packet as chat_packet};
 use crate::command::packet::forward;
 use crate::house::House;
+use crate::link::{self, Networks};
 use crate::room::door::{self, Turned};
 use crate::room::occupant::Occupant;
 use crate::room::packet::{self, Occasion, Refusal};
@@ -120,6 +121,8 @@ pub struct Interior {
     pub lights: Lights,
     /// The words it does not allow.
     pub banned_words: Vec<String>,
+    /// The networks and Links of everybody a Link of whom is in it.
+    pub networks: Vec<(i32, Networks)>,
 }
 
 /// Somebody's visit to a room, for as long as it lasts.
@@ -456,8 +459,10 @@ impl Hotel {
         }
     }
 
-    /// Has it looked up what is in a room that is to open.
+    /// Has it looked up what is in a room that is to open. There may still be one that everybody has left a moment ago,
+    /// and what happened in that from now on would be lost.
     fn look_inside(&self, room: i32, now: Moment) {
+        self.stop_room(room);
         let (catalogue, fauna) = (Arc::clone(&self.catalogue), self.fauna.clone());
         let songs = Arc::clone(&self.songs);
         self.desk.ask(
@@ -469,7 +474,11 @@ impl Hotel {
                 let jukebox = jukebox_in(store, room, &arrangement, |stored| {
                     discs(stored, &catalogue, &songs, now)
                 })?;
+                let owners = link::owners(&arrangement);
+                let networks = owners.into_iter();
+                let networks = networks.map(|user| Ok((user, store.networks_of(user)?)));
                 Ok(Box::new(Interior {
+                    networks: networks.collect::<Result<_, StoreError>>()?,
                     setups: wired::setups(&texts, &arrangement),
                     variables: store.variables_in(room)?,
                     arrangement,
@@ -698,6 +707,10 @@ impl Hotel {
             },
         );
         self.census.count_rooms(self.open.len());
+        for (user, networks) in interior.networks {
+            self.know_networks(user, networks);
+        }
+        self.connect_room(room.id);
         true
     }
 
@@ -716,6 +729,11 @@ impl Hotel {
         if is_closing {
             return;
         }
+        self.stop_room(room);
+    }
+
+    /// Has nothing more happen in a room, be it that there is one or not.
+    pub(super) fn stop_room(&self, room: i32) {
         if let Err(error) = self.rooms.remove(RoomId::new(room)) {
             tracing::error!(room, %error, "it cannot be closed");
         }

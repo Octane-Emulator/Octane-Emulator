@@ -27,6 +27,7 @@ use crate::friend::{
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
+use crate::link::{Endpoint, Networks, table as link};
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
@@ -433,6 +434,30 @@ impl Store for MySqlStore {
 
     fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {
         wired::note(&mut self.database.conn()?, room, entry)
+    }
+
+    fn networks_of(&self, user: i32) -> Result<Networks, StoreError> {
+        link::of(&mut self.database.conn()?, user)
+    }
+
+    fn found_network(&self, user: i32, name: &str) -> Result<i32, StoreError> {
+        link::found(&mut self.database.conn()?, user, name)
+    }
+
+    fn rename_network(&self, network: i32, name: &str) -> Result<(), StoreError> {
+        link::rename(&mut self.database.conn()?, network, name)
+    }
+
+    fn dissolve_network(&self, network: i32) -> Result<(), StoreError> {
+        link::dissolve(&mut self.database.conn()?, network)
+    }
+
+    fn connect_link(&self, user: i32, set: &Endpoint) -> Result<Networks, StoreError> {
+        link::connect(&mut self.database.conn()?, user, set)
+    }
+
+    fn room_name(&self, room: i32) -> Result<Option<String>, StoreError> {
+        link::room_name(&mut self.database.conn()?, room)
     }
 
     fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {

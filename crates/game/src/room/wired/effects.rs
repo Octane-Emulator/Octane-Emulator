@@ -96,6 +96,8 @@ impl<C: Client> Room<C> {
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
             Deed::Signal { signal, .. } => self.send_signal(scene, id, signal),
+            Deed::Message(letter) => self.send_letter(scene, id, letter),
+            Deed::Frame(frame) => self.send_frame(scene, id, frame),
             Deed::Restore(was) => {
                 let picked = was.looks.iter().map(|looks| looks.id);
                 let furniture = self.furniture_from(was.source, picked, scene);

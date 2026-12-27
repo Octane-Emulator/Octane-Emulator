@@ -16,6 +16,7 @@ use super::letting::{Hindrance, Let, Tenancy};
 use super::plants;
 use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
+use crate::link::table as link;
 use crate::pet::attire::attire;
 use crate::purse::{Verdict, table::book_within};
 use crate::shop::till::id_of;
@@ -285,9 +286,14 @@ pub(crate) fn put(conn: &mut Conn, room: i32, record: &Record) -> Result<(), Sto
     )?)
 }
 
-/// Writes down that a copy is in no room, and its state. A box is no longer set to anything then.
+/// Writes down that a copy is in no room, and its state. A box is no longer set to anything then, and a Link is on no
+/// network.
 pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
-    let is_wired = matches!(item.definition.kind.nature, Nature::Wired(_));
+    let nature = item.definition.kind.nature;
+    if nature == Nature::Link {
+        link::forget(conn, item.id)?;
+    }
+    let is_wired = matches!(nature, Nature::Wired(_));
     Ok(conn.exec_drop(
         "UPDATE items SET user_id = ?, room_id = 0, extra_data = ?, \
              wired_data = IF(?, '', wired_data) \
@@ -385,12 +391,19 @@ pub(crate) fn vacate(conn: &mut Conn, item: i32, tenant: i32) -> Result<(), Stor
     )?)
 }
 
-/// Deletes a copy whose rent has run out, unless it has been rented for longer meanwhile.
+/// Deletes a copy whose rent has run out, unless it has been rented for longer meanwhile. If it was a Link it is on no
+/// network any more.
 pub(crate) fn discard_run_out(conn: &mut Conn, item: i32, now: i64) -> Result<(), StoreError> {
-    Ok(conn.exec_drop(
+    let gone = conn.exec_iter(
         "DELETE FROM items WHERE id = ? AND expires > 0 AND expires <= ?",
         (item, now.saturating_add(rental::SLACK)),
-    )?)
+    )?;
+    let is_gone = gone.affected_rows() > 0;
+    drop(gone);
+    if is_gone {
+        link::forget(conn, ItemId::new(item))?;
+    }
+    Ok(())
 }
 
 /// Deletes a copy.

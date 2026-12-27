@@ -186,7 +186,7 @@ fn a_way_out_is_for_those_whose_walk_ends_there() {
         ways.collect::<Vec<i32>>()
     };
     walk(&mut room, &ear, visit, at(4, 1), 12);
-    assert_eq!(ways(&pages), []);
+    assert_eq!(ways(&pages), [0_i32; 0]);
     walk(&mut room, &ear, visit, at(3, 1), 12);
     assert_eq!(ways(&pages), [9]);
 }

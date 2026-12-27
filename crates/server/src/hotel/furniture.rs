@@ -288,12 +288,20 @@ impl Hotel {
             | Entry::Departed(_)
             | Entry::Relinked(..)
             | Entry::Rights(..)
+            | Entry::Sent(_)
+            | Entry::Wished(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
             Entry::Unwrapped(gift) => self.unwrap(&gift),
             Entry::GivenUp(_, item) => self.given_up(*item),
-            Entry::PickedUp(visit, item) => self.picked_up(visit, *item),
-            Entry::Cleared(items) => self.given_back(items),
+            Entry::PickedUp(visit, item) => {
+                self.links_taken([&*item]);
+                self.picked_up(visit, *item);
+            }
+            Entry::Cleared(items) => {
+                self.links_taken(&items);
+                self.given_back(items);
+            }
         }
     }
 

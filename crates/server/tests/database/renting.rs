@@ -69,6 +69,10 @@ fn a_rent_is_paid_and_put_off_together_or_not_at_all() {
 fn only_what_has_run_out_is_gone() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(RENTED);
+    // Either of them could be a Link.
+    hotel.run(
+        "INSERT INTO wired_link_endpoints (item_id, room_id, owner_id) VALUES (5, 1, 7), (6, 1, 7)",
+    );
     let gone = |item: i32, now: i64| {
         let item = ItemId::new(item);
         hotel.store.discard_run_out(item, now).unwrap();
@@ -78,4 +82,6 @@ fn only_what_has_run_out_is_gone() {
     assert_eq!(gone(5, 4000), "5,6");
     assert_eq!(gone(6, 9000), "5,6");
     assert_eq!(gone(5, 5000), "6");
+    let left = hotel.ask("SELECT GROUP_CONCAT(item_id) FROM wired_link_endpoints");
+    assert_eq!(left, "6", "it is on no network either");
 }

@@ -40,6 +40,7 @@ mod invitation_memory;
 mod invitations;
 mod letters;
 mod letting;
+mod links;
 mod memory;
 mod moderation;
 mod moderation_memory;

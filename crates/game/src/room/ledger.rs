@@ -11,7 +11,7 @@ use super::plants::Plant;
 use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
-use super::wired::VariableEntry;
+use super::wired::{LinkStanding, LinkWish, Shipment, VariableEntry};
 use crate::furniture::wired::Setup;
 use crate::furniture::{Item, ItemId, Lights, Record};
 
@@ -124,6 +124,10 @@ pub enum Entry {
     Lit(Box<Lights>),
     /// Wired gives a user rights in the room, or takes them.
     Rights(i32, bool),
+    /// A stack has sent something through a Link, for whatever hears that.
+    Sent(Shipment),
+    /// Somebody wants something with a Link, and may have it or not.
+    Wished(VisitId, ItemId, LinkWish, LinkStanding),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

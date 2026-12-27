@@ -5,6 +5,7 @@ use std::sync::Arc;
 use polaris_game::furniture::Kind;
 use polaris_game::furniture::wired::Holder;
 use polaris_game::{Definition, Held, ItemId, Keeper, VariableEntry};
+use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::sample;
 use polaris_server::store::Store;
 use polaris_server::wired::Masks;
@@ -119,4 +120,85 @@ fn variables_are_kept_by_what_has_them_until_they_are_lost() {
     assert_eq!(kept(), all[..1]);
     lose(VariableEntry::Gone(ItemId::new(21), Holder::Furni));
     assert_eq!(kept(), []);
+}
+
+#[test]
+fn links_are_on_the_networks_of_whoever_has_them() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(ROOMS);
+    hotel.run(
+        "INSERT INTO rooms (id, owner_id, model) VALUES (3, 8, 'model_a'), (4, 8, 'model_a');
+         INSERT INTO room_rights (room_id, user_id) VALUES (3, 7), (4, 9);
+         UPDATE rooms SET name = 'Più ☃' WHERE id = 3;",
+    );
+    let networks = || hotel.store.networks_of(7).unwrap();
+    assert_eq!(networks(), Networks::default());
+
+    let home = hotel.store.found_network(7, "Città ☃").unwrap();
+    let other = hotel.store.found_network(7, "other").unwrap();
+    let theirs = hotel.store.found_network(8, "other").unwrap();
+    assert!(home < other && other < theirs);
+    let set = |link, network, room, hears_itself, is_trusted| {
+        let set = Endpoint {
+            link: ItemId::new(link),
+            network,
+            room,
+            hears_itself,
+            is_trusted,
+        };
+        let now = hotel.store.connect_link(7, &set).unwrap();
+        assert_eq!(
+            now.endpoint(set.link),
+            Some(&set),
+            "whoever writes it knows"
+        );
+        set
+    };
+    // They own the first room, have rights in the third, and have lost those in the fourth.
+    let first = set(20, Some(home), 1, false, true);
+    let third = set(22, Some(home), 3, true, true);
+    let fourth = set(21, None, 4, false, false);
+    let stored = networks();
+    assert_eq!(stored.links, [first, fourth, third]);
+    let named = |id: i32, name: &str| Network {
+        id,
+        name: name.to_owned(),
+    };
+    assert_eq!(stored.all, [named(home, "Città ☃"), named(other, "other")]);
+
+    let first = set(20, Some(other), 1, true, true);
+    hotel.store.rename_network(other, "work").unwrap();
+    hotel.store.dissolve_network(home).unwrap();
+    let third = Endpoint {
+        network: None,
+        ..third
+    };
+    let stored = networks();
+    assert_eq!(stored.links, [first, fourth, third]);
+    assert_eq!(stored.all, [named(other, "work")]);
+    assert_eq!(hotel.store.networks_of(8).unwrap().all.len(), 1);
+
+    let name = |room| hotel.store.room_name(room).unwrap();
+    assert_eq!(name(3).as_deref(), Some("Più ☃"));
+    assert_eq!(name(99), None);
+}
+
+#[test]
+fn a_link_that_is_taken_away_is_on_no_network() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(ROOMS);
+    hotel.run(
+        "INSERT INTO wired_link_endpoints (item_id, room_id, owner_id) VALUES (10, 1, 7), (11, 1, 7);",
+    );
+    let mut taken = sample::item(10, 7);
+    taken.definition = Arc::new(Definition {
+        kind: Kind::named("wf_link"),
+        ..(*taken.definition).clone()
+    });
+    hotel.store.put_away(&taken).unwrap();
+    // Whatever else is taken away has no place there.
+    hotel.store.put_away(&sample::item(11, 7)).unwrap();
+    let left = hotel.store.networks_of(7).unwrap().links;
+    let left: Vec<_> = left.into_iter().map(|own| own.link.get()).collect();
+    assert_eq!(left, [11]);
 }

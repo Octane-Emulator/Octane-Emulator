@@ -84,6 +84,10 @@ pub enum TriggerKind {
     Signalled,
     /// Something gets a variable or loses it, or it changes.
     Varied,
+    /// A message comes out of a Link.
+    Message,
+    /// A frame does.
+    Frame,
 }
 
 /// What an effect does.
@@ -161,6 +165,10 @@ pub enum EffectKind {
     Take,
     /// One that it has changes.
     Change,
+    /// A message goes through Links.
+    Message,
+    /// A frame does.
+    Frame,
 }
 
 /// What a condition looks at.
@@ -247,6 +255,8 @@ pub enum ExtraKind {
     Levels,
     /// They are times.
     Calendar,
+    /// What goes through Links goes through others as well.
+    Speaker,
 }
 
 /// What a selector finds.
@@ -489,6 +499,44 @@ const TWO_LOTS: &[Lot] = &[
     },
 ];
 
+/// Links that are picked and nothing else.
+const PICKED: Lot = Lot {
+    allowed: &[FurniSource::Picked.number()],
+    usual: FurniSource::Picked.number(),
+};
+
+const LINK_LOT: &[Lot] = &[PICKED];
+
+/// The Links something goes through.
+const SENDING: Lot = Lot {
+    allowed: &[FurniSource::Picked.number(), FurniSource::Selector.number()],
+    usual: FurniSource::Picked.number(),
+};
+
+const SENDING_LOT: &[Lot] = &[SENDING];
+
+/// The furniture whose variable a row of a frame is about.
+const ROW: Lot = Lot {
+    allowed: &[
+        FurniSource::Trigger.number(),
+        FurniSource::SecondPicks.number(),
+        FurniSource::Selector.number(),
+        FurniSource::Signal.number(),
+    ],
+    usual: FurniSource::Trigger.number(),
+};
+
+/// The Links a frame goes through, and what each of its rows is about.
+const FRAME_LOTS: &[Lot] = &[
+    SENDING, ROW, ROW, ROW, ROW, ROW, ROW, ROW, ROW, ROW, ROW, ROW, ROW,
+];
+
+/// The people each of its rows is about.
+const FRAME_PEOPLE: &[Lot] = &[Lot {
+    allowed: SOME_PEOPLE,
+    usual: UserSource::Trigger.number(),
+}; 12];
+
 /// What a selector starts from, and what a filter leaves some of.
 const FOUND_LOT: &[Lot] = &[Lot {
     allowed: FOUND_FURNI,
@@ -580,6 +628,8 @@ impl TriggerKind {
             Self::Collides => Traits::of(11, PICKS),
             Self::Signalled => Traits::of(17, PICKS),
             Self::Varied => Traits::of(22, PICKS),
+            Self::Message => Traits::of(29, PICKS).about(LINK_LOT),
+            Self::Frame => Traits::of(30, PICKS).about(LINK_LOT),
         }
     }
 }
@@ -641,6 +691,8 @@ impl EffectKind {
                 .and_walls()
                 .starting_with(&[1, 0, 0, 0, 0, -10, 0]),
             Self::Take => Traits::of(40, PICKS),
+            Self::Message => Traits::of(63, PICKS).about(SENDING_LOT),
+            Self::Frame => Traits::of(64, PICKS).about(FRAME_LOTS).and(FRAME_PEOPLE),
             Self::Change => Traits::of(41, PICKS)
                 .about(OWNER_LOTS)
                 .and(OWNERS)
@@ -787,6 +839,7 @@ impl ExtraKind {
             Self::Captions => Traits::of(1_000, 0),
             Self::Levels => Traits::of(1_001, 0),
             Self::Calendar => Traits::of(1_002, 0),
+            Self::Speaker => Traits::of(2_003, PICKS).about(LINK_LOT),
         }
     }
 }
@@ -893,6 +946,8 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "collision" => TriggerKind::Collides,
         "recv_signal" => TriggerKind::Signalled,
         "var_changed" => TriggerKind::Varied,
+        "receive_message" => TriggerKind::Message,
+        "receive_dataframe" => TriggerKind::Frame,
         _ => return None,
     })
 }
@@ -943,6 +998,8 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "give_var" => EffectKind::Give,
         "remove_var" => EffectKind::Take,
         "change_var_val" => EffectKind::Change,
+        "send_message" => EffectKind::Message,
+        "send_dataframe" => EffectKind::Frame,
         _ => return None,
     })
 }
@@ -1011,6 +1068,7 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "var_text_connector" => ExtraKind::Captions,
         "var_lvlup_system" => ExtraKind::Levels,
         "var_time_util" => ExtraKind::Calendar,
+        "link_speaker" => ExtraKind::Speaker,
         _ => return None,
     })
 }

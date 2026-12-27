@@ -3,9 +3,10 @@
 use std::time::Duration;
 
 use polaris_game::furniture::wired::{Family, Form};
-use polaris_game::{ItemId, Understanding};
+use polaris_game::{ItemId, LinkWish, Understanding};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::link;
 use crate::wired::form;
 
 const OPEN_BOX: Header = Header::new(768);
@@ -29,6 +30,7 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
         SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR | SET_MAKER => 200,
         OPEN_BOX => 250,
         UNDERSTAND => 500,
+        _ if link::has_pause(header) => link::PAUSE,
         _ => return None,
     };
     Some(Duration::from_millis(pause))
@@ -47,6 +49,8 @@ pub enum WiredRequest {
     SumUpVariables,
     /// It has this list of them, each by its name and its number, and wants to know what is not right about it.
     CompareVariables(Vec<(String, i32)>),
+    /// Somebody wants something with a Link.
+    Link(ItemId, LinkWish),
 }
 
 impl WiredRequest {
@@ -66,7 +70,7 @@ impl WiredRequest {
             UNDERSTAND => Self::Understand(understanding(body)?),
             SUM_UP_VARIABLES => Self::SumUpVariables,
             COMPARE_VARIABLES => Self::CompareVariables(variables(body)?),
-            _ => return Ok(None),
+            _ => return Ok(link::read(header, body)?.map(|(link, wish)| Self::Link(link, wish))),
         }))
     }
 

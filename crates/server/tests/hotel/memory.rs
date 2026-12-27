@@ -30,6 +30,7 @@ use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
 use polaris_server::housekeeping::records::Permission;
+use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::music::{Pause, Song};
@@ -83,6 +84,10 @@ pub(crate) struct Tables {
     pub(crate) furniture: BTreeMap<i32, StoredItem>,
     /// Rooms whose furniture takes this long to find.
     pub(crate) slow_to_furnish: HashMap<i32, Duration>,
+    /// Everybody's networks of Links, and how those are set, by whose they are.
+    pub(crate) networks: HashMap<i32, Networks>,
+    /// The number of the last network anybody founded.
+    pub(crate) last_network: i32,
     /// Everybody's bots, by their numbers, and the room each is in, or 0.
     pub(crate) bots: BTreeMap<BotId, (i32, Lodger)>,
     /// Everybody's pets, by their numbers, and the room each is in, or 0.
@@ -257,6 +262,13 @@ pub(crate) struct Visit {
 }
 
 impl Tables {
+    /// A Link is on no network any more.
+    fn forget_link(&mut self, link: ItemId) {
+        for networks in self.networks.values_mut() {
+            networks.links.retain(|own| own.link != link);
+        }
+    }
+
     fn validity(&self, voucher: &Voucher, user: i32) -> Validity {
         let times = self.handed_in.iter().filter(|(id, _)| *id == voucher.id);
         let by_them = times.clone().filter(|(_, by)| *by == user).count();
@@ -1232,6 +1244,7 @@ impl Store for Memory {
         stored.place.room = 0;
         stored.state.clone_from(&item.state);
         stored.setup.clear();
+        tables.forget_link(item.id);
         Ok(())
     }
 
@@ -1243,6 +1256,7 @@ impl Store for Memory {
             .and_then(|item| item.rented_until);
         if until.is_some_and(|until| until <= now + SLACK) {
             tables.furniture.remove(&item.get());
+            tables.forget_link(item);
         }
         Ok(())
     }
@@ -1311,6 +1325,69 @@ impl Store for Memory {
             }
         }
         Ok(())
+    }
+
+    fn networks_of(&self, user: i32) -> Result<Networks, StoreError> {
+        let tables = self.tables()?;
+        let mut networks = tables.networks.get(&user).cloned().unwrap_or_default();
+        for own in &mut networks.links {
+            let is_owner = tables
+                .rooms
+                .get(&own.room)
+                .is_some_and(|room| room.owner_id == user);
+            let standing = tables.standings.get(&(own.room, user));
+            own.is_trusted = is_owner || standing.is_some_and(|standing| standing.has_rights);
+        }
+        Ok(networks)
+    }
+
+    fn found_network(&self, user: i32, name: &str) -> Result<i32, StoreError> {
+        let mut tables = self.tables()?;
+        tables.last_network += 1;
+        let id = tables.last_network;
+        let own = tables.networks.entry(user).or_default();
+        own.all.push(Network {
+            id,
+            name: name.to_owned(),
+        });
+        Ok(id)
+    }
+
+    fn rename_network(&self, network: i32, name: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let mut all = tables.networks.values_mut().flat_map(|own| &mut own.all);
+        if let Some(own) = all.find(|own| own.id == network) {
+            name.clone_into(&mut own.name);
+        }
+        Ok(())
+    }
+
+    fn dissolve_network(&self, network: i32) -> Result<(), StoreError> {
+        for own in self.tables()?.networks.values_mut() {
+            own.all.retain(|other| other.id != network);
+            for link in &mut own.links {
+                link.network = link.network.filter(|&id| id != network);
+            }
+        }
+        Ok(())
+    }
+
+    fn connect_link(&self, user: i32, set: &Endpoint) -> Result<Networks, StoreError> {
+        let mut tables = self.tables()?;
+        let links = &mut tables.networks.entry(user).or_default().links;
+        links.retain(|own| own.link != set.link);
+        links.push(*set);
+        links.sort_by_key(|own| own.link);
+        drop(tables);
+        self.networks_of(user)
+    }
+
+    fn room_name(&self, room: i32) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .tables()?
+            .rooms
+            .get(&room)
+            .map(|room| room.name.clone()))
     }
 
     fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {

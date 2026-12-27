@@ -468,6 +468,10 @@ impl<C: Client> Room<C> {
             self.touch_box(visit, id);
             return;
         }
+        if used.is_some_and(|used| used.item.definition.kind.nature == Nature::Link) {
+            self.touch_link(visit, id);
+            return;
+        }
         let used = self.ground.arrangement.item(id);
         if used.is_some_and(|used| used.definition.kind.nature == Nature::StickyPole) {
             self.ledger.enter(Entry::TouchedPole(visit));

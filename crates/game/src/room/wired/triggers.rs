@@ -23,6 +23,8 @@ impl Trigger {
             Self::Collides => Cause::Collided,
             Self::Signalled(_) => Cause::Signalled,
             Self::Varied(_) => Cause::Varied,
+            Self::Message(_) => Cause::Message,
+            Self::Frame(_) => Cause::Frame,
         }
     }
 
@@ -30,7 +32,12 @@ impl Trigger {
     pub(super) const fn needs_somebody(&self) -> bool {
         !matches!(
             self,
-            Self::Every(..) | Self::At(..) | Self::Signalled(_) | Self::Varied(_)
+            Self::Every(..)
+                | Self::At(..)
+                | Self::Signalled(_)
+                | Self::Varied(_)
+                | Self::Message(_)
+                | Self::Frame(_)
         )
     }
 
@@ -91,6 +98,8 @@ impl<C: Client> Room<C> {
                 .as_ref()
                 .is_some_and(|varied| watch.awaits(&varied.variable, varied.holder, varied.became)),
             Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
+            // What comes out of a Link goes to those that listen to it and to no others.
+            Trigger::Message(_) | Trigger::Frame(_) => false,
             Trigger::Says(keyword) => {
                 let said = event.said.as_deref();
                 said.is_some_and(|said| keyword.is_said(said)) && self.may_say(keyword, event)

@@ -15,6 +15,7 @@ mod housekeeping;
 mod invitations;
 mod latency;
 mod letters;
+mod link;
 mod moderation;
 mod money;
 mod music;
@@ -313,6 +314,7 @@ impl Session {
         let Some(pause) = pause_after(what) else {
             return true;
         };
+        let what = link::counted_as(what);
         let is_too_soon = self
             .asked
             .get(&what)

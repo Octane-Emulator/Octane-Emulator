@@ -47,6 +47,7 @@ pub mod house;
 pub mod housekeeping;
 mod inventory;
 pub mod knowledge;
+pub mod link;
 pub mod moderation;
 pub mod music;
 pub mod navigator;

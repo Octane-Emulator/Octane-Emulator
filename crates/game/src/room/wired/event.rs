@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use super::links::Arrival;
 use super::signals::Carried;
 use super::variables::Varied;
 use super::variables::scopes::ScopeId;
@@ -39,6 +40,10 @@ pub(in crate::room) enum Cause {
     Signalled,
     /// Something got a variable or lost it, or it changed.
     Varied,
+    /// A message has come out of a Link.
+    Message,
+    /// A frame has.
+    Frame,
 }
 
 /// Somebody in the room.
@@ -63,6 +68,8 @@ pub(in crate::room) struct Event {
     pub(super) speech: Option<(i32, i32)>,
     /// What came along with it, if it is a signal.
     pub(super) signal: Option<Arc<Carried>>,
+    /// Where it comes from, if it came out of a Link.
+    pub(super) arrival: Option<Arc<Arrival>>,
     /// What has become of a variable, if that is what happened.
     pub(super) varied: Option<Varied>,
     /// The variables of the stack that did it, if those it sets off have them too.
@@ -83,6 +90,7 @@ impl Event {
             said: None,
             speech: None,
             signal: None,
+            arrival: None,
             varied: None,
             scope: None,
             glossary: Glossary::default(),

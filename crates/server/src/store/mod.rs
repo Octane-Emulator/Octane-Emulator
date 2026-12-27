@@ -41,6 +41,7 @@ use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
 use crate::housekeeping::records::HousekeepingRecords;
+use crate::link::{Endpoint, Networks};
 use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
@@ -613,6 +614,48 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError>;
+
+    /// All the networks and Links of somebody.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn networks_of(&self, user: i32) -> Result<Networks, StoreError>;
+
+    /// Writes down a new network of somebody, and gives back its number.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn found_network(&self, user: i32, name: &str) -> Result<i32, StoreError>;
+
+    /// Writes down what a network is called.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn rename_network(&self, network: i32, name: &str) -> Result<(), StoreError>;
+
+    /// Is rid of a network. The Links on it are on none then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn dissolve_network(&self, network: i32) -> Result<(), StoreError>;
+
+    /// Writes down how a Link of somebody is set, and says what they have then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn connect_link(&self, user: i32, set: &Endpoint) -> Result<Networks, StoreError>;
+
+    /// What a room is called, if there is such a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn room_name(&self, room: i32) -> Result<Option<String>, StoreError>;
 
     /// The bots in a room.
     ///

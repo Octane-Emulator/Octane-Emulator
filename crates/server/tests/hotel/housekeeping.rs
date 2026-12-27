@@ -7,6 +7,7 @@ use polaris_server::purse::{Currency, Purse};
 use polaris_server::room::Access;
 use polaris_server::sample;
 
+use crate::links::{lights_up, linked};
 use crate::memory::Tables;
 use crate::people::{
     WHISPER, careful, grant, heard, line, now, rooms, talk, text, together, whisper, with,
@@ -57,6 +58,11 @@ const EVERYTHING: [&str; 14] = [
 /// that it takes a permission for.
 fn staffed(tables: &mut Tables) {
     rooms(tables);
+    ranked(tables);
+}
+
+/// The ranks of all these.
+fn ranked(tables: &mut Tables) {
     let rank = |id, name: &str| {
         let mut rank = Rank {
             id,
@@ -531,6 +537,33 @@ async fn a_room_is_looked_up_and_set() {
     };
     assert_eq!(order(&mut boss, 9112, shut).await, done("room.close", 1));
     world.change(|tables| assert_eq!(tables.rooms[&1].access, Access::Doorbell));
+}
+
+#[tokio::test]
+async fn a_link_is_not_heard_any_more_in_a_room_that_is_handed_to_somebody_else() {
+    let world = World::open(careful(), |tables| {
+        linked(tables);
+        ranked(tables);
+        tables.standing(3, 1).has_rights = false;
+        tables.rooms.get_mut(&3).unwrap().owner_id = 1;
+    })
+    .await;
+    let mut seven = world.log_in(7).await;
+    seven.go_to(3).await;
+    let mut other = world.log_in(9).await;
+    other.go_to(1).await;
+    assert!(lights_up(&mut other).await);
+    assert_eq!(line(&mut seven, WHISPER).await.0, "heard: hi there");
+
+    let mut boss = world.log_in(1).await;
+    let handed_over = order(&mut boss, 9115, these(&[3, 7])).await;
+    assert_eq!(handed_over, done("room.transfer", 3));
+    // Whoever is told that it is theirs is told so a moment before word has gone round.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    seven.so_far().await;
+    assert!(lights_up(&mut other).await);
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!seven.so_far().await.contains(&WHISPER));
 }
 
 #[tokio::test]

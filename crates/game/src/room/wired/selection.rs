@@ -204,10 +204,11 @@ impl<C: Client> Room<C> {
             selector(setup).is_some_and(|own| is_somebody_there || !own.seeks.needs_somebody())
         };
         let all: Vec<Laid> = stack.selectors.iter().filter(can_look).cloned().collect();
+        let errand = self.errand();
         let is_awake = |laid: &&Laid| {
-            let clock = &self.wired.clock;
+            let now = self.wired.clock.now();
             let placed = self.wired.boxes.get_mut(&laid.0);
-            placed.is_some_and(|placed| placed.memory.may_act(clock, 0))
+            placed.is_some_and(|placed| placed.memory.may_act(errand, now, 0))
         };
         let awake: Vec<Laid> = all.iter().filter(is_awake).cloned().collect();
         self.have_looked(&awake, scene, &mut Search::default());

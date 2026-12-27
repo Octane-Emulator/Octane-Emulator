@@ -36,6 +36,11 @@ impl<'a> Described<'a> {
         self.has_number
     }
 
+    /// Whether it is worked out of another.
+    pub(in crate::furniture::wired) const fn is_worked_out(&self) -> bool {
+        self.is_part
+    }
+
     /// Whether its numbers are called something.
     pub(in crate::furniture::wired) const fn has_names(&self) -> bool {
         self.has_number && self.naming.is_there()

@@ -148,7 +148,7 @@ impl<C: Client> Room<C> {
         let chain = chain.filter(|_| !self.is_delayed(effect));
         let chain = chain.unwrap_or_else(|| self.wired.reception.next_chain());
         for &antenna in &antennas {
-            self.flip_antenna(antenna);
+            self.flip(antenna);
         }
         let glossary = self.glossary(scene);
         let mut left = MOST_AT_ONCE;
@@ -204,19 +204,26 @@ impl<C: Client> Room<C> {
         effect.is_some_and(|effect| effect.delay.is_some())
     }
 
-    /// Shows that an antenna sends something.
-    fn flip_antenna(&mut self, id: ItemId) {
-        let Some(antenna) = self.ground.arrangement.floor_item(id) else {
-            return;
-        };
-        if antenna.item.definition.states > 1 {
-            let state = if antenna.item.state == "1" { "0" } else { "1" };
-            let squares: Vec<Position> = antenna.footprint().collect();
-            self.ground.arrangement.set_state(id, state.to_owned());
+    /// Shows that an antenna or a Link sends something.
+    pub(super) fn flip(&mut self, id: ItemId) {
+        if let Some(squares) = self.turn_over(id) {
             self.wired.news.state(id);
             self.tell_at_once(true);
             self.tell_heights(&squares);
         }
+    }
+
+    /// Puts something in the other of its first two states without telling anybody, and says which squares it is
+    /// on. It is nothing if it has no other.
+    pub(super) fn turn_over(&mut self, id: ItemId) -> Option<Vec<Position>> {
+        let item = self.ground.arrangement.floor_item(id)?;
+        if item.item.definition.states <= 1 {
+            return None;
+        }
+        let state = if item.item.state == "1" { "0" } else { "1" };
+        let squares = item.footprint().collect();
+        self.ground.arrangement.set_state(id, state.to_owned());
+        Some(squares)
     }
 
     /// Somebody with rights touches an antenna, which sends a signal about them.

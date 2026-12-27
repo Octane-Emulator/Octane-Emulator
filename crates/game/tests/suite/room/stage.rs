@@ -404,7 +404,7 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
         1155 => "set".to_owned(),
         1830 => format!("may open {}", body.read_i32().unwrap()),
         383 | 1108 | 1434 | 2168 => {
-            body.read_i32().unwrap();
+            let most = body.read_i32().unwrap();
             let [picks, _] = std::array::from_fn(|_| {
                 let count = body.read_i32().unwrap();
                 (0..count)
@@ -417,7 +417,11 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             let rest = body.peek_rest();
             let quotes = rest.windows(12).any(|part| part == b"trigger_text");
             let what = if quotes { ", and may quote" } else { "" };
-            format!("box {id} with {picks:?}: {text}{what}")
+            let few = match most {
+                0 | 5 | 20 => String::new(),
+                other => format!(" of {other}"),
+            };
+            format!("box {id} with {picks:?}{few}: {text}{what}")
         }
         1453 => (0..body.read_i32().unwrap())
             .map(|_| {
@@ -443,31 +447,7 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             format!("lights, {chosen} of them on")
         }
         1534 => format!("put down {}", body.read_i32().unwrap()),
-        3776 => {
-            let id = body.read_i32().unwrap();
-            // Its sprite, where it is and which way it is turned.
-            body.read_bytes(16).unwrap();
-            let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
-            let [_, form] = std::array::from_fn(|_| body.read_i32().unwrap());
-            // What belongs to a group says more than its state.
-            let more = if form == 2 {
-                body.read_i32().unwrap() - 1
-            } else {
-                0
-            };
-            let state = body.read_string().unwrap().into_owned();
-            for _ in 0..more {
-                body.read_string().unwrap();
-            }
-            // The time left, who may use it, and whose it is.
-            body.read_bytes(36).unwrap();
-            let leads_to = body.read_i32().unwrap();
-            match (leads_to, state.as_str()) {
-                (0, "" | "0") => format!("moved {id}"),
-                (0, state) => format!("item {id}: {state}"),
-                _ => format!("item {id}, to {leads_to}: {state}"),
-            }
-        }
+        3776 => changed(body),
         10303 => format!("linked: {}", body.read_i32().unwrap() == 0),
         2703 => format!("picked up {}", body.read_string().unwrap()),
         2402 => {
@@ -499,8 +479,36 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             })
             .collect::<Vec<_>>()
             .join(", "),
+        9493 => format!("opens link {}", body.read_i32().unwrap()),
         1451 => format!("{} are picked up at once", body.read_i32().unwrap()),
         _ => of_boxes(header, body),
+    }
+}
+
+/// Something on the floor looks otherwise, or is somewhere else.
+fn changed(body: &mut PacketReader<'_>) -> String {
+    let id = body.read_i32().unwrap();
+    // Its sprite, where it is and which way it is turned.
+    body.read_bytes(16).unwrap();
+    let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
+    let [_, form] = std::array::from_fn(|_| body.read_i32().unwrap());
+    // What belongs to a group says more than its state.
+    let more = if form == 2 {
+        body.read_i32().unwrap() - 1
+    } else {
+        0
+    };
+    let state = body.read_string().unwrap().into_owned();
+    for _ in 0..more {
+        body.read_string().unwrap();
+    }
+    // The time left, who may use it, and whose it is.
+    body.read_bytes(36).unwrap();
+    let leads_to = body.read_i32().unwrap();
+    match (leads_to, state.as_str()) {
+        (0, "" | "0") => format!("moved {id}"),
+        (0, state) => format!("item {id}: {state}"),
+        _ => format!("item {id}, to {leads_to}: {state}"),
     }
 }
 

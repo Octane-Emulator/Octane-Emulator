@@ -6,7 +6,7 @@
 //! `wired_selectors.txt` for what finds something or signals, `wired_people.txt` for what is done with
 //! people, `wired_made.txt` for what makes variables and does something with them, `wired_chosen.txt` for
 //! what finds something by a variable or leaves the first of it, and `wired_worded.txt` for what has to do
-//! with messages and says more about variables. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
+//! with messages and says more about variables, and `wired_linked.txt` for what sends something through Links. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
 //! `<` by one it is read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is
 //! another box of the same kind. `lies` is a box in the room, with its square and its text, and `look` has the
 //! number of one that a client is shown then, and what has the variable it makes.
@@ -36,6 +36,7 @@ const PEOPLE: &str = include_str!("../golden/wired_people.txt");
 const VARIABLES: &str = include_str!("../golden/wired_made.txt");
 const CHOICES: &str = include_str!("../golden/wired_chosen.txt");
 const WORDS: &str = include_str!("../golden/wired_worded.txt");
+const LINKS: &str = include_str!("../golden/wired_linked.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -44,7 +45,7 @@ const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
 type Standing = (i32, i32, &'static str, &'static str, (u16, u16), f64, i32);
 
 /// The furniture in the room the boxes are in.
-const FLOOR: [Standing; 10] = [
+const FLOOR: [Standing; 12] = [
     (101, 1, "default", "1", (1, 1), 0.0, 2),
     (102, 1, "default", "0", (2, 1), 0.5, 4),
     (103, 2, "default", "0", (3, 1), 0.0, 0),
@@ -55,6 +56,8 @@ const FLOOR: [Standing; 10] = [
     (108, 7, "trophy", "Prova\t1-1-2020\tciao", (2, 3), 0.0, 0),
     (111, 9, "antenna", "0", (4, 3), 0.0, 0),
     (112, 9, "antenna", "0", (5, 3), 0.0, 0),
+    (113, 9, "wf_link", "0", (1, 5), 0.0, 0),
+    (114, 9, "wf_link", "0", (2, 5), 0.0, 0),
 ];
 
 /// What the furniture that was picked for a box is written down as.
@@ -246,7 +249,9 @@ impl Bench {
         let named = |name: &str| BoxKind::named(name).unwrap();
         let hears = Setup::fresh(named("wf_trg_says_something"));
         let sends = stored::read(named("wf_act_send_signal"), SENDER, &self.arrangement).unwrap();
-        let around = Around::of(&self.setup, [&hears], [&hears, &sends]);
+        // One that sends a message lies by itself.
+        let beside = (self.behaviour != "wf_act_send_message").then_some(&hears);
+        let around = Around::of(&self.setup, beside, [&hears, &sends]);
         sheet::sheet(
             &self.shown,
             &self.setup,
@@ -639,6 +644,11 @@ fn replay(golden: &'static str) {
             .take(400)
             .fold(String::new(), |all, fault| all + fault + "\n")
     );
+}
+
+#[test]
+fn boxes_that_send_something_through_links_are_too() {
+    replay(LINKS);
 }
 
 #[test]

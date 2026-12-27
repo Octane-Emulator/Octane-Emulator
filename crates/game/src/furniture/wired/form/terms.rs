@@ -1,6 +1,7 @@
 //! What a form goes by that is not on it.
 
 use super::{Fault, FormLimits};
+use crate::furniture::ItemId;
 use crate::furniture::wired::setup::Setup;
 use crate::furniture::wired::variable::{Described, Holder, Maker, Subject, Variable};
 
@@ -68,6 +69,13 @@ impl<'a> Terms<'a> {
     pub(super) fn has_names(&self, of: Holder, variable: &Variable) -> bool {
         let known = self.described(of, variable);
         known.is_some_and(Described::has_names)
+    }
+
+    /// Whether a box makes this variable for something of some sort, with a number, and it is not just worked out of
+    /// one that a box makes.
+    pub(super) fn makes(&self, of: Holder, variable: ItemId) -> bool {
+        let known = self.described(of, &Variable::Made(variable));
+        known.is_some_and(|known| known.has_number() && !known.is_worked_out())
     }
 
     fn described(&self, of: Holder, variable: &Variable) -> Option<&Described<'a>> {

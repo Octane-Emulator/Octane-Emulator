@@ -3,6 +3,7 @@
 use crate::furniture::ItemId;
 use crate::furniture::wired::{Family, Form};
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::{Delivery, LinkWish};
 use crate::room::{Command, Room};
 
 /// Something for the wired in a room to do.
@@ -17,6 +18,12 @@ pub enum WiredCommand {
     /// Somebody's client has this list of variables, each by its name and its number, and wants to know what
     /// is not right about it.
     CompareVariables(VisitId, Vec<(String, i32)>),
+    /// Somebody wants something with a Link. The [`Ledger`](crate::Ledger) says whether it is theirs.
+    WishForLink(VisitId, ItemId, LinkWish),
+    /// Of all Links of a user that are here, only these are heard by anything from now on.
+    ConnectLinks(i32, Vec<ItemId>),
+    /// Something comes out of a Link.
+    Deliver(Box<Delivery>),
 }
 
 impl<C> From<WiredCommand> for Command<C> {
@@ -35,6 +42,9 @@ impl<C: Client> Room<C> {
             }
             WiredCommand::SumUpVariables(visit) => self.sum_up_variables(visit),
             WiredCommand::CompareVariables(visit, known) => self.compare_variables(visit, &known),
+            WiredCommand::WishForLink(visit, link, wish) => self.wish_for_link(visit, link, wish),
+            WiredCommand::ConnectLinks(owner, links) => self.connect_links(owner, links),
+            WiredCommand::Deliver(delivery) => self.receive(&delivery),
         }
     }
 }

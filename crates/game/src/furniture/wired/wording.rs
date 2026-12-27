@@ -55,6 +55,19 @@ pub enum InsertFault {
     TooMuchBetween,
 }
 
+impl InsertFault {
+    /// What whoever has typed it is told: a key into the client's own texts.
+    pub(super) const fn text(self) -> &'static str {
+        match self {
+            Self::Length => "wiredfurni.error.placeholder.name_length",
+            Self::Syntax => "wiredfurni.error.placeholder.name_syntax",
+            Self::Reserved => "wiredfurni.error.placeholder.reserved",
+            Self::NothingBetween => "wiredfurni.error.placeholder.delimiter_empty",
+            Self::TooMuchBetween => "wiredfurni.error.placeholder.delimiter_length",
+        }
+    }
+}
+
 impl Insert {
     /// The longest name somebody can choose, in the client's units, and the most to be between two.
     const LONGEST_NAME: usize = 40;
@@ -87,21 +100,32 @@ impl Insert {
     pub(super) fn typed(typed: &str, between: Option<&str>) -> Result<String, InsertFault> {
         let name = typed.replace(['\r', '\n'], "");
         let name = unwrapped(&name).unwrap_or(&name).to_lowercase();
-        if name.is_empty() || length(&name) > Self::LONGEST_NAME {
-            return Err(InsertFault::Length);
-        }
-        let is_plain = |byte: u8| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_');
-        if !name.bytes().all(is_plain) {
-            return Err(InsertFault::Syntax);
-        }
-        if name == SAID {
-            return Err(InsertFault::Reserved);
-        }
+        Self::check(&name)?;
         match between.map(length) {
             Some(0) => Err(InsertFault::NothingBetween),
             Some(length) if length > Self::MOST_BETWEEN => Err(InsertFault::TooMuchBetween),
             _ => Ok(name),
         }
+    }
+
+    /// Whether a name in small letters can be one.
+    pub(super) fn check(name: &str) -> Result<(), InsertFault> {
+        if name.is_empty() || length(name) > Self::LONGEST_NAME {
+            return Err(InsertFault::Length);
+        }
+        if !Self::is_plain(name) {
+            return Err(InsertFault::Syntax);
+        }
+        if name == SAID {
+            return Err(InsertFault::Reserved);
+        }
+        Ok(())
+    }
+
+    /// Whether there is nothing in a name but small letters without accents, digits and lines below them.
+    pub(super) fn is_plain(name: &str) -> bool {
+        let is_plain = |byte: u8| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_');
+        name.bytes().all(is_plain)
     }
 
     /// The name that was stored.

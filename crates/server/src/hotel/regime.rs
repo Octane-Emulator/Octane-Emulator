@@ -378,6 +378,7 @@ impl Hotel {
     }
 
     fn rights_given(&mut self, room: i32, user: i32, name: Option<String>, now: Moment) {
+        self.look_at_networks_again(user);
         self.amendment(room, user, |of| of.has_rights = Some(true));
         let there = self.user_in(room, user);
         let name = match there.and_then(|id| self.guest(id)) {
@@ -393,6 +394,7 @@ impl Hotel {
     }
 
     fn rights_taken(&mut self, room: i32, user: i32, had_any: bool, now: Moment) {
+        self.look_at_networks_again(user);
         self.amendment(room, user, |of| of.has_rights = Some(false));
         if had_any {
             self.tell_each(self.people_in(room), &packet::taken(room, user));
@@ -413,6 +415,7 @@ impl Hotel {
 
     fn all_rights_taken(&mut self, room: i32, users: &[i32], now: Moment) {
         for &user in users {
+            self.look_at_networks_again(user);
             self.amendment(room, user, |of| of.has_rights = Some(false));
             if let Some(id) = self.user_in(room, user) {
                 self.tell_each(self.people_in(room), &packet::taken(room, user));

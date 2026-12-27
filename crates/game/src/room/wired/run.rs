@@ -281,6 +281,8 @@ impl<C: Client> Room<C> {
 
     /// Has an effect go off, unless it has just done so.
     fn act(&mut self, scene: &Scene, id: ItemId, lights_up: bool) {
+        let errand = self.errand();
+        let now = self.wired.clock.now();
         let Some(placed) = self.wired.boxes.get_mut(&id) else {
             return;
         };
@@ -293,7 +295,7 @@ impl<C: Client> Room<C> {
             deed if deed.is_step() => REST_AFTER_STEP,
             _ => 0,
         };
-        if !placed.memory.may_act(&self.wired.clock, rest) {
+        if !placed.memory.may_act(errand, now, rest) {
             return;
         }
         self.carry_out(scene, id, &effect.deed);

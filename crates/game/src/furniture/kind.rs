@@ -267,6 +267,8 @@ pub enum Nature {
     RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
+    /// A Link, which wired sends things through to others in the same room or elsewhere.
+    Link,
     /// A piece of a totem.
     Totem(Totem),
     /// It opens and shuts by itself as long as nobody is in it.
@@ -420,6 +422,7 @@ impl Nature {
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
             "room_o_matic" => Self::RoomMaker,
             "antenna" => Self::Antenna,
+            "wf_link" => Self::Link,
             "totem_head" => Self::Totem(Totem::Head),
             "totem_leg" => Self::Totem(Totem::Legs),
             "totem_planet" => Self::Totem(Totem::Planet),

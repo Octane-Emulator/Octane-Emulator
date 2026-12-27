@@ -42,6 +42,10 @@ impl Ledger for Books {
 impl Hotel {
     /// A room has written something down.
     pub(super) fn entered(&mut self, room: i32, entry: Entry, now: Moment) {
+        // Everything in a room that is deleted is about to go back to its owners, or has done so.
+        if self.deleted.contains(&room) && !self.is_open(room) {
+            return;
+        }
         write_down(&self.desk, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
@@ -87,6 +91,10 @@ impl Hotel {
             }
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
             Entry::Rights(user, has_rights) => self.rights_entered(room, user, has_rights),
+            Entry::Sent(shipment) => self.send_on(room, &shipment),
+            Entry::Wished(visit, link, wish, standing) => {
+                self.link_wished(room, visit, link, wish, standing);
+            }
             entry => self.furniture_entered(entry),
         }
     }
@@ -146,8 +154,10 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         }
         Entry::Bot(entry) => write_down_bot(desk, room, entry),
         Entry::Pet(entry) => write_down_pet(desk, room, entry),
-        // Who may do what in a room is for the hotel to see to.
+        // Who may do what in a room is for the hotel to see to, and where something goes.
         Entry::Rights(..)
+        | Entry::Sent(_)
+        | Entry::Wished(..)
         // Whoever has given something up is paid for it at the same time as it is taken from them,
         // and what is in a gift goes to somebody when its box goes.
         | Entry::Refused(..)
