@@ -132,11 +132,14 @@ impl<C: Client> Room<C> {
     /// Tells everybody that somebody stands still, for they are about to be gone. What they are taken to
     /// counts as walked onto from then on.
     pub(super) fn halt_traveller(&mut self, who: Who, to: Position) {
+        let now = self.wired.now();
         let Some(unit) = self.unit_of_mut(who) else {
             return;
         };
-        let (from, record) = (unit.position(), unit.announce());
-        self.tell(packet::user_status(&[record]));
+        let (from, record) = (unit.position(), unit.report(now));
+        if let Some(record) = record {
+            self.tell(packet::user_status(&[record]));
+        }
 
         let arrangement = &self.ground.arrangement;
         let number = |at| arrangement.top(at, None).map(|item| item.item.id);

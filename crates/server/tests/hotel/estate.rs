@@ -329,10 +329,9 @@ async fn favourites_come_and_go_as_long_as_there_are_not_too_many() {
     assert_eq!(told(&mut client).await, (1, false));
     ask(&mut client, 309, 50).await;
     assert_eq!(told(&mut client).await, (50, false));
-    // What is asked about them afterwards is only answered once all of it is written down.
-    client.say(2128, |_| {}).await;
-    client.until(MAY_CREATE).await;
-    assert_eq!(world.change(|tables| tables.favourites.clone()), [(7, 2)]);
+    world
+        .keeps(|tables| tables.favourites.clone(), vec![(7, 2)])
+        .await;
 }
 
 #[tokio::test]
@@ -344,7 +343,9 @@ async fn anything_can_be_called_home() {
     assert_eq!(client.until(HOME).await, [0, 0, 0, 99, 0, 0, 0, 0]);
     ask(&mut client, 1740, 99).await;
     assert_eq!(client.so_far().await, [0; 0]);
-    assert_eq!(world.change(|tables| tables.homes[&7]), 99);
+    world
+        .keeps(|tables| tables.homes.get(&7).copied(), Some(99))
+        .await;
 }
 
 #[tokio::test]
@@ -381,7 +382,9 @@ async fn a_room_is_liked_once_and_not_by_its_owner() {
     }
     ask(&mut two, 3582, 1).await;
     assert_eq!(two.so_far().await, [0; 0]);
-    assert_eq!(world.change(|tables| tables.likes.clone()), [(7, 1)]);
+    world
+        .keeps(|tables| tables.likes.clone(), vec![(7, 1)])
+        .await;
 
     // Whoever comes in now hears of it, and those who have liked it cannot again.
     two.go_to(2).await;

@@ -17,7 +17,7 @@ use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::survey::Question;
 use super::visitor::VisitId;
-use super::wired::WiredPass;
+use super::wired::{Understanding, WiredPass};
 use crate::floor::{Direction, Position};
 use crate::furniture::wired::{Family, Form};
 use crate::furniture::{Item, ItemId, WallPlace};
@@ -41,6 +41,8 @@ pub struct Arrival<C> {
     pub words: Words,
     /// What they may do with wired, and it with them.
     pub wired: WiredPass,
+    /// What their client understands of what wired does.
+    pub understands: Understanding,
     /// The effect they wear, by the client's number. Zero is none.
     pub effect: i32,
     /// How fast they walk.
@@ -166,6 +168,8 @@ pub enum Command<C> {
     /// Somebody is something else in the group of the room from now on, and everybody hears of it if
     /// that is so.
     Enrol(VisitId, GroupRole, bool),
+    /// Somebody's client understands more of what wired does, or less.
+    Understand(VisitId, Understanding),
     /// Somebody is made to do something.
     Order(VisitId, Order),
     /// Somebody makes somebody else go somewhere: the first the second.

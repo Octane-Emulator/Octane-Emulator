@@ -178,6 +178,7 @@ impl Hotel {
         };
         let new: Vec<i32> = given.iter().map(|item| item.id).collect();
         let items = self.catalogue.items(given, now.seconds());
+        self.studio.show(items.iter().map(|item| &item.definition));
         if let Some(guest) = self.guest_mut(id) {
             guest.account.club_gifts = guest.account.club_gifts.saturating_add(1);
             for item in items {

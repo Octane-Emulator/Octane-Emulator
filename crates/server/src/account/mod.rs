@@ -225,6 +225,7 @@ impl Account {
             name_style: self.name_style.clone(),
             favourite_group: self.favourite_group.clone(),
             group_role,
+            groups: self.guilds.clone(),
             achievement_score: self.achievement_score,
             // Comes with badges.
             badge_rank: None,

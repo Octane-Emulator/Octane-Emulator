@@ -329,9 +329,12 @@ impl<C: Client> Room<C> {
                     item.rotation.opposite(),
                 );
             }
-            if let Some(visitor) = self.traveller(journey.visit) {
+            let now = self.wired.now();
+            let record = self.traveller(journey.visit).and_then(|visitor| {
                 visitor.unit.clear_status(Status::Move);
-                let record = visitor.unit.announce();
+                visitor.unit.report(now)
+            });
+            if let Some(record) = record {
                 self.tell(super::packet::user_status(&[record]));
             }
             self.ground

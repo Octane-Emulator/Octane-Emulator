@@ -71,6 +71,26 @@ pub struct Unit {
     steps_walked: u32,
     /// A square it may cross though nobody else may.
     crossing: Option<Position>,
+    hold: Option<Hold>,
+    /// The pulse until which clients see it do something where it is.
+    still_until: Option<u64>,
+}
+
+/// While something takes a unit along, the clients are told of that and not of where the unit is, or it
+/// would jump to and fro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Hold {
+    until: u64,
+    /// What the unit was doing when it was last told about.
+    pose: Pose,
+}
+
+/// How a unit rests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pose {
+    Standing,
+    Sitting,
+    Lying,
 }
 
 /// What the clients are told about a unit: one record of the room's status packet.
@@ -112,6 +132,8 @@ impl Unit {
             rests_by_choice: false,
             steps_walked: 0,
             crossing: None,
+            hold: None,
+            still_until: None,
         }
     }
 
@@ -125,6 +147,12 @@ impl Unit {
     #[must_use]
     pub const fn position(&self) -> Position {
         self.position
+    }
+
+    /// Where the clients last heard it was.
+    #[must_use]
+    pub(crate) const fn announced_position(&self) -> Position {
+        self.announced_position
     }
 
     /// How high it stands.
@@ -273,6 +301,62 @@ impl Unit {
     pub fn leap(&mut self, position: Position, height: f64) {
         self.rests_by_choice = false;
         self.place(position, height);
+    }
+
+    /// Takes the unit along with what it is on. It stays the way it is, and is going nowhere.
+    pub(crate) fn ride(&mut self, position: Position, height: f64) {
+        self.position = position;
+        self.height = height;
+        self.announced_position = position;
+        self.announced_height = height;
+        self.stand_here();
+        self.sits_anew |= self.statuses.contains_key(&Status::Sit);
+    }
+
+    /// Has the step the unit is taking end higher or lower.
+    pub(crate) fn step_higher(&mut self, height: f64) {
+        self.height = height;
+        if let Some(step) = self.statuses.get_mut(&Status::Move) {
+            *step = step_to(self.position, height);
+        }
+    }
+
+    /// Has the clients not hear where the unit is until some time, as long as it stays the way it is.
+    pub(crate) fn hold_back(&mut self, until: u64) {
+        // What they were told of it before is what still counts.
+        let pose = self.hold.map_or_else(|| self.pose_now(), |hold| hold.pose);
+        self.hold = Some(Hold { until, pose });
+    }
+
+    /// Whether the clients are not to hear where the unit is.
+    pub(crate) fn is_held_back(&mut self, now: u64) -> bool {
+        let is_held = self.hold.is_some_and(|hold| {
+            hold.pose == self.pose_now() && !self.is_walking() && now < hold.until
+        });
+        if !is_held {
+            self.hold = None;
+        }
+        is_held
+    }
+
+    fn pose_now(&self) -> Pose {
+        if self.statuses.contains_key(&Status::Lay) {
+            Pose::Lying
+        } else if self.statuses.contains_key(&Status::Sit) {
+            Pose::Sitting
+        } else {
+            Pose::Standing
+        }
+    }
+
+    /// Has the clients hear at the next cycle where the unit is.
+    pub(crate) const fn tell_again(&mut self) {
+        self.announcement_due = true;
+    }
+
+    /// Has the clients hear nothing at the next cycle that they were to hear until now.
+    pub(crate) const fn is_up_to_date(&mut self) {
+        self.announcement_due = false;
     }
 
     /// Has the unit sit down on the floor, facing along the room's walls.
@@ -522,6 +606,28 @@ impl Unit {
         record
     }
 
+    /// What to tell the clients, if they are to hear where the unit is.
+    pub(crate) fn report(&mut self, now: u64) -> Option<StatusRecord> {
+        let is_still = self.is_still(now);
+        (!self.is_held_back(now) && !is_still).then(|| self.announce())
+    }
+
+    /// Turns it where it is, body and all, without the clients being told by its next record.
+    pub(crate) const fn aim(&mut self, direction: Direction) {
+        self.face(direction);
+    }
+
+    /// Clients see it do something where it is, and are not told where that is before some pulse. It is over
+    /// as soon as it takes a step.
+    pub(crate) const fn keep_still(&mut self, until: u64) {
+        self.still_until = Some(until);
+    }
+
+    /// Whether the clients see it do something where it is.
+    pub(crate) fn is_still(&self, now: u64) -> bool {
+        self.still_until.is_some_and(|until| now < until)
+    }
+
     /// Whether the unit is somewhere else than the clients were last told.
     #[must_use]
     pub fn is_ahead_of_clients(&self) -> bool {
@@ -532,6 +638,7 @@ impl Unit {
     /// What to tell the clients of a unit that is somewhere else than they were last told: where it
     /// is now, as if it had been there all along.
     pub fn catch_up(&mut self) -> StatusRecord {
+        self.still_until = None;
         self.announced_position = self.position;
         self.announced_height = self.height;
         self.announce()
@@ -540,6 +647,7 @@ impl Unit {
     /// Takes a step, or ends the walk where something is in the way.
     fn step(&mut self, grid: &impl Grid, rules: &Rules, next: Position) {
         self.rests_by_choice = false;
+        self.still_until = None;
         let had = self.statuses.len();
         self.statuses.retain(|status, _| !status.ends_on_step());
         // Told now, and once more when the unit has come to a stop.
@@ -599,10 +707,9 @@ impl Unit {
         self.announced_height = self.height;
         self.position = next;
         self.height = surface.height;
-        self.statuses.insert(
-            Status::Move,
-            format!("{},{},{}", next.x, next.y, height::text(self.height)),
-        );
+        self.statuses
+            .insert(Status::Move, step_to(next, self.height));
+        self.hold = None;
     }
 
     /// Makes where the unit is where it is going.
@@ -613,4 +720,9 @@ impl Unit {
         self.goal = self.position;
         self.path.clear();
     }
+}
+
+/// The value of the status of a unit that is stepping onto a square.
+fn step_to(square: Position, height: f64) -> String {
+    format!("{},{},{}", square.x, square.y, height::text(height))
 }

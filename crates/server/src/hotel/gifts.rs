@@ -424,6 +424,7 @@ impl Hotel {
         };
         let new: Vec<ItemId> = gift.iter().map(|item| ItemId::new(item.id)).collect();
         let items = self.catalogue.items(gift, now.seconds());
+        self.studio.show(items.iter().map(|item| &item.definition));
         self.tell(id, furniture_packet::items_are_new(new.into_iter()));
         if let Some(guest) = self.guest_mut(id) {
             for item in items {
@@ -597,6 +598,7 @@ impl Hotel {
             return;
         };
         let mut items = self.catalogue.items(unwrapped.furniture, now.seconds());
+        self.studio.show(items.iter().map(|item| &item.definition));
         if let Some(first) = items.first_mut() {
             first.stage = polaris_game::furniture::Stage::Unwrapped;
         }

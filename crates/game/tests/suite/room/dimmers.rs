@@ -34,6 +34,7 @@ fn dimmer(id: i32, state: &str) -> WallItem {
                 states: 1,
                 kind: Kind::named("dimmer"),
                 service: polaris_game::furniture::Service::default(),
+                drawing: polaris_game::furniture::Drawing::default(),
             }),
             owner: Owner {
                 id: 1,

@@ -1,6 +1,6 @@
 //! Which boxes there are.
 
-use super::source::FurniSource;
+use super::source::{FurniSource, UserSource, WHOLE_ROOM};
 
 /// What a box does in a stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -13,6 +13,8 @@ pub enum Family {
     Condition,
     /// It says how to.
     Extra,
+    /// It finds what the others are about.
+    Selector,
 }
 
 /// A kind of box.
@@ -31,6 +33,8 @@ pub enum BoxKind {
     },
     /// An extra.
     Extra(ExtraKind),
+    /// A selector.
+    Selector(SelectorKind),
 }
 
 /// What a trigger waits for.
@@ -62,6 +66,10 @@ pub enum TriggerKind {
     Enters,
     /// Somebody leaves.
     Leaves,
+    /// A piece that wired moves runs into somebody.
+    Collides,
+    /// A signal comes to an antenna.
+    Signalled,
 }
 
 /// What an effect does.
@@ -87,6 +95,30 @@ pub enum EffectKind {
     Call,
     /// The same, when the conditions are not met.
     CallOtherwise,
+    /// It puts furniture back the way it was when the box was set.
+    Restore,
+    /// It moves furniture by a square, and turns it.
+    Move,
+    /// It has furniture go after people.
+    Chase,
+    /// It has furniture run from people.
+    Flee,
+    /// It has furniture go on in one direction until something is in the way.
+    Patrol,
+    /// It moves the furniture that set the trigger off next to other furniture.
+    Join,
+    /// It moves furniture some squares along the walls.
+    Shift,
+    /// It raises or lowers furniture.
+    Raise,
+    /// It moves furniture all together to where somebody or something is.
+    MoveTogether,
+    /// It moves furniture by a square, all together.
+    StepTogether,
+    /// It sends a signal to antennas.
+    Signal,
+    /// The same, when the conditions are not met.
+    SignalOtherwise,
 }
 
 /// What a condition looks at.
@@ -108,6 +140,8 @@ pub enum CheckKind {
     Crowd,
     /// Whether furniture is the same as other furniture.
     Alike,
+    /// Whether so much furniture or so many people have been found.
+    Count,
 }
 
 /// What an extra changes.
@@ -123,41 +157,156 @@ pub enum ExtraKind {
     InOrder,
     /// How often the stack may go off.
     Limit,
+    /// Furniture that is moved is put down where it goes, and does not slide there.
+    Still,
+    /// How long it takes to slide there.
+    Pace,
+    /// People go along with the furniture they are on.
+    Carry,
+    /// What furniture that is moved goes through, and what stops it.
+    Physics,
+    /// The curve it slides along.
+    Curve,
+    /// Furniture that is moved is thrown.
+    Throw,
+    /// Only some of the furniture that was found is left.
+    FilterFurni,
+    /// Only some of the people who were found are left.
+    FilterPeople,
+}
+
+/// What a selector finds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SelectorKind {
+    /// Furniture in part of the room.
+    FurniIn,
+    /// People in part of the room.
+    PeopleIn,
+    /// Furniture on some squares around somebody or something.
+    FurniNear,
+    /// People on some squares around somebody or something.
+    PeopleNear,
+    /// Furniture like some other.
+    Alike,
+    /// Furniture at some height.
+    High,
+    /// Furniture where other furniture is.
+    OnFurni,
+    /// People where furniture is.
+    PeopleOnFurni,
+    /// The furniture that was picked for it.
+    These,
+    /// The furniture that came along with a signal.
+    FurniSignalled,
+    /// The people that came along with a signal.
+    PeopleSignalled,
+    /// Some sorts of people.
+    Sorts,
+    /// Whoever plays a game.
+    Players,
+    /// Whoever does something.
+    Doing,
+    /// Whoever has one of some names.
+    Named,
+    /// Whoever has something in their hand.
+    Holding,
+    /// Whoever is in a group.
+    Members,
+    /// What the selectors in other stacks find.
+    Elsewhere,
 }
 
 /// The sources furniture may come from in an effect or a condition.
-const ANY_FURNI: &[FurniSource] = &[
-    FurniSource::Trigger,
-    FurniSource::Picked,
-    FurniSource::Selector,
-    FurniSource::Signal,
+const ANY_FURNI: &[i32] = &[
+    FurniSource::Trigger.number(),
+    FurniSource::Picked.number(),
+    FurniSource::Selector.number(),
+    FurniSource::Signal.number(),
 ];
 
 /// The sources furniture may come from in a trigger, which itself says what set it off.
-const TRIGGER_FURNI: &[FurniSource] = &[FurniSource::Picked, FurniSource::Selector];
+const TRIGGER_FURNI: &[i32] = &[FurniSource::Picked.number(), FurniSource::Selector.number()];
 
 /// The sources furniture may come from where two lots are compared.
-const EITHER_FURNI: &[FurniSource] = &[
-    FurniSource::Trigger,
-    FurniSource::Picked,
-    FurniSource::SecondPicks,
-    FurniSource::Selector,
-    FurniSource::Signal,
+const EITHER_FURNI: &[i32] = &[
+    FurniSource::Trigger.number(),
+    FurniSource::Picked.number(),
+    FurniSource::SecondPicks.number(),
+    FurniSource::Selector.number(),
+    FurniSource::Signal.number(),
 ];
 
+/// The sources the client offers where it can be all furniture in the room as well. It has some among them
+/// that come to nothing: nothing is picked for such a box.
+const ALL_FURNI: &[i32] = &[
+    FurniSource::Trigger.number(),
+    FurniSource::Picked.number(),
+    FurniSource::SecondPicks.number(),
+    FurniSource::Selector.number(),
+    FurniSource::Signal.number(),
+    WHOLE_ROOM,
+];
+
+/// The sources furniture may come from where nothing has been found yet.
+const FOUND_FURNI: &[i32] = &[
+    FurniSource::Trigger.number(),
+    FurniSource::Picked.number(),
+    FurniSource::Signal.number(),
+];
+
+/// The sources furniture may come from where it is counted, and nothing can be picked for it.
+const COUNTED_FURNI: &[i32] = &[
+    FurniSource::Trigger.number(),
+    FurniSource::Selector.number(),
+    FurniSource::Signal.number(),
+];
+
+/// The sources people may come from.
+const ANY_PEOPLE: Lot = Lot {
+    allowed: &[
+        UserSource::Trigger.number(),
+        UserSource::Selector.number(),
+        UserSource::Signal.number(),
+    ],
+    usual: UserSource::Trigger.number(),
+};
+
+/// The same, where it is usually whom selectors find.
+const CHOSEN_PEOPLE: Lot = Lot {
+    usual: UserSource::Selector.number(),
+    ..ANY_PEOPLE
+};
+
+/// The sources people may come from where nobody has been found yet.
+const FOUND_PEOPLE: Lot = Lot {
+    allowed: &[UserSource::Trigger.number(), UserSource::Signal.number()],
+    usual: UserSource::Trigger.number(),
+};
+
+/// The same as any, where it can be everybody in the room as well.
+const ALL_PEOPLE: Lot = Lot {
+    allowed: &[
+        UserSource::Trigger.number(),
+        UserSource::Selector.number(),
+        UserSource::Signal.number(),
+        WHOLE_ROOM,
+    ],
+    usual: WHOLE_ROOM,
+};
+
 /// How many pieces the client lets one pick for a box that is about furniture.
-const PICKS: i32 = 20;
+pub(super) const PICKS: i32 = 20;
 
 /// How many it lets one pick for some of those that are not, and do nothing with them.
 const IDLE_PICKS: i32 = 5;
 
-/// A lot of furniture a box is about.
+/// A lot of furniture or of people a box is about. Sources have the client's numbers here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Lot {
     /// The sources it may come from.
-    pub(super) allowed: &'static [FurniSource],
+    pub(super) allowed: &'static [i32],
     /// Where it comes from unless somebody says otherwise.
-    pub(super) usual: FurniSource,
+    pub(super) usual: i32,
 }
 
 /// What the client has to know about a kind of box, whatever one of them is set to.
@@ -169,8 +318,8 @@ pub(super) struct Traits {
     pub(super) picks: i32,
     /// The lots of furniture the client offers sources for.
     pub(super) furni: &'static [Lot],
-    /// Whether the client offers sources for people.
-    pub(super) has_people: bool,
+    /// The people the client offers sources for, if it does.
+    pub(super) people: Option<Lot>,
     /// Whether what is offered includes things on the wall.
     pub(super) offers_walls: bool,
     /// The numbers its form starts with, where the client has to be told.
@@ -185,7 +334,7 @@ impl Traits {
             code,
             picks,
             furni: &[],
-            has_people: false,
+            people: None,
             offers_walls: false,
             numbers: &[],
             quantifier: 0,
@@ -196,11 +345,23 @@ impl Traits {
         Self { furni, ..self }
     }
 
-    const fn and_people(self) -> Self {
+    const fn and(self, people: Lot) -> Self {
         Self {
-            has_people: true,
+            people: Some(people),
             ..self
         }
+    }
+
+    const fn and_people(self) -> Self {
+        self.and(ANY_PEOPLE)
+    }
+
+    const fn and_everybody(self) -> Self {
+        self.and(ALL_PEOPLE)
+    }
+
+    const fn starting_with(self, numbers: &'static [i32]) -> Self {
+        Self { numbers, ..self }
     }
 
     const fn and_walls(self) -> Self {
@@ -213,28 +374,82 @@ impl Traits {
     /// Whether things on the wall can be picked. Where the client is offered no sources at all, it
     /// goes by the box itself, and they can.
     pub(super) const fn takes_walls(self) -> bool {
-        self.offers_walls || (self.furni.is_empty() && !self.has_people)
+        self.offers_walls || (self.furni.is_empty() && self.people.is_none())
     }
 }
 
 const TRIGGER_LOT: &[Lot] = &[Lot {
     allowed: TRIGGER_FURNI,
-    usual: FurniSource::Picked,
+    usual: FurniSource::Picked.number(),
 }];
 
 const ONE_LOT: &[Lot] = &[Lot {
     allowed: ANY_FURNI,
-    usual: FurniSource::Picked,
+    usual: FurniSource::Picked.number(),
 }];
 
 const TWO_LOTS: &[Lot] = &[
     Lot {
         allowed: EITHER_FURNI,
-        usual: FurniSource::Trigger,
+        usual: FurniSource::Trigger.number(),
     },
     Lot {
         allowed: EITHER_FURNI,
-        usual: FurniSource::Picked,
+        usual: FurniSource::Picked.number(),
+    },
+];
+
+/// What a selector starts from, and what a filter leaves some of.
+const FOUND_LOT: &[Lot] = &[Lot {
+    allowed: FOUND_FURNI,
+    usual: FurniSource::Picked.number(),
+}];
+
+/// What is counted.
+const COUNTED_LOT: &[Lot] = &[Lot {
+    allowed: COUNTED_FURNI,
+    usual: FurniSource::Selector.number(),
+}];
+
+/// The antennas a signal goes to, and what goes along.
+const SIGNAL_LOTS: &[Lot] = &[
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Selector.number(),
+    },
+];
+
+/// What has the variable that says how high a jump is.
+const HOLDER_LOT: &[Lot] = &[Lot {
+    allowed: ANY_FURNI,
+    usual: FurniSource::Trigger.number(),
+}];
+
+/// What is moved, and where to.
+const FLOCK_LOTS: &[Lot] = &[
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Trigger.number(),
+    },
+];
+
+/// What is gone through, and what stops a piece.
+const WHOLE_LOTS: &[Lot] = &[
+    Lot {
+        allowed: ALL_FURNI,
+        usual: WHOLE_ROOM,
+    },
+    Lot {
+        allowed: ALL_FURNI,
+        usual: WHOLE_ROOM,
     },
 ];
 
@@ -254,6 +469,8 @@ impl TriggerKind {
             Self::AtLong => Traits::of(1004, IDLE_PICKS),
             Self::Enters => Traits::of(7, IDLE_PICKS),
             Self::Leaves => Traits::of(23, IDLE_PICKS),
+            Self::Collides => Traits::of(11, PICKS),
+            Self::Signalled => Traits::of(17, PICKS),
         }
     }
 }
@@ -270,6 +487,36 @@ impl EffectKind {
             Self::Kick => Traits::of(19, IDLE_PICKS).and_people(),
             Self::Call => Traits::of(18, PICKS),
             Self::CallOtherwise => Traits::of(36, PICKS),
+            Self::Restore => Traits {
+                numbers: &[0; 4],
+                ..Traits::of(3, PICKS).about(ONE_LOT)
+            },
+            Self::Move => Traits {
+                numbers: &[0; 2],
+                ..Traits::of(4, PICKS)
+            },
+            Self::Chase => Traits::of(11, PICKS),
+            Self::Flee => Traits::of(12, PICKS),
+            Self::Patrol => Traits::of(13, PICKS),
+            Self::Join => Traits::of(16, PICKS),
+            Self::Shift => Traits {
+                numbers: &[0; 2],
+                ..Traits::of(33, PICKS).about(ONE_LOT).and_walls()
+            },
+            Self::Raise => Traits::of(29, PICKS),
+            Self::MoveTogether => Traits::of(57, PICKS)
+                .about(FLOCK_LOTS)
+                .and_people()
+                .and_walls(),
+            Self::StepTogether => Traits::of(1154, PICKS),
+            Self::Signal => Traits::of(30, PICKS)
+                .about(SIGNAL_LOTS)
+                .and(CHOSEN_PEOPLE)
+                .starting_with(&[0; 2]),
+            Self::SignalOtherwise => Traits::of(37, PICKS)
+                .about(SIGNAL_LOTS)
+                .and(CHOSEN_PEOPLE)
+                .starting_with(&[0; 2]),
         }
     }
 }
@@ -291,6 +538,7 @@ impl CheckKind {
             (Self::Crowd, true) => 16,
             (Self::Covered, true) => 18,
             (Self::Alike, true) => 19,
+            (Self::Count, _) => 38,
         };
         match self {
             Self::Matches => Traits {
@@ -312,6 +560,10 @@ impl CheckKind {
                 ..Traits::of(code, IDLE_PICKS)
             },
             Self::Crowd => Traits::of(code, IDLE_PICKS),
+            Self::Count => Traits::of(code, PICKS)
+                .about(COUNTED_LOT)
+                .and(CHOSEN_PEOPLE)
+                .starting_with(&[0, 5, 0]),
         }
     }
 }
@@ -324,6 +576,48 @@ impl ExtraKind {
             Self::Unseen => Traits::of(2, 0),
             Self::Limit => Traits::of(5, 0),
             Self::InOrder => Traits::of(17, 0),
+            Self::Still => Traits::of(6, 0),
+            Self::Pace => Traits::of(9, 0),
+            Self::Carry => Traits::of(8, 0).and_everybody(),
+            Self::Physics => Traits::of(7, 0).about(WHOLE_LOTS).and_everybody(),
+            Self::Curve => Traits {
+                numbers: &[0, 160, -20],
+                ..Traits::of(22, PICKS).about(HOLDER_LOT).and_people()
+            },
+            Self::Throw => Traits::of(21, PICKS),
+            Self::FilterFurni => Traits::of(10, 0)
+                .about(FOUND_LOT)
+                .and(FOUND_PEOPLE)
+                .starting_with(&[10, 0, 1]),
+            Self::FilterPeople => Traits::of(11, 0)
+                .about(FOUND_LOT)
+                .and(FOUND_PEOPLE)
+                .starting_with(&[10, 0, 1]),
+        }
+    }
+}
+
+impl SelectorKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Alike => Traits::of(0, PICKS).about(FOUND_LOT).and_walls(),
+            Self::These => Traits::of(1, PICKS),
+            Self::Sorts => Traits::of(2, 0),
+            Self::Players => Traits::of(3, 0),
+            Self::OnFurni => Traits::of(4, PICKS).about(FOUND_LOT),
+            Self::FurniSignalled => Traits::of(5, 0),
+            Self::FurniNear => Traits::of(6, 0).about(FOUND_LOT).and(FOUND_PEOPLE),
+            Self::FurniIn => Traits::of(7, 0),
+            Self::PeopleOnFurni => Traits::of(8, PICKS).about(FOUND_LOT),
+            Self::Doing => Traits::of(9, 0),
+            Self::PeopleSignalled => Traits::of(10, 0),
+            Self::Named => Traits::of(11, 0),
+            Self::PeopleNear => Traits::of(12, 0).about(FOUND_LOT).and(FOUND_PEOPLE),
+            Self::PeopleIn => Traits::of(13, 0),
+            Self::Holding => Traits::of(14, 0),
+            Self::Members => Traits::of(15, 0),
+            Self::High => Traits::of(16, 0),
+            Self::Elsewhere => Traits::of(19, PICKS).about(FOUND_LOT),
         }
     }
 }
@@ -342,6 +636,7 @@ impl BoxKind {
                 check_named(name).map(|(what, is_negated)| Self::Condition { what, is_negated })
             }
             "xtra" => extra_named(name).map(Self::Extra),
+            "slc" => selector_named(name).map(Self::Selector),
             _ => None,
         }
     }
@@ -354,6 +649,7 @@ impl BoxKind {
             Self::Effect(_) => Family::Effect,
             Self::Condition { .. } => Family::Condition,
             Self::Extra(_) => Family::Extra,
+            Self::Selector(_) => Family::Selector,
         }
     }
 
@@ -363,6 +659,7 @@ impl BoxKind {
             Self::Effect(kind) => kind.traits(),
             Self::Condition { what, is_negated } => what.traits(is_negated),
             Self::Extra(kind) => kind.traits(),
+            Self::Selector(kind) => kind.traits(),
         }
     }
 }
@@ -384,6 +681,8 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "at_time_long" => TriggerKind::AtLong,
         "enter_room" => TriggerKind::Enters,
         "leave_room" | "user_exits_room" => TriggerKind::Leaves,
+        "collision" => TriggerKind::Collides,
+        "recv_signal" => TriggerKind::Signalled,
         _ => return None,
     })
 }
@@ -404,6 +703,22 @@ fn effect_named(name: &str) -> Option<EffectKind> {
             EffectKind::Call
         }
         "neg_call_stacks" | "neg_call_stack" => EffectKind::CallOtherwise,
+        "match_to_sshot" | "match_to_sshot_new" | "open_gates" | "set_state" | "set_trg_state" => {
+            EffectKind::Restore
+        }
+        "move_rotate" | "cnd_move_rotate" | "move_furni_from_stack" | "move_rotate_no_under" => {
+            EffectKind::Move
+        }
+        "chase" => EffectKind::Chase,
+        "flee" | "dont_chase" | "dont_chase_top" => EffectKind::Flee,
+        "move_to_dir" | "allign_furni_stack" => EffectKind::Patrol,
+        "move_furni_to" | "cnd_move_furni" => EffectKind::Join,
+        "rel_mov" => EffectKind::Shift,
+        "set_altitude" | "lower_furni" | "raise_furni" => EffectKind::Raise,
+        "move_furni_as_group" => EffectKind::MoveTogether,
+        "move_group_step" => EffectKind::StepTogether,
+        "send_signal" => EffectKind::Signal,
+        "neg_send_signal" => EffectKind::SignalOtherwise,
         _ => return None,
     })
 }
@@ -432,6 +747,7 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "not_user_count" => (CheckKind::Crowd, true),
         "stuff_is" | "trgr_stuff_matches" => (CheckKind::Alike, false),
         "not_stuff_is" => (CheckKind::Alike, true),
+        "slc_quantity" => (CheckKind::Count, false),
         _ => return None,
     })
 }
@@ -443,6 +759,38 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "or_eval" | "condition_change" | "one_condition" => ExtraKind::OrEval,
         "exec_in_order" => ExtraKind::InOrder,
         "execution_limit" => ExtraKind::Limit,
+        "mov_no_animation" => ExtraKind::Still,
+        "anim_time" => ExtraKind::Pace,
+        "mov_carry_users" => ExtraKind::Carry,
+        "mov_physics" => ExtraKind::Physics,
+        "mov_curve" => ExtraKind::Curve,
+        "rotate_to_dir" => ExtraKind::Throw,
+        "filter_furni" => ExtraKind::FilterFurni,
+        "filter_users" | "filter_user" => ExtraKind::FilterPeople,
+        _ => return None,
+    })
+}
+
+fn selector_named(name: &str) -> Option<SelectorKind> {
+    Some(match name {
+        "furni_area" => SelectorKind::FurniIn,
+        "users_area" => SelectorKind::PeopleIn,
+        "furni_neighborhood" => SelectorKind::FurniNear,
+        "users_neighborhood" => SelectorKind::PeopleNear,
+        "furni_bytype" => SelectorKind::Alike,
+        "furni_altitude" => SelectorKind::High,
+        "furni_onfurni" => SelectorKind::OnFurni,
+        "users_onfurni" => SelectorKind::PeopleOnFurni,
+        "furni_picks" => SelectorKind::These,
+        "furni_signal" => SelectorKind::FurniSignalled,
+        "users_signal" => SelectorKind::PeopleSignalled,
+        "users_bytype" => SelectorKind::Sorts,
+        "users_team" => SelectorKind::Players,
+        "users_byaction" => SelectorKind::Doing,
+        "users_byname" => SelectorKind::Named,
+        "users_handitem" => SelectorKind::Holding,
+        "users_group" => SelectorKind::Members,
+        "remote" => SelectorKind::Elsewhere,
         _ => return None,
     })
 }

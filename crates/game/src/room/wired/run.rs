@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
-use super::Job;
-use super::event::{Event, Who};
+use super::event::Event;
 use super::meter::CALL;
+use super::selection::Selection;
 use super::stack::{self, Laid, Scene, Stack};
-use crate::furniture::wired::{Deed, FurniSource, Picks, Trigger, UserSource};
+use super::{Job, Late};
+use crate::furniture::wired::{Deed, FurniSource, Picks, UserSource};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
 use crate::room::visitor::Client;
@@ -17,14 +18,17 @@ const DEEPEST: u32 = 10;
 /// How many squares one effect calls the stacks of, and how many stacks.
 const CALLED_AT_ONCE: usize = 20;
 
-/// How many pulses an effect rests after it has called stacks.
+/// How many pulses an effect rests after it has had other stacks go off.
 const REST_AFTER_CALL: u64 = 5;
+
+/// How many it rests after it has had furniture take a step.
+const REST_AFTER_STEP: u64 = 10;
 
 impl<C: Client> Room<C> {
     /// Has the stack of a trigger go off that has got what it waits for, or that another has called. Says
     /// whether it did.
-    pub(super) fn go_off(&mut self, scene: &Scene) -> bool {
-        if !self.wired.chain.admits() {
+    pub(super) fn go_off(&mut self, mut scene: Scene) -> bool {
+        if self.wired.chain.is_at_an_end() {
             return false;
         }
         let arrangement = &self.ground.arrangement;
@@ -35,29 +39,47 @@ impl<C: Client> Room<C> {
         let Some(trigger) = stack::trigger(&setup) else {
             return false;
         };
-        let by_time = matches!(trigger, Trigger::Every(..) | Trigger::At(..));
-        if !scene.is_called && !by_time && !self.is_somebody_there(&scene.event) {
+        let needs_somebody = !scene.is_called && trigger.needs_somebody();
+        if needs_somebody && !self.is_somebody_there(&scene.event) {
             return false;
         }
         let stack = Stack::at(lies.position, arrangement, &self.wired);
-        if stack.effects.is_empty() && !trigger.hides_line() {
+        if !stack.acts() && !trigger.hides_line() {
             return false;
         }
         if !scene.is_called {
             self.flash(scene.trigger);
         }
-        if !self.may_run(&stack) {
+        let work = stack.work(scene.depth);
+        if !self.may_run(&stack) || !self.wired.meter.has_time_for(work) {
+            return false;
+        }
+        let looked = stack.acts().then(|| self.select(&stack, &mut scene));
+        if looked.as_ref().is_some_and(|looked| !looked.suffices) {
             return false;
         }
 
-        let is_met = self.weigh(&stack, scene) != scene.is_negated;
+        let is_met = self.weigh(&stack, &scene) != scene.is_negated;
         let effects = stack.effects_if(is_met);
         if effects.is_empty() && !(is_met && trigger.hides_line()) {
             return false;
         }
-        if !self.wired.meter.admits_work(stack.work(scene.depth)) {
+        let found = &scene.selection;
+        let work = work.saturating_add(found.work(&scene.event));
+        if !self.wired.chain.admits(found.size(&scene.event)) || !self.wired.meter.admits_work(work)
+        {
             return false;
         }
+        self.light_up(&scene, &stack, looked.map(|looked| looked.selectors));
+        self.wired.news.begin(!stack.is_in_order());
+        self.set_going(&scene, &stack, effects);
+        self.wired.news.end();
+        true
+    }
+
+    /// Has the extras of a stack light up that goes off, and the selectors that have looked for it, unless
+    /// another stack has called it.
+    fn light_up(&mut self, scene: &Scene, stack: &Stack, selectors: Option<Vec<ItemId>>) {
         let now = self.wired.clock.now();
         if let Some((limit, _)) = stack.limit()
             && let Some(memory) = self.wired.memory(limit)
@@ -67,8 +89,11 @@ impl<C: Client> Room<C> {
         for (extra, _) in &stack.extras {
             self.flash(*extra);
         }
-        self.set_going(scene, &stack, effects);
-        true
+        if !scene.is_called {
+            for selector in selectors.into_iter().flatten() {
+                self.flash_selector(selector);
+            }
+        }
     }
 
     /// Whether a stack has not gone off as often as it may already.
@@ -125,7 +150,12 @@ impl<C: Client> Room<C> {
                 self.flash(id);
             }
             let due = self.wired.clock.after(delay);
-            self.wired.plan(due, Job::Act(Box::new(scene.clone()), ids));
+            let late = Late {
+                scene: scene.clone(),
+                effects: ids,
+                needs: stack.essentials(),
+            };
+            self.wired.plan(due, Job::Act(Box::new(late)));
         }
     }
 
@@ -158,6 +188,7 @@ impl<C: Client> Room<C> {
     /// Has effects go off that have waited for it. They have lit up already.
     pub(super) fn act_late(&mut self, scene: &Scene, effects: &[ItemId]) {
         let is_somebody_there = self.is_somebody_there(&scene.event);
+        self.wired.news.begin(false);
         for &id in effects {
             let needs_somebody = self
                 .wired
@@ -168,6 +199,7 @@ impl<C: Client> Room<C> {
                 self.act(scene, id, false);
             }
         }
+        self.wired.news.end();
     }
 
     /// Has an effect go off, unless it has just done so.
@@ -179,8 +211,9 @@ impl<C: Client> Room<C> {
         let Some(effect) = stack::effect(&setup) else {
             return;
         };
-        let rest = match effect.deed {
-            Deed::Call { .. } => REST_AFTER_CALL,
+        let rest = match &effect.deed {
+            Deed::Call { .. } | Deed::Signal { .. } => REST_AFTER_CALL,
+            deed if deed.is_step() => REST_AFTER_STEP,
             _ => 0,
         };
         if !placed.memory.may_act(&self.wired.clock, rest) {
@@ -224,41 +257,35 @@ impl<C: Client> Room<C> {
             .take(CALLED_AT_ONCE)
             .collect();
 
+        let found = &scene.selection;
+        let furni = found
+            .furni
+            .sought()
+            .map_or(FurniSource::Trigger, |_| FurniSource::Selector);
+        let people = found
+            .people
+            .sought()
+            .map_or(UserSource::Trigger, |_| UserSource::Selector);
+        let furni = if furni == FurniSource::Trigger && scene.event.item.is_none() {
+            Vec::new()
+        } else {
+            self.furniture_from(furni, [].into_iter(), scene)
+        };
+        let selection = Selection::passed_on(furni, self.people_for(people, scene));
         for trigger in triggers {
             if !self.wired.meter.admits_call() || !self.wired.meter.admits_work(CALL) {
                 return;
             }
             let event = Event::new(scene.event.cause, scene.event.who).by_wired();
-            self.go_off(&Scene {
-                trigger,
-                event,
+            let firing = self.wired.next_firing();
+            self.go_off(Scene {
                 is_called: true,
                 is_negated,
                 depth: scene.depth + 1,
+                selection: selection.clone(),
+                ..Scene::new(trigger, event, firing)
             });
         }
-    }
-
-    /// The furniture a box is about, as far as it is in the room.
-    pub(super) fn furniture_for(&self, picks: &Picks, scene: &Scene) -> Vec<ItemId> {
-        let is_here = |id: &ItemId| self.ground.arrangement.item(*id).is_some();
-        match picks.source {
-            FurniSource::Trigger | FurniSource::SecondPicks => {
-                let source = scene.event.item.unwrap_or(scene.trigger);
-                Some(source).into_iter().filter(is_here).collect()
-            }
-            FurniSource::Picked => picks.items.iter().copied().filter(is_here).collect(),
-            FurniSource::Selector | FurniSource::Signal => Vec::new(),
-        }
-    }
-
-    /// The people a box is about, as far as they are in the room.
-    pub(super) fn people_for(&self, users: UserSource, scene: &Scene) -> Vec<Who> {
-        let who = scene.event.who;
-        who.into_iter()
-            .filter(|_| users == UserSource::Trigger)
-            .filter(|&who| self.unit_of(who).is_some())
-            .collect()
     }
 }
 

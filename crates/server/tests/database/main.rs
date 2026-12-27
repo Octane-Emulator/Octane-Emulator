@@ -252,6 +252,22 @@ fn only_the_very_same_ticket_will_do_and_only_once() {
 }
 
 #[test]
+fn an_account_has_the_groups_somebody_is_in() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run(
+        "INSERT INTO guilds_members (guild_id, user_id, level_id)
+    VALUES (9, 7, 2), (3, 7, 0), (4, 7, 3), (5, 8, 1), (9, 7, 1);",
+    );
+    let ticket = ticket("Ticket-7");
+    let Login::Known(account) = hotel.store.redeem(&ticket, &caller(), NOW).unwrap() else {
+        panic!("they are not known");
+    };
+    // They have only asked to be in the fourth, and somebody else is in the fifth.
+    assert_eq!(account.guilds, [3, 9]);
+}
+
+#[test]
 fn of_two_who_hold_the_same_ticket_one_gets_in() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(PEOPLE);

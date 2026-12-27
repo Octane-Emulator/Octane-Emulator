@@ -6,7 +6,7 @@ use std::sync::Arc;
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, TxOpts, params};
 use polaris_game::furniture::{
-    Kind, Lights, Limited, Mount, Nature, Record, Service, Shuffle, Spot,
+    Drawing, Kind, Lights, Limited, Mount, Nature, Record, Service, Shuffle, Spot,
 };
 use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
@@ -230,6 +230,7 @@ fn article(row: &mut Columns) -> Result<Article, StoreError> {
                 effect_on_women,
                 shuffle: Shuffle::parse(&details),
             },
+            drawing: Drawing::default(),
             name,
         }),
         details,

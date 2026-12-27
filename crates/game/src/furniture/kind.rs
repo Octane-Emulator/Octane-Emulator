@@ -59,7 +59,7 @@ pub enum Shown {
     Number,
     /// What comes before a semicolon.
     BeforeSemicolon,
-    /// Whether it is lit: `1` if that is its state, and `0` if it is anything else.
+    /// Whether it is lit, and in which colour: a state from `1` up to `5`, and `0` if it is anything else.
     Lamp,
     /// The card on a gift.
     Gift,
@@ -168,6 +168,8 @@ pub enum Nature {
     Dimmer,
     /// It leads to another like it.
     Teleporter(Teleporter),
+    /// A statue with what somebody has promised to achieve. Its state is that promise.
+    Promise,
     /// Something pets have a use for.
     ForPets(PetFixture),
     /// A switch that keeps the pets of the room from strolling about while it is on.
@@ -176,6 +178,8 @@ pub enum Nature {
     Shuffled,
     /// A switch that keeps everybody from rolling the dice of the room while it is on.
     DiceStop,
+    /// An antenna, which signals come to.
+    Antenna,
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
 }
@@ -235,6 +239,8 @@ impl Nature {
             "wf_room_linker" => Self::Teleporter(Teleporter::Linker),
             "random_state" => Self::Shuffled,
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
+            "antenna" => Self::Antenna,
+            "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),
             "pet_food" => Self::ForPets(PetFixture::Food),
             "pet_drink" => Self::ForPets(PetFixture::Drink),
@@ -271,8 +277,28 @@ pub struct Kind {
     /// A number the client is told of when the piece is put down. Hardly any kind has another than
     /// one.
     pub extra: i32,
-    /// Whether wired leaves its state alone, for it stands for something.
-    pub resists_wired: bool,
+    /// What wired may do with its state.
+    pub yields: Yields,
+}
+
+/// What wired may do with the state of furniture, which may stand for something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Yields {
+    /// Whether it may put it in another state.
+    pub to_change: bool,
+    /// Whether it may put it back in a state it was in.
+    pub to_restoring: bool,
+}
+
+impl Yields {
+    const ALL: Self = Self {
+        to_change: true,
+        to_restoring: true,
+    };
+    const NOTHING: Self = Self {
+        to_change: false,
+        to_restoring: false,
+    };
 }
 
 /// What most furniture is: walked on when its definition allows it, and used to change its look.
@@ -287,7 +313,7 @@ const PLAIN: Kind = Kind {
     helper: None,
     is_one_high: false,
     extra: 1,
-    resists_wired: false,
+    yields: Yields::ALL,
 };
 
 /// Furniture that does something of its own when it is used, which it does not do yet.
@@ -313,7 +339,7 @@ const WIRED: Kind = Kind {
     nature: Nature::Wired(None),
     usage: Usage::Rights,
     shown: Shown::Lamp,
-    resists_wired: true,
+    yields: Yields::NOTHING,
     ..FLAT
 };
 
@@ -384,7 +410,7 @@ type NamedKind = (&'static str, fn(&str) -> bool);
 
 /// The behaviours some furniture has because of what it is called, whatever the catalogue says: old
 /// catalogues list all of these as `default`.
-const BY_ITEM_NAME: [NamedKind; 10] = [
+const BY_ITEM_NAME: [NamedKind; 11] = [
     ("pet_food", |name| {
         name.starts_with("petfood")
             || name.starts_with("goodie")
@@ -407,6 +433,9 @@ const BY_ITEM_NAME: [NamedKind; 10] = [
     ("breeding_nest", |name| name.starts_with("pet_breeding_")),
     ("monsterplant_seed", |name| name.starts_with("mnstr_seed")),
     ("badge_display", |name| name.starts_with("badge_display")),
+    ("achievement_resolution", |name| {
+        name.contains("_resolution") || matches!(name, "ny2013_res" | "ny2013_extrares")
+    }),
     ("wf_trg_at_given_time", |name| {
         name == "wf_proto_trg_at_given_time"
     }),
@@ -418,6 +447,9 @@ const BY_ITEM_NAME: [NamedKind; 10] = [
     }),
 ];
 
+/// Boxes that are listed with the behaviour of another, by their item name, and that behaviour.
+const VARIANTS: [(&str, &str); 1] = [("wf_act_move_group_step", "wf_act_move_furni_as_group")];
+
 impl Kind {
     /// The kind of a piece of furniture, by the name of its behaviour and what it is called itself.
     ///
@@ -425,7 +457,11 @@ impl Kind {
     /// item name.
     #[must_use]
     pub fn of(behaviour: &str, public_name: &str, item_name: &str) -> Self {
-        let behaviour = behaviour.trim().to_ascii_lowercase();
+        let mut behaviour = behaviour.trim().to_ascii_lowercase();
+        let item_name = item_name.trim().to_ascii_lowercase();
+        if VARIANTS.contains(&(item_name.as_str(), behaviour.as_str())) {
+            behaviour.clone_from(&item_name);
+        }
         if !matches!(behaviour.as_str(), "" | "default") {
             return Self::named(&behaviour);
         }
@@ -438,7 +474,6 @@ impl Kind {
             }
         }
 
-        let item_name = item_name.trim().to_ascii_lowercase();
         let without_colour = item_name.split('*').next().unwrap_or_default();
         [item_name.as_str(), without_colour]
             .into_iter()
@@ -461,6 +496,15 @@ impl Kind {
         is_busy || is_plaything || matches!(self.tread, Tread::Plate { .. } | Tread::Costume)
     }
 
+    /// The state a piece begins in that has been saved in this one: a lamp is out, however it was left.
+    #[must_use]
+    pub fn begins_in(self, saved: String) -> String {
+        if self.shown == Shown::Lamp {
+            return "0".to_owned();
+        }
+        saved
+    }
+
     /// The kind a behaviour's name stands for. A name nobody knows is plain furniture.
     #[must_use]
     pub fn named(behaviour: &str) -> Self {
@@ -478,11 +522,83 @@ impl Kind {
             .unwrap_or(PLAIN);
         Self {
             nature: Nature::of(behaviour).unwrap_or(kind.nature),
-            resists_wired: kind.resists_wired || resists_wired(behaviour),
+            yields: Yields {
+                to_change: kind.yields.to_change && !resists_wired(behaviour),
+                to_restoring: RESTORABLE.binary_search(&behaviour).is_ok(),
+            },
             ..kind
         }
     }
 }
+
+/// The behaviours of furniture that wired may put back in a state it was in, in the order of the alphabet.
+/// A state it can toggle is not always one of these: a teleport's says who is in it.
+const RESTORABLE: [&str; 64] = [
+    "achievement_resolution",
+    "antenna",
+    "battlebanzai_puck",
+    "blackhole",
+    "club_gate",
+    "colorplate",
+    "conf_area_hide",
+    "conf_camera_disable",
+    "conf_chooser_disable",
+    "conf_dice_disable",
+    "conf_doorkick_disable",
+    "conf_handitem_block",
+    "conf_hidewired",
+    "conf_invis_control",
+    "conf_kickwars_enable",
+    "conf_pet_movement_disable",
+    "conf_queue_speed",
+    "conf_wired_disable",
+    "default",
+    "effect_gate",
+    "effect_giver",
+    "effect_tile",
+    "effect_tile_group",
+    "effect_toggle",
+    "football",
+    "fx_box",
+    "game_timer",
+    "game_upcounter",
+    "gate",
+    "guild_furni",
+    "guild_gate",
+    "gym_equipment",
+    "handitem",
+    "handitem_tile",
+    "multiheight",
+    "plants",
+    "pressureplate",
+    "pressureplate_group",
+    "pyramid",
+    "random_state",
+    "rebug_football",
+    "recolorable",
+    "room_invisible_click_tile",
+    "room_o_matic",
+    "snowboard_slope",
+    "sticky_pole",
+    "switch",
+    "switch_remote_control",
+    "talking_furni",
+    "tent",
+    "totem_head",
+    "totem_leg",
+    "totem_planet",
+    "trap",
+    "water_can",
+    "wf_blob",
+    "wf_conf_area_hide",
+    "wf_conf_dice_disable",
+    "wf_conf_doorkick_disable",
+    "wf_conf_handitem_block",
+    "wf_conf_hidewired",
+    "wf_conf_invis_control",
+    "wf_conf_queue_speed",
+    "wf_conf_wired_disable",
+];
 
 /// Whether the state of furniture with some behaviour stands for something that wired is not to touch: a
 /// score, what is in it, or whom it belongs to.
@@ -722,7 +838,7 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
         },
         "information_terminal" => used_by(Usage::Everybody, special(SOLID)),
         "background_toner" => used_by(Usage::Rights, special(IDLE)),
-        "plants" => special(IDLE),
+        "achievement_resolution" | "plants" => special(IDLE),
         "recolorable" => Kind {
             has_heights: true,
             ..special(IDLE)
@@ -757,10 +873,27 @@ fn idle(behaviour: &str) -> Option<Kind> {
         },
         "external_image" | "jukebox" | "wf_link" => SOLID,
         "musicdisc" => Kind { extra: 0, ..SOLID },
-        "antenna" | "fireworks" | "fx_box" | "mystery_box" | "mystery_key" | "nest"
-        | "room_o_matic" | "sticky_pole" | "tent" | "totem_head" | "totem_leg" | "totem_planet"
-        | "viking_cotie" | "water_can" | "wf_blob" => IDLE,
+        "antenna" => PLAIN,
+        "fireworks" | "fx_box" | "mystery_box" | "mystery_key" | "nest" | "room_o_matic"
+        | "sticky_pole" | "tent" | "totem_head" | "totem_leg" | "totem_planet" | "viking_cotie"
+        | "water_can" | "wf_blob" => IDLE,
         name if name.starts_with("wf_ui_") => SOLID,
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Kind;
+
+    #[test]
+    fn a_box_listed_with_the_behaviour_of_another_is_known_by_its_name() {
+        let listed = |name| Kind::of("wf_act_move_furni_as_group", "", name);
+        assert_eq!(
+            listed("WF_ACT_MOVE_GROUP_STEP"),
+            Kind::named("wf_act_move_group_step")
+        );
+        assert_eq!(listed("a_box"), Kind::named("wf_act_move_furni_as_group"));
+        assert_ne!(listed("a_box"), listed("wf_act_move_group_step"));
+    }
 }

@@ -477,6 +477,11 @@ impl Hotel {
             .inspect_err(|error| tracing::error!(room, %error, "what is in it is not known"))
             .ok()
             .filter(|_| !self.deleted.contains(&room));
+        if let Some(interior) = &interior {
+            let furniture = interior.arrangement.floor_items();
+            self.studio
+                .show(furniture.map(|item| &item.item.definition));
+        }
         for id in self.openings.remove(&room).unwrap_or_default() {
             let Some(session) = self.sessions.get_mut(&id) else {
                 continue;
@@ -588,6 +593,7 @@ impl Hotel {
             ears: chat::ears(&guest.account),
             words: guest.words.clone(),
             wired: self.house.wired.pass(&room, standing, &guest.account),
+            understands: guest.understands,
             effect: guest.effect,
             pace: if guest.walks_fast {
                 Pace::Fast

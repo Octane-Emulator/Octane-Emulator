@@ -26,7 +26,7 @@ use std::net::IpAddr;
 use std::time::Instant;
 
 use polaris_game::room::pet::Words;
-use polaris_game::{Bot, Item, ItemId, Pet, Rights, VisitId};
+use polaris_game::{Bot, Item, ItemId, Pet, Rights, Understanding, VisitId};
 use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
@@ -108,6 +108,8 @@ pub(crate) struct Guest {
     pub(crate) pets: Inventory<Pet>,
     /// What they call what pets can do, as their client has it.
     pub(crate) words: Words,
+    /// What their client understands of what wired does.
+    pub(crate) understands: Understanding,
     /// The room they last asked for, and when.
     pub(crate) last_asked: Option<(i32, Instant)>,
     /// How much they have been saying.
@@ -152,6 +154,7 @@ impl Guest {
             bots: Inventory::default(),
             pets: Inventory::default(),
             words: Words::default(),
+            understands: Understanding::default(),
             last_asked: None,
             pace: Pace::default(),
             effect: 0,

@@ -3,15 +3,19 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::Census;
-use crate::furniture::wired::{Family, Fault, Form, Setup, Trigger, sheet};
-use crate::furniture::{Item, ItemId, Nature};
+use super::{Census, selection};
+use crate::furniture::wired::sheet::{self, Around};
+use crate::furniture::wired::{Family, Fault, Form, Setup};
+use crate::furniture::{Item, ItemId, Nature, packet};
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
 
 /// The state of a box that is not lit.
 pub(in crate::room) const DARK: &str = "0";
+
+/// The state of a selector that is not lit, if it leaves only some of what the others have found.
+const DARK_FILTER: &str = "3";
 
 impl<C: Client> Room<C> {
     /// The room with its boxes set as they were when it closed. One that nobody has set has none of these.
@@ -87,11 +91,11 @@ impl<C: Client> Room<C> {
         else {
             return false;
         };
-        let hears = arrangement.at(item.position).any(|beside| {
-            let setup = self.wired.setup(beside.item.id);
-            setup.is_some_and(|setup| matches!(**setup, Setup::Trigger(Trigger::Says(_))))
-        });
-        let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, hears, arrangement);
+        let beside = arrangement.at(item.position);
+        let beside = beside.filter_map(|beside| self.wired.setup(beside.item.id));
+        let all = self.wired.boxes.values().map(|placed| &*placed.setup);
+        let around = Around::of(&placed.setup, beside.map(|setup| &**setup), all);
+        let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, around, arrangement);
         self.tell_one(visit, sheet);
         true
     }
@@ -112,6 +116,7 @@ impl<C: Client> Room<C> {
                 self.wired.install(id, setup.clone(), false);
                 self.ledger.enter(Entry::Wired(id, Box::new(setup)));
                 self.tell_one(visit, sheet::saved());
+                self.rest_selector(id);
             }
             Ok(None) => {}
             Err(fault) => {
@@ -122,6 +127,18 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Puts a selector that has been set in the state it is in until it looks for something, which is not the
+    /// same for all of them.
+    fn rest_selector(&mut self, id: ItemId) {
+        let setup = self.wired.setup(id);
+        let Some(selector) = setup.and_then(|setup| selection::selector(setup)) else {
+            return;
+        };
+        let state = if selector.narrows { DARK_FILTER } else { DARK };
+        self.ground.arrangement.set_state(id, state.to_owned());
+        self.tell(packet::item_state(id, state));
+    }
+
     /// What a form sets a box to. There is nothing to say to whoever sets a box that is not there, if it
     /// is a trigger or a condition.
     fn read_form(
@@ -130,8 +147,9 @@ impl<C: Client> Room<C> {
         family: Family,
         form: Option<&Form>,
     ) -> Result<Option<Setup>, Fault> {
-        // The client has one form for effects and another for extras, and sends either as either.
-        let is_either = |family| matches!(family, Family::Effect | Family::Extra);
+        // The client has forms of their own for effects, extras and selectors, and sends any as any.
+        let is_either =
+            |family| matches!(family, Family::Effect | Family::Extra | Family::Selector);
         let before = self.wired.setup(id).filter(|setup| {
             let own = setup.kind().family();
             own == family || (is_either(own) && is_either(family))

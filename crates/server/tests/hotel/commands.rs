@@ -905,11 +905,11 @@ async fn an_owner_changes_their_room() {
     two.ask_for_room(1, "").await;
     // There is a line for the one place.
     two.until(2208).await;
-    let (max, diagonals) = world.change(|tables| {
+    let rules = |tables: &Tables| {
         let room = &tables.rooms[&1];
         (room.max_users, room.allows_diagonals)
-    });
-    assert_eq!((max, diagonals), (1, false));
+    };
+    world.keeps(rules, (1, false)).await;
     talk(&mut one, ":diagonal").await;
     told(&mut one, "You can now walk diagonally!").await;
 

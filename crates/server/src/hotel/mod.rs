@@ -63,6 +63,7 @@ use crate::chat::Editor;
 use crate::command::Vocabulary;
 use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
+use crate::furniture::drawing::Studio;
 use crate::guild::badge::Parts;
 use crate::guild::invitation::Throttle;
 use crate::house::House;
@@ -467,6 +468,7 @@ pub struct Hotel {
     /// How many people there are, and how many rooms are open; for its wired.
     census: Arc<Census>,
     desk: Desk,
+    studio: Studio,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
     limits: ConnectionLimits,
@@ -538,6 +540,7 @@ impl Hotel {
             restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
+            studio: Studio::open(house.drawings.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
             watch: Watch {
                 book: Handbook::new(knowledge.manual),
@@ -845,6 +848,7 @@ impl Hotel {
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
             Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
+            Request::Understand(what) => self.understand(id, what),
             Request::SetBox(item, family, form) => self.set_box(id, item, family, form, now),
             // Nowhere there is.
             Request::Walk(None)

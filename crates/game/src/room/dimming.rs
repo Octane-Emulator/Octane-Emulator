@@ -31,14 +31,14 @@ impl<C: Client> Room<C> {
             Dimming::Look => {}
             Dimming::Switch => {
                 for (id, state) in self.switched_dimmers() {
-                    self.light(id, state);
+                    self.light_dimmer(id, state);
                 }
             }
             Dimming::Set(light, is_applied) => {
                 let light = self.settings.lights.set(light, *is_applied);
                 if let Some(light) = light.filter(|_| *is_applied) {
                     for id in self.dimmers() {
-                        self.light(id, light.to_string());
+                        self.light_dimmer(id, light.to_string());
                     }
                 }
                 let lights = self.settings.lights.clone();
@@ -60,7 +60,7 @@ impl<C: Client> Room<C> {
         let lights = self.settings.lights.clone();
         // The emulator goes through all that are on, and there may be more than one.
         for light in lights.in_order().into_iter().filter(|light| light.is_on) {
-            self.light(id, light.to_string());
+            self.light_dimmer(id, light.to_string());
         }
     }
 
@@ -88,7 +88,7 @@ impl<C: Client> Room<C> {
             .collect()
     }
 
-    fn light(&mut self, id: ItemId, state: String) {
+    fn light_dimmer(&mut self, id: ItemId, state: String) {
         self.ground.arrangement.set_state(id, state);
         self.show_anew(id);
         self.save(id);

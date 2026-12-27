@@ -23,6 +23,9 @@
 //!    │                desk ◀──▶ database     │
 //!    └───────────────packets─────────────────┘
 //! ```
+//!
+//! Beside them the [studio](furniture::drawing::Studio) looks into the drawings of furniture the hotel's thread
+//! names to it, and notes with each piece which ways it can face.
 
 #![forbid(unsafe_code)]
 

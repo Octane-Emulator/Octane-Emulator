@@ -73,10 +73,11 @@ pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
-pub use wired::{Census, WiredPass, WiredRules};
+pub use wired::{Census, Understanding, WiredPass, WiredRules};
 
 use crate::floor::{Direction, Layout, Position};
 use crate::furniture::placing::Limits;
+use crate::furniture::wired::Action;
 use crate::furniture::{Arrangement, Lights, Nature, Owner, packet as furniture_packet};
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
@@ -253,6 +254,8 @@ impl<C: Client> Room<C> {
             intent: None,
             glance: None,
             wired: arrival.wired,
+            lately: None,
+            understands: arrival.understands,
             ration: Ration::default(),
             leaps: false,
             by: landing.map(|(by, _)| by),
@@ -331,6 +334,7 @@ impl<C: Client> Room<C> {
 
         // Between cycles nobody is on their way from one square to the next, so telling one client
         // about a unit takes nothing away from what the others hear of it at the next cycle.
+        let now = self.wired.now();
         let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
         let pets = self
             .companions
@@ -338,7 +342,7 @@ impl<C: Client> Room<C> {
             .map(|companion| &mut companion.unit);
         let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
         let units = bots.chain(pets).chain(people);
-        let records: Vec<StatusRecord> = units.map(Unit::announce).collect();
+        let records: Vec<StatusRecord> = units.filter_map(|unit| unit.report(now)).collect();
         packets.push(packet::user_status(&records));
         packets.extend(
             self.residents
@@ -388,8 +392,9 @@ impl<C: Client> Room<C> {
         let walked = visitor.walk(&mut self.ground, to);
         let unit = visitor.unit.id();
         // A step the clients have not heard the end of is told before the next one begins.
-        let resync =
-            (walked.set_off && visitor.unit.is_ahead_of_clients()).then(|| visitor.unit.catch_up());
+        let is_behind =
+            visitor.unit.is_ahead_of_clients() || visitor.unit.is_still(self.wired.now());
+        let resync = (walked.set_off && is_behind).then(|| visitor.unit.catch_up());
         if walked.woke {
             self.tell_idle(unit, false);
         }
@@ -442,14 +447,19 @@ impl<C: Client> Room<C> {
 
             let from = visitor.unit.position();
             let was_seated = visitor.is_seated();
+            let was_down = was_seated || visitor.is_lying();
             if self.ground.step(&mut visitor.unit) {
-                records.push(visitor.unit.announce());
+                records.extend(visitor.unit.report(self.wired.now()));
             }
             if visitor.is_seated() && !was_seated {
                 news.extend(visitor.bearing.stop_dancing(unit));
+                visitor.lately = Some((Action::Sit, self.wired.now()));
             }
             let now_at = visitor.unit.position();
             if now_at != from {
+                if was_down {
+                    visitor.lately = Some((Action::Stand, self.wired.now()));
+                }
                 if visitor.idleness.stir() {
                     news.push(packet::user_idle(unit, false));
                 }
@@ -538,6 +548,7 @@ impl<C: Client> Room<C> {
     /// Has the clients see that somebody is trading, or not any more. Whoever walks is seen to begin
     /// it at their next step.
     fn show_trading(&mut self, visit: VisitId, is_trading: bool) {
+        let now = self.wired.now();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
@@ -550,8 +561,9 @@ impl<C: Client> Room<C> {
         } else {
             unit.clear_status(Status::Trading);
         }
-        let record = unit.announce();
-        self.tell(packet::user_status(&[record]));
+        if let Some(record) = unit.report(now) {
+            self.tell(packet::user_status(&[record]));
+        }
     }
 
     /// Writes down who is awake.
@@ -613,6 +625,11 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
                 self.show_out(Departure::Asked, |visitor| visitor.visit == visit);
             }
             Command::Walk(visit, to) => self.walk(visit, to),
+            Command::Understand(visit, what) => {
+                if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+                    visitor.understands = what;
+                }
+            }
             Command::Look(visit, at) => self.look(visit, at),
             Command::Say(visit, line) => self.say(visit, *line),
             Command::SayNothing(visit) => self.say_nothing(visit),

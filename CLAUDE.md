@@ -41,6 +41,7 @@ Read the matching section before working on a subject; do not load the whole fil
   differences from the emulator and what is "Not here yet".
 - `docs/DATABASE.md`: the hotel's own future tables and their rules. **The server does not use them yet.**
 - `docs/HANDOVER.md`: where the last piece of work stopped.
+- `docs/STATUS.md`: what is done and what is not, for people.
 
 ## Rules that are easy to break
 
@@ -57,7 +58,8 @@ Read the matching section before working on a subject; do not load the whole fil
   `as` are denied by clippy. Use `get()`, slice patterns and `try_from`. If a lint has to go, use
   `#[expect(lint, reason = "...")]` on the one item, never crate-wide.
 - Public items need doc comments, and a broken doc link fails CI.
-- A finished feature updates the test counts and status in `README.md` and `docs/ARCHITECTURE.md`.
+- A finished feature updates the test counts and status in `README.md`, `docs/ARCHITECTURE.md` and
+  `docs/STATUS.md`.
 
 ## Habits
 

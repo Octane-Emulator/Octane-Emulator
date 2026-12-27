@@ -7,6 +7,7 @@ use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
+use crate::session::Session;
 use crate::store::StoreError;
 
 /// Everything somebody has that is in no room.
@@ -59,7 +60,8 @@ impl Hotel {
         id: ConnectionId,
         belongings: Result<Belongings, StoreError>,
     ) {
-        let Some(guest) = self.guest_mut(id) else {
+        let studio = &self.studio;
+        let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
             return;
         };
         let belongings = match belongings {
@@ -72,6 +74,8 @@ impl Hotel {
                 return;
             }
         };
+        let furniture = belongings.furniture.iter();
+        studio.show(furniture.map(|item| &item.definition));
         let furniture_is_awaited = guest.furniture.fill(belongings.furniture);
         let bots_are_awaited = guest.bots.fill(belongings.bots);
         let pets_are_awaited = guest.pets.fill(belongings.pets);

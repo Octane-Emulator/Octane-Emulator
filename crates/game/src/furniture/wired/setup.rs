@@ -3,8 +3,13 @@
 //! Each kind of box has a variant with just what can be set on one, so that a [`Setup`] says by itself
 //! what [kind](Setup::kind) of box it is for.
 
+use super::flight::{Curve, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
-use super::source::{FurniSource, Picks, UserSource};
+use super::path::{Detour, Heading, Turn};
+use super::selector::{Comparison, Filter, Selector, Sought};
+use super::signal::{Listening, Signal};
+use super::source::{FurniSource, Picks, Reach, Source, UserSource};
+use crate::floor::Direction;
 use crate::furniture::ItemId;
 
 /// What a box is set to.
@@ -18,6 +23,8 @@ pub enum Setup {
     Condition(Condition),
     /// An extra.
     Extra(Extra),
+    /// A selector.
+    Selector(Selector),
 }
 
 /// What a trigger waits for.
@@ -44,6 +51,10 @@ pub enum Trigger {
     Enters(String),
     /// Somebody leaves, by name as well.
     Leaves(String),
+    /// A piece of furniture that wired moves runs into somebody.
+    Collides,
+    /// A signal comes to an antenna.
+    Signalled(Listening),
 }
 
 /// What somebody has to say.
@@ -168,7 +179,7 @@ impl Delay {
 }
 
 /// What an effect does, and when.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Effect {
     /// How long it waits first.
     pub delay: Delay,
@@ -177,7 +188,7 @@ pub struct Effect {
 }
 
 /// What an effect does.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Deed {
     /// It puts furniture in its next state, or the one before.
     Toggle {
@@ -222,6 +233,286 @@ pub enum Deed {
         /// Whether it does so when the conditions are not met.
         is_negative: bool,
     },
+    /// It puts furniture back the way it was when the box was set.
+    Restore(Snapshot),
+    /// It moves furniture by a square, and turns it. If it is to do neither, it puts it on top of whatever
+    /// else is on its square.
+    Move {
+        /// The furniture.
+        picks: Picks,
+        /// Where to.
+        heading: Heading,
+        /// How it is turned.
+        turn: Turn,
+    },
+    /// It has furniture go after whoever it sees, a square at a time.
+    Chase(Picks),
+    /// It has furniture run from whoever is nearest, a square at a time.
+    Flee(Picks),
+    /// It has furniture go on in one direction, and in another once something is in the way.
+    Patrol(Patrol),
+    /// It moves the furniture that set the trigger off next to some of these.
+    Join {
+        /// The furniture it comes to stand next to.
+        picks: Picks,
+        /// On which side of it, by the number of the direction.
+        side: i32,
+        /// How many squares further away it is put each time.
+        gap: u8,
+    },
+    /// Furniture is moved some squares along the walls.
+    Shift {
+        /// The furniture.
+        picks: Picks,
+        /// How many columns further on.
+        columns: i8,
+        /// How many rows further on.
+        rows: i8,
+    },
+    /// Furniture is raised or lowered.
+    Raise {
+        /// The furniture.
+        picks: Picks,
+        /// How high.
+        lift: Lift,
+    },
+    /// It moves furniture all together to where somebody or something is.
+    MoveTogether(Flock),
+    /// It moves furniture by a square, all together.
+    StepTogether {
+        /// The furniture.
+        picks: Picks,
+        /// The direction it goes in.
+        way: Direction,
+    },
+    /// It sends a signal to antennas, for the triggers that listen to them.
+    Signal {
+        /// The signal.
+        signal: Signal,
+        /// Whether it does so when the conditions are not met.
+        is_negative: bool,
+    },
+}
+
+/// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
+/// squares from there, and all others go as far as it does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Flock {
+    /// The furniture.
+    pub picks: Picks,
+    /// Whether it goes to people, and not to other furniture.
+    pub to_people: bool,
+    /// The people, of whom the first counts.
+    pub users: UserSource,
+    /// Where the other furniture is found, of which the first counts. None is picked for that.
+    pub beside: FurniSource,
+    /// How many columns further on it comes to be.
+    pub columns: i8,
+    /// How many rows further on.
+    pub rows: i8,
+}
+
+impl Flock {
+    /// The furthest from where somebody or something is.
+    const FURTHEST: i32 = 64;
+
+    /// The number of squares nearest to a number that the first piece can be from there.
+    #[must_use]
+    pub fn offset(number: i32) -> i8 {
+        let offset = number.clamp(-Self::FURTHEST, Self::FURTHEST);
+        i8::try_from(offset).unwrap_or_default()
+    }
+}
+
+impl Default for Flock {
+    fn default() -> Self {
+        Self {
+            picks: Picks {
+                source: FurniSource::Picked,
+                items: Vec::new(),
+            },
+            to_people: true,
+            users: UserSource::Trigger,
+            beside: FurniSource::Trigger,
+            columns: 0,
+            rows: 0,
+        }
+    }
+}
+
+impl Deed {
+    /// The greatest distance [`Join`](Self::Join) can add each time.
+    const WIDEST_GAP: i32 = 5;
+
+    /// The furthest [`Shift`](Self::Shift) moves anything.
+    const FURTHEST: i32 = 20;
+
+    /// The number of squares nearest to a number that something can be shifted by.
+    #[must_use]
+    pub fn offset(number: i32) -> i8 {
+        let offset = number.clamp(-Self::FURTHEST, Self::FURTHEST);
+        i8::try_from(offset).unwrap_or_default()
+    }
+
+    /// The gap nearest to a number.
+    #[must_use]
+    pub fn gap(number: i32) -> u8 {
+        u8::try_from(number.clamp(0, Self::WIDEST_GAP)).unwrap_or_default()
+    }
+}
+
+/// How high furniture is raised or lowered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Lift {
+    /// What the height is.
+    pub way: LiftWay,
+    /// A height, in hundredths.
+    pub hundredths: u16,
+}
+
+/// What the height of a [`Lift`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LiftWay {
+    /// Furniture is raised by it.
+    Up,
+    /// Furniture is lowered by it.
+    Down,
+    /// It is how high furniture is to be.
+    #[default]
+    To,
+}
+
+impl LiftWay {
+    /// The way the client knows by a number. Any it does not know is [`To`](Self::To).
+    #[must_use]
+    pub const fn of(number: i32) -> Self {
+        match number {
+            0 => Self::Up,
+            1 => Self::Down,
+            _ => Self::To,
+        }
+    }
+
+    /// The number the client knows it by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Up => 0,
+            Self::Down => 1,
+            Self::To => 2,
+        }
+    }
+}
+
+impl Lift {
+    /// The greatest height there is, in hundredths.
+    const HIGHEST: u16 = 8_000;
+
+    /// A lift by or to as near to this height as can be, in hundredths.
+    #[must_use]
+    pub fn new(way: LiftWay, hundredths: i32) -> Self {
+        let hundredths = hundredths.clamp(0, Self::HIGHEST.into());
+        Self {
+            way,
+            hundredths: u16::try_from(hundredths).unwrap_or_default(),
+        }
+    }
+
+    /// The height somebody has typed, in hundredths: some digits, and no more than two after a point. It is
+    /// none if they typed nothing.
+    #[must_use]
+    pub fn typed(text: &str) -> Option<i32> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Some(0);
+        }
+        let (whole, rest) = match text.split_once('.') {
+            Some((_, "")) => return None,
+            Some(parts) => parts,
+            None => (text, ""),
+        };
+        let is_number = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+        if whole.is_empty() || rest.len() > 2 || !is_number(whole) || !is_number(rest) {
+            return None;
+        }
+        // What is too long for a number is higher than anything goes.
+        let whole: i32 = whole.parse().unwrap_or(i32::MAX);
+        let rest: i32 = format!("{rest:0<2}").parse().unwrap_or_default();
+        Some(whole.saturating_mul(100).saturating_add(rest))
+    }
+
+    /// Where something comes to that is this high.
+    #[must_use]
+    pub fn from(self, z: f64) -> f64 {
+        let height = f64::from(self.hundredths) / 100.0;
+        let to = match self.way {
+            LiftWay::Up => z + height,
+            LiftWay::Down => z - height,
+            LiftWay::To => height,
+        };
+        let highest = f64::from(Self::HIGHEST) / 100.0;
+        to_hundredths(to.clamp(0.0, highest))
+    }
+}
+
+/// A height in hundredths, as near as it can be from the floor to the highest there is.
+pub(crate) fn hundredths(height: f64) -> u16 {
+    let height = to_hundredths(height.clamp(0.0, f64::from(Lift::HIGHEST) / 100.0));
+    let digits = format!("{height:.2}").replace('.', "");
+    digits.parse().unwrap_or_default()
+}
+
+/// A height that is not below the floor to the nearest hundredth, and up from half way.
+///
+/// It goes by how the height is written and not by what it is to the last bit, as the reference
+/// implementation does: 1.005 is a little less than that, and still becomes 1.01.
+fn to_hundredths(height: f64) -> f64 {
+    let text = height.to_string();
+    let (whole, rest) = text.split_once('.').unwrap_or((&text, ""));
+    let mut digits = rest.chars().filter_map(|digit| digit.to_digit(10));
+    let mut digit = || digits.next().unwrap_or_default();
+    let (tenths, hundredths, after) = (digit(), digit(), digit());
+    let whole: u32 = whole.parse().unwrap_or_default();
+    let all = whole * 100 + tenths * 10 + hundredths + u32::from(after >= 5);
+    f64::from(all) / 100.0
+}
+
+/// Furniture that goes on in one direction until something is in the way.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Patrol {
+    /// The direction it sets out in.
+    pub start: Direction,
+    /// What it does when something is in the way.
+    pub detour: Detour,
+    /// Whether people are not in the way. It runs into them instead of turning.
+    pub hits_people: bool,
+    /// Where the furniture is found.
+    pub source: FurniSource,
+    /// What was picked, and where each piece is going.
+    pub courses: Vec<Course>,
+}
+
+impl Default for Patrol {
+    fn default() -> Self {
+        Self {
+            start: Direction::North,
+            detour: Detour::default(),
+            hits_people: false,
+            source: FurniSource::default(),
+            courses: Vec::new(),
+        }
+    }
+}
+
+/// Where a piece of furniture is going.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Course {
+    /// The piece.
+    pub id: ItemId,
+    /// The direction it goes in.
+    pub way: Direction,
+    /// The way it faces, which it is turned back to.
+    pub facing: Direction,
 }
 
 /// A message people are shown.
@@ -321,6 +612,17 @@ pub enum Check {
         /// Whether it has to be so for all of the first.
         quantifier: Quantifier,
     },
+    /// Whether so much furniture or so many people have been found.
+    Count {
+        /// Fewer than the number, as many or more.
+        comparison: Comparison,
+        /// The number.
+        quantity: u8,
+        /// Whom or what it counts.
+        of: Source,
+        /// The furniture that was picked, which is remembered though it counts something else.
+        items: Vec<ItemId>,
+    },
 }
 
 /// Whether something has to be so for all or for any.
@@ -380,6 +682,11 @@ pub struct Looks {
     pub wall: Option<String>,
 }
 
+impl Looks {
+    /// What is recorded for the state of a piece that wired is not to put back in one.
+    pub const NO_STATE: &str = " ";
+}
+
 /// An extra.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Extra {
@@ -411,6 +718,47 @@ pub enum Extra {
         /// In so many thousandths of a second.
         window: u32,
     },
+    /// Furniture that is moved is put down where it goes, and does not slide there.
+    Still,
+    /// It takes so many thousandths of a second to slide there.
+    Pace(u16),
+    /// People go along with the furniture they are on.
+    Carry {
+        /// Whether that is anybody on its squares, and not only who is right on top of it.
+        by_square: bool,
+        /// Which people.
+        users: Reach<UserSource>,
+    },
+    /// What furniture that is moved goes through, and what stops it.
+    Physics(Physics),
+    /// The curve it slides along.
+    Curve(Curve),
+    /// Furniture that is moved is thrown.
+    Throw(Throw),
+    /// Only some of what the selectors have found is left.
+    Filter(Filter),
+}
+
+/// What furniture that is moved goes through, and what stops it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Physics {
+    /// Whether it stays as high as it is, whatever is under it.
+    pub keeps_height: bool,
+    /// The furniture it goes through.
+    pub through_furni: Rule<FurniSource>,
+    /// The people it goes through.
+    pub through_people: Rule<UserSource>,
+    /// The furniture that stops it, even what it would go through.
+    pub stopped_by: Rule<FurniSource>,
+}
+
+/// Something that holds for some of what is in the room, if it is ticked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Rule<S> {
+    /// Whether it holds at all.
+    pub is_ticked: bool,
+    /// For what.
+    pub reach: Reach<S>,
 }
 
 /// How many of some conditions have to be met.
@@ -502,6 +850,11 @@ impl Setup {
                 check: Check::fresh(what, is_negated),
             }),
             BoxKind::Extra(kind) => Self::Extra(Extra::fresh(kind)),
+            BoxKind::Selector(kind) => Self::Selector(Selector {
+                narrows: false,
+                inverts: false,
+                seeks: Sought::fresh(kind),
+            }),
         }
     }
 
@@ -516,6 +869,7 @@ impl Setup {
                 is_negated: condition.is_negated,
             },
             Self::Extra(extra) => BoxKind::Extra(extra.kind()),
+            Self::Selector(selector) => BoxKind::Selector(selector.seeks.kind()),
         }
     }
 
@@ -531,19 +885,28 @@ impl Setup {
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.iter().any(|(item, _)| *item == id)
                 }
+                Trigger::Signalled(listening) => {
+                    has(&listening.antennas) || listening.channel == id.get()
+                }
                 _ => false,
             },
-            Self::Effect(effect) => effect.deed.picks().is_some_and(has),
+            Self::Effect(effect) => effect.deed.mentions(id),
             Self::Condition(condition) => match &condition.check {
                 Check::Matches(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
                 Check::Alike { picks, others, .. } => has(picks) || has(others),
                 Check::Stands { picks, .. }
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => has(picks),
+                Check::Count { items, .. } => items.contains(&id),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } => false,
             },
-            Self::Extra(Extra::OrEval { picks, .. }) => has(picks),
-            Self::Extra(_) => false,
+            Self::Extra(extra) => match extra {
+                Extra::OrEval { picks, .. } => has(picks),
+                Extra::Curve(curve) => has(&curve.furni),
+                Extra::Throw(throw) => throw.items.contains(&id),
+                _ => false,
+            },
+            Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
         }
     }
 
@@ -558,13 +921,10 @@ impl Setup {
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.retain(|(item, _)| *item != id);
                 }
+                Trigger::Signalled(listening) => listening.forget(id),
                 _ => {}
             },
-            Self::Effect(effect) => {
-                if let Some(picks) = effect.deed.picks_mut() {
-                    drop_from(picks);
-                }
-            }
+            Self::Effect(effect) => effect.deed.forget(id),
             Self::Condition(condition) => match &mut condition.check {
                 Check::Matches(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
                 Check::Alike { picks, others, .. } => {
@@ -574,10 +934,20 @@ impl Setup {
                 Check::Stands { picks, .. }
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => drop_from(picks),
+                Check::Count { items, .. } => items.retain(|item| *item != id),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } => {}
             },
-            Self::Extra(Extra::OrEval { picks, .. }) => drop_from(picks),
-            Self::Extra(_) => {}
+            Self::Extra(extra) => match extra {
+                Extra::OrEval { picks, .. } => drop_from(picks),
+                Extra::Curve(curve) => drop_from(&mut curve.furni),
+                Extra::Throw(throw) => throw.items.retain(|item| *item != id),
+                _ => {}
+            },
+            Self::Selector(selector) => {
+                if let Some(picks) = selector.seeks.picks_mut() {
+                    drop_from(picks);
+                }
+            }
         }
     }
 }
@@ -598,6 +968,8 @@ impl Trigger {
             TriggerKind::AtLong => Self::At(Beat::Long, 0),
             TriggerKind::Enters => Self::Enters(String::new()),
             TriggerKind::Leaves => Self::Leaves(String::new()),
+            TriggerKind::Collides => Self::Collides,
+            TriggerKind::Signalled => Self::Signalled(Listening::default()),
         }
     }
 
@@ -616,6 +988,8 @@ impl Trigger {
             Self::At(_, _) => TriggerKind::At,
             Self::Enters(_) => TriggerKind::Enters,
             Self::Leaves(_) => TriggerKind::Leaves,
+            Self::Collides => TriggerKind::Collides,
+            Self::Signalled(_) => TriggerKind::Signalled,
         }
     }
 }
@@ -648,6 +1022,38 @@ impl Deed {
                 picks,
                 is_negative: kind == EffectKind::CallOtherwise,
             },
+            EffectKind::Restore => Self::Restore(Snapshot::default()),
+            EffectKind::Move => Self::Move {
+                picks,
+                heading: Heading::default(),
+                turn: Turn::default(),
+            },
+            EffectKind::Chase => Self::Chase(picks),
+            EffectKind::Flee => Self::Flee(picks),
+            EffectKind::Patrol => Self::Patrol(Patrol::default()),
+            EffectKind::Join => Self::Join {
+                picks,
+                side: 0,
+                gap: 1,
+            },
+            EffectKind::Shift => Self::Shift {
+                picks,
+                columns: 0,
+                rows: 0,
+            },
+            EffectKind::Raise => Self::Raise {
+                picks,
+                lift: Lift::default(),
+            },
+            EffectKind::MoveTogether => Self::MoveTogether(Flock::default()),
+            EffectKind::StepTogether => Self::StepTogether {
+                picks,
+                way: Direction::North,
+            },
+            EffectKind::Signal | EffectKind::SignalOtherwise => Self::Signal {
+                signal: Signal::default(),
+                is_negative: kind == EffectKind::SignalOtherwise,
+            },
         }
     }
 
@@ -667,6 +1073,20 @@ impl Deed {
                 is_negative: false, ..
             } => EffectKind::Call,
             Self::Call { .. } => EffectKind::CallOtherwise,
+            Self::Restore(_) => EffectKind::Restore,
+            Self::Move { .. } => EffectKind::Move,
+            Self::Chase(_) => EffectKind::Chase,
+            Self::Flee(_) => EffectKind::Flee,
+            Self::Patrol(_) => EffectKind::Patrol,
+            Self::Join { .. } => EffectKind::Join,
+            Self::Shift { .. } => EffectKind::Shift,
+            Self::Raise { .. } => EffectKind::Raise,
+            Self::MoveTogether(_) => EffectKind::MoveTogether,
+            Self::StepTogether { .. } => EffectKind::StepTogether,
+            Self::Signal {
+                is_negative: false, ..
+            } => EffectKind::Signal,
+            Self::Signal { .. } => EffectKind::SignalOtherwise,
         }
     }
 
@@ -680,6 +1100,9 @@ impl Deed {
             } | Self::Call {
                 is_negative: true,
                 ..
+            } | Self::Signal {
+                is_negative: true,
+                ..
             }
         )
     }
@@ -691,31 +1114,67 @@ impl Deed {
             Self::Teleport { users, .. } | Self::Kick { users, .. } => {
                 matches!(users, UserSource::Trigger)
             }
-            Self::Toggle { .. }
-            | Self::Shuffle(_)
-            | Self::ResetTimers
-            | Self::Dim
-            | Self::Call { .. } => false,
+            _ => false,
         }
     }
 
-    pub(super) const fn picks(&self) -> Option<&Picks> {
+    /// Whether it moves furniture a step at a time, after which it rests for half a second.
+    pub(crate) const fn is_step(&self) -> bool {
+        matches!(
+            self,
+            Self::Chase(_)
+                | Self::Flee(_)
+                | Self::Patrol(_)
+                | Self::Join { .. }
+                | Self::MoveTogether(_)
+                | Self::StepTogether { .. }
+        )
+    }
+
+    fn mentions(&self, id: ItemId) -> bool {
         match self {
             Self::Toggle { picks, .. }
             | Self::Shuffle(picks)
             | Self::Teleport { picks, .. }
-            | Self::Call { picks, .. } => Some(picks),
-            Self::ResetTimers | Self::Dim | Self::Say { .. } | Self::Kick { .. } => None,
+            | Self::Call { picks, .. }
+            | Self::Move { picks, .. }
+            | Self::Chase(picks)
+            | Self::Flee(picks)
+            | Self::Join { picks, .. }
+            | Self::Shift { picks, .. }
+            | Self::Raise { picks, .. }
+            | Self::MoveTogether(Flock { picks, .. })
+            | Self::StepTogether { picks, .. } => picks.items.contains(&id),
+            Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
+            Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
+            Self::Signal { signal, .. } => {
+                signal.antennas.items.contains(&id) || signal.furni.items.contains(&id)
+            }
+            Self::ResetTimers | Self::Dim | Self::Say { .. } | Self::Kick { .. } => false,
         }
     }
 
-    const fn picks_mut(&mut self) -> Option<&mut Picks> {
+    fn forget(&mut self, id: ItemId) {
         match self {
             Self::Toggle { picks, .. }
             | Self::Shuffle(picks)
             | Self::Teleport { picks, .. }
-            | Self::Call { picks, .. } => Some(picks),
-            Self::ResetTimers | Self::Dim | Self::Say { .. } | Self::Kick { .. } => None,
+            | Self::Call { picks, .. }
+            | Self::Move { picks, .. }
+            | Self::Chase(picks)
+            | Self::Flee(picks)
+            | Self::Join { picks, .. }
+            | Self::Shift { picks, .. }
+            | Self::Raise { picks, .. }
+            | Self::MoveTogether(Flock { picks, .. })
+            | Self::StepTogether { picks, .. } => picks.items.retain(|item| *item != id),
+            Self::Restore(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
+            Self::Patrol(patrol) => patrol.courses.retain(|course| course.id != id),
+            Self::Signal { signal, .. } => {
+                signal.antennas.items.retain(|item| *item != id);
+                signal.furni.items.retain(|item| *item != id);
+            }
+            Self::ResetTimers | Self::Dim | Self::Say { .. } | Self::Kick { .. } => {}
         }
     }
 }
@@ -732,6 +1191,12 @@ impl Check {
             most: one.max(other),
             users,
         }
+    }
+
+    /// As near to this many as can be counted.
+    #[must_use]
+    pub fn quantity(number: i32) -> u8 {
+        u8::try_from(number.clamp(0, 100)).unwrap_or_default()
     }
 
     fn fresh(kind: CheckKind, is_negated: bool) -> Self {
@@ -766,6 +1231,12 @@ impl Check {
                 others: Picks::default(),
                 quantifier: Quantifier::All,
             },
+            CheckKind::Count => Self::Count {
+                comparison: Comparison::Equal,
+                quantity: 0,
+                of: Source::default(),
+                items: Vec::new(),
+            },
         }
     }
 
@@ -779,6 +1250,7 @@ impl Check {
             Self::After(_) => CheckKind::After,
             Self::Crowd { .. } => CheckKind::Crowd,
             Self::Alike { .. } => CheckKind::Alike,
+            Self::Count { .. } => CheckKind::Count,
         }
     }
 }
@@ -786,6 +1258,9 @@ impl Check {
 impl Extra {
     /// How long the stack is limited for unless somebody says otherwise, in thousandths of a second.
     const USUAL_WINDOW: u32 = 1_000;
+
+    /// How long furniture takes to slide to where it is moved, in thousandths of a second.
+    pub const USUAL_PACE: u16 = 500;
 
     fn fresh(kind: ExtraKind) -> Self {
         match kind {
@@ -801,6 +1276,17 @@ impl Extra {
                 times: 1,
                 window: Self::USUAL_WINDOW,
             },
+            ExtraKind::Still => Self::Still,
+            ExtraKind::Pace => Self::Pace(Self::USUAL_PACE),
+            ExtraKind::Carry => Self::Carry {
+                by_square: false,
+                users: Reach::Room,
+            },
+            ExtraKind::Physics => Self::Physics(Physics::default()),
+            ExtraKind::Curve => Self::Curve(Curve::default()),
+            ExtraKind::Throw => Self::Throw(Throw::default()),
+            ExtraKind::FilterFurni => Self::Filter(Filter::new(false)),
+            ExtraKind::FilterPeople => Self::Filter(Filter::new(true)),
         }
     }
 
@@ -811,6 +1297,16 @@ impl Extra {
             Self::OrEval { .. } => ExtraKind::OrEval,
             Self::InOrder => ExtraKind::InOrder,
             Self::Limit { .. } => ExtraKind::Limit,
+            Self::Still => ExtraKind::Still,
+            Self::Pace(_) => ExtraKind::Pace,
+            Self::Carry { .. } => ExtraKind::Carry,
+            Self::Physics(_) => ExtraKind::Physics,
+            Self::Curve(_) => ExtraKind::Curve,
+            Self::Throw(_) => ExtraKind::Throw,
+            Self::Filter(Filter {
+                of_people: false, ..
+            }) => ExtraKind::FilterFurni,
+            Self::Filter(_) => ExtraKind::FilterPeople,
         }
     }
 
@@ -821,6 +1317,12 @@ impl Extra {
             pick: u8::try_from(pick.clamp(1, 100)).unwrap_or(1),
             skip: u8::try_from(skip.clamp(0, 100)).unwrap_or_default(),
         }
+    }
+
+    /// A time for furniture to slide in that is as near to this as can be, in thousandths of a second.
+    #[must_use]
+    pub fn pace(time: i32) -> Self {
+        Self::Pace(u16::try_from(time.clamp(50, 2_000)).unwrap_or(Self::USUAL_PACE))
     }
 
     /// A limit as near to these numbers as can be, the second in thousandths of a second.

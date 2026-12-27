@@ -408,7 +408,7 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         Shown::AsSaved => item.state.as_str(),
         Shown::Number if item.state.parse::<i32>().is_ok() => item.state.as_str(),
         Shown::BeforeSemicolon => item.state.split(';').next().unwrap_or_default(),
-        Shown::Lamp if item.state == "1" => "1",
+        Shown::Lamp if matches!(item.state.as_str(), "1" | "2" | "3" | "4" | "5") => &item.state,
         Shown::Nothing if item.stage == Stage::Open => "1",
         Shown::Nothing if item.stage == Stage::Busy => "2",
         Shown::Nothing | Shown::Number | Shown::Lamp | Shown::Special | Shown::Gift => "0",

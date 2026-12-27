@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Kind, Mount, Owner};
+use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner};
 use polaris_game::room::Revision;
 use polaris_game::room::pet::{
     Horse, Lodging, Looks, Needs, PetEntry, PetRules, Saddle, Species, Teaching, Temper, Vocal,
@@ -77,7 +77,7 @@ fn species() -> Species {
 }
 
 /// A pet that is content, and has nothing to say of its own accord.
-fn pet(id: i32, owner: u8) -> Pet {
+pub(super) fn pet(id: i32, owner: u8) -> Pet {
     Pet {
         id: PetId::new(id),
         name: if id == REX.get() {
@@ -110,7 +110,7 @@ fn feeling(needs: Needs) -> Pet {
     }
 }
 
-fn standing(pet: Pet, position: Position) -> Lodging {
+pub(super) fn standing(pet: Pet, position: Position) -> Lodging {
     Lodging {
         pet,
         position,
@@ -152,6 +152,7 @@ fn furniture(
         states,
         kind: Kind::named(behaviour),
         service: polaris_game::furniture::Service::default(),
+        drawing: Drawing::default(),
     };
     FloorItem {
         item: Item {

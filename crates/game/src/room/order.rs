@@ -11,6 +11,7 @@ use super::ground::Ground;
 use super::visitor::{Client, Departure, VisitId, Visitor};
 use super::{Room, packet};
 use crate::floor::Direction;
+use crate::furniture::wired::Action;
 use crate::walking::Pace;
 
 /// How many squares in front of somebody have to be free for them to lie down.
@@ -178,10 +179,20 @@ impl<C: Client> Room<C> {
     /// Has somebody do something.
     pub(super) fn order(&mut self, visit: VisitId, order: Order) {
         let is_to_go = order == Order::GetOut;
+        let now = self.wired.now();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
+        let was = (visitor.is_seated(), visitor.is_lying());
         let told = visitor.obey(order, &mut self.ground);
+        // Wired takes no notice of somebody lying down on the floor.
+        match (was, (visitor.is_seated(), visitor.is_lying())) {
+            ((false, _), (true, _)) => visitor.lately = Some((Action::Sit, now)),
+            ((true, _) | (_, true), (false, false)) => {
+                visitor.lately = Some((Action::Stand, now));
+            }
+            _ => {}
+        }
         let has_no_way = visitor.unit.path().count() <= 1;
         for packet in told {
             self.tell(packet);

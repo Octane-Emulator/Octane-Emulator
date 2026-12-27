@@ -43,6 +43,11 @@ impl Bearing {
         self.dance = dance;
     }
 
+    /// What they hold. Zero is nothing.
+    pub(super) const fn holding(self) -> i32 {
+        self.item
+    }
+
     pub(super) const fn is_holding(self) -> bool {
         self.item != 0
     }

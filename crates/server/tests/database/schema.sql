@@ -782,6 +782,27 @@ CREATE TABLE `room_bans` (
   KEY `idx_room_bans_ends` (`ends`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `room_competition_entries` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `competition_id` int(11) NOT NULL,
+  `room_id` int(11) NOT NULL,
+  `submitted_at` int(11) NOT NULL DEFAULT 0,
+  `user_id` int(11) NOT NULL,
+  `votes` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `competition_room` (`competition_id`,`room_id`),
+  UNIQUE KEY `competition_user` (`competition_id`,`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `room_competition_votes` (
+  `competition_id` int(11) NOT NULL,
+  `entry_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `voted_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`competition_id`,`entry_id`,`user_id`),
+  KEY `competition_user` (`competition_id`,`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `room_enter_log` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `room_id` int(11) NOT NULL,

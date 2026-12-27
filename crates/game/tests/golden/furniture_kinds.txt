@@ -1,5 +1,6 @@
 # Written by the emulator's own classes -- do not edit by hand.
 # What each line says is in tests/suite/furniture/kind_fidelity.rs.
+achievement_resolution nnyy 01 - other - 1 special
 ads_bg yyyy 01 - other - 1 special
 antenna nnyy 01 - other - 1 =0 =2 =abc =3:4;1
 arrow yyyy 22 - other - 1 =0 =0 =0 =0

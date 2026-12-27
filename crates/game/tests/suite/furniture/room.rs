@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use polaris_game::furniture::placing::{Limits, Refusal, Site};
 use polaris_game::furniture::{
-    FloorItem, Kind, Limited, Mount, Owner, Record, Spot, WallItem, WallPlace, packet,
+    Drawing, Facings, FloorItem, Kind, Limited, Mount, Owner, Record, Spot, WallItem, WallPlace,
+    packet,
 };
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
@@ -38,6 +39,7 @@ fn crate_() -> Definition {
         states: 2,
         kind: Kind::named("default"),
         service: polaris_game::furniture::Service::default(),
+        drawing: Drawing::default(),
     }
 }
 
@@ -131,6 +133,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
             name_style: NameStyle::default(),
             favourite_group: None,
             group_role: GroupRole::None,
+            groups: Vec::new(),
             achievement_score: 0,
             badge_rank: None,
         },
@@ -139,6 +142,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         ears: Ears::default(),
         words: polaris_game::room::pet::Words::default(),
         wired: polaris_game::WiredPass::default(),
+        understands: polaris_game::Understanding::default(),
         effect: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),
@@ -170,6 +174,40 @@ fn what_is_put_down_is_entered_in_the_ledger() {
         allows_underpass: false,
     };
     assert_eq!(pages.take(), [Entry::Placed(visit, placed)]);
+}
+
+#[test]
+fn what_is_put_down_faces_a_way_it_can() {
+    let ways = [Direction::East, Direction::South];
+    let drawn = Definition {
+        drawing: Drawing::of(Facings::new(ways, None)),
+        ..crate_()
+    };
+    let (mut room, pages) = room_with(Arrangement::default(), Limits::default());
+    let (owner, _) = enter(&mut room, 1, Rights::Owner);
+    let mut faces = |command| {
+        room.apply(command);
+        let entries = pages.take();
+        let spots = entries.iter().filter_map(|entry| match entry {
+            Entry::Placed(_, record) | Entry::Changed(record) => match record.spot {
+                Spot::Floor { rotation, .. } => Some(rotation),
+                Spot::Wall(_) => None,
+            },
+            _ => None,
+        });
+        spots.collect::<Vec<_>>()
+    };
+
+    let chair = item(5, 1, drawn);
+    let id = chair.id;
+    let there = Placement::Floor(at(2, 1), Direction::West);
+    let put_down = Command::Place(owner, Box::new(chair), there);
+    assert_eq!(faces(put_down), [Direction::East], "the first it can");
+    let moved = faces(Command::Move(owner, id, at(2, 1), Direction::South));
+    assert_eq!(moved, [Direction::South]);
+    // What cannot be turned so is turned to the first again.
+    let moved = faces(Command::Move(owner, id, at(2, 1), Direction::NorthEast));
+    assert_eq!(moved, [Direction::East]);
 }
 
 #[test]
@@ -532,6 +570,7 @@ fn a_rug_goes_under_people_where_the_hotel_lets_it() {
                 under_people,
                 ..Limits::default()
             },
+            passage: None,
         }
         .place(&item(1, 1, definition), at(1, 0), Direction::North)
     };

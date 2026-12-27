@@ -1,0 +1,634 @@
+//! Rooms where wired goes off, played again.
+//!
+//! `tests/golden/wired_moves.txt` is what happened in rooms of the emulator, running, while two people
+//! walked about and clicked furniture that set boxes off. It begins with the furniture there is:
+//!
+//! - `furniture`: its number, its behaviour, its width, length and height, whether things can be put on it,
+//!   people can walk on it, sit on it and lie in it, and how many states it has. The ways it can face may
+//!   come last, or `-` if they are not known.
+//!
+//! Each room then has these lines:
+//!
+//! - `room`: its number, its floor and the row its door is in;
+//! - `item`: a piece in it, with its number, what it is, where it lies and how high, which way it faces and
+//!   its state, or `-` if it has none;
+//! - `box`: a box, with its behaviour, where it lies, and what it is set to as the database has it;
+//! - `bot`: the square and the height a bot stands at that goes nowhere by itself;
+//! - `>`: what somebody does, who is the owner of the room if their number is `0`. The bot has number `2`.
+//!   So many cycles follow a walk as its last number says, and one follows a click;
+//! - `*`: what everybody is told of it, and `+` what they are told in the cycle after a click. Squares and
+//!   people are put together, each with what was said of it last. Furniture that slides has, one after the
+//!   other: the sort, the square it is moved from and the one it is moved to, the heights, its number, the
+//!   way it faces, how long it takes, how long it has been on its way, and what it moves along with.
+//!   Somebody who goes along with it has their number with a `u`, how they move, the way their body and their
+//!   head face, and how long it takes;
+//! - `=`: a piece that is not as it was before, with its square, its height, its direction and its state.
+//!
+//! `tests/golden/wired_throws.txt` is the same with boxes that move furniture together, along curves and
+//! through the air, and with furniture of which it is known which ways it can face. The client of the first
+//! person there understands all of it, and that of the second only what furniture does. Besides it has:
+//!
+//! - `* 5110`: what is about to move otherwise than usual. It says whether it is people, the shape of the way,
+//!   how much of that there is, how many squares further it is seen to go, and who or what it is.
+//!   Somebody who turns has the sort `3`, their number and the way their head and their body face.
+//!
+//! `tests/golden/wired_finds.txt` is of selectors and signals. Two antennas are in every room, `80` and `81`,
+//! and other lines say what is told there:
+//!
+//! - `> use`: somebody touches an antenna;
+//! - `0 2704` and `1 2704`: a message that one of the two reads, whose it is, and the message;
+//! - `* 1453`: the state of each piece that got another one, boxes that light up or go out included. Of an
+//!   antenna there is nothing else, for nobody keeps its state when a signal goes through it.
+//!
+//! What chance decides is not in them: the emulator did everything several times, and a room ends where one
+//! of them came out differently. Nor does anybody make for the square the bot is on.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
+use std::sync::{Arc, Mutex};
+
+use polaris_game::furniture::wired::BoxKind;
+use polaris_game::furniture::{Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot};
+use polaris_game::room::bot::{Bot, Lodger};
+use polaris_game::room::pet::Words;
+use polaris_game::room::profile::{GroupRole, Profile};
+use polaris_game::{
+    Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
+    ItemId, Layout, Ledger, Pace, Position, Presence, Rights, Room, Rules, Settings, Understanding,
+    VisitId, WiredPass,
+};
+use polaris_protocol::{Packet, PacketReader};
+use polaris_runtime::{Room as _, RoomId, Tick};
+use polaris_server::sample;
+use polaris_server::wired::stored;
+
+const MOVES: &str = include_str!("../golden/wired_moves.txt");
+const THROWS: &str = include_str!("../golden/wired_throws.txt");
+const FINDS: &str = include_str!("../golden/wired_finds.txt");
+
+/// The names of the two who walk about.
+const NAMES: [&str; 2] = ["Prova", "Altra"];
+
+/// How many clicks of one person the emulator takes in a second. All of a room took it less than that.
+const CLICKS: usize = 5;
+
+/// What a recording is of, and has written down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Subject {
+    /// Where furniture goes.
+    Moves,
+    /// What messages are read, and which states furniture gets.
+    States,
+}
+
+/// What somebody has heard: of each square and each person the last, and of furniture everything.
+#[derive(Debug, Default)]
+struct Heard {
+    squares: BTreeMap<String, String>,
+    people: BTreeMap<i32, String>,
+    /// What has moved or is about to, packet by packet.
+    moves: Vec<String>,
+    /// The states that furniture has got.
+    states: BTreeMap<i32, String>,
+    messages: Vec<String>,
+    /// Whether there is a bot, which was in the room before anybody and so has the first number.
+    has_bot: bool,
+}
+
+impl Heard {
+    /// The number the recording has for somebody.
+    const fn number(&self, unit: i32) -> i32 {
+        match (self.has_bot, unit) {
+            (true, 0) => 2,
+            (true, person) => person - 1,
+            (false, person) => person,
+        }
+    }
+
+    fn note(&mut self, packet: &Packet) {
+        let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+            .unwrap()
+            .unwrap();
+        let mut body = PacketReader::new(frame.body);
+        match packet.header().get() {
+            558 => {
+                for _ in 0..body.read_u8().unwrap() {
+                    let (x, y) = (body.read_u8().unwrap(), body.read_u8().unwrap());
+                    let height = body.read_i16().unwrap();
+                    self.squares
+                        .insert(format!("{x:02},{y:02}"), height.to_string());
+                }
+            }
+            1640 => {
+                for _ in 0..body.read_i32().unwrap() {
+                    let who = self.number(body.read_i32().unwrap());
+                    let mut record = String::new();
+                    for _ in 0..2 {
+                        write!(record, "{} ", body.read_i32().unwrap()).unwrap();
+                    }
+                    write!(record, "{} ", body.read_string().unwrap()).unwrap();
+                    for _ in 0..2 {
+                        write!(record, "{} ", body.read_i32().unwrap()).unwrap();
+                    }
+                    let statuses = body.read_string().unwrap();
+                    let mut statuses: Vec<&str> =
+                        statuses.split('/').filter(|s| !s.is_empty()).collect();
+                    statuses.sort_unstable();
+                    self.people.insert(who, record + "/" + &statuses.join("/"));
+                }
+            }
+            1453 => {
+                for _ in 0..body.read_i32().unwrap() {
+                    let id = body.read_i32().unwrap();
+                    assert_eq!(body.read_i32().unwrap(), 0);
+                    let state = body.read_string().unwrap();
+                    let state = if state.is_empty() { "-" } else { &state };
+                    self.states.insert(id, state.to_owned());
+                }
+            }
+            2376 => {
+                let id = body.read_i32().unwrap();
+                self.states.insert(id, body.read_i32().unwrap().to_string());
+            }
+            2704 => {
+                let who = self.number(body.read_i32().unwrap());
+                let text = body.read_string().unwrap();
+                self.messages.push(format!("2704 {who} {text}"));
+                return;
+            }
+            3776 => {
+                let id = body.read_i32().unwrap();
+                self.moves.push(format!("3776 {id}"));
+                // How it is comes after that, and is written down by itself.
+                return;
+            }
+            5110 => {
+                let count = body.read_i32().unwrap();
+                let ids: Vec<i32> = (0..count).map(|_| body.read_i32().unwrap()).collect();
+                let [shape, amount, beyond, kind] = [(); 4].map(|()| body.read_i32().unwrap());
+                let ids = ids.into_iter().map(|id| match kind {
+                    0 => id.to_string(),
+                    _ => format!("u{}", self.number(id)),
+                });
+                let ids = ids.collect::<Vec<_>>().join(",");
+                self.moves
+                    .push(format!("5110 {kind} {shape} {amount} {beyond} {ids}"));
+            }
+            3999 => {
+                let count = body.read_i32().unwrap();
+                let entries: Vec<String> = (0..count).map(|_| self.movement(&mut body)).collect();
+                self.moves.push(format!("3999 {}", entries.join(" ; ")));
+            }
+            _ => return,
+        }
+        assert_eq!(
+            body.remaining(),
+            0,
+            "there is more of {}",
+            packet.header().get()
+        );
+    }
+
+    /// One of the movements in a packet of them.
+    fn movement(&self, body: &mut PacketReader<'_>) -> String {
+        let sort = body.read_i32().unwrap();
+        let mut entry = vec![sort.to_string()];
+        if sort == 3 {
+            entry.push(self.number(body.read_i32().unwrap()).to_string());
+            entry.extend([(); 2].map(|()| body.read_i32().unwrap().to_string()));
+            return entry.join(" ");
+        }
+        entry.extend([(); 4].map(|()| body.read_i32().unwrap().to_string()));
+        entry.extend([(); 2].map(|()| body.read_string().unwrap().into_owned()));
+        let is_somebody = sort == 0;
+        if is_somebody {
+            let who = self.number(body.read_i32().unwrap());
+            entry.push(format!("u{who}"));
+        }
+        for _ in 0..if is_somebody { 4 } else { 6 } {
+            entry.push(body.read_i32().unwrap().to_string());
+        }
+        entry.join(" ")
+    }
+
+    /// The lines of the recording that say the same.
+    fn lines(self, sign: char, subject: Subject) -> Vec<String> {
+        let together = |header: &str, parts: Vec<String>, between: &str| {
+            let all = parts.join(between);
+            (!all.is_empty()).then(|| format!("{sign} {header} {all}"))
+        };
+        let squares = self.squares.iter();
+        let squares = squares.map(|(at, height)| format!("{at},{height}"));
+        let people = self.people.iter();
+        let people = people.map(|(who, record)| format!("{who} {record}"));
+        let states = self.states.iter();
+        let states = states.map(|(id, state)| format!("{id},{state}"));
+        let moves = self.moves.iter().map(|said| format!("{sign} {said}"));
+        let mut lines: Vec<String> = moves.collect();
+        match subject {
+            Subject::Moves => lines.extend(together("558", squares.collect(), " ")),
+            Subject::States => lines.extend(together("1453", states.collect(), " ")),
+        }
+        lines.extend(together("1640", people.collect(), " ; "));
+        lines
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+struct Ear(Arc<Mutex<Heard>>);
+
+impl Client for Ear {
+    fn send(&self, packet: &Packet) {
+        self.0.lock().unwrap().note(packet);
+    }
+
+    fn left(self, why: Departure) {
+        panic!("somebody left: {why:?}");
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+struct Pages(Arc<Mutex<Vec<Entry>>>);
+
+impl Ledger for Pages {
+    fn enter(&self, entry: Entry) {
+        self.0.lock().unwrap().push(entry);
+    }
+}
+
+/// The furniture the recording begins with.
+fn definition(words: &[&str]) -> Definition {
+    let [
+        id,
+        behaviour,
+        width,
+        length,
+        height,
+        allows,
+        states,
+        ways @ ..,
+    ] = words
+    else {
+        panic!("not furniture: {words:?}");
+    };
+    let ways = ways.iter().flat_map(|ways| ways.split(','));
+    let ways = ways.filter_map(|way| way.parse().ok());
+    let facings = Facings::new(ways.map(Direction::from_rotation), None);
+    let allows = |what: usize| allows.as_bytes().get(what) == Some(&b'1');
+    Definition {
+        id: id.parse().unwrap(),
+        sprite: 1,
+        name: "piece".to_owned(),
+        mount: Mount::Floor,
+        width: width.parse().unwrap(),
+        length: length.parse().unwrap(),
+        height: height.parse().unwrap(),
+        heights: vec![0.0],
+        allows_stacking: allows(0),
+        allows_walking: allows(1),
+        allows_sitting: allows(2),
+        allows_lying: allows(3),
+        states: states.parse().unwrap(),
+        kind: Kind::of(behaviour, "", ""),
+        service: polaris_game::furniture::Service::default(),
+        drawing: Drawing::of(facings),
+    }
+}
+
+fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) -> FloorItem {
+    let [x, y, z, rotation] = place;
+    FloorItem {
+        item: Item {
+            id: ItemId::new(id.parse().unwrap()),
+            definition: Arc::clone(definition),
+            owner: Owner {
+                id: 2,
+                name: "Prova".into(),
+            },
+            state: if state == "-" { "" } else { state }.to_owned(),
+            limited: None,
+            rented_for: -1,
+            allows_underpass: false,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
+        },
+        position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+        rotation: Direction::from_rotation(rotation.parse().unwrap()),
+        z: z.parse().unwrap(),
+    }
+}
+
+/// A piece the way the recording writes it down.
+fn in_words(position: Position, z: f64, rotation: Direction, state: &str) -> String {
+    let state = if state.is_empty() { "-" } else { state };
+    let Position { x, y } = position;
+    format!("{x} {y} {z:?} {} {state}", rotation.rotation())
+}
+
+/// A room of the recording, with both people in it.
+struct Stage {
+    room: Room<Ear>,
+    ears: [Ear; 2],
+    pages: Pages,
+    /// How every piece is, in the order they came in.
+    things: Vec<(i32, String)>,
+    /// How often either has clicked.
+    clicks: [usize; 2],
+    subject: Subject,
+}
+
+impl Stage {
+    fn set(
+        catalogue: &HashMap<&str, Arc<Definition>>,
+        lines: &[&'static str],
+        subject: Subject,
+    ) -> Self {
+        let (mut floor, mut boxes, mut bots, mut layout) =
+            (Vec::new(), Vec::new(), Vec::new(), None);
+        for line in lines {
+            let words: Vec<&'static str> = line.splitn(7, ' ').collect();
+            match *words {
+                ["room", _, map, door] => {
+                    let door = door.parse().unwrap();
+                    layout = Some(Layout::parse(&map.replace('/', "\r"), 0, door, 2).unwrap());
+                }
+                ["item", id, what, x, y, z, rest] => {
+                    let (rotation, state) = rest.split_once(' ').unwrap();
+                    floor.push(piece(id, &catalogue[what], [x, y, z, rotation], state));
+                }
+                ["bot", x, y, z] => bots.push(Lodger {
+                    bot: Bot {
+                        name: "bot".to_owned(),
+                        ..sample::bot(1, 2)
+                    },
+                    position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+                    height: z.parse().unwrap(),
+                    facing: Direction::East,
+                }),
+                ["box", id, behaviour, x, y, z, text] => {
+                    let kind = Kind::of(behaviour, "", "");
+                    let definition = definition(&["30", behaviour, "1", "1", "0.5", "1100", "1"]);
+                    let laid = piece(id, &Arc::new(definition), [x, y, z, "0"], "0");
+                    let Nature::Wired(Some(kind)) = kind.nature else {
+                        panic!("no box: {behaviour}");
+                    };
+                    boxes.push((laid.item.id, kind, text));
+                    floor.push(laid);
+                }
+                _ => panic!("what is this: {line}"),
+            }
+        }
+
+        // Of an antenna it is not written down which state a signal has left it in.
+        let is_kept = |item: &&FloorItem| item.item.definition.kind.nature != Nature::Antenna;
+        let things = floor.iter().filter(is_kept).map(|item| {
+            let words = in_words(item.position, item.z, item.rotation, &item.item.state);
+            (item.item.id.get(), words)
+        });
+        let things = things.collect();
+        let arrangement = Arrangement::new(floor, [], false);
+        let read = |&(id, kind, text): &(ItemId, BoxKind, &'static str)| {
+            Some((id, stored::read(kind, text, &arrangement)?))
+        };
+        let setups: Vec<_> = boxes.iter().filter_map(read).collect();
+        let settings = Settings {
+            walking: Rules {
+                max_step_height: 1.1,
+                diagonals: true,
+                allow_walkthrough: false,
+                ..Rules::default()
+            },
+            leave_by_door: false,
+            idling: None,
+            ..Settings::default()
+        };
+        let pages = Pages::default();
+        let room = Room::new(
+            RoomId::new(1),
+            layout.expect("a room has a floor"),
+            settings,
+            arrangement,
+            pages.clone(),
+        );
+        let has_bot = !bots.is_empty();
+        let ear = || {
+            Ear(Arc::new(Mutex::new(Heard {
+                has_bot,
+                ..Heard::default()
+            })))
+        };
+        let mut stage = Self {
+            room: room.with_wired(setups, Arc::default()).with_bots(bots),
+            ears: [ear(), ear()],
+            pages,
+            things,
+            clicks: [0; 2],
+            subject,
+        };
+        for (who, rights) in [Rights::Owner, Rights::None].into_iter().enumerate() {
+            stage.enter(who, rights);
+        }
+        // Where both have come in is told together with what is done first.
+        stage.tick();
+        if has_bot {
+            // Two cycles go by there until it has settled, and what is told in them is not written down.
+            stage.tick();
+            stage.heard('*');
+        }
+        stage
+    }
+
+    /// Lets one of the two in. The client of the first understands more than that of the second.
+    fn enter(&mut self, who: usize, rights: Rights) {
+        let account = sample::account(if who == 0 { 2 } else { 3 });
+        self.room.apply(Command::Enter(Box::new(Arrival {
+            by: None,
+            visit: visit(who),
+            profile: Profile {
+                name: NAMES[who].to_owned(),
+                groups: if who == 0 { vec![5] } else { Vec::new() },
+                ..account.profile(GroupRole::None)
+            },
+            rights,
+            presence: Presence::default(),
+            ears: Ears::default(),
+            words: Words::default(),
+            wired: WiredPass::default(),
+            understands: Understanding {
+                bends: true,
+                jumps: who == 0,
+            },
+            effect: 0,
+            pace: Pace::Walk,
+            welcome: Vec::new(),
+            client: self.ears[who].clone(),
+        })));
+    }
+
+    fn tick(&mut self) {
+        self.room.tick(Tick {
+            count: 0,
+            skipped: 0,
+        });
+    }
+
+    /// What has been told since this was last asked, in the words of the recording.
+    fn heard(&self, sign: char) -> Vec<String> {
+        let [mut heard, other] = self.ears.each_ref().map(|ear| {
+            let mut heard = ear.0.lock().unwrap();
+            let has_bot = heard.has_bot;
+            std::mem::replace(
+                &mut *heard,
+                Heard {
+                    has_bot,
+                    ..Heard::default()
+                },
+            )
+        });
+        let of_people = |said: &&String| said.starts_with("5110 1");
+        let understood: Vec<&String> = heard.moves.iter().filter(|s| !of_people(s)).collect();
+        assert_eq!(understood, other.moves.iter().collect::<Vec<_>>());
+        assert_eq!(heard.states, other.states);
+        let mut lines = Vec::new();
+        let read = [std::mem::take(&mut heard.messages), other.messages];
+        let of_both = heard.lines(sign, self.subject);
+        if self.subject == Subject::States {
+            let [first, second] = read;
+            lines.extend(first.iter().map(|said| format!("0 {said}")));
+            lines.extend(of_both);
+            lines.extend(second.iter().map(|said| format!("1 {said}")));
+        } else {
+            lines.extend(of_both);
+        }
+        lines
+    }
+
+    /// Does what a line says somebody did, and says what came of it.
+    fn act(&mut self, line: &str) -> Vec<String> {
+        let words: Vec<&str> = line.split(' ').collect();
+        let mut lines = match words.as_slice() {
+            ["walk", who, x, y, cycles] => {
+                let to = Position::new(x.parse().unwrap(), y.parse().unwrap());
+                let who = visit(who.parse().unwrap());
+                self.room.apply(Command::Walk(who, to));
+                (0..cycles.parse().unwrap()).for_each(|_| self.tick());
+                self.heard('*')
+            }
+            ["use", who, item] => {
+                let item = ItemId::new(item.parse().unwrap());
+                let who: usize = who.parse().unwrap();
+                self.room.apply(Command::Use(visit(who), item));
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
+            ["click", who, item] => {
+                let item = ItemId::new(item.parse().unwrap());
+                let who: usize = who.parse().unwrap();
+                self.clicks[who] += 1;
+                if self.clicks[who] <= CLICKS {
+                    self.room.apply(Command::Click(visit(who), item));
+                }
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
+            _ => panic!("nothing one can do: {line}"),
+        };
+
+        let mut changed = BTreeMap::new();
+        for entry in std::mem::take(&mut *self.pages.0.lock().unwrap()) {
+            let Entry::Changed(record) = entry else {
+                continue;
+            };
+            let Spot::Floor {
+                position,
+                rotation,
+                z,
+            } = record.spot
+            else {
+                panic!("nothing hangs on the walls");
+            };
+            let words = in_words(position, z, rotation, &record.state);
+            changed.insert(record.id.get(), words);
+        }
+        for (id, was) in &mut self.things {
+            if let Some(now) = changed.remove(id).filter(|now| now != was) {
+                lines.push(format!("= {id} {now}"));
+                *was = now;
+            }
+        }
+        lines
+    }
+}
+
+fn visit(who: usize) -> VisitId {
+    VisitId::new(who as u64)
+}
+
+#[test]
+fn wired_moves_furniture_the_same_way() {
+    let steps = replay(MOVES, Subject::Moves);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_moves_it_together_and_throws_it_the_same_way() {
+    let steps = replay(THROWS, Subject::Moves);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_finds_and_signals_the_same_way() {
+    let steps = replay(FINDS, Subject::States);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+/// Plays every room of a recording again, and says how much was done in them.
+fn replay(golden: &'static str, subject: Subject) -> usize {
+    let mut catalogue = HashMap::new();
+    let mut rooms: Vec<Vec<&'static str>> = Vec::new();
+    for line in golden.lines().filter(|line| !line.starts_with('#')) {
+        if let Some(words) = line.strip_prefix("furniture ") {
+            let words: Vec<&str> = words.split(' ').collect();
+            catalogue.insert(words[0], Arc::new(definition(&words)));
+        } else if line.starts_with("room ") {
+            rooms.push(vec![line]);
+        } else {
+            rooms.last_mut().unwrap().push(line);
+        }
+    }
+
+    let (mut faults, mut steps) = (Vec::new(), 0);
+    for lines in &rooms {
+        let begin = lines.iter().position(|line| line.starts_with('>'));
+        let (scene, acts) = lines.split_at(begin.unwrap_or(lines.len()));
+        let mut stage = Stage::set(&catalogue, scene, subject);
+        for act in acts.chunk_by(|_, next| !next.starts_with('>')) {
+            let (done, theirs) = act.split_first().unwrap();
+            let ours = stage.act(&done[2..]);
+            steps += 1;
+            if ours != theirs {
+                let (ours, theirs) = (ours.join("\n  "), theirs.join("\n  "));
+                let scene = scene.join("\n");
+                faults.push(format!(
+                    "{scene}\n{done}\nours\n  {ours}\ntheirs\n  {theirs}\n"
+                ));
+                break;
+            }
+        }
+    }
+    assert!(
+        faults.is_empty(),
+        "{} of {} rooms\n{}",
+        faults.len(),
+        rooms.len(),
+        faults
+            .iter()
+            .take(200)
+            .fold(String::new(), |all, fault| all + fault + "\n")
+    );
+    steps
+}

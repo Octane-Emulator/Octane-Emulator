@@ -35,6 +35,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
                 states,
                 kind: Kind::named(kind),
                 service,
+                drawing: polaris_game::furniture::Drawing::default(),
             }),
             owner: Owner {
                 id: 9,

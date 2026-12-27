@@ -5,7 +5,7 @@ use std::time::Duration;
 use polaris_game::furniture::WallPlace;
 use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::room::pet::Words;
-use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
+use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::club::{self, ClubRequest};
@@ -76,11 +76,13 @@ const PICK_UP: Header = Header::new(3456);
 const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
 const BOTS: Header = Header::new(3848);
 const IGNORED_USERS: Header = Header::new(3878);
+const SET_SELECTOR: Header = Header::new(3883);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
 const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
 const CLICK: Header = Header::new(6002);
 const MOVE_BOT: Header = Header::new(9498);
+const UNDERSTAND: Header = Header::new(10029);
 const LET_PET_GO: Header = Header::new(10030);
 const RENAME_PET: Header = Header::new(10300);
 const FIND_PETS: Header = Header::new(10306);
@@ -106,11 +108,11 @@ const COLOUR_LENGTH: usize = 32;
 pub(crate) fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
-        TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA => {
+        TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR => {
             Some(Duration::from_millis(200))
         }
         OPEN_BOX => Some(Duration::from_millis(250)),
-        INVENTORY | INVENTORY_FROM_OUTSIDE | LET_PET_GO | NAME_TRICKS => {
+        INVENTORY | INVENTORY_FROM_OUTSIDE | LET_PET_GO | NAME_TRICKS | UNDERSTAND => {
             Some(Duration::from_millis(500))
         }
         RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
@@ -226,6 +228,8 @@ pub enum Request {
     InspectPet(PetId),
     /// Somebody wants to know what a pet can do.
     AskPet(PetId),
+    /// It says what it understands of what wired does.
+    Understand(Understanding),
     /// It has other words for what pets can do.
     NameTricks(Words),
     /// Somebody calls a pet something else.
@@ -345,10 +349,9 @@ impl Request {
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
             UNWRAP => Self::Unwrap(ItemId::new(body.read_i32()?)),
             OPEN_BOX => Self::OpenBox(ItemId::new(body.read_i32()?)),
-            SET_TRIGGER => form(&mut body, Family::Trigger)?,
-            SET_EFFECT => form(&mut body, Family::Effect)?,
-            SET_CONDITION => form(&mut body, Family::Condition)?,
-            SET_EXTRA => form(&mut body, Family::Extra)?,
+            SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR => {
+                form(&mut body, family(header))?
+            }
             BOTS => Self::Bots,
             PLACE_BOT => Self::PlaceBot(bot(&mut body)?, position(&mut body)?),
             MOVE_BOT => Self::MoveBot(
@@ -379,6 +382,7 @@ impl Request {
             GIVE_PET => Self::GivePet(pet(&mut body)?),
             INSPECT_PET => Self::InspectPet(pet(&mut body)?),
             ASK_PET => Self::AskPet(pet(&mut body)?),
+            UNDERSTAND => Self::Understand(understanding(&mut body)?),
             NAME_TRICKS => Self::NameTricks(Words::parse(&body.read_string()?)),
             RENAME_PET => Self::RenamePet(pet(&mut body)?, body.read_string()?.into_owned()),
             LET_PET_GO => Self::LetPetGo(pet(&mut body)?),
@@ -457,6 +461,17 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     Ok(EstateRequest::read(header, body)?.map(Request::Estate))
 }
 
+/// Which boxes the form is for that comes in a packet.
+const fn family(header: Header) -> Family {
+    match header {
+        SET_TRIGGER => Family::Trigger,
+        SET_CONDITION => Family::Condition,
+        SET_EXTRA => Family::Extra,
+        SET_SELECTOR => Family::Selector,
+        _ => Family::Effect,
+    }
+}
+
 /// A form for a wired box, after which box it is for.
 fn form(body: &mut PacketReader<'_>, family: Family) -> Result<Request, ReadError> {
     let item = ItemId::new(body.read_i32()?);
@@ -496,6 +511,19 @@ fn bot(body: &mut PacketReader<'_>) -> Result<BotId, ReadError> {
     Ok(BotId::new(body.read_i32()?.checked_abs().unwrap_or(0)))
 }
 
+/// What a client understands of what wired does: the version of what it goes by, which is none if that is
+/// below one, and a bit for each thing.
+fn understanding(body: &mut PacketReader<'_>) -> Result<Understanding, ReadError> {
+    const BENDS: i32 = 2;
+    const JUMPS: i32 = 4;
+    let (version, things) = (body.read_i32()?, body.read_i32()?);
+    let has = |thing: i32| version > 0 && things > 0 && things & thing != 0;
+    Ok(Understanding {
+        bends: has(BENDS),
+        jumps: has(JUMPS),
+    })
+}
+
 fn pet(body: &mut PacketReader<'_>) -> Result<PetId, ReadError> {
     Ok(PetId::new(body.read_i32()?))
 }
@@ -527,7 +555,7 @@ fn placement(text: &str) -> (ItemId, Option<Placement>) {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use polaris_game::furniture::WallPlace;
-    use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
+    use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
     use polaris_protocol::{Header, PacketWriter, frame};
 
     use super::{NOWHERE, Request};
@@ -576,6 +604,24 @@ mod tests {
                 password: String::new()
             })
         );
+    }
+
+    #[test]
+    fn a_client_says_what_it_understands_of_wired() {
+        let said = |version, things| {
+            let request = read(10029, |body| {
+                body.write_i32(version);
+                body.write_i32(things);
+            });
+            request.unwrap()
+        };
+        let understands = |bends, jumps| Request::Understand(Understanding { bends, jumps });
+        assert_eq!(said(1, 7), understands(true, true));
+        assert_eq!(said(1, 2), understands(true, false));
+        assert_eq!(said(2, 5), understands(false, true));
+        for (version, things) in [(0, 7), (-1, 7), (1, 0), (1, -1)] {
+            assert_eq!(said(version, things), understands(false, false));
+        }
     }
 
     #[test]

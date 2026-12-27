@@ -687,6 +687,7 @@ impl Hotel {
         packets.push(out_of_date());
 
         let items = self.catalogue.items(receipt.furniture, now.seconds());
+        self.studio.show(items.iter().map(|item| &item.definition));
         if let Some(guest) = self.guest_mut(id) {
             for (currency, _, line) in &receipt.paid {
                 guest.account.purse.settle(*currency, line);
