@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 307 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 272 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 274 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -324,6 +324,9 @@ connection does take a whole file.
 Flyway's `outOfOrder` unset. With timestamped versions this does happen — two branches, the older
 merging second — and the migration has to be renamed. That is a nuisance; running it after a later
 one has already run means running it in an order no database will ever see again.
+
+The tables themselves are the emulator's, and grew as it did. [`DATABASE.md`](DATABASE.md) has the ones this
+server is to have in their place, which it does not use yet.
 
 ## The floor of a room
 

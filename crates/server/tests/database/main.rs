@@ -14,6 +14,7 @@
 mod bots;
 mod fixture;
 mod pets;
+mod tables;
 mod wired;
 
 use std::sync::Barrier;

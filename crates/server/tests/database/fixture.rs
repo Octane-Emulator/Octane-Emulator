@@ -12,16 +12,23 @@ const SCHEMA: &str = include_str!("schema.sql");
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
-/// A database with the emulator's tables and nothing in them, dropped when the test ends.
+/// A database that is dropped when the test ends.
 pub(crate) struct Fixture {
     server: DatabaseConfig,
-    name: String,
+    pub(crate) name: String,
     pub(crate) store: MySqlStore,
 }
 
 impl Fixture {
-    /// `None` when there is no server to test against, which CI does not accept.
+    /// One with the emulator's tables, and nothing in them.
     pub(crate) fn new() -> Option<Self> {
+        let fixture = Self::empty()?;
+        fixture.run(SCHEMA);
+        Some(fixture)
+    }
+
+    /// One without tables. `None` when there is no server to test against, which CI does not accept.
+    pub(crate) fn empty() -> Option<Self> {
         let var = |name| std::env::var(name).ok();
         let Some(host) = var("POLARIS_TEST_DB_HOST") else {
             assert!(
@@ -47,7 +54,9 @@ impl Fixture {
         let name = format!("polaris_it_hotel_{unique}_{number}");
         let mut admin = Database::migration_conn(&server).expect("the test server is reachable");
         admin
-            .query_drop(format!("CREATE DATABASE `{name}`"))
+            .query_drop(format!(
+                "CREATE DATABASE `{name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            ))
             .expect("a database of our own");
 
         let config = DatabaseConfig {
@@ -55,13 +64,11 @@ impl Fixture {
             ..server.clone()
         };
         let database = Database::connect(&config).expect("our database");
-        let fixture = Self {
+        Some(Self {
             server,
             name,
             store: MySqlStore::new(database),
-        };
-        fixture.run(SCHEMA);
-        Some(fixture)
+        })
     }
 
     /// Runs statements, separated by semicolons at the end of a line.
