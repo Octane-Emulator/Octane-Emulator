@@ -16,10 +16,10 @@ use super::news::{Bent, Ride};
 use super::packet;
 use super::riders::Rider;
 use super::stack::{Scene, Stack};
-use crate::floor::{Direction, Position};
+use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::{CEILING, Obstacle, Passage, Pieces, Refusal, Site};
 use crate::furniture::wired::{
-    Bend, Extra, FurniSource, Physics, Reach, Rule, Shape, Throw, UserSource,
+    Bend, Extra, FurniSource, Physics, Reach, Rule, Shape, Subject, Throw, UserSource,
 };
 use crate::furniture::{Facings, FloorItem, ItemId};
 use crate::room::Room;
@@ -136,6 +136,14 @@ impl Manner {
         }
     }
 
+    /// How it does by extras that only say how long it takes, or that nothing slides.
+    pub(super) const fn plain(is_still: bool, pace: u16) -> Self {
+        let mut manner = Self::usual();
+        manner.is_still = is_still;
+        manner.pace = pace;
+        manner
+    }
+
     /// How high people jump that are moved this way.
     pub(super) fn jump(&self) -> i16 {
         self.bend.map_or(0, Bend::jump)
@@ -243,7 +251,7 @@ pub(super) struct Slide {
 
 impl Slide {
     /// Of a piece that has come to be another way.
-    fn of(piece: &FloorItem, moved: &FloorItem, pace: u16) -> Self {
+    pub(super) fn of(piece: &FloorItem, moved: &FloorItem, pace: u16) -> Self {
         Self {
             id: piece.item.id,
             from: (piece.position, piece.z),
@@ -280,7 +288,11 @@ impl<C: Client> Room<C> {
             .throws()
             .map(|(by, throw)| Flight {
                 by,
-                throw: throw.clone(),
+                throw: {
+                    let number = |what: Option<Subject>| self.number_by(&what?, scene);
+                    let [time, distance] = throw.numbers_by().map(number);
+                    throw.clone().going_by(time, distance)
+                },
                 shooter: throw.shooter().and_then(|source| {
                     let shooters = self.people_for(source, scene);
                     shooters.first().copied()
@@ -298,7 +310,11 @@ impl<C: Client> Room<C> {
             pace: pace.unwrap_or(Extra::USUAL_PACE),
             carries,
             through,
-            bend: stack.bend(),
+            bend: stack.curve().map(|curve| {
+                let height = curve.height_by();
+                let height = height.and_then(|what| self.number_by(&what, scene));
+                height.map_or(curve.bend(), |height| curve.as_high_as(height).bend())
+            }),
             throws,
             firing: scene.firing,
         }
@@ -514,6 +530,7 @@ impl<C: Client> Room<C> {
             }
         }
         if !is_redrawn && (has_gone || !manner.is_usual) {
+            self.is_on_its_way(id, pace);
             self.wired.news.slide(Slide {
                 elapsed: escort.map_or(0, |escort| escort.elapsed),
                 with: escort.and_then(|escort| escort.with),
@@ -529,6 +546,7 @@ impl<C: Client> Room<C> {
         if has_gone || !manner.is_usual {
             self.take_along(&riders, &moved, manner, pace, jump);
         }
+        self.tell_at_once(manner.is_usual);
         true
     }
 
@@ -544,7 +562,7 @@ impl<C: Client> Room<C> {
         let Some(who) = flight.shooter.filter(|_| may_aim) else {
             return;
         };
-        let until = self.wired.clock.after(pulses(HOP_IS_SEEN));
+        let until = self.wired.seen() + pulses(HOP_IS_SEEN);
         let Some(unit) = self.unit_of_mut(who) else {
             return;
         };
@@ -616,6 +634,21 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Puts a piece at another height where it is.
+    pub(super) fn lower(&mut self, piece: &FloorItem, z: f64) -> Option<FloorItem> {
+        let nobody = self.nobody();
+        let site = self.whole_site(&nobody);
+        let moved = site.raise(piece, piece.position, piece.rotation, z).ok()?;
+        self.settle_piece(piece, moved.clone(), false, &[]);
+        Some(moved)
+    }
+
+    /// Whether a square is floor.
+    pub(super) fn is_floor(&self, at: Position) -> bool {
+        let tile = self.ground.layout.tile(at);
+        tile.is_some_and(|tile| tile.state() != TileState::Invalid)
+    }
+
     /// Raises or lowers what stood on a piece by as much as the piece, so that each lands on what is under
     /// it.
     fn lift(
@@ -641,6 +674,7 @@ impl<C: Client> Room<C> {
             if let Ok(moved) = site.raise(&piece, piece.position, piece.rotation, z) {
                 self.settle_piece(&piece, moved.clone(), is_redrawn, along);
                 if !is_redrawn {
+                    self.is_on_its_way(piece.item.id, pace);
                     self.wired.news.slide(Slide::of(&piece, &moved, pace));
                 }
             }
@@ -664,6 +698,7 @@ impl<C: Client> Room<C> {
         self.notice_moved_away(piece, to);
         if is_redrawn {
             self.wired.news.redraw(piece.item.id);
+            self.tell_at_once(true);
         }
         self.tell_heights(&squares);
         self.settle_all_but(along, &squares);

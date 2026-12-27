@@ -233,6 +233,8 @@ pub struct RoomRecord {
     pub idling: Idling,
     /// Whether it is hidden for what is in it on loan from a builders' club.
     pub is_locked_for_loans: bool,
+    /// By which clocks its wired boxes go, by the name of the place, or nothing for the hotel's.
+    pub timezone: String,
     /// Whom its owner lets at its wired boxes, if they have said so.
     pub wired: Option<Masks>,
 }

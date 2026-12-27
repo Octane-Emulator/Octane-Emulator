@@ -33,6 +33,8 @@ pub enum Entry {
     Wired(ItemId, Box<Setup>),
     /// Something got a variable that is for good, lost it, or it is another number now.
     Variable(VariableEntry),
+    /// Wired gives a user rights in the room, or takes them.
+    Rights(i32, bool),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

@@ -10,10 +10,11 @@ use polaris_game::furniture::wired::{
 use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner};
 use polaris_game::{
     Arrangement, Census, Command, Definition, Direction, Entry, Item, ItemId, Placement, Position,
-    Rights, Room, Settings, Sway, VisitId, Voice, WiredPass,
+    Rights, Room, Settings, Sway, VisitId, Voice, WiredPass, WiredRules,
 };
 use polaris_runtime::Room as _;
 
+mod facts;
 mod finding;
 mod moves;
 mod people;
@@ -177,7 +178,12 @@ impl Stage {
     }
 
     /// The same with other furniture.
-    fn around(mut floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+    fn around(floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+        Self::by(WiredRules::default(), floor, stacks)
+    }
+
+    /// The same where other things hold for wired.
+    fn by(wired: WiredRules, mut floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
         let places = [STACK, at(4, 1), at(4, 2), at(3, 2)];
         let mut setups = Vec::new();
         for ((stack, position), first) in stacks.iter().zip(places).zip([10, 20, 30, 40]) {
@@ -196,6 +202,7 @@ impl Stage {
         census.count_rooms(3);
         let settings = Settings {
             owner: owner(),
+            wired,
             ..Settings::default()
         };
         let (room, pages) = furnished(settings, Arrangement::new(floor, [], false));
@@ -254,7 +261,7 @@ fn saying_the_word_turns_the_lamp_on() {
 
     stage.say(visit, "More LIGHT please");
     // Two boxes light up with the lamp, and the line is heard after that.
-    let told = ["10=1 1=1 11=1", "0 says More LIGHT please"];
+    let told = ["1=1 10=1 11=1", "0 says More LIGHT please"];
     assert_eq!(news(&ear), told);
     let entered = stage.pages.take_all();
     assert!(
@@ -270,7 +277,7 @@ fn saying_the_word_turns_the_lamp_on() {
     assert_eq!(news(&ear), ["1=2", "0 says light"]);
     assert_eq!(stage.ticks(1, &ear), [Vec::<String>::new()]);
     stage.say(visit, "light");
-    assert_eq!(news(&ear), ["10=0 1=0 11=0", "0 says light"]);
+    assert_eq!(news(&ear), ["1=0 10=0 11=0", "0 says light"]);
 }
 
 #[test]
@@ -365,7 +372,7 @@ fn conditions_say_which_effects_go_off() {
     settle(&mut stage.room, visit, FURNITURE);
     ear.take();
     stage.say(visit, "go");
-    assert_eq!(news(&ear), ["10=0 11=1 1=1 12=1", "0 says go"]);
+    assert_eq!(news(&ear), ["1=1 10=0 11=1 12=1", "0 says go"]);
 }
 
 #[test]
@@ -392,7 +399,7 @@ fn an_extra_can_make_do_with_some_of_the_conditions() {
         let mut stage = Stage::with(&[&[says("go"), never(), always(), rule, toggles(&[LAMP])]]);
         let (visit, ear) = enter(&mut stage.room, 2);
         stage.say(visit, "go");
-        news(&ear)[0].contains(" 1=1")
+        news(&ear)[0].starts_with("1=1 ")
     };
     assert!(goes_off(rule(Tally::Some, 1, picked(&[]))));
     assert!(goes_off(rule(Tally::Exactly, 1, picked(&[]))));
@@ -466,7 +473,7 @@ fn effects_wait_as_long_as_they_are_set_to() {
     let expected: [&[&str]; 5] = [
         &["0 whispers soon"],
         &[],
-        &["1=1"],
+        &["item 1 is 1"],
         &[],
         &["0 whispers late, user 2"],
     ];
@@ -477,7 +484,7 @@ fn effects_wait_as_long_as_they_are_set_to() {
     stage.room.apply(Command::Leave(visit));
     let (_, other) = enter(&mut stage.room, 3);
     let heard = stage.ticks(5, &other).concat();
-    assert_eq!(heard, ["1=2"]);
+    assert_eq!(heard, ["item 1 is 2"]);
 }
 
 #[test]
@@ -489,7 +496,7 @@ fn a_stack_calls_others_and_there_is_an_end_to_it() {
     let (visit, ear) = enter(&mut stage.room, 2);
     stage.say(visit, "go");
     // The trigger that is called does not light up, and each effect goes off once.
-    assert_eq!(news(&ear), ["10=1 1=1 21=1 22=1 11=1", "0 says go"]);
+    assert_eq!(news(&ear), ["1=1 10=1 21=1 22=1 11=1", "0 says go"]);
 }
 
 #[test]
@@ -505,7 +512,7 @@ fn calling_otherwise_does_what_would_not_be_done() {
     ]);
     let (visit, ear) = enter(&mut stage.room, 2);
     stage.say(visit, "go");
-    let told = "10=1 1=1 22=1 12=1";
+    let told = "1=1 10=1 22=1 12=1";
     assert_eq!(news(&ear), [told, "0 says go"]);
 }
 
@@ -530,7 +537,8 @@ fn what_wired_changes_sets_off_wired_and_there_is_an_end_to_that_too() {
     let (owner, ear) = stage.enter_owner();
     stage.say(owner, "go");
     // Each effect goes off once at a time, so the lamp goes round twice and no further.
-    assert_eq!(news(&ear), ["10=1 1=2 11=1 20=1 21=1", "0 says go"]);
+    let told = ["1=1 10=1 11=1", "1=2 20=1 21=1", "0 says go"];
+    assert_eq!(news(&ear), told, "what comes of it is told by itself");
 
     stage.ticks(1, &ear);
     stage.room.apply(Command::Use(owner, ItemId::new(LAMP)));
@@ -538,7 +546,7 @@ fn what_wired_changes_sets_off_wired_and_there_is_an_end_to_that_too() {
     assert_eq!(heard[0], "item 1 is 0");
     assert_eq!(heard[1], "30=1 31=1", "only for what somebody does");
     assert_eq!(heard[2], "0 whispers somebody did that");
-    assert_eq!(heard[3], "20=0 1=1 21=0");
+    assert_eq!(heard[3], "1=1 20=0 21=0");
 }
 
 #[test]
@@ -711,7 +719,7 @@ fn coming_and_going_are_noticed_by_name() {
     let (other, _) = enter(&mut stage.room, 3);
     assert_eq!(news(&ear), ["users: 1"], "nobody has asked after them");
     stage.room.apply(Command::Leave(other));
-    assert_eq!(news(&ear), ["20=1 1=1 21=1", "removed 1"]);
+    assert_eq!(news(&ear), ["1=1 20=1 21=1", "removed 1"]);
 }
 
 #[test]
@@ -724,7 +732,7 @@ fn clicks_count_whoever_may_use_what_is_clicked() {
     stage.room.apply(Command::Click(visit, ItemId::new(999)));
     assert_eq!(ear.take(), [""; 0]);
     stage.room.apply(Command::Click(visit, ItemId::new(LAMP)));
-    assert_eq!(news(&ear), ["10=1 1=1 11=1"]);
+    assert_eq!(news(&ear), ["1=1 10=1 11=1"]);
 
     // Nobody sets it off more than five times a second.
     for _ in 0..9 {
@@ -816,7 +824,9 @@ fn boxes_are_opened_and_set_by_those_who_may() {
     assert_eq!(ear.take(), [""; 0]);
 
     stage.room.apply(Command::Use(owner, effect));
-    assert_eq!(ear.take(), ["box 11 with [1, 2]: ", "11=1"]);
+    assert_eq!(ear.take(), ["box 11 with [1, 2]: "]);
+    let lit = stage.ticks(1, &ear);
+    assert_eq!(lit, [["11=1"]], "the box they use lights up a little later");
     stage.room.apply(Command::OpenBox(owner, trigger));
     assert_eq!(
         ear.take(),
@@ -835,7 +845,7 @@ fn boxes_are_opened_and_set_by_those_who_may() {
     stage.say(owner, "light");
     assert_eq!(news(&ear), ["0 says light"]);
     stage.say(owner, "dark");
-    assert_eq!(news(&ear)[0], "10=1 1=1");
+    assert_eq!(news(&ear)[0], "1=1 10=1 11=0");
 
     stage
         .room

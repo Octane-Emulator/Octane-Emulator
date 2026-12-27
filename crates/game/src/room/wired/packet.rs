@@ -8,6 +8,7 @@ use crate::floor::{Direction, Position, height};
 use crate::furniture::wired::Bend;
 
 const MOVEMENTS: Header = Header::new(3999);
+const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
 
 /// How many pieces or people a packet can say of that they do not go the usual way.
@@ -34,7 +35,60 @@ const BY_ITSELF: i32 = 0;
 /// It keeps up with somebody.
 const WITH_SOMEBODY: i32 = 1;
 
-/// Furniture slides somewhere, people go along with it or by themselves, and some turn where they are.
+/// One of the things clients see move.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Motion {
+    /// Furniture slides somewhere.
+    Slides(Slide),
+    /// Somebody goes along with it, or by themselves.
+    Goes(Ride),
+    /// Somebody turns where they are, by their number in the room.
+    Turns(i32, Direction),
+}
+
+/// Things move, in this order.
+///
+/// # Errors
+///
+/// [`WriteError`] when there is more of it than a packet holds.
+pub(super) fn motions(motions: &[Motion]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(MOVEMENTS, 4 + motions.len() * 56);
+    packet.write_i32(i32::try_from(motions.len()).unwrap_or(i32::MAX));
+    for motion in motions {
+        match motion {
+            Motion::Slides(slide) => {
+                packet.write_i32(FURNITURE);
+                write_way(&mut packet, slide.from, slide.to)?;
+                packet.write_i32(slide.id.get());
+                packet.write_i32(slide.rotation.rotation().into());
+                packet.write_i32(slide.pace.into());
+                packet.write_i32(slide.elapsed.into());
+                packet.write_i32(slide.with.map_or(BY_ITSELF, |_| WITH_SOMEBODY));
+                packet.write_i32(slide.with.unwrap_or(0));
+            }
+            Motion::Goes(ride) => {
+                packet.write_i32(SOMEBODY);
+                write_way(&mut packet, ride.from, ride.to)?;
+                packet.write_i32(ride.unit);
+                packet.write_i32(if ride.walks { WALKING } else { SLIDING });
+                packet.write_i32(ride.body.rotation().into());
+                packet.write_i32(ride.head.rotation().into());
+                packet.write_i32(ride.pace.into());
+            }
+            Motion::Turns(unit, way) => {
+                // Head and body turn together.
+                let way = i32::from(way.rotation());
+                for number in [TURNED, *unit, way, way] {
+                    packet.write_i32(number);
+                }
+            }
+        }
+    }
+    Packet::seal(packet)
+}
+
+/// First all furniture that slides, then whoever goes along with it or by themselves, and then those who turn
+/// where they are.
 ///
 /// # Errors
 ///
@@ -44,36 +98,11 @@ pub(super) fn movements(
     rides: &[Ride],
     turns: &[(i32, Direction)],
 ) -> Result<Packet, WriteError> {
-    let count = slides.len() + rides.len() + turns.len();
-    let mut packet = PacketWriter::with_capacity(MOVEMENTS, 4 + count * 56);
-    packet.write_i32(i32::try_from(count).unwrap_or(i32::MAX));
-    for slide in slides {
-        packet.write_i32(FURNITURE);
-        write_way(&mut packet, slide.from, slide.to)?;
-        packet.write_i32(slide.id.get());
-        packet.write_i32(slide.rotation.rotation().into());
-        packet.write_i32(slide.pace.into());
-        packet.write_i32(slide.elapsed.into());
-        packet.write_i32(slide.with.map_or(BY_ITSELF, |_| WITH_SOMEBODY));
-        packet.write_i32(slide.with.unwrap_or(0));
-    }
-    for ride in rides {
-        packet.write_i32(SOMEBODY);
-        write_way(&mut packet, ride.from, ride.to)?;
-        packet.write_i32(ride.unit);
-        packet.write_i32(if ride.walks { WALKING } else { SLIDING });
-        packet.write_i32(ride.body.rotation().into());
-        packet.write_i32(ride.head.rotation().into());
-        packet.write_i32(ride.pace.into());
-    }
-    for &(unit, way) in turns {
-        // Head and body turn together.
-        let way = i32::from(way.rotation());
-        for number in [TURNED, unit, way, way] {
-            packet.write_i32(number);
-        }
-    }
-    Packet::seal(packet)
+    let slides = slides.iter().copied().map(Motion::Slides);
+    let rides = rides.iter().copied().map(Motion::Goes);
+    let turns = turns.iter().map(|&(unit, way)| Motion::Turns(unit, way));
+    let all: Vec<Motion> = slides.chain(rides).chain(turns).collect();
+    motions(&all)
 }
 
 /// Somebody turns, wherever they are.
@@ -100,6 +129,25 @@ pub(super) fn bent(ids: &[i32], bend: Bend, is_furniture: bool) -> Result<Packet
     packet.write_i32(bend.amount.into());
     packet.write_i32(bend.beyond.into());
     packet.write_i32((!is_furniture).into());
+    Packet::seal(packet)
+}
+
+/// A piece slides somewhere the way it would from a roller, though there is none.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub(super) fn slid(slide: &Slide) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ROLLED, 48);
+    let ((from, from_z), (to, to_z)) = (slide.from, slide.to);
+    for coordinate in [from.x, from.y, to.x, to.y] {
+        packet.write_i32(coordinate.into());
+    }
+    packet.write_i32(1);
+    packet.write_i32(slide.id.get());
+    packet.write_string(&height::text(from_z))?;
+    packet.write_string(&height::text(to_z))?;
+    packet.write_i32(-1);
     Packet::seal(packet)
 }
 

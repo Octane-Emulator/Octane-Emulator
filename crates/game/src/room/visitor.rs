@@ -101,6 +101,8 @@ pub(super) struct Visitor<C> {
     pub(super) ration: Ration,
     /// They leap to where they click, and do not walk there.
     pub(super) leaps: bool,
+    /// Until when they may say nothing in the room, in seconds since 1970.
+    pub(super) muted_until: i64,
     /// How many cycles they have left to walk out of the door, having been told to leave.
     pub(super) cycles_to_go: Option<u32>,
     /// They have stepped onto the door, and are gone at the next cycle.
@@ -108,6 +110,13 @@ pub(super) struct Visitor<C> {
 }
 
 impl<C> Visitor<C> {
+    /// Has them hold these rights, which everybody sees by what they carry.
+    pub(super) fn entitle(&mut self, rights: Rights) {
+        self.rights = rights;
+        let level = rights.level().to_string();
+        self.unit.set_status(Status::FlatControl, level);
+    }
+
     /// Sends them to a square they clicked.
     pub(super) fn walk(&mut self, ground: &mut Ground, to: Position) -> Walked {
         let is_free = self.unit.may_walk() && self.cycles_to_go.is_none();

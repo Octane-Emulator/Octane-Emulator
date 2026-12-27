@@ -1,5 +1,6 @@
 //! Which variable a box is about, and of whom.
 
+use super::built_in::RIGHTS;
 use super::{Holder, Variable};
 use crate::furniture::ItemId;
 use crate::furniture::wired::source::{FurniSource, Picks, UserSource};
@@ -12,9 +13,6 @@ const GIVEN_TO_FURNI: [&str; 1] = ["@can_move_freely"];
 
 /// What one has as long as it is worn, and cannot be taken like that.
 const ONLY_GIVEN: &str = "@effect_id";
-
-/// Whether somebody has rights in the room.
-const RIGHTS: &str = "@has_rights";
 
 /// A variable, and whatever has it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

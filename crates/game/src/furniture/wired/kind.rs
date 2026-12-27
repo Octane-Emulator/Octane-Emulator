@@ -227,6 +227,10 @@ pub enum ExtraKind {
     FilterFurni,
     /// Only some of the people who were found are left.
     FilterPeople,
+    /// Only the first of the furniture is, in the order of a variable.
+    RankFurni,
+    /// Only the first of the people are.
+    RankPeople,
 }
 
 /// What a selector finds.
@@ -268,6 +272,10 @@ pub enum SelectorKind {
     Members,
     /// What the selectors in other stacks find.
     Elsewhere,
+    /// Furniture that has a variable.
+    FurniHaving,
+    /// Whoever has one.
+    PeopleHaving,
 }
 
 /// The sources furniture may come from in an effect or a condition.
@@ -747,6 +755,14 @@ impl ExtraKind {
                 .about(FOUND_LOT)
                 .and(FOUND_PEOPLE)
                 .starting_with(&[10, 0, 1]),
+            Self::RankFurni => Traits::of(12, PICKS)
+                .about(HOLDER_LOT)
+                .and_people()
+                .starting_with(&[10, 0, 0, 1]),
+            Self::RankPeople => Traits::of(13, PICKS)
+                .about(HOLDER_LOT)
+                .and_people()
+                .starting_with(&[10, 0, 0, 1]),
         }
     }
 }
@@ -772,6 +788,8 @@ impl SelectorKind {
             Self::Members => Traits::of(15, 0),
             Self::High => Traits::of(16, 0),
             Self::Elsewhere => Traits::of(19, PICKS).about(FOUND_LOT),
+            Self::FurniHaving => Traits::of(17, PICKS).starting_with(&[2, 0, 0, 0, -10, 0]),
+            Self::PeopleHaving => Traits::of(18, PICKS).starting_with(&[2, 0, 0, 0, -10, 0]),
         }
     }
 }
@@ -959,6 +977,8 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "rotate_to_dir" => ExtraKind::Throw,
         "filter_furni" => ExtraKind::FilterFurni,
         "filter_users" | "filter_user" => ExtraKind::FilterPeople,
+        "filter_furni_by_var" => ExtraKind::RankFurni,
+        "filter_users_by_var" => ExtraKind::RankPeople,
         _ => return None,
     })
 }
@@ -983,6 +1003,8 @@ fn selector_named(name: &str) -> Option<SelectorKind> {
         "users_handitem" => SelectorKind::Holding,
         "users_group" => SelectorKind::Members,
         "remote" => SelectorKind::Elsewhere,
+        "furni_with_var" => SelectorKind::FurniHaving,
+        "users_with_var" => SelectorKind::PeopleHaving,
         _ => return None,
     })
 }

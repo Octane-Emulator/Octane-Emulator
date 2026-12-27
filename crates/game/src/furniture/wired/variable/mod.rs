@@ -13,6 +13,7 @@
 
 mod age;
 mod built_in;
+mod choice;
 mod listed;
 mod maker;
 mod operation;
@@ -21,9 +22,12 @@ mod watch;
 
 use std::fmt;
 
+use built_in::BuiltIn;
+
 use crate::furniture::ItemId;
 
 pub use age::{Age, Unit};
+pub use choice::{Having, Rank, Ranking};
 pub use listed::Listed;
 pub use maker::{Lasting, Maker, NameFault};
 pub use operation::{Hunt, Operation, Order};
@@ -107,6 +111,17 @@ impl Holder {
         let name = trimmed(name);
         let says = |holder: &Self| name.starts_with(holder.prefix());
         built_in::holder_of(name).or_else(|| Self::ALL.into_iter().find(says))
+    }
+
+    /// Whether something of some sort can have a variable that is there by itself, and boxes can ask for it.
+    pub(super) fn can_have(self, name: &str) -> bool {
+        built_in::find(self, name).is_some_and(BuiltIn::can_be_asked_for)
+    }
+
+    /// Whether the number of a variable that is there by itself, and that something of some sort has, can be
+    /// changed.
+    pub(crate) fn can_set(self, name: &str) -> bool {
+        built_in::find(self, name).is_some_and(BuiltIn::can_be_set)
     }
 
     /// The number it is stored by.

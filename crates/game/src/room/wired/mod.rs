@@ -49,6 +49,7 @@ mod effects;
 mod event;
 mod following;
 mod freezing;
+mod gravity;
 mod memory;
 mod meter;
 mod movers;
@@ -76,6 +77,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use clock::Clock;
 pub(super) use event::{Cause, Event, Who};
 use following::Follower;
+use gravity::Gravity;
+use jiff::tz::TimeZone;
 use memory::Memory;
 pub(super) use meter::Ration;
 use meter::{Chain, Meter};
@@ -85,10 +88,10 @@ pub(super) use setting::{DARK, is_box};
 use signals::Reception;
 use stack::Scene;
 use teleport::Traveller;
-use variables::Values;
 use variables::folds::Fold;
 use variables::scopes::{Luggage, Scopes};
 pub use variables::{Held, Keeper, VariableEntry};
+use variables::{Strides, Values};
 
 use super::Room;
 use super::bearing::Bearing;
@@ -113,6 +116,8 @@ pub struct WiredRules {
     pub unkickable: String,
     /// What the owner of the room reads then.
     pub owner_unkickable: String,
+    /// By which clocks boxes go that ask what time it is.
+    pub zone: TimeZone,
 }
 
 impl Default for WiredRules {
@@ -121,6 +126,7 @@ impl Default for WiredRules {
             limits: FormLimits::default(),
             unkickable: "I'm unkickable".to_owned(),
             owner_unkickable: "I'm the room owner".to_owned(),
+            zone: TimeZone::UTC,
         }
     }
 }
@@ -203,10 +209,15 @@ struct Placed {
 #[derive(Debug)]
 struct Late {
     scene: Scene,
+    /// Whether its selectors look again, for they could not when it was set off and no box has asked since what they
+    /// would have found.
+    looks_again: bool,
     /// The variables they have with them.
     luggage: Luggage,
     /// Whether what they do to the same number is put together.
     folds: bool,
+    /// Whether there is only one, of a stack that does not go in order. It does what it does by itself.
+    is_alone: bool,
     effects: Vec<ItemId>,
     /// The boxes without which none of them does anything any more.
     needs: Vec<ItemId>,
@@ -223,6 +234,8 @@ enum Job {
     WalkAhead(Who, Position),
     /// They are there. Whether they have walked onto what is there is only said now.
     Land(Who, Position, bool),
+    /// What nothing holds up falls.
+    Fall,
     /// Somebody stops glowing.
     Fade(Who),
     /// Somebody is shown out.
@@ -283,6 +296,9 @@ pub(super) struct Wired {
     folds: Vec<Fold>,
     /// How many things are being seen to in the middle of one another.
     nesting: u32,
+    gravity: Gravity,
+    /// Where people are to be once the effects are done that say so.
+    strides: Strides,
 }
 
 impl Wired {
@@ -314,12 +330,25 @@ impl Wired {
             scopes: Scopes::default(),
             folds: Vec::new(),
             nesting: 0,
+            gravity: Gravity::default(),
+            strides: Strides::default(),
         }
     }
 
     /// The pulse it is.
     pub(super) const fn now(&self) -> u64 {
         self.clock.now()
+    }
+
+    /// The pulse it is as far as what clients see goes. What somebody does between two cycles counts as done when
+    /// the first of them began.
+    pub(super) const fn seen(&self) -> u64 {
+        self.clock.seen()
+    }
+
+    /// The pulse this cycle began with.
+    pub(super) const fn cycle_began(&self) -> u64 {
+        self.clock.cycle_began()
     }
 
     /// Somebody is about to do something.
@@ -405,6 +434,7 @@ impl Wired {
     /// without it.
     pub(super) fn forget(&mut self, id: ItemId) {
         self.boxes.remove(&id);
+        self.gravity.let_go(id);
         self.stop_listening(id);
         self.followers
             .retain(|follower| follower.item != id && follower.effect != id);
@@ -527,7 +557,21 @@ impl<C: Client> Room<C> {
         {
             return false;
         }
-        meter.admits(event.cause, event.is_by_wired) && self.rouse(event)
+        if !meter.admits(event.cause, event.is_by_wired) {
+            return false;
+        }
+        self.wired.news.open();
+        let hides_line = self.rouse(event);
+        self.publish();
+        hides_line
+    }
+
+    /// Something has been seen to. Everybody is told of all that came of it at once, unless it is part of
+    /// something else.
+    pub(super) fn publish(&mut self) {
+        if self.wired.news.close() && self.wired.has_news() {
+            self.tell_news();
+        }
     }
 
     /// The same, however often anything has gone off already.
@@ -614,6 +658,7 @@ impl<C: Client> Room<C> {
             Job::Halt(who) => self.tell_where(who),
             Job::WalkAhead(who, to) => self.walk_ahead(who, to),
             Job::Land(who, to, walks_on) => self.land(who, to, walks_on),
+            Job::Fall => self.have_fall(),
             Job::Fade(who) => self.fade(who),
             Job::Kick(visit) => {
                 self.show_out(Departure::Kicked, |visitor| visitor.visit == visit);
@@ -739,7 +784,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// What somebody wears and holds. Pets do neither.
+    /// What somebody wears and holds. Pets do neither unless wired has them.
     fn bearing_of(&self, who: Who) -> Bearing {
         let bearing = match who {
             Who::Visitor(visit) => self.visitor(visit).map(|visitor| visitor.bearing),
@@ -747,9 +792,30 @@ impl<C: Client> Room<C> {
                 let resident = self.residents.iter().find(|r| r.bot.id == bot);
                 resident.map(|resident| resident.bearing)
             }
-            Who::Pet(_) => None,
+            Who::Pet(pet) => {
+                let companion = self.companions.iter().find(|c| c.pet.id == pet);
+                companion.map(|companion| companion.bearing)
+            }
         };
         bearing.unwrap_or_default()
+    }
+
+    /// The same, where it can be changed.
+    fn bearing_of_mut(&mut self, who: Who) -> Option<&mut Bearing> {
+        match who {
+            Who::Visitor(visit) => {
+                let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
+                visitor.map(|visitor| &mut visitor.bearing)
+            }
+            Who::Bot(bot) => {
+                let resident = self.residents.iter_mut().find(|r| r.bot.id == bot);
+                resident.map(|resident| &mut resident.bearing)
+            }
+            Who::Pet(pet) => {
+                let companion = self.companions.iter_mut().find(|c| c.pet.id == pet);
+                companion.map(|companion| &mut companion.bearing)
+            }
+        }
     }
 
     /// Wakes somebody, if they were asleep.

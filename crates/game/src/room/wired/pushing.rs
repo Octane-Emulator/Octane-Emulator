@@ -12,7 +12,7 @@ use super::teleport::SEAT_DEPTH;
 use super::{Job, packet as wired_packet};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::wired::{Bend, Extra, Push, Resume, Shape};
-use crate::furniture::{FloorItem, ItemId};
+use crate::furniture::{FloorItem, Helper, ItemId};
 use crate::room::visitor::Client;
 use crate::room::{Room, packet};
 use crate::walking::{Status, Unit};
@@ -180,6 +180,42 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Puts somebody on a square, as high as people are there, and says whether they could be. Clients are told
+    /// at once.
+    pub(super) fn put_at(&mut self, manner: &Manner, who: Who, to: Position) -> bool {
+        let (Some(unit), Some(tile)) = (self.unit_of(who), self.ground.layout.tile(to)) else {
+            return false;
+        };
+        let (from, body, head) = (unit.position(), unit.body(), unit.head());
+        let arrangement = &self.ground.arrangement;
+        let helper = arrangement.at(to).find(|piece| {
+            let helper = piece.item.definition.kind.helper;
+            matches!(helper, Some(Helper::Walk | Helper::StackAndWalk))
+        });
+        let entered = self.entered_at(to);
+        let entered = entered.and_then(|id| arrangement.floor_item(id));
+        let z = match (helper, entered) {
+            (Some(helper), _) => helper.z,
+            (None, Some(seat)) if seat.item.definition.is_for_rest() => seat.z,
+            (None, Some(piece)) => piece.top(),
+            (None, None) => f64::from(tile.model_height()),
+        };
+        let shift = Shift {
+            from,
+            to,
+            z,
+            body,
+            head,
+            is_joined: false,
+        };
+        self.shift_somebody(manner, who, shift)
+    }
+
+    /// Turns somebody where they are, and tells clients at once.
+    pub(super) fn turn_at_once(&mut self, who: Who, way: Direction) {
+        self.turn_somebody(who, way, false);
+    }
+
     /// The square beside another somebody is pushed to, and how high they come to stand there.
     fn beside(&self, from: Position, push: Push) -> Option<(Position, f64)> {
         let to = self.ground.layout.step(from, push.way?, 0)?;
@@ -272,7 +308,7 @@ impl<C: Client> Room<C> {
         let who = arrival.who;
         let pace = u32::from(manner.pace);
         let seen_for = pace.max(Extra::USUAL_PACE.into()) + GRACE;
-        let until = self.wired.clock.after(pulses(seen_for));
+        let until = self.wired.seen() + pulses(seen_for);
         let Some(unit) = self.unit_of_mut(who) else {
             return;
         };
@@ -309,6 +345,7 @@ impl<C: Client> Room<C> {
         };
         if shift.is_joined {
             self.wired.news.ride(ride);
+            self.tell_at_once(false);
         } else {
             self.tell(wired_packet::movements(&[], &[ride], &[]));
         }
@@ -437,7 +474,7 @@ impl<C: Client> Room<C> {
 
     /// Tells everybody where somebody is, unless they are not to hear it yet.
     pub(super) fn tell_where(&mut self, who: Who) {
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let record = self.unit_of_mut(who).and_then(|unit| unit.report(now));
         if let Some(record) = record {
             self.tell(packet::user_status(&[record]));
@@ -460,6 +497,7 @@ impl<C: Client> Room<C> {
             unit.aim(way);
         }
         self.wired.news.turn(id, way);
+        self.tell_at_once(false);
     }
 
     /// Has somebody walk on once they have got where they are being moved.

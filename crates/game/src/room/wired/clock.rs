@@ -19,6 +19,11 @@ pub(super) fn pulses(thousandths: u32) -> u64 {
     u64::from(thousandths.div_euclid(PULSE).max(1))
 }
 
+/// The pulse some time falls in, in thousandths of a second.
+pub(super) fn pulse_at(time: u64) -> u64 {
+    time.div_euclid(PULSE.into())
+}
+
 /// How many thousandths of a second so many pulses take.
 pub(super) fn thousandths(pulses: u64) -> u64 {
     pulses.saturating_mul(PULSE.into())
@@ -64,6 +69,16 @@ impl Clock {
         2 * self.now + self.is_between as u64
     }
 
+    /// The time it is, in thousandths of a second. What somebody does between two cycles counts for it as done when
+    /// the next begins.
+    pub(super) fn time(&self) -> u64 {
+        thousandths(if self.is_between {
+            self.next_cycle()
+        } else {
+            self.now
+        })
+    }
+
     /// The first pulse by which so many have gone by.
     pub(super) const fn after(&self, pulses: u64) -> u64 {
         if self.is_between {
@@ -73,9 +88,24 @@ impl Clock {
         }
     }
 
+    /// The pulse it is as far as what clients see goes. What somebody does between two cycles counts as done when
+    /// the first of them began.
+    pub(super) const fn seen(&self) -> u64 {
+        if self.is_between {
+            self.cycle_began()
+        } else {
+            self.now
+        }
+    }
+
     /// The cycle it is.
     pub(super) const fn cycle(&self) -> u64 {
         self.now.div_euclid(PULSES)
+    }
+
+    /// The first pulse of this one.
+    pub(super) const fn cycle_began(&self) -> u64 {
+        self.cycle() * PULSES
     }
 
     /// The first pulse of the next cycle.
@@ -123,18 +153,21 @@ impl Clock {
         *self.restart.get_or_insert(next)
     }
 
-    /// How many cycles have gone by since the clocks were started, or are to be.
+    /// How many cycles have gone by since the clocks were started. Until they are started again they go on.
     pub(super) const fn elapsed(&self) -> u64 {
-        if self.restart.is_some() {
-            return 0;
-        }
         self.now.saturating_sub(self.start).div_euclid(PULSES)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Clock, pulses};
+    use super::{Clock, pulse_at, pulses};
+
+    #[test]
+    fn a_time_falls_in_the_pulse_that_has_begun() {
+        assert_eq!(pulse_at(99), 1);
+        assert_eq!(pulse_at(100), 2);
+    }
 
     #[test]
     fn a_reset_counts_from_the_next_cycle() {
@@ -144,7 +177,7 @@ mod tests {
         assert_eq!(clock.elapsed(), 3);
 
         assert_eq!(clock.reset(), 40);
-        assert_eq!(clock.elapsed(), 0, "no time has gone by since");
+        assert_eq!(clock.elapsed(), 3, "they go on until then");
         clock.advance(1);
         assert_eq!((clock.start(), clock.elapsed()), (40, 0));
         clock.advance(2);

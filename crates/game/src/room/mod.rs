@@ -94,6 +94,8 @@ pub struct Settings {
     pub name: String,
     /// Whose it is.
     pub owner: Owner,
+    /// The number of the group it belongs to, or zero.
+    pub group: i32,
     /// How its people may walk. The room fills in where the door is.
     pub walking: Rules,
     /// Whether stepping onto the door leaves the room.
@@ -128,6 +130,7 @@ impl Default for Settings {
                 id: 0,
                 name: "".into(),
             },
+            group: 0,
             walking: Rules::default(),
             leave_by_door: true,
             idling: Some(IdleRules::default()),
@@ -242,6 +245,7 @@ impl<C: Client> Room<C> {
             understands: arrival.understands,
             ration: Ration::default(),
             leaps: false,
+            muted_until: arrival.muted_until,
             cycles_to_go: None,
             is_leaving: false,
         };
@@ -300,7 +304,7 @@ impl<C: Client> Room<C> {
 
         // Between cycles nobody is on their way from one square to the next, so telling one client
         // about a unit takes nothing away from what the others hear of it at the next cycle.
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
         let pets = self
             .companions
@@ -365,7 +369,7 @@ impl<C: Client> Room<C> {
         let unit = visitor.unit.id();
         // A step the clients have not heard the end of is told before the next one begins.
         let is_behind =
-            visitor.unit.is_ahead_of_clients() || visitor.unit.is_still(self.wired.now());
+            visitor.unit.is_ahead_of_clients() || visitor.unit.is_still(self.wired.seen());
         let resync = (walked.set_off && is_behind).then(|| visitor.unit.catch_up());
         if walked.woke {
             self.tell_idle(unit, false);
@@ -455,10 +459,12 @@ impl<C: Client> Room<C> {
     /// Tells everybody where some people are now. Wired may have moved them since they took a step, and then
     /// clients do not hear of that. What follows them goes along.
     fn tell_of_steps(&mut self, moved: &[Who]) {
-        let now = self.wired.now();
+        // They take them when the cycle begins, whatever wired has done in it since.
+        let began = self.wired.cycle_began();
         let mut records = Vec::with_capacity(moved.len());
         for &who in moved {
-            records.extend(self.unit_of_mut(who).and_then(|unit| unit.report(now)));
+            let unit = self.unit_of_mut(who);
+            records.extend(unit.and_then(|unit| unit.report(began)));
         }
         let steps = (!records.is_empty()).then(|| packet::user_status(&records));
         self.have_all_follow(moved, steps);
@@ -547,6 +553,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Leave(visit) => {
                 self.show_out(Departure::Asked, |visitor| visitor.visit == visit);
             }
+            Command::Mute(visit, until) => self.mute(visit, until),
             Command::Walk(visit, to) => self.walk(visit, to),
             Command::Understand(visit, what) => {
                 if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
@@ -613,6 +620,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.show_out(Departure::Door, |visitor| visitor.is_leaving);
 
         self.run_wired(cycles);
+        self.tell_flashes();
         let before = self.whereabouts_now();
         let moved = self.take_turns(cycles);
         self.notice_steps(&before);

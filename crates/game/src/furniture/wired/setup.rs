@@ -10,7 +10,9 @@ use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::selector::{Comparison, Filter, Selector, Sought};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
-use super::variable::{Age, Maker, Operand, Operation, Order, Subject, VariableWatch};
+use super::variable::{
+    Age, Holder, Maker, Operand, Operation, Order, Ranking, Subject, VariableWatch,
+};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
 
@@ -856,6 +858,8 @@ pub enum Extra {
     Throw(Throw),
     /// Only some of what the selectors have found is left.
     Filter(Filter),
+    /// Only the first of what selectors have found is left, in the order of a variable.
+    Rank(Ranking),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -1030,6 +1034,7 @@ impl Setup {
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => has(picks),
                 Extra::Curve(curve) => has(&curve.furni),
+                Extra::Rank(ranking) => has(&ranking.amount.what.furni),
                 Extra::Throw(throw) => throw.items.contains(&id),
                 _ => false,
             },
@@ -1079,6 +1084,7 @@ impl Setup {
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => drop_from(picks),
                 Extra::Curve(curve) => drop_from(&mut curve.furni),
+                Extra::Rank(ranking) => drop_from(&mut ranking.amount.what.furni),
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
                 _ => {}
             },
@@ -1584,6 +1590,8 @@ impl Extra {
             ExtraKind::Throw => Self::Throw(Throw::default()),
             ExtraKind::FilterFurni => Self::Filter(Filter::new(false)),
             ExtraKind::FilterPeople => Self::Filter(Filter::new(true)),
+            ExtraKind::RankFurni => Self::Rank(Ranking::new(Holder::Furni)),
+            ExtraKind::RankPeople => Self::Rank(Ranking::new(Holder::User)),
         }
     }
 
@@ -1604,6 +1612,8 @@ impl Extra {
                 of_people: false, ..
             }) => ExtraKind::FilterFurni,
             Self::Filter(_) => ExtraKind::FilterPeople,
+            Self::Rank(ranking) if matches!(ranking.of, Holder::Furni) => ExtraKind::RankFurni,
+            Self::Rank(_) => ExtraKind::RankPeople,
         }
     }
 

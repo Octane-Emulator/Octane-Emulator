@@ -52,6 +52,12 @@ pub struct Definition {
 }
 
 impl Definition {
+    /// Whether people can sit or lie on it.
+    #[must_use]
+    pub const fn is_for_rest(&self) -> bool {
+        self.allows_sitting || self.allows_lying
+    }
+
     /// Whether people can be on top of it in some way.
     #[must_use]
     pub const fn holds_people(&self) -> bool {

@@ -533,7 +533,7 @@ impl Hotel {
 
         let arrival = Arrival {
             visit,
-            profile: guest.account.profile(standing.group_role()),
+            profile: guest.account.profile(standing.group_role(), now.seconds()),
             rights,
             presence: chat::presence(&guest.account, &self.house.chat),
             ears: chat::ears(&guest.account),
@@ -541,6 +541,11 @@ impl Hotel {
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
             effect: guest.effect,
+            muted_until: open
+                .mutes
+                .get(&guest.account.id)
+                .copied()
+                .unwrap_or_default(),
             pace: if guest.walks_fast {
                 Pace::Fast
             } else {
@@ -575,7 +580,7 @@ impl Hotel {
             Settings {
                 bots: self.bot_rules(),
                 pets: self.pet_rules(room),
-                wired: self.wired_rules(),
+                wired: self.wired_rules(room),
                 seed: seed(room.id, now),
                 ..settings(room, interior.banned_words, &self.house)
             },
@@ -874,6 +879,7 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
         hold_for: (house.hold_for > 0).then(|| house.hold_for.saturating_mul(2)),
         is_public: room.is_public,
         name: room.name.clone(),
+        group: room.group.as_ref().map_or(0, |group| group.id),
         owner: Owner {
             id: room.owner_id,
             name: room.owner_name.as_str().into(),

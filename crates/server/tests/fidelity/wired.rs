@@ -4,7 +4,8 @@
 //! `tests/golden/wired.txt` goes through one box after the other, and so do `wired_movers.txt` for what moves
 //! furniture, `wired_flights.txt` for what moves it in groups, along curves and through the air,
 //! `wired_selectors.txt` for what finds something or signals, `wired_people.txt` for what is done with
-//! people, and `wired_made.txt` for what makes variables and does something with them. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
+//! people, `wired_made.txt` for what makes variables and does something with them, and `wired_chosen.txt` for
+//! what finds something by a variable or leaves the first of it. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
 //! `<` by one it is read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is
 //! another box of the same kind.
 
@@ -28,6 +29,7 @@ const FLIGHTS: &str = include_str!("../golden/wired_flights.txt");
 const SELECTORS: &str = include_str!("../golden/wired_selectors.txt");
 const PEOPLE: &str = include_str!("../golden/wired_people.txt");
 const VARIABLES: &str = include_str!("../golden/wired_made.txt");
+const CHOICES: &str = include_str!("../golden/wired_chosen.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -273,10 +275,13 @@ impl Bench {
         let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
-            let makers = MAKERS.map(|(_, behaviour, text)| {
-                stored::read(BoxKind::named(behaviour).unwrap(), text, &self.arrangement).unwrap()
+            let makers = MAKERS.map(|(id, behaviour, text)| {
+                let kind = BoxKind::named(behaviour).unwrap();
+                let setup = stored::read(kind, text, &self.arrangement).unwrap();
+                (ItemId::new(id), setup)
             });
-            let terms = Terms::new(self.limits, true).beside(&makers);
+            let makers = makers.iter().map(|(id, setup)| (*id, setup));
+            let terms = Terms::new(self.limits, true).beside(makers);
             form.read(&self.setup, &self.arrangement, &terms)
         });
         let answer = match read {
@@ -469,6 +474,11 @@ fn boxes_about_what_is_done_with_people_are_too() {
 #[test]
 fn boxes_that_make_variables_and_do_something_with_them_are_too() {
     replay(VARIABLES);
+}
+
+#[test]
+fn boxes_that_choose_by_a_variable_are_too() {
+    replay(CHOICES);
 }
 
 fn replay(golden: &'static str) {

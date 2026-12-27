@@ -181,7 +181,7 @@ impl Account {
 
     /// What the others in a room see of them, given what they are to the room's group.
     #[must_use]
-    pub fn profile(&self, group_role: GroupRole) -> Profile {
+    pub fn profile(&self, group_role: GroupRole, now: i64) -> Profile {
         Profile {
             id: self.id,
             name: self.name.clone(),
@@ -194,6 +194,7 @@ impl Account {
             favourite_group: self.favourite_group.clone(),
             group_role,
             groups: self.groups.clone(),
+            is_in_club: self.is_in_club(now),
             achievement_score: self.achievement_score,
             // Comes with badges.
             badge_rank: None,

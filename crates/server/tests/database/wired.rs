@@ -22,7 +22,7 @@ const ROOMS: &str = "
 INSERT INTO room_models (name, door_x, door_y, door_dir, heightmap, public_items)
     VALUES ('model_a', 0, 0, 2, '0', '');
 INSERT INTO rooms (id, owner_id, model) VALUES (1, 7, 'model_a'), (2, 7, 'model_a');
-INSERT INTO room_wired_settings (room_id, inspect_mask, modify_mask) VALUES (2, 7, 2);
+INSERT INTO room_wired_settings (room_id, inspect_mask, modify_mask, timezone) VALUES (2, 7, 2, 'Asia/Tokyo');
 ";
 
 #[test]
@@ -53,16 +53,18 @@ fn what_a_box_is_set_to_is_kept_until_it_is_taken_away() {
 }
 
 #[test]
-fn a_room_says_whom_its_owner_lets_at_its_boxes() {
+fn a_room_says_whom_its_owner_lets_at_its_boxes_and_what_clocks_they_go_by() {
     let Some(hotel) = Fixture::new() else { return };
     hotel.run(ROOMS);
-    let masks = |room| hotel.store.room(room, 7, NOW).unwrap().unwrap().0.wired;
+    let room = |room| hotel.store.room(room, 7, NOW).unwrap().unwrap().0;
+    let masks = |id| room(id).wired;
     assert_eq!(masks(1), None);
     let said = Masks {
         inspect: 7,
         modify: 2,
     };
     assert_eq!(masks(2), Some(said));
+    assert_eq!([1, 2].map(|id| room(id).timezone), ["", "Asia/Tokyo"]);
 }
 
 #[test]

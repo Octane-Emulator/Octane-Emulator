@@ -153,7 +153,7 @@ impl<C: Client> Room<C> {
                 }
             }
             Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } => {
-                self.deal_with_variables(scene, deed);
+                self.deal_with_variables(scene, id, deed);
             }
             Deed::WalkTo { .. }
             | Deed::Bid { .. }
@@ -238,12 +238,19 @@ impl<C: Client> Room<C> {
         who: Option<Who>,
         is_drawn_anew: bool,
     ) {
+        self.show_state(id, state, is_drawn_anew);
+        self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
+    }
+
+    /// The same, where no trigger hears of it that waits for something to be in another state.
+    pub(super) fn show_state(&mut self, id: ItemId, state: String, is_drawn_anew: bool) {
         self.ground.arrangement.set_state(id, state);
         if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
             if is_drawn_anew || item.item.limited.is_some() {
                 self.tell(furniture_packet::floor_item_changed(&item));
             } else {
                 self.wired.news.state(id);
+                self.tell_at_once(true);
             }
             let squares: Vec<Position> = item.footprint().collect();
             self.tell_heights(&squares);
@@ -259,7 +266,6 @@ impl<C: Client> Room<C> {
             });
             self.ledger.enter(Entry::Changed(item.into()));
         }
-        self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
     }
 
     /// Shows people a message, or has a bot say it.
@@ -315,6 +321,7 @@ impl<C: Client> Room<C> {
         let is_signalled = scene.event.signal.is_some();
         if let Some(words) = self.whisper(visit, text, message.bubble, message.width) {
             self.wired.news.words(words, is_signalled);
+            self.tell_at_once(true);
         }
     }
 
@@ -387,6 +394,7 @@ impl<C: Client> Room<C> {
     pub(super) fn remark(&mut self, visit: VisitId, text: String) {
         if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
             self.wired.news.words(words, false);
+            self.tell_at_once(true);
         }
     }
 }

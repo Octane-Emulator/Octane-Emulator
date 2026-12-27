@@ -98,6 +98,7 @@ impl Hotel {
             Entry::Changed(_)
             | Entry::Wired(..)
             | Entry::Variable(_)
+            | Entry::Rights(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
             Entry::PickedUp(visit, item) => self.picked_up(visit, *item),

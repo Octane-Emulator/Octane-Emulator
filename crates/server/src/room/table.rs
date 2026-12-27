@@ -30,7 +30,7 @@ pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, Sto
              COALESCE(own.heightmap, plan.heightmap) AS heightmap, \
              g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
              g.rights AS group_rights, \
-             w.inspect_mask, w.modify_mask \
+             w.inspect_mask, w.modify_mask, w.timezone AS wired_timezone \
          FROM rooms r \
          LEFT JOIN room_models_custom own ON own.id = r.id AND r.override_model = '1' \
          LEFT JOIN room_models plan ON plan.name = r.model \
@@ -228,6 +228,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
             leaves_after: row.get("idle_autokick_timeout_seconds")?,
         },
         is_locked_for_loans: row.flag("builders_club_trial_locked")?,
+        timezone: row.get_or("wired_timezone", String::new())?,
         wired: masks(row)?,
     }))
 }

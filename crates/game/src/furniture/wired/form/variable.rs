@@ -5,8 +5,8 @@ use crate::furniture::wired::kind::BoxKind;
 use crate::furniture::wired::setup::{Check, Deed, Setup};
 use crate::furniture::wired::source::{FurniSource, Picks, UserSource};
 use crate::furniture::wired::variable::{
-    Age, Holder, Maker, Moments, Operand, Operation, Order, Origins, Subject, Unit, Variable,
-    VariableWatch,
+    Age, Having, Holder, Maker, Moments, Operand, Operation, Order, Origins, Rank, Ranking,
+    Subject, Unit, Variable, VariableWatch,
 };
 use crate::furniture::{ItemId, Nature};
 
@@ -52,7 +52,7 @@ impl Reading<'_> {
         if self.form.is_description() {
             return Err(Fault::Description);
         }
-        let name = Maker::typed_name(&self.form.text, &terms.names).map_err(Fault::Name)?;
+        let name = Maker::typed_name(&self.form.text, &terms.names()).map_err(Fault::Name)?;
         let number = |index: usize| self.number(index).unwrap_or_default();
         let maker = match of {
             Holder::User => Maker::new(of, name, number(1) == 1, number(0)),
@@ -100,6 +100,12 @@ impl Reading<'_> {
             return 0;
         };
         (i64::from(high) << 32) | i64::from(low.cast_unsigned())
+    }
+
+    /// The same where a half that is missing is nothing.
+    fn long_at_least(&self, index: usize) -> i64 {
+        let half = |index: usize| i64::from(self.number(index).unwrap_or_default());
+        (half(index) << 32) | (half(index + 1) & i64::from(u32::MAX))
     }
 
     fn whole(&self, index: usize) -> i32 {
@@ -179,6 +185,99 @@ impl Reading<'_> {
 
     fn holder(&self, index: usize) -> Holder {
         self.number(index).map_or(Holder::User, Holder::sent)
+    }
+
+    /// The variable that a selector or an extra goes by, all of which the room has to know.
+    fn known(&self, index: usize, of: Holder, has_number: bool, terms: &Terms) -> Option<Variable> {
+        let typed = self.form.text.split('\t').nth(index);
+        let variable = self.chosen(index, typed);
+        variable.filter(|variable| terms.knows(of, variable, has_number))
+    }
+
+    /// What has the variable that a selector or an extra goes by, with what was picked for that. If it is
+    /// picked it is known as the second lot, for want of a first.
+    fn other_subject(
+        &self,
+        variable: Option<Variable>,
+        holder: Holder,
+        source: FurniSource,
+        is_used: bool,
+    ) -> Subject {
+        let is_picked = is_used && holder == Holder::Furni && source == FurniSource::SecondPicks;
+        Subject {
+            variable,
+            holder,
+            furni: Picks {
+                source,
+                items: if is_picked {
+                    self.present(&self.picks)
+                } else {
+                    Vec::new()
+                },
+            },
+            users: self.people_of(Lot::First),
+        }
+    }
+
+    /// What a selector goes by that finds what has a variable.
+    pub(super) fn having(&self, of: Holder, terms: &Terms) -> Result<Having, Fault> {
+        let mode = self.number(1).unwrap_or_default();
+        let (by_number, is_variable) = (matches!(mode, 1 | 2), mode == 2);
+        let variable = self.known(0, of, by_number, terms);
+        let holder = self.holder(4);
+        let other = self.known(1, holder, true, terms);
+        if variable.is_none() || (is_variable && other.is_none()) {
+            return Err(self.incomplete());
+        }
+        let typed = self.form.text.split('\t').nth(1);
+        let other = other.or_else(|| self.chosen(1, typed));
+        let source = match self.furni_source(0) {
+            FurniSource::Picked => FurniSource::Trigger,
+            source => source,
+        };
+        let number = self.long_at_least(2);
+        let number = number.clamp(i32::MIN.into(), i32::MAX.into());
+        Ok(Having {
+            of,
+            variable,
+            by_number,
+            order: Order::sent(self.number(0).unwrap_or(2)),
+            with: Operand {
+                is_variable,
+                number: i32::try_from(number).unwrap_or_default(),
+                what: self.other_subject(other, holder, source, is_variable),
+                is_own: is_variable && self.is_ticked(5),
+            },
+        })
+    }
+
+    /// What an extra goes by that leaves only the first in the order of a variable.
+    pub(super) fn ranking(&self, of: Holder, terms: &Terms) -> Result<Ranking, Fault> {
+        let is_variable = self.is_ticked(2);
+        let variable = self.known(0, of, false, terms);
+        let holder = self.holder(3);
+        let other = self.known(1, holder, true, terms);
+        if variable.is_none() || (is_variable && other.is_none()) {
+            return Err(Fault::Variable);
+        }
+        let typed = self.form.text.split('\t').nth(1);
+        let other = other.or_else(|| self.chosen(1, typed));
+        // Here the client knows what was picked as the first lot.
+        let source = match self.furni_source(0) {
+            FurniSource::Picked => FurniSource::SecondPicks,
+            source => source,
+        };
+        Ok(Ranking {
+            of,
+            variable,
+            rank: Rank::of(self.number(1).unwrap_or_default()),
+            amount: Operand {
+                is_variable,
+                number: Ranking::amount(self.number(0).unwrap_or(1)),
+                what: self.other_subject(other, holder, source, is_variable),
+                is_own: false,
+            },
+        })
     }
 
     pub(super) fn give(&self, terms: &Terms) -> Result<Deed, Fault> {
@@ -290,7 +389,8 @@ impl Reading<'_> {
                 source => source,
             };
         }
-        let number = self.long(3).clamp((-GREATEST).into(), GREATEST.into());
+        let number = self.long_at_least(3);
+        let number = number.clamp((-GREATEST).into(), GREATEST.into());
         Check::Compares {
             what: self.with_present_picks(what, Lot::First),
             order: self.number(1).map_or(Order::Same, Order::sent),

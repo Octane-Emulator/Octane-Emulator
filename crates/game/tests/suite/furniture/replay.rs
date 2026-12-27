@@ -185,6 +185,7 @@ impl Stage {
                 words: polaris_game::room::pet::Words::default(),
                 wired: polaris_game::WiredPass::default(),
                 understands: polaris_game::Understanding::default(),
+                muted_until: 0,
                 effect: 0,
                 pace: Pace::Walk,
                 welcome: Vec::new(),
@@ -240,6 +241,7 @@ fn profile(who: usize) -> Profile {
         favourite_group: None,
         group_role: GroupRole::None,
         groups: Vec::new(),
+        is_in_club: false,
         achievement_score: 0,
         badge_rank: None,
     }

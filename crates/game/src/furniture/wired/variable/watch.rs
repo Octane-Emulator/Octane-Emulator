@@ -131,12 +131,12 @@ impl VariableWatch {
         }
     }
 
-    /// Whether it waits for what has become of a variable that a box makes, because of what wired did.
-    pub(crate) fn awaits(&self, variable: ItemId, holder: Holder, became: Moments) -> bool {
+    /// Whether it waits for what has become of a variable because of what wired did.
+    pub(crate) fn awaits(&self, variable: &Variable, holder: Holder, became: Moments) -> bool {
         let is_it = if self.is_by_picks {
-            self.items.contains(&variable)
+            matches!(variable, Variable::Made(id) if self.items.contains(id))
         } else {
-            self.holder == holder && self.variable == Some(Variable::Made(variable))
+            self.holder == holder && self.variable.as_ref() == Some(variable)
         };
         let has = |moment| became.has(moment) && self.moments.has(moment);
         let is_changed = || {

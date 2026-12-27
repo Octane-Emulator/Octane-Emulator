@@ -152,6 +152,7 @@ fn profile(line: &mut Fields) -> Profile {
         // Written at the end of the line, after the unit.
         group_role: GroupRole::None,
         groups: Vec::new(),
+        is_in_club: false,
         achievement_score,
         badge_rank,
     }

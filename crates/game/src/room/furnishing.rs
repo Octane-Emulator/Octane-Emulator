@@ -434,7 +434,7 @@ impl<C: Client> Room<C> {
     }
 
     fn settle_those(&mut self, whom: impl Fn(Who, Position) -> bool, except: &[Who]) {
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let mut records = Vec::new();
         let mut stopped = Vec::new();
         let mut settled = Vec::new();
@@ -493,6 +493,7 @@ impl<C: Client> Room<C> {
 
     /// Works out how high some squares have become, and tells everybody.
     pub(super) fn tell_heights(&mut self, squares: &[Position]) {
+        self.unsettle();
         let tiles = self.ground.settle_tiles(squares);
         match packet::stack_heights(&tiles) {
             Ok(packets) => packets.iter().for_each(|packet| self.broadcast(packet)),

@@ -12,5 +12,6 @@ workspace = true
 [dependencies]
 polaris-protocol = { workspace = true }
 polaris-runtime = { workspace = true }
+jiff = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }

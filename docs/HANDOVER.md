@@ -20,17 +20,21 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The variables that boxes make ("Wired" in ARCHITECTURE.md): giving, taking, changing, asking for and waiting
-for them, those that are for good over the closing of a room, and the list of them for the client's editor. Before
-that whatever moves people, and selectors, filters and signals.
+What there is to know of everything without a box having made a variable of it ("Wired" in ARCHITECTURE.md): reading and
+changing it, the selectors and filters that go by a variable, amounts that do, and furniture that falls. Before that the
+variables that boxes make, and whatever moves people.
 
-A variable is changed only through `room/wired/variables/changes.rs`, which writes it down, has the triggers go
-off and lets the box show it. A trigger for variables goes off in the middle of the effect, so whatever loops over
-targets there must not hold on to anything of the room.
+`furniture/wired/variable/built_in.rs` says what there is and what can be done with it, and `room/wired/variables/facts/`
+what it is worth. Something new the hotel comes to have, such as teams or trades, is read there, and its row is on the
+list already.
 
-Boxes can name the variables that are there by themselves (`Variable::BuiltIn`), but these are worth nothing yet.
-They come next: `reading.rs` is where they are to be read, and `changes.rs` where they are to be set. Where a curve,
-a throw or a filter goes by a variable, it still goes as if that were not there.
+Clients are told of one thing that happens at a time, and only once all of it is done: whatever wired does goes through
+`news.rs`. An effect that waits alone is the exception (`tell_at_once`), so anything new that tells clients something has
+to call that as well.
+
+A variable that a box makes is changed only through `room/wired/variables/changes.rs`, which writes it down, has the
+triggers go off and lets the box show it. A trigger for variables goes off in the middle of the effect, so whatever
+loops over targets there must not hold on to anything of the room.
 
 `order.rs` has the rules for effects that wait for others beside them, but for those about scores, clocks and
 scenes, whose boxes are not here yet.
@@ -40,10 +44,8 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is the variables that are there by
-themselves, with the two selectors and two filters that go by a variable, amounts that do, and furniture that
-falls. Then links and variables with texts and levels. After them bots, games and scores, rewards and chests, and
-the creator tools, with lists and tables of numbers.
+Wired, a block at a time and each in a pull request of its own. The next are links, and variables with texts and
+levels. After them bots, games and scores, rewards and chests, and the creator tools, with lists and tables of numbers.
 
 ## Next, as proposed
 

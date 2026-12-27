@@ -78,7 +78,9 @@ impl<C: Client> Room<C> {
         if is_at_once {
             self.wired.folds.push(Fold::default());
         }
+        self.begin_strides();
         self.set_going(&scene, &stack, effects);
+        self.end_strides();
         self.wired.news.end();
         if is_at_once {
             self.close_fold();
@@ -136,7 +138,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Whether whoever did it is in the room.
-    fn is_somebody_there(&self, event: &Event) -> bool {
+    pub(super) fn is_somebody_there(&self, event: &Event) -> bool {
         event.who.is_some_and(|who| self.unit_of(who).is_some())
     }
 
@@ -177,9 +179,11 @@ impl<C: Client> Room<C> {
             }
             let due = self.wired.clock.after(delay);
             let late = Late {
+                looks_again: scene.selection.is_open(),
                 scene: scene.put_off(),
                 luggage: self.wired.scopes.pack(scene.scope),
                 folds: !stack.is_in_order() && ids.len() > 1,
+                is_alone: !stack.is_in_order() && ids.len() == 1,
                 effects: ids,
                 needs: stack.essentials(),
             };
@@ -219,11 +223,28 @@ impl<C: Client> Room<C> {
     pub(super) fn act_late(&mut self, late: Late) {
         let mut scene = late.scene;
         scene.scope = Some(self.wired.scopes.unpack(None, late.luggage));
+        // Whoever throws something then turns to it again.
+        scene.firing = self.wired.next_firing();
+        if late.looks_again
+            && let Some(lies) = self.ground.arrangement.floor_item(scene.trigger)
+        {
+            let stack = Stack::at(lies.position, &self.ground.arrangement, &self.wired);
+            self.look_otherwise(&stack, &mut scene);
+        }
         let scene = &scene;
         let is_somebody_there = self.is_somebody_there(&scene.event);
+        if late.is_alone {
+            self.wired.news.is_told_at_once(true);
+        } else {
+            self.wired.news.open();
+        }
         self.wired.news.begin(false);
         if late.folds {
             self.wired.folds.push(Fold::default());
+        }
+        let are_together = late.effects.len() > 1;
+        if are_together {
+            self.begin_strides();
         }
         for id in late.effects {
             let needs_somebody = self
@@ -235,11 +256,16 @@ impl<C: Client> Room<C> {
                 self.act(scene, id, false);
             }
         }
+        if are_together {
+            self.end_strides();
+        }
         self.wired.news.end();
+        if late.is_alone {
+            self.wired.news.is_told_at_once(false);
+        } else {
+            self.publish();
+        }
         if late.folds {
-            if self.wired.has_news() {
-                self.tell_news();
-            }
             self.close_fold();
         }
     }
@@ -301,11 +327,11 @@ impl<C: Client> Room<C> {
 
         let found = &scene.selection;
         let furni = found
-            .furni
+            .furni_now()
             .sought()
             .map_or(FurniSource::Trigger, |_| FurniSource::Selector);
         let people = found
-            .people
+            .people_now()
             .sought()
             .map_or(UserSource::Trigger, |_| UserSource::Selector);
         let furni = if furni == FurniSource::Trigger && scene.event.item.is_none() {

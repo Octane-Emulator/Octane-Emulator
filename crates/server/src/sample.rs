@@ -105,6 +105,7 @@ pub fn room(id: i32) -> RoomRecord {
         leaves_by_door: true,
         idling: Idling::default(),
         is_locked_for_loans: false,
+        timezone: String::new(),
         wired: None,
     }
 }

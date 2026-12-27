@@ -17,7 +17,8 @@ use polaris_game::furniture::wired::{
     Aspects, Beat, Bidding, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay,
     Detour, Effect, EffectKind, Extra, ExtraKind, Flock, FurniSource, Heading, Holder, Keyword,
     Lift, LiftWay, Looks, Matching, Message, Patrol, Physics, Picks, Push, Quantifier, Reach, Rule,
-    Setup, Shape, Snapshot, Tally, Throw, Trigger, TriggerKind, Turn, UserSource, Variable, Watch,
+    SelectorKind, Setup, Shape, Snapshot, Tally, Throw, Trigger, TriggerKind, Turn, UserSource,
+    Variable, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -402,6 +403,12 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
             check: source.check(what, is_negated),
         }),
         BoxKind::Extra(kind) => Setup::Extra(source.extra(kind)),
+        BoxKind::Selector(SelectorKind::FurniHaving) => {
+            Setup::Selector(source.having(Holder::Furni))
+        }
+        BoxKind::Selector(SelectorKind::PeopleHaving) => {
+            Setup::Selector(source.having(Holder::User))
+        }
         BoxKind::Selector(kind) => Setup::Selector(source.selector(kind)),
         BoxKind::Maker(holder) => Setup::Maker(source.maker(holder)?),
     })
@@ -1193,6 +1200,8 @@ impl Source<'_> {
             ExtraKind::FilterFurni | ExtraKind::FilterPeople => {
                 Extra::Filter(self.filter(kind == ExtraKind::FilterPeople))
             }
+            ExtraKind::RankFurni => Extra::Rank(self.ranking(Holder::Furni)),
+            ExtraKind::RankPeople => Extra::Rank(self.ranking(Holder::User)),
         }
     }
 
@@ -1683,7 +1692,8 @@ impl Text {
                 skip_executions: Some((*skip).into()),
                 ..Self::default()
             },
-            Extra::Unseen | Extra::InOrder | Extra::Still => Self::default(),
+            // One that goes by a variable has a text of its own.
+            Extra::Unseen | Extra::InOrder | Extra::Still | Extra::Rank(_) => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
                 ..Self::default()

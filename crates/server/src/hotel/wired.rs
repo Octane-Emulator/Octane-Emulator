@@ -1,10 +1,12 @@
 //! Setting the wired boxes in a room.
 
+use jiff::tz::TimeZone;
 use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::{Command, ItemId, Understanding, WiredRules};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment};
+use crate::room::RoomRecord;
 use crate::session::WiredRequest;
 
 impl Hotel {
@@ -56,8 +58,12 @@ impl Hotel {
         }
     }
 
-    /// What holds for wired in every room.
-    pub(super) fn wired_rules(&self) -> WiredRules {
+    /// What holds for wired in a room. Boxes that ask what time it is go by the clocks its owner has chosen, or
+    /// else by the hotel's.
+    pub(super) fn wired_rules(&self, room: &RoomRecord) -> WiredRules {
+        let zone = |name: &str| TimeZone::get(name.trim()).ok();
+        let own = Some(room.timezone.as_str()).filter(|name| !name.trim().is_empty());
+        let zone = own.and_then(zone).or_else(|| zone(&self.house.timezone));
         let otherwise = WiredRules::default();
         let say = |name, otherwise: &str| self.texts.say(name, otherwise);
         WiredRules {
@@ -70,6 +76,7 @@ impl Hotel {
                 "hotel.wired.kickexception.owner",
                 &otherwise.owner_unkickable,
             ),
+            zone: zone.unwrap_or(TimeZone::UTC),
         }
     }
 }

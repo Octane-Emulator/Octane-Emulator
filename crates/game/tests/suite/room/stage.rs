@@ -181,15 +181,24 @@ fn in_words(packet: &Packet) -> String {
             let unit = body.read_i32().unwrap();
             format!("{unit} {what} {}", body.read_i32().unwrap())
         }
-        3207 => {
-            let [from_x, from_y, x, y, _, _, _, unit] =
-                std::array::from_fn(|_| body.read_i32().unwrap());
-            let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
-            format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
-        }
+        3207 => rolled(&mut body),
         3801 => format!("told {}", body.read_string().unwrap()),
         other => of_pets(other, &mut body),
     }
+}
+
+/// Somebody or something gets somewhere as if from a roller.
+fn rolled(body: &mut PacketReader<'_>) -> String {
+    let [from_x, from_y, x, y, pieces] = std::array::from_fn(|_| body.read_i32().unwrap());
+    if pieces == 1 {
+        let id = body.read_i32().unwrap();
+        let [_, z] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
+        assert_eq!(body.read_i32().unwrap(), -1, "there is no roller");
+        return format!("{id} rolls to {x},{y} at {z}");
+    }
+    let [_, _, unit] = std::array::from_fn(|_| body.read_i32().unwrap());
+    let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
+    format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
 }
 
 /// Reads a packet about a pet, or about furniture that one has a use for.
@@ -341,6 +350,7 @@ fn profile(id: i32) -> Profile {
         favourite_group: None,
         group_role: GroupRole::None,
         groups: Vec::new(),
+        is_in_club: false,
         achievement_score: 0,
         badge_rank: None,
     }
@@ -356,6 +366,7 @@ pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
         words: Words::default(),
         wired: WiredPass::default(),
         understands: Understanding::default(),
+        muted_until: 0,
         effect: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),

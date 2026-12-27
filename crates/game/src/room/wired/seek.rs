@@ -8,7 +8,8 @@ use super::setting::is_box;
 use super::stack::{Scene, Stack};
 use crate::floor::Position;
 use crate::furniture::wired::{
-    Action, FurniSource, Relation, Selector, Sought, Source, Surroundings, UserSource, hundredths,
+    Action, FurniSource, Holder, Relation, Selector, Sought, Source, Surroundings, UserSource,
+    hundredths,
 };
 use crate::furniture::{FloorItem, Item, ItemId};
 use crate::room::Room;
@@ -210,6 +211,10 @@ impl<C: Client> Room<C> {
                 let here = |id: &ItemId| arrangement.item(*id).is_some();
                 items.iter().copied().filter(here).collect()
             }
+            Sought::Having(having) if having.of == Holder::Furni => {
+                having.variable.as_ref()?;
+                self.furniture_having(having, scene)
+            }
             Sought::FurniSignalled => {
                 self.furniture_from(FurniSource::Signal, [].into_iter(), scene)
             }
@@ -236,6 +241,11 @@ impl<C: Client> Room<C> {
                 let squares: BTreeSet<Position> =
                     furniture.flat_map(FloorItem::footprint).collect();
                 whoever(&|person| squares.contains(&person.unit.position()))
+            }
+            Sought::Having(having) => {
+                having.variable.as_ref()?;
+                let everybody = self.persons().into_iter().map(|person| person.who);
+                Some(self.people_having(everybody.collect(), having, scene))
             }
             Sought::PeopleSignalled => Some(self.people_for(UserSource::Signal, scene)),
             Sought::Sorts(sorts) => whoever(&|person| match person.who {

@@ -148,6 +148,8 @@ pub enum Fault {
     Freeze,
     /// What was typed is no name for a variable.
     Name(NameFault),
+    /// The variable an extra is to go by is none, or none of those it can go by.
+    Variable,
     /// The room remembers as many variables of that sort for good as it may.
     TooManyLasting,
     /// What was typed describes a variable in more than a name.
@@ -218,6 +220,7 @@ impl Fault {
                 };
                 format!("wiredfurni.error.variables.name_{fault}")
             }
+            Self::Variable => "wiredfurni.params.variables.validation.invalid_variable".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
             Self::Description => "Invalid variable definition metadata.".to_owned(),
             Self::Address => {
@@ -305,8 +308,8 @@ impl Form {
                 let check = reading.check(what)?;
                 Ok(Setup::Condition(Condition { is_negated, check }))
             }
-            BoxKind::Extra(kind) => reading.extra(kind, before).map(Setup::Extra),
-            BoxKind::Selector(kind) => reading.selector(kind).map(Setup::Selector),
+            BoxKind::Extra(kind) => reading.extra(kind, before, terms).map(Setup::Extra),
+            BoxKind::Selector(kind) => reading.selector(kind, terms).map(Setup::Selector),
             BoxKind::Maker(holder) => reading.maker(holder, before, terms).map(Setup::Maker),
         }
     }
@@ -991,7 +994,7 @@ impl Reading<'_> {
         }
     }
 
-    fn extra(&self, kind: ExtraKind, before: &Setup) -> Result<Extra, Fault> {
+    fn extra(&self, kind: ExtraKind, before: &Setup, terms: &Terms) -> Result<Extra, Fault> {
         let number = |index: usize, otherwise: i32| self.number(index).unwrap_or(otherwise);
         Ok(match kind {
             ExtraKind::Random => Extra::random(number(1, 1), number(0, 0)),
@@ -1017,6 +1020,8 @@ impl Reading<'_> {
             ExtraKind::Throw => Extra::Throw(self.throw()),
             ExtraKind::FilterFurni => Extra::Filter(self.filter(false)?),
             ExtraKind::FilterPeople => Extra::Filter(self.filter(true)?),
+            ExtraKind::RankFurni => Extra::Rank(self.ranking(Holder::Furni, terms)?),
+            ExtraKind::RankPeople => Extra::Rank(self.ranking(Holder::User, terms)?),
             ExtraKind::Limit => {
                 let (times, window) = match before {
                     Setup::Extra(Extra::Limit { times, window }) => (*times, *window),

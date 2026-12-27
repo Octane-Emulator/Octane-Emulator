@@ -27,7 +27,8 @@ const GRACE: u32 = 250;
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Rider {
     pub(super) who: Who,
-    from: (Position, f64),
+    /// Where they were.
+    pub(super) from: (Position, f64),
     place: Place,
 }
 
@@ -155,6 +156,18 @@ impl<C: Client> Room<C> {
             .collect()
     }
 
+    /// Whoever has a piece right under them, be they pets.
+    pub(super) fn right_above(&self, piece: &FloorItem) -> Vec<Rider> {
+        let is_above = |unit: &Unit| {
+            let top = self.ground.arrangement.top(unit.position(), None);
+            covers(piece, unit) && top.is_some_and(|top| top.item.id == piece.item.id)
+        };
+        self.everybody()
+            .filter(|(_, unit)| is_above(unit))
+            .map(|(who, unit)| Rider::on(piece, who, unit))
+            .collect()
+    }
+
     /// The people and bots that sit or lie in a piece.
     fn resting_in<'a>(&'a self, piece: &'a FloorItem) -> impl Iterator<Item = (Who, &'a Unit)> {
         self.everybody().filter(|(who, unit)| {
@@ -225,7 +238,7 @@ impl<C: Client> Room<C> {
             }
         }
 
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let mut records = Vec::new();
         for who in resting {
             records.extend(self.unit_of_mut(who).and_then(|unit| unit.report(now)));
@@ -274,7 +287,7 @@ impl<C: Client> Room<C> {
     /// Has somebody slide along with a piece.
     fn slide_along(&mut self, rider: &Rider, to: Position, z: f64, pace: u16) {
         let least = u32::from(pace.max(Extra::USUAL_PACE));
-        let until = self.wired.clock.after(pulses(least + GRACE));
+        let until = self.wired.seen() + pulses(least + GRACE);
         let is_stepping = matches!(rider.place, Place::Stepping { .. });
         let Some(unit) = self.unit_of_mut(rider.who) else {
             return;
@@ -299,7 +312,7 @@ impl<C: Client> Room<C> {
 
     /// Has somebody be where a piece has gone, without anything sliding.
     fn put_along(&mut self, rider: &Rider, to: Position, z: f64) {
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let is_stepping = matches!(rider.place, Place::Stepping { .. });
         if is_stepping {
             if let Some(unit) = self.unit_of_mut(rider.who) {

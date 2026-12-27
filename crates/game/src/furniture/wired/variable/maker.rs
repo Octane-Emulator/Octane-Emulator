@@ -92,7 +92,7 @@ impl Maker {
     /// The name somebody has typed, as it is kept if it can be one.
     pub(in crate::furniture::wired) fn typed_name(
         typed: &str,
-        taken: &[String],
+        taken: &[&str],
     ) -> Result<String, NameFault> {
         let name = joined(typed);
         let name = if length(&name) > LONGEST_NAME {

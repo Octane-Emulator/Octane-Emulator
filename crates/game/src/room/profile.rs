@@ -28,6 +28,8 @@ pub struct Profile {
     pub group_role: GroupRole,
     /// The numbers of all the groups they are in.
     pub groups: Vec<i32>,
+    /// Whether they are in the club.
+    pub is_in_club: bool,
     /// Their achievement score.
     pub achievement_score: i32,
     /// Their place on the leaderboard of badges, if they are on it.

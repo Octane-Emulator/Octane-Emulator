@@ -735,6 +735,7 @@ dependencies = [
 name = "polaris-game"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "polaris-protocol",
  "polaris-runtime",
  "thiserror",

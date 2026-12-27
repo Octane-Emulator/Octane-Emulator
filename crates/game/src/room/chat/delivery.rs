@@ -93,7 +93,12 @@ impl<C: Client> Room<C> {
         // Wired does not hear what is whispered.
         if !matches!(line.voice, Voice::Whisper(_))
             && self.wired.waits_for(Cause::Said)
-            && self.happen(Event::said(Who::Visitor(visit), &heard))
+            && self.happen(Event::said(
+                Who::Visitor(visit),
+                &heard,
+                line.voice,
+                line.bubble,
+            ))
         {
             self.keep_to_oneself(visit, line);
             self.tell_replies();
