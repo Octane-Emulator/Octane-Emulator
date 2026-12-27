@@ -191,6 +191,16 @@ impl Hotel {
                 self.texts
                     .say("commands.succes.cmd_update_bots", "Updated bots!")
             }
+            Lesson::Fauna(fauna) => {
+                for &room in self.open.keys() {
+                    self.tell_room(room, Command::KnowSpecies(fauna.all()));
+                }
+                self.fauna = fauna;
+                self.texts.say(
+                    "commands.succes.cmd_update_pet_data",
+                    "Petdata have been refreshed!",
+                )
+            }
             Lesson::Ranks(ranks) => {
                 let changes = ranks.changes_since(&self.ranks);
                 self.ranks = ranks;

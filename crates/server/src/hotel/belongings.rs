@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use polaris_game::{Bot, Item};
+use polaris_game::{Bot, Item, Pet};
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
@@ -16,18 +16,21 @@ pub struct Belongings {
     pub furniture: Vec<Item>,
     /// Their bots.
     pub bots: Vec<Bot>,
+    /// Their pets.
+    pub pets: Vec<Pet>,
 }
 
 impl Hotel {
     /// Has it looked up what somebody has.
     pub(super) fn read_belongings(&self, id: ConnectionId, user: i32, now: Moment) {
-        let catalogue = Arc::clone(&self.catalogue);
+        let (catalogue, fauna) = (Arc::clone(&self.catalogue), self.fauna.clone());
         self.desk.ask(
             MOVABLES,
             move |store| {
                 Ok(Belongings {
                     furniture: catalogue.items(store.furniture_of(user)?, now.seconds()),
                     bots: store.bots_of(user)?,
+                    pets: store.pets_of(user, &fauna)?,
                 })
             },
             move |belongings| Message::BelongingsRead { id, belongings },
@@ -42,6 +45,7 @@ impl Hotel {
         let is_lost = [
             guest.furniture.is_to_be_read_again(),
             guest.bots.is_to_be_read_again(),
+            guest.pets.is_to_be_read_again(),
         ];
         if is_lost.contains(&true) {
             let user = guest.account.id;
@@ -64,16 +68,21 @@ impl Hotel {
                 tracing::error!(user = guest.account.id, %error, "what they have is not known");
                 guest.furniture.lose();
                 guest.bots.lose();
+                guest.pets.lose();
                 return;
             }
         };
         let furniture_is_awaited = guest.furniture.fill(belongings.furniture);
         let bots_are_awaited = guest.bots.fill(belongings.bots);
+        let pets_are_awaited = guest.pets.fill(belongings.pets);
         if furniture_is_awaited {
             self.show_furniture(id);
         }
         if bots_are_awaited {
             self.show_bots(id);
+        }
+        if pets_are_awaited {
+            self.show_pets(id);
         }
     }
 }

@@ -1,10 +1,11 @@
-//! People, rooms, furniture and bots to test with: nothing about them stands out.
+//! People, rooms, furniture bots and pets to test with: nothing about them stands out.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use polaris_game::furniture::{Kind, Mount, Owner};
 use polaris_game::room::bot::{Bot, BotId, Patter, Trade};
+use polaris_game::room::pet::{Looks, Needs, Pet, PetId, Species};
 use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
 use polaris_game::{Definition, IdleChoice, Item, ItemId};
 
@@ -40,6 +41,7 @@ pub fn account(id: i32) -> Account {
         favourite_group: None,
         achievement_score: 0,
         respect: Respect::default(),
+        joined: 0,
         last_here: 0,
         club_until: 0,
         may_change_name: false,
@@ -69,6 +71,7 @@ pub fn room(id: i32) -> RoomRecord {
         is_public: false,
         is_staff_pick: false,
         allows_pets: false,
+        silences_pets: false,
         trade_mode: 0,
         group: None,
         model: Model {
@@ -185,5 +188,26 @@ pub fn bot(id: i32, owner: i32) -> Bot {
         bubble: 31,
         roams: false,
         patter: Patter::default(),
+    }
+}
+
+/// A pet called `pet<id>` that belongs to somebody, is content and can do nothing.
+#[must_use]
+pub fn pet(id: i32, owner: i32) -> Pet {
+    Pet {
+        id: PetId::new(id),
+        name: format!("pet{id}"),
+        owner: Owner {
+            id: owner,
+            name: format!("user-{owner}").into(),
+        },
+        species: Species::default().into(),
+        breed: 1,
+        colour: "FFFFFF".to_owned(),
+        looks: Looks::Plain,
+        needs: Needs::default(),
+        experience: 0,
+        respect: 0,
+        born: 0,
     }
 }

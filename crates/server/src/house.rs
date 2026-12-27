@@ -10,12 +10,14 @@ use std::time::Duration;
 use polaris_game::IdleRules;
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_game::room::bot::Serving;
+use polaris_game::room::pet::Temper;
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::date::DateFormat;
+use crate::pet::PetCare;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
 #[derive(Debug, Clone, Default)]
@@ -125,6 +127,8 @@ pub struct House {
     pub chat: Etiquette,
     /// What holds for bots.
     pub bots: BotCare,
+    /// What holds for pets.
+    pub pets: PetCare,
 }
 
 impl House {
@@ -181,6 +185,7 @@ impl House {
             shows_statistics: settings.flag("info.shown", true),
             chat: etiquette(settings),
             bots: bot_care(settings),
+            pets: pet_care(settings),
         }
     }
 }
@@ -254,6 +259,33 @@ fn bot_care(settings: &Settings) -> BotCare {
     }
 }
 
+fn pet_care(settings: &Settings) -> PetCare {
+    /// How long a room takes over a cycle.
+    const MILLIS_IN_A_CYCLE: u32 = 500;
+    let otherwise = Temper::default();
+    let cycles = |name, default: u32| {
+        settings
+            .number(name, default.saturating_mul(MILLIS_IN_A_CYCLE))
+            .div_ceil(MILLIS_IN_A_CYCLE)
+    };
+    PetCare {
+        per_room: settings.number("hotel.pets.max.room", 10),
+        per_person: settings.number("hotel.pets.max.inventory", 25),
+        name_length: settings.number("hotel.pets.name.length.min", 3)
+            ..=settings.number("hotel.pets.name.length.max", 15),
+        days_until_trusted: settings.number("hotel.pets.respect.minimum_days", 0),
+        obey_owner_only: settings.flag("hotel.pets.commands.owner.only.enabled", false),
+        temper: Temper {
+            pause: cycles("pet.command.cooldown_ms", otherwise.pause),
+            repeats: settings.number("pet.command.max_same_spam", otherwise.repeats),
+            forgets_after: cycles("pet.command.spam_reset_ms", otherwise.forgets_after),
+            energy: settings.number("pet.command.min_energy", otherwise.energy),
+            happiness: settings.number("pet.command.min_happiness", otherwise.happiness),
+            obeys: settings.number("pet.command.base_obey_chance", otherwise.obeys),
+        },
+    }
+}
+
 impl Default for House {
     fn default() -> Self {
         Self::new(&Settings::default())
@@ -262,6 +294,8 @@ impl Default for House {
 
 #[cfg(test)]
 mod tests {
+    use polaris_game::room::pet::Temper;
+
     use super::{House, Settings};
     use crate::chat::OnFlood;
 
@@ -324,6 +358,21 @@ mod tests {
         assert_eq!(house(&[near, radius]).bots.stroll, Some(3));
         let anywhere = ("hotel.bot.limit.walking.distance", "0");
         assert_eq!(house(&[anywhere, radius]).bots.stroll, None);
+    }
+
+    #[test]
+    fn what_pets_take_their_time_over_is_counted_in_cycles() {
+        assert_eq!(house(&[]).pets.temper, Temper::default());
+        let pause = |millis| {
+            house(&[("pet.command.cooldown_ms", millis)])
+                .pets
+                .temper
+                .pause
+        };
+        assert_eq!(
+            [pause("0"), pause("1"), pause("500"), pause("1100")],
+            [0, 1, 1, 3]
+        );
     }
 
     #[test]

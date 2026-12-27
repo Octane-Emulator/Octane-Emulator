@@ -21,4 +21,4 @@ pub use arrangement::Arrangement;
 pub use definition::{Definition, Mount};
 pub use furnished::FurnishedFloor;
 pub use item::{FloorItem, Item, ItemId, Limited, Owner, Record, Spot, WallItem, WallPlace};
-pub use kind::{Conduct, Footing, Helper, Kind, Nature, Shown, Usage};
+pub use kind::{Conduct, Footing, Helper, Kind, Nature, PetFixture, Shown, Usage};

@@ -17,6 +17,7 @@ use std::net::IpAddr;
 use polaris_game::Item;
 use polaris_game::furniture::Record;
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
+use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::Columns;
@@ -27,6 +28,7 @@ use crate::bot::Visitor;
 use crate::chat::{Bubble, Entry, Word};
 use crate::command;
 use crate::furniture::{Article, StoredItem};
+use crate::pet::{Fauna, Whereabouts};
 use crate::room::{RoomRecord, Standing};
 
 /// Where somebody is calling from.
@@ -200,6 +202,55 @@ pub trait Store: Send + Sync + 'static {
     /// [`StoreError`] when the database cannot say.
     fn serves(&self) -> Result<Vec<Serve>, StoreError>;
 
+    /// The pets in a room. Of their kinds it is known what this says.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn pets_in(&self, room: i32, fauna: &Fauna) -> Result<Vec<Lodging>, StoreError>;
+
+    /// The pets a user has that are in no room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn pets_of(&self, user: i32, fauna: &Fauna) -> Result<Vec<Pet>, StoreError>;
+
+    /// The pets a user has that are in rooms, and in which.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn pets_out(&self, user: i32) -> Result<Vec<Whereabouts>, StoreError>;
+
+    /// Notes where in a room a pet is, and how it is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_pet(&self, room: i32, lodging: &Lodging) -> Result<(), StoreError>;
+
+    /// Notes that a pet is in no room, and how it is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_pet_away(&self, pet: &Pet) -> Result<(), StoreError>;
+
+    /// Does away with pets that are in no room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn delete_pets(&self, pets: &[PetId]) -> Result<(), StoreError>;
+
+    /// The animals there are.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn fauna(&self) -> Result<Fauna, StoreError>;
+
     /// What the hotel says, by the names of the texts.
     ///
     /// # Errors
@@ -295,6 +346,20 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError>;
+
+    /// Notes whether somebody wants to hear nothing of what pets say.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn ignore_pets(&self, user: i32, are_ignored: bool) -> Result<(), StoreError>;
+
+    /// Notes how many respects somebody has left to give to pets today.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_pet_respects(&self, user: i32, left: i32) -> Result<(), StoreError>;
 
     /// Notes that somebody has come to a room.
     ///

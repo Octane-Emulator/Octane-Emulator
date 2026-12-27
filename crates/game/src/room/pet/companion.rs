@@ -1,0 +1,352 @@
+//! A pet in a room, and what it is busy with.
+
+use super::living::Clock;
+use super::obeying::Memory;
+use super::{Condition, Lodging, Pet, PetEntry, PetId, Vocal, packet};
+use crate::floor::{Direction, Position, height};
+use crate::furniture::ItemId;
+use crate::room::Entry;
+use crate::room::Room;
+use crate::room::chance::Chance;
+use crate::room::clock::Countdown;
+use crate::room::ground::Ground;
+use crate::room::visitor::{Client, VisitId};
+use crate::walking::{Status, StatusRecord, Unit};
+
+/// What a pet is busy with. Until it is done it goes nowhere of its own accord, but for the few things
+/// that [leave it free](Doing::leaves_free).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Doing {
+    /// Nothing, having been told so.
+    Free,
+    Sitting,
+    Lying,
+    /// Coming to somebody.
+    Coming,
+    Begging,
+    PlayingDead,
+    /// Staying where it is, for this long.
+    Staying(Countdown),
+    Following(VisitId, Side),
+    Standing,
+    Jumping,
+    Speaking,
+    Playing,
+    /// Sleeping in a nest.
+    Nesting,
+    Eating,
+    Waving,
+}
+
+/// On which side of somebody a pet walks behind them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Side {
+    Behind,
+    Left,
+    Right,
+}
+
+impl Side {
+    /// How many eighths of a circle it is from where they are looking.
+    pub(super) const fn eighths(self) -> i32 {
+        match self {
+            Self::Behind => 4,
+            Self::Left => 6,
+            Self::Right => 2,
+        }
+    }
+}
+
+impl Doing {
+    /// Whether a pet may go where it likes all the same.
+    pub(super) const fn leaves_free(self) -> bool {
+        matches!(self, Self::Free | Self::Speaking | Self::Waving)
+    }
+
+    /// The word the reference implementation has for it.
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Free => "FREE",
+            Self::Sitting => "SIT",
+            Self::Lying => "DOWN",
+            Self::Coming => "HERE",
+            Self::Begging => "BEG",
+            Self::PlayingDead => "PLAY_DEAD",
+            Self::Staying(_) => "STAY",
+            Self::Following(_, Side::Behind) => "FOLLOW",
+            Self::Following(_, Side::Left) => "FOLLOW_LEFT",
+            Self::Following(_, Side::Right) => "FOLLOW_RIGHT",
+            Self::Standing => "STAND",
+            Self::Jumping => "JUMP",
+            Self::Speaking => "SPEAK",
+            Self::Playing => "PLAY",
+            Self::Nesting => "NEST",
+            Self::Eating => "EAT",
+            Self::Waving => "WAVE",
+        }
+    }
+}
+
+/// Something that is to come of what a pet does, in a while.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Later {
+    /// It is not seen doing this any more.
+    End(Status),
+    /// It does this once more.
+    Again(Status),
+    /// It gets up from where it has sat or lain down.
+    GetUp,
+    /// It turns on, by so many eighths of a circle.
+    Turn(i32),
+    /// It hangs from its tree again, with no fire around it.
+    HangAgain,
+    /// It has drunk from this.
+    Drunk(ItemId),
+    /// It has played enough, by itself or with a toy.
+    Played,
+    /// It has jumped enough on this.
+    Bounced(ItemId),
+}
+
+/// Something a pet does that the room has to hear of.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum News {
+    /// It says something.
+    Says(String),
+    /// It has learnt something.
+    Learnt(i32),
+    /// It has come to its next level.
+    Grew,
+    /// It has changed the state of a piece of furniture.
+    Used(ItemId),
+}
+
+/// Somebody a pet might follow: who, where they are, and which way they face.
+pub(super) type Person = (VisitId, Position, Direction);
+
+/// The room as a pet finds it.
+#[derive(Debug)]
+pub(super) struct Scene<'a> {
+    pub(super) ground: &'a mut Ground,
+    pub(super) chance: &'a mut Chance,
+    pub(super) people: &'a [Person],
+    /// Whether pets may stroll about.
+    pub(super) may_stroll: bool,
+    pub(super) news: Vec<News>,
+}
+
+/// A pet in the room.
+#[derive(Debug)]
+pub(in crate::room) struct Companion {
+    pub(in crate::room) pet: Pet,
+    pub(in crate::room) unit: Unit,
+    pub(super) doing: Option<Doing>,
+    /// The furniture it has just come to, and is about to use.
+    pub(super) arriving: Option<ItemId>,
+    /// The furniture it is using.
+    pub(super) using: Option<ItemId>,
+    /// What is to come of what it does, and when.
+    pub(super) later: Vec<(Countdown, Later)>,
+    /// It has been told to say nothing of its own accord.
+    pub(super) is_silent: bool,
+    pub(super) clock: Clock,
+    pub(super) memory: Memory,
+}
+
+impl Companion {
+    pub(super) fn new(pet: Pet, unit: Unit) -> Self {
+        Self {
+            pet,
+            unit,
+            doing: None,
+            arriving: None,
+            using: None,
+            later: Vec::new(),
+            is_silent: false,
+            clock: Clock::start(),
+            memory: Memory::default(),
+        }
+    }
+
+    /// The pet as it is to be written down.
+    pub(super) fn lodging(&self) -> Lodging {
+        Lodging {
+            pet: self.pet.clone(),
+            position: self.unit.position(),
+            height: self.unit.height(),
+            facing: self.unit.body(),
+        }
+    }
+
+    pub(in crate::room) fn condition(&self) -> Condition {
+        Condition {
+            pet: self.pet.clone(),
+            doing: self.doing.map(Doing::word),
+            may_roam: self.may_roam(),
+        }
+    }
+
+    /// Whether it is free to go where it likes.
+    pub(super) fn may_roam(&self) -> bool {
+        self.doing.is_none_or(Doing::leaves_free)
+    }
+
+    /// Whether there are squares ahead of it. One that has been stopped on its way is not going
+    /// anywhere, though it never got to where it was sent.
+    pub(super) fn is_on_its_way(&self) -> bool {
+        self.unit.path().next().is_some()
+    }
+
+    /// Has it do something else from now on.
+    pub(super) fn turn_to(&mut self, doing: Option<Doing>) {
+        if self.doing == Some(Doing::Eating) && doing != Some(Doing::Eating) {
+            self.unit.clear_status(Status::Eat);
+        }
+        self.doing = doing;
+    }
+
+    /// Has something come of what it does in a while. If the same was to come of something before, it
+    /// comes later now.
+    pub(super) fn expect(&mut self, after: u32, what: Later) {
+        self.later.retain(|&(_, other)| other != what);
+        self.later.push((Countdown::of(after), what));
+    }
+
+    /// Has it be seen doing something for a while.
+    pub(super) fn show(&mut self, status: Status, value: &str, cycles: u32) {
+        self.unit.set_status(status, value);
+        self.expect(cycles, Later::End(status));
+    }
+
+    pub(super) fn say(&self, what: Vocal, scene: &mut Scene<'_>) {
+        let text = self.pet.species.vocal(what, scene.chance);
+        scene.news.push(News::Says(text));
+    }
+
+    /// Has it say one thing if it is happier than this, and another if it is not.
+    pub(super) fn say_by_mood(
+        &self,
+        happier_than: i32,
+        (glad, else_): (Vocal, Vocal),
+        scene: &mut Scene<'_>,
+    ) {
+        let is_glad = self.pet.needs.happiness > happier_than;
+        self.say(if is_glad { glad } else { else_ }, scene);
+    }
+
+    /// How high the square is that it is on, which the clients are told with some of what it does.
+    pub(super) fn level_here(&self, ground: &Ground) -> String {
+        let tile = ground.layout.tile(self.unit.position());
+        height::text(tile.map_or(self.unit.height(), |tile| tile.stack_height()))
+    }
+
+    /// Has it set off for some square, and says whether there is a way there.
+    pub(super) fn go(&mut self, to: Position, scene: &mut Scene<'_>) -> bool {
+        scene.ground.drive(&mut self.unit, to);
+        self.is_on_its_way()
+    }
+
+    /// Has it set off for anywhere.
+    pub(super) fn wander(&mut self, scene: &mut Scene<'_>) {
+        if scene.may_stroll
+            && let Some(to) = scene.ground.square_anywhere(scene.chance)
+        {
+            self.go(to, scene);
+        }
+    }
+
+    /// Has it learn something, which may take it to its next level.
+    pub(super) fn learn(&mut self, experience: i32, scene: &mut Scene<'_>) {
+        let has_grown = self.pet.learn(experience);
+        scene.news.push(News::Learnt(experience));
+        if has_grown {
+            self.say(Vocal::Growing, scene);
+            self.pet.cheer(100);
+            self.make_a_face("exp");
+            scene.news.push(News::Grew);
+        }
+    }
+}
+
+impl<C: Client> Room<C> {
+    /// Every pet's turn: it lives on, and takes a step. Adds what the clients have to hear of where
+    /// they are.
+    pub(in crate::room) fn run_pets(&mut self, cycles: u32, records: &mut Vec<StatusRecord>) {
+        if self.companions.is_empty() {
+            return;
+        }
+        let people = self.people();
+        let may_stroll = !self.ground.arrangement.keeps_pets();
+        let mut heard = Vec::new();
+        for companion in &mut self.companions {
+            let mut scene = Scene {
+                ground: &mut self.ground,
+                chance: &mut self.chance,
+                people: &people,
+                may_stroll,
+                news: Vec::new(),
+            };
+            companion.live(cycles, &mut scene);
+            if companion.step(&mut scene) {
+                records.push(companion.unit.announce());
+            }
+            heard.extend(scene.news.into_iter().map(|news| (companion.pet.id, news)));
+        }
+        for (pet, news) in heard {
+            self.pass_on(pet, news);
+        }
+    }
+
+    /// Has something happen to a pet outside of its turn.
+    pub(super) fn with_companion(
+        &mut self,
+        id: PetId,
+        what: impl FnOnce(&mut Companion, &mut Scene<'_>),
+    ) {
+        let people = self.people();
+        let may_stroll = !self.ground.arrangement.keeps_pets();
+        let Some(companion) = self.companions.iter_mut().find(|c| c.pet.id == id) else {
+            return;
+        };
+        let mut scene = Scene {
+            ground: &mut self.ground,
+            chance: &mut self.chance,
+            people: &people,
+            may_stroll,
+            news: Vec::new(),
+        };
+        what(companion, &mut scene);
+        for news in scene.news {
+            self.pass_on(id, news);
+        }
+    }
+
+    pub(super) fn companion(&self, id: PetId) -> Option<&Companion> {
+        self.companions.iter().find(|c| c.pet.id == id)
+    }
+
+    fn people(&self) -> Vec<Person> {
+        self.visitors
+            .iter()
+            .map(|v| (v.visit, v.unit.position(), v.unit.body()))
+            .collect()
+    }
+
+    /// Tells the room, and the hotel, what a pet has done.
+    fn pass_on(&self, id: PetId, news: News) {
+        let Some(companion) = self.companion(id) else {
+            return;
+        };
+        let (pet, unit) = (&companion.pet, companion.unit.id());
+        match news {
+            News::Says(text) => self.voice(id, text),
+            News::Learnt(amount) => self.tell(packet::learnt(id, unit, amount)),
+            News::Grew => {
+                self.tell(packet::grown(id, unit, pet.level()));
+                let lodging = Box::new(companion.lodging());
+                self.ledger.enter(Entry::Pet(PetEntry::Grew(lodging)));
+            }
+            News::Used(item) => self.tell_of_fixture(item),
+        }
+    }
+}

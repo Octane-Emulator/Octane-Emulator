@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use tracing::error;
 
 use super::command::Placement;
+use super::intent::Act;
 use super::ledger::Entry;
+use super::pet::is_filled;
 use super::rights::Rights;
 use super::visitor::{Client, VisitId};
 use super::{Room, packet as room_packet};
@@ -100,6 +102,7 @@ impl<C: Client> Room<C> {
         position: Position,
         rotation: Direction,
     ) {
+        self.free_fixture(id);
         let Some(moving) = self.ground.arrangement.floor_item(id).cloned() else {
             return;
         };
@@ -165,6 +168,7 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        self.free_fixture(id);
         if let Some(taken) = self.ground.arrangement.take(id) {
             let squares: Vec<Position> = taken.footprint().collect();
             self.tell(packet::floor_item_removed(&taken));
@@ -215,6 +219,7 @@ impl<C: Client> Room<C> {
         for items in leaving.into_values() {
             let (mut from_floor, mut from_walls, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for id in items {
+                self.free_fixture(id);
                 if let Some(item) = self.ground.arrangement.take(id) {
                     squares.extend(item.footprint());
                     from_floor.push(id);
@@ -240,7 +245,14 @@ impl<C: Client> Room<C> {
     }
 
     /// Uses something: a lamp goes on, a gate opens.
+    ///
+    /// Anybody may fill a bowl of water, and walks up to it to do so.
     pub(super) fn use_item(&mut self, visit: VisitId, id: ItemId) {
+        let bowl = self.ground.arrangement.floor_item(id);
+        if let Some(bowl) = bowl.filter(|b| b.item.definition.kind.conduct == Conduct::Fill) {
+            self.approach(visit, bowl.position, Act::Fill(id));
+            return;
+        }
         if self.check_rights(visit).is_err() {
             return;
         }
@@ -264,8 +276,9 @@ impl<C: Client> Room<C> {
         let squares: Vec<Position> = used.footprint().collect();
         let conduct = used.item.definition.kind.conduct;
         let states = match conduct {
-            Conduct::Idle => return,
-            Conduct::Switch => used.item.definition.states,
+            Conduct::Feed if !is_filled(&used) => return,
+            Conduct::Idle | Conduct::Fill => return,
+            Conduct::Switch | Conduct::Feed => used.item.definition.states,
             Conduct::Gate => 2,
             Conduct::Lift => i32::try_from(used.item.definition.heights.len()).unwrap_or(i32::MAX),
         };
@@ -284,7 +297,7 @@ impl<C: Client> Room<C> {
                 .arrangement
                 .top(used.position, None)
                 .is_some_and(|top| top.item.id != used.item.id),
-            Conduct::Idle | Conduct::Switch => false,
+            Conduct::Idle | Conduct::Switch | Conduct::Feed | Conduct::Fill => false,
         };
         if is_in_use {
             return;
@@ -307,11 +320,15 @@ impl<C: Client> Room<C> {
         self.ledger.enter(Entry::Changed((&used).into()));
     }
 
-    /// Takes everybody and every bot on something that has changed height along with it.
+    /// Takes everybody, and every bot and pet, on something that has changed height along with it.
     fn lift_people(&mut self, lift: &FloorItem, squares: &[Position]) {
         let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
         let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
-        for unit in people.chain(bots) {
+        let pets = self
+            .companions
+            .iter_mut()
+            .map(|companion| &mut companion.unit);
+        for unit in people.chain(bots).chain(pets) {
             let position = unit.position();
             let is_leaving = unit.status(Status::Move).is_some() && unit.goal() != position;
             if !squares.contains(&position) || is_leaving {
@@ -334,7 +351,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Sits people and bots down, lays them down or stands them up where furniture has come or gone.
+    /// Sits people, bots and pets down, lays them down or stands them up where furniture has come or gone.
     fn settle_people(&mut self, squares: &[Position]) {
         let mut records = Vec::new();
         let mut stopped = Vec::new();
@@ -355,6 +372,14 @@ impl<C: Client> Room<C> {
                     stopped.extend(bearing.stop_dancing(unit.id()));
                 }
             }
+        }
+        let pets = self
+            .companions
+            .iter_mut()
+            .map(|companion| &mut companion.unit);
+        for unit in pets.filter(|unit| squares.contains(&unit.position())) {
+            self.ground.settle(unit);
+            records.push(unit.announce());
         }
         for packet in stopped {
             self.tell(packet);

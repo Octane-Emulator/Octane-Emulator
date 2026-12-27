@@ -14,7 +14,7 @@
 //!
 //! # What waits for the layers it needs
 //!
-//! Being turned away by a gate needs groups and clubs, and riding needs pets.
+//! Being turned away by a gate needs groups and clubs, and riding needs saddles.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -210,6 +210,38 @@ impl Unit {
         if self.statuses.remove(&status).is_some() {
             self.announcement_due = true;
         }
+    }
+
+    /// Takes away every status but these, for the clients to hear of at the next cycle.
+    pub fn keep_statuses(&mut self, which: impl Fn(Status) -> bool) {
+        let had = self.statuses.len();
+        self.statuses.retain(|&status, _| which(status));
+        self.announcement_due |= self.statuses.len() < had;
+    }
+
+    /// Has the unit do something on the spot, such as sleep in a nest or hang from a tree. What it is
+    /// on has no say in it until it sets off again, or is [done](Self::get_done) with it.
+    pub fn pose(&mut self, status: Status, value: impl Into<String>) {
+        self.rests_by_choice = true;
+        self.set_status(status, value);
+    }
+
+    /// Ends whatever the unit was doing on the spot. It is standing, or down again at the next cycle
+    /// if it is on a seat or a bed.
+    pub fn get_done(&mut self) {
+        self.rests_by_choice = false;
+        self.keep_statuses(|_| false);
+    }
+
+    /// Ends some of what the unit was doing on the spot, as [`get_done`](Self::get_done) does all.
+    pub fn get_done_with(&mut self, which: &[Status]) {
+        self.rests_by_choice = false;
+        self.keep_statuses(|status| !which.contains(&status));
+    }
+
+    /// Has the unit go no further than the square it is stepping onto.
+    pub fn halt(&mut self) {
+        self.stand_here();
     }
 
     /// Puts the unit on a square without walking there, going nowhere.

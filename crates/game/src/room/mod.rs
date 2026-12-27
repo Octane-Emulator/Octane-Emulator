@@ -8,9 +8,9 @@
 //!
 //! 1. Whoever stepped onto the door in the last cycle leaves. That is the half second the client
 //!    needs to draw the step.
-//! 2. Everybody is taken in turn, in the order they came in, and the [bots](bot) after them: they
-//!    grow idle, which bots do not, and take a step. The others move out of the way or into it as it happens, so somebody may step where the one before
-//!    them has just left.
+//! 2. Everybody is taken in turn, in the order they came in, and the [bots](bot) and [pets](pet)
+//!    after them: they grow idle, which bots and pets do not, and take a step. The others move out of
+//!    the way or into it as it happens, so somebody may step where the one before them has just left.
 //! 3. Whoever has been idle for too long leaves, and whoever was told to and has not found the door.
 //! 4. Everybody hears, in one packet, of all who moved.
 //!
@@ -26,6 +26,7 @@ pub mod bot;
 pub mod chat;
 pub mod idle;
 pub mod packet;
+pub mod pet;
 pub mod profile;
 
 mod bearing;
@@ -34,6 +35,7 @@ mod clock;
 mod command;
 mod furnishing;
 mod ground;
+mod intent;
 mod ledger;
 mod order;
 mod rights;
@@ -52,7 +54,7 @@ pub use idle::{IdleChoice, IdleRules};
 pub use ledger::{Entry, Ledger};
 pub use order::{Force, Order, Shove};
 pub use profile::Profile;
-pub use rights::Rights;
+pub use rights::{Licence, Rights};
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 
@@ -63,8 +65,11 @@ use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
 use bot::{BotRules, Resident};
 use chance::Chance;
+use clock::Countdown;
 use ground::Ground;
 use idle::Idleness;
+use intent::Act;
+use pet::{Companion, PetRules, WRITE_DOWN_EVERY};
 use visitor::{Clicks, Visitor};
 
 /// How many cycles a room stays open with nobody in it: half a minute.
@@ -98,7 +103,9 @@ pub struct Settings {
     pub chat: ChatRules,
     /// What holds for its bots.
     pub bots: BotRules,
-    /// What chance starts from in this room. Two rooms with the same have their bots do the same.
+    /// What holds for its pets.
+    pub pets: PetRules,
+    /// What chance starts from in this room. Two rooms with the same have their bots and pets do the same.
     pub seed: u64,
 }
 
@@ -119,6 +126,7 @@ impl Default for Settings {
             furniture: Limits::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
+            pets: PetRules::default(),
             seed: 0,
         }
     }
@@ -133,6 +141,10 @@ pub struct Room<C> {
     visitors: Vec<Visitor<C>>,
     /// The bots, in the order they came in.
     residents: Vec<Resident>,
+    /// The pets, in the order they came in.
+    companions: Vec<Companion>,
+    /// How long until the pets are written down again.
+    pets_due: Countdown,
     /// The number the next unit gets. Never given out twice while the room is open, so that a client
     /// cannot take somebody new for somebody who has left.
     next_unit: i32,
@@ -147,12 +159,13 @@ impl<C> fmt::Debug for Room<C> {
             .field("id", &self.id)
             .field("visitors", &self.visitors.len())
             .field("residents", &self.residents.len())
+            .field("companions", &self.companions.len())
             .finish_non_exhaustive()
     }
 }
 
 impl<C: Client> Room<C> {
-    /// A room with nobody in it yet. What happens to its furniture and its bots is entered in the
+    /// A room with nobody in it yet. What happens to its furniture, its bots and its pets is entered in the
     /// ledger.
     #[must_use]
     pub fn new(
@@ -170,6 +183,8 @@ impl<C: Client> Room<C> {
             settings,
             visitors: Vec::new(),
             residents: Vec::new(),
+            companions: Vec::new(),
+            pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
         }
@@ -205,6 +220,8 @@ impl<C: Client> Room<C> {
             bearing: Bearing::wearing(arrival.effect),
             idleness: Idleness::default(),
             clicks: Clicks::default(),
+            words: arrival.words,
+            intent: None,
             glance: None,
             leaps: false,
             cycles_to_go: None,
@@ -234,6 +251,7 @@ impl<C: Client> Room<C> {
         self.empty_cycles = 0;
         self.describe_to_newcomer(&arrival.welcome);
         self.meet_owner(arrival.visit);
+        self.greet(user);
     }
 
     /// Tells the last to come in what the room looks like and who is in it, themselves included, and
@@ -249,6 +267,11 @@ impl<C: Client> Room<C> {
                 self.residents.iter().map(|r| (&r.bot, &r.unit)),
             ));
         }
+        if !self.companions.is_empty() {
+            packets.push(pet::packet::pets(
+                self.companions.iter().map(|c| (&c.pet, &c.unit)),
+            ));
+        }
         packets.push(packet::users(
             self.visitors.iter().map(|v| (&v.profile, &v.unit)),
         ));
@@ -256,8 +279,13 @@ impl<C: Client> Room<C> {
         // Between cycles nobody is on their way from one square to the next, so telling one client
         // about a unit takes nothing away from what the others hear of it at the next cycle.
         let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
+        let pets = self
+            .companions
+            .iter_mut()
+            .map(|companion| &mut companion.unit);
         let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
-        let records: Vec<StatusRecord> = bots.chain(people).map(Unit::announce).collect();
+        let units = bots.chain(pets).chain(people);
+        let records: Vec<StatusRecord> = units.map(Unit::announce).collect();
         packets.push(packet::user_status(&records));
         packets.extend(
             self.residents
@@ -330,6 +358,7 @@ impl<C: Client> Room<C> {
 
     /// Everybody's turn: they grow idle, then take a step. Gives back what the clients have to hear.
     fn take_turns(&mut self, cycles: u32) -> Vec<StatusRecord> {
+        self.carry_out_intents();
         let mut news = Vec::new();
         let mut records = Vec::new();
 
@@ -375,6 +404,14 @@ impl<C: Client> Room<C> {
             self.tell(packet);
         }
         self.run_bots(cycles, &mut records);
+        // Where bots stay where they are, time stands still for pets.
+        if self.settings.bots.may_walk {
+            self.run_pets(cycles, &mut records);
+        }
+        if self.pets_due.pass(cycles) {
+            self.pets_due = Countdown::of(WRITE_DOWN_EVERY);
+            self.write_down_pets();
+        }
         records
     }
 
@@ -392,6 +429,7 @@ impl<C: Client> Room<C> {
                 visitor.client.send(&packet);
             }
             visitor.client.left(why);
+            self.follow_home(visitor.profile.id);
         }
     }
 
@@ -475,6 +513,21 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Brief(briefing) => self.brief(*briefing),
             Command::AllowBotsToWalk(allowed) => self.settings.bots.may_walk = allowed,
             Command::ServeFrom(menu) => self.settings.bots.serving.menu = menu,
+            Command::PlacePet(visit, pet, at, licence) => self.place_pet(visit, *pet, at, licence),
+            Command::MovePet(visit, pet, to, facing) => self.move_pet(visit, pet, to, facing),
+            Command::TakePet(visit, pet, licence) => self.take_pet(visit, pet, licence),
+            Command::ScratchPet(visit, pet) => self.approach_pet(visit, pet, Act::Scratch(pet)),
+            Command::PetScratched(pet) => self.scratch_pet(pet),
+            Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
+            Command::InspectPet(visit, pet, now) => self.inspect_pet(visit, pet, now),
+            Command::AskPet(visit, pet) => self.show_tricks(visit, pet),
+            Command::RenamePet(visit, pet, name) => self.rename_pet(visit, pet, name),
+            Command::NameTricks(visit, words) => {
+                if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+                    visitor.words = words;
+                }
+            }
+            Command::KnowSpecies(species) => self.learn_species(&species),
         }
     }
 
@@ -504,6 +557,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         }
         self.empty_cycles = self.empty_cycles.saturating_add(cycles);
         if self.empty_cycles > EMPTY_CYCLES {
+            self.write_down_pets();
             Next::Close
         } else {
             Next::Run

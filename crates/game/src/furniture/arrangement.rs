@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use super::item::{FloorItem, ItemId, WallItem};
-use super::kind::Helper;
+use super::kind::{Helper, Nature};
 use crate::floor::{Layout, Position, Tile, TileState};
 use crate::walking::{Cover, Rest, Seat, Surface};
 
@@ -71,8 +71,13 @@ impl Arrangement {
     }
 
     /// Puts something on the floor. If it stood somewhere else, it does no longer.
-    pub fn put(&mut self, item: FloorItem) {
+    ///
+    /// No pet is busy with it yet, whatever its state says.
+    pub fn put(&mut self, mut item: FloorItem) {
         self.take(item.item.id);
+        if matches!(item.item.definition.kind.nature, Nature::ForPets(f) if f.is_plaything()) {
+            "0".clone_into(&mut item.item.state);
+        }
         for position in item.footprint() {
             let square = self.squares.entry(position).or_default();
             let place = square.partition_point(|&other| other < item.item.id);
@@ -110,6 +115,13 @@ impl Arrangement {
         if let Some(item) = self.floor.get_mut(&id) {
             item.item.state = state;
         }
+    }
+
+    /// Whether something in the room keeps the pets from strolling about.
+    pub(crate) fn keeps_pets(&self) -> bool {
+        self.floor_items().any(|item| {
+            item.item.definition.kind.nature == Nature::PetStop && item.item.state == "1"
+        })
     }
 
     /// The squares something covers.

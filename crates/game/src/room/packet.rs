@@ -15,7 +15,7 @@ const BOT_SKILLS: Header = Header::new(69);
 const HOTEL_VIEW: Header = Header::new(122);
 const IGNORING: Header = Header::new(207);
 const BOT_MENU: Header = Header::new(296);
-const USERS: Header = Header::new(374);
+pub(super) const USERS: Header = Header::new(374);
 const BOT_REFUSED: Header = Header::new(639);
 const SHOUT: Header = Header::new(1036);
 const EFFECT: Header = Header::new(1167);
@@ -36,6 +36,9 @@ const LEAPT: Header = Header::new(3207);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
+
+/// The kind of unit a record describes: a pet.
+pub(super) const KIND_PET: i32 = 2;
 
 /// The kind of unit a record describes: a bot.
 const KIND_BOT: i32 = 4;
@@ -350,7 +353,7 @@ pub fn leapt(
 }
 
 /// A packet of nothing but numbers.
-fn numbers(header: Header, numbers: &[i32]) -> Result<Packet, WriteError> {
+pub(super) fn numbers(header: Header, numbers: &[i32]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(header, numbers.len() * 4);
     for &number in numbers {
         packet.write_i32(number);
@@ -543,6 +546,6 @@ pub fn ignoring(user: i32, ignoring: Ignoring) -> Result<Packet, WriteError> {
 }
 
 /// A count as the wire has it. One too large for it is a packet too large to send in any case.
-fn length(count: usize) -> i32 {
+pub(super) fn length(count: usize) -> i32 {
     i32::try_from(count).unwrap_or(i32::MAX)
 }

@@ -102,6 +102,8 @@ fn line(name: &str, is_known: bool) -> String {
         Conduct::Switch => "switch",
         Conduct::Gate => "gate",
         Conduct::Lift => "lift",
+        Conduct::Feed => "feed",
+        Conduct::Fill => "fill",
     };
 
     let (height, extra, _) = told(item(kind, false, 1, "0"));

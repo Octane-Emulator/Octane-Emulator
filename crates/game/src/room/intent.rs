@@ -1,0 +1,79 @@
+//! What somebody walks somewhere for, and does once they are there.
+
+use super::Room;
+use super::pet::PetId;
+use super::visitor::{Client, VisitId};
+use crate::floor::Position;
+use crate::furniture::ItemId;
+
+/// What somebody is on their way to do. It comes to nothing if they are sent anywhere else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Intent {
+    /// Where they have to be for it.
+    goal: Position,
+    act: Act,
+}
+
+/// Something one has to be near for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Act {
+    /// Scratching a pet.
+    Scratch(PetId),
+    /// Giving a pet what they hold.
+    HandOver(PetId),
+    /// Filling a bowl with water.
+    Fill(ItemId),
+}
+
+impl<C: Client> Room<C> {
+    /// Has somebody walk up to a square for something. If they are beside it already they do it at
+    /// once, and if there is no way there, not at all.
+    pub(super) fn approach(&mut self, visit: VisitId, target: Position, act: Act) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        let from = visitor.unit.position();
+        let Some(goal) = self.ground.square_beside(target, from) else {
+            return;
+        };
+        if goal == from {
+            self.perform(visit, act);
+            return;
+        }
+        let may_go = visitor.unit.may_walk() && visitor.cycles_to_go.is_none();
+        if may_go {
+            self.ground.drive(&mut visitor.unit, goal);
+            if visitor.unit.goal() == goal {
+                visitor.intent = Some(Intent { goal, act });
+            }
+        }
+    }
+
+    /// Has everybody do what they came for who has arrived.
+    pub(super) fn carry_out_intents(&mut self) {
+        let mut arrived = Vec::new();
+        for visitor in &mut self.visitors {
+            let unit = &visitor.unit;
+            let is_there = |intent: &Intent| unit.position() == intent.goal;
+            match visitor.intent {
+                Some(intent) if unit.goal() != intent.goal => visitor.intent = None,
+                Some(intent) if is_there(&intent) => {
+                    visitor.intent = None;
+                    arrived.push((visitor.visit, intent.act));
+                }
+                _ => {}
+            }
+        }
+        for (visit, act) in arrived {
+            self.perform(visit, act);
+        }
+    }
+
+    fn perform(&mut self, visit: VisitId, act: Act) {
+        match act {
+            Act::Scratch(pet) => self.reach_pet(visit, pet),
+            Act::HandOver(pet) => self.give_pet(visit, pet),
+            Act::Fill(bowl) => self.fill(bowl),
+        }
+    }
+}

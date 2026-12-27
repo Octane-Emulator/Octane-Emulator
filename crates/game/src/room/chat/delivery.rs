@@ -115,6 +115,7 @@ impl<C: Client> Room<C> {
             }
         }
         self.overhear(visit, &said);
+        self.command_pets(visit, &said);
     }
 
     /// Somebody has done with a line, whether it was said or not: they are awake, and not typing.

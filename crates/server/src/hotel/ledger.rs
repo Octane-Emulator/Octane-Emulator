@@ -6,6 +6,7 @@
 use std::sync::mpsc::Sender;
 
 use polaris_game::room::bot::BotEntry;
+use polaris_game::room::pet::PetEntry;
 use polaris_game::{Entry, Ledger};
 
 use super::{Hotel, Message};
@@ -42,6 +43,7 @@ impl Hotel {
         write_down(&self.desk, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
+            Entry::Pet(entry) => self.pet_entered(room, entry),
             entry => self.furniture_entered(entry),
         }
     }
@@ -80,7 +82,22 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.put_bot_away(&bot)
             });
         }
+        Entry::Pet(
+            PetEntry::MovedIn(_, lodging) | PetEntry::Changed(lodging) | PetEntry::Grew(lodging),
+        ) => {
+            let lodging = lodging.clone();
+            desk.note(MOVABLES, "where a pet is", move |store| {
+                store.put_pet(room, &lodging)
+            });
+        }
+        Entry::Pet(PetEntry::MovedOut(pet)) => {
+            let pet = pet.clone();
+            desk.note(MOVABLES, "whose a pet is", move |store| {
+                store.put_pet_away(&pet)
+            });
+        }
         Entry::Refused(..)
-        | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_)) => {}
+        | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
+        | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}
     }
 }

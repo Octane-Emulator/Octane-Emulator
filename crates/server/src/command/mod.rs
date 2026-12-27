@@ -14,6 +14,7 @@ mod closing;
 mod coordinates;
 mod instruction;
 mod listing;
+mod pet_info;
 pub(crate) mod table;
 mod typed;
 mod vocabulary;
@@ -23,6 +24,7 @@ pub use closing::Closing;
 pub use coordinates::Words;
 pub use instruction::{Instruction, Verb};
 pub use listing::describe;
+pub use pet_info::PetInfo;
 pub use typed::{Typed, mute_seconds};
 pub use vocabulary::Vocabulary;
 

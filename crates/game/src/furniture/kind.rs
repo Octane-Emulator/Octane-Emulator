@@ -72,6 +72,10 @@ pub enum Conduct {
     Gate,
     /// It goes to its next height, unless something stands on it.
     Lift,
+    /// A bowl of food. It goes on to its next state, as long as there is something in it.
+    Feed,
+    /// A bowl of water. Whoever uses it walks up to it and fills it.
+    Fill,
 }
 
 /// A tile that builders lay to set how high things are placed.
@@ -102,6 +106,36 @@ pub enum Nature {
     Water,
     /// A note that somebody has left. It stays when a room is cleared of everything else.
     Note,
+    /// Something pets have a use for.
+    ForPets(PetFixture),
+    /// A switch that keeps the pets of the room from strolling about while it is on.
+    PetStop,
+}
+
+/// What pets use a piece of furniture for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PetFixture {
+    /// They sleep in it.
+    Nest,
+    /// They eat from it. Its state is how much of what was in it is gone.
+    Food,
+    /// They drink from it. Its state is how much is left in it.
+    Drink,
+    /// They play with it. Its state is whether one does.
+    Toy,
+    /// Dragons hang from it. Its state is whether one does.
+    Tree,
+    /// They jump on it. Its state is whether one does.
+    Trampoline,
+}
+
+impl PetFixture {
+    /// Whether its state only says whether a pet is busy with it, and is worth nothing once the room
+    /// is closed or it is somewhere else.
+    #[must_use]
+    pub const fn is_plaything(self) -> bool {
+        matches!(self, Self::Toy | Self::Tree | Self::Trampoline)
+    }
 }
 
 impl Nature {
@@ -109,6 +143,13 @@ impl Nature {
         match behaviour {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
+            "nest" => Self::ForPets(PetFixture::Nest),
+            "pet_food" => Self::ForPets(PetFixture::Food),
+            "pet_drink" => Self::ForPets(PetFixture::Drink),
+            "pet_toy" => Self::ForPets(PetFixture::Toy),
+            "pet_tree" => Self::ForPets(PetFixture::Tree),
+            "pet_trampoline" => Self::ForPets(PetFixture::Trampoline),
+            "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => Self::PetStop,
             _ => Self::Ordinary,
         }
     }
@@ -360,6 +401,9 @@ fn controls(behaviour: &str) -> Option<Kind> {
         "effect_tile" | "effect_tile_group" | "gym_equipment" | "roller" | "wf_room_linker" => {
             used_by(Usage::Nobody, hidden(FLAT))
         }
+        "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => {
+            used_by(Usage::Rights, PLAIN)
+        }
         "wf_label" => WIRED,
         "guild_gate" => used_by(Usage::Nobody, hidden(IDLE)),
         "effect_giver" | "pet_toy" | "pet_trampoline" | "pet_tree" => hidden(IDLE),
@@ -381,7 +425,6 @@ fn is_room_control(behaviour: &str) -> bool {
             | "conf_hidewired"
             | "conf_invis_control"
             | "conf_kickwars_enable"
-            | "conf_pet_movement_disable"
             | "conf_queue_speed"
             | "conf_wired_disable"
     )
@@ -459,13 +502,21 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
 /// The rest of what does something of its own when it is used.
 fn idle(behaviour: &str) -> Option<Kind> {
     Some(match behaviour {
+        "pet_food" => Kind {
+            conduct: Conduct::Feed,
+            ..IDLE
+        },
+        "pet_drink" => Kind {
+            conduct: Conduct::Fill,
+            ..IDLE
+        },
         "breeding_nest" => FLAT,
         "colorwheel" | "external_image" | "jukebox" | "wf_link" => SOLID,
         "musicdisc" => Kind { extra: 0, ..SOLID },
         "antenna" | "effect_toggle" | "fireworks" | "fx_box" | "handitem" | "handitem_tile"
-        | "mystery_box" | "mystery_key" | "nest" | "pet_drink" | "pet_food" | "room_o_matic"
-        | "sticky_pole" | "tent" | "totem_head" | "totem_leg" | "totem_planet" | "viking_cotie"
-        | "water_can" | "wf_blob" => IDLE,
+        | "mystery_box" | "mystery_key" | "nest" | "room_o_matic" | "sticky_pole" | "tent"
+        | "totem_head" | "totem_leg" | "totem_planet" | "viking_cotie" | "water_can"
+        | "wf_blob" => IDLE,
         name if name.starts_with("wf_ui_") => SOLID,
         _ => return None,
     })

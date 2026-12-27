@@ -379,7 +379,7 @@ fn a_question_about_a_square_is_answered_to_whoever_asks() {
         let question = Question::new(square, move |survey| {
             answers.lock().unwrap().push(survey.clone());
             match survey.tile {
-                Some(_) => Answer::Packet(packet::hotel_view()),
+                Some(_) => Answer::Packets(vec![packet::hotel_view()]),
                 None => Answer::Notice("nowhere".to_owned()),
             }
         });

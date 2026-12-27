@@ -2,16 +2,24 @@
 
 use polaris_game::{Answer, Command, Question, Rights};
 
+use super::emptying::Emptying;
 use super::{Hotel, Outcome, Typist, key};
 use crate::bot::packet::inventory;
 use crate::command::{Typed, packet};
 use crate::furniture::packet::out_of_date;
 use crate::hotel::ledger::MOVABLES;
 
-/// Whoever holds this may do away with the bots of others.
-const EMPTIES_OTHERS: &str = "acc_empty_others";
-/// With more people than this around, a question is asked in a window of its own.
-const CROWD: i32 = 10;
+/// What is said about doing away with bots.
+const BOTS: Emptying = Emptying {
+    question: (
+        "commands.succes.cmd_empty_bots.verify",
+        "This will remove all bots from your inventory. Type :emptybots %generic.yes% to continue!",
+    ),
+    nobody: (
+        "commands.error.cmd_empty_bots",
+        "Target Habbo does not exist or is not online.",
+    ),
+};
 
 impl Hotel {
     /// Lists the bots in the room, for those who have rights in it.
@@ -30,7 +38,7 @@ impl Hotel {
                 list.extend(survey.bots.iter().map(|(id, called)| {
                     format!("\r<b>{name}</b>: {called} <b>{number}</b>: {id}")
                 }));
-                Answer::Packet(packet::alert(&list))
+                Answer::Packets(vec![packet::alert(&list)])
             });
         self.tell_room(by.room, Command::Survey(by.visit, question));
         Outcome::Done
@@ -94,48 +102,9 @@ impl Hotel {
     /// Does away with every bot somebody has that is in no room, once whoever wants that has said
     /// that they mean it. There is no way back.
     pub(super) fn empty_bots(&mut self, by: &Typist, typed: &Typed) -> Outcome {
-        let yes = self.texts.say("generic.yes", "Yes");
-        if typed.argument(0) != Some(&yes) {
-            let question = self.say_about(
-                "commands.succes.cmd_empty_bots.verify",
-                "This will remove all bots from your inventory. Type :emptybots %generic.yes% to \
-                 continue!",
-                ("%generic.yes%", &yes),
-            );
-            if self.crowd(by.room) > CROWD {
-                self.tell_each([by.id], &packet::alert(&question));
-            } else {
-                self.notify(by.id, question);
-            }
-            return Outcome::Done;
-        }
-
-        let whom = match typed.argument(1) {
-            None => Some(by.id),
-            Some(name) => {
-                let empties_others = self
-                    .guest(by.id)
-                    .is_some_and(|guest| guest.account.rank.holds(EMPTIES_OTHERS));
-                if !empties_others {
-                    self.refuse_here(by);
-                    return Outcome::Done;
-                }
-                self.person(name)
-            }
-        };
-        let Some(whom) = whom else {
-            self.answer(
-                by,
-                "commands.error.cmd_empty_bots",
-                "Target Habbo does not exist or is not online.",
-            );
+        let Some(whom) = self.whose_to_empty(by, typed, &BOTS) else {
             return Outcome::Done;
         };
-        if whom != by.id && !self.may_act_on(by, whom) {
-            self.refuse(by);
-            return Outcome::Done;
-        }
-
         let Some(session) = self.sessions.get_mut(&whom) else {
             return Outcome::Done;
         };

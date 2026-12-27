@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use polaris_game::furniture::WallPlace;
-use polaris_game::{BotId, Direction, ItemId, Placement, Position};
+use polaris_game::room::pet::Words;
+use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use crate::chat::{Said, Tone};
@@ -22,10 +23,12 @@ const TALK: Header = Header::new(1314);
 const STOP_TYPING: Header = Header::new(1474);
 const WHISPER: Header = Header::new(1543);
 const PLACE_BOT: Header = Header::new(1592);
+const PICK_UP_PET: Header = Header::new(1581);
 const START_TYPING: Header = Header::new(1597);
 const BOT_SETTING: Header = Header::new(1986);
 const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
+const ASK_PET: Header = Header::new(2161);
 const ROOM_DATA: Header = Header::new(2230);
 const ROOM_FLOOR: Header = Header::new(2300);
 const LOAD_ROOM: Header = Header::new(2312);
@@ -33,11 +36,17 @@ const LOG_IN: Header = Header::new(2419);
 const DISCONNECT: Header = Header::new(2445);
 const MACHINE: Header = Header::new(2490);
 const TEACH_BOT: Header = Header::new(2624);
+const PLACE_PET: Header = Header::new(2647);
+const GIVE_PET: Header = Header::new(2768);
+const INSPECT_PET: Header = Header::new(2934);
+const PETS: Header = Header::new(3095);
 const INVENTORY: Header = Header::new(3150);
+const SCRATCH_PET: Header = Header::new(3202);
 const LOOK: Header = Header::new(3301);
 const IGNORE: Header = Header::new(3314);
 const WALK: Header = Header::new(3320);
 const PICK_UP_BOT: Header = Header::new(3323);
+const MOVE_PET: Header = Header::new(3449);
 const PICK_UP: Header = Header::new(3456);
 /// What a client asks for the inventory with when it is in front of the hotel.
 const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
@@ -47,6 +56,10 @@ const IGNORED_USERS: Header = Header::new(3878);
 const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
 const MOVE_BOT: Header = Header::new(9498);
+const LET_PET_GO: Header = Header::new(10030);
+const RENAME_PET: Header = Header::new(10300);
+const FIND_PETS: Header = Header::new(10306);
+const NAME_TRICKS: Header = Header::new(10324);
 
 /// The packet a client answers a ping with. It is not a request: whoever sent the ping sees to it.
 pub const PONG: Header = Header::new(2596);
@@ -69,13 +82,19 @@ pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
         TEACH_BOT => Some(Duration::from_millis(200)),
-        INVENTORY | INVENTORY_FROM_OUTSIDE => Some(Duration::from_millis(500)),
+        INVENTORY | INVENTORY_FROM_OUTSIDE | LET_PET_GO | NAME_TRICKS => {
+            Some(Duration::from_millis(500))
+        }
+        RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
         _ => None,
     }
 }
 
 /// A square that is on no floor.
 const NOWHERE: Position = Position::new(u16::MAX, u16::MAX);
+
+/// The square a client means nothing by.
+const CORNER: Position = Position::new(0, 0);
 
 /// Something a client asks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,6 +154,31 @@ pub enum Request {
     BotSetting(BotId, i32),
     /// Somebody changes something about a bot, by the client's number for it, to this.
     TeachBot(BotId, i32, String),
+    /// It wants to know what pets somebody has that are in no room.
+    Pets,
+    /// Somebody puts a pet of theirs in the room, on this square, or wherever there is space beside
+    /// them.
+    PlacePet(PetId, Option<Position>),
+    /// Somebody sets a pet down somewhere else, or turns it.
+    MovePet(PetId, Position, Direction),
+    /// Somebody takes a pet out of the room.
+    PickUpPet(PetId),
+    /// Somebody scratches a pet.
+    ScratchPet(PetId),
+    /// Somebody gives a pet what they hold.
+    GivePet(PetId),
+    /// Somebody has clicked a pet, and wants to know how it is.
+    InspectPet(PetId),
+    /// Somebody wants to know what a pet can do.
+    AskPet(PetId),
+    /// It has other words for what pets can do.
+    NameTricks(Words),
+    /// Somebody calls a pet something else.
+    RenamePet(PetId, String),
+    /// Somebody lets a pet go that is in no room, for good.
+    LetPetGo(PetId),
+    /// It wants to know where somebody's pets are that are in rooms.
+    FindPets,
     /// Somebody says something.
     Say(Said),
     /// Somebody starts typing, or stops.
@@ -223,6 +267,26 @@ impl Request {
                 body.read_i32()?,
                 body.read_string()?.into_owned(),
             ),
+            PETS => Self::Pets,
+            // The client leaves the square at nothing when it is not for whoever does it to choose.
+            PLACE_PET => Self::PlacePet(
+                pet(&mut body)?,
+                Some(position(&mut body)?.unwrap_or(NOWHERE)).filter(|&at| at != CORNER),
+            ),
+            MOVE_PET => Self::MovePet(
+                pet(&mut body)?,
+                position(&mut body)?.unwrap_or(NOWHERE),
+                Direction::from_rotation(body.read_i32()?),
+            ),
+            PICK_UP_PET => Self::PickUpPet(pet(&mut body)?),
+            SCRATCH_PET => Self::ScratchPet(pet(&mut body)?),
+            GIVE_PET => Self::GivePet(pet(&mut body)?),
+            INSPECT_PET => Self::InspectPet(pet(&mut body)?),
+            ASK_PET => Self::AskPet(pet(&mut body)?),
+            NAME_TRICKS => Self::NameTricks(Words::parse(&body.read_string()?)),
+            RENAME_PET => Self::RenamePet(pet(&mut body)?, body.read_string()?.into_owned()),
+            LET_PET_GO => Self::LetPetGo(pet(&mut body)?),
+            FIND_PETS => Self::FindPets,
             TALK => said(&mut body, |text| (Tone::Talk, text))?,
             SHOUT => said(&mut body, |text| (Tone::Shout, text))?,
             // Whom to, and then what: a name has no space in it.
@@ -280,6 +344,10 @@ fn bot(body: &mut PacketReader<'_>) -> Result<BotId, ReadError> {
     Ok(BotId::new(body.read_i32()?.checked_abs().unwrap_or(0)))
 }
 
+fn pet(body: &mut PacketReader<'_>) -> Result<PetId, ReadError> {
+    Ok(PetId::new(body.read_i32()?))
+}
+
 /// What is to be put down, and where: `12 3 4 2` on the floor, `12 :w=3,4 l=12,30 l` on a wall.
 fn placement(text: &str) -> (ItemId, Option<Placement>) {
     let mut words = text.splitn(2, ' ');
@@ -307,10 +375,10 @@ fn placement(text: &str) -> (ItemId, Option<Placement>) {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use polaris_game::furniture::WallPlace;
-    use polaris_game::{BotId, Direction, ItemId, Placement, Position};
+    use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
     use polaris_protocol::{Header, PacketWriter, frame};
 
-    use super::Request;
+    use super::{NOWHERE, Request};
     use crate::chat::{Said, Tone};
 
     /// Reads a packet with this body, as a client would have sent it.
@@ -493,6 +561,22 @@ mod tests {
         };
         assert_eq!(talk(""), said(""));
         assert_eq!(talk(&"x".repeat(5000)), said(&"x".repeat(32)));
+    }
+
+    #[test]
+    fn a_pet_goes_where_it_is_put_or_wherever_there_is_space() {
+        let place = |x, y| {
+            read(2647, |body| {
+                for number in [5, x, y] {
+                    body.write_i32(number);
+                }
+            })
+        };
+        let placed = |at| Some(Request::PlacePet(PetId::new(5), at));
+        assert_eq!(place(2, 3), placed(Some(Position::new(2, 3))));
+        assert_eq!(place(0, 3), placed(Some(Position::new(0, 3))));
+        assert_eq!(place(0, 0), placed(None));
+        assert_eq!(place(-1, 0), placed(Some(NOWHERE)));
     }
 
     #[test]

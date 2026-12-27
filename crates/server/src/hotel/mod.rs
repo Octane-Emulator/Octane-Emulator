@@ -15,6 +15,7 @@ mod command;
 mod entrance;
 mod furniture;
 mod ledger;
+mod pets;
 mod rooms;
 
 use std::collections::HashMap;
@@ -36,6 +37,7 @@ use crate::command::Vocabulary;
 use crate::furniture::Catalogue;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
+use crate::pet::{Fauna, Whereabouts};
 use crate::room::door::PasswordTries;
 use crate::room::occupant::Occupant;
 use crate::session::{Guest, Latency, Request, Session, packet};
@@ -96,7 +98,14 @@ pub enum Message {
         /// Who.
         callers: Result<Vec<Caller>, StoreError>,
     },
-    /// Something has become of the furniture in a room, or of its bots.
+    /// Where somebody's pets are that are in rooms has been looked up.
+    PetsFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// Where.
+        pets: Result<Vec<Whereabouts>, StoreError>,
+    },
+    /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
         /// Which room.
         room: i32,
@@ -177,6 +186,8 @@ pub struct Hotel {
     ranks: Ranks,
     /// What barkeepers have.
     menu: Arc<[Serve]>,
+    /// The animals there are.
+    fauna: Fauna,
     desk: Desk,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
@@ -225,6 +236,7 @@ impl Hotel {
             texts: knowledge.texts,
             ranks: knowledge.ranks,
             menu: knowledge.menu,
+            fauna: knowledge.fauna,
             catalogue: Arc::new(knowledge.catalogue),
             house,
             inbox,
@@ -303,6 +315,7 @@ impl Hotel {
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
             Message::CallersFound { room, callers } => self.callers_found(room, callers),
+            Message::PetsFound { id, pets } => self.pets_found(id, pets),
             Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
@@ -434,6 +447,22 @@ impl Hotel {
                 self.act(id, |visit| Command::AskBot(visit, bot, skill));
             }
             Request::TeachBot(bot, skill, text) => self.teach_bot(id, bot, skill, &text),
+            Request::Pets => self.list_pets(id, now),
+            Request::PlacePet(pet, at) => self.place_pet(id, pet, at),
+            Request::MovePet(pet, to, facing) => {
+                self.act(id, |visit| Command::MovePet(visit, pet, to, facing));
+            }
+            Request::PickUpPet(pet) => self.pick_up_pet(id, pet),
+            Request::ScratchPet(pet) => self.scratch_pet(id, pet, now),
+            Request::GivePet(pet) => self.act(id, |visit| Command::GivePet(visit, pet)),
+            Request::InspectPet(pet) => {
+                self.act(id, |visit| Command::InspectPet(visit, pet, now.seconds()));
+            }
+            Request::AskPet(pet) => self.act(id, |visit| Command::AskPet(visit, pet)),
+            Request::NameTricks(words) => self.name_tricks(id, words),
+            Request::RenamePet(pet, name) => self.rename_pet(id, pet, &name),
+            Request::LetPetGo(pet) => self.let_pet_go(id, pet),
+            Request::FindPets => self.find_pets(id),
             Request::Say(said) => self.say(id, said, now),
             Request::Type(is_typing) => self.act(id, |visit| Command::Type(visit, is_typing)),
             Request::IgnoredUsers => self.list_ignored(id),

@@ -182,6 +182,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         is_public: row.flag("is_public")?,
         is_staff_pick: row.flag("is_staff_picked")?,
         allows_pets: row.flag("allow_other_pets")?,
+        silences_pets: row.flag("mute_all_pets")?,
         trade_mode: row.get("trade_mode")?,
         group: group(row)?,
         model,

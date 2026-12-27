@@ -2,7 +2,7 @@
 
 use super::service::Errand;
 use super::{Account, Bot, BotRules, Lodger};
-use crate::floor::{Position, Tile, TileState};
+use crate::floor::Position;
 use crate::room::Room;
 use crate::room::bearing::Bearing;
 use crate::room::chance::Chance;
@@ -10,9 +10,6 @@ use crate::room::clock::{Countdown, seconds};
 use crate::room::ground::Ground;
 use crate::room::visitor::Client;
 use crate::walking::{Status, StatusRecord, Unit};
-
-/// How often a bot that may go anywhere looks for a square to go to before it lets it be.
-const TRIES: u32 = 10;
 
 /// The longest a bot stands about before it strolls on is less than twice as many seconds as this.
 const LONGEST_STAND: usize = 20;
@@ -97,8 +94,8 @@ impl Resident {
             return;
         }
         let goal = match rules.stroll {
-            Some(radius) => square_near(ground, self.home, radius, chance),
-            None => square_anywhere(ground, chance),
+            Some(radius) => ground.square_near(self.home, radius, chance),
+            None => ground.square_anywhere(chance),
         };
         if let Some(goal) = goal {
             ground.drive(&mut self.unit, goal);
@@ -164,41 +161,4 @@ impl<C: Client> Room<C> {
             self.speak(bot, line);
         }
     }
-}
-
-/// A square a bot may choose to go to, whether somebody is on it or not.
-const fn may_go_to(tile: &Tile) -> bool {
-    !matches!(tile.state(), TileState::Blocked | TileState::Invalid)
-}
-
-/// Some square no further than this from another, along the walls.
-fn square_near(
-    ground: &Ground,
-    centre: Position,
-    radius: u16,
-    chance: &mut Chance,
-) -> Option<Position> {
-    let near: Vec<Position> = ground
-        .layout
-        .tiles()
-        .filter(|tile| {
-            let at = tile.position();
-            at.x.abs_diff(centre.x) <= radius && at.y.abs_diff(centre.y) <= radius
-        })
-        .filter(|tile| may_go_to(tile))
-        .map(|tile| tile.position())
-        .collect();
-    chance.pick(&near).copied()
-}
-
-/// Some square of the floor. In a room with little floor there may be none found.
-fn square_anywhere(ground: &Ground, chance: &mut Chance) -> Option<Position> {
-    let layout = &ground.layout;
-    let mut coordinate = |limit: u16| {
-        let at = chance.below(usize::from(limit));
-        u16::try_from(at).unwrap_or_default()
-    };
-    (0..TRIES)
-        .map(|_| Position::new(coordinate(layout.width()), coordinate(layout.length())))
-        .find(|&at| layout.tile(at).is_some_and(may_go_to))
 }

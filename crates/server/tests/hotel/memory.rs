@@ -6,12 +6,14 @@ use std::time::Duration;
 
 use polaris_game::furniture::{Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
-use polaris_game::{Bot, BotId, Direction, Item, Position};
+use polaris_game::room::pet::{Lodging, Species};
+use polaris_game::{Bot, BotId, Direction, Item, Pet, PetId, Position};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::command;
 use polaris_server::furniture::{Article, StoredItem};
+use polaris_server::pet::{Fauna, Whereabouts};
 use polaris_server::room::{RoomRecord, Standing};
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_session::Ticket;
@@ -41,6 +43,10 @@ pub(crate) struct Tables {
     pub(crate) slow_to_furnish: HashMap<i32, Duration>,
     /// Everybody's bots, by their numbers, and the room each is in, or 0.
     pub(crate) bots: BTreeMap<BotId, (i32, Lodger)>,
+    /// Everybody's pets, by their numbers, and the room each is in, or 0.
+    pub(crate) pets: BTreeMap<PetId, (i32, Lodging)>,
+    /// The animals there are.
+    pub(crate) species: Vec<Species>,
     /// What barkeepers have.
     pub(crate) serves: Vec<Serve>,
     /// Who has been where.
@@ -87,6 +93,17 @@ impl Tables {
             facing: Direction::South,
         };
         self.bots.insert(lodger.bot.id, (room, lodger));
+    }
+
+    /// Puts a pet on a square of a room, or, with 0, in none.
+    pub(crate) fn shelter(&mut self, pet: Pet, room: i32, x: u16, y: u16) {
+        let lodging = Lodging {
+            pet,
+            position: Position::new(x, y),
+            height: 0.0,
+            facing: Direction::South,
+        };
+        self.pets.insert(lodging.pet.id, (room, lodging));
     }
 }
 
@@ -257,6 +274,61 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn pets_in(&self, room: i32, fauna: &Fauna) -> Result<Vec<Lodging>, StoreError> {
+        let tables = self.tables()?;
+        let pets = tables.pets.values().filter(|(at, _)| *at == room);
+        let mut pets: Vec<Lodging> = pets.map(|(_, lodging)| lodging.clone()).collect();
+        for Lodging { pet, .. } in &mut pets {
+            pet.species = fauna.species(pet.species.number);
+        }
+        Ok(pets)
+    }
+
+    fn pets_of(&self, user: i32, fauna: &Fauna) -> Result<Vec<Pet>, StoreError> {
+        let pets = self.pets_in(0, fauna)?.into_iter().map(|l| l.pet);
+        Ok(pets.filter(|pet| pet.owner.id == user).collect())
+    }
+
+    fn pets_out(&self, user: i32) -> Result<Vec<Whereabouts>, StoreError> {
+        let tables = self.tables()?;
+        let pets = tables.pets.values();
+        let out = pets.filter(|(room, lodging)| *room != 0 && lodging.pet.owner.id == user);
+        Ok(out
+            .map(|(room, Lodging { pet, .. })| Whereabouts {
+                pet: pet.id,
+                name: pet.name.clone(),
+                species: pet.species.number,
+                breed: pet.breed,
+                colour: pet.colour.clone(),
+                room: *room,
+                room_name: format!("room-{room}"),
+            })
+            .collect())
+    }
+
+    fn put_pet(&self, room: i32, lodging: &Lodging) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        *tables.pets.get_mut(&lodging.pet.id).unwrap() = (room, lodging.clone());
+        Ok(())
+    }
+
+    fn put_pet_away(&self, pet: &Pet) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        assert!(tables.pets.contains_key(&pet.id));
+        tables.shelter(pet.clone(), 0, 0, 0);
+        Ok(())
+    }
+
+    fn delete_pets(&self, pets: &[PetId]) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.pets.retain(|id, _| !pets.contains(id));
+        Ok(())
+    }
+
+    fn fauna(&self) -> Result<Fauna, StoreError> {
+        Ok(self.tables()?.species.iter().cloned().collect())
+    }
+
     fn serves(&self) -> Result<Vec<Serve>, StoreError> {
         Ok(self.tables()?.serves.clone())
     }
@@ -329,6 +401,18 @@ impl Store for Memory {
 
     fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
         let entry = format!("{user} ignores bots: {are_ignored}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn ignore_pets(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
+        let entry = format!("{user} ignores pets: {are_ignored}");
+        self.tables()?.book.push(entry);
+        Ok(())
+    }
+
+    fn keep_pet_respects(&self, user: i32, left: i32) -> Result<(), StoreError> {
+        let entry = format!("{user} has {left} respects for pets");
         self.tables()?.book.push(entry);
         Ok(())
     }

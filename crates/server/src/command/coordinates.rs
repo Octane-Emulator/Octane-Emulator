@@ -49,7 +49,7 @@ impl Words {
             Some(_) => self.yes,
             None => self.no,
         };
-        Answer::Packet(packet::alert(&format!(
+        Answer::Packets(vec![packet::alert(&format!(
             "{}\r\nx: {x}\ry: {y}\rz: {z}\r{}: {}\r{}: {}\r{}: {is_sitting}\r\
              Tile State: {}\rTile Walkable: {}\rTile relative height: {}\rTile stack height: {}",
             self.title,
@@ -62,7 +62,7 @@ impl Words {
             tile.is_walkable(),
             tile.height_code(),
             stack_height(tile),
-        )))
+        ))])
     }
 
     /// What is on another square.
@@ -72,7 +72,7 @@ impl Words {
             return Answer::Notice(self.nowhere);
         };
         let Position { x, y } = tile.position();
-        Answer::Packet(packet::alert(&format!(
+        Answer::Packets(vec![packet::alert(&format!(
             "{}\r\nx: {x}\ry: {y}\rz: {}\rTile State: {}\rTile Relative Height: {}\r\
              Tile Stack Height: {}\rTile Walkable: {}\r",
             self.title,
@@ -81,7 +81,7 @@ impl Words {
             tile.height_code(),
             stack_height(tile),
             if tile.is_walkable() { "Yes" } else { "No" },
-        )))
+        ))])
     }
 
     /// There is no such square, wherever that would be.

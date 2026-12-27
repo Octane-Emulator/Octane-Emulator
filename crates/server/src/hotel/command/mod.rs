@@ -1,12 +1,14 @@
 //! Doing what people type with a colon in front.
 //!
 //! Each file has the instructions of one kind: what somebody has themselves or others in their room
-//! [do](doing), what they are [told](telling), how [order] is kept, what becomes of [bots], and what
-//! is [run](running) of the room and the hotel.
+//! [do](doing), what they are [told](telling), how [order] is kept, what becomes of [bots] and
+//! [pets], and what is [run](running) of the room and the hotel.
 
 mod bots;
 mod doing;
+mod emptying;
 mod order;
+mod pets;
 mod running;
 mod telling;
 
@@ -167,6 +169,10 @@ impl Hotel {
             Verb::MuteBots => self.mute_bots(by),
             Verb::EmptyBots => return self.empty_bots(by, typed),
 
+            Verb::PetInfo => self.tell_pet(by, typed, now),
+            Verb::MutePets => self.mute_pets(by),
+            Verb::EmptyPets => return self.empty_pets(by, typed),
+
             Verb::SetMax => self.set_max(by, typed),
             Verb::Diagonal => return self.toggle_diagonals(by),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
@@ -176,6 +182,7 @@ impl Hotel {
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
+            Verb::UpdatePetData => self.learn(by, Subject::Fauna),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
             Verb::Shutdown => self.announce_closing(by, typed, now),

@@ -135,7 +135,7 @@ pub struct Lodger {
 pub struct BotRules {
     /// How many there may be in the room.
     pub limit: usize,
-    /// Whether they may walk.
+    /// Whether they may walk. Where they may not, pets do nothing at all.
     pub may_walk: bool,
     /// How many squares they stroll from where they were put, or `None` for anywhere.
     pub stroll: Option<u16>,
@@ -197,16 +197,6 @@ pub struct Serve {
     pub word: String,
     /// What is put in people's hands, by the client's number.
     pub item: i32,
-}
-
-/// What somebody may do with bots whatever their rights in a room are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Licence {
-    /// They may put bots down and take them out in rooms of others.
-    pub anywhere: bool,
-    /// No limit stands in their way: on how many bots there are in the room when they put one down, or
-    /// on how many they keep when they take one of theirs out.
-    pub without_limit: bool,
 }
 
 /// What a bot is taught by whoever runs the room it is in.

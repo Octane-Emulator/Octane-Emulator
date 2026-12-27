@@ -106,7 +106,8 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
 fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
     Ok(conn.exec_first(
         format!(
-            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, u.last_online, \
+            "SELECT u.id, u.username, u.motto, u.look, u.gender, u.home_room, \
+                 u.account_created, u.last_online, \
              u.background_id, u.background_stand_id, u.background_overlay_id, \
              u.background_card_id, u.background_border_id, \
              u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
@@ -198,6 +199,22 @@ pub(crate) fn ignore_bots(conn: &mut Conn, user: i32, are_ignored: bool) -> Resu
     )?)
 }
 
+/// Writes down whether somebody wants to hear nothing of what pets say.
+pub(crate) fn ignore_pets(conn: &mut Conn, user: i32, are_ignored: bool) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET ignore_pets = ? WHERE user_id = ?",
+        (if are_ignored { "1" } else { "0" }, user),
+    )?)
+}
+
+/// Writes down how many respects somebody has left to give to pets today.
+pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET daily_pet_respect_points = ? WHERE user_id = ?",
+        (left, user),
+    )?)
+}
+
 fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
@@ -236,6 +253,7 @@ fn account(row: &mut Columns, rank: Rank, chat: ChatRecord) -> Result<Account, S
             for_pets: row.get("daily_pet_respect_points")?,
             replenishes_left: row.get("daily_respect_replenishes")?,
         },
+        joined: row.get("account_created")?,
         last_here: row.get("last_online")?,
         club_until: row.get_or("club_until", 0)?,
         may_change_name: row.flag("allow_name_change")?,
@@ -297,6 +315,7 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
         wired_menu: row.get("wired_menu_preferences")?,
         blocks_alerts: row.flag("block_alerts")?,
         ignores_bots: row.flag("ignore_bots")?,
+        ignores_pets: row.flag("ignore_pets")?,
     })
 }
 

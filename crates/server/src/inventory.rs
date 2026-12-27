@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::hash::Hash;
 
-use polaris_game::{Bot, BotId, Item, ItemId, VisitId};
+use polaris_game::{Bot, BotId, Item, ItemId, Pet, PetId, VisitId};
 
 /// Something that is in one place at a time: in a room, or with whom it belongs to.
 pub(crate) trait Belonging: Clone {
@@ -26,6 +26,14 @@ impl Belonging for Bot {
     type Id = BotId;
 
     fn id(&self) -> BotId {
+        self.id
+    }
+}
+
+impl Belonging for Pet {
+    type Id = PetId;
+
+    fn id(&self) -> PetId {
         self.id
     }
 }
@@ -151,6 +159,25 @@ impl<T: Belonging> Inventory<T> {
                     held.going = Some(visit);
                     held.thing.clone()
                 }),
+        }
+    }
+
+    /// Something in it to be changed, unless it is on its way to a room.
+    pub(crate) fn find(&mut self, id: T::Id) -> Option<&mut T> {
+        let Self::Read(held) = self else {
+            return None;
+        };
+        held.get_mut(&id)
+            .filter(|held| held.going.is_none())
+            .map(|held| &mut held.thing)
+    }
+
+    /// Takes something out of it for good, unless it is on its way to a room.
+    pub(crate) fn discard(&mut self, id: T::Id) -> Option<T> {
+        self.find(id)?;
+        match self {
+            Self::Unread(_) => None,
+            Self::Read(held) => held.remove(&id).map(|held| held.thing),
         }
     }
 

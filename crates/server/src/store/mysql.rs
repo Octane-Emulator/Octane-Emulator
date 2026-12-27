@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use polaris_game::Item;
 use polaris_game::furniture::Record;
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
+use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_persistence::Database;
 use polaris_session::Ticket;
 
@@ -14,6 +15,7 @@ use crate::bot::{Visitor, table as bots};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::command::{self, table as commands};
 use crate::furniture::{Article, StoredItem, table as furniture};
+use crate::pet::{Fauna, Whereabouts, table as pets};
 use crate::room::{RoomRecord, Standing, table as rooms};
 
 /// Answers from the hotel's database.
@@ -175,6 +177,34 @@ impl Store for MySqlStore {
         bots::serves(&mut self.database.conn()?)
     }
 
+    fn pets_in(&self, room: i32, fauna: &Fauna) -> Result<Vec<Lodging>, StoreError> {
+        pets::in_room(&mut self.database.conn()?, room, fauna)
+    }
+
+    fn pets_of(&self, user: i32, fauna: &Fauna) -> Result<Vec<Pet>, StoreError> {
+        pets::of_user(&mut self.database.conn()?, user, fauna)
+    }
+
+    fn pets_out(&self, user: i32) -> Result<Vec<Whereabouts>, StoreError> {
+        pets::whereabouts(&mut self.database.conn()?, user)
+    }
+
+    fn put_pet(&self, room: i32, lodging: &Lodging) -> Result<(), StoreError> {
+        pets::put(&mut self.database.conn()?, room, lodging)
+    }
+
+    fn put_pet_away(&self, pet: &Pet) -> Result<(), StoreError> {
+        pets::put_away(&mut self.database.conn()?, pet)
+    }
+
+    fn delete_pets(&self, pets: &[PetId]) -> Result<(), StoreError> {
+        pets::delete(&mut self.database.conn()?, pets)
+    }
+
+    fn fauna(&self) -> Result<Fauna, StoreError> {
+        pets::fauna(&mut self.database.conn()?)
+    }
+
     fn texts(&self) -> Result<HashMap<String, String>, StoreError> {
         let rows: Vec<(String, String)> = self
             .database
@@ -234,6 +264,14 @@ impl Store for MySqlStore {
 
     fn ignore_bots(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
         accounts::ignore_bots(&mut self.database.conn()?, user, are_ignored)
+    }
+
+    fn ignore_pets(&self, user: i32, are_ignored: bool) -> Result<(), StoreError> {
+        accounts::ignore_pets(&mut self.database.conn()?, user, are_ignored)
+    }
+
+    fn keep_pet_respects(&self, user: i32, left: i32) -> Result<(), StoreError> {
+        accounts::keep_pet_respects(&mut self.database.conn()?, user, left)
     }
 
     fn entered(&self, room: i32, user: i32, at: i64) -> Result<(), StoreError> {

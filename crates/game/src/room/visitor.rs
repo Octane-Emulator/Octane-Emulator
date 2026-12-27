@@ -6,6 +6,8 @@ use super::bearing::Bearing;
 use super::chat::{Ears, Glance, Presence};
 use super::ground::Ground;
 use super::idle::Idleness;
+use super::intent::Intent;
+use super::pet::Words;
 use super::profile::Profile;
 use super::rights::Rights;
 use crate::floor::Position;
@@ -81,6 +83,10 @@ pub(super) struct Visitor<C> {
     pub(super) bearing: Bearing,
     pub(super) idleness: Idleness,
     pub(super) clicks: Clicks,
+    /// Their own words for what pets can do.
+    pub(super) words: Words,
+    /// What they are on their way to do.
+    pub(super) intent: Option<Intent>,
     /// Whom they are looking at for having said something.
     pub(super) glance: Option<Glance>,
     /// They leap to where they click, and do not walk there.

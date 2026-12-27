@@ -4,11 +4,12 @@ use std::sync::Arc;
 
 use polaris_protocol::Packet;
 
-use super::bot::{Bot, BotId, Briefing, Lesson, Licence, Serve};
+use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::chat::{Ears, Line, Presence};
 use super::order::{Order, Shove};
+use super::pet::{Pet, PetId, Species, Words};
 use super::profile::Profile;
-use super::rights::Rights;
+use super::rights::{Licence, Rights};
 use super::survey::Question;
 use super::visitor::VisitId;
 use crate::floor::{Direction, Position};
@@ -29,6 +30,8 @@ pub struct Arrival<C> {
     pub presence: Presence,
     /// What they hear of what the others say.
     pub ears: Ears,
+    /// Their own words for what pets can do.
+    pub words: Words,
     /// The effect they wear, by the client's number. Zero is none.
     pub effect: i32,
     /// How fast they walk.
@@ -109,8 +112,31 @@ pub enum Command<C> {
     Teach(VisitId, BotId, Box<Lesson>),
     /// The hotel has found out for a doorman who has called.
     Brief(Box<Briefing>),
-    /// Whether bots may walk from now on.
+    /// Whether bots may walk from now on, and pets do anything.
     AllowBotsToWalk(bool),
     /// What barkeepers have from now on.
     ServeFrom(Arc<[Serve]>),
+    /// Somebody puts a pet of theirs in the room, on a square or wherever there is space beside them.
+    /// The [`Ledger`](super::Ledger) says what became of it, as for furniture.
+    PlacePet(VisitId, Box<Pet>, Option<Position>, Licence),
+    /// Somebody sets a pet down somewhere else, or turns it.
+    MovePet(VisitId, PetId, Position, Direction),
+    /// Somebody takes a pet out of the room.
+    TakePet(VisitId, PetId, Licence),
+    /// Somebody goes to scratch a pet. The [`Ledger`](super::Ledger) hears when they are there.
+    ScratchPet(VisitId, PetId),
+    /// Somebody has scratched a pet, and may.
+    PetScratched(PetId),
+    /// Somebody goes to give a pet what they hold.
+    GivePet(VisitId, PetId),
+    /// Somebody wants to know how a pet is, at some time in seconds since 1970.
+    InspectPet(VisitId, PetId, i64),
+    /// Somebody wants to know what a pet can do.
+    AskPet(VisitId, PetId),
+    /// Somebody calls a pet something else, by a name the hotel has nothing against.
+    RenamePet(VisitId, PetId, String),
+    /// Somebody has other words for what pets can do from now on.
+    NameTricks(VisitId, Words),
+    /// The kinds of animals there are, which have changed.
+    KnowSpecies(Arc<[Arc<Species>]>),
 }

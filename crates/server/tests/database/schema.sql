@@ -248,6 +248,44 @@ CREATE TABLE `permission_ranks` (
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `pet_actions` (
+  `ID` int(11) NOT NULL AUTO_INCREMENT,
+  `pet_type` int(11) NOT NULL,
+  `pet_name` varchar(32) NOT NULL,
+  `offspring_type` int(11) NOT NULL DEFAULT -1,
+  `happy_actions` varchar(100) NOT NULL DEFAULT '',
+  `tired_actions` varchar(100) NOT NULL DEFAULT '',
+  `random_actions` varchar(100) NOT NULL DEFAULT '',
+  `can_swim` enum('1','0') DEFAULT '0',
+  PRIMARY KEY (`ID`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `pet_commands` (
+  `pet_id` int(11) NOT NULL,
+  `command_id` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `pet_commands_data` (
+  `command_id` int(11) NOT NULL,
+  `text` varchar(15) NOT NULL,
+  `required_level` int(11) NOT NULL,
+  `reward_xp` int(11) NOT NULL DEFAULT 5,
+  `cost_happiness` int(11) NOT NULL DEFAULT 0,
+  `cost_energy` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`command_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `pet_items` (
+  `pet_id` int(11) NOT NULL COMMENT 'Leave 0 to have it affect all pet types.',
+  `item_id` int(11) NOT NULL COMMENT 'Item id of a item having one of the following interactions: nest, pet_food, pet_drink'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `pet_vocals` (
+  `pet_id` int(11) NOT NULL DEFAULT 0 COMMENT 'Leave 0 to have it apply to all pet types.',
+  `type` enum('DISOBEY','DRINKING','EATING','GENERIC_HAPPY','GENERIC_NEUTRAL','GENERIC_SAD','GREET_OWNER','HUNGRY','LEVEL_UP','MUTED','PLAYFUL','SLEEPING','THIRSTY','TIRED','UNKNOWN_COMMAND') NOT NULL DEFAULT 'GENERIC_HAPPY',
+  `message` varchar(100) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_bans` (
   `room_id` int(11) NOT NULL,
   `user_id` int(11) NOT NULL,
@@ -494,6 +532,48 @@ CREATE TABLE `users_ignored` (
   `user_id` int(11) NOT NULL,
   `target_id` int(11) NOT NULL,
   KEY `user_id` (`user_id`,`target_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_pets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `room_id` int(11) NOT NULL,
+  `name` varchar(15) NOT NULL DEFAULT 'User Pet',
+  `race` int(11) NOT NULL,
+  `type` int(11) NOT NULL,
+  `color` varchar(6) NOT NULL,
+  `happiness` int(11) NOT NULL DEFAULT 100,
+  `experience` int(11) NOT NULL DEFAULT 0,
+  `energy` int(11) NOT NULL DEFAULT 100,
+  `hunger` int(11) NOT NULL DEFAULT 0,
+  `thirst` int(11) NOT NULL DEFAULT 0,
+  `respect` int(11) NOT NULL DEFAULT 0,
+  `created` int(11) NOT NULL,
+  `x` int(11) NOT NULL DEFAULT 0,
+  `y` int(11) NOT NULL DEFAULT 0,
+  `z` double NOT NULL DEFAULT 0,
+  `rot` int(11) NOT NULL DEFAULT 0,
+  `hair_style` int(11) NOT NULL DEFAULT -1,
+  `hair_color` int(11) NOT NULL DEFAULT 0,
+  `saddle` enum('0','1') NOT NULL DEFAULT '0',
+  `ride` enum('0','1') NOT NULL DEFAULT '0',
+  `mp_type` int(11) NOT NULL DEFAULT 0,
+  `mp_color` int(11) NOT NULL DEFAULT 0,
+  `mp_nose` int(11) NOT NULL DEFAULT 0,
+  `mp_nose_color` tinyint(4) NOT NULL DEFAULT 0,
+  `mp_eyes` int(11) NOT NULL DEFAULT 0,
+  `mp_eyes_color` tinyint(4) NOT NULL DEFAULT 0,
+  `mp_mouth` int(11) NOT NULL DEFAULT 0,
+  `mp_mouth_color` tinyint(4) NOT NULL DEFAULT 0,
+  `mp_death_timestamp` int(11) NOT NULL DEFAULT 0,
+  `mp_breedable` enum('0','1') NOT NULL DEFAULT '0',
+  `mp_allow_breed` enum('0','1') NOT NULL DEFAULT '0',
+  `gnome_data` varchar(80) NOT NULL DEFAULT '',
+  `mp_is_dead` tinyint(1) NOT NULL DEFAULT 0,
+  `saddle_item_id` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_users_pets_user_room` (`user_id`,`room_id`),
+  KEY `idx_users_pets_room_id` (`room_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `users_settings` (

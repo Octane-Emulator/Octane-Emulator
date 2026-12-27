@@ -1,11 +1,27 @@
 //! The floor of a running room, with everything on it and everybody.
 
-use crate::floor::{Layout, Position, Tile};
+use super::chance::Chance;
+use crate::floor::{Direction, Layout, Position, Tile, TileState};
 use crate::furniture::{Arrangement, FurnishedFloor, Nature};
 use crate::walking::{Cover, Occupied, Rules, Search, Status, Unit};
 
 /// How many squares in front of somebody lying down are their own bed, and no place to walk to.
 const BED_LENGTH: u32 = 2;
+
+/// How often somebody who may go anywhere looks for a square to go to before they let it be.
+const TRIES: u32 = 10;
+
+/// The ways to come up to somebody. Of two squares as near, the first is taken.
+const SIDES: [Direction; 8] = [
+    Direction::South,
+    Direction::North,
+    Direction::East,
+    Direction::West,
+    Direction::NorthEast,
+    Direction::NorthWest,
+    Direction::SouthEast,
+    Direction::SouthWest,
+];
 
 /// What units walk on, and what finding their way takes.
 ///
@@ -94,6 +110,62 @@ impl Ground {
         Some(height)
     }
 
+    /// Some square of the floor, whether somebody is on it or not. In a room with little floor there may
+    /// be none found.
+    pub(super) fn square_anywhere(&self, chance: &mut Chance) -> Option<Position> {
+        let mut coordinate = |limit: u16| {
+            let at = chance.below(usize::from(limit));
+            u16::try_from(at).unwrap_or_default()
+        };
+        (0..TRIES)
+            .map(|_| {
+                let x = coordinate(self.layout.width());
+                Position::new(x, coordinate(self.layout.length()))
+            })
+            .find(|&at| self.layout.tile(at).is_some_and(may_go_to))
+    }
+
+    /// Some square no further than this from another, along the walls.
+    pub(super) fn square_near(
+        &self,
+        centre: Position,
+        radius: u16,
+        chance: &mut Chance,
+    ) -> Option<Position> {
+        let near: Vec<Position> = self
+            .layout
+            .tiles()
+            .filter(|tile| {
+                let at = tile.position();
+                at.x.abs_diff(centre.x) <= radius && at.y.abs_diff(centre.y) <= radius
+            })
+            .filter(|tile| may_go_to(tile))
+            .map(|tile| tile.position())
+            .collect();
+        chance.pick(&near).copied()
+    }
+
+    /// The square beside another that is nearest to whoever comes from elsewhere. Nobody else is on
+    /// it: it may be the one they are on already.
+    pub(super) fn square_beside(&self, other: Position, from: Position) -> Option<Position> {
+        SIDES
+            .into_iter()
+            .filter_map(|side| self.layout.step(other, side, 0))
+            .filter(|&square| {
+                let is_free = self.layout.tile(square).is_some_and(|t| t.is_walkable());
+                is_free && (square == from || !self.occupied.contains(square))
+            })
+            .min_by(|&one, &other| from.distance(one).total_cmp(&from.distance(other)))
+    }
+
+    /// The next square along, if one can walk there.
+    pub(super) fn square_in_front(&self, from: Position, facing: Direction) -> Option<Position> {
+        self.layout
+            .tile_in_front(from, facing)
+            .filter(|tile| tile.is_walkable())
+            .map(|tile| tile.position())
+    }
+
     /// Whether a square is dry: one does not sit down in water.
     pub(super) fn is_dry(&self, position: Position) -> bool {
         self.arrangement
@@ -142,4 +214,9 @@ impl Ground {
             })
             .collect()
     }
+}
+
+/// Whether somebody may choose to go to a square, whether somebody is on it or not.
+const fn may_go_to(tile: &Tile) -> bool {
+    !matches!(tile.state(), TileState::Blocked | TileState::Invalid)
 }

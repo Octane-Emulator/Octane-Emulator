@@ -10,7 +10,7 @@ use super::chat::Line;
 use super::ground::Ground;
 use super::visitor::{Client, Departure, VisitId, Visitor};
 use super::{Room, packet};
-use crate::floor::{Direction, Position};
+use crate::floor::Direction;
 use crate::walking::Pace;
 
 /// How many squares in front of somebody have to be free for them to lie down.
@@ -204,7 +204,7 @@ impl<C: Client> Room<C> {
             self.notify(visit, shove.out_of_reach);
             return;
         }
-        let Some(in_front) = self.free_square(from, facing) else {
+        let Some(in_front) = self.ground.square_in_front(from, facing) else {
             return;
         };
         let to = match shove.force {
@@ -212,7 +212,7 @@ impl<C: Client> Room<C> {
                 self.notify(visit, shove.out_of_reach);
                 return;
             }
-            Force::Push => self.free_square(target, facing),
+            Force::Push => self.ground.square_in_front(target, facing),
             Force::Pull | Force::PullFromAfar => Some(in_front),
         };
         let Some(to) = to else {
@@ -227,14 +227,5 @@ impl<C: Client> Room<C> {
             self.ground.drive(&mut other.unit, to);
         }
         self.order(visit, Order::Recite(Box::new(shove.line)));
-    }
-
-    /// The next square along, if one can walk there.
-    fn free_square(&self, from: Position, facing: Direction) -> Option<Position> {
-        self.ground
-            .layout
-            .tile_in_front(from, facing)
-            .filter(|tile| tile.is_walkable())
-            .map(|tile| tile.position())
     }
 }

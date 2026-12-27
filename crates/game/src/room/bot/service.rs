@@ -1,9 +1,8 @@
 //! What barkeepers and doormen do when somebody talks to them.
 
 use super::{BotEntry, BotId, Briefing, Resident, Serve, Trade};
-use crate::floor::{Direction, Position};
+use crate::floor::Position;
 use crate::room::clock::{Countdown, seconds};
-use crate::room::ground::Ground;
 use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::{Rights, Room};
@@ -11,18 +10,6 @@ use crate::walking::Status;
 
 /// How long a barkeeper with somebody in reach takes to hand something over.
 const HAND_OVER_AFTER: u32 = seconds(1);
-
-/// Where a barkeeper may stand in front of somebody. Of two squares as near to it, it takes the first.
-const SIDES: [Direction; 8] = [
-    Direction::South,
-    Direction::North,
-    Direction::East,
-    Direction::West,
-    Direction::NorthEast,
-    Direction::NorthWest,
-    Direction::SouthEast,
-    Direction::SouthWest,
-];
 
 /// Something a barkeeper is bringing to somebody.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,7 +123,7 @@ impl<C: Client> Room<C> {
         let held = resident.bearing.hold(resident.unit.id(), errand.serve.item);
         let mut is_stuck = false;
         if !is_within(from, to, serving.reaches) {
-            let goal = square_beside(&self.ground, to, from);
+            let goal = self.ground.square_beside(to, from);
             if let Some(goal) = goal {
                 self.ground.drive(&mut resident.unit, goal);
                 errand.stage = Stage::Walking(goal);
@@ -271,18 +258,6 @@ impl<C: Client> Room<C> {
 
 fn is_within(from: Position, to: Position, squares: i32) -> bool {
     from.distance(to) <= f64::from(squares)
-}
-
-/// The free square beside somebody that is nearest to whoever comes from elsewhere.
-fn square_beside(ground: &Ground, guest: Position, from: Position) -> Option<Position> {
-    SIDES
-        .into_iter()
-        .filter_map(|side| ground.layout.step(guest, side, 0))
-        .filter(|&square| {
-            let is_free = ground.layout.tile(square).is_some_and(|t| t.is_walkable());
-            is_free && !ground.occupied.contains(square)
-        })
-        .min_by(|&one, &other| from.distance(one).total_cmp(&from.distance(other)))
 }
 
 /// Whether a text has a word in it that is not a part of a longer one.

@@ -23,9 +23,10 @@ pub mod walking;
 pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
 pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::bot::{Bot, BotId};
+pub use room::pet::{Pet, PetId};
 pub use room::{
     Answer, Arrival, ChatRules, Client, Command, Departure, Ears, Emotion, Entry, Force,
-    IdleChoice, IdleRules, Ledger, Line, Order, Placement, Presence, Profile, Question, Rights,
-    Room, Settings, Shove, Survey, VisitId, Voice,
+    IdleChoice, IdleRules, Ledger, Licence, Line, Order, Placement, Presence, Profile, Question,
+    Rights, Room, Settings, Shove, Survey, VisitId, Voice,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

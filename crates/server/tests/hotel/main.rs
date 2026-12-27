@@ -14,5 +14,6 @@ mod entrance;
 mod furniture;
 mod memory;
 mod people;
+mod pets;
 mod rooms;
 mod world;

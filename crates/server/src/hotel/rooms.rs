@@ -11,6 +11,7 @@ use std::time::Duration;
 use polaris_game::furniture::Owner;
 use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
+use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Layout, Pace, Room, Rules, Settings,
     VisitId,
@@ -66,6 +67,8 @@ pub struct Interior {
     pub arrangement: Arrangement,
     /// The bots in it.
     pub bots: Vec<Lodger>,
+    /// The pets in it.
+    pub pets: Vec<Lodging>,
     /// The words it does not allow.
     pub banned_words: Vec<String>,
 }
@@ -94,7 +97,7 @@ pub(super) struct OpenRoom {
     pub(super) max_users: i32,
     /// Whether people walk diagonally.
     pub(super) allows_diagonals: bool,
-    /// Whether its bots may walk.
+    /// Whether its bots and pets may walk.
     pub(super) lets_bots_walk: bool,
     /// Whether only those with rights may say something.
     pub(super) is_muted: bool,
@@ -304,7 +307,7 @@ impl Hotel {
 
     /// Has it looked up what is in a room that is to open.
     fn look_inside(&self, room: i32, allows_underpass: bool, now: Moment) {
-        let catalogue = Arc::clone(&self.catalogue);
+        let (catalogue, fauna) = (Arc::clone(&self.catalogue), self.fauna.clone());
         self.desk.ask(
             MOVABLES,
             move |store| {
@@ -312,6 +315,7 @@ impl Hotel {
                 Ok(Box::new(Interior {
                     arrangement: catalogue.arrange(stored, allows_underpass, now.seconds()),
                     bots: store.bots_in(room)?,
+                    pets: store.pets_in(room, &fauna)?,
                     banned_words: store.banned_words(room)?,
                 }))
             },
@@ -404,6 +408,7 @@ impl Hotel {
             rights,
             presence: chat::presence(&guest.account, &self.house.chat),
             ears: chat::ears(&guest.account),
+            words: guest.words.clone(),
             effect: guest.effect,
             pace: if guest.walks_fast {
                 Pace::Fast
@@ -444,13 +449,15 @@ impl Hotel {
             layout,
             Settings {
                 bots: self.bot_rules(),
+                pets: self.pet_rules(room),
                 seed: seed(room.id, now),
                 ..settings(room, interior.banned_words, &self.house)
             },
             interior.arrangement,
             Books::new(room.id, self.inbox.clone()),
         )
-        .with_bots(interior.bots);
+        .with_bots(interior.bots)
+        .with_pets(interior.pets);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
             return false;
@@ -579,6 +586,7 @@ impl Hotel {
         };
         guest.furniture.keep_all(visit);
         guest.bots.keep_all(visit);
+        guest.pets.keep_all(visit);
         // Otherwise they may be somewhere else by now.
         if guest.stay().is_none_or(|stay| stay.visit != visit) {
             return false;
@@ -667,8 +675,9 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
             id: room.owner_id,
             name: room.owner_name.as_str().into(),
         },
-        // They come with the hotel's, which are no setting of the room.
+        // They come with the hotel's.
         bots: BotRules::default(),
+        pets: PetRules::default(),
         seed: 0,
     }
 }

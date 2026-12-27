@@ -133,6 +133,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         rights,
         presence: Presence::default(),
         ears: Ears::default(),
+        words: polaris_game::room::pet::Words::default(),
         effect: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),

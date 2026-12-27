@@ -51,6 +51,10 @@ pub enum Voice {
 
 /// What somebody hears of what the others say.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting of its own, and any goes with any"
+)]
 pub struct Ears {
     /// Whom they ignore. Their client is told, so that it can offer to stop.
     pub ignored: HashSet<i32>,
@@ -64,6 +68,8 @@ pub struct Ears {
     pub draws_old_chat: bool,
     /// Whether they want to hear nothing of what bots say.
     pub ignores_bots: bool,
+    /// Whether they want to hear nothing of what pets say.
+    pub ignores_pets: bool,
 }
 
 impl Ears {

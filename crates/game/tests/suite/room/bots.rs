@@ -1,9 +1,9 @@
 //! Bots in a room, as the clients of the people there see them.
 
+use polaris_game::Licence;
 use polaris_game::furniture::Owner;
 use polaris_game::room::bot::{
-    Account, BotEntry, BotRules, Briefing, Lesson, Licence, Lodger, Patter, Phrases, Serve,
-    Serving, Trade,
+    Account, BotEntry, BotRules, Briefing, Lesson, Lodger, Patter, Phrases, Serve, Serving, Trade,
 };
 use polaris_game::room::profile::Gender;
 use polaris_game::{

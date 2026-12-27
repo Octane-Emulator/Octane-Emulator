@@ -144,6 +144,8 @@ pub struct RoomRecord {
     pub is_staff_pick: bool,
     /// Whether others may bring pets.
     pub allows_pets: bool,
+    /// Whether no pet in it says anything.
+    pub silences_pets: bool,
     /// Who may trade in it.
     pub trade_mode: i32,
     /// The group it belongs to.

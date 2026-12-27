@@ -15,6 +15,7 @@ pub enum Verb {
     Disconnect,
     EjectAll,
     EmptyBots,
+    EmptyPets,
     Enable,
     FastWalk,
     Freeze,
@@ -26,6 +27,8 @@ pub enum Verb {
     Moonwalk,
     Mute,
     MuteBots,
+    MutePets,
+    PetInfo,
     PickAll,
     Ping,
     Pull,
@@ -59,6 +62,7 @@ pub enum Verb {
     UpdateBots,
     UpdateBubbles,
     UpdatePermissions,
+    UpdatePetData,
     UpdateTexts,
     UpdateWordFilter,
 }
@@ -108,7 +112,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 59] = [
+pub(super) static ALL: [Instruction; 63] = [
     anybody(
         Verb::About,
         None,
@@ -167,6 +171,12 @@ pub(super) static ALL: [Instruction; 59] = [
         "emptybots;empty_bots;deletebots",
         "EmptyBotsInventoryCommand"
     ),
+    permitted!(
+        EmptyPets,
+        "cmd_empty_pets",
+        "emptypets;empty_pets;deletepets",
+        "EmptyPetsInventoryCommand"
+    ),
     permitted!(Enable, "cmd_enable", "enable;effect", "EnableCommand"),
     permitted!(
         FastWalk,
@@ -212,6 +222,18 @@ pub(super) static ALL: [Instruction; 59] = [
         Some("commands.keys.cmd_mute_bots"),
         "mutebots;ignorebots;mute_bots;ignore_bots",
         "MuteBotsCommand",
+    ),
+    anybody(
+        Verb::MutePets,
+        Some("commands.keys.cmd_mute_pets"),
+        "mutepets;ignorepets;mute_pets;ignore_pets",
+        "MutePetsCommand",
+    ),
+    permitted!(
+        PetInfo,
+        "cmd_pet_info",
+        "pet;pet_info;petinfo",
+        "PetInfoCommand"
     ),
     permitted!(
         PickAll,
@@ -333,6 +355,12 @@ pub(super) static ALL: [Instruction; 59] = [
         "cmd_update_permissions",
         "update_permissions;update_perms",
         "UpdatePermissionsCommand"
+    ),
+    permitted!(
+        UpdatePetData,
+        "cmd_update_pet_data",
+        "update_pet_data;update_petdata",
+        "UpdatePetDataCommand"
     ),
     permitted!(
         UpdateTexts,

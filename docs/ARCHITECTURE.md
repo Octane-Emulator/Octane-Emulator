@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat and bots **done**, 212 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots and pets **done**, 274 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots and the first commands **done**, 230 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, walking, furniture, chat, bots, pets and the first commands **done**, 262 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -127,8 +127,8 @@ git worktree add ../polaris-rs-oracle 6122213
 What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, came the same way from
 `dev` at `3b10d6a`: the composers were the emulator's own and only what they ask was made up. Its
 opening comment says what every field is, which is all it takes to ask the same again. So did
-`inventory.txt`, `chat.txt`, `commands.txt` and `bots.txt` beside it, `furnished_rooms.txt`,
-`furniture_kinds.txt`, `chat.txt`, `orders.txt` and `bots.txt` in `game`, and `badges.txt` in `badge`.
+`inventory.txt`, `chat.txt`, `commands.txt`, `bots.txt` and `pets.txt` beside it, `furnished_rooms.txt`,
+`furniture_kinds.txt`, `chat.txt`, `orders.txt`, `bots.txt` and `pets.txt` in `game`, and `badges.txt` in `badge`.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
@@ -235,13 +235,14 @@ in: a room that opened empty would have people put things where others already a
 or in a room, and only the hotel's thread moves it on. A request to put something down takes it out of
 the inventory there and then, so asking twice puts down one; the room answers that it stands or that it
 was refused, and if the room goes before it has answered, everything on its way there goes back. The same
-holds for bots.
+holds for bots and pets.
 
-**Everything about furniture and bots is written by one clerk**, in the order it happened. When the hotel closes,
-the rooms go first and what they still had to say is written after them.
+**Everything about furniture, bots and pets is written by one clerk**, in the order it happened. When the
+hotel closes, the rooms go first and what they still had to say is written after them.
 
-**The crate is laid out by subject.** An account, a room, furniture, bots, chat and a session each keep
-together what they are, what a client is told of them and how they are read from the database. A new subject is a new folder.
+**The crate is laid out by subject.** An account, a room, furniture, bots, pets, chat and a session
+each keep together what they are, what a client is told of them and how they are read from the database. A
+new subject is a new folder.
 
 **How a connection is closed says whether to come back.** The client reconnects by itself after any close
 but one with code 1000. That one is for whoever should stay away: a ticket nobody knows, a ban, a login
@@ -394,7 +395,7 @@ where the emulator walks a hash map whose order changes from run to run, and sto
 its path, where the emulator keeps the old squares and could walk them after a roller moved it.
 
 What stands on the floor reaches the walkers through `walking/surface.rs`: how high a square is, and
-whether somebody can walk, sit or lie there. Riding waits for pets.
+whether somebody can walk, sit or lie there. Riding is not here yet.
 
 ## A running room
 
@@ -425,7 +426,7 @@ Where this differs from the emulator, on purpose:
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
 An empty room asks its shard to close it after half a minute. Not here yet: who may come in at all
-(passwords, bans, doorbells, full rooms), pets, teleporters, signs, the place people have among those with
+(passwords, bans, doorbells, full rooms), teleporters, signs, the place people have among those with
 most badges, which their client is told is none, and the reading of the client's own packets, which
 comes with joining this to `net` and `session`.
 
@@ -498,7 +499,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 59 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 63 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -539,8 +540,7 @@ told the same, but for this:
 | `:lay` where there is no room to lie | is said aloud | does nothing |
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
-Not here yet, and said aloud until then: what gives and takes money, badges and furniture; pets and
-rollers; bans, `:userinfo`, and what else is the moderators'; `:mimic`, `:transform` and `:control`; what
+Not here yet, and said aloud until then: what gives and takes money, badges and furniture; rollers; bans, `:userinfo`, and what else is the moderators'; `:mimic`, `:transform` and `:control`; what
 has the shop, the navigator and other unwritten parts read anew; and stopping trades before the hotel
 closes, as there are none.
 
@@ -584,6 +584,58 @@ hundred things to say, sent by clients that mean well and by others. Beyond that
 
 Not here yet: Frank, who has a conversation to hold and stands about like any other bot; bots that wired
 has talk, walk or follow somebody; and buying one, as there is no shop.
+
+## Pets
+
+A pet is a unit in a room, as a bot is, and has a mind of its own.
+
+| Where | Holds |
+|---|---|
+| `room/pet/` in `game` | what a pet does: what it feels, says and learns, whether it does as it is told, how it does each trick, and what it does with bowls, nests and toys |
+| `pet/` in `server` | whose pets there are, what every kind of animal is like, and how that is written down |
+| `hotel/pets.rs` in `server` | what comes of what people ask of them |
+
+**What a kind of animal can do is the hotel's, and how it is done is not.** The database says which tricks a
+kind has, what they are called, when they are learnt and what they cost. A trick it names that is not
+written here is heard, and nothing comes of it.
+
+**A pet is told things by talking.** A line that begins with its name is for it, whoever says it. It
+listens for the hotel's words for its tricks, and for those people have given them for themselves.
+
+**A pet has one thing to do at a time, and what is to come of it is a list.** That it stops jumping, has
+drunk or has played enough comes some cycles later. Whatever it does next takes from the list what no longer
+matters, so nothing late gets hold of a pet that is long asleep.
+
+**What pets do to a toy is not written down.** The state of a toy, a tree or a trampoline says that a pet is
+at it, and is put right as soon as either of the two is gone. What is left in a bowl is written down.
+
+**How pets feel is written down every five minutes** where it has changed, and when they or the room go.
+
+`pets.txt` in `game` holds what a room says of its pets, and what they need for each level. `pets.txt` in
+`server` holds names, words for tricks and packets. Beyond that, two clients did the same 88 things in both
+hotels and were told the same, but for where pets stroll to, which is drawn, and this:
+
+| Thing | The emulator | Here |
+|---|---|---|
+| Something a pet has a use for | is begun with while the pet is still stepping onto it | is begun with once it is there |
+| A pet that sleeps in a nest | gets up at the next cycle, there being no bed it knows of, and sleeps on standing | goes on lying there |
+| A tired pet that cannot get to a nest | stays as it is | lies down where it is |
+| A pet on a trampoline | counts as jumping from then on, and no longer strolls | is free once it is done |
+| A pet that cannot get to its toy any more | plays with nothing for ever | is free again |
+| A pet nobody has told anything since the room was loaded | counts as told to be free, and never looks for a toy | looks for one when it is bored |
+| Being told to play where the pet comes across the toy | costs more and teaches more than walking onto it does | is the same |
+| A pet whose kind the hotel knows nothing of | is a dog | is drawn as what it is, and can do nothing |
+| Moving a pet onto a square somebody is on | puts it there | is refused |
+| Renaming somebody else's pet to a name that will not do | is told that it is not theirs | is told that the name will not do |
+| Names with signs such as `²`, `½`, `Ⅷ` and `ⓐ` | are refused | are names |
+| `:emptypets` with the name of somebody else, for whoever may not do that | does away with their own pets | is refused |
+| `:mutepets`, and how many more pets somebody may scratch today | are written down once they leave | are written down at once |
+
+Where bots may not walk, pets do nothing at all, as in the emulator.
+
+Not here yet: riding, breeding and monster plants, which are left alone in the database; what is fed to
+pets and what they retire to; football and swimming; the achievements and quests that come of looking after
+them; toys that only pets can walk on; and buying one, as there is no shop.
 
 ## Guild badges
 

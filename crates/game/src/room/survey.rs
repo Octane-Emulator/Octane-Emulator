@@ -1,4 +1,4 @@
-//! Looking up what a square is like, and which bots there are, for whoever builds a room.
+//! Looking up what a square is like, and which bots and pets there are, for whoever asks.
 
 use std::fmt;
 
@@ -6,11 +6,12 @@ use polaris_protocol::{Packet, WriteError};
 
 use super::Room;
 use super::bot::BotId;
+use super::pet::{Companion, Condition};
 use super::visitor::{Client, VisitId};
 use crate::floor::{Direction, Position, Tile};
 use crate::walking::Status;
 
-/// What there is to know about a square, about whoever asks, and about the bots of the room.
+/// What there is to know about a square, about whoever asks, and about the bots and pets of the room.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Survey {
     /// The square, if the floor has it.
@@ -25,13 +26,15 @@ pub struct Survey {
     pub body: Direction,
     /// The bots in the room, and what they are called, in the order they came in.
     pub bots: Vec<(BotId, String)>,
+    /// The pets in the room, and how they are.
+    pub pets: Vec<Condition>,
 }
 
 /// What somebody is told who has asked.
 #[derive(Debug)]
 pub enum Answer {
-    /// A packet of their own.
-    Packet(Result<Packet, WriteError>),
+    /// Packets of their own.
+    Packets(Vec<Result<Packet, WriteError>>),
     /// A text, in a bubble only they see.
     Notice(String),
 }
@@ -86,9 +89,14 @@ impl<C: Client> Room<C> {
                 .iter()
                 .map(|resident| (resident.bot.id, resident.bot.name.clone()))
                 .collect(),
+            pets: self.companions.iter().map(Companion::condition).collect(),
         };
         match (question.report)(&survey) {
-            Answer::Packet(packet) => self.tell_one(visit, packet),
+            Answer::Packets(packets) => {
+                for packet in packets {
+                    self.tell_one(visit, packet);
+                }
+            }
             Answer::Notice(text) => self.notify(visit, text),
         }
     }

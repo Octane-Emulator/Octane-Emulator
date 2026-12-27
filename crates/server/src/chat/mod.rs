@@ -129,6 +129,7 @@ pub fn ears(account: &Account) -> Ears {
         hears_whispers: account.rank.holds("acc_see_whispers"),
         draws_old_chat: account.preferences.old_chat,
         ignores_bots: account.preferences.ignores_bots,
+        ignores_pets: account.preferences.ignores_pets,
     }
 }
 

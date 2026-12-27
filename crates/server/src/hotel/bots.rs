@@ -2,7 +2,8 @@
 
 use std::fmt::Write;
 
-use polaris_game::room::bot::{Account, BotEntry, BotRules, Briefing, Lesson, Licence, Phrases};
+use polaris_game::room::Licence;
+use polaris_game::room::bot::{Account, BotEntry, BotRules, Briefing, Lesson, Phrases};
 use polaris_game::room::packet::{BotRefusal, bot_refused};
 use polaris_game::{BotId, Command, Position, Rights, VisitId};
 use polaris_net::ConnectionId;

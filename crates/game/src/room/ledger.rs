@@ -1,10 +1,11 @@
 //! What a room tells the hotel about what is in it.
 
 use super::bot::BotEntry;
+use super::pet::PetEntry;
 use super::visitor::VisitId;
 use crate::furniture::{Item, ItemId, Record};
 
-/// Where a room reports what happens to the furniture and the bots in it.
+/// Where a room reports what happens to the furniture, the bots and the pets in it.
 ///
 /// A room does not know how they are saved or where they go when they are picked up. Everything
 /// that has to outlive the room is entered here as it happens, in the order it happens.
@@ -13,7 +14,7 @@ pub trait Ledger: Send + 'static {
     fn enter(&self, entry: Entry);
 }
 
-/// Something that happened to a piece of furniture, or to a bot.
+/// Something that happened to a piece of furniture, a bot or a pet.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Entry {
     /// It was put in the room by [`Command::Place`](super::Command::Place).
@@ -28,4 +29,6 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// Something that happened to a bot.
     Bot(BotEntry),
+    /// Something that happened to a pet.
+    Pet(PetEntry),
 }

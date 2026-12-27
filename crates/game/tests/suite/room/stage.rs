@@ -4,6 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use polaris_game::room::bot::BotEntry;
+use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Layout, Ledger, Line,
@@ -40,23 +41,38 @@ impl Client for Ear {
     }
 }
 
-/// A ledger that keeps what is entered about bots.
+/// A ledger that keeps what is entered.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Pages(Arc<Mutex<Vec<BotEntry>>>);
+pub(super) struct Pages(Arc<Mutex<Vec<Entry>>>);
 
 impl Pages {
-    /// What was entered since last asked.
+    /// What was entered since last asked, in a room with nothing but bots in it.
     pub(super) fn take(&self) -> Vec<BotEntry> {
-        std::mem::take(&mut *self.0.lock().unwrap())
+        let entries = std::mem::take(&mut *self.0.lock().unwrap());
+        let bots = entries.into_iter().map(|entry| match entry {
+            Entry::Bot(entry) => entry,
+            other => panic!("there are only bots here: {other:?}"),
+        });
+        bots.collect()
+    }
+
+    /// What was entered about pets since last asked, and which furniture has changed to what state.
+    pub(super) fn take_pets(&self) -> (Vec<PetEntry>, Vec<String>) {
+        let (mut pets, mut furniture) = (Vec::new(), Vec::new());
+        for entry in std::mem::take(&mut *self.0.lock().unwrap()) {
+            match entry {
+                Entry::Pet(entry) => pets.push(entry),
+                Entry::Changed(record) => furniture.push(record.state),
+                other => panic!("nothing else happens here: {other:?}"),
+            }
+        }
+        (pets, furniture)
     }
 }
 
 impl Ledger for Pages {
     fn enter(&self, entry: Entry) {
-        match entry {
-            Entry::Bot(entry) => self.0.lock().unwrap().push(entry),
-            other => panic!("there is no furniture here: {other:?}"),
-        }
+        self.0.lock().unwrap().push(entry);
     }
 }
 
@@ -79,12 +95,19 @@ fn in_words(packet: &Packet) -> String {
         69 => format!("menu of {}", body.read_i32().unwrap()),
         296 => format!("opens {}", body.read_i32().unwrap()),
         374 => {
-            let count = body.read_i32().unwrap();
-            if body.read_i32().unwrap() >= 0 {
-                return format!("users: {count}");
-            }
+            let (count, id) = (body.read_i32().unwrap(), body.read_i32().unwrap());
             let [name, motto] = std::array::from_fn(|_| body.read_string().unwrap());
-            format!("bots: {count}, first {name}: {motto}")
+            // Their backdrop; what they look like; and where they are, which the next packet says.
+            body.read_bytes(16).unwrap();
+            body.read_string().unwrap();
+            body.read_bytes(12).unwrap();
+            body.read_string().unwrap();
+            body.read_i32().unwrap();
+            match body.read_i32().unwrap() {
+                1 => format!("users: {count}"),
+                2 => format!("pets: {count}, first {id}: {name}"),
+                _ => format!("bots: {count}, first {name}: {motto}"),
+            }
         }
         639 => format!("bot refused: {}", body.read_i32().unwrap()),
         1618 => {
@@ -92,6 +115,7 @@ fn in_words(packet: &Packet) -> String {
             format!("set to {}", body.read_string().unwrap())
         }
         1992 => "refused".to_owned(),
+        558 => "heights have changed".to_owned(),
         1301 => "floor".to_owned(),
         1369 => "things on the walls".to_owned(),
         1778 => "things on the floor".to_owned(),
@@ -158,6 +182,42 @@ fn in_words(packet: &Packet) -> String {
             format!("{unit} leaps from {from_x},{from_y} at {from} to {x},{y} at {to}")
         }
         3801 => format!("told {}", body.read_string().unwrap()),
+        other => of_pets(other, &mut body),
+    }
+}
+
+/// Reads a packet about a pet, or about furniture that one has a use for.
+fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
+    match header {
+        1164 => {
+            let mut numbers = std::iter::from_fn(|| body.read_i32().ok());
+            let (pet, all) = (numbers.next().unwrap(), numbers.next().unwrap());
+            let all = numbers.by_ref().take(usize::try_from(all).unwrap()).count();
+            format!("{pet} can do {} of {all}", numbers.next().unwrap())
+        }
+        1907 => format!("{} is pleased", body.read_i32().unwrap()),
+        2156 => {
+            body.read_i32().unwrap();
+            let unit = body.read_i32().unwrap();
+            format!("{unit} learns {}", body.read_i32().unwrap())
+        }
+        2376 => {
+            let item = body.read_i32().unwrap();
+            format!("item {item} is {}", body.read_i32().unwrap())
+        }
+        2788 => format!("scratched {} times", body.read_i32().unwrap()),
+        2824 => {
+            let unit = body.read_i32().unwrap();
+            body.read_i32().unwrap();
+            format!("{unit} comes to level {}", body.read_i32().unwrap())
+        }
+        2901 => format!("about {}", body.read_i32().unwrap()),
+        2913 => format!("pet refused: {}", body.read_i32().unwrap()),
+        3776 => format!("moved {}", body.read_i32().unwrap()),
+        10301 => {
+            body.read_i32().unwrap();
+            format!("renamed: {}", body.read_i32().unwrap())
+        }
         other => panic!("a packet the tests do not know: {other}"),
     }
 }
@@ -188,12 +248,17 @@ pub(super) fn room_with(settings: Settings) -> Room<Ear> {
 
 /// A room that enters what happens to its bots in a ledger.
 pub(super) fn room_with_ledger(settings: Settings) -> (Room<Ear>, Pages) {
+    furnished(settings, Arrangement::default())
+}
+
+/// A room with furniture in it, that enters what happens to that and its pets in a ledger.
+pub(super) fn furnished(settings: Settings, arrangement: Arrangement) -> (Room<Ear>, Pages) {
     let pages = Pages::default();
     let room = Room::new(
         RoomId::new(1),
         Layout::parse(MODEL, 0, 1, 2).unwrap(),
         settings,
-        Arrangement::default(),
+        arrangement,
         pages.clone(),
     );
     (room, pages)
@@ -227,6 +292,7 @@ pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
         rights: Rights::None,
         presence: Presence::default(),
         ears: Ears::default(),
+        words: Words::default(),
         effect: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),

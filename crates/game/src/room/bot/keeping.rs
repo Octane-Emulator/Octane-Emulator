@@ -1,13 +1,13 @@
 //! Putting bots in a room, moving them about, teaching them and taking them out again.
 
-use super::{Bot, BotEntry, BotId, Lesson, Licence, Lodger, Resident};
+use super::{Bot, BotEntry, BotId, Lesson, Lodger, Resident};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::packet as furniture_packet;
 use crate::furniture::placing::Refusal as FurnitureRefusal;
 use crate::room::Room;
 use crate::room::ledger::Entry;
 use crate::room::packet::{self, BotRefusal};
-use crate::room::rights::Rights;
+use crate::room::rights::{Licence, Rights};
 use crate::room::visitor::{Client, VisitId};
 use crate::walking::Unit;
 

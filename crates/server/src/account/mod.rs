@@ -49,6 +49,8 @@ pub struct Account {
     pub achievement_score: i32,
     /// Their respects.
     pub respect: Respect,
+    /// When they first came to the hotel, in seconds since 1970.
+    pub joined: i64,
     /// When they were last here before now, in seconds since 1970, or 0 when they never were.
     pub last_here: i64,
     /// When their club membership ends, in seconds since 1970.
@@ -117,6 +119,8 @@ pub struct Preferences {
     pub blocks_alerts: bool,
     /// Whether they want to hear nothing of what bots say.
     pub ignores_bots: bool,
+    /// Whether they want to hear nothing of what pets say.
+    pub ignores_pets: bool,
 }
 
 /// How loud things are, in percent.
@@ -158,6 +162,14 @@ impl Account {
     #[must_use]
     pub const fn is_in_club(&self, now: i64) -> bool {
         self.club_until > now
+    }
+
+    /// For how many whole days they have had their account at some time.
+    #[must_use]
+    pub fn days(&self, now: i64) -> i32 {
+        const SECONDS_IN_A_DAY: i64 = 86_400;
+        let days = now.saturating_sub(self.joined).div_euclid(SECONDS_IN_A_DAY);
+        i32::try_from(days).unwrap_or(i32::MAX)
     }
 
     /// What the others in a room see of them, given what they are to the room's group.

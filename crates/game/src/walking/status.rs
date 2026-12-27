@@ -35,6 +35,15 @@ macro_rules! statuses {
                 }
             }
 
+            /// The status the client calls this, in capitals or not.
+            #[must_use]
+            pub fn named(key: &str) -> Option<Self> {
+                Self::ALL
+                    .iter()
+                    .copied()
+                    .find(|status| status.key().eq_ignore_ascii_case(key))
+            }
+
             /// Whether it ends when the unit takes a step.
             #[must_use]
             pub const fn ends_on_step(self) -> bool {

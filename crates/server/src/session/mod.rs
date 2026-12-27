@@ -9,7 +9,8 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::time::Instant;
 
-use polaris_game::{Bot, Item, Rights, VisitId};
+use polaris_game::room::pet::Words;
+use polaris_game::{Bot, Item, Pet, Rights, VisitId};
 use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::Visitor;
@@ -69,6 +70,10 @@ pub(crate) struct Guest {
     pub(crate) furniture: Inventory<Item>,
     /// The bots they have that are in no room.
     pub(crate) bots: Inventory<Bot>,
+    /// The pets they have that are in no room.
+    pub(crate) pets: Inventory<Pet>,
+    /// What they call what pets can do, as their client has it.
+    pub(crate) words: Words,
     /// The room they last asked for, and when.
     pub(crate) last_asked: Option<(i32, Instant)>,
     /// How much they have been saying.
@@ -89,6 +94,8 @@ impl Guest {
             place: Place::Front,
             furniture: Inventory::default(),
             bots: Inventory::default(),
+            pets: Inventory::default(),
+            words: Words::default(),
             last_asked: None,
             pace: Pace::default(),
             effect: 0,

@@ -33,3 +33,13 @@ impl Rights {
         }
     }
 }
+
+/// What somebody may do with bots and pets whatever their [`Rights`] in a room are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Licence {
+    /// They may put them down and take them out in rooms of others.
+    pub anywhere: bool,
+    /// No limit stands in their way: on how many there are in the room when they put one down, or on
+    /// how many they keep when they take one of theirs out.
+    pub without_limit: bool,
+}
