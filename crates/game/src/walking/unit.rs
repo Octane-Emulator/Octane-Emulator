@@ -61,6 +61,8 @@ pub struct Unit {
     statuses: BTreeMap<Status, String>,
     pace: Pace,
     may_walk: bool,
+    /// Whether it faces whichever way it likes.
+    may_turn: bool,
     announcement_due: bool,
     /// Whether it sits down anew at the next cycle, though it may be sitting already: it has just
     /// arrived, or its seat has changed height under it.
@@ -131,6 +133,7 @@ impl Unit {
             statuses: BTreeMap::new(),
             pace: Pace::Walk,
             may_walk: true,
+            may_turn: true,
             announcement_due: false,
             sits_anew: false,
             rests_by_choice: false,
@@ -241,6 +244,11 @@ impl Unit {
     /// it is let go.
     pub const fn allow_walking(&mut self, allowed: bool) {
         self.may_walk = allowed;
+    }
+
+    /// Has the unit keep facing the way it does, or lets it look around again.
+    pub const fn allow_turning(&mut self, allowed: bool) {
+        self.may_turn = allowed;
     }
 
     /// The value of a status, if the unit has it.
@@ -468,7 +476,7 @@ impl Unit {
     /// Turns the unit towards a square: the body unless it is sitting, and the head as far as it
     /// goes, which is an eighth turn from the body. One lying down does not turn.
     pub fn look_at(&mut self, position: Position) {
-        if self.statuses.contains_key(&Status::Lay) {
+        if !self.may_turn || self.statuses.contains_key(&Status::Lay) {
             return;
         }
         // Its own square is no direction. The reference implementation turns it north, which the

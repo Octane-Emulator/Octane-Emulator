@@ -597,6 +597,12 @@ impl<C: Client> Room<C> {
                 return;
             }
             Tread::Plate { .. } | Tread::Costume => self.press_down(id),
+            Tread::Exercise => {
+                for (who, _) in self.people_on(&squares) {
+                    self.stop_working_out(who, id);
+                }
+                return;
+            }
             _ => {}
         }
         let service = &was.item.definition.service;

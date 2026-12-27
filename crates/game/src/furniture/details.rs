@@ -343,6 +343,12 @@ impl Settings {
         self.saved()
     }
 
+    /// The state it comes to be in once one of them is something else.
+    pub(crate) fn with(mut self, name: &str, value: &str) -> String {
+        self.set(name, value.to_owned());
+        self.saved()
+    }
+
     /// Makes numbers of what has to be a number in what hides a part of the room.
     fn tidy_hidden_area(&mut self) {
         for name in ["rootX", "rootY", "width", "length"] {

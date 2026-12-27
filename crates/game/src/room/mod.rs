@@ -28,7 +28,8 @@
 
 pub mod bot;
 pub mod chat;
-pub mod idle;
+pub mod heavy;
+mod idle;
 pub mod packet;
 pub mod pet;
 pub mod profile;
@@ -60,6 +61,7 @@ mod revision;
 mod rights;
 mod rolling;
 mod ruling;
+mod snares;
 mod spending;
 mod sticking;
 mod survey;
@@ -68,6 +70,7 @@ mod visitor;
 mod wired;
 
 use std::fmt;
+use std::sync::Arc;
 
 use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
@@ -91,6 +94,7 @@ pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use rolling::RollerRules;
+pub use snares::Gear;
 pub use spending::{End, Naming, Unpacked};
 pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
@@ -147,6 +151,8 @@ pub struct Settings {
     pub rollers: RollerRules,
     /// How many seconds a pyramid stays as it is at most.
     pub pyramids_wait: usize,
+    /// What is settled about furniture that people step onto.
+    pub gear: Arc<Gear>,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -178,6 +184,7 @@ impl Default for Settings {
             furniture: Limits::default(),
             rollers: RollerRules::default(),
             pyramids_wait: 18,
+            gear: Arc::default(),
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -215,6 +222,10 @@ pub struct Room<C> {
     rollers: rolling::Rollers,
     /// When its pyramids open or shut next.
     tides: Vec<curios::Tide>,
+    /// The cannons that have been lit.
+    shots: Vec<heavy::Shot>,
+    /// Who is in a trap.
+    snared: Vec<snares::Snared>,
     /// How long it has been since the rents were last gone through.
     rents: renting::RentClock,
     /// Who is on their way through a gate.
@@ -273,6 +284,8 @@ impl<C: Client> Room<C> {
             signs: Vec::new(),
             rollers: rolling::Rollers::new(),
             tides: Vec::new(),
+            shots: Vec::new(),
+            snared: Vec::new(),
             rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
@@ -446,6 +459,13 @@ impl<C: Client> Room<C> {
         self.explain_rules();
     }
 
+    /// Somebody has their own words for what pets can do.
+    fn name_tricks(&mut self, visit: VisitId, words: pet::Words) {
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
+            visitor.words = words;
+        }
+    }
+
     fn walk(&mut self, visit: VisitId, to: Position) {
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
@@ -588,6 +608,11 @@ impl<C: Client> Room<C> {
             }
             if why.shows_hotel_view()
                 && let Some(packet) = self.sound(packet::hotel_view())
+            {
+                visitor.client.send(&packet);
+            }
+            if why == Departure::Blown
+                && let Some(packet) = self.sound(packet::blown_away())
             {
                 visitor.client.send(&packet);
             }
@@ -770,6 +795,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::AskBot(visit, bot, skill) => self.show_bot_setting(visit, bot, skill),
             Command::Teach(visit, bot, lesson) => self.teach(visit, bot, *lesson),
             Command::Brief(briefing) => self.brief(*briefing),
+            Command::Equip(gear) => self.settings.gear = gear,
             Command::AllowBotsToWalk(allowed) => self.settings.bots.may_walk = allowed,
             Command::ServeFrom(menu) => self.settings.bots.serving.menu = menu,
             Command::PlacePet(visit, pet, at, licence) => self.place_pet(visit, *pet, at, licence),
@@ -783,11 +809,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::InspectPet(visit, pet, now) => self.inspect_pet(visit, pet, now),
             Command::AskPet(visit, pet) => self.show_tricks(visit, pet),
             Command::RenamePet(visit, pet, name) => self.rename_pet(visit, pet, name),
-            Command::NameTricks(visit, words) => {
-                if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) {
-                    visitor.words = words;
-                }
-            }
+            Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
         }
     }
@@ -802,6 +824,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.burst_gifts(cycles);
         self.run_cracks(cycles);
         self.run_chores(cycles);
+        self.run_snares(cycles);
+        self.run_shots(cycles);
         self.run_rents(cycles);
         self.run_signs(cycles);
         self.run_rollers(cycles);

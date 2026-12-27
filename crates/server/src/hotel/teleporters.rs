@@ -3,13 +3,16 @@
 //! A room knows of a teleporter which other it leads to, and not where that is. It asks when somebody is in one, and
 //! says so when they set off. Of a hopper it asks each time, for that leads to any other of its kind.
 
-use polaris_game::{Command, ItemId, Lead, VisitId};
+use std::sync::Arc;
+
+use polaris_game::{Command, Gear, ItemId, Lead, VisitId};
 
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::rooms::{INVITED_FOR, Lookup};
 use super::{Hotel, Message, Moment};
+use crate::effect::packet;
 use crate::room::{Access, RoomRecord, Standing, door};
 use crate::session::{Bound, Invitation, Place};
 use crate::store::{Store, StoreError};
@@ -89,7 +92,7 @@ impl Hotel {
         let teleporters_pass_locks = self.house.teleporters_pass_locks;
         let lead = match to {
             Some(way) if way.room.id == from => Lead::Here(way.to),
-            Some(way) if self.lets_in(id, &way, now) => {
+            Some(way) if self.lets_in(id, (&way.room, way.standing), way.is_by_hopper, now) => {
                 let bound = Bound {
                     visit,
                     room: way.room.id,
@@ -109,21 +112,71 @@ impl Hotel {
 
     /// Whether somebody may go to a room by a teleporter. Whether it is locked is seen at its door, unless they
     /// come by a hopper.
-    fn lets_in(&self, id: ConnectionId, way: &Way, now: Moment) -> bool {
+    fn lets_in(
+        &self,
+        id: ConnectionId,
+        (to, mut standing): (&RoomRecord, Standing),
+        is_by_hopper: bool,
+        now: Moment,
+    ) -> bool {
         let Some(guest) = self.guest(id) else {
             return false;
         };
-        let room = way.room.id;
-        let mut standing = way.standing;
-        let (mut max_users, mut access) = (way.room.max_users, way.room.access);
+        let room = to.id;
+        let (mut max_users, mut access) = (to.max_users, to.access);
         if let Some(open) = self.open.get(&room) {
             open.amend(guest.account.id, &mut standing, now.seconds());
             (max_users, access) = (open.record.max_users, open.record.access);
         }
         let rank = &guest.account.rank;
         let has_place = self.crowd(room) < max_users || door::squeezes_in(rank, standing);
-        let is_open = !way.is_by_hopper || access == Access::Open || door::has_key(rank, standing);
+        let is_open = !is_by_hopper || access == Access::Open || door::has_key(rank, standing);
         !self.deleted.contains(&room) && !door::is_barred(rank, standing) && has_place && is_open
+    }
+
+    /// Somebody has come to a way out that leads to a room.
+    pub(super) fn way_out(&self, visit: VisitId, room: i32, now: Moment) {
+        let Some(user) = self.visits.get(&visit).map(|visit| visit.user) else {
+            return;
+        };
+        self.desk.ask(
+            MOVABLES,
+            move |store| store.room(room, user, now.seconds()),
+            move |to| Message::LeadsOut {
+                visit,
+                to: to.map(|to| to.map(Box::new)),
+            },
+        );
+    }
+
+    /// It is known where a way out leads. Their client asks for the room by itself.
+    pub(super) fn leads_out(
+        &self,
+        visit: VisitId,
+        to: Result<Option<Box<(RoomRecord, Standing)>>, StoreError>,
+        now: Moment,
+    ) {
+        let to = to.unwrap_or_else(|error| {
+            tracing::error!(%error, "it is not known where a way out leads");
+            None
+        });
+        let id = self.visits.get(&visit).map(|visit| visit.id);
+        let Some((id, to)) = id.zip(to) else {
+            return;
+        };
+        let (room, standing) = *to;
+        if self.lets_in(id, (&room, standing), false, now) {
+            self.tell(id, packet::follow(&format!("navigator/goto/{}", room.id)));
+        }
+    }
+
+    /// What is settled about furniture that people step onto.
+    pub(super) fn gear(&self) -> Arc<Gear> {
+        Arc::new(Gear {
+            traps: self.house.traps.clone(),
+            turns_freely: self.house.turns_freely.clone(),
+            reserved: self.ranks.reserved_effects(),
+        })
     }
 
     /// Somebody sets off for another room by a teleporter.

@@ -95,11 +95,16 @@ impl<C: Client> Room<C> {
         if let Some(entered) = entered {
             self.step_on(who, entered);
             self.step_onto_teleporter(who, entered);
+            self.leave_through(who, entered);
         }
     }
 
     /// Somebody has stepped onto something.
     pub(super) fn step_on(&mut self, who: Who, id: ItemId) {
+        if self.is_harmless(who, id) {
+            return;
+        }
+        let before = self.effect_of(who);
         let Some(definition) = self.ground.arrangement.item(id).map(|i| &i.definition) else {
             return;
         };
@@ -117,16 +122,26 @@ impl<C: Client> Room<C> {
         match tread {
             Tread::Plain => {}
             Tread::Plate { .. } => self.press_down(id),
-            Tread::Costume => {
-                if gender.is_some() {
-                    self.give(who, Goods::Effect, effect, None);
-                }
-                self.press_down(id);
+            Tread::Costume => self.dress_up(who, id, effect),
+            Tread::Exercise => {
+                self.dress_up(who, id, effect);
+                self.work_out(who, id);
             }
+            Tread::Trap => self.snare(who, id, before),
+            Tread::Slope => self.slide(who),
+            Tread::Provide => self.provide(who, id),
             Tread::Count => self.count(id, 1),
             Tread::Serve => self.offer_later(who, id),
             Tread::Gate(_) => self.open_gate(who, id),
         }
+    }
+
+    /// Somebody wears the effect of something for as long as they are on it, and it is down.
+    fn dress_up(&mut self, who: Who, id: ItemId, effect: i32) {
+        if self.gender_of(who).is_some() {
+            self.give(who, Goods::Effect, effect, None);
+        }
+        self.press_down(id);
     }
 
     /// Somebody has stepped off something, from this square.
@@ -138,8 +153,14 @@ impl<C: Client> Room<C> {
         if item.definition.kind.nature == Nature::Water {
             self.swim(who, false);
         }
-        if tread != Tread::Costume {
-            self.lose_effect(who, id, from);
+        match tread {
+            Tread::Costume | Tread::Trap => {}
+            Tread::Exercise => self.stop_working_out(who, id),
+            Tread::Slope => {
+                self.lose_effect(who, id, from);
+                self.stop_sliding(who);
+            }
+            _ => self.lose_effect(who, id, from),
         }
         self.lighten(id);
     }
@@ -148,10 +169,11 @@ impl<C: Client> Room<C> {
     pub(super) fn lighten(&mut self, id: ItemId) {
         let item = self.ground.arrangement.item(id);
         match item.map(|item| item.definition.kind.tread) {
-            Some(Tread::Plate { .. } | Tread::Costume) => self.press_down(id),
+            Some(Tread::Plate { .. } | Tread::Costume | Tread::Exercise) => self.press_down(id),
             Some(Tread::Count) => self.count(id, -1),
             Some(Tread::Gate(gate)) => self.shut_gate_later(id, gate),
-            Some(Tread::Plain | Tread::Serve) | None => {}
+            Some(Tread::Plain | Tread::Serve | Tread::Trap | Tread::Slope | Tread::Provide)
+            | None => {}
         }
     }
 
@@ -207,6 +229,9 @@ impl<C: Client> Room<C> {
             self.show_state(is.item.id);
             return;
         }
+        if is.item.definition.kind.tread == Tread::Exercise {
+            return self.shift_equipment(was, is);
+        }
         let (before, now): (Vec<_>, Vec<_>) = (was.footprint().collect(), is.footprint().collect());
         for (who, at) in self.people_on(&before) {
             if !now.contains(&at) {
@@ -225,13 +250,20 @@ impl<C: Client> Room<C> {
 
     /// Something is gone from under people, and with it the effect it had on them.
     pub(super) fn taken_from_under(&mut self, was: &FloorItem) {
+        let squares: Vec<Position> = was.footprint().collect();
+        for (who, _) in self.people_on(&squares) {
+            match was.item.definition.kind.tread {
+                Tread::Exercise => self.stop_working_out(who, was.item.id),
+                Tread::Slope => self.stop_sliding(who),
+                _ => {}
+            }
+        }
         let service = &was.item.definition.service;
         if !service.has_effect() {
             return;
         }
         let under = self.ground.arrangement.top(was.position, None);
         let under = under.map(|item| item.item.definition.service.clone());
-        let squares: Vec<Position> = was.footprint().collect();
         for (who, _) in self.people_on(&squares) {
             let Some(gender) = self.gender_of(who) else {
                 continue;

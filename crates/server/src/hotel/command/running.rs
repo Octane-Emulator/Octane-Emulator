@@ -310,6 +310,10 @@ impl Hotel {
             Lesson::Ranks(ranks) => {
                 let changes = ranks.changes_since(&self.ranks);
                 self.ranks = ranks;
+                let gear = self.gear();
+                for &room in self.open.keys() {
+                    self.tell_room(room, Command::Equip(gear.clone()));
+                }
                 let refreshed = self.hand_out_ranks(now);
                 let done = self.texts.say(
                     "commands.succes.cmd_update_permissions",

@@ -30,7 +30,8 @@ const POSTER: &str = "poster";
 
 /// A dice that is taken out of a room has none of its sides up.
 fn put_at_rest(item: &mut Item) {
-    if item.definition.kind.conduct == Conduct::Roll {
+    let kind = item.definition.kind;
+    if kind.conduct == Conduct::Roll || kind.nature == Nature::Cannon {
         "0".clone_into(&mut item.state);
     }
 }

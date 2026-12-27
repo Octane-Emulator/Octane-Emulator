@@ -20,7 +20,11 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Furniture that goes by its neighbours or has a trick of its own: water and what floats on it, totems, fireworks, pyramids,
+Furniture that does something with people: traps, slopes, equipment to work out on, tiles that give an effect, ways out,
+puzzle boxes and cannons (`room/snares.rs` and `room/heavy.rs`). Read from the Java and tested, not compared with the
+emulator's own classes, and not tried with a real client.
+
+Before that furniture that goes by its neighbours or has a trick of its own: water and what floats on it, totems, fireworks, pyramids,
 the stone for vikings, and boxes with an effect ("Furniture" in ARCHITECTURE.md). The edges of water and all of what totems
 do was compared with the emulator's own classes; the rest was read from the Java and tested. None of it was tried with a
 real client.

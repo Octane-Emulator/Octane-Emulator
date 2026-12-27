@@ -39,7 +39,7 @@ const SERVES_FOR: u32 = cycles(500);
 const GLOWS_FOR: u32 = seconds(31);
 
 /// So many thousandths of a second in cycles: as many as begin in them.
-const fn cycles(thousandths: u32) -> u32 {
+pub(super) const fn cycles(thousandths: u32) -> u32 {
     thousandths.div_ceil(CYCLE)
 }
 
@@ -73,6 +73,8 @@ enum Task {
     ComeToRest,
     /// It comes to be in this state.
     Become(String),
+    /// It goes out.
+    GoOut,
     /// It is loaded again.
     Reload,
     /// It is empty, and goes.
@@ -124,6 +126,11 @@ impl<C: Client> Room<C> {
         if self.teleporter_of(id).is_some() {
             self.ground.arrangement.set_stage(id, Stage::Untouched);
         }
+    }
+
+    /// A tile that has given an effect goes out in a moment.
+    pub(super) fn go_out_later(&mut self, id: ItemId) {
+        self.plan(id, Task::GoOut, cycles(500));
     }
 
     /// Fireworks are ready to go off again after so many milliseconds.
@@ -375,6 +382,7 @@ impl<C: Client> Room<C> {
                     self.ground.arrangement.set_state(id, state);
                     self.show_state(id);
                 }
+                Task::GoOut => self.show_lit(id, "0"),
                 Task::Reload => {
                     self.ground.arrangement.set_state(id, LOADED.to_owned());
                     self.save(id);

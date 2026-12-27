@@ -16,6 +16,8 @@ pub struct Keys {
     pub opens_guild_gates: bool,
     /// They may move furniture in any room.
     pub moves_furniture: bool,
+    /// Their rank.
+    pub rank: i32,
 }
 
 impl<C: Client> Room<C> {

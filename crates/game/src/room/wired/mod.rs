@@ -563,6 +563,12 @@ impl<C: Client> Room<C> {
                 && item
                     .and_then(|item| self.teleporter_of(item))
                     .is_some_and(|which| matches!(which, Teleporter::Tile | Teleporter::ClubTile));
+            // Nor of what leaves them alone, and never of getting out of a trap.
+            let is_silent = is_silent
+                || item.is_some_and(|item| match cause {
+                    Cause::WalkedOff => self.is_trap(item),
+                    _ => self.is_harmless(who, item),
+                });
             if let Some(item) = item.filter(|_| !is_silent) {
                 self.happen(Event::new(cause, Some(who)).with(item));
             }
@@ -597,7 +603,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn unit_of_mut(&mut self, who: Who) -> Option<&mut Unit> {
+    pub(super) fn unit_of_mut(&mut self, who: Who) -> Option<&mut Unit> {
         match who {
             Who::Visitor(visit) => {
                 let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);

@@ -50,6 +50,7 @@ const UNSEEN: Header = Header::new(5104);
 const HANDS_ARE_TIED: Header = Header::new(5105);
 const HIDDEN_AREA: Header = Header::new(6001);
 const RULES: Header = Header::new(1508);
+const BUBBLE: Header = Header::new(1992);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
 
@@ -702,6 +703,25 @@ pub fn rolled(
     packet.write_string(&height::text(from_height))?;
     packet.write_string(&height::text(to_height))?;
     packet.write_i32(roller.map_or(-1, ItemId::get));
+    Packet::seal(packet)
+}
+
+/// Somebody is told that a cannonball has blown them out of the room, in the words of the client.
+///
+/// # Errors
+///
+/// None that can happen: the words are short.
+pub fn blown_away() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(BUBBLE);
+    packet.write_string("cannon.png")?;
+    packet.write_i32(2);
+    for (key, text) in [
+        ("title", "${notification.room.kick.cannonball.title}"),
+        ("message", "${notification.room.kick.cannonball.message}"),
+    ] {
+        packet.write_string(key)?;
+        packet.write_string(text)?;
+    }
     Packet::seal(packet)
 }
 

@@ -23,11 +23,13 @@ const MEMBER: Keys = Keys {
     is_in_club: true,
     opens_guild_gates: false,
     moves_furniture: false,
+    rank: 1,
 };
 const STAFF: Keys = Keys {
     is_in_club: false,
     opens_guild_gates: true,
     moves_furniture: false,
+    rank: 1,
 };
 
 fn crest(badge: &str) -> Arc<Crest> {

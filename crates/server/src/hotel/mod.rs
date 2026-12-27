@@ -119,6 +119,13 @@ pub enum Message {
     Connection(ConnectionEvent),
     /// The reception has to know something, for a web page.
     Asked(Enquiry),
+    /// It has been looked up where a way out leads that somebody has come to.
+    LeadsOut {
+        /// The visit they are on.
+        visit: VisitId,
+        /// The room, with what they are to it. `None` is nowhere.
+        to: Result<Option<Box<(crate::room::RoomRecord, crate::room::Standing)>>, StoreError>,
+    },
     /// It has been looked up where a teleporter leads that somebody is in.
     TeleporterLeads {
         /// The visit they are on.
@@ -709,6 +716,7 @@ impl Hotel {
             Message::Connection(event) => self.connection(event, now),
             Message::TicketChecked { id, login } => self.ticket_checked(id, login, now),
             Message::MachineChecked { id, ban } => self.machine_checked(id, ban, now),
+            Message::LeadsOut { visit, to } => self.leads_out(visit, to, now),
             Message::TeleporterLeads { visit, to } => self.teleporter_leads(visit, to, now),
             Message::TeleportersLinked { visit, pair, left } => {
                 self.teleporters_linked(visit, pair, left);

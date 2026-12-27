@@ -69,6 +69,8 @@ pub enum Entry {
     /// Something is broken, and is to be emptied. Once that is done it is answered with
     /// [`Command::BreakUp`](super::Command::BreakUp).
     Broken(Broken),
+    /// Somebody has come to a way out, which leads to the room of this number.
+    WayOut(VisitId, i32),
     /// Somebody is to have an effect.
     Endowed(VisitId, Endowment),
     /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.

@@ -19,6 +19,7 @@ use super::pet::{Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
+use super::snares::Gear;
 use super::spending::{End, Unpacked};
 use super::sticking::Writing;
 use super::survey::Question;
@@ -243,6 +244,8 @@ pub enum Command<C> {
     Brief(Box<Briefing>),
     /// Whether bots may walk from now on, and pets do anything.
     AllowBotsToWalk(bool),
+    /// What is settled about furniture that people step onto is something else from now on.
+    Equip(Arc<Gear>),
     /// What barkeepers have from now on.
     ServeFrom(Arc<[Serve]>),
     /// Somebody puts a pet of theirs in the room, on a square or wherever there is space beside them.

@@ -193,7 +193,10 @@ fn in_words(packet: &Packet) -> String {
             body.read_bytes(8).unwrap();
             format!("set to {}", body.read_string().unwrap())
         }
-        1992 => "refused".to_owned(),
+        1992 => match &*body.read_string().unwrap() {
+            "cannon.png" => "a cannonball".to_owned(),
+            _ => "refused".to_owned(),
+        },
         558 => "heights have changed".to_owned(),
         1301 => "floor".to_owned(),
         1369 => "things on the walls".to_owned(),

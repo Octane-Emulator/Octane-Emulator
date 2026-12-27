@@ -3,7 +3,7 @@
 //! They are the reference implementation's, in the same table under the same names and with the same
 //! defaults, so a hotel keeps the ones it has.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
@@ -68,6 +68,15 @@ impl Settings {
                 "0" | "false" => Some(false),
                 _ => None,
             }
+        })
+    }
+
+    /// The settings that begin with this, each with the name that comes after it.
+    fn named<'a>(&'a self, start: &'a str) -> impl Iterator<Item = (String, &'a str)> {
+        let names = self.0.keys();
+        names.filter_map(move |setting| {
+            let name = setting.strip_prefix(start)?;
+            Some((name.to_owned(), setting.as_str()))
         })
     }
 
@@ -155,6 +164,10 @@ pub struct House {
     pub rollers_carry: usize,
     /// How many seconds a pyramid stays as it is at most.
     pub pyramids_wait: usize,
+    /// How long traps hold people, by their names and in milliseconds.
+    pub traps: BTreeMap<String, u32>,
+    /// The equipment to work out on, by name, on which one faces whichever way one likes.
+    pub turns_freely: BTreeSet<String>,
     /// How many cycles somebody may have rollers rest between two turns.
     pub slowest_rollers: i32,
     /// What may be put up behind rooms.
@@ -266,6 +279,8 @@ impl House {
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
+            traps: traps(settings),
+            turns_freely: turns_freely(settings),
             slowest_rollers: settings.number("hotel.rollers.speed.maximum", 100),
             adverts: AdvertCare {
                 hosts: settings.text("room.background.allowed_hosts", ""),
@@ -319,6 +334,18 @@ impl House {
             },
         }
     }
+}
+
+fn traps(settings: &Settings) -> BTreeMap<String, u32> {
+    let traps = settings.named("hotel.item.trap.");
+    let traps = traps.map(|(name, setting)| (name, settings.number(setting, 3000)));
+    traps.collect()
+}
+
+fn turns_freely(settings: &Settings) -> BTreeSet<String> {
+    let equipment = settings.named("hotel.furni.gym.forcerot.");
+    let is_free = equipment.filter(|(_, setting)| !settings.flag(setting, true));
+    is_free.map(|(name, _)| name).collect()
 }
 
 fn furniture_limits(settings: &Settings) -> FurnitureLimits {

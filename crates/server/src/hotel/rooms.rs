@@ -15,8 +15,8 @@ use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
-    Arrangement, Arrival, ChatRules, Command, Departure, ItemId, Layout, Pace, RollerRules, Room,
-    Rules, Settings, VisitId, WiredRules,
+    Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Layout, Pace, RollerRules,
+    Room, Rules, Settings, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -645,7 +645,7 @@ impl Hotel {
                 wired: self.wired_rules(),
                 lights: interior.lights,
                 seed: seed(room.id, now),
-                ..settings(room, interior.banned_words, &self.house)
+                ..settings(room, interior.banned_words, &self.house, self.gear())
             },
             interior.arrangement,
             Books::new(room.id, self.inbox.clone()),
@@ -938,8 +938,14 @@ fn seed(room: i32, now: Moment) -> u64 {
 }
 
 /// How a room runs, by its own settings and the hotel's.
-fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Settings {
+fn settings(
+    room: &RoomRecord,
+    banned_words: Vec<String>,
+    house: &House,
+    gear: Arc<Gear>,
+) -> Settings {
     Settings {
+        gear,
         walking: Rules {
             max_step_height: house.max_step_height,
             allow_falling: house.allows_falling,

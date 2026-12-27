@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 517 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 530 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 836 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 837 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1106,6 +1106,15 @@ loaded again after as many milliseconds as `customparams` says; pyramids, which 
 its owner hews at in the helmet of a viking; a whole totem, and boxes with an effect. The last two let their owner *have* an
 effect: `effect/table.rs` writes it down, together with a box being gone, and then they wear it.
 
+**What does something with whoever steps onto it** (`room/snares.rs`): a trap that is not in state `0` holds people for
+`hotel.item.trap.<name>` milliseconds; on a slope one has a snowboard; equipment to work out on is for one at a time, who faces
+as it does unless `hotel.furni.gym.forcerot.<name>` is off; a tile gives the effect that is set in it, or takes it away, if it
+is not for a higher rank; and a way out has the client go to the room it leads to, if one's walk ends on it.
+
+**What is heavy** (`room/heavy.rs`): a box that everybody can push one square further from where they are straight beside it,
+and a cannon. That is lit from beside its fuse and goes off a moment later. Whoever is on the three squares in front of it and
+is not the owner, nor somebody nobody can send away, is out of the room.
+
 Where this differs from the emulator, on purpose:
 
 | Thing | The emulator | Here |
@@ -1148,11 +1157,13 @@ Where this differs from the emulator, on purpose:
 | Water that a roller moves | has the edges it has had where it was, until something beside it changes | has those of where it is now |
 | A box with an effect, when the database fails halfway | is gone, or there although they have the effect | is as it was |
 | An effect that has run out and is had again from a totem | is taken away, and has to be asked for once more | is there anew at once |
+| Equipment that is moved from under somebody | never lets them turn again in this room | lets them turn as soon as they are off it |
+| A box that is pushed | slides at the end of the cycle | slides at once |
 | Clothing in a piece that is gone by then | is had all the same | is not |
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks and by the stone; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the list of effects somebody has, and choosing one from it; what is achieved by fireworks, by the stone, by building slopes and by working out; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 

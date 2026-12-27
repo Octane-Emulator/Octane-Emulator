@@ -57,16 +57,20 @@ impl<C: Client> Room<C> {
 
     /// Sends somebody to a square, to do something there.
     pub(super) fn go_and(&mut self, visit: VisitId, goal: Position, act: Act) {
-        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
-            return;
-        };
-        let may_go =
-            visitor.unit.may_walk() && visitor.cycles_to_go.is_none() && !visitor.is_travelling;
-        if may_go {
+        self.send(visit, goal);
+        if let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
+            && visitor.may_be_sent()
+            && visitor.unit.goal() == goal
+        {
+            visitor.intent = Some(Intent { goal, act });
+        }
+    }
+
+    /// Sends somebody to a square, if they can go anywhere.
+    pub(super) fn send(&mut self, visit: VisitId, goal: Position) {
+        let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
+        if let Some(visitor) = visitor.filter(|visitor| visitor.may_be_sent()) {
             self.ground.drive(&mut visitor.unit, goal);
-            if visitor.unit.goal() == goal {
-                visitor.intent = Some(Intent { goal, act });
-            }
         }
     }
 

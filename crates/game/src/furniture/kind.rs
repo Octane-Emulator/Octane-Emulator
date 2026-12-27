@@ -190,6 +190,14 @@ pub enum Tread {
     Count,
     /// It gives something to whoever stays for a while.
     Serve,
+    /// It holds whoever steps onto it for a while, unless its state is `0`.
+    Trap,
+    /// Whoever is on it is on a snowboard.
+    Slope,
+    /// People work out on it, facing as it does.
+    Exercise,
+    /// It gives the effect that is set in it, or takes that away.
+    Provide,
 }
 
 /// Whom a gate opens for.
@@ -263,6 +271,10 @@ pub enum Nature {
     EffectBox,
     /// Whoever wears a helmet of a viking, and owns it, hews at it.
     Runestone,
+    /// People push it about.
+    PuzzleBox,
+    /// It blows people out of the room.
+    Cannon,
     /// It takes along whatever is on it.
     Roller,
     /// A wired box, or `None` for one that does nothing here yet.
@@ -368,6 +380,8 @@ impl Nature {
         Some(match behaviour {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
+            "puzzle_box" => Self::PuzzleBox,
+            "cannon" => Self::Cannon,
             "sticky_pole" => Self::StickyPole,
             "external_image" => Self::Photo,
             "dimmer" => Self::Dimmer,
@@ -652,7 +666,13 @@ impl Kind {
         );
         let is_plaything =
             matches!(self.nature, Nature::ForPets(fixture) if fixture.is_plaything());
-        is_busy || is_plaything || matches!(self.tread, Tread::Plate { .. } | Tread::Costume)
+        is_busy
+            || is_plaything
+            || matches!(self.nature, Nature::Cannon)
+            || matches!(
+                self.tread,
+                Tread::Plate { .. } | Tread::Costume | Tread::Exercise
+            )
     }
 
     /// The state a piece begins in that has been saved in this one: a lamp is out, however it was left,
@@ -853,7 +873,13 @@ fn building(behaviour: &str) -> Option<Kind> {
             conduct: Conduct::Gate,
             ..PLAIN
         },
-        "multiheight" | "snowboard_slope" => Kind {
+        "snowboard_slope" => Kind {
+            tread: Tread::Slope,
+            conduct: Conduct::Lift,
+            has_heights: true,
+            ..PLAIN
+        },
+        "multiheight" => Kind {
             conduct: Conduct::Lift,
             has_heights: true,
             ..PLAIN
@@ -925,7 +951,14 @@ fn controls(behaviour: &str) -> Option<Kind> {
             nature: Nature::Roller,
             ..used_by(Usage::Nobody, hidden(FLAT))
         },
-        "gym_equipment" | "wf_room_linker" => used_by(Usage::Nobody, hidden(FLAT)),
+        "gym_equipment" => used_by(
+            Usage::Nobody,
+            Kind {
+                tread: Tread::Exercise,
+                ..hidden(FLAT)
+            },
+        ),
+        "wf_room_linker" => used_by(Usage::Nobody, hidden(FLAT)),
         "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => {
             used_by(Usage::Rights, doing(Conduct::Flip, PLAIN))
         }
@@ -1009,7 +1042,10 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
     Some(match behaviour {
         "ads_bg" => showing(Details::Values(Values::Advert), FLAT),
         "step_link" => showing(Details::Values(Values::Link), FLAT),
-        "tile_fxprovider_nfs" => showing(Details::Values(Values::Effect), FLAT),
+        "tile_fxprovider_nfs" => Kind {
+            tread: Tread::Provide,
+            ..showing(Details::Values(Values::Effect), FLAT)
+        },
         "football_gate" | "rentable_space" | "wf_highscore" => special(FLAT),
         "badge_display" => showing(Details::Badge, SOLID),
         "buildarea" => showing(Details::Values(Values::BuildArea), SOLID),
@@ -1078,6 +1114,10 @@ fn idle(behaviour: &str) -> Option<Kind> {
         "external_image" | "jukebox" | "wf_link" => SOLID,
         "musicdisc" => Kind { extra: 0, ..SOLID },
         "antenna" => PLAIN,
+        "trap" => Kind {
+            tread: Tread::Trap,
+            ..PLAIN
+        },
         "fireworks" => doing(Conduct::Explode, IDLE),
         "totem_leg" | "totem_planet" => doing(Conduct::Switch, IDLE),
         "fx_box" | "mystery_box" | "mystery_key" | "nest" | "room_o_matic" | "sticky_pole"

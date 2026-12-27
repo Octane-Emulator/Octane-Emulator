@@ -60,6 +60,8 @@ pub enum Departure {
     Idle,
     /// They were told to leave.
     Kicked,
+    /// A cannon went off in front of them.
+    Blown,
     /// The same user came in again.
     Replaced,
     /// They could not be shown to the others, and so did not come in.
@@ -71,7 +73,7 @@ impl Departure {
     /// then has to be shown the hotel view.
     #[must_use]
     pub const fn shows_hotel_view(self) -> bool {
-        matches!(self, Self::Door | Self::Idle | Self::Kicked)
+        matches!(self, Self::Door | Self::Idle | Self::Kicked | Self::Blown)
     }
 }
 
@@ -119,6 +121,11 @@ pub(super) struct Visitor<C> {
 }
 
 impl<C> Visitor<C> {
+    /// Whether they can be sent anywhere: they are free to walk, and not on their way out.
+    pub(super) const fn may_be_sent(&self) -> bool {
+        self.unit.may_walk() && self.cycles_to_go.is_none() && !self.is_travelling
+    }
+
     /// Sends them to a square they clicked.
     pub(super) fn walk(&mut self, ground: &mut Ground, to: Position) -> Walked {
         let is_free = self.unit.may_walk() && self.cycles_to_go.is_none() && !self.is_travelling;

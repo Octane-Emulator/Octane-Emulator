@@ -11,7 +11,7 @@ const BED_LENGTH: u32 = 2;
 /// How often somebody who may go anywhere looks for a square to go to before they let it be.
 const TRIES: u32 = 10;
 
-/// The ways to come up to somebody. Of two squares as near, the first is taken.
+/// The ways to come up to somebody, the straight ones first. Of two squares as near, the first is taken.
 const SIDES: [Direction; 8] = [
     Direction::South,
     Direction::North,
@@ -150,9 +150,28 @@ impl Ground {
     /// The square beside another that is nearest to whoever comes from elsewhere. Nobody else is on
     /// it: it may be the one they are on already.
     pub(super) fn square_beside(&self, other: Position, from: Position) -> Option<Position> {
-        SIDES
-            .into_iter()
-            .filter_map(|side| self.layout.step(other, side, 0))
+        self.nearest_beside(&SIDES, other, from)
+    }
+
+    /// The nearest square straight beside another where somebody can go, if there is one.
+    pub(super) fn square_straight_beside(
+        &self,
+        other: Position,
+        from: Position,
+    ) -> Option<Position> {
+        let straight = SIDES.split_at_checked(4)?.0;
+        self.nearest_beside(straight, other, from)
+    }
+
+    fn nearest_beside(
+        &self,
+        sides: &[Direction],
+        other: Position,
+        from: Position,
+    ) -> Option<Position> {
+        sides
+            .iter()
+            .filter_map(|&side| self.layout.step(other, side, 0))
             .filter(|&square| {
                 let is_free = self.layout.tile(square).is_some_and(|t| t.is_walkable());
                 is_free && (square == from || !self.occupied.contains(square))
