@@ -62,6 +62,18 @@ impl Holder {
         }
     }
 
+    /// The same where something is counted. Any it does not know is for furniture there.
+    #[must_use]
+    pub const fn counted(number: i32) -> Self {
+        match number {
+            1 => Self::User,
+            number => match Self::sent(number) {
+                Self::User => Self::Furni,
+                holder => holder,
+            },
+        }
+    }
+
     /// The number the client knows it by.
     #[must_use]
     pub const fn on_the_wire(self) -> i32 {

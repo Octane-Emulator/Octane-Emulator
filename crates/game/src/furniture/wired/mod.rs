@@ -1,9 +1,9 @@
 //! Wired: boxes that have a room do things by itself.
 //!
 //! The boxes that lie on one square work together. A **trigger** waits for something to happen, such as
-//! somebody walking onto a carpet. When it does, the **conditions** beside it say whether to go on,
-//! and if they do, the **effects** do something about it. **Extras** change how: one effect at a time,
-//! say, or no more than twice a second.
+//! somebody walking onto a carpet. When it does, **selectors** beside it find the furniture and the
+//! people it is to be about, the **conditions** say whether to go on, and if they do, the **effects** do
+//! something about it. **Extras** change how: one effect at a time, say, or no more than twice a second.
 //!
 //! This module is about a box by itself: [which there are](BoxKind), [how one is set](Setup), the
 //! [form](Form) people fill in to set it, and what they are [shown](sheet) of it. What happens when
@@ -11,22 +11,31 @@
 
 pub mod sheet;
 
+mod drawing;
 mod flight;
 mod form;
 mod kind;
 mod path;
+mod selector;
 mod setup;
+mod signal;
 mod source;
 mod variable;
 
 pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits};
-pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, TriggerKind};
+pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 pub use path::{Detour, Heading, Turn};
+pub use selector::{
+    Action, Area, Comparison, Filter, Relation, Selector, Sorts, Sought, Surroundings,
+};
 pub use setup::{
     Aspects, Beat, Check, Condition, Course, Deed, Delay, Effect, Extra, Flock, Keyword, Lift,
     LiftWay, Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally,
     Trigger, Watch,
 };
-pub use source::{FurniSource, Picks, Reach, UserSource};
+pub use signal::{Listening, Signal};
+pub use source::{FurniSource, Picks, Reach, Source, UserSource};
 pub use variable::{Holder, Variable};
+
+pub(crate) use setup::hundredths;

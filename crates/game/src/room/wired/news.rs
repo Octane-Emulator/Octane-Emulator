@@ -6,7 +6,7 @@
 use polaris_protocol::Packet;
 
 use super::moves::Slide;
-use super::{Wired, packet as wired_packet};
+use super::{Wired, packet as wired_packet, selection};
 use crate::floor::{Direction, Position};
 use crate::furniture::wired::Bend;
 use crate::furniture::{FloorItem, ItemId, packet};
@@ -37,6 +37,10 @@ pub(super) struct News {
     last_stack: u32,
     /// What is read, in the order it was written.
     lines: Vec<Words>,
+    /// Whether all of it comes of a line that somebody says.
+    is_answer: bool,
+    /// What is read once that line has been heard, for it took a signal to get to.
+    replies: Vec<Words>,
 }
 
 /// Something that moves otherwise than usual.
@@ -195,25 +199,48 @@ impl News {
         (slides, rides.map(|&(ride, _)| ride).collect())
     }
 
-    pub(super) fn words(&mut self, words: Words) {
-        self.lines.push(words);
+    /// Something to read, which a signal has a stack write or something else does.
+    pub(super) fn words(&mut self, words: Words, is_signalled: bool) {
+        if is_signalled && self.is_answer {
+            self.replies.push(words);
+        } else {
+            self.lines.push(words);
+        }
+    }
+
+    /// Whether all that follows comes of a line that somebody says.
+    pub(super) const fn answers(&mut self, is_answer: bool) {
+        self.is_answer = is_answer;
     }
 }
 
 impl<C: Client> Room<C> {
     /// Has a box light up, or go out again.
     pub(super) fn flash(&mut self, id: ItemId) {
+        self.light(id, "1", "0");
+    }
+
+    /// Has a selector light up that has looked, or go out again. One that leaves some of what the others have
+    /// found has colours of its own for that.
+    pub(super) fn flash_selector(&mut self, id: ItemId) {
+        let setup = self.wired.setup(id);
+        let selector = setup.and_then(|setup| selection::selector(setup));
+        if selector.is_some_and(|selector| selector.narrows) {
+            self.light(id, "4", "5");
+        } else {
+            self.light(id, "1", "2");
+        }
+    }
+
+    fn light(&mut self, id: ItemId, lit: &str, out: &str) {
         let cycle = self.wired.clock.cycle();
         let Some(memory) = self.wired.memory(id) else {
             return;
         };
         if memory.may_flash(cycle) {
-            let is_lit = self
-                .ground
-                .arrangement
-                .item(id)
-                .is_some_and(|item| item.state == "1");
-            let state = if is_lit { "0" } else { "1" };
+            let item = self.ground.arrangement.item(id);
+            let is_lit = item.is_some_and(|item| item.state == lit);
+            let state = if is_lit { out } else { lit };
             self.ground.arrangement.set_state(id, state.to_owned());
             self.wired.news.state(id);
         }
@@ -255,7 +282,8 @@ impl<C: Client> Room<C> {
 
     /// Tells everybody what there is to tell.
     pub(super) fn tell_news(&mut self) {
-        let news = std::mem::take(&mut self.wired.news);
+        let mut news = std::mem::take(&mut self.wired.news);
+        self.wired.news.replies = std::mem::take(&mut news.replies);
         let arrangement = &self.ground.arrangement;
         let changed = news.states.iter();
         let changed: Vec<_> = changed
@@ -274,7 +302,17 @@ impl<C: Client> Room<C> {
         if !(slides.is_empty() && rides.is_empty()) {
             self.tell(wired_packet::movements(&slides, &rides));
         }
-        for words in news.lines {
+        self.tell_words(news.lines);
+    }
+
+    /// A line has been heard. Tells people what it had stacks write that it reached through a signal.
+    pub(in crate::room) fn tell_replies(&mut self) {
+        let replies = std::mem::take(&mut self.wired.news.replies);
+        self.tell_words(replies);
+    }
+
+    fn tell_words(&mut self, lines: Vec<Words>) {
+        for words in lines {
             match words {
                 Words::Message(visit, packet) => {
                     if let Some(visitor) = self.visitor(visit) {

@@ -43,6 +43,7 @@ pub fn account(id: i32) -> Account {
         pose: Pose::default(),
         name_style: NameStyle::default(),
         favourite_group: None,
+        groups: Vec::new(),
         achievement_score: 0,
         respect: Respect::default(),
         joined: 0,

@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 349 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 369 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 375 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 379 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -836,6 +836,19 @@ piece faces on its way, whether it is seen to go on beyond where it lands, and w
 to where it goes and hops. Not every client can draw this, so each says when it comes in what it understands,
 and hears of nothing else.
 
+**Selectors look before anything else is done.** Each finds furniture or people, and what they find together is
+what the other boxes on the square can be about. Those that add something look first, in the order they lie in,
+then those that leave only some of it, and filters say last how much is left. One can be about what the others
+find, wherever it lies: they look for it ahead of their turn. One can ask those of other stacks, which may ask
+others again; a stack that is looking already is not asked twice. `seek.rs` holds what each finds, and
+`selection.rs` how it is put together.
+
+**A signal is something that happens.** An effect sends one through an antenna, with some furniture and people
+along, and whatever listens there goes off. All that comes of one comes before the next: the first stack to hear
+it is done, with those it signals itself, when the second hears anything. When time has a stack go off, what it
+sends arrives at once, in the middle of it. What a signal has a stack say to people is read after the line that
+had it sent, and everything else before.
+
 **What a box has learnt is not what it is set to.** Which way a piece was turned that goes back and forth, and
 which has moved in this cycle, is in the room's `Memory`. It is gone when the room closes or the box is set
 anew.
@@ -854,7 +867,10 @@ it, because the emulator and this are known to differ there: pieces that reach e
 square of a bot, and something happening in the very moment somebody gets to where furniture has taken them. The
 first two are in the tables of furniture and of running rooms, the third is below. `wired_throws.txt` is 201 more
 with groups, curves, throws and furniture that faces only some ways. In it no large piece faces a direction in
-between, for the same reason. Beyond that, two clients did the same 59 things in both hotels and were told the same, but for the order within one packet, and this:
+between, for the same reason. `wired_selectors.txt` holds the boxes that find, filter, count and signal, and
+`wired_finds.txt` 224 rooms in which they do: what lights up, what is said to whom, and how all of the
+furniture is after each click. It says nothing of how antennas are written down, which the emulator does at one
+time and not at another. Beyond that, two clients did the same 59 things in both hotels and were told the same, but for the order within one packet, and this:
 
 | Thing | The emulator | Here |
 |---|---|---|
@@ -877,11 +893,14 @@ between, for the same reason. Beyond that, two clients did the same 59 things in
 | The direction of a distance of nothing | is kept | is not, as it says nothing |
 | Something on a wall that is picked for a group | is moved about the floor's squares without anybody seeing it | is left out |
 | The number of a variable | may be in the digits of any script | is in those from 0 to 9 |
+| All furniture but some, of which a filter leaves the first | comes out of a hash set, so chance says which is first | comes by its number |
+| The delay of a selector | is written down as it was sent, and means nothing | is written down as none |
+| Something other than a signal that an effect has happen | is seen to in the middle of the stack | is when the stack is done |
 | Somebody who hops and sets off to walk | is told of again where they are, whether they get anywhere or not | is, if there is a way to go |
 
 Not here yet: what variables are worth, so that those a curve or a throw goes by are kept and shown and nothing
 else; having furniture fall, which a variable switches on; what is told of a throw on its way; whatever moves
-people but the teleporter; selectors, signals and links; what bots, games, scores, rewards and chests do; names for things in messages but the few
+people but the teleporter; links; finding whoever is in a team, or by a variable, or by a gesture they have just made; a filter that goes by one; what bots, games, scores, rewards and chests do; names for things in messages but the few
 of the first boxes, and the notice that a room's wired reads what is said; hiding the boxes of a room; and the
 menu for who may look into them, which goes by what the database says.
 

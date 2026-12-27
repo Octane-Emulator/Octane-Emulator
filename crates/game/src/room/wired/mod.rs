@@ -11,6 +11,10 @@
 //! everything that came of the first thing is done, not in the middle of it. Clients are told of it all
 //! [at the end](news).
 //!
+//! Among the effects there can be [selectors](selection), which [find](seek) the furniture and the people
+//! that the others [are about](sources), and one of them can have stacks go off that lie elsewhere, by a
+//! [signal](signals).
+//!
 //! # Furniture on the move
 //!
 //! Some [effects](movers) have furniture go somewhere, and it may run into people on its way, which is
@@ -39,7 +43,11 @@ mod news;
 mod packet;
 mod riders;
 mod run;
+mod seek;
+mod selection;
 mod setting;
+mod signals;
+mod sources;
 mod stack;
 mod teleport;
 mod triggers;
@@ -55,6 +63,7 @@ pub(super) use meter::Ration;
 use meter::{Chain, Meter};
 use news::News;
 pub(super) use setting::{DARK, is_box};
+use signals::Reception;
 use stack::Scene;
 use teleport::Traveller;
 
@@ -154,11 +163,20 @@ struct Placed {
     memory: Memory,
 }
 
+/// Effects that wait before they go off.
+#[derive(Debug)]
+struct Late {
+    scene: Scene,
+    effects: Vec<ItemId>,
+    /// The boxes without which none of them does anything any more.
+    needs: Vec<ItemId>,
+}
+
 /// Something that is to happen later.
 #[derive(Debug)]
 enum Job {
     /// Effects go off that have waited.
-    Act(Box<Scene>, Vec<ItemId>),
+    Act(Box<Late>),
     /// Somebody who is about to be taken somewhere stands still.
     Halt(Who, Position),
     /// They are there.
@@ -178,12 +196,15 @@ pub(super) struct Wired {
     clock: Clock,
     meter: Meter,
     chain: Chain,
+    reception: Reception,
     /// What is planned, by the pulse it is due in and then the order it was planned in.
     planned: BTreeMap<(u64, u64), Job>,
     next_plan: u64,
     /// What has happened while something else was being seen to.
     waiting: VecDeque<Event>,
     is_busy: bool,
+    /// Whether a signal arrives as soon as it is sent, which it does if time had something go off.
+    is_prompt: bool,
     news: News,
     /// How many times a stack has gone off, or tried to.
     last_firing: u64,
@@ -202,10 +223,12 @@ impl Wired {
             clock: Clock::new(),
             meter: Meter::default(),
             chain: Chain::default(),
+            reception: Reception::default(),
             planned: BTreeMap::new(),
             next_plan: 0,
             waiting: VecDeque::new(),
             is_busy: false,
+            is_prompt: false,
             news: News::default(),
             last_firing: 0,
             travellers: BTreeMap::new(),
@@ -326,12 +349,21 @@ impl<C: Client> Room<C> {
             return false;
         }
         if self.wired.is_busy {
-            if self.wired.waiting.len() < MOST_WAITING {
+            if self.wired.is_prompt && event.signal.is_some() {
+                self.wired.is_prompt = false;
+                let chain = self.wired.chain;
+                self.see_through(&event);
+                self.wired.chain = chain;
+                self.wired.is_prompt = true;
+            } else if self.wired.waiting.len() < MOST_WAITING {
                 self.wired.waiting.push_back(event);
             }
             return false;
         }
-        self.see_to(|room| room.set_off(&event))
+        self.wired.news.answers(event.cause == Cause::Said);
+        let hides_line = self.see_to(|room| room.set_off(&event));
+        self.wired.news.answers(false);
+        hides_line
     }
 
     /// Sees to one thing, and to all that comes of it. Then everybody is told.
@@ -339,14 +371,30 @@ impl<C: Client> Room<C> {
         self.wired.is_busy = true;
         self.wired.chain = Chain::default();
         let outcome = what(self);
+        self.wired.is_prompt = false;
         while let Some(event) = self.wired.waiting.pop_front() {
-            self.set_off(&event);
+            if event.signal.is_some() {
+                self.see_through(&event);
+            } else {
+                self.set_off(&event);
+            }
         }
         self.wired.is_busy = false;
+        self.wired.reception.forget_chains();
         if self.wired.has_news() {
             self.tell_news();
         }
         outcome
+    }
+
+    /// Sees to a signal, and to all that comes of it before anything that waits already.
+    fn see_through(&mut self, signal: &Event) {
+        let others = std::mem::take(&mut self.wired.waiting);
+        self.set_off(signal);
+        while let Some(event) = self.wired.waiting.pop_front() {
+            self.set_off(&event);
+        }
+        self.wired.waiting = others;
     }
 
     /// Has every trigger go off that has waited for this. Says whether one of them keeps a line from being
@@ -384,14 +432,7 @@ impl<C: Client> Room<C> {
     fn start(&mut self, trigger: ItemId, event: Event) -> bool {
         self.wired.chain = Chain::default();
         let firing = self.wired.next_firing();
-        self.go_off(&Scene {
-            trigger,
-            event,
-            is_called: false,
-            is_negated: false,
-            depth: 0,
-            firing,
-        })
+        self.go_off(Scene::new(trigger, event, firing))
     }
 
     /// Lets some cycles go by: what has waited happens, and triggers go off that wait for a time.
@@ -426,7 +467,10 @@ impl<C: Client> Room<C> {
             let is_due =
                 trigger.is_some_and(|trigger| placed.memory.is_due(trigger, &self.wired.clock));
             if is_due && self.wired.meter.admits(Cause::Time, false) {
-                self.see_to(|room| room.start(id, Event::new(Cause::Time, None)));
+                self.see_to(|room| {
+                    room.wired.is_prompt = true;
+                    room.start(id, Event::new(Cause::Time, None))
+                });
             }
         }
     }
@@ -434,10 +478,13 @@ impl<C: Client> Room<C> {
     /// Does what was planned.
     fn finish(&mut self, job: Job) {
         match job {
-            Job::Act(scene, effects) => {
-                let is_there = self.wired.setup(scene.trigger).is_some();
-                if is_there {
-                    self.see_to(|room| room.act_late(&scene, &effects));
+            Job::Act(late) => {
+                let is_there = |id: &ItemId| self.wired.setup(*id).is_some();
+                if is_there(&late.scene.trigger) && late.needs.iter().all(is_there) {
+                    self.see_to(|room| {
+                        room.wired.is_prompt = true;
+                        room.act_late(&late.scene, &late.effects);
+                    });
                 }
             }
             Job::Halt(who, to) => self.halt_traveller(who, to),

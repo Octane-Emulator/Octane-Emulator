@@ -67,6 +67,7 @@ pub use wired::{Census, Understanding, WiredPass, WiredRules};
 
 use crate::floor::{Layout, Position};
 use crate::furniture::placing::Limits;
+use crate::furniture::wired::Action;
 use crate::furniture::{Arrangement, Owner, packet as furniture_packet};
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
@@ -237,6 +238,7 @@ impl<C: Client> Room<C> {
             intent: None,
             glance: None,
             wired: arrival.wired,
+            lately: None,
             understands: arrival.understands,
             ration: Ration::default(),
             leaps: false,
@@ -406,14 +408,19 @@ impl<C: Client> Room<C> {
 
             let from = visitor.unit.position();
             let was_seated = visitor.is_seated();
+            let was_down = was_seated || visitor.is_lying();
             if self.ground.step(&mut visitor.unit) {
                 records.extend(visitor.unit.report(self.wired.now()));
             }
             if visitor.is_seated() && !was_seated {
                 news.extend(visitor.bearing.stop_dancing(unit));
+                visitor.lately = Some((Action::Sit, self.wired.now()));
             }
             let now_at = visitor.unit.position();
             if now_at != from {
+                if was_down {
+                    visitor.lately = Some((Action::Stand, self.wired.now()));
+                }
                 if visitor.idleness.stir() {
                     news.push(packet::user_idle(unit, false));
                 }

@@ -103,8 +103,21 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let rank = rank(conn, &mut row)?;
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
-    let favourites = estate::favourites(conn, user)?;
-    account(&mut row, rank, chat, navigator, favourites).map(Some)
+    let account = account(&mut row, rank, chat, navigator)?;
+    Ok(Some(Account {
+        favourites: estate::favourites(conn, user)?,
+        groups: groups(conn, user)?,
+        ..account
+    }))
+}
+
+/// The groups somebody is in, and has not only asked to be.
+fn groups(conn: &mut Conn, user: i32) -> Result<Vec<i32>, StoreError> {
+    Ok(conn.exec(
+        "SELECT DISTINCT guild_id FROM guilds_members WHERE user_id = ? AND level_id < 3 \
+         ORDER BY guild_id LIMIT 100",
+        (user,),
+    )?)
 }
 
 /// One row of it all. The user comes first: a name that their settings use as well is then theirs.
@@ -224,12 +237,12 @@ pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result
     )?)
 }
 
+/// All of an account but the lists that go with it.
 fn account(
     row: &mut Columns,
     rank: Rank,
     chat: ChatRecord,
     navigator: Personal,
-    favourites: Vec<i32>,
 ) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
@@ -243,7 +256,7 @@ fn account(
         },
         rank,
         home_room: row.get("home_room")?,
-        favourites,
+        favourites: Vec::new(),
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
             background: row.get("background_id")?,
@@ -262,6 +275,7 @@ fn account(
             .get::<Option<i32>>("group_id")?
             .map(|id| row.get("group_name").map(|name| Group { id, name }))
             .transpose()?,
+        groups: Vec::new(),
         achievement_score: row.get("achievement_score")?,
         respect: Respect {
             received: row.get("respects_received")?,

@@ -59,7 +59,7 @@ pub enum Shown {
     Number,
     /// What comes before a semicolon.
     BeforeSemicolon,
-    /// Whether it is lit: `1` if that is its state, and `0` if it is anything else.
+    /// Whether it is lit, and in which colour: a state from `1` up to `5`, and `0` if it is anything else.
     Lamp,
     /// Something in a format of its own, which is not written yet.
     Special,
@@ -116,6 +116,8 @@ pub enum Nature {
     ForPets(PetFixture),
     /// A switch that keeps the pets of the room from strolling about while it is on.
     PetStop,
+    /// An antenna, which signals come to.
+    Antenna,
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
 }
@@ -152,6 +154,7 @@ impl Nature {
         Some(match behaviour {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
+            "antenna" => Self::Antenna,
             "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),
             "pet_food" => Self::ForPets(PetFixture::Food),
@@ -368,6 +371,15 @@ impl Kind {
             .map(|(behaviour, _)| Self::named(behaviour))
             .next()
             .unwrap_or(PLAIN)
+    }
+
+    /// The state a piece begins in that has been saved in this one: a lamp is out, however it was left.
+    #[must_use]
+    pub fn begins_in(self, saved: String) -> String {
+        if self.shown == Shown::Lamp {
+            return "0".to_owned();
+        }
+        saved
     }
 
     /// The kind a behaviour's name stands for. A name nobody knows is plain furniture.
@@ -711,10 +723,10 @@ fn idle(behaviour: &str) -> Option<Kind> {
         "breeding_nest" => FLAT,
         "colorwheel" | "external_image" | "jukebox" | "wf_link" => SOLID,
         "musicdisc" => Kind { extra: 0, ..SOLID },
-        "antenna" | "effect_toggle" | "fireworks" | "fx_box" | "handitem" | "handitem_tile"
-        | "mystery_box" | "mystery_key" | "nest" | "room_o_matic" | "sticky_pole" | "tent"
-        | "totem_head" | "totem_leg" | "totem_planet" | "viking_cotie" | "water_can"
-        | "wf_blob" => IDLE,
+        "antenna" => PLAIN,
+        "effect_toggle" | "fireworks" | "fx_box" | "handitem" | "handitem_tile" | "mystery_box"
+        | "mystery_key" | "nest" | "room_o_matic" | "sticky_pole" | "tent" | "totem_head"
+        | "totem_leg" | "totem_planet" | "viking_cotie" | "water_can" | "wf_blob" => IDLE,
         name if name.starts_with("wf_ui_") => SOLID,
         _ => return None,
     })

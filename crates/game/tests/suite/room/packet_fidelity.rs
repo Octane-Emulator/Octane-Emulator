@@ -151,6 +151,7 @@ fn profile(line: &mut Fields) -> Profile {
         favourite_group: Some(group).filter(|group| group.id != 0),
         // Written at the end of the line, after the unit.
         group_role: GroupRole::None,
+        groups: Vec::new(),
         achievement_score,
         badge_rank,
     }

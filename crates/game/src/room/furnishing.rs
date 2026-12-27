@@ -14,6 +14,7 @@ use super::wired::{Cause, DARK, Event, Who, is_box};
 use super::{Room, packet as room_packet};
 use crate::floor::{Direction, Position, TileState};
 use crate::furniture::placing::{Refusal, Site};
+use crate::furniture::wired::Action;
 use crate::furniture::{Conduct, FloorItem, Item, ItemId, Nature, WallItem, WallPlace, packet};
 use crate::walking::{Occupied, Status};
 
@@ -319,7 +320,16 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn use_floor_item(&mut self, visit: VisitId, mut used: FloorItem) {
+    fn use_floor_item(&mut self, visit: VisitId, used: FloorItem) {
+        let id = used.item.id;
+        let is_antenna = used.item.definition.kind.nature == Nature::Antenna;
+        self.put_to_use(visit, used);
+        if is_antenna {
+            self.touch_antenna(visit, id);
+        }
+    }
+
+    fn put_to_use(&mut self, visit: VisitId, mut used: FloorItem) {
         let squares: Vec<Position> = used.footprint().collect();
         let conduct = used.item.definition.kind.conduct;
         let states = match conduct {
@@ -412,6 +422,7 @@ impl<C: Client> Room<C> {
         let now = self.wired.now();
         let mut records = Vec::new();
         let mut stopped = Vec::new();
+        let mut settled = Vec::new();
         let people = self
             .visitors
             .iter_mut()
@@ -430,10 +441,14 @@ impl<C: Client> Room<C> {
                 }
             } else {
                 let was_seated = unit.status(Status::Sit).is_some();
+                let was_lying = unit.status(Status::Lay).is_some();
                 self.ground.settle(unit);
                 records.extend(unit.report(now));
                 if unit.status(Status::Sit).is_some() && !was_seated {
                     stopped.extend(bearing.stop_dancing(unit.id()));
+                    settled.push((who, Action::Sit));
+                } else if unit.status(Status::Lay).is_some() && !was_lying {
+                    settled.push((who, Action::Lie));
                 }
             }
         }
@@ -445,6 +460,12 @@ impl<C: Client> Room<C> {
             if squares.contains(&unit.position()) && !except.contains(&who) {
                 self.ground.settle(unit);
                 records.extend(unit.report(now));
+            }
+        }
+        for visitor in &mut self.visitors {
+            let who = Who::Visitor(visitor.visit);
+            if let Some(&(_, action)) = settled.iter().find(|(settled, _)| *settled == who) {
+                visitor.lately = Some((action, now));
             }
         }
         for packet in stopped {

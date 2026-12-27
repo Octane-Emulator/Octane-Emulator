@@ -239,6 +239,7 @@ fn profile(who: usize) -> Profile {
         name_style: NameStyle::default(),
         favourite_group: None,
         group_role: GroupRole::None,
+        groups: Vec::new(),
         achievement_score: 0,
         badge_rank: None,
     }

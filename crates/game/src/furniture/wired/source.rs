@@ -12,9 +12,9 @@ pub enum FurniSource {
     Picked,
     /// What was picked for the box as the second lot, where it has two.
     SecondPicks,
-    /// What a selector finds. There are none yet, and nothing is found.
+    /// What selectors find.
     Selector,
-    /// What came along with a signal. There are none yet, and nothing comes.
+    /// What came along with a signal.
     Signal,
 }
 
@@ -55,9 +55,9 @@ pub enum UserSource {
     Reached,
     /// Whom somebody has clicked. No trigger here waits for that yet.
     Clicked,
-    /// Whom a selector finds. There are none yet, and nobody is found.
+    /// Whom selectors find.
     Selector,
-    /// Who came along with a signal. There are none yet, and nobody comes.
+    /// Who came along with a signal.
     Signal,
 }
 
@@ -85,6 +85,21 @@ impl UserSource {
             Self::Selector => 200,
             Self::Signal => 201,
         }
+    }
+}
+
+/// Where a box that can be about either finds the people or the furniture it is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// It is about people.
+    People(UserSource),
+    /// It is about furniture.
+    Furni(FurniSource),
+}
+
+impl Default for Source {
+    fn default() -> Self {
+        Self::People(UserSource::Trigger)
     }
 }
 

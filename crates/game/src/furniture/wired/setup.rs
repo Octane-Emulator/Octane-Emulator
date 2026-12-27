@@ -6,7 +6,9 @@
 use super::flight::{Curve, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::path::{Detour, Heading, Turn};
-use super::source::{FurniSource, Picks, Reach, UserSource};
+use super::selector::{Comparison, Filter, Selector, Sought};
+use super::signal::{Listening, Signal};
+use super::source::{FurniSource, Picks, Reach, Source, UserSource};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
 
@@ -21,6 +23,8 @@ pub enum Setup {
     Condition(Condition),
     /// An extra.
     Extra(Extra),
+    /// A selector.
+    Selector(Selector),
 }
 
 /// What a trigger waits for.
@@ -49,6 +53,8 @@ pub enum Trigger {
     Leaves(String),
     /// A piece of furniture that wired moves runs into somebody.
     Collides,
+    /// A signal comes to an antenna.
+    Signalled(Listening),
 }
 
 /// What somebody has to say.
@@ -277,6 +283,13 @@ pub enum Deed {
         /// The direction it goes in.
         way: Direction,
     },
+    /// It sends a signal to antennas, for the triggers that listen to them.
+    Signal {
+        /// The signal.
+        signal: Signal,
+        /// Whether it does so when the conditions are not met.
+        is_negative: bool,
+    },
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -440,6 +453,13 @@ impl Lift {
     }
 }
 
+/// A height in hundredths, as near as it can be from the floor to the highest there is.
+pub(crate) fn hundredths(height: f64) -> u16 {
+    let height = to_hundredths(height.clamp(0.0, f64::from(Lift::HIGHEST) / 100.0));
+    let digits = format!("{height:.2}").replace('.', "");
+    digits.parse().unwrap_or_default()
+}
+
 /// A height that is not below the floor to the nearest hundredth, and up from half way.
 ///
 /// It goes by how the height is written and not by what it is to the last bit, as the reference
@@ -590,6 +610,17 @@ pub enum Check {
         /// Whether it has to be so for all of the first.
         quantifier: Quantifier,
     },
+    /// Whether so much furniture or so many people have been found.
+    Count {
+        /// Fewer than the number, as many or more.
+        comparison: Comparison,
+        /// The number.
+        quantity: u8,
+        /// Whom or what it counts.
+        of: Source,
+        /// The furniture that was picked, which is remembered though it counts something else.
+        items: Vec<ItemId>,
+    },
 }
 
 /// Whether something has to be so for all or for any.
@@ -702,6 +733,8 @@ pub enum Extra {
     Curve(Curve),
     /// Furniture that is moved is thrown.
     Throw(Throw),
+    /// Only some of what the selectors have found is left.
+    Filter(Filter),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -815,6 +848,11 @@ impl Setup {
                 check: Check::fresh(what, is_negated),
             }),
             BoxKind::Extra(kind) => Self::Extra(Extra::fresh(kind)),
+            BoxKind::Selector(kind) => Self::Selector(Selector {
+                narrows: false,
+                inverts: false,
+                seeks: Sought::fresh(kind),
+            }),
         }
     }
 
@@ -829,6 +867,7 @@ impl Setup {
                 is_negated: condition.is_negated,
             },
             Self::Extra(extra) => BoxKind::Extra(extra.kind()),
+            Self::Selector(selector) => BoxKind::Selector(selector.seeks.kind()),
         }
     }
 
@@ -844,6 +883,9 @@ impl Setup {
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.iter().any(|(item, _)| *item == id)
                 }
+                Trigger::Signalled(listening) => {
+                    has(&listening.antennas) || listening.channel == id.get()
+                }
                 _ => false,
             },
             Self::Effect(effect) => effect.deed.mentions(id),
@@ -853,6 +895,7 @@ impl Setup {
                 Check::Stands { picks, .. }
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => has(picks),
+                Check::Count { items, .. } => items.contains(&id),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } => false,
             },
             Self::Extra(extra) => match extra {
@@ -861,6 +904,7 @@ impl Setup {
                 Extra::Throw(throw) => throw.items.contains(&id),
                 _ => false,
             },
+            Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
         }
     }
 
@@ -875,6 +919,7 @@ impl Setup {
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.retain(|(item, _)| *item != id);
                 }
+                Trigger::Signalled(listening) => listening.forget(id),
                 _ => {}
             },
             Self::Effect(effect) => effect.deed.forget(id),
@@ -887,6 +932,7 @@ impl Setup {
                 Check::Stands { picks, .. }
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => drop_from(picks),
+                Check::Count { items, .. } => items.retain(|item| *item != id),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } => {}
             },
             Self::Extra(extra) => match extra {
@@ -895,6 +941,11 @@ impl Setup {
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
                 _ => {}
             },
+            Self::Selector(selector) => {
+                if let Some(picks) = selector.seeks.picks_mut() {
+                    drop_from(picks);
+                }
+            }
         }
     }
 }
@@ -916,6 +967,7 @@ impl Trigger {
             TriggerKind::Enters => Self::Enters(String::new()),
             TriggerKind::Leaves => Self::Leaves(String::new()),
             TriggerKind::Collides => Self::Collides,
+            TriggerKind::Signalled => Self::Signalled(Listening::default()),
         }
     }
 
@@ -935,6 +987,7 @@ impl Trigger {
             Self::Enters(_) => TriggerKind::Enters,
             Self::Leaves(_) => TriggerKind::Leaves,
             Self::Collides => TriggerKind::Collides,
+            Self::Signalled(_) => TriggerKind::Signalled,
         }
     }
 }
@@ -994,6 +1047,10 @@ impl Deed {
                 picks,
                 way: Direction::North,
             },
+            EffectKind::Signal | EffectKind::SignalOtherwise => Self::Signal {
+                signal: Signal::default(),
+                is_negative: kind == EffectKind::SignalOtherwise,
+            },
         }
     }
 
@@ -1022,6 +1079,10 @@ impl Deed {
             Self::Raise { .. } => EffectKind::Raise,
             Self::MoveTogether(_) => EffectKind::MoveTogether,
             Self::StepTogether { .. } => EffectKind::StepTogether,
+            Self::Signal {
+                is_negative: false, ..
+            } => EffectKind::Signal,
+            Self::Signal { .. } => EffectKind::SignalOtherwise,
         }
     }
 
@@ -1033,6 +1094,9 @@ impl Deed {
                 is_negative: true,
                 ..
             } | Self::Call {
+                is_negative: true,
+                ..
+            } | Self::Signal {
                 is_negative: true,
                 ..
             }
@@ -1079,6 +1143,9 @@ impl Deed {
             | Self::StepTogether { picks, .. } => picks.items.contains(&id),
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
+            Self::Signal { signal, .. } => {
+                signal.antennas.items.contains(&id) || signal.furni.items.contains(&id)
+            }
             Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => false,
         }
     }
@@ -1099,6 +1166,10 @@ impl Deed {
             | Self::StepTogether { picks, .. } => picks.items.retain(|item| *item != id),
             Self::Restore(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
             Self::Patrol(patrol) => patrol.courses.retain(|course| course.id != id),
+            Self::Signal { signal, .. } => {
+                signal.antennas.items.retain(|item| *item != id);
+                signal.furni.items.retain(|item| *item != id);
+            }
             Self::ResetTimers | Self::Say { .. } | Self::Kick { .. } => {}
         }
     }
@@ -1116,6 +1187,12 @@ impl Check {
             most: one.max(other),
             users,
         }
+    }
+
+    /// As near to this many as can be counted.
+    #[must_use]
+    pub fn quantity(number: i32) -> u8 {
+        u8::try_from(number.clamp(0, 100)).unwrap_or_default()
     }
 
     fn fresh(kind: CheckKind, is_negated: bool) -> Self {
@@ -1150,6 +1227,12 @@ impl Check {
                 others: Picks::default(),
                 quantifier: Quantifier::All,
             },
+            CheckKind::Count => Self::Count {
+                comparison: Comparison::Equal,
+                quantity: 0,
+                of: Source::default(),
+                items: Vec::new(),
+            },
         }
     }
 
@@ -1163,6 +1246,7 @@ impl Check {
             Self::After(_) => CheckKind::After,
             Self::Crowd { .. } => CheckKind::Crowd,
             Self::Alike { .. } => CheckKind::Alike,
+            Self::Count { .. } => CheckKind::Count,
         }
     }
 }
@@ -1197,6 +1281,8 @@ impl Extra {
             ExtraKind::Physics => Self::Physics(Physics::default()),
             ExtraKind::Curve => Self::Curve(Curve::default()),
             ExtraKind::Throw => Self::Throw(Throw::default()),
+            ExtraKind::FilterFurni => Self::Filter(Filter::new(false)),
+            ExtraKind::FilterPeople => Self::Filter(Filter::new(true)),
         }
     }
 
@@ -1213,6 +1299,10 @@ impl Extra {
             Self::Physics(_) => ExtraKind::Physics,
             Self::Curve(_) => ExtraKind::Curve,
             Self::Throw(_) => ExtraKind::Throw,
+            Self::Filter(Filter {
+                of_people: false, ..
+            }) => ExtraKind::FilterFurni,
+            Self::Filter(_) => ExtraKind::FilterPeople,
         }
     }
 

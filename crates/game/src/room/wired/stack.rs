@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use super::Wired;
 use super::event::Event;
+use super::selection::Selection;
 use crate::floor::Position;
 use crate::furniture::wired::{
     Bend, Condition, Effect, Extra, Family, Physics, Reach, Setup, Shape, Tally, Throw, Trigger,
@@ -29,11 +30,30 @@ pub(super) struct Scene {
     pub(super) depth: u32,
     /// Which time it is that a stack goes off. No other has the same number.
     pub(super) firing: u64,
+    /// What the selectors beside it have found.
+    pub(super) selection: Selection,
 }
 
-/// The conditions, the effects and the extras on one square, from the floor up.
+impl Scene {
+    /// A trigger that something has set off by itself.
+    pub(super) fn new(trigger: ItemId, event: Event, firing: u64) -> Self {
+        let depth = event.signal.as_ref().map_or(0, |signal| signal.depth);
+        Self {
+            trigger,
+            event,
+            is_called: false,
+            is_negated: false,
+            depth,
+            firing,
+            selection: Selection::default(),
+        }
+    }
+}
+
+/// The selectors, the conditions, the effects and the extras on one square, from the floor up.
 #[derive(Debug, Default)]
 pub(super) struct Stack {
+    pub(super) selectors: Vec<Laid>,
     pub(super) conditions: Vec<Laid>,
     pub(super) effects: Vec<Laid>,
     pub(super) extras: Vec<Laid>,
@@ -53,6 +73,7 @@ impl Stack {
         for (item, setup) in laid {
             let boxes = match setup.kind().family() {
                 Family::Trigger => continue,
+                Family::Selector => &mut stack.selectors,
                 Family::Condition => &mut stack.conditions,
                 Family::Effect => &mut stack.effects,
                 Family::Extra => &mut stack.extras,
@@ -62,15 +83,27 @@ impl Stack {
         stack
     }
 
-    /// How much work it is.
+    /// Whether it does anything, if only to find something.
+    pub(super) fn acts(&self) -> bool {
+        !(self.effects.is_empty() && self.selectors.is_empty())
+    }
+
+    /// The boxes an effect needs that waits: if one of them is gone by then it does nothing.
+    pub(super) fn essentials(&self) -> Vec<ItemId> {
+        let boxes = self.conditions.iter().chain(&self.effects);
+        boxes.chain(&self.selectors).map(|&(id, _)| id).collect()
+    }
+
+    /// How much work it is, but for what the selectors find.
     pub(super) fn work(&self, depth: u32) -> u32 {
         let effects = self.effects.iter().filter_map(|(_, setup)| effect(setup));
         let effects: u32 = effects
             .map(|effect| if effect.delay.is_some() { 7 } else { 3 })
             .sum();
-        let conditions = u32::try_from(self.conditions.len()).unwrap_or(u32::MAX);
+        let many = |boxes: &[Laid]| u32::try_from(boxes.len()).unwrap_or(u32::MAX);
         effects
-            .saturating_add(conditions)
+            .saturating_add(many(&self.conditions))
+            .saturating_add(many(&self.selectors).saturating_mul(2))
             .saturating_add(1 + depth * 2)
     }
 

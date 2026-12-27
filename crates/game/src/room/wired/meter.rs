@@ -29,6 +29,9 @@ pub(super) const CALL: u32 = 10;
 /// How many stacks may go off because of one that did.
 const STACKS_IN_A_CHAIN: u32 = 500;
 
+/// How much furniture and how many people they may be about, all together.
+const TARGETS_IN_A_CHAIN: u32 = 25_000;
+
 /// Counts what wired does in a second.
 #[derive(Debug, Default)]
 pub(super) struct Meter {
@@ -75,6 +78,11 @@ impl Meter {
         count(&mut self.by_wired, 1, BY_WIRED)
     }
 
+    /// Whether there would be time left for so much work.
+    pub(super) const fn has_time_for(&self, work: u32) -> bool {
+        self.work.saturating_add(work) <= WORK
+    }
+
     /// Whether there is time left for so much work.
     pub(super) const fn admits_work(&mut self, work: u32) -> bool {
         count(&mut self.work, work, WORK)
@@ -93,12 +101,25 @@ const fn count(so_far: &mut u32, more: u32, most: u32) -> bool {
 
 /// Counts the stacks that go off because of one that did.
 #[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Chain(u32);
+pub(super) struct Chain {
+    stacks: u32,
+    targets: u32,
+    is_at_an_end: bool,
+}
 
 impl Chain {
-    /// Whether one more may.
-    pub(super) const fn admits(&mut self) -> bool {
-        count(&mut self.0, 1, STACKS_IN_A_CHAIN)
+    /// Whether one was too many already.
+    pub(super) const fn is_at_an_end(self) -> bool {
+        self.is_at_an_end
+    }
+
+    /// Whether one more may go off that is about so many. If not, no other may either.
+    pub(super) fn admits(&mut self, targets: usize) -> bool {
+        let targets = u32::try_from(targets).unwrap_or(u32::MAX);
+        let is_admitted = count(&mut self.stacks, 1, STACKS_IN_A_CHAIN)
+            && count(&mut self.targets, targets, TARGETS_IN_A_CHAIN);
+        self.is_at_an_end |= !is_admitted;
+        is_admitted
     }
 }
 

@@ -62,6 +62,7 @@ const PICK_UP: Header = Header::new(3456);
 const INVENTORY_FROM_OUTSIDE: Header = Header::new(3500);
 const BOTS: Header = Header::new(3848);
 const IGNORED_USERS: Header = Header::new(3878);
+const SET_SELECTOR: Header = Header::new(3883);
 /// What a client asks in place of [`ROOM_FLOOR`] for the first room it is shown.
 const FIRST_FLOOR: Header = Header::new(3898);
 const RELEASE: Header = Header::new(4000);
@@ -93,7 +94,7 @@ const COLOUR_LENGTH: usize = 32;
 pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
-        TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA => {
+        TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR => {
             Some(Duration::from_millis(200))
         }
         OPEN_BOX => Some(Duration::from_millis(250)),
@@ -289,10 +290,9 @@ impl Request {
             // client has the number of what is on a wall negated.
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
             OPEN_BOX => Self::OpenBox(ItemId::new(body.read_i32()?)),
-            SET_TRIGGER => form(&mut body, Family::Trigger)?,
-            SET_EFFECT => form(&mut body, Family::Effect)?,
-            SET_CONDITION => form(&mut body, Family::Condition)?,
-            SET_EXTRA => form(&mut body, Family::Extra)?,
+            SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR => {
+                form(&mut body, family(header))?
+            }
             BOTS => Self::Bots,
             PLACE_BOT => Self::PlaceBot(bot(&mut body)?, position(&mut body)?),
             MOVE_BOT => Self::MoveBot(
@@ -361,6 +361,17 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
         return Ok(Some(Request::Regime(request)));
     }
     Ok(EstateRequest::read(header, body)?.map(Request::Estate))
+}
+
+/// Which boxes the form is for that comes in a packet.
+const fn family(header: Header) -> Family {
+    match header {
+        SET_TRIGGER => Family::Trigger,
+        SET_CONDITION => Family::Condition,
+        SET_EXTRA => Family::Extra,
+        SET_SELECTOR => Family::Selector,
+        _ => Family::Effect,
+    }
 }
 
 /// A form for a wired box, after which box it is for.

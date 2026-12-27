@@ -7,6 +7,9 @@
 //! Whatever is wrong in one text is wrong with that box alone: what cannot be made out is as it is on
 //! a box that nobody has set.
 
+mod finding;
+mod signal;
+
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
     Aspects, Beat, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay, Detour,
@@ -206,6 +209,98 @@ struct Text {
     time_token: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     distance_token: Option<String>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    filter_existing: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invert: Option<bool>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    root_x: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    root_y: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    width: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    height: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_type: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    match_state: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    picked_furni_ids: Option<Vec<i32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_offset_x: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_offset_y: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tile_offsets: Option<Vec<Vec<i32>>>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    comparison: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selection_type: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    entity_type: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    team_type: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    action_ids: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selected_action: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sign_filter_enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sign_id: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dance_filter_enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dance_id: Option<i32>,
+
+    #[serde(rename = "namesText", skip_serializing_if = "Option::is_none")]
+    names: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hand_item_id: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    group_type: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selected_group_id: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    intersect: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pick_count: Option<i32>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quantity: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_group: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    amount: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    amount_from_variable: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    amount_target: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    amount_variable_id: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    random_pick: Option<bool>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    channel: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    antenna_source: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    forward_item_ids: Option<Vec<i32>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    furni_forward: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    user_forward: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    signal_per_furni: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    signal_per_user: Option<bool>,
 }
 
 /// Two boxes have a field of this name: whether it matters which way furniture faces, and which way it
@@ -280,6 +375,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
             check: source.check(what, is_negated),
         }),
         BoxKind::Extra(kind) => Setup::Extra(source.extra(kind)),
+        BoxKind::Selector(kind) => Setup::Selector(source.selector(kind)),
     })
 }
 
@@ -297,6 +393,7 @@ pub fn write(setup: &Setup) -> String {
         },
         Setup::Condition(condition) => Text::of_check(&condition.check),
         Setup::Extra(extra) => Text::of_extra(extra),
+        Setup::Selector(selector) => Text::of_selector(selector),
     };
     serde_json::to_string(&text).unwrap_or_default()
 }
@@ -503,6 +600,7 @@ impl Source<'_> {
             TriggerKind::Enters => Trigger::Enters(self.name()),
             TriggerKind::Leaves => Trigger::Leaves(self.name()),
             TriggerKind::Collides => Trigger::Collides,
+            TriggerKind::Signalled => Trigger::Signalled(self.listening()),
         }
     }
 
@@ -518,7 +616,9 @@ impl Source<'_> {
             EffectKind::Shift
             | EffectKind::Raise
             | EffectKind::MoveTogether
-            | EffectKind::StepTogether => ("", 0),
+            | EffectKind::StepTogether
+            | EffectKind::Signal
+            | EffectKind::SignalOtherwise => ("", 0),
             // This one was its delay and nothing else.
             EffectKind::ResetTimers => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -719,6 +819,10 @@ impl Source<'_> {
                     _ => Direction::North,
                 },
             },
+            EffectKind::Signal | EffectKind::SignalOtherwise => Deed::Signal {
+                signal: self.signal(),
+                is_negative: kind == EffectKind::SignalOtherwise,
+            },
         };
         Effect {
             delay: self.delay(kind),
@@ -801,6 +905,7 @@ impl Source<'_> {
             }
             CheckKind::Crowd => self.crowd(is_negated),
             CheckKind::Alike => self.alike(),
+            CheckKind::Count => self.count(),
         }
     }
 
@@ -976,6 +1081,9 @@ impl Source<'_> {
                 })
             }
             ExtraKind::OrEval => self.or_eval(),
+            ExtraKind::FilterFurni | ExtraKind::FilterPeople => {
+                Extra::Filter(self.filter(kind == ExtraKind::FilterPeople))
+            }
         }
     }
 
@@ -1239,6 +1347,7 @@ impl Text {
                 ..Self::default()
             },
             Trigger::Collides => Self::default(),
+            Trigger::Signalled(listening) => Self::of_listening(listening),
         }
     }
 
@@ -1320,6 +1429,7 @@ impl Text {
                 user_source: Some(flock.users.number()),
                 ..Self::with(&flock.picks)
             },
+            Deed::Signal { signal, .. } => Self::of_signal(signal),
             Deed::StepTogether { picks, way } => Self {
                 direction: Some(Facing::Way(way.rotation().into())),
                 ..Self::with(picks)
@@ -1389,6 +1499,12 @@ impl Text {
                 quantifier: any(*quantifier),
                 ..Self::default()
             },
+            Check::Count {
+                comparison,
+                quantity,
+                of,
+                items,
+            } => Self::of_count(*comparison, *quantity, *of, items),
         }
     }
 
@@ -1448,6 +1564,7 @@ impl Text {
                 compare_value: Some((*value).into()),
                 ..Self::with(picks)
             },
+            Extra::Filter(filter) => Self::of_filter(filter),
             Extra::Limit { times, window } => Self {
                 max_executions: Some((*times).into()),
                 time_window_ms: i32::try_from(*window).ok(),

@@ -34,11 +34,14 @@ fn read_all(body: &mut PacketReader<'_>, family: Family) -> Result<Option<Form>,
     let Some(picks) = numbers(body, PICKS)? else {
         return Ok(None);
     };
-    let (delay, quantifier) = match family {
-        Family::Effect => (body.read_i32()?, 0),
-        Family::Condition => (0, body.read_i32()?),
-        Family::Trigger | Family::Extra => (0, 0),
-    };
+    let (mut delay, mut quantifier) = (0, 0);
+    let (mut narrows, mut inverts) = (false, false);
+    match family {
+        Family::Effect => delay = body.read_i32()?,
+        Family::Condition => quantifier = body.read_i32()?,
+        Family::Selector => (narrows, inverts) = (body.read_bool()?, body.read_bool()?),
+        Family::Trigger | Family::Extra => {}
+    }
     let Some(furni_sources) = numbers(body, SOURCES)? else {
         return Ok(None);
     };
@@ -68,6 +71,8 @@ fn read_all(body: &mut PacketReader<'_>, family: Family) -> Result<Option<Form>,
         variables,
         delay,
         quantifier,
+        narrows,
+        inverts,
         ..Form::default()
     }))
 }

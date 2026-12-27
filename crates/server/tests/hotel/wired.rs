@@ -346,3 +346,55 @@ async fn a_client_hears_of_curves_once_it_says_that_it_understands_them() {
     assert_eq!(numbers, [1, LAMP, 4, 50, 0, 0]);
     two.until(MOVED).await;
 }
+
+#[tokio::test]
+async fn a_selector_finds_the_members_of_the_group_it_is_set_to() {
+    let world = World::with(|tables| {
+        set_to("member")(tables);
+        let mut article = sample::article(3);
+        article.definition = Arc::new(Definition {
+            kind: Kind::named("wf_slc_users_group"),
+            height: 0.5,
+            ..(*article.definition).clone()
+        });
+        tables.catalogue.retain(|other| other.definition.id != 3);
+        tables.catalogue.push(article);
+        let selector = tables.furniture.get_mut(&SPARE).unwrap();
+        (selector.article, selector.place.room) = (3, 1);
+        tables.furniture.get_mut(&TELLS).unwrap().setup =
+            "{\"message\":\"member\",\"userSource\":200}".to_owned();
+        // It has been left lit, which is not how it begins.
+        tables.furniture.get_mut(&SAYS).unwrap().state = "1".to_owned();
+        with(tables, 2, |account| account.groups = vec![9]);
+    })
+    .await;
+    let [mut one, mut two] = together(&world).await;
+    tokio::time::sleep(Duration::from_millis(210)).await;
+    one.say(3883, |body| {
+        body.write_i32(SPARE);
+        body.write_i32(1);
+        body.write_i32(1);
+        body.write_string("9").unwrap();
+        body.write_i32(0);
+        // It adds what it finds, and does not leave all but that.
+        body.write_bool(false);
+        body.write_bool(false);
+        for _ in 0..4 {
+            body.write_i32(0);
+        }
+    })
+    .await;
+    one.until(SET).await;
+    stored(&world, SPARE, "9").await;
+
+    one.so_far().await;
+    talk(&mut one, "hi").await;
+    let lit = one.until(STATES).await;
+    let mut body = PacketReader::new(&lit);
+    assert_eq!(body.read_i32().unwrap(), 3);
+    assert_eq!(body.read_i32().unwrap(), SAYS);
+    body.read_i32().unwrap();
+    assert_eq!(body.read_string().unwrap(), "1");
+    assert_eq!(line(&mut two, WHISPER).await.0, "member");
+    assert!(!one.so_far().await.contains(&WHISPER));
+}

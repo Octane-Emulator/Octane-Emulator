@@ -95,6 +95,7 @@ impl<C: Client> Room<C> {
                 }
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
+            Deed::Signal { signal, .. } => self.send_signal(scene, id, signal),
             Deed::Restore(was) => {
                 let picked = was.looks.iter().map(|looks| looks.id);
                 let furniture = self.furniture_from(was.source, picked, scene);
@@ -262,6 +263,7 @@ impl<C: Client> Room<C> {
             Who::Bot(_) | Who::Pet(_) => None,
         };
         let cycle = self.wired.clock.cycle();
+        let is_signalled = scene.event.signal.is_some();
         if message.to_everybody {
             if about.is_empty() && message.users != UserSource::Trigger {
                 return;
@@ -270,7 +272,9 @@ impl<C: Client> Room<C> {
             if let Some(Who::Bot(bot)) = about.first() {
                 if self.wired.ration.admits(cycle) {
                     let text = self.filled_in(message, &name.unwrap_or_default(), scene);
-                    self.wired.news.words(Words::Speech(*bot, text));
+                    self.wired
+                        .news
+                        .words(Words::Speech(*bot, text), is_signalled);
                 }
                 return;
             }
@@ -298,15 +302,22 @@ impl<C: Client> Room<C> {
         }
         let name = about.unwrap_or(&reader.profile.name).to_owned();
         let text = self.filled_in(message, &name, scene);
-        self.whisper(visit, text, message.bubble, message.width);
+        let is_signalled = scene.event.signal.is_some();
+        if let Some(words) = self.whisper(visit, text, message.bubble, message.width) {
+            self.wired.news.words(words, is_signalled);
+        }
     }
 
-    /// Has somebody read something in a bubble over their own head, and wakes them.
-    fn whisper(&mut self, visit: VisitId, text: String, bubble: i32, width: Option<u8>) {
+    /// What somebody is to read in a bubble over their own head, which wakes them.
+    fn whisper(
+        &mut self,
+        visit: VisitId,
+        text: String,
+        bubble: i32,
+        width: Option<u8>,
+    ) -> Option<Words> {
         self.wake(Who::Visitor(visit));
-        let Some(reader) = self.visitor(visit) else {
-            return;
-        };
+        let reader = self.visitor(visit)?;
         let line = Line {
             voice: Voice::Whisper(reader.profile.id),
             text,
@@ -315,9 +326,8 @@ impl<C: Client> Room<C> {
             colour: String::new(),
         };
         let packet = packet::line_as_wide(&line, reader.unit.id(), &NameStyle::default(), width);
-        if let Some(packet) = self.sound(packet) {
-            self.wired.news.words(Words::Message(visit, packet));
-        }
+        let packet = self.sound(packet)?;
+        Some(Words::Message(visit, packet))
     }
 
     /// The text of a message with everything filled in.
@@ -345,7 +355,7 @@ impl<C: Client> Room<C> {
             is_owner.then(|| rules.owner_unkickable.clone())
         };
         if let Some(why_not) = why_not {
-            self.whisper(visit, why_not, Message::USUAL_BUBBLE, None);
+            self.remark(visit, why_not);
             return;
         }
 
@@ -353,7 +363,14 @@ impl<C: Client> Room<C> {
         self.wired.plan(due, Job::Kick(visit));
         self.glow(Who::Visitor(visit), GLOW, due);
         if !message.is_empty() {
-            self.whisper(visit, message.to_owned(), Message::USUAL_BUBBLE, None);
+            self.remark(visit, message.to_owned());
+        }
+    }
+
+    /// Has somebody read what is said about their being shown out.
+    fn remark(&mut self, visit: VisitId, text: String) {
+        if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
+            self.wired.news.words(words, false);
         }
     }
 }

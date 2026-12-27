@@ -96,15 +96,26 @@ impl<C: Client> Room<C> {
             && self.happen(Event::said(Who::Visitor(visit), &heard))
         {
             self.keep_to_oneself(visit, line);
+            self.tell_replies();
             self.overhear(visit, &said);
             self.command_pets(visit, &said);
             return;
         }
+        let is_heard = self.utter(visit, line);
+        self.tell_replies();
+        if is_heard {
+            self.overhear(visit, &said);
+            self.command_pets(visit, &said);
+        }
+    }
+
+    /// Lets everybody hear a line who can. Says whether bots and pets may hear it as well.
+    fn utter(&mut self, visit: VisitId, line: Line) -> bool {
         let Some(speaker) = self.visitor(visit) else {
-            return;
+            return false;
         };
         let Some(spoken) = self.put_into_packets(speaker, &line) else {
-            return;
+            return false;
         };
         let mut hearers = Vec::new();
         for (index, listener) in self.visitors.iter().enumerate() {
@@ -117,7 +128,7 @@ impl<C: Client> Room<C> {
         }
         if let Voice::Whisper(to) = line.voice {
             self.repeat_whisper(speaker, to, line);
-            return;
+            return false;
         }
 
         let from = speaker.unit.position();
@@ -127,8 +138,7 @@ impl<C: Client> Room<C> {
                 hearer.glance_at(from);
             }
         }
-        self.overhear(visit, &said);
-        self.command_pets(visit, &said);
+        true
     }
 
     /// Shows a line to whoever has said it and nobody else, for wired has heard it and wants no others to.

@@ -12,6 +12,7 @@ use super::profile::Profile;
 use super::rights::Rights;
 use super::wired::{Ration, Understanding, WiredPass};
 use crate::floor::Position;
+use crate::furniture::wired::Action;
 use crate::walking::{Status, Unit};
 
 /// One visit to one room.
@@ -92,6 +93,8 @@ pub(super) struct Visitor<C> {
     pub(super) glance: Option<Glance>,
     /// What they may do with wired, and it with them.
     pub(super) wired: WiredPass,
+    /// What they did last that wired remembers for a while, and the pulse that was in.
+    pub(super) lately: Option<(Action, u64)>,
     /// What their client understands of it.
     pub(super) understands: Understanding,
     /// How many of its messages they have been shown.
@@ -135,6 +138,11 @@ impl<C> Visitor<C> {
     /// Whether they sit, be it on a chair or on the floor.
     pub(super) fn is_seated(&self) -> bool {
         self.unit.status(Status::Sit).is_some()
+    }
+
+    /// Whether they lie.
+    pub(super) fn is_lying(&self) -> bool {
+        self.unit.status(Status::Lay).is_some()
     }
 
     /// Lets some cycles go by for somebody who was told to leave.
