@@ -7,6 +7,7 @@
     clippy::indexing_slicing
 )]
 
+mod account;
 mod bots;
 mod bundles;
 mod buying;

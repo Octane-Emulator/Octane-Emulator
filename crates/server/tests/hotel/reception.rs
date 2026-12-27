@@ -8,6 +8,8 @@ use polaris_server::Settings;
 use polaris_server::reception::ReceptionCare;
 use polaris_server::reception::records::{Bar, Story, Template};
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
 
 use crate::world::World;
 
@@ -19,28 +21,35 @@ const REGISTER: &str = "/api/auth/register";
 const EXCHANGE: &str = "/api/auth/sso-token";
 const RENEW: &str = "/api/auth/token/renew";
 
-/// A hotel with these settings, where user 7 has the password `secret-7`.
-async fn hotel_with(settings: &[(&str, &str)]) -> World {
+/// How a hotel is with these settings.
+pub(crate) fn house_with(settings: &[(&str, &str)]) -> House {
     let settings = settings
         .iter()
         .map(|&(name, value)| (name.to_owned(), value.to_owned()));
     let settings = Settings::new(settings.collect::<HashMap<_, _>>());
-    let house = House {
+    House {
         reception: ReceptionCare::new(&settings),
         ..World::house()
-    };
-    World::open(house, |tables| tables.reception.enrol(7, "secret-7")).await
+    }
 }
 
-async fn hotel() -> World {
+/// A hotel with these settings, where user 7 has the password `secret-7`.
+pub(crate) async fn hotel_with(settings: &[(&str, &str)]) -> World {
+    World::open(house_with(settings), |tables| {
+        tables.reception.enrol(7, "secret-7");
+    })
+    .await
+}
+
+pub(crate) async fn hotel() -> World {
     hotel_with(&[]).await
 }
 
-fn credentials() -> Value {
+pub(crate) fn credentials() -> Value {
     json!({"username": "USER-7", "password": "secret-7"})
 }
 
-fn text<'a>(value: &'a Value, name: &str) -> &'a str {
+pub(crate) fn text<'a>(value: &'a Value, name: &str) -> &'a str {
     value[name]
         .as_str()
         .unwrap_or_else(|| panic!("no {name} in {value}"))
@@ -88,13 +97,7 @@ async fn a_page_that_asks_the_wrong_way_is_told_the_right_one() {
         (wrong.status, text(&wrong.body, "error")),
         (413, "Payload too large.")
     );
-    assert_eq!(
-        world
-            .send("/api/auth/forgot-password", &json!({}))
-            .await
-            .status,
-        501
-    );
+    assert_eq!(world.look_at("/api/auth/server-key").await.status, 501);
 }
 
 #[tokio::test]
@@ -185,7 +188,7 @@ async fn a_closed_hotel_only_lets_its_staff_log_in() {
 }
 
 /// Logs in on a page that wants to be remembered.
-async fn remembered(world: &World, by_cookie: bool) -> crate::world::WebAnswer {
+pub(crate) async fn remembered(world: &World, by_cookie: bool) -> crate::world::WebAnswer {
     let mut wish = credentials();
     wish["remember"] = json!(true);
     wish["rememberCookie"] = json!(by_cookie);
@@ -570,4 +573,71 @@ async fn a_page_from_elsewhere_cannot_read_what_is_said() {
     let theirs = "Origin: http://evil.example\r\n";
     let read = world.web("GET", "/api/health", theirs, "").await;
     assert_eq!(read.header("Access-Control-Allow-Origin"), "");
+}
+
+#[tokio::test]
+async fn somebody_logs_in_when_turnstile_says_they_are_no_robot() {
+    let turnstile = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let at = turnstile.local_addr().unwrap();
+    let settings = [
+        ("login.turnstile.enabled", "1"),
+        ("login.turnstile.secretkey", "the secret"),
+    ];
+    let world = robots_out(&settings, format!("http://{at}/siteverify")).await;
+    let asked = tokio::spawn(async move {
+        let mut asked = Vec::new();
+        for is_let_through in [true, false] {
+            let (mut stream, _) = turnstile.accept().await.unwrap();
+            let mut question = Vec::new();
+            while !question.ends_with(b"remoteip=203.0.113.7") {
+                let read = stream.read_buf(&mut question).await.unwrap();
+                assert_ne!(read, 0, "{}", String::from_utf8_lossy(&question));
+            }
+            let said = json!({"success": is_let_through}).to_string();
+            let length = said.len();
+            let said = format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n{said}");
+            stream.write_all(said.as_bytes()).await.unwrap();
+            asked.push(String::from_utf8(question).unwrap());
+        }
+        asked
+    });
+
+    let mut form = credentials();
+    form["turnstileToken"] = "a token".into();
+    assert_eq!(world.send(LOGIN, &form).await.status, 200);
+    let refused = world.send(LOGIN, &form).await;
+    assert_eq!(
+        (refused.status, text(&refused.body, "error")),
+        (403, "Security check failed.")
+    );
+    for question in asked.await.unwrap() {
+        assert!(question.starts_with("POST /siteverify "), "{question}");
+        let said = "secret=the+secret&response=a+token&remoteip=203.0.113.7";
+        assert!(question.ends_with(said), "{question}");
+    }
+}
+
+#[tokio::test]
+async fn nobody_logs_in_when_turnstile_cannot_be_asked() {
+    // Nothing listens on the first port.
+    let nowhere = "http://127.0.0.1:1/".to_owned();
+    let is_on = ("login.turnstile.enabled", "1");
+    let mut form = credentials();
+    let world = robots_out(
+        &[is_on, ("login.turnstile.secretkey", "x")],
+        nowhere.clone(),
+    )
+    .await;
+    assert_eq!(world.send(LOGIN, &form).await.status, 403);
+    form["turnstileToken"] = "a token".into();
+    assert_eq!(world.send(LOGIN, &form).await.status, 403);
+    let world = robots_out(&[is_on], nowhere).await;
+    assert_eq!(world.send(LOGIN, &form).await.status, 403);
+}
+
+/// A hotel that asks Turnstile here.
+async fn robots_out(settings: &[(&str, &str)], address: String) -> World {
+    let mut house = house_with(settings);
+    house.reception.turnstile.address = address;
+    World::open(house, |tables| tables.reception.enrol(7, "secret-7")).await
 }

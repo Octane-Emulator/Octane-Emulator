@@ -4,7 +4,9 @@
 //! name and a password, and gets a ticket to come in with. It asks for a new ticket later without them if
 //! it was told to remember who it was, and it can make a new account.
 //!
-//! - `login` has what comes of a login, `joining` of a new account, and `lobby` what anybody may see.
+//! - `login` has what comes of a login, `joining` of a new account, `reset` of a forgotten password,
+//!   `change` of another name or password, and `lobby` what anybody may see.
+//! - [`mail`] brings letters away, and [`robot`] asks who is none.
 //! - [`token`] signs what a page shows to be believed, and [`cookie`] is where it may keep that.
 //! - [`limiter`] counts who guesses.
 //! - [`records`] is what is asked of the database.
@@ -13,13 +15,17 @@
 //! itself waits for none of them: it is sent an [`Enquiry`] and answers it in its turn.
 
 pub mod care;
+mod change;
 pub mod cookie;
 mod form;
 mod joining;
 pub mod limiter;
 mod lobby;
 mod login;
+pub mod mail;
 pub mod records;
+mod reset;
+pub mod robot;
 mod table;
 pub mod token;
 
@@ -28,7 +34,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Sender, SyncSender, sync_channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use polaris_net::{Answers, WebReply, WebRequest};
+use polaris_net::{Answers, Origins, WebReply, WebRequest};
 use polaris_session::Ticket;
 use serde::Serialize;
 
@@ -41,6 +47,7 @@ use form::Form;
 use joining::{Known, Queues};
 use limiter::Limiter;
 use lobby::Paper;
+use mail::Postman;
 use token::Seal;
 
 /// The most a page may send.
@@ -59,6 +66,8 @@ pub enum Enquiry {
     CameWith(Ticket, SyncSender<Option<i32>>),
     /// Somebody has logged out, and is to be shown out if they are in.
     LoggedOut(i32),
+    /// Somebody has another name, and has to come in again with it.
+    Renamed(i32, String),
 }
 
 /// Why a request came to nothing.
@@ -82,6 +91,9 @@ pub struct Reception {
     store: Arc<dyn Store>,
     hotel: Sender<Message>,
     care: ReceptionCare,
+    /// The pages a link may go to.
+    origins: Origins,
+    postman: Postman,
     limiter: Limiter,
     /// What tokens are signed with that let a page come back.
     remembers: Seal,
@@ -110,8 +122,15 @@ struct Wrong<'a> {
 impl Reception {
     /// Opens one for the hotel that takes in these messages.
     #[must_use]
-    pub fn new(store: Arc<dyn Store>, hotel: Sender<Message>, care: ReceptionCare) -> Self {
+    pub fn new(
+        store: Arc<dyn Store>,
+        hotel: Sender<Message>,
+        care: ReceptionCare,
+        origins: Origins,
+    ) -> Self {
         Self {
+            postman: Postman::new(care.mail.clone()),
+            origins,
             limiter: Limiter::new(care.limits),
             remembers: Seal::new("login.remember.jwt.secret", care.remember_secret.clone()),
             admits: Seal::new("login.access.jwt.secret", care.access_secret.clone()),
@@ -146,19 +165,19 @@ impl Reception {
             | "/api/auth/token/renew"
             | "/api/auth/register"
             | "/api/auth/check-email"
-            | "/api/auth/check-username" => {
+            | "/api/auth/check-username"
+            | "/api/auth/forgot-password"
+            | "/api/auth/reset-password"
+            | "/api/auth/change-password"
+            | "/api/auth/change-email"
+            | "/api/auth/change-username" => {
                 if request.method == "POST" {
                     self.take(request)
                 } else {
                     Ok(wrong(405, "Use POST."))
                 }
             }
-            "/api/auth/server-key"
-            | "/api/auth/forgot-password"
-            | "/api/auth/reset-password"
-            | "/api/auth/change-password"
-            | "/api/auth/change-email"
-            | "/api/auth/change-username" => {
+            "/api/auth/server-key" => {
                 tracing::warn!(path = request.path, "a page asks what is not here yet");
                 Ok(wrong(501, "The hotel cannot do this yet."))
             }
@@ -203,17 +222,20 @@ impl Reception {
             "/api/auth/refresh" => self.remember(&page, false),
             "/api/auth/sso-token" => self.take_ticket(&page),
             "/api/auth/token/renew" => self.renew(&page),
+            "/api/auth/change-password" => self.change_password(&page),
+            "/api/auth/change-email" => self.change_mail(&page),
+            "/api/auth/change-username" => self.change_name(&page),
             path => {
-                if self.care.has_turnstile {
-                    // Whether somebody is no robot is for Cloudflare to say, which is not asked yet.
-                    tracing::error!("login.turnstile.enabled is on, which lets nobody log in here");
+                let token = page.form.text("turnstileToken");
+                if !self.care.turnstile.lets_through(&token, &page.address) {
                     self.limiter.failed(&page.address, self.now());
                     return Ok(wrong(403, "Security check failed."));
                 }
-                if path == "/api/auth/register" {
-                    self.register(&page)
-                } else {
-                    self.log_in(&page)
+                match path {
+                    "/api/auth/register" => self.register(&page),
+                    "/api/auth/forgot-password" => Ok(self.forgot(&page)),
+                    "/api/auth/reset-password" => self.reset(&page),
+                    _ => self.log_in(&page),
                 }
             }
         }

@@ -25,7 +25,7 @@ hotel with a different engine underneath.
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
 | [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 346 tests, held to the emulator's own classes |
 | [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java; not joined to the hotel yet |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in and making an account on a web page, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 728 tests, 330 over real connections and 136 against a real MariaDB in CI |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, making an account and changing it on a web page, a mailed link for a forgotten password, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 751 tests, 343 over real connections and 139 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
@@ -34,7 +34,7 @@ what a client may ask is read here so far.
 
 ## Build and test
 
-Needs a stable Rust toolchain (1.88 or newer; `rust-toolchain.toml` pins the channel).
+Needs a stable Rust toolchain (1.88 or newer; `rust-toolchain.toml` pins the channel) and a C compiler, for TLS.
 
 ```bash
 cargo test

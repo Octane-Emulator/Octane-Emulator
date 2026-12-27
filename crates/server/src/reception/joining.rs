@@ -11,19 +11,20 @@ use super::care::Secret;
 use super::form::{is_look, is_mail, is_name, length};
 use super::login::LONGEST_PASSWORD;
 use super::records::{Newcomer, Objection, Trait};
+use super::reset::TOO_SHORT;
 use super::{Answered, Page, Reception, Trouble, reply, wrong, wrong_for};
 
 /// How much work it is to find out whether a password is the right one.
 const COST: u32 = 12;
 /// The shortest a password may be.
-const SHORTEST_PASSWORD: usize = 8;
+pub(super) const SHORTEST_PASSWORD: usize = 8;
 /// The longest an address for mail may be that is asked after.
 const LONGEST_MAIL: usize = 254;
 /// How many new accounts can be made at once, as far as they have nothing to do with each other.
 const QUEUES: usize = 64;
 
 const NO_NAME: &str = "Username must be 3-32 chars (letters, numbers, . _ -).";
-const NO_MAIL: &str = "Invalid email address.";
+pub(super) const NO_MAIL: &str = "Invalid email address.";
 
 /// How long it is remembered what is taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,7 +81,7 @@ impl Known {
         names.insert((what, value.to_lowercase()), (is_taken, until));
     }
 
-    fn forget(&self, what: Trait, value: &str) {
+    pub(super) fn forget(&self, what: Trait, value: &str) {
         self.names().remove(&(what, value.to_lowercase()));
     }
 }
@@ -103,6 +104,12 @@ impl Default for Queues {
             addresses: queues(),
             mails: queues(),
         }
+    }
+}
+
+impl Queues {
+    pub(super) fn with_mail(&self, mail: &str) -> Option<MutexGuard<'_, ()>> {
+        wait_in(&self.mails, &mail.to_lowercase())
     }
 }
 
@@ -197,13 +204,12 @@ impl Reception {
             return Ok(wrong(400, NO_MAIL));
         }
         if length(&password) < SHORTEST_PASSWORD {
-            let error = "Password must be at least 8 characters.";
-            return Ok(wrong(400, error));
+            return Ok(wrong(400, TOO_SHORT));
         }
 
         // Always in this order, so that no two wait for each other.
         let from_here = wait_in(&self.queues.addresses, &page.address);
-        let with_this = wait_in(&self.queues.mails, &newcomer.mail.to_lowercase());
+        let with_this = self.queues.with_mail(&newcomer.mail);
         let most = welcome.per_address;
         let joined = i64::from(self.limiter.joined_from(&page.address, self.now()));
         let is_full = most > 0 && joined >= most;
@@ -242,7 +248,7 @@ impl Reception {
     }
 }
 
-fn hash(password: &str) -> Result<Secret, Trouble> {
+pub(super) fn hash(password: &str) -> Result<Secret, Trouble> {
     if password.len() > LONGEST_PASSWORD {
         return Err(Trouble::Password);
     }

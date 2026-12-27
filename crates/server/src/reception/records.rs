@@ -18,6 +18,10 @@ pub struct Holder {
     pub rank: i32,
     /// How often everything they were let in with has been called in.
     pub version: i64,
+    /// Where they get their mail, or nothing.
+    pub mail: String,
+    /// When they last took another name, in seconds since 1970, or 0.
+    pub renamed_at: i64,
 }
 
 /// A ban, as a page is told of it.
@@ -62,6 +66,37 @@ pub struct Family {
     pub is_over: bool,
     /// Until when it is good, in seconds since 1970.
     pub until: i64,
+}
+
+/// A link for a forgotten password.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reset {
+    /// Whose.
+    pub user: i32,
+    /// Until when it is good, in seconds since 1970.
+    pub until: i64,
+}
+
+/// Somebody gets another password.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewPassword {
+    /// Who.
+    pub user: i32,
+    /// What it comes to.
+    pub password: Secret,
+    /// The link they have for that, which is used up. Without one they knew the last.
+    pub reset: Option<String>,
+}
+
+/// What comes of taking another name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Renaming {
+    /// They have it.
+    Done,
+    /// Somebody was just before them with it.
+    Taken,
+    /// They have just taken another.
+    TooSoon,
 }
 
 /// Something a name or an address for mail is looked up for.
@@ -239,6 +274,77 @@ pub trait ReceptionRecords {
     ///
     /// [`StoreError`] when the database cannot say.
     fn is_taken(&self, what: Trait, value: &str) -> Result<bool, StoreError>;
+
+    /// Whether somebody other than this has it, in whatever case.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn is_of_another(&self, what: Trait, value: &str, user: i32) -> Result<bool, StoreError>;
+
+    /// Whether nobody may be called this.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn is_forbidden(&self, name: &str) -> Result<bool, StoreError>;
+
+    /// Who gets their mail here.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn holder_at(&self, mail: &str) -> Result<Option<Holder>, StoreError>;
+
+    /// Until when the last link is good that somebody was mailed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn last_reset(&self, user: i32) -> Result<Option<i64>, StoreError>;
+
+    /// Has this be the only link somebody can use.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_reset(
+        &self,
+        user: i32,
+        token: &str,
+        until: i64,
+        address: &str,
+    ) -> Result<(), StoreError>;
+
+    /// Whose link this very one is, good or not.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn reset(&self, token: &str) -> Result<Option<Reset>, StoreError>;
+
+    /// Gives somebody another password, and ends all they were let in or remembered with. Says whether the
+    /// link they had for it was still there; without that nothing is changed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn renew_password(&self, new: &NewPassword) -> Result<bool, StoreError>;
+
+    /// Has somebody get their mail elsewhere.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_mail(&self, user: i32, mail: &str) -> Result<(), StoreError>;
+
+    /// Gives somebody another name, on their rooms as well, unless they took one less than `pause` seconds
+    /// ago. All they were let in or remembered with ends.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn rename(&self, user: i32, name: &str, now: i64, pause: i64) -> Result<Renaming, StoreError>;
 
     /// What there is against an account, if anything. `most` is how many there may be from one address,
     /// or 0 for any number, and `is_full` whether it is known that there are.

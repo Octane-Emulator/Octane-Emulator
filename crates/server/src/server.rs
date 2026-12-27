@@ -56,6 +56,7 @@ pub async fn run(
         ..ServerConfig::default()
     };
     let reception = house.reception.clone();
+    let origins = house.origins.clone();
 
     let asked = Arc::clone(&store);
     let knowledge = tokio::task::spawn_blocking(move || Knowledge::gather(&*asked))
@@ -70,7 +71,7 @@ pub async fn run(
     let (inbox, messages) = channel();
     let hotel = Hotel::open(house, knowledge, &store, inbox.clone())?;
     let at_a_time = reception.at_a_time;
-    let reception = Reception::new(store, inbox.clone(), reception);
+    let reception = Reception::new(store, inbox.clone(), reception, origins);
     config.web = Some(Web::new(Arc::new(reception), at_a_time));
     let (closed, mut has_closed) = oneshot::channel::<()>();
     let thread = Builder::new()

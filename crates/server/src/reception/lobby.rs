@@ -68,8 +68,8 @@ impl Reception {
 
     pub(super) fn show_settings(&self) -> WebReply {
         let turnstile = Turnstile {
-            enabled: self.care.has_turnstile,
-            sitekey: &self.care.turnstile_key,
+            enabled: self.care.turnstile.is_on,
+            sitekey: &self.care.turnstile.key,
         };
         reply(200, &Public { turnstile })
     }

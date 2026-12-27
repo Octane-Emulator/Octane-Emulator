@@ -30,16 +30,27 @@ impl Hotel {
                 });
                 answer.try_send(who).ok();
             }
-            Enquiry::LoggedOut(user) => {
-                let Some(&id) = self.connections.get(&user) else {
-                    return;
-                };
-                self.check_out(id, now);
-                if let Some(session) = self.sessions.get_mut(&id) {
-                    session.send(dismissed(Dismissal::LoggedOut));
-                    session.dismiss();
+            Enquiry::LoggedOut(user) => self.log_out(user, now),
+            Enquiry::Renamed(user, name) => {
+                for open in self.open.values_mut() {
+                    if open.record.owner_id == user {
+                        open.record.owner_name.clone_from(&name);
+                    }
                 }
+                self.log_out(user, now);
             }
+        }
+    }
+
+    /// Shows somebody out, if they are in, who has to log in again.
+    fn log_out(&mut self, user: i32, now: Moment) {
+        let Some(&id) = self.connections.get(&user) else {
+            return;
+        };
+        self.check_out(id, now);
+        if let Some(session) = self.sessions.get_mut(&id) {
+            session.send(dismissed(Dismissal::LoggedOut));
+            session.dismiss();
         }
     }
 }

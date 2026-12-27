@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use polaris_server::reception::care::{Secret, Welcome};
 use polaris_server::reception::records::{
-    Admission, Bar, Barred, Family, Holder, Newcomer, Objection, ReceptionRecords, Story, Template,
-    Trait,
+    Admission, Bar, Barred, Family, Holder, NewPassword, Newcomer, Objection, ReceptionRecords,
+    Renaming, Reset, Story, Template, Trait,
 };
 use polaris_server::sample;
 use polaris_server::store::StoreError;
@@ -15,11 +15,13 @@ use crate::memory::Memory;
 /// What the reception knows.
 #[derive(Debug, Default)]
 pub(crate) struct Desk {
-    /// Everybody with an account, and where they get their mail.
-    pub(crate) holders: Vec<(Holder, String)>,
+    /// Everybody with an account.
+    pub(crate) holders: Vec<Holder>,
     /// Bans on users, and on addresses.
     pub(crate) bars: Vec<(Result<i32, String>, Bar)>,
     pub(crate) families: HashMap<String, (i32, Family)>,
+    /// The one link everybody has, and until when.
+    pub(crate) resets: HashMap<i32, (String, i64)>,
     pub(crate) newcomers: Vec<Newcomer>,
     pub(crate) templates: Vec<Template>,
     pub(crate) news: Vec<Story>,
@@ -39,14 +41,25 @@ impl Desk {
             password: Secret(hash),
             rank: 1,
             version: 0,
+            mail: format!("user-{user}@example.com"),
+            renamed_at: 0,
         };
-        self.holders
-            .push((holder, format!("user-{user}@example.com")));
+        self.holders.push(holder);
     }
 
     pub(crate) fn holder(&mut self, user: i32) -> &mut Holder {
-        let mut holders = self.holders.iter_mut().map(|(holder, _)| holder);
+        let mut holders = self.holders.iter_mut();
         holders.find(|holder| holder.user == user).unwrap()
+    }
+}
+
+impl Desk {
+    /// Ends all somebody was let in or remembered with.
+    fn end(&mut self, user: i32) {
+        self.holder(user).version += 1;
+        for (_, family) in self.families.values_mut().filter(|(who, _)| *who == user) {
+            family.is_over = true;
+        }
     }
 }
 
@@ -63,7 +76,7 @@ impl Memory {
 impl ReceptionRecords for Memory {
     fn holder_named(&self, name: &str) -> Result<Option<Holder>, StoreError> {
         self.desk(|desk| {
-            let mut holders = desk.holders.iter().map(|(holder, _)| holder);
+            let mut holders = desk.holders.iter();
             holders
                 .find(|holder| holder.name.eq_ignore_ascii_case(name))
                 .cloned()
@@ -72,7 +85,7 @@ impl ReceptionRecords for Memory {
 
     fn holder(&self, user: i32) -> Result<Option<Holder>, StoreError> {
         self.desk(|desk| {
-            let mut holders = desk.holders.iter().map(|(holder, _)| holder);
+            let mut holders = desk.holders.iter();
             holders.find(|holder| holder.user == user).cloned()
         })
     }
@@ -166,10 +179,79 @@ impl ReceptionRecords for Memory {
 
     fn is_taken(&self, what: Trait, value: &str) -> Result<bool, StoreError> {
         self.desk(|desk| {
-            desk.holders.iter().any(|(holder, mail)| match what {
+            desk.holders.iter().any(|holder| match what {
                 Trait::Name => holder.name == value,
-                Trait::Mail => mail == value,
+                Trait::Mail => holder.mail == value,
             })
+        })
+    }
+
+    fn is_of_another(&self, what: Trait, value: &str, user: i32) -> Result<bool, StoreError> {
+        self.desk(|desk| {
+            let mut others = desk.holders.iter().filter(|holder| holder.user != user);
+            others.any(|holder| match what {
+                Trait::Name => holder.name.eq_ignore_ascii_case(value),
+                Trait::Mail => holder.mail.eq_ignore_ascii_case(value),
+            })
+        })
+    }
+
+    fn is_forbidden(&self, name: &str) -> Result<bool, StoreError> {
+        Ok(name == "admin")
+    }
+
+    fn holder_at(&self, mail: &str) -> Result<Option<Holder>, StoreError> {
+        self.desk(|desk| {
+            let mut holders = desk.holders.iter();
+            holders.find(|holder| holder.mail == mail).cloned()
+        })
+    }
+
+    fn last_reset(&self, user: i32) -> Result<Option<i64>, StoreError> {
+        self.desk(|desk| desk.resets.get(&user).map(|(_, until)| *until))
+    }
+
+    fn keep_reset(&self, user: i32, token: &str, until: i64, _: &str) -> Result<(), StoreError> {
+        self.desk(|desk| {
+            desk.resets.insert(user, (token.to_owned(), until));
+        })
+    }
+
+    fn reset(&self, token: &str) -> Result<Option<Reset>, StoreError> {
+        self.desk(|desk| {
+            let mut resets = desk.resets.iter();
+            let (&user, &(_, until)) = resets.find(|(_, (held, _))| held == token)?;
+            Some(Reset { user, until })
+        })
+    }
+
+    fn renew_password(&self, new: &NewPassword) -> Result<bool, StoreError> {
+        self.leave(new.user)?;
+        self.desk(|desk| {
+            if new.reset.is_some() && desk.resets.remove(&new.user).is_none() {
+                return false;
+            }
+            desk.holder(new.user).password = new.password.clone();
+            desk.end(new.user);
+            true
+        })
+    }
+
+    fn set_mail(&self, user: i32, mail: &str) -> Result<(), StoreError> {
+        self.desk(|desk| mail.clone_into(&mut desk.holder(user).mail))
+    }
+
+    fn rename(&self, user: i32, name: &str, now: i64, pause: i64) -> Result<Renaming, StoreError> {
+        self.leave(user)?;
+        self.desk(|desk| {
+            let holder = desk.holder(user);
+            if holder.renamed_at > 0 && holder.renamed_at + pause > now {
+                return Renaming::TooSoon;
+            }
+            name.clone_into(&mut holder.name);
+            holder.renamed_at = now;
+            desk.end(user);
+            Renaming::Done
         })
     }
 
@@ -179,7 +261,7 @@ impl ReceptionRecords for Memory {
         most: i64,
         is_full: bool,
     ) -> Result<Option<Objection>, StoreError> {
-        if newcomer.name == "admin" {
+        if self.is_forbidden(&newcomer.name)? {
             return Ok(Some(Objection::Forbidden));
         }
         let joined = self.desk(|desk| desk.newcomers.len())?;
@@ -201,8 +283,10 @@ impl ReceptionRecords for Memory {
                 password: newcomer.password.clone(),
                 rank: 1,
                 version: 0,
+                mail: newcomer.mail.clone(),
+                renamed_at: 0,
             };
-            desk.holders.push((holder, newcomer.mail.clone()));
+            desk.holders.push(holder);
             USER
         })
     }

@@ -5,6 +5,8 @@ use std::fmt;
 use super::cookie::CookieCare;
 use super::joining::KnownCare;
 use super::limiter::{Limit, Limits};
+use super::mail::MailCare;
+use super::robot::Turnstile;
 use crate::house::Settings;
 
 /// Something nobody may read in a log.
@@ -62,10 +64,14 @@ pub struct ReceptionCare {
     pub known: KnownCare,
     /// How much news there is.
     pub news: i64,
-    /// Whether Cloudflare says who is a robot.
-    pub has_turnstile: bool,
-    /// What the page needs to ask it.
-    pub turnstile_key: String,
+    /// Who says whether somebody is a robot.
+    pub turnstile: Turnstile,
+    /// Where letters are brought.
+    pub mail: MailCare,
+    /// Where a link for a forgotten password goes, with `%token%` in it, or nothing.
+    pub reset_link: String,
+    /// How many seconds it is at least between two names of the same person.
+    pub between_names: i64,
     /// What new accounts begin with.
     pub welcome: Welcome,
 }
@@ -135,8 +141,17 @@ impl ReceptionCare {
                 most: settings.number("login.probe.cache_max_entries", 10_000),
             },
             news: settings.number("login.news.limit", 5).clamp(1, 20),
-            has_turnstile: settings.flag("login.turnstile.enabled", false),
-            turnstile_key: settings.text("login.turnstile.sitekey", ""),
+            turnstile: Turnstile::new(
+                settings.flag("login.turnstile.enabled", false),
+                settings.text("login.turnstile.sitekey", ""),
+                Secret(settings.text("login.turnstile.secretkey", "")),
+            ),
+            mail: MailCare::new(settings),
+            reset_link: settings.text("password.reset.url", ""),
+            between_names: settings
+                .number("rename.cooldown_days", 30_i64)
+                .max(0)
+                .saturating_mul(86400),
             welcome: Welcome {
                 is_open: settings.flag("login.register.enabled", true),
                 per_address: settings.number("register.max_per_ip", 5),

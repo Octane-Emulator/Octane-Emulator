@@ -18,9 +18,9 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-Logging in on the client's own page, and making an account there ("Logging in on a web page" in ARCHITECTURE.md). It
-was tried with the program itself over the emulator's migrated database: an account was made, logged in with, and
-came into the hotel. Before that furniture that people use or step on: dice, colour wheels, machines, switches, plates, effect tiles and one-way
+The rest of the client's own page: a mailed link for a forgotten password, another password, name or address for mail,
+and Turnstile ("Logging in on a web page" in ARCHITECTURE.md). Before that logging in there and making an account.
+Before that furniture that people use or step on: dice, colour wheels, machines, switches, plates, effect tiles and one-way
 gates ("Furniture" in ARCHITECTURE.md). It was read from the Java and tested, not run beside it. Before that
 housekeeping: the staff's own window in the client, closing for maintenance, and `:maintenance` ("The staff's own
 window" in ARCHITECTURE.md). Before that the moderation tool: calls for help, what is done to people, and what moderators look up ("Looking after the
@@ -52,10 +52,9 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 ## Next, as proposed
 
-1. What the page asks that is answered with 501: a forgotten password, changing one, and Turnstile.
-2. The rest of furniture (dimmers and teleporters first, then gates that only let some people through, and
+1. The rest of furniture (dimmers and teleporters first, then gates that only let some people through, and
    stickies) and of wired, which is the largest by far, and then games.
-3. What is left: quests, achievements, camera, marketplace, crafting and so on.
+2. What is left: quests, achievements, camera, marketplace, crafting and so on.
 
 ## Watch out for
 

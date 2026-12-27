@@ -77,7 +77,7 @@ struct Remembered {
 }
 
 /// Whether this is the password that comes to that.
-fn is_password(password: &str, hash: &Secret) -> bool {
+pub(super) fn is_password(password: &str, hash: &Secret) -> bool {
     password.len() <= LONGEST_PASSWORD
         && !hash.0.is_empty()
         && bcrypt::verify(password, &hash.0).unwrap_or(false)
@@ -317,7 +317,7 @@ impl Reception {
     }
 
     /// Whoever's pass a page shows, if it is good.
-    fn shows_pass(&self, page: &Page<'_>) -> Result<Option<Holder>, Trouble> {
+    pub(super) fn shows_pass(&self, page: &Page<'_>) -> Result<Option<Holder>, Trouble> {
         let key = self.admits.key(&*self.store)?;
         let Some(pass) = key.read::<Pass>(page.pass(), page.at) else {
             return Ok(None);
@@ -347,6 +347,19 @@ impl Reception {
         })
     }
 
+    /// Something for somebody to ask for things with, and until when it is good.
+    pub(super) fn let_ask(
+        &self,
+        page: &Page<'_>,
+        holder: &Holder,
+    ) -> Result<(String, i64), StoreError> {
+        let key = self.admits.key(&*self.store)?;
+        let until = page.at.saturating_add(self.care.admits_for);
+        let who = (holder.user, key.credential(holder.user, &holder.password.0));
+        let pass = Pass::new(who, holder.version, (page.at, until));
+        Ok((key.write(&pass), until))
+    }
+
     /// Gives somebody all they are to have.
     fn welcome(
         &self,
@@ -355,12 +368,7 @@ impl Reception {
         mut welcomed: Welcomed,
         cookie: Option<String>,
     ) -> Answered {
-        let key = self.admits.key(&*self.store)?;
-        let until = page.at.saturating_add(self.care.admits_for);
-        let credential = key.credential(holder.user, &holder.password.0);
-        let who = (holder.user, credential);
-        welcomed.access_token = key.write(&Pass::new(who, holder.version, (page.at, until)));
-        welcomed.access_token_expires_at = until;
+        (welcomed.access_token, welcomed.access_token_expires_at) = self.let_ask(page, holder)?;
         let mut done = reply(200, &welcomed);
         done.headers
             .extend(cookie.map(|cookie| ("Set-Cookie", cookie)));

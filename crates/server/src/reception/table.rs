@@ -5,27 +5,34 @@ use polaris_persistence::Prepared;
 
 use super::care::{Secret, Welcome};
 use super::records::{
-    Admission, Bar, Barred, Family, Holder, Newcomer, Objection, ReceptionRecords, Story, Template,
-    Trait,
+    Admission, Bar, Barred, Family, Holder, NewPassword, Newcomer, Objection, ReceptionRecords,
+    Renaming, Reset, Story, Template, Trait,
 };
 use crate::store::MySqlStore;
 use crate::store::StoreError;
 
-const HOLDER: &str = "SELECT id, username, password, `rank`, access_token_version FROM users";
+const HOLDER: &str = "SELECT id, username, password, `rank`, access_token_version, mail, \
+     last_username_change FROM users";
 /// What a database says of a table it does not have.
 const NO_SUCH_TABLE: u16 = 1146;
+/// What it says when there can be only one of something.
+const DUPLICATE: u16 = 1062;
 
-type HolderRow = (i32, String, Option<String>, i32, i64);
+type HolderRow = (i32, String, Option<String>, i32, i64, Option<String>, i64);
+const END_FAMILIES: &str = "UPDATE users_remember_families SET revoked = 1 WHERE user_id = ?";
+
 type StoryRow = (i32, String, String, Option<String>, String, String);
 type Work<'a> = Prepared<Transaction<'a>>;
 
-fn holder((user, name, password, rank, version): HolderRow) -> Holder {
+fn holder((user, name, password, rank, version, mail, renamed_at): HolderRow) -> Holder {
     Holder {
         user,
         name,
         password: Secret(password.unwrap_or_default()),
         rank,
         version,
+        mail: mail.unwrap_or_default(),
+        renamed_at,
     }
 }
 
@@ -175,25 +182,149 @@ impl ReceptionRecords for MySqlStore {
         Ok(found.is_some())
     }
 
+    fn is_of_another(&self, what: Trait, value: &str, user: i32) -> Result<bool, StoreError> {
+        let question = match what {
+            Trait::Name => {
+                "SELECT 1 FROM users WHERE LOWER(username) = LOWER(?) AND id <> ? LIMIT 1"
+            }
+            Trait::Mail => "SELECT 1 FROM users WHERE mail = ? AND id <> ? LIMIT 1",
+        };
+        let found: Option<i32> = self.conn()?.exec_first(question, (value, user))?;
+        Ok(found.is_some())
+    }
+
+    fn is_forbidden(&self, name: &str) -> Result<bool, StoreError> {
+        // A website may keep a list of what nobody can be called, and there need not be one.
+        let forbidden: Result<Option<i32>, _> = self.conn()?.exec_first(
+            "SELECT 1 FROM banned_usernames WHERE LOWER(username) = LOWER(?) LIMIT 1",
+            (name,),
+        );
+        Ok(if_there(forbidden)?.flatten().is_some())
+    }
+
+    fn holder_at(&self, mail: &str) -> Result<Option<Holder>, StoreError> {
+        let row: Option<HolderRow> = self
+            .conn()?
+            .exec_first(format!("{HOLDER} WHERE mail = ? LIMIT 1"), (mail,))?;
+        Ok(row.map(holder))
+    }
+
+    fn last_reset(&self, user: i32) -> Result<Option<i64>, StoreError> {
+        Ok(self.conn()?.exec_first(
+            "SELECT CAST(UNIX_TIMESTAMP(expires_at) AS SIGNED) FROM password_resets \
+             WHERE user_id = ? LIMIT 1",
+            (user,),
+        )?)
+    }
+
+    fn keep_reset(
+        &self,
+        user: i32,
+        token: &str,
+        until: i64,
+        address: &str,
+    ) -> Result<(), StoreError> {
+        Ok(self.conn()?.exec_drop(
+            "INSERT INTO password_resets (user_id, token, expires_at, created_ip) \
+             VALUES (?, ?, FROM_UNIXTIME(?), ?) ON DUPLICATE KEY UPDATE token = VALUES(token), \
+             expires_at = VALUES(expires_at), created_ip = VALUES(created_ip)",
+            (user, token, until, address),
+        )?)
+    }
+
+    fn reset(&self, token: &str) -> Result<Option<Reset>, StoreError> {
+        let row: Option<(i32, String, i64)> = self.conn()?.exec_first(
+            "SELECT user_id, token, CAST(UNIX_TIMESTAMP(expires_at) AS SIGNED) \
+             FROM password_resets WHERE token = ? LIMIT 1",
+            (token,),
+        )?;
+        // The column compares without regard to case, and this stands in for a password.
+        Ok(row
+            .filter(|(_, held, _)| held == token)
+            .map(|(user, _, until)| Reset { user, until }))
+    }
+
+    fn renew_password(&self, new: &NewPassword) -> Result<bool, StoreError> {
+        let mut conn = self.conn()?;
+        let mut work = conn.transaction(TxOpts::default())?;
+        if let Some(token) = &new.reset {
+            // This decides: of two with the same link only one takes it away.
+            let used = work
+                .exec_iter(
+                    "DELETE FROM password_resets WHERE user_id = ? AND token = ?",
+                    (new.user, token),
+                )?
+                .affected_rows();
+            if used != 1 {
+                work.rollback()?;
+                return Ok(false);
+            }
+        }
+        work.exec_drop(
+            "UPDATE users SET password = ?, auth_ticket = '', \
+             access_token_version = access_token_version + 1 WHERE id = ?",
+            (&new.password.0, new.user),
+        )?;
+        work.exec_drop(END_FAMILIES, (new.user,))?;
+        work.commit()?;
+        Ok(true)
+    }
+
+    fn set_mail(&self, user: i32, mail: &str) -> Result<(), StoreError> {
+        Ok(self
+            .conn()?
+            .exec_drop("UPDATE users SET mail = ? WHERE id = ?", (mail, user))?)
+    }
+
+    fn rename(&self, user: i32, name: &str, now: i64, pause: i64) -> Result<Renaming, StoreError> {
+        let mut conn = self.conn()?;
+        let mut work = conn.transaction(TxOpts::default())?;
+        let renamed = work
+            .exec_iter(
+                "UPDATE users SET username = ?, last_username_change = ?, auth_ticket = '', \
+                 online = '0', access_token_version = access_token_version + 1 WHERE id = ? \
+                 AND (last_username_change = 0 OR last_username_change + ? <= ?)",
+                (name, now, user, pause, now),
+            )
+            .map(|renamed| renamed.affected_rows());
+        let refused = match renamed {
+            Ok(0) => Some(Renaming::TooSoon),
+            Err(mysql::Error::MySqlError(error)) if error.code == DUPLICATE => {
+                Some(Renaming::Taken)
+            }
+            renamed => {
+                renamed?;
+                None
+            }
+        };
+        if let Some(refused) = refused {
+            work.rollback()?;
+            return Ok(refused);
+        }
+        work.exec_drop(
+            "UPDATE rooms SET owner_name = ? WHERE owner_id = ?",
+            (name, user),
+        )?;
+        // A website may sell rooms, and there need not be one.
+        if_there(work.exec_drop(
+            "UPDATE rooms_for_sale SET owner_name = ? WHERE user_id = ?",
+            (name, user),
+        ))?;
+        work.exec_drop(END_FAMILIES, (user,))?;
+        work.commit()?;
+        Ok(Renaming::Done)
+    }
+
     fn objection(
         &self,
         newcomer: &Newcomer,
         most: i64,
         is_full: bool,
     ) -> Result<Option<Objection>, StoreError> {
-        let mut conn = self.conn()?;
-        // A website may keep a list of what nobody can be called, and there need not be one.
-        let forbidden: Result<Option<i32>, _> = conn.exec_first(
-            "SELECT 1 FROM banned_usernames WHERE LOWER(username) = LOWER(?) LIMIT 1",
-            (&newcomer.name,),
-        );
-        match forbidden {
-            Ok(Some(_)) => return Ok(Some(Objection::Forbidden)),
-            Err(mysql::Error::MySqlError(error)) if error.code == NO_SUCH_TABLE => {}
-            forbidden => {
-                forbidden?;
-            }
+        if self.is_forbidden(&newcomer.name)? {
+            return Ok(Some(Objection::Forbidden));
         }
+        let mut conn = self.conn()?;
         if is_full {
             return Ok(Some(Objection::TooMany));
         }
@@ -275,6 +406,14 @@ impl ReceptionRecords for MySqlStore {
             link_url,
         };
         Ok(rows.into_iter().map(story).collect())
+    }
+}
+
+/// What a table says, or `None` when there is no such table.
+fn if_there<T>(said: Result<T, mysql::Error>) -> Result<Option<T>, StoreError> {
+    match said {
+        Err(mysql::Error::MySqlError(error)) if error.code == NO_SUCH_TABLE => Ok(None),
+        said => Ok(Some(said?)),
     }
 }
 

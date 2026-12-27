@@ -2,7 +2,8 @@
 
 use polaris_server::reception::care::{ReceptionCare, Secret, Welcome};
 use polaris_server::reception::records::{
-    Admission, Barred, Family, Newcomer, Objection, ReceptionRecords, Trait,
+    Admission, Barred, Family, NewPassword, Newcomer, Objection, ReceptionRecords, Renaming, Reset,
+    Trait,
 };
 
 use crate::fixture::Fixture;
@@ -251,4 +252,84 @@ fn news_and_rooms_come_in_their_order() {
         (Some("pic"), "/go")
     );
     assert_eq!(news[1].image, None);
+}
+
+#[test]
+fn a_link_for_a_forgotten_password_is_good_once() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    assert_eq!(store.holder_at("ada@example.com").unwrap().unwrap().user, 1);
+    assert_eq!(store.holder_at("bo@example.com").unwrap(), None);
+    assert_eq!(store.last_reset(1).unwrap(), None);
+
+    let (first, last) = ("Aaaaaaaaaaaaaaaaaaaa", "Bbbbbbbbbbbbbbbbbbbb");
+    store.keep_reset(1, first, NOW, "10.0.0.1").unwrap();
+    store.keep_reset(1, last, NOW + 5, "10.0.0.1").unwrap();
+    assert_eq!(store.last_reset(1).unwrap(), Some(NOW + 5));
+    assert_eq!(store.reset(first).unwrap(), None);
+    assert_eq!(store.reset(&last.to_lowercase()).unwrap(), None);
+    let reset = Reset {
+        user: 1,
+        until: NOW + 5,
+    };
+    assert_eq!(store.reset(last).unwrap(), Some(reset));
+
+    let times = (NOW, NOW + 100);
+    store.begin_family("family", 1, "10.0.0.1", times).unwrap();
+    let new = |token: Option<&str>| NewPassword {
+        user: 1,
+        password: Secret("b-hash".to_owned()),
+        reset: token.map(str::to_owned),
+    };
+    assert!(!store.renew_password(&new(Some(first))).unwrap());
+    assert_eq!(&*store.holder(1).unwrap().unwrap().password.0, "a-hash");
+    assert!(store.renew_password(&new(Some(last))).unwrap());
+    assert!(!store.renew_password(&new(Some(last))).unwrap());
+    let ada = store.holder(1).unwrap().unwrap();
+    assert_eq!((&*ada.password.0, ada.version), ("b-hash", 5));
+    assert!(store.family("family", 1).unwrap().unwrap().is_over);
+    assert_eq!(store.ticket_holder("A-ticket").unwrap(), None);
+    assert!(store.renew_password(&new(None)).unwrap());
+    assert_eq!(store.holder(1).unwrap().unwrap().version, 6);
+}
+
+#[test]
+fn another_name_goes_on_their_rooms_and_not_twice_in_a_row() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    hotel.run("INSERT INTO rooms (id, owner_id, owner_name) VALUES (5, 1, 'Ada'), (6, 2, 'Zoe')");
+    let store = &hotel.store;
+    let family = store.begin_family("family", 1, "10.0.0.1", (NOW, NOW + 100));
+    family.unwrap();
+    let rename = |name, now| store.rename(1, name, now, 100).unwrap();
+    assert_eq!(rename("Zoe", NOW), Renaming::Taken);
+    assert_eq!(rename("Eve", NOW), Renaming::Done);
+    assert_eq!(rename("Ida", NOW + 99), Renaming::TooSoon);
+
+    let eve = store.holder(1).unwrap().unwrap();
+    assert_eq!((&*eve.name, eve.renamed_at, eve.version), ("Eve", NOW, 5));
+    assert_eq!(eve.mail, "ada@example.com");
+    assert!(store.family("family", 1).unwrap().unwrap().is_over);
+    let owners = hotel.ask("SELECT GROUP_CONCAT(owner_name ORDER BY id) FROM rooms");
+    assert_eq!(owners, "Eve,Zoe");
+    assert_eq!(rename("Ida", NOW + 100), Renaming::Done);
+}
+
+#[test]
+fn a_name_and_a_mail_can_be_of_another() {
+    let Some(hotel) = hotel_with_people() else {
+        return;
+    };
+    let store = &hotel.store;
+    let is_of_another = |what, value, user| store.is_of_another(what, value, user).unwrap();
+    assert!(is_of_another(Trait::Name, "ADA", 2) && !is_of_another(Trait::Name, "ADA", 1));
+    let mail = "ada@example.com";
+    assert!(is_of_another(Trait::Mail, mail, 2) && !is_of_another(Trait::Mail, mail, 1));
+    assert!(!store.is_forbidden("Ada").unwrap());
+    store.set_mail(2, "zoe@example.com").unwrap();
+    let zoe = store.holder(2).unwrap().unwrap();
+    assert_eq!((&*zoe.mail, zoe.renamed_at), ("zoe@example.com", 0));
 }

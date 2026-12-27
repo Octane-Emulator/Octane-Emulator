@@ -27,7 +27,7 @@ use crate::memory::{Memory, Tables};
 const FORWARDED: &str = "X-Forwarded-For";
 
 /// Longer than anything here takes, and short enough to wait for when it does not come.
-const PATIENCE: Duration = Duration::from_secs(5);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
 
 /// How many lines a client gets through at once.
 const LINES_AT_ONCE: usize = 11;

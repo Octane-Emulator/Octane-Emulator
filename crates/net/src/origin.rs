@@ -85,6 +85,16 @@ impl Origins {
     }
 }
 
+impl Origins {
+    /// A page as it can be put in a letter, if it is one of the hotel's own. Where any page is, none is: a
+    /// request may say that it is from anywhere.
+    #[must_use]
+    pub fn may_be_linked<'a>(&self, page: &'a str) -> Option<&'a str> {
+        (self.may_read(page) && !self.entries.contains(&Entry::Any))
+            .then(|| page.trim_end_matches('/'))
+    }
+}
+
 /// The reference implementation's default: the machine the hotel runs on.
 impl Default for Origins {
     fn default() -> Self {
@@ -196,6 +206,16 @@ mod tests {
             assert_eq!(Origins::parse(list).may_read(page), may, "{page} of {list}");
         }
         assert!(!Origins::parse("https://hotel.com").allow(Some("https://hotel.com")));
+    }
+
+    #[test]
+    fn a_page_goes_in_a_letter_only_when_it_is_known_to_be_the_hotels() {
+        let page = "https://hotel.com:8443/";
+        let linked = |list, page| Origins::parse(list).may_be_linked(page);
+        assert_eq!(linked("hotel.com", page), Some("https://hotel.com:8443"));
+        assert_eq!(linked("hotel.com, *", page), None);
+        assert_eq!(linked("other.com", page), None);
+        assert_eq!(linked("hotel.com", ""), None);
     }
 
     #[test]

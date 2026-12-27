@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 346 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 728 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 751 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -222,12 +222,22 @@ answer; [`reception`](../crates/server/src/reception/mod.rs) has what is answere
 | `POST /api/auth/sso-token`, `/token/renew` | a token for somebody who came in another way, or has one that is nearly over |
 | `POST /api/auth/logout` | the end of all of it, and of being in the hotel |
 | `POST /api/auth/register`, `/check-username`, `/check-email` | a new account |
+| `POST /api/auth/forgot-password`, `/reset-password` | a link by mail, and another password for whoever has it |
+| `POST /api/auth/change-password`, `/change-email`, `/change-username` | the same account otherwise, for somebody who shows their token and knows their password |
 
 A request has a thread that may wait, at most `auth.http.pool.size` of them at a time. The hotel waits for none of
 them: what they have to know from it, such as whether it is closed, is an `Enquiry` among its messages.
 
 **A token to come back with is good once.** Each is exchanged for the next. When one comes back that was used
 already, somebody has a copy, and all that followed on that login ends.
+
+**Another password or name ends everything else.** All tokens, tickets and remembered pages are over with it. After
+another password the page that asked gets a new token; after another name everybody has to log in again, and who is in
+the hotel is shown out.
+
+**Mail and Turnstile are other people's servers**, and may be slow or away. Letters wait for a postman with a thread
+of their own, so nobody waits for a mail server. Turnstile has 8 seconds, and when it does not answer nobody is let
+in. Both speak TLS through `rustls`, with the certificates of Mozilla's list.
 
 **The tokens are the emulator's.** They are signed with the same secrets from `emulator_settings` and say the same,
 so a page that was remembered there is remembered here.
@@ -238,15 +248,18 @@ so a page that was remembered there is remembered here.
 | makes an account without the room or the money when that fails | makes none, and somebody can try again | an account is made whole or not at all |
 | takes a body in pieces (`chunked`) | asks for its length | no browser sends one like that |
 | counts web connections from one address (`ws.http.connections.per_ip`) | does not | each is let go when it asks nothing for 30 seconds |
+| ends what was remembered in a second step after another name | does all of it at once | nothing can be left good in between |
+| finds a link for a forgotten password in whatever case it is written | wants it as it was mailed | it stands in for a password |
+| stops asking a mail server or Turnstile for a while when they keep failing | asks every time | each has its own limit on how long it may take |
 | signs with a secret in memory when it cannot be written down | lets nobody log in until it can | nobody would be known after a restart |
 
 A token, the cookies, what counts as one address or one account, passwords and which page may read an answer were
 compared with the emulator's own classes. The rest was read from it and is held by tests over a real connection.
 
-Not here yet: mails for a forgotten password (`forgot-password`, `reset-password`); changing a password, a name or an
-address for mail; Turnstile, so while `login.turnstile.enabled` is on nobody can log in; `server-key` and encrypted
-connections; and the emulator's other pages, such as those for badges, profile pictures and the hotel's website. What
-the client's page knows of these is answered with 501.
+Mail and Turnstile were tried against servers of the tests' own, never against real ones.
+
+Not here yet: `server-key` and encrypted connections (`crypto.ws.enabled`), which is answered with 501; and the
+emulator's other pages, such as those for badges, profile pictures and the hotel's website.
 
 ## Where the settings come from
 
