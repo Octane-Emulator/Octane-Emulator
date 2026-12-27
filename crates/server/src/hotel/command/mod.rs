@@ -216,6 +216,7 @@ impl Hotel {
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
+            Verb::Maintenance => self.type_maintenance(by.id, typed, now),
             Verb::Shutdown => self.announce_closing(by, typed, now),
         }
         Outcome::Done

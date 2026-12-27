@@ -134,6 +134,8 @@ pub enum Command<C> {
     PickAll(VisitId),
     /// Somebody clears the room of what is not their own, if it is their room or their group's.
     EjectAll(VisitId),
+    /// Everything that is in the room goes back to its owners, but for notes on the wall.
+    ReturnAll,
     /// Everything of a user's that is in the room goes back to them, but for notes on the wall. They need
     /// not be there.
     ReturnTo(i32),

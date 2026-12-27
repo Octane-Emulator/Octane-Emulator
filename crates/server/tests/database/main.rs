@@ -19,6 +19,7 @@ mod estate;
 mod fixture;
 mod friends;
 mod guilds;
+mod housekeeping;
 mod letters;
 mod moderation;
 mod money;

@@ -278,8 +278,10 @@ impl Hotel {
         if let Some(error) = cleared.error {
             tracing::error!(room, %error, "it could not be deleted");
             self.deleted.remove(&room);
+            self.torn_down(room, false, now);
             return;
         }
+        self.torn_down(room, true, now);
         self.end_line(room);
         for session in self.sessions.values_mut() {
             let Some(guest) = session.guest() else {

@@ -145,19 +145,27 @@ impl Hotel {
 
     /// Has the shop read again, but not over and over.
     pub(super) fn restock(&mut self, by: &Typist, now: Moment) {
+        if self.may_restock(by.id, now) {
+            self.learn(by, Subject::Assortment);
+        }
+    }
+
+    /// Whether the shop may be read again. Whoever wants that is told if it was just now, and otherwise
+    /// it is from now on.
+    pub(in crate::hotel) fn may_restock(&mut self, id: ConnectionId, now: Moment) -> bool {
         let is_recent = self
             .restocked_at
             .is_some_and(|at| now.instant.saturating_duration_since(at) < BETWEEN_RESTOCKINGS);
         if is_recent {
             self.notify(
-                by.id,
+                id,
                 "The catalog was just updated, please wait a few seconds before running this again."
                     .to_owned(),
             );
-            return;
+        } else {
+            self.restocked_at = Some(now.instant);
         }
-        self.restocked_at = Some(now.instant);
-        self.learn(by, Subject::Assortment);
+        !is_recent
     }
 
     /// Tells everybody that the shop is not what it was.

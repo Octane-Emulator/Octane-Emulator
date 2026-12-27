@@ -477,6 +477,13 @@ fn what_somebody_put_down_goes_back_to_them_but_the_notes() {
 }
 
 #[test]
+fn everything_goes_back_to_whoever_owns_it_but_the_notes() {
+    let (mut room, pages) = room_with(cluttered(), Limits::default());
+    room.apply(Command::ReturnAll);
+    assert_eq!(cleared(&pages), [(1, vec![1, 4]), (2, vec![2, 3, 5])]);
+}
+
+#[test]
 fn owners_and_group_admins_send_home_what_is_not_their_own() {
     for rights in [Rights::Owner, Rights::GroupAdmin] {
         let (mut room, pages) = room_with(cluttered(), Limits::default());

@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 324 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 325 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 642 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 680 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -270,8 +270,6 @@ Where it differs from the reference implementation, and on purpose:
   offer the same one at the same moment, one gets in.
 - **A ticket has to match exactly.** The column it is in ignores case and accents; comparing them again,
   byte for byte, does not.
-- **Somebody turned away by maintenance is told so with the client's own disconnect reason**, where the
-  emulator shows an alert.
 
 Not here yet: permissions
 given to one user, and going on with a session after the connection was lost. The last one shows: the
@@ -715,6 +713,39 @@ and what was said is marked as evidence only when it really is in the log.
 
 Not here yet: guardians and helpers; calls about photos, which wait for the camera; the quiz about safety; and the calls that moodlights, the background toner, notes, badge
 displays and furniture put where there is no floor make by themselves.
+
+## The staff's own window
+
+Staff look after the hotel from a window in the client too: headers 9100 to 9133, 34 of them.
+[`housekeeping/`](../crates/server/src/housekeeping/mod.rs) knows what the window shows and what is covered in it, and
+`hotel/housekeeping/` has what is done: to people (`people.rs`), with what they have (`economy.rs`), to rooms (`rooms.rs`), to
+the hotel (`desk.rs`), the sheets (`sheets.rs`), and closing for maintenance (`closing.rs`).
+
+Whoever uses it needs `acc_housekeeping`, and for each part of it the permission of that part. While it is locked down, only
+those of the highest rank get in. Nobody does anything to somebody who is not below them, but for those of the highest rank
+among each other. That is looked at by the clerk who also does it, in one go, so that nothing changes in between.
+What is done is answered with 9201 and written into `housekeeping_log` with the address it came from.
+
+What takes a moment goes on in `Message::Housekeeping`, which carries what is to happen with the answer. No other subject
+needs that: here there are thirty small things that each ask one question.
+
+| The emulator | Here | Why |
+|---|---|---|
+| says that `items` and `config` are read again | answers `reload_failed` | both are read only when the hotel opens |
+| looks at who may do something, and then does it | the same clerk does both | nobody changes rank in between |
+| takes the most people there were today and ever from its own count | says how many there are | nobody counts that yet |
+| says `Polaris 4.1.0` | says `Polaris` | it is not that version |
+| deletes a room at once | says so once everybody is out and it is gone | the room is owned by its shard |
+| lets the ranks that are over end wherever they are | looks once more before it does | they may have been given anew just now |
+
+Whether the hotel is closed is said here or with `:maintenance`. The window counts down first, tells everybody how
+long it is, and then sends home whoever is below `hotel.maintenance.min_rank`; the command only lets nobody else in.
+
+Compared with the emulator's own classes: every packet of it, with 176 answers. What each action decides, and in which order, was
+read from the emulator and is held by the tests over a real connection. It was not compared by running both.
+
+Not here yet: taking away a picture of somebody's profile, which is refused as if there were none; the packets of the
+marketplace and the recycler that go with a new rank; the limit on accounts for each address of the emulator's web pages; and RCON.
 
 ## The database of a hotel that already exists
 

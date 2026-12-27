@@ -24,6 +24,7 @@ mod friends;
 mod furniture;
 mod gifts;
 mod guilds;
+mod housekeeping;
 mod invitations;
 mod ledger;
 mod letters;
@@ -82,6 +83,8 @@ pub use belongings::Belongings;
 pub use command::Trader;
 pub use estate::Cleared;
 use friends::Searches;
+use housekeeping::Office;
+pub use housekeeping::Rest;
 pub use letters::Answer;
 use letters::{BETWEEN_CLEANINGS, BroughtAlong};
 use moderation::Watch;
@@ -323,6 +326,8 @@ pub enum Message {
     Guild(ConnectionId, Box<guilds::Answer>),
     /// Something has become of what somebody asked who looks after the hotel, or who needs them.
     Moderation(ConnectionId, Box<moderation::News>),
+    /// The database has answered something that was asked in the staff's own window.
+    Housekeeping(Rest),
     /// Something has become of a deal.
     Deal(Box<deals::News>),
     /// Something has become of the furniture in a room, or of its bots or pets.
@@ -424,6 +429,8 @@ pub struct Hotel {
     restocked_at: Option<Instant>,
     /// What those who look after the hotel go by, and have to see to.
     watch: Watch,
+    /// What staff have changed about how it is run.
+    office: Office,
     editor: Editor,
     texts: Texts,
     /// By which words people type what.
@@ -535,6 +542,7 @@ impl Hotel {
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
             paydays: paydays(&house.money.payouts, Instant::now()),
+            office: Office::new(&house, Instant::now()),
             house,
             inbox,
             sessions: HashMap::new(),
@@ -581,6 +589,7 @@ impl Hotel {
                     self.draw_lots(Moment::now());
                     self.close_clubs(Moment::now());
                     self.answer_calls(Moment::now());
+                    self.keep_time(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -620,6 +629,7 @@ impl Hotel {
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at])
             .chain(self.clubs_at)
+            .chain(self.office.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
             .chain(self.paydays.iter().map(|&(at, _)| at))
             .min();
@@ -692,6 +702,7 @@ impl Hotel {
             Message::Member(news) => self.member_moved(news, now),
             Message::Guild(id, answer) => self.guild_moved(id, *answer, now),
             Message::Moderation(id, news) => self.moderation_moved(id, *news, now),
+            Message::Housekeeping(rest) => self.go_on(rest, now),
             Message::Bundle(news) => self.bundle_moved(*news, now),
             Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
@@ -852,6 +863,7 @@ impl Hotel {
             Request::Forum(request) => self.see_to_forums(id, request, now),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),
             Request::Moderation(request) => self.look_after(id, request, now),
+            Request::Housekeeping(request) => self.keep_house(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),

@@ -64,6 +64,7 @@ pub enum Verb {
     ShoutAll,
     Shout,
     Shutdown,
+    Maintenance,
     Sit,
     SitDown,
     SoftKick,
@@ -135,7 +136,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 86] = [
+pub(super) static ALL: [Instruction; 87] = [
     anybody(
         Verb::About,
         None,
@@ -410,6 +411,12 @@ pub(super) static ALL: [Instruction; 86] = [
         "ShoutAllCommand"
     ),
     permitted!(Shout, "cmd_shout", "makeshout", "ShoutCommand"),
+    permitted!(
+        Maintenance,
+        "cmd_maintenance",
+        "maintenance;maintenancemode",
+        "MaintenanceCommand"
+    ),
     permitted!(Shutdown, "cmd_shutdown", "stop;shutdown", "ShutdownCommand"),
     anybody(
         Verb::Sit,

@@ -92,12 +92,10 @@ impl Hotel {
                 session.dismiss();
             }
             Ok(Login::Known(account)) => {
-                if self
-                    .house
-                    .maintenance
-                    .is_some_and(|lowest| account.rank.id < lowest)
-                {
-                    session.send(packet::dismissed(Dismissal::Maintenance));
+                let maintenance = &self.office.maintenance;
+                if !maintenance.lets_in(account.rank.id) {
+                    tracing::info!(user = account.id, "login refused: closed for maintenance");
+                    session.send(maintenance.refused(now.seconds(), &self.house.timezone));
                     session.dismiss();
                     return;
                 }
@@ -140,6 +138,7 @@ impl Hotel {
         tracing::info!(user, name = account.name, "in");
         let mut guest = Guest::new(account);
         guest.club_told_at = now.seconds();
+        guest.came_at = now.seconds();
         session.stage = Stage::In(Box::new(guest));
         self.connections.insert(user, id);
         self.census.count_people(self.connections.len());
@@ -150,6 +149,9 @@ impl Hotel {
             store.came_in(user, &caller, now.seconds())
         });
         self.tell_standing(id, Club::Habbo.name(), Occasion::Arrival, now);
+        if self.office.maintenance.is_on {
+            self.tell(id, self.closed_notice(false, now));
+        }
         self.hand_out_tools(id, now);
         self.greet_member(id, now);
         self.tell_friends(id);

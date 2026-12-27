@@ -8,6 +8,7 @@ mod estate;
 mod forums;
 mod friends;
 mod guilds;
+mod housekeeping;
 mod invitations;
 mod latency;
 mod letters;
@@ -35,6 +36,7 @@ pub use estate::EstateRequest;
 pub use forums::ForumRequest;
 pub use friends::FriendRequest;
 pub use guilds::GuildRequest;
+pub use housekeeping::{HousekeepingRequest, RoomWish};
 pub use invitations::InvitationRequest;
 pub use latency::Latency;
 pub use letters::LetterRequest;
@@ -128,6 +130,8 @@ pub(crate) struct Guest {
     pub(crate) is_buying: bool,
     /// When they were last told how they stand with the club, in seconds since 1970.
     pub(crate) club_told_at: i64,
+    /// When they came, in seconds since 1970.
+    pub(crate) came_at: i64,
 }
 
 impl Guest {
@@ -153,6 +157,7 @@ impl Guest {
             gave_at: 0,
             is_buying: false,
             club_told_at: 0,
+            came_at: 0,
         }
     }
 

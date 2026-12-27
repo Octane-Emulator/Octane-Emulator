@@ -22,6 +22,7 @@ use crate::club::payday::Payday;
 use crate::date::DateFormat;
 use crate::friend::FriendCare;
 use crate::guild::GuildCare;
+use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
 use crate::moderation::WatchCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
@@ -101,8 +102,10 @@ pub struct House {
     pub proxies: Proxies,
     /// How much one visitor may ask of it.
     pub limits: Limits,
-    /// The lowest rank that is let in, while it is closed for maintenance.
-    pub maintenance: Option<i32>,
+    /// Whether it is closed for maintenance when it opens, and what goes with that.
+    pub maintenance: Maintenance,
+    /// Whether nobody but those of the highest rank may use the staff's own window.
+    pub is_locked_down: bool,
     /// Whether tickets stay good after they have been used.
     pub keeps_tickets: bool,
     /// The room somebody without one of their own starts in, or 0.
@@ -193,9 +196,8 @@ impl House {
                 failure_window: seconds("login.sso.failure_window_sec", 300),
                 block: seconds("login.sso.block_sec", 600),
             },
-            maintenance: settings
-                .flag("hotel.maintenance.enabled", false)
-                .then(|| settings.number("hotel.maintenance.min_rank", 5)),
+            maintenance: maintenance(settings),
+            is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
             keeps_tickets: settings.flag("debug_sso", false),
             home_room: settings.number("hotel.home.room", 0),
             starts_in_a_room: settings.flag("retro.style.homeroom", false),
@@ -457,6 +459,23 @@ impl Default for House {
 }
 
 /// How the club is run.
+fn maintenance(settings: &Settings) -> Maintenance {
+    let usual = Maintenance::default();
+    let message = settings.text("hotel.maintenance.message", USUAL_MESSAGE);
+    Maintenance {
+        is_on: settings.flag("hotel.maintenance.enabled", false),
+        lowest_rank: settings.number("hotel.maintenance.min_rank", usual.lowest_rank),
+        message: if trim(&message).is_empty() {
+            usual.message
+        } else {
+            message
+        },
+        since: settings.number("hotel.maintenance.since", usual.since),
+        expected_minutes: settings
+            .number("hotel.maintenance.expected_minutes", usual.expected_minutes),
+    }
+}
+
 fn payday(settings: &Settings) -> Payday {
     let timezone = settings.text("hotel.timezone", "UTC");
     let next = settings.text("subscriptions.hc.payday.next_date", "");
@@ -680,10 +699,9 @@ mod tests {
     #[test]
     fn the_hotel_is_closed_only_when_it_says_so() {
         let rank = ("hotel.maintenance.min_rank", "7");
-        assert_eq!(house(&[rank]).maintenance, None);
-        assert_eq!(
-            house(&[rank, ("hotel.maintenance.enabled", "1")]).maintenance,
-            Some(7)
-        );
+        assert!(house(&[rank]).maintenance.lets_in(1));
+        let closed = house(&[rank, ("hotel.maintenance.enabled", "1")]).maintenance;
+        assert!(!closed.lets_in(6));
+        assert!(closed.lets_in(7));
     }
 }

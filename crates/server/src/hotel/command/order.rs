@@ -128,6 +128,7 @@ impl Hotel {
             return;
         };
         open.is_muted = !open.is_muted;
+        self.office.mutes.remove(&by.room);
         if open.is_muted {
             self.answer(
                 by,

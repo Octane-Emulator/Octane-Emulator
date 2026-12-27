@@ -628,6 +628,7 @@ impl Hotel {
             return;
         };
         open.is_muted = !open.is_muted;
+        self.office.mutes.remove(&room);
         let told = packet::room_muted(open.is_muted);
         self.tell_each(self.people_in(room), &told);
     }

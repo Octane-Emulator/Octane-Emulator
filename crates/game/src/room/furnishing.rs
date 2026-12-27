@@ -241,6 +241,11 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Clears the room, whoever owns what is in it.
+    pub(super) fn return_all(&mut self) {
+        self.clear(|_| true);
+    }
+
     /// Clears the room of what belongs to somebody.
     pub(super) fn return_to(&mut self, user: i32) {
         self.clear(|item| item.owner.id == user);

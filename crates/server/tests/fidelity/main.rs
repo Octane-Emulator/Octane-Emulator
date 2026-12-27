@@ -22,6 +22,7 @@ mod estate;
 mod friends;
 mod gifts;
 mod guilds;
+mod housekeeping;
 mod inventory;
 mod moderation;
 mod money;

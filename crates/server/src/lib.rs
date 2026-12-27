@@ -38,6 +38,7 @@ pub mod furniture;
 pub mod guild;
 pub mod hotel;
 pub mod house;
+pub mod housekeeping;
 mod inventory;
 pub mod knowledge;
 pub mod moderation;

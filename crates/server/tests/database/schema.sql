@@ -294,6 +294,20 @@ CREATE TABLE `group_invitations` (
   KEY `inviter_created` (`inviter_id`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
+CREATE TABLE `guide_tours` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `helper_id` int(11) NOT NULL DEFAULT 0,
+  `noob_id` int(11) NOT NULL,
+  `help_request` varchar(255) NOT NULL DEFAULT '',
+  `recommended` enum('unknown','yes','no') NOT NULL DEFAULT 'unknown',
+  `started_at` int(11) NOT NULL DEFAULT 0,
+  `ended_at` int(11) NOT NULL DEFAULT 0,
+  `messages` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `helper` (`helper_id`,`id`),
+  KEY `noob` (`noob_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `guild_forum_views` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -390,6 +404,17 @@ CREATE TABLE `housekeeping_log` (
   `success` tinyint(4) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `housekeeping_user_notes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `author_id` int(11) NOT NULL,
+  `author_name` varchar(64) NOT NULL DEFAULT '',
+  `note` varchar(500) NOT NULL DEFAULT '',
+  `created_at` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `items` (
@@ -637,6 +662,22 @@ CREATE TABLE `navigator_publics` (
   `room_id` int(11) NOT NULL,
   `visible` enum('0','1') NOT NULL DEFAULT '1'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `permission_audit` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `timestamp` int(11) NOT NULL,
+  `actor_id` int(11) NOT NULL DEFAULT 0,
+  `actor_name` varchar(64) NOT NULL DEFAULT '',
+  `action` varchar(32) NOT NULL,
+  `target_type` varchar(16) NOT NULL,
+  `target_id` int(11) NOT NULL,
+  `subject` varchar(64) NOT NULL DEFAULT '',
+  `old_value` varchar(64) NOT NULL DEFAULT '',
+  `new_value` varchar(64) NOT NULL DEFAULT '',
+  `via` varchar(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  KEY `target` (`target_type`,`target_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 
 CREATE TABLE `permission_definitions` (
   `permission_key` varchar(64) NOT NULL,
@@ -1040,6 +1081,19 @@ CREATE TABLE `user_prefixes` (
   KEY `idx_user_active` (`user_id`,`active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `user_temporary_ranks` (
+  `user_id` int(11) NOT NULL,
+  `rank_id` int(11) NOT NULL,
+  `previous_rank_id` int(11) NOT NULL,
+  `expires_at` int(11) NOT NULL,
+  `set_by` int(11) NOT NULL DEFAULT 0,
+  `set_by_name` varchar(64) NOT NULL DEFAULT '',
+  `reason` varchar(255) NOT NULL DEFAULT '',
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`),
+  KEY `expires_at` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `user_visual_settings` (
   `user_id` int(11) NOT NULL,
   `display_order` varchar(50) NOT NULL DEFAULT 'icon-prefix-name',
@@ -1229,6 +1283,34 @@ CREATE TABLE `users_pets` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idx_users_pets_user_room` (`user_id`,`room_id`),
   KEY `idx_users_pets_room_id` (`room_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_profile_images` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `kind` enum('banner','background') NOT NULL,
+  `file_name` varchar(64) NOT NULL,
+  `created_at` int(11) NOT NULL,
+  `removed_at` int(11) DEFAULT NULL,
+  `removed_by` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `users_profile_images_active` (`removed_at`,`created_at`),
+  KEY `users_profile_images_user` (`user_id`),
+  KEY `users_profile_images_file` (`file_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_remember_families` (
+  `family_id` char(36) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `current_version` int(11) NOT NULL DEFAULT 1,
+  `created_at` int(11) NOT NULL,
+  `expires_at` int(11) NOT NULL,
+  `revoked` tinyint(1) NOT NULL DEFAULT 0,
+  `last_ip` varchar(45) NOT NULL DEFAULT '',
+  PRIMARY KEY (`family_id`),
+  KEY `user_id` (`user_id`),
+  KEY `expires_at` (`expires_at`),
+  CONSTRAINT `fk_remember_family_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `users_saved_searches` (

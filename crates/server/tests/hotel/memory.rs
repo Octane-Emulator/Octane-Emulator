@@ -22,6 +22,7 @@ use polaris_server::guild::badge::Part;
 use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
+use polaris_server::housekeeping::records::Permission;
 use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::navigator::{
@@ -197,6 +198,10 @@ pub(crate) struct Tables {
     pub(crate) sanctions: Vec<(i32, Sanction)>,
     /// What was said wherever moderators look.
     pub(crate) said: Vec<Line>,
+    /// The permissions there are, as housekeeping reads them.
+    pub(crate) permissions: Vec<Permission>,
+    /// Who has a rank for a while, until when, and which they have after that.
+    pub(crate) temporary_ranks: BTreeMap<i32, (i64, i32)>,
     /// What else moderators had written down.
     pub(crate) watch_book: Vec<String>,
     /// Whether it answers at all.

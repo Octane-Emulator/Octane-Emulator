@@ -639,7 +639,7 @@ impl Hotel {
                 record: room.clone(),
                 allows_diagonals: room.allows_diagonals,
                 lets_bots_walk: true,
-                is_muted: false,
+                is_muted: self.office.mutes.contains_key(&room.id),
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),
                 closing: None,
@@ -675,6 +675,7 @@ impl Hotel {
             return;
         };
         self.census.count_rooms(self.open.len());
+        self.office.mutes.remove(&room);
         if self.deleted.contains(&room) {
             self.clear_away(room, now);
             for id in self.openings.remove(&room).unwrap_or_default() {

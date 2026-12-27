@@ -587,6 +587,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             }
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
+            Command::ReturnAll => self.return_all(),
             Command::ReturnTo(user) => self.return_to(user),
             Command::Entitle(visit, rights, wired) => self.entitle(visit, rights, wired),
             Command::Wear(visit, group, is_told) => self.wear(visit, group.as_ref(), is_told),

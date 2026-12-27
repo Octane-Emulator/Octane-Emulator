@@ -14,6 +14,7 @@ use super::estate::{self, EstateRequest};
 use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
 use super::guilds::{self, GuildRequest};
+use super::housekeeping::{self, HousekeepingRequest};
 use super::invitations::{self, InvitationRequest};
 use super::letters::{self, LetterRequest};
 use super::moderation::{self, ModerationRequest};
@@ -124,6 +125,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             guilds::pause_after(header),
             invitations::pause_after(header),
             forums::pause_after(header),
+            housekeeping::pause_after(header),
         ]),
     }
 }
@@ -254,6 +256,8 @@ pub enum Request {
     Letters(LetterRequest),
     /// Something for, or by, those who look after the hotel.
     Moderation(ModerationRequest),
+    /// Something of the staff's own window.
+    Housekeeping(HousekeepingRequest),
     /// It asks something about who may do what in a room.
     Regime(RegimeRequest),
     /// Something about a trade.
@@ -418,6 +422,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = ModerationRequest::read(header, body)? {
         return Ok(Some(Request::Moderation(request)));
+    }
+    if let Some(request) = HousekeepingRequest::read(header, body)? {
+        return Ok(Some(Request::Housekeeping(request)));
     }
     if let Some(request) = RegimeRequest::read(header, body)? {
         return Ok(Some(Request::Regime(request)));

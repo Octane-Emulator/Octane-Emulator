@@ -28,6 +28,8 @@ tracing-subscriber = { workspace = true }
 unicode-normalization = { workspace = true }
 jiff = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "signal", "sync", "macros"] }
+bcrypt = { workspace = true }
+getrandom = { workspace = true }
 
 [dev-dependencies]
 futures-util = { workspace = true }
