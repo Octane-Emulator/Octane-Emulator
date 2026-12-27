@@ -23,14 +23,7 @@ The navigator: its tabs, categories, text search, saved searches, window, "take 
 
 ## In progress
 
-`crates/server/tests/golden/navigator.txt` has to be added by hand. It was written by the emulator's own
-handlers, and all 848 answers in it were reproduced, but `.claude/settings.json` keeps Claude from writing
-in that folder. Once it is there, take `#[ignore]` off
-`the_navigator_shows_and_finds_what_it_does_there` in `tests/fidelity/navigator.rs`. Until then, run it with:
-
-```bash
-POLARIS_NAVIGATOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity navigator -- --ignored
-```
+Nothing.
 
 ## Next, as proposed
 

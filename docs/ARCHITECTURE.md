@@ -293,9 +293,6 @@ Not here yet: making and deleting rooms, liking them, adding to one's favourites
 picking them as staff, the lists older clients ask for (`SearchRooms*`, `RequestPopularRooms` and their
 like), rooms by the ids of another hotel, and plugins that change what is found.
 
-`golden/navigator.txt` is not in the repository yet, so the test that needs it is ignored; see
-[HANDOVER.md](HANDOVER.md).
-
 ## The database of a hotel that already exists
 
 A hotel moved to this server arrives with its data, a schema built by 278 Flyway migrations, and a

@@ -14,14 +14,7 @@ use serde_json::Value;
 
 use super::hex;
 
-/// The answers, which only the emulator writes. They are looked for where the others are, unless this
-/// variable says where else.
-fn golden() -> String {
-    let path = std::env::var("POLARIS_NAVIGATOR_GOLDEN").unwrap_or_else(|_| {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/navigator.txt").to_owned()
-    });
-    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"))
-}
+const GOLDEN: &str = include_str!("../golden/navigator.txt");
 
 fn text(of: &Value, field: &str) -> String {
     of[field].as_str().unwrap().to_owned()
@@ -258,12 +251,10 @@ fn room(of: &Value) -> Listing {
 }
 
 #[test]
-#[ignore = "golden/navigator.txt is still to be added; POLARIS_NAVIGATOR_GOLDEN may name it meanwhile"]
 fn the_navigator_shows_and_finds_what_it_does_there() {
-    let golden = golden();
     let mut world = None;
     let mut compared = 0;
-    for line in golden.lines().filter(|line| !line.starts_with('#')) {
+    for line in GOLDEN.lines().filter(|line| !line.starts_with('#')) {
         let (kind, rest) = line.split_once('\t').unwrap();
         if kind == "world" {
             world = Some(World::new(rest));
