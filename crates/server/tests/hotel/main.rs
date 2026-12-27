@@ -40,6 +40,7 @@ mod memory;
 mod moderation;
 mod moderation_memory;
 mod money;
+mod mystery;
 mod navigator;
 mod notes;
 mod parcels;

@@ -50,6 +50,8 @@ const UNSEEN: Header = Header::new(5104);
 const HANDS_ARE_TIED: Header = Header::new(5105);
 const HIDDEN_AREA: Header = Header::new(6001);
 const RULES: Header = Header::new(1508);
+const MYSTERY_IS_OVER: Header = Header::new(596);
+const MYSTERY_WAITS: Header = Header::new(3201);
 const BUBBLE: Header = Header::new(1992);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
@@ -704,6 +706,24 @@ pub fn rolled(
     packet.write_string(&height::text(to_height))?;
     packet.write_i32(roller.map_or(-1, ItemId::get));
     Packet::seal(packet)
+}
+
+/// A box waits for somebody, and whoever is to open it with them.
+///
+/// # Errors
+///
+/// None: there is nothing in it.
+pub fn mystery_waits() -> Result<Packet, WriteError> {
+    numbers(MYSTERY_WAITS, &[])
+}
+
+/// It does not any more.
+///
+/// # Errors
+///
+/// None: there is nothing in it.
+pub fn mystery_is_over() -> Result<Packet, WriteError> {
+    numbers(MYSTERY_IS_OVER, &[])
 }
 
 /// Somebody is told that a cannonball has blown them out of the room, in the words of the client.

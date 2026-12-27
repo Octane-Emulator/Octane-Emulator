@@ -112,6 +112,34 @@ impl Hotel {
                 ];
                 self.report_forgery(id, "scripter.warning.item.bgtoner.permission", &about, now);
             }
+            Objection::NoKeyFits { is_theirs: true } => self.notify(
+                id,
+                self.texts.say(
+                    "furniture.mysterybox.no_key",
+                    "Nobody in this room has a key that fits this box.",
+                ),
+            ),
+            Objection::NoKeyFits { is_theirs: false } => self.notify(
+                id,
+                self.texts.say(
+                    "furniture.mysterybox.no_own_key",
+                    "Place your own key of this colour in the room first.",
+                ),
+            ),
+            Objection::OtherIsMissing => self.notify(
+                id,
+                self.texts.say(
+                    "furniture.mysterybox.other_absent",
+                    "The other player has to be in this room as well.",
+                ),
+            ),
+            Objection::NoBoxWaits => self.notify(
+                id,
+                self.texts.say(
+                    "furniture.mysterybox.no_box_waiting",
+                    "No mystery box is waiting for this key right now.",
+                ),
+            ),
             Objection::OwnerIsMissing => self.notify(
                 id,
                 self.texts.say(

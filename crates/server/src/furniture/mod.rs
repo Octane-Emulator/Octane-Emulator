@@ -17,4 +17,4 @@ pub(crate) mod table;
 pub use catalogue::{Article, Catalogue, Place, Sort, StoredItem};
 pub use category::Category;
 pub use make::{Make, coloured};
-pub use remains::Remains;
+pub use remains::{Haul, Remains};

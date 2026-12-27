@@ -1,7 +1,7 @@
 //! What it takes to break things, and what is in them.
 
 use polaris_game::furniture::Membership;
-use polaris_server::furniture::Remains;
+use polaris_server::furniture::{Haul, Remains};
 use polaris_server::store::Store as _;
 
 use super::Fixture;
@@ -40,12 +40,14 @@ fn what_is_broken_goes_when_what_was_in_it_comes() {
         is_gone: false,
         finder: 7,
         prize: Some(92),
+        state: "well done".to_owned(),
     };
     let count = || {
         hotel.ask("SELECT GROUP_CONCAT(item_id, ':', user_id, ':', room_id ORDER BY id) FROM items WHERE item_id >= 90")
     };
     let there = hotel.store.empty_broken(&remains).unwrap().unwrap();
     assert_eq!((there[0].article, there[0].place.room), (92, 0));
+    assert_eq!(there[0].state, "well done");
     assert_eq!(count(), "90:7:5,92:7:0");
     (remains.is_gone, remains.prize) = (true, None);
     assert_eq!(hotel.store.empty_broken(&remains).unwrap(), Some(vec![]));
@@ -53,4 +55,37 @@ fn what_is_broken_goes_when_what_was_in_it_comes() {
     remains.prize = Some(92);
     assert_eq!(hotel.store.empty_broken(&remains).unwrap(), None);
     assert_eq!(count(), "92:7:0", "it was gone, and so nothing is in it");
+}
+
+#[test]
+fn a_box_and_its_key_go_when_both_have_what_was_in_it() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(EGGS);
+    hotel.run(
+        "INSERT INTO items (id, user_id, room_id, item_id) VALUES (701, 8, 5, 91);
+         INSERT INTO mystery_box_prizes (catalog_item_id, colour, enabled, weight)
+             VALUES (1, 'red', 1, 5), (2, '', 1, 1), (3, 'red', 0, 1), (4, 'blue', 1, 1)",
+    );
+    let mut chances = hotel.store.mysteries(Some("red")).unwrap();
+    chances.sort_unstable();
+    assert_eq!(chances, [(1, 5), (2, 1)]);
+    assert_eq!(hotel.store.mysteries(None).unwrap(), [(2, 1)]);
+
+    let there = || {
+        hotel.ask("SELECT GROUP_CONCAT(item_id, ':', user_id ORDER BY user_id, item_id) FROM items WHERE item_id >= 90")
+    };
+    let mut haul = Haul {
+        spent: [(700, 7), (701, 7)],
+        prizes: [vec![92], vec![92, 92]],
+    };
+    assert_eq!(hotel.store.share_out(&haul).unwrap(), None);
+    assert_eq!(
+        there(),
+        "90:7,91:8",
+        "the key is not theirs, and nothing happens"
+    );
+    haul.spent[1].1 = 8;
+    let shares = hotel.store.share_out(&haul).unwrap().unwrap();
+    assert_eq!(shares.map(|share| share.len()), [1, 2]);
+    assert_eq!(there(), "92:7,92:8,92:8");
 }

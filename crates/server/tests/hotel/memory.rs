@@ -20,7 +20,7 @@ use polaris_server::effect::{Gift as EffectGift, Given};
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
 use polaris_server::furniture::rental::{Extended, Extension, SLACK};
-use polaris_server::furniture::{Article, Remains, StoredItem};
+use polaris_server::furniture::{Article, Haul, Remains, StoredItem};
 use polaris_server::guild::badge::Part;
 use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
@@ -113,6 +113,8 @@ pub(crate) struct Tables {
     pub(crate) favourites: Vec<(i32, i32)>,
     /// Who has which effect.
     pub(crate) effects: Vec<(i32, i32)>,
+    /// What may be in the boxes that two people open: the colour, what the shop sells, and how likely it is.
+    pub(crate) mysteries: Vec<(String, i32, i32)>,
     /// The clothing that is sold as furniture.
     pub(crate) clothing: Vec<Cloth>,
     /// Who has had which of it put in their wardrobe.
@@ -749,7 +751,7 @@ impl Store for Memory {
                 .max(was.id + 1),
             article,
             owner: remains.finder,
-            state: String::new(),
+            state: remains.state.clone(),
             limited: None,
             place: polaris_server::furniture::Place {
                 room: 0,
@@ -759,6 +761,40 @@ impl Store for Memory {
         };
         tables.furniture.insert(prize.id, prize.clone());
         Ok(Some(vec![prize]))
+    }
+
+    fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError> {
+        let tables = self.tables()?;
+        let mysteries = tables.mysteries.iter();
+        let fitting = mysteries.filter(|(of, ..)| of.is_empty() || Some(of.as_str()) == colour);
+        Ok(fitting.map(|&(_, offer, weight)| (offer, weight)).collect())
+    }
+
+    fn share_out(&self, haul: &Haul) -> Result<Option<[Vec<StoredItem>; 2]>, StoreError> {
+        let mut tables = self.tables()?;
+        let spent = haul
+            .spent
+            .map(|(item, _)| tables.furniture.get(&item).cloned());
+        let [Some(casket), Some(key)] = spent else {
+            return Ok(None);
+        };
+        let mut id = casket.id.max(key.id);
+        let mut shares = [Vec::new(), Vec::new()];
+        for (was, (prizes, share)) in [casket, key]
+            .into_iter()
+            .zip(haul.prizes.iter().zip(&mut shares))
+        {
+            tables.furniture.remove(&was.id);
+            for &article in prizes {
+                id += 1;
+                let mut prize = was.clone();
+                (prize.id, prize.article, prize.place.room) = (id, article, 0);
+                prize.state = String::new();
+                tables.furniture.insert(id, prize.clone());
+                share.push(prize);
+            }
+        }
+        Ok(Some(shares))
     }
 
     fn unwrap_gift(

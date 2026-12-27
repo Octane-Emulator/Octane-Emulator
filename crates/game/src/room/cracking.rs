@@ -35,6 +35,8 @@ struct Breaking {
     due: Countdown,
     /// Whether the hotel has been asked for what is in it.
     is_asked: bool,
+    /// What is to be written on what is in it, if that is a trophy.
+    text: Option<String>,
 }
 
 /// Something is broken, and whoever it is for is to have what was in it.
@@ -53,6 +55,8 @@ pub struct Broken {
     /// Whether that is to appear in the room, by [`Command::BreakUp`](super::Command::BreakUp), and does not go to
     /// whoever gets it.
     pub is_for_the_room: bool,
+    /// What is to be written on it, if it is a trophy.
+    pub text: Option<String>,
 }
 
 impl<C> Room<C> {
@@ -86,6 +90,8 @@ impl<C> Room<C> {
 
     /// Asks the hotel for what is in something.
     fn empty_crackable(&mut self, id: ItemId, by: i32) {
+        let broken = self.cracked.iter_mut().find(|c| c.item == id);
+        let text = broken.and_then(|c| c.breaking.as_mut()?.text.take());
         let Some(item) = self.ground.arrangement.floor_item(id).map(|i| &i.item) else {
             return;
         };
@@ -114,6 +120,7 @@ impl<C> Room<C> {
             is_mended: kind.is_mended(is_public),
             prize: prize.map(|&(prize, _)| prize),
             is_for_the_room: kind.opens_in_the_room(is_public),
+            text,
         }));
     }
 }
@@ -177,11 +184,41 @@ impl<C: Client> Room<C> {
                 at: struck.position,
                 due: Countdown::of(BREAKS_FOR),
                 is_asked: false,
+                text: None,
             });
         }
         self.ground.arrangement.set_state(id, blows.to_string());
         self.save(id);
         self.show_anew(id);
+    }
+
+    /// Its owner opens something wrapped at once, with this on what is in it.
+    pub(super) fn open_wrapped(&mut self, id: ItemId, by: i32, text: String) {
+        let Some(wrapped) = self.ground.arrangement.floor_item(id) else {
+            return;
+        };
+        let definition = &wrapped.item.definition;
+        let opens = matches!(definition.kind.conduct, Conduct::Crack(_))
+            && definition.service.cracks.is_some()
+            && wrapped.item.rented_for < 0;
+        if !opens || self.is_going(id) {
+            return;
+        }
+        let at = wrapped.position;
+        self.cracked.retain(|cracked| cracked.item != id);
+        self.cracked.push(Cracked {
+            item: id,
+            blows: 0,
+            heals: Countdown::of(1),
+            breaking: Some(Breaking {
+                by,
+                at,
+                due: Countdown::of(BREAKS_FOR),
+                is_asked: true,
+                text: Some(text),
+            }),
+        });
+        self.empty_crackable(id, by);
     }
 
     /// Lets time go by for what people strike.

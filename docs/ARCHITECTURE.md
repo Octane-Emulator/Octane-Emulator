@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 530 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 535 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 837 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 842 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1115,6 +1115,11 @@ is not for a higher rank; and a way out has the client go to the room it leads t
 and a cannon. That is lit from beside its fuse and goes off a moment later. Whoever is on the three squares in front of it and
 is not the owner, nor somebody nobody can send away, is out of the room.
 
+**What two people open together** (`room/mystery.rs`, `hotel/mystery.rs`): a mystery box and a key of its colour, of two people
+who are both there. Whoever clicks first asks, and the other answers within a minute. Both then have something of
+`mystery_box_prizes`, which names what the shop sells, and box and key are gone, all in one transaction. Without something for
+both nothing is used up. A trophy with nothing on it, or a crackable called `mysterytrophy`, gets what its owner writes.
+
 Where this differs from the emulator, on purpose:
 
 | Thing | The emulator | Here |
@@ -1158,6 +1163,7 @@ Where this differs from the emulator, on purpose:
 | A box with an effect, when the database fails halfway | is gone, or there although they have the effect | is as it was |
 | An effect that has run out and is had again from a totem | is taken away, and has to be asked for once more | is there anew at once |
 | Equipment that is moved from under somebody | never lets them turn again in this room | lets them turn as soon as they are off it |
+| Somebody who has left a room while a mystery box waits for them | is told when that is over | is not told |
 | A box that is pushed | slides at the end of the cycle | slides at once |
 | Clothing in a piece that is gone by then | is had all the same | is not |
 | What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |

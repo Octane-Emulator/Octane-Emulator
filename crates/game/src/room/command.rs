@@ -14,6 +14,7 @@ use super::curios::Endowment;
 use super::dimming::Dimming;
 use super::group::Keys;
 use super::journey::Lead;
+use super::mystery::Pair;
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
@@ -172,6 +173,13 @@ pub enum Command<C> {
     BreakUp(ItemId, Option<Box<Item>>),
     /// Somebody uses up something of theirs. The room answers with [`Entry::UsedUp`](super::Entry::UsedUp), if they may.
     UseUp(VisitId, ItemId, End),
+    /// Somebody has this written on a trophy of theirs, which says who they are and when it was as well.
+    Engrave(VisitId, ItemId, String),
+    /// Somebody does not wait any longer for whoever has to open a box with them.
+    CancelMystery(VisitId),
+    /// The hotel has seen to a box that was [unlocked](super::Entry::Unlocked). If this is so both have what was in it,
+    /// and otherwise nothing has happened.
+    Unlocked(Pair, bool),
     /// The hotel has seen to something that was [used up](super::Entry::UsedUp). If this is so it is gone, and otherwise it
     /// stays what it was.
     Spent(ItemId, bool),

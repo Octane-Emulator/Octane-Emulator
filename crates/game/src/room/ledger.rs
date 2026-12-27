@@ -4,6 +4,7 @@ use super::adorning::Objection;
 use super::bot::BotEntry;
 use super::cracking::Broken;
 use super::curios::Endowment;
+use super::mystery::Pair;
 use super::pet::PetEntry;
 use super::rights::Rights;
 use super::spending::End;
@@ -69,6 +70,8 @@ pub enum Entry {
     /// Something is broken, and is to be emptied. Once that is done it is answered with
     /// [`Command::BreakUp`](super::Command::BreakUp).
     Broken(Broken),
+    /// Two people have opened a box together, and are to have what is in it.
+    Unlocked(Pair),
     /// Somebody has come to a way out, which leads to the room of this number.
     WayOut(VisitId, i32),
     /// Somebody is to have an effect.

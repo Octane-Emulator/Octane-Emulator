@@ -36,6 +36,7 @@ mod letters;
 mod member;
 mod moderation;
 mod money;
+mod mystery;
 mod navigator;
 mod notes;
 mod parcels;
@@ -363,6 +364,8 @@ pub enum Message {
     Redeemed(clothing::Redeeming, Result<bool, StoreError>),
     /// Somebody has an effect, or not.
     Endowed(effects::Endowing),
+    /// The database is done with a box that two people have opened.
+    Mystery(mystery::News),
     /// Something has become of somebody's membership of a club.
     Club(Box<club::News>),
     /// The database has something to say of what the club gives.
@@ -766,6 +769,7 @@ impl Hotel {
             Message::Broken(news) => self.cracking_moved(*news, now),
             Message::Unpacked(news) => self.parcel_opened(*news, now),
             Message::Endowed(endowing) => self.endowed(endowing),
+            Message::Mystery(news) => self.mystery_moved(news, now),
             Message::Redeemed(redeeming, redeemed) => {
                 self.clothing_redeemed(&redeeming, redeemed);
             }

@@ -567,7 +567,7 @@ impl Hotel {
         Some(amount)
     }
 
-    fn censored(&self, text: &str, account: &Account) -> String {
+    pub(super) fn censored(&self, text: &str, account: &Account) -> String {
         let text = crate::chat::shorten(text, self.house.shop.longest_engraving);
         self.editor.censor_for(&text.replace('\t', ""), account)
     }

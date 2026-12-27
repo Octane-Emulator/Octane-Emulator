@@ -198,6 +198,8 @@ fn in_words(packet: &Packet) -> String {
             _ => "refused".to_owned(),
         },
         558 => "heights have changed".to_owned(),
+        596 => "a box waits no more".to_owned(),
+        3201 => "a box waits".to_owned(),
         1301 => "floor".to_owned(),
         1369 => "things on the walls".to_owned(),
         1778 => "things on the floor".to_owned(),

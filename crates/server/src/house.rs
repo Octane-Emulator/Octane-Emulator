@@ -8,11 +8,11 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use std::time::Duration;
 
-use polaris_game::IdleRules;
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_game::furniture::wired::FormLimits;
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
+use polaris_game::{IdleRules, mystery_colour};
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
@@ -164,6 +164,8 @@ pub struct House {
     pub rollers_carry: usize,
     /// How many seconds a pyramid stays as it is at most.
     pub pyramids_wait: usize,
+    /// The colours of the box and the key that clients show somebody to look for. `None` is none.
+    pub mystery_colours: [Option<&'static str>; 2],
     /// How long traps hold people, by their names and in milliseconds.
     pub traps: BTreeMap<String, u32>,
     /// The equipment to work out on, by name, on which one faces whichever way one likes.
@@ -278,6 +280,7 @@ impl House {
             daily_respects: settings.number("hotel.daily.respect", 0),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
+            mystery_colours: mystery_colours(settings),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
             traps: traps(settings),
             turns_freely: turns_freely(settings),
@@ -340,6 +343,17 @@ fn traps(settings: &Settings) -> BTreeMap<String, u32> {
     let traps = settings.named("hotel.item.trap.");
     let traps = traps.map(|(name, setting)| (name, settings.number(setting, 3000)));
     traps.collect()
+}
+
+fn mystery_colours(settings: &Settings) -> [Option<&'static str>; 2] {
+    [
+        settings.text("mysterybox.tracker.box.colour", ""),
+        settings.text("mysterybox.tracker.key.colour", ""),
+    ]
+    .map(|colour| {
+        // A name that ends with a colour is none.
+        mystery_colour(colour.trim()).filter(|_| !colour.contains('_'))
+    })
 }
 
 fn turns_freely(settings: &Settings) -> BTreeSet<String> {

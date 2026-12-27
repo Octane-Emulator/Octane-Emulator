@@ -629,6 +629,16 @@ CREATE TABLE `messenger_offline` (
   KEY `idx_messenger_offline_user_id` (`user_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `mystery_box_prizes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `catalog_item_id` int(11) NOT NULL,
+  `colour` varchar(32) NOT NULL DEFAULT '',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `weight` int(11) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  KEY `colour_enabled` (`colour`,`enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
 CREATE TABLE `namechange_log` (
   `user_id` int(11) NOT NULL,
   `old_name` varchar(32) NOT NULL,

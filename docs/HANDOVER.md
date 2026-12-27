@@ -20,7 +20,10 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Furniture that does something with people: traps, slopes, equipment to work out on, tiles that give an effect, ways out,
+Mystery boxes and mystery trophies (`room/mystery.rs`). Read from the Java and tested, not compared with the emulator's own
+classes, and not tried with a real client.
+
+Before that furniture that does something with people: traps, slopes, equipment to work out on, tiles that give an effect, ways out,
 puzzle boxes and cannons (`room/snares.rs` and `room/heavy.rs`). Read from the Java and tested, not compared with the
 emulator's own classes, and not tried with a real client.
 

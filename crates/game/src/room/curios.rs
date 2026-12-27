@@ -51,6 +51,8 @@ impl<C: Client> Room<C> {
             Some(Nature::Totem(Totem::Head)) => self.turn_head(visit, id),
             Some(Nature::Totem(Totem::Planet)) => return self.call_on_totem(visit, id),
             Some(Nature::Runestone) => self.hew(visit, id),
+            Some(Nature::MysteryBox) => self.try_casket(visit, id),
+            Some(Nature::MysteryKey) => self.try_key(visit, id),
             Some(Nature::PuzzleBox) => self.push(visit, id),
             Some(Nature::Cannon) => self.light_cannon(visit, id),
             Some(Nature::EffectBox) => self.open_effect(visit, id),

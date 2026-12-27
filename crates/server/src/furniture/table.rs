@@ -13,7 +13,7 @@ use polaris_game::{Definition, Item, ItemId};
 use polaris_persistence::Prepared;
 
 use super::rental::{self, Extended, Extension};
-use super::{Article, Category, Make, Place, Remains, Sort, StoredItem};
+use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem};
 use crate::purse::{Verdict, table::book_within};
 use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
@@ -102,13 +102,55 @@ pub(crate) fn empty(
     let mut prize = Vec::new();
     if let Some(article) = remains.prize {
         let id = id_of(&work.exec_iter(
-            "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
-            (remains.finder, article),
+            "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, '0:0')",
+            (remains.finder, article, &remains.state),
         )?);
         prize.extend(one(&mut work, id)?);
     }
     work.commit()?;
     Ok(Some(prize))
+}
+
+/// What may be in a box of some colour, or of none, that two people open: what the shop sells, and how likely each is.
+pub(crate) fn mysteries(
+    conn: &mut Conn,
+    colour: Option<&str>,
+) -> Result<Vec<(i32, i32)>, StoreError> {
+    Ok(conn.exec(
+        "SELECT catalog_item_id, weight FROM mystery_box_prizes \
+         WHERE enabled = 1 AND (colour = ? OR colour = '')",
+        (colour.unwrap_or_default(),),
+    )?)
+}
+
+/// Uses up a box and its key, and gives both people what they get, or nothing of it. `None` when one was gone already.
+pub(crate) fn share_out(
+    conn: &mut Conn,
+    haul: &Haul,
+) -> Result<Option<[Vec<StoredItem>; 2]>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    for spent in haul.spent {
+        let gone = work
+            .exec_iter("DELETE FROM items WHERE id = ? AND user_id = ?", spent)?
+            .affected_rows();
+        if gone != 1 {
+            work.rollback()?;
+            return Ok(None);
+        }
+    }
+    let mut shares = [Vec::new(), Vec::new()];
+    let people = haul.spent.iter().map(|&(_, user)| user);
+    for ((user, prizes), share) in people.zip(&haul.prizes).zip(&mut shares) {
+        for &article in prizes {
+            let id = id_of(&work.exec_iter(
+                "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
+                (user, article),
+            )?);
+            share.extend(one(&mut work, id)?);
+        }
+    }
+    work.commit()?;
+    Ok(Some(shares))
 }
 
 /// The furniture in a room.

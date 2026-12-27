@@ -13,6 +13,7 @@ mod gates;
 mod heavy;
 mod hoppers;
 mod machines;
+mod mystery;
 mod neighbours;
 mod notes;
 mod orders;

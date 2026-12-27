@@ -35,7 +35,7 @@ use crate::effect::{Gift as EffectGift, Given};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::rental::{Extended, Extension};
-use crate::furniture::{Article, Remains, StoredItem};
+use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
@@ -228,6 +228,22 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn empty_broken(&self, remains: &Remains) -> Result<Option<Vec<StoredItem>>, StoreError>;
+
+    /// What may be in a box of some colour, or of none, that two people open: what the shop sells, and how likely each
+    /// is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot be read.
+    fn mysteries(&self, colour: Option<&str>) -> Result<Vec<(i32, i32)>, StoreError>;
+
+    /// Uses up a box and its key, and gives both people what they get, or does nothing of it. `None` when one was gone
+    /// already.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn share_out(&self, haul: &Haul) -> Result<Option<[Vec<StoredItem>; 2]>, StoreError>;
 
     /// Has somebody pay for a club and be in it, or neither.
     ///

@@ -129,6 +129,8 @@ impl Hotel {
             }
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
             FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
+            FurnitureRequest::Engrave(item, text) => self.engrave(id, item, &text, now),
+            FurnitureRequest::CancelMystery => self.act(id, Command::CancelMystery),
             FurnitureRequest::Redeem(item) => {
                 self.act(id, |visit| Command::UseUp(visit, item, End::Clothes));
             }
@@ -256,6 +258,7 @@ impl Hotel {
             | Entry::Broken(_)
             | Entry::Endowed(..)
             | Entry::WayOut(..)
+            | Entry::Unlocked(..)
             | Entry::UsedUp(..)
             | Entry::KickWars(_)
             | Entry::RentAsked(..)

@@ -130,6 +130,7 @@ impl Hotel {
             packet::ping(),
             packet::notices(self.house.notices),
             account_packet::achievement_score(&account),
+            crate::furniture::packet::mystery_colours(self.house.mystery_colours),
             moderation::packet::topics(&self.watch.book),
             estate::favourites(
                 &account.favourites,

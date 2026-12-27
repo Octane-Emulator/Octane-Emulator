@@ -7,6 +7,8 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::{Article, Catalogue, Category};
 use crate::purse::Currency;
 
+const MYSTERY_COLOURS: Header = Header::new(2833);
+const MYSTERY_PRIZE: Header = Header::new(3712);
 const UNWRAPPED: Header = Header::new(56);
 const ITEM_CHANGED: Header = Header::new(104);
 const ITEM_REMOVED: Header = Header::new(159);
@@ -282,4 +284,30 @@ fn song(state: &str) -> i32 {
 /// A count as the wire has it. One too large for it is a packet too large to send in any case.
 fn length(count: usize) -> i32 {
     i32::try_from(count).unwrap_or(i32::MAX)
+}
+
+/// The colours of the box and the key that a client shows somebody to look for.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub fn mystery_colours(colours: [Option<&str>; 2]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(MYSTERY_COLOURS);
+    for colour in colours {
+        packet.write_string(colour.unwrap_or_default())?;
+    }
+    Packet::seal(packet)
+}
+
+/// What was in a box that two people have opened: whether it hangs on a wall, and the client's number for it. Zero is
+/// nothing.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub fn mystery_prize(hangs: bool, sprite: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(MYSTERY_PRIZE);
+    packet.write_string(if hangs { "i" } else { "s" })?;
+    packet.write_i32(sprite);
+    Packet::seal(packet)
 }

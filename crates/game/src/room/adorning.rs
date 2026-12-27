@@ -46,6 +46,15 @@ pub enum Adorning {
 /// Why something was not done with such a piece. It is for the hotel to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Objection {
+    /// No key here fits a box, or none of theirs if the box is somebody else's.
+    NoKeyFits {
+        /// Whether the box is theirs.
+        is_theirs: bool,
+    },
+    /// Whoever has to open a box with them is not here.
+    OtherIsMissing,
+    /// No box waits for their key.
+    NoBoxWaits,
     /// They have no rights to change the colour behind the room, which their client knows.
     NotTheirToner,
     /// Neither of the two owns what they want to lock.

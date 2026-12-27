@@ -271,6 +271,12 @@ pub enum Nature {
     EffectBox,
     /// Whoever wears a helmet of a viking, and owns it, hews at it.
     Runestone,
+    /// Two people open it together.
+    MysteryBox,
+    /// The other of them has this.
+    MysteryKey,
+    /// Something is written on it.
+    Trophy,
     /// People push it about.
     PuzzleBox,
     /// It blows people out of the room.
@@ -381,6 +387,9 @@ impl Nature {
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
             "puzzle_box" => Self::PuzzleBox,
+            "mystery_box" => Self::MysteryBox,
+            "mystery_key" => Self::MysteryKey,
+            "trophy" => Self::Trophy,
             "cannon" => Self::Cannon,
             "sticky_pole" => Self::StickyPole,
             "external_image" => Self::Photo,

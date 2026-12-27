@@ -25,6 +25,8 @@ const DRESS: Header = Header::new(2209);
 const NAME_PARCEL: Header = Header::new(3698);
 const REDEEM: Header = Header::new(3374);
 const NAME_CLOTHES: Header = Header::new(2850);
+const ENGRAVE: Header = Header::new(3074);
+const CANCEL_MYSTERY: Header = Header::new(2012);
 const PUT_AWAY: Header = Header::new(2814);
 const HAND_TO: Header = Header::new(2941);
 const VOW: Header = Header::new(3775);
@@ -54,10 +56,9 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
             Some(Duration::from_millis(100))
         }
         UNDERPASS => Some(Duration::from_millis(250)),
-        REDEEM | SET_VALUES | SHUFFLE | SWITCH_DIMMER | STICK_NOTE | LEAVE_NOTE => {
-            Some(Duration::from_millis(500))
-        }
-        RELINK => Some(Duration::from_secs(1)),
+        CANCEL_MYSTERY | REDEEM | SET_VALUES | SHUFFLE | SWITCH_DIMMER | STICK_NOTE
+        | LEAVE_NOTE => Some(Duration::from_millis(500)),
+        ENGRAVE | RELINK => Some(Duration::from_secs(1)),
         _ => None,
     }
 }
@@ -89,6 +90,10 @@ pub enum FurnitureRequest {
     Dress(ItemId),
     /// Somebody opens a box with a pet in it, and calls that this.
     NameParcel(ItemId, String),
+    /// Somebody has this written on a trophy.
+    Engrave(ItemId, String),
+    /// Somebody does not wait any longer for whoever has to open a box with them.
+    CancelMystery,
     /// Somebody wants the clothing in it in their wardrobe.
     Redeem(ItemId),
     /// Somebody gives what a mannequin wears a name.
@@ -148,6 +153,12 @@ impl FurnitureRequest {
                     body.read_string()?.into_owned(),
                 )));
             }
+            ENGRAVE => {
+                let item = ItemId::new(body.read_i32()?);
+                return Ok(Some(Self::Engrave(item, body.read_string()?.into_owned())));
+            }
+            // Whose the box is follows, which the room knows.
+            CANCEL_MYSTERY => return Ok(Some(Self::CancelMystery)),
             REDEEM => return Ok(Some(Self::Redeem(ItemId::new(body.read_i32()?)))),
             PUT_AWAY => return Ok(Some(Self::PutAway)),
             HAND_TO => return Ok(Some(Self::HandTo(body.read_i32()?))),

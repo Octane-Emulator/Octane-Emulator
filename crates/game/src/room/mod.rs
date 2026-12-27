@@ -53,6 +53,7 @@ mod handing;
 mod intent;
 mod journey;
 mod ledger;
+mod mystery;
 mod neighbours;
 mod order;
 mod passage;
@@ -89,6 +90,7 @@ pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
 pub use ledger::{Encounter, Entry, Ledger};
+pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
 pub use profile::Profile;
 pub use revision::Revision;
@@ -222,6 +224,8 @@ pub struct Room<C> {
     rollers: rolling::Rollers,
     /// When its pyramids open or shut next.
     tides: Vec<curios::Tide>,
+    /// The boxes that wait for their keys.
+    waiting: Vec<mystery::Waiting>,
     /// The cannons that have been lit.
     shots: Vec<heavy::Shot>,
     /// Who is in a trap.
@@ -284,6 +288,7 @@ impl<C: Client> Room<C> {
             signs: Vec::new(),
             rollers: rolling::Rollers::new(),
             tides: Vec::new(),
+            waiting: Vec::new(),
             shots: Vec::new(),
             snared: Vec::new(),
             rents: renting::RentClock::default(),
@@ -756,6 +761,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::UseUp(visit, item, end) => self.use_up(visit, item, end),
             Command::Unpack(item, unpacked) => self.unpack(item, *unpacked),
             Command::Endow(visit, endowment) => self.endow(visit, endowment),
+            Command::Engrave(visit, item, text) => self.engrave(visit, item, text),
+            Command::CancelMystery(visit) => self.cancel_mystery(visit),
+            Command::Unlocked(pair, is_done) => self.unlocked(pair, is_done),
             Command::Spent(item, is_gone) => self.spent(item, is_gone),
             Command::Lead(visit, lead) => self.lead(visit, lead),
             Command::Relink(visit, one, other) => self.relink(visit, one, other),
@@ -826,6 +834,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_chores(cycles);
         self.run_snares(cycles);
         self.run_shots(cycles);
+        self.run_mysteries(cycles);
         self.run_rents(cycles);
         self.run_signs(cycles);
         self.run_rollers(cycles);

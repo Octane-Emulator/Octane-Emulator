@@ -6,7 +6,7 @@ use polaris_game::{Broken, Command};
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
 use crate::club::{Bill, Club, Joined, Joining};
-use crate::furniture::{Remains, StoredItem, packet};
+use crate::furniture::{Make, Remains, StoredItem, packet};
 use crate::purse::Currency;
 use crate::store::StoreError;
 
@@ -37,6 +37,7 @@ impl Hotel {
             item: broken.item.id.get(),
             is_gone: !broken.is_mended,
             finder: broken.finder,
+            state: self.inscribed(prize, broken.text.as_deref()),
             prize,
         };
         self.desk.ask(
@@ -50,6 +51,13 @@ impl Hotel {
                 }))
             },
         );
+    }
+
+    /// What is on something when it comes out: what somebody has written, if it is a trophy.
+    fn inscribed(&self, prize: Option<i32>, text: Option<&str>) -> String {
+        let prize = prize.and_then(|prize| self.catalogue.article(prize));
+        let is_trophy = prize.is_some_and(|prize| prize.make == Make::Engraved);
+        text.filter(|_| is_trophy).unwrap_or_default().to_owned()
     }
 
     /// The database is done with it.

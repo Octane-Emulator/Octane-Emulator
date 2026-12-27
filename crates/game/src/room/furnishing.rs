@@ -274,7 +274,7 @@ impl<C: Client> Room<C> {
         self.remove(id, packet::box_removed)
     }
 
-    fn remove(
+    pub(super) fn remove(
         &mut self,
         id: ItemId,
         news: fn(&FloorItem) -> Result<Packet, WriteError>,
