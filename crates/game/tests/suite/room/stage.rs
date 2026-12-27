@@ -165,8 +165,10 @@ fn of_rules(packet: &Packet) -> Option<(String, bool)> {
 
 /// Why nothing came of something, or that it is a cannonball that is told of.
 fn refused(body: &mut PacketReader<'_>) -> String {
-    if body.read_string().unwrap() == "cannon.png" {
-        return "a cannonball".to_owned();
+    match &*body.read_string().unwrap() {
+        "cannon.png" => return "a cannonball".to_owned(),
+        "wired.error" => return "notice of wired.error".to_owned(),
+        _ => {}
     }
     body.read_i32().unwrap();
     body.read_string().unwrap();

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::signals::Carried;
 use super::variables::Varied;
 use super::variables::scopes::ScopeId;
+use super::wording::Glossary;
 use crate::furniture::ItemId;
 use crate::room::bot::BotId;
 use crate::room::chat::Voice;
@@ -66,13 +67,15 @@ pub(in crate::room) struct Event {
     pub(super) varied: Option<Varied>,
     /// The variables of the stack that did it, if those it sets off have them too.
     pub(super) scope: Option<ScopeId>,
+    /// What stands for some names in the messages of those it sets off, if a stack did it.
+    pub(super) glossary: Glossary,
     /// Whether wired did it.
     pub(super) is_by_wired: bool,
 }
 
 impl Event {
     /// Something of some sort that somebody did.
-    pub(in crate::room) const fn new(cause: Cause, who: Option<Who>) -> Self {
+    pub(in crate::room) fn new(cause: Cause, who: Option<Who>) -> Self {
         Self {
             cause,
             who,
@@ -82,6 +85,7 @@ impl Event {
             signal: None,
             varied: None,
             scope: None,
+            glossary: Glossary::default(),
             is_by_wired: false,
         }
     }

@@ -20,7 +20,11 @@ pub(super) const NAME_LENGTH: usize = 30;
 pub(super) const NAMES: usize = 20;
 
 impl Reading<'_> {
-    pub(super) fn selector(&self, kind: SelectorKind, terms: &Terms) -> Result<Selector, Fault> {
+    pub(super) fn selector(
+        &self,
+        kind: SelectorKind,
+        terms: &Terms<'_>,
+    ) -> Result<Selector, Fault> {
         Ok(Selector {
             narrows: self.form.narrows,
             inverts: self.form.inverts,
@@ -28,7 +32,7 @@ impl Reading<'_> {
         })
     }
 
-    fn sought(&self, kind: SelectorKind, terms: &Terms) -> Result<Sought, Fault> {
+    fn sought(&self, kind: SelectorKind, terms: &Terms<'_>) -> Result<Sought, Fault> {
         let number = |index: usize| self.number(index).unwrap_or_default();
         Ok(match kind {
             SelectorKind::FurniIn => Sought::FurniIn(Area::new([0, 1, 2, 3].map(number))),

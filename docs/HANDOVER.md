@@ -33,9 +33,9 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-Beside that, what there is to know of everything without a box having made a variable of it ("Wired" in ARCHITECTURE.md): reading and
-changing it, the selectors and filters that go by a variable, amounts that do, and furniture that falls. Before that the
-variables that boxes make, and whatever moves people.
+Beside that, messages that have things written into them, what is said and taken apart, and variables with levels, times and names
+("Wired" in ARCHITECTURE.md): seven extras, all about texts and what is worked out of a variable. Before that what there
+is to know of everything without a box having made a variable of it, and furniture that falls.
 
 ## Known of wired
 
@@ -54,6 +54,12 @@ Clients are told of one thing that happens at a time, and only once all of it is
 `news.rs`. An effect that waits alone is the exception (`tell_at_once`), so anything new that tells clients something has
 to call that as well.
 
+What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
+has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
+
+An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those that
+hold in all of a room, and those for lists, are not here yet.
+
 A variable that a box makes is changed only through `room/wired/variables/changes.rs`, which writes it down, has the
 triggers go off and lets the box show it. A trigger for variables goes off in the middle of the effect, so whatever
 loops over targets there must not hold on to anything of the room.
@@ -66,8 +72,9 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next are links, and variables with texts and
-levels. After them bots, games and scores, rewards and chests, and the creator tools, with lists and tables of numbers.
+Wired, a block at a time and each in a pull request of its own. The next are links and what several rooms share: names in
+messages that hold in all of a room, variables that stand for others, and extras for more than their own stack. After them
+bots, games and scores, rewards and chests, and the creator tools, with lists and tables of numbers.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with

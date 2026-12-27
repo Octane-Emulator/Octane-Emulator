@@ -91,7 +91,7 @@ impl<C: Client> Room<C> {
             }
             Deed::Kick { users, message } => {
                 for who in self.people_for(*users, scene) {
-                    self.show_to_the_door(who, message);
+                    self.show_to_the_door(who, message, scene);
                 }
             }
             Deed::Call { picks, is_negative } => self.call(scene, id, picks, *is_negative),
@@ -363,10 +363,9 @@ impl<C: Client> Room<C> {
     }
 
     /// The text of a message with everything filled in.
-    fn filled_in(&self, message: &Message, name: &str, scene: &Scene) -> String {
-        let said = scene.event.said.as_deref().unwrap_or_default();
-        self.counted_in(&message.text, name)
-            .replace("$(trigger_text)", said)
+    fn filled_in(&mut self, message: &Message, name: &str, scene: &Scene) -> String {
+        let text = self.counted_in(&message.text, name);
+        self.worded(text, scene)
     }
 
     /// A text with somebody's name filled in, and how many people and rooms there are in the hotel.
@@ -378,7 +377,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Tells somebody goodbye and has them gone in a moment, unless they cannot be.
-    fn show_to_the_door(&mut self, who: Who, message: &str) {
+    fn show_to_the_door(&mut self, who: Who, message: &str, scene: &Scene) {
         let Who::Visitor(visit) = who else {
             return;
         };
@@ -393,15 +392,22 @@ impl<C: Client> Room<C> {
             is_owner.then(|| rules.owner_unkickable.clone())
         };
         if let Some(why_not) = why_not {
-            self.remark(visit, why_not);
+            self.let_know(visit, why_not);
             return;
         }
 
+        // They read an empty line where there is nothing to say.
+        let message = self.worded(message.to_owned(), scene);
+        self.let_know(visit, message);
         let due = self.wired.clock.after(UNTIL_KICKED);
         self.wired.plan(due, Job::Kick(visit));
         self.glow(Who::Visitor(visit), GLOW, due);
-        if !message.is_empty() {
-            self.remark(visit, message.to_owned());
+    }
+
+    /// Has somebody read something before anybody hears of what else a stack does.
+    fn let_know(&mut self, visit: VisitId, text: String) {
+        if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
+            self.tell_words(vec![words]);
         }
     }
 

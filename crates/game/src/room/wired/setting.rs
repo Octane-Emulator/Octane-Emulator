@@ -91,13 +91,13 @@ impl<C: Client> Room<C> {
         else {
             return false;
         };
-        let beside = arrangement.at(item.position);
+        let mut beside: Vec<_> = arrangement.at(item.position).collect();
+        beside.sort_by(|one, other| one.z.total_cmp(&other.z));
+        let beside = beside.into_iter();
         let beside = beside.filter_map(|beside| self.wired.setup(beside.item.id));
         let all = self.wired.boxes.values().map(|placed| &*placed.setup);
-        let around = Around {
-            holders: self.holders_of(id),
-            ..Around::of(&placed.setup, beside.map(|setup| &**setup), all)
-        };
+        let around = Around::of(&placed.setup, beside.map(|setup| &**setup), all);
+        let around = around.had_by(self.holders_of(id));
         let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
         self.tell_one(visit, sheet);
         true
@@ -170,7 +170,9 @@ impl<C: Client> Room<C> {
         let form = form.ok_or(Fault::Malformed(family))?;
         let others = self.wired.boxes.iter().filter(|(other, _)| **other != id);
         let terms = Terms::new(self.settings.wired.limits, may_give_rights);
-        let terms = terms.beside(others.map(|(&other, placed)| (other, &*placed.setup)));
+        let terms = terms
+            .beside(others.map(|(_, placed)| &*placed.setup))
+            .knowing(self.known_variables());
         form.read(before, &self.ground.arrangement, &terms)
             .map(Some)
     }

@@ -264,6 +264,23 @@ impl<C: Client> Room<C> {
         found.map(<[ItemId]>::to_vec).unwrap_or_default()
     }
 
+    /// The furniture that the selectors beside the trigger of a stack find now, whatever they have found before.
+    pub(super) fn found_anew(&mut self, scene: &Scene) -> Vec<ItemId> {
+        let arrangement = &self.ground.arrangement;
+        let Some(lies) = arrangement.floor_item(scene.trigger) else {
+            return Vec::new();
+        };
+        let stack = Stack::at(lies.position, arrangement, &self.wired);
+        let mut again = scene.clone();
+        again.selection = Selection::default();
+        let mut search = Search::default();
+        search.is_ahead = true;
+        self.have_looked(&stack.selectors, &mut again, &mut search);
+        self.sift(&stack, &mut again);
+        let found = again.selection.furni.sought();
+        found.map(<[ItemId]>::to_vec).unwrap_or_default()
+    }
+
     /// A selector is about what the selectors beside the trigger find, and is the first to look: has all of
     /// them look for it, itself included, which finds nothing yet.
     pub(super) fn ask_ahead(&mut self, scene: &mut Scene, search: &mut Search) {

@@ -7,6 +7,7 @@ use super::meter::CALL;
 use super::selection::Selection;
 use super::stack::{self, Laid, Scene, Stack};
 use super::variables::folds::Fold;
+use super::wording::Caught;
 use super::{Job, Late, order};
 use crate::furniture::wired::{Deed, FurniSource, Picks, UserSource};
 use crate::furniture::{ItemId, Nature};
@@ -26,51 +27,52 @@ const REST_AFTER_CALL: u64 = 5;
 const REST_AFTER_STEP: u64 = 10;
 
 impl<C: Client> Room<C> {
-    /// Has the stack of a trigger go off that has got what it waits for, or that another has called. Says
-    /// whether it did.
-    pub(super) fn go_off(&mut self, mut scene: Scene) -> bool {
+    /// Has the stack of a trigger go off that has got what it waits for, or that another has called. `caught` is
+    /// what has been caught of the line that did it.
+    pub(super) fn go_off(&mut self, mut scene: Scene, caught: &Caught) {
         if self.wired.chain.is_at_an_end() {
-            return false;
+            return;
         }
         let arrangement = &self.ground.arrangement;
         let setup = self.wired.setup(scene.trigger).map(Arc::clone);
         let (Some(setup), Some(lies)) = (setup, arrangement.floor_item(scene.trigger)) else {
-            return false;
+            return;
         };
         let Some(trigger) = stack::trigger(&setup) else {
-            return false;
+            return;
         };
         let needs_somebody = !scene.is_called && trigger.needs_somebody();
         if needs_somebody && !self.is_somebody_there(&scene.event) {
-            return false;
+            return;
         }
         let stack = Stack::at(lies.position, arrangement, &self.wired);
         if !stack.acts() && !trigger.hides_line() {
-            return false;
+            return;
         }
+        scene.scope = Some(self.wired.scopes.open(scene.scope));
+        self.keep_caught(&scene, caught);
         if !scene.is_called {
             self.flash(scene.trigger);
         }
         let work = stack.work(scene.depth);
         if !self.may_run(&stack) || !self.wired.meter.has_time_for(work) {
-            return false;
+            return;
         }
-        scene.scope = Some(self.wired.scopes.open(scene.scope));
         let looked = stack.acts().then(|| self.select(&stack, &mut scene));
         if looked.as_ref().is_some_and(|looked| !looked.suffices) {
-            return false;
+            return;
         }
 
         let is_met = self.weigh(&stack, &scene) != scene.is_negated;
         let effects = stack.effects_if(is_met);
         if effects.is_empty() && !(is_met && trigger.hides_line()) {
-            return false;
+            return;
         }
         let found = &scene.selection;
         let work = work.saturating_add(found.work(&scene.event));
         if !self.wired.chain.admits(found.size(&scene.event)) || !self.wired.meter.admits_work(work)
         {
-            return false;
+            return;
         }
         self.light_up(&scene, &stack, looked.map(|looked| looked.selectors));
         let is_at_once = !stack.is_in_order();
@@ -85,7 +87,22 @@ impl<C: Client> Room<C> {
         if is_at_once {
             self.close_fold();
         }
-        true
+    }
+
+    /// Whether the stack of a trigger would go off for a line if its conditions were looked at now. Its selectors
+    /// look for that, and have not rested yet when it does.
+    pub(super) fn would_go_off(&mut self, mut scene: Scene, caught: &Caught) -> bool {
+        let arrangement = &self.ground.arrangement;
+        let Some(lies) = arrangement.floor_item(scene.trigger) else {
+            return false;
+        };
+        let stack = Stack::at(lies.position, arrangement, &self.wired);
+        scene.scope = Some(self.wired.scopes.open(scene.scope));
+        self.keep_caught(&scene, caught);
+        if stack.acts() && !self.select(&stack, &mut scene).suffices {
+            return false;
+        }
+        self.weigh(&stack, &scene) && self.may_run(&stack)
     }
 
     /// The effects that go off at once have. What they want done with numbers is done now.
@@ -149,10 +166,7 @@ impl<C: Client> Room<C> {
     fn set_going(&mut self, scene: &Scene, stack: &Stack, effects: Vec<Laid>) {
         let mut effects = self.leave(stack, effects);
         let is_somebody_there = self.is_somebody_there(&scene.event);
-        effects.retain(|(_, setup)| {
-            let effect = stack::effect(setup);
-            effect.is_some_and(|effect| is_somebody_there || !effect.deed.needs_somebody())
-        });
+        effects.retain(|&(id, _)| is_somebody_there || !self.needs_somebody(id));
 
         let delay_of = |(_, setup): &Laid| {
             let effect = stack::effect(setup);
@@ -247,12 +261,7 @@ impl<C: Client> Room<C> {
             self.begin_strides();
         }
         for id in late.effects {
-            let needs_somebody = self
-                .wired
-                .setup(id)
-                .and_then(|setup| stack::effect(setup))
-                .is_some_and(|effect| effect.deed.needs_somebody());
-            if is_somebody_there || !needs_somebody {
+            if is_somebody_there || !self.needs_somebody(id) {
                 self.act(scene, id, false);
             }
         }
@@ -340,20 +349,25 @@ impl<C: Client> Room<C> {
             self.furniture_from(furni, [].into_iter(), scene)
         };
         let selection = Selection::passed_on(furni, self.people_for(people, scene));
+        let glossary = self.glossary(scene);
         for trigger in triggers {
             if !self.wired.meter.admits_call() || !self.wired.meter.admits_work(CALL) {
                 return;
             }
-            let event = Event::new(scene.event.cause, scene.event.who).by_wired();
+            let event = Event {
+                glossary: Arc::clone(&glossary),
+                ..Event::new(scene.event.cause, scene.event.who).by_wired()
+            };
             let firing = self.wired.next_firing();
-            self.go_off(Scene {
+            let theirs = Scene {
                 is_called: true,
                 is_negated,
                 depth: scene.depth + 1,
                 selection: selection.clone(),
                 scope: scene.scope,
                 ..Scene::new(trigger, event, firing)
-            });
+            };
+            self.go_off(theirs, &Caught::default());
         }
     }
 }

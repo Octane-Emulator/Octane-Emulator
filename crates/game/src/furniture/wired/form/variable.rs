@@ -48,7 +48,12 @@ impl Form {
 
 impl Reading<'_> {
     /// What a box is to make.
-    pub(super) fn maker(&self, of: Holder, before: &Setup, terms: &Terms) -> Result<Maker, Fault> {
+    pub(super) fn maker(
+        &self,
+        of: Holder,
+        before: &Setup,
+        terms: &Terms<'_>,
+    ) -> Result<Maker, Fault> {
         if self.form.is_description() {
             return Err(Fault::Description);
         }
@@ -188,7 +193,13 @@ impl Reading<'_> {
     }
 
     /// The variable that a selector or an extra goes by, all of which the room has to know.
-    fn known(&self, index: usize, of: Holder, has_number: bool, terms: &Terms) -> Option<Variable> {
+    fn known(
+        &self,
+        index: usize,
+        of: Holder,
+        has_number: bool,
+        terms: &Terms<'_>,
+    ) -> Option<Variable> {
         let typed = self.form.text.split('\t').nth(index);
         let variable = self.chosen(index, typed);
         variable.filter(|variable| terms.knows(of, variable, has_number))
@@ -220,7 +231,7 @@ impl Reading<'_> {
     }
 
     /// What a selector goes by that finds what has a variable.
-    pub(super) fn having(&self, of: Holder, terms: &Terms) -> Result<Having, Fault> {
+    pub(super) fn having(&self, of: Holder, terms: &Terms<'_>) -> Result<Having, Fault> {
         let mode = self.number(1).unwrap_or_default();
         let (by_number, is_variable) = (matches!(mode, 1 | 2), mode == 2);
         let variable = self.known(0, of, by_number, terms);
@@ -252,7 +263,7 @@ impl Reading<'_> {
     }
 
     /// What an extra goes by that leaves only the first in the order of a variable.
-    pub(super) fn ranking(&self, of: Holder, terms: &Terms) -> Result<Ranking, Fault> {
+    pub(super) fn ranking(&self, of: Holder, terms: &Terms<'_>) -> Result<Ranking, Fault> {
         let is_variable = self.is_ticked(2);
         let variable = self.known(0, of, false, terms);
         let holder = self.holder(3);
@@ -280,7 +291,7 @@ impl Reading<'_> {
         })
     }
 
-    pub(super) fn give(&self, terms: &Terms) -> Result<Deed, Fault> {
+    pub(super) fn give(&self, terms: &Terms<'_>) -> Result<Deed, Fault> {
         let mut typed = self.form.text.splitn(2, '\t');
         let variable = self.chosen_or_numbered(typed.next().unwrap_or_default());
         let mut holder = self.holder(0);
@@ -325,7 +336,7 @@ impl Reading<'_> {
         nature == Some(Nature::Wired(Some(BoxKind::Maker(Holder::User))))
     }
 
-    pub(super) fn take(&self, terms: &Terms) -> Result<Deed, Fault> {
+    pub(super) fn take(&self, terms: &Terms<'_>) -> Result<Deed, Fault> {
         let variable = self.chosen_or_numbered(&self.form.text);
         let what = self
             .subject(variable, self.holder(0), Lot::First)

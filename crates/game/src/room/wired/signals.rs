@@ -150,6 +150,7 @@ impl<C: Client> Room<C> {
         for &antenna in &antennas {
             self.flip_antenna(antenna);
         }
+        let glossary = self.glossary(scene);
         let mut left = MOST_AT_ONCE;
         for (who, people) in &about {
             for furni in &along {
@@ -163,7 +164,10 @@ impl<C: Client> Room<C> {
                     sent,
                 });
                 for &antenna in antennas.iter().take(left) {
-                    let event = Event::signal(antenna, *who, Arc::clone(&carried));
+                    let event = Event {
+                        glossary: Arc::clone(&glossary),
+                        ..Event::signal(antenna, *who, Arc::clone(&carried))
+                    };
                     self.happen(event.by_wired());
                 }
                 left = left.saturating_sub(antennas.len());

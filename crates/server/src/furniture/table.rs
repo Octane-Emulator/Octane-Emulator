@@ -496,6 +496,7 @@ fn article(
             },
             drawing: Drawing::default(),
             name,
+            title: public_name,
         }),
         details,
     })

@@ -497,6 +497,7 @@ impl<C: Client> Room<C> {
         for packet in floor.into_iter().flatten() {
             newcomer.client.send(&packet);
         }
+        self.warn_of_repeats(newcomer.visit);
         self.explain_rules();
     }
 

@@ -3,20 +3,58 @@
 //! A client that has the list already is only told what has changed about it, which it finds out by a number
 //! each variable has for all there is to know about it.
 
+use std::borrow::Cow;
+
 use polaris_protocol::{PacketWriter, WriteError};
 
 use super::built_in::{self, BuiltIn};
-use super::{Holder, Maker, Variable};
-use crate::furniture::ItemId;
+use super::{Described, Holder, Naming, Variable};
 
-/// What a variable is by the client's numbers: made by a box, there by itself, or that and about something
-/// that not every room has.
+/// What a variable is by the client's numbers: made by a box, there by itself, worked out of another, or there
+/// by itself and about something that not every room has.
 const MADE: i32 = 0;
 const BUILT_IN: i32 = 1;
+const PART: i32 = 2;
 const SPECIAL: i32 = 3;
 
-/// What its numbers are called, if they are called anything.
-type Texts = Option<&'static [(i32, &'static str)]>;
+/// What the numbers of a variable are called.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct Texts<'a> {
+    /// Whether they are called anything, which does not take any name.
+    are_there: bool,
+    names: Cow<'a, [(i32, &'a str)]>,
+    /// What all others are called.
+    others: Option<String>,
+    /// Whether the client is told of the names though there are none.
+    are_always_told: bool,
+}
+
+impl<'a> Texts<'a> {
+    fn of(naming: &Naming<'a>) -> Self {
+        Self {
+            are_there: naming.is_there(),
+            names: Cow::Owned(naming.names()),
+            others: naming.name_of_others(),
+            are_always_told: false,
+        }
+    }
+
+    const fn known(names: Option<&'static [(i32, &'static str)]>) -> Self {
+        Self {
+            are_there: names.is_some(),
+            names: Cow::Borrowed(match names {
+                Some(names) => names,
+                None => &[],
+            }),
+            others: None,
+            are_always_told: names.is_some(),
+        }
+    }
+
+    fn are_told(&self) -> bool {
+        self.are_always_told || !self.names.is_empty()
+    }
+}
 
 /// A variable as it stands in that list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,12 +63,12 @@ pub struct Listed<'a> {
     id: String,
     sort: i32,
     /// What people read.
-    name: &'a str,
+    name: Cow<'a, str>,
     /// How long it lasts, by the client's number.
     availability: i32,
     holder: Holder,
     uses: Uses,
-    texts: Texts,
+    texts: Texts<'a>,
 }
 
 /// What can be done with a variable, in the order in which the client is told.
@@ -58,21 +96,21 @@ struct Uses {
 }
 
 impl Uses {
-    /// Of a variable that a box makes. What goes with an occasion cannot be waited for, and only changes if
-    /// it is a number.
-    const fn of_made(maker: &Maker) -> Self {
-        let is_always_there = matches!(maker.of, Holder::Room);
-        let is_lasting = !matches!(maker.of, Holder::Context);
+    /// Of a variable that a box makes, or that is worked out of one. What goes with an occasion cannot be waited
+    /// for, and only changes if it is a number.
+    const fn of_made(variable: &Described<'_>) -> Self {
+        let is_always_there = matches!(variable.of, Holder::Room);
+        let is_lasting = !matches!(variable.of, Holder::Context);
         Self {
             is_always_there,
-            is_given: !is_always_there,
-            has_number: maker.has_value,
-            is_set: maker.has_value,
+            is_given: !is_always_there && !variable.is_part,
+            has_number: variable.has_number,
+            is_set: variable.is_set,
             is_awaited: is_lasting,
             is_hidden: false,
             is_of_the_moment: false,
-            tells_age: true,
-            tells_changes: is_lasting || maker.has_value,
+            tells_age: !variable.is_part,
+            tells_changes: !variable.is_part && (is_lasting || variable.has_number),
         }
     }
 
@@ -94,16 +132,16 @@ impl Uses {
 }
 
 impl<'a> Listed<'a> {
-    /// The one a box makes.
-    pub(in crate::furniture::wired) fn made(id: ItemId, maker: &'a Maker) -> Self {
+    /// One that a box makes, or that is worked out of such a one.
+    pub(in crate::furniture::wired) fn made(variable: Described<'a>) -> Self {
         Self {
-            id: Variable::Made(id).on_the_wire(maker.of),
-            sort: MADE,
-            name: &maker.name,
-            availability: maker.availability(),
-            holder: maker.of,
-            uses: Uses::of_made(maker),
-            texts: None,
+            id: Variable::Made(variable.id).on_the_wire(variable.of),
+            sort: if variable.is_part { PART } else { MADE },
+            uses: Uses::of_made(&variable),
+            texts: Texts::of(&variable.naming),
+            name: variable.name,
+            availability: variable.availability,
+            holder: variable.of,
         }
     }
 
@@ -118,17 +156,16 @@ impl<'a> Listed<'a> {
         &self.id
     }
 
-    /// The variables of some boxes in the order they are listed in, and then those that are there by
-    /// themselves. A box nobody has named makes none.
+    /// The variables of the boxes in the order they are listed in, and then those that are there by
+    /// themselves.
     ///
     /// Those about something that not every room has are hidden where `is_had` says that nothing has them.
     #[must_use]
     pub fn all(
-        makers: impl IntoIterator<Item = (ItemId, &'a Maker)>,
+        made: impl IntoIterator<Item = Described<'a>>,
         is_had: impl Fn(Holder, &str) -> bool,
     ) -> Vec<Self> {
-        let named = makers.into_iter().filter(|(_, maker)| maker.is_named());
-        let mut all: Vec<Self> = named.map(|(id, maker)| Self::made(id, maker)).collect();
+        let mut all: Vec<Self> = made.into_iter().map(Self::made).collect();
         all.sort_by_cached_key(|listed| {
             let name = listed.name.to_lowercase();
             (listed.holder.on_the_wire(), name, listed.id.clone())
@@ -139,11 +176,11 @@ impl<'a> Listed<'a> {
             Self {
                 id: number.to_owned(),
                 sort: if is_special { SPECIAL } else { BUILT_IN },
-                name: variable.shown(),
+                name: Cow::Borrowed(variable.shown()),
                 availability: 0,
                 holder,
                 uses: Uses::of_built_in(variable, is_hidden),
-                texts: variable.texts(),
+                texts: Texts::known(variable.texts()),
             }
         }));
         all
@@ -153,7 +190,7 @@ impl<'a> Listed<'a> {
     pub(crate) fn write(&self, packet: &mut PacketWriter) -> Result<(), WriteError> {
         packet.write_string(&self.id)?;
         packet.write_i32(self.sort);
-        packet.write_string(self.name)?;
+        packet.write_string(&self.name)?;
         packet.write_i32(self.availability);
         packet.write_i32(self.holder.on_the_wire());
         let uses = self.uses;
@@ -167,18 +204,21 @@ impl<'a> Listed<'a> {
             uses.is_of_the_moment,
             uses.tells_age,
             uses.tells_changes,
-            self.texts.is_some(),
+            self.texts.are_told(),
         ] {
             packet.write_bool(is_so);
         }
-        if let Some(texts) = self.texts {
-            packet.write_i32(i32::try_from(texts.len()).unwrap_or(i32::MAX));
-            for (number, text) in texts {
+        if self.texts.are_told() {
+            let names = &self.texts.names;
+            packet.write_i32(i32::try_from(names.len()).unwrap_or(i32::MAX));
+            for (number, text) in names.iter() {
                 packet.write_i32(*number);
                 packet.write_string(text)?;
             }
-            // Whether there is a text for all other numbers.
-            packet.write_bool(false);
+            packet.write_bool(self.texts.others.is_some());
+            if let Some(others) = &self.texts.others {
+                packet.write_string(others)?;
+            }
         }
         Ok(())
     }
@@ -190,7 +230,7 @@ impl<'a> Listed<'a> {
         let is_fixed = self.sort != MADE && !uses.is_set;
         let flags = [
             (uses.has_number, 1),
-            (self.texts.is_some(), 2),
+            (self.texts.are_there, 2),
             (is_fixed, 4),
             (uses.is_of_the_moment, 8),
             (uses.is_always_there, 16),
@@ -203,17 +243,17 @@ impl<'a> Listed<'a> {
         ];
         let flags = flags.into_iter().filter(|(is_so, _)| *is_so);
         let flags = flags.map(|(_, flag)| flag).sum();
-        let for_all_others = 0;
+        let others = self.texts.others.as_deref().map_or(0, digest_of);
         let own = [
-            digest_of(self.name),
+            digest_of(&self.name),
             self.sort,
             self.availability,
             self.holder.on_the_wire(),
             flags,
-            for_all_others,
+            others,
         ];
         let own = own.into_iter().fold(digest_of(&self.id), mixed);
-        let texts = self.texts.into_iter().flatten();
+        let texts = self.texts.names.iter();
         texts.fold(own, |all, (number, text)| {
             mixed(mixed(all, *number), digest_of(text))
         })

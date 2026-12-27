@@ -29,7 +29,8 @@
 //! # Variables
 //!
 //! People, furniture and the room can have [variables], which effects change and conditions look
-//! at, and a trigger can wait for that.
+//! at, and a trigger can wait for that. Messages can [say](wording) what they are, and what somebody says
+//! can be one.
 //!
 //! # Time
 //!
@@ -70,6 +71,7 @@ mod stack;
 mod teleport;
 mod triggers;
 mod variables;
+mod wording;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -88,12 +90,13 @@ use news::News;
 use pushing::{Arrival, Departing};
 pub(super) use setting::{DARK, is_box};
 use signals::Reception;
-use stack::Scene;
+use stack::{Laid, Scene};
 use teleport::Traveller;
 use variables::folds::Fold;
 use variables::scopes::{Luggage, Scopes};
 pub use variables::{Held, Keeper, VariableEntry};
 use variables::{Strides, Values};
+use wording::Caught;
 
 use super::Room;
 use super::bearing::Bearing;
@@ -493,10 +496,10 @@ impl Wired {
 pub(super) struct Whereabouts(Vec<(Who, Position)>);
 
 impl<C: Client> Room<C> {
-    /// Something has happened. Says whether a line that did it is not to be heard.
-    pub(super) fn happen(&mut self, event: Event) -> bool {
+    /// Something has happened.
+    pub(super) fn happen(&mut self, event: Event) {
         if !self.wired.waits_for(event.cause) || self.rules(Rule::WiredStop) {
-            return false;
+            return;
         }
         if self.wired.is_busy {
             if self.wired.is_prompt && event.signal.is_some() {
@@ -512,12 +515,42 @@ impl<C: Client> Room<C> {
             } else if self.wired.waiting.len() < MOST_WAITING {
                 self.wired.waiting.push_back(event);
             }
+            return;
+        }
+        self.see_to(|room| room.set_off(&event));
+    }
+
+    /// Somebody has said something. Says whether nobody else is to hear it, which is settled before anything comes
+    /// of it.
+    pub(super) fn answer(&mut self, line: &Event) -> bool {
+        if self.rules(Rule::WiredStop) {
             return false;
         }
-        self.wired.news.answers(event.cause == Cause::Said);
-        let hides_line = self.see_to(|room| room.set_off(&event));
+        self.wired.news.answers(true);
+        let is_hidden = self.see_to(|room| {
+            let is_hidden = room.hides(line);
+            room.set_off(line);
+            is_hidden
+        });
         self.wired.news.answers(false);
-        hides_line
+        is_hidden
+    }
+
+    /// Whether any trigger keeps a line from being heard.
+    fn hides(&mut self, line: &Event) -> bool {
+        self.triggers_for(line.cause)
+            .into_iter()
+            .any(|(id, setup)| {
+                let Some(trigger) = stack::trigger(&setup).filter(|trigger| trigger.hides_line())
+                else {
+                    return false;
+                };
+                let Some(caught) = self.awaits(id, trigger, line) else {
+                    return false;
+                };
+                let firing = self.wired.next_firing();
+                self.would_go_off(Scene::new(id, line.clone(), firing), &caught)
+            })
     }
 
     /// Sees to one thing, and to all that comes of it. Then everybody is told.
@@ -561,24 +594,22 @@ impl<C: Client> Room<C> {
         self.wired.waiting = others;
     }
 
-    /// Has every trigger go off that has waited for this. Says whether one of them keeps a line from being
-    /// heard.
-    fn set_off(&mut self, event: &Event) -> bool {
+    /// Has every trigger go off that has waited for this.
+    fn set_off(&mut self, event: &Event) {
         let meter = &mut self.wired.meter;
         meter.come_to(self.wired.clock.cycle());
         if let Some(Who::Visitor(visit)) = event.who
             && !event.is_by_wired
             && !meter.admits_person(visit, event.cause)
         {
-            return false;
+            return;
         }
         if !meter.admits(event.cause, event.is_by_wired) {
-            return false;
+            return;
         }
         self.wired.news.open();
-        let hides_line = self.rouse(event);
+        self.rouse(event);
         self.publish();
-        hides_line
     }
 
     /// Something has been seen to. Everybody is told of all that came of it at once, unless it is part of
@@ -590,29 +621,34 @@ impl<C: Client> Room<C> {
     }
 
     /// The same, however often anything has gone off already.
-    fn rouse(&mut self, event: &Event) -> bool {
-        let waiting = self.wired.listening.get(&event.cause);
-        let waiting: Vec<ItemId> = waiting.into_iter().flatten().copied().collect();
-        let mut hides_line = false;
-        for id in waiting {
+    fn rouse(&mut self, event: &Event) {
+        for (id, _) in self.triggers_for(event.cause) {
+            // It may have been set to something else by now, or be gone.
             let Some(setup) = self.wired.setup(id).map(Arc::clone) else {
                 continue;
             };
             let Some(trigger) = stack::trigger(&setup) else {
                 continue;
             };
-            if self.is_awaited(id, trigger, event) {
-                hides_line |= self.start(id, event.clone()) && trigger.hides_line();
+            if let Some(caught) = self.awaits(id, trigger, event) {
+                self.start(id, event.clone(), &caught);
             }
         }
-        hides_line
+    }
+
+    /// The triggers that wait for something of some sort, and what they are set to.
+    fn triggers_for(&self, cause: Cause) -> Vec<Laid> {
+        let waiting = self.wired.listening.get(&cause);
+        let waiting = waiting.into_iter().flatten();
+        let set = waiting.filter_map(|&id| Some((id, Arc::clone(self.wired.setup(id)?))));
+        set.collect()
     }
 
     /// Has the stack of a trigger go off by itself.
-    fn start(&mut self, trigger: ItemId, event: Event) -> bool {
+    fn start(&mut self, trigger: ItemId, event: Event, caught: &Caught) {
         self.wired.chain = Chain::default();
         let firing = self.wired.next_firing();
-        self.go_off(Scene::new(trigger, event, firing))
+        self.go_off(Scene::new(trigger, event, firing), caught);
     }
 
     /// Lets some cycles go by: what has waited happens, and triggers go off that wait for a time.
@@ -655,7 +691,7 @@ impl<C: Client> Room<C> {
             if is_due && self.wired.meter.admits(Cause::Time, false) {
                 self.see_to(|room| {
                     room.wired.is_prompt = true;
-                    room.start(id, Event::new(Cause::Time, None))
+                    room.start(id, Event::new(Cause::Time, None), &Caught::default());
                 });
             }
         }

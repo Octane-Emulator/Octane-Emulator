@@ -526,3 +526,34 @@ async fn a_variable_is_named_given_and_still_there_when_the_room_opens_again() {
     owner.go_to(2).await;
     assert_eq!(held(), first);
 }
+
+#[tokio::test]
+async fn a_message_has_written_into_it_what_a_box_beside_it_says() {
+    const NOTICE: u16 = 1992;
+    let world = World::with(|tables| {
+        set_to("$(who) says $(trigger_text)")(tables);
+        behaves(tables, SPARE, 3, "wf_xtra_text_output_username");
+    })
+    .await;
+    let mut owner = world.log_in(1).await;
+    owner.ask_for_room(1, "").await;
+    owner.until(1840).await;
+    owner.say(2300, |_| {}).await;
+    let notice = owner.until(NOTICE).await;
+    let kind = PacketReader::new(&notice).read_string().unwrap();
+    assert_eq!(kind, "wired.error", "what is said here is read");
+
+    // Nobody can write anything where there is no name for it.
+    set(&mut owner, 1883, SPARE, &[0], "").await;
+    owner.until(NOT_SET).await;
+    set(&mut owner, 1883, SPARE, &[0], "who").await;
+    owner.until(SET).await;
+    stored(&world, SPARE, "\"placeholderName\":\"who\"").await;
+    talk(&mut owner, "hi").await;
+    assert_eq!(line(&mut owner, WHISPER).await.0, "user-1 says hi");
+
+    owner.go_to(2).await;
+    owner.go_to(1).await;
+    talk(&mut owner, "hi").await;
+    assert_eq!(line(&mut owner, WHISPER).await.0, "user-1 says hi");
+}

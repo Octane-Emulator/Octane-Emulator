@@ -20,6 +20,7 @@ fn dimmer(id: i32, state: &str) -> WallItem {
             id: ItemId::new(id),
             definition: Arc::new(Definition {
                 id: 1,
+                title: String::new(),
                 sprite: 1,
                 name: "roomdimmer".to_owned(),
                 mount: Mount::Wall,

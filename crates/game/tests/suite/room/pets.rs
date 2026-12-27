@@ -140,6 +140,7 @@ fn furniture(
         id: id.get(),
         sprite: 10,
         name: behaviour.to_owned(),
+        title: String::new(),
         mount: Mount::Floor,
         width: 1,
         length: 1,

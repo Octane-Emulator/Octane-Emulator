@@ -21,6 +21,7 @@ mod people;
 mod riders;
 mod signals;
 mod variables;
+mod wording;
 
 use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
 
@@ -42,6 +43,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 id: if states == 1 { 1 } else { 2 },
                 sprite: 1,
                 name: "thing".to_owned(),
+                title: format!("Thing {id}"),
                 mount: Mount::Floor,
                 width: 1,
                 length: 1,
@@ -713,28 +715,38 @@ fn whoever_is_taken_away_glows_and_is_there_in_a_while() {
 
 #[test]
 fn wired_shows_people_out_but_not_the_owner() {
-    let kick = effect(Deed::Kick {
-        users: UserSource::Trigger,
-        message: "bye".to_owned(),
-    });
-    let mut stage = Stage::with(&[&[says("out"), kick]]);
+    let kick = |message: &str| {
+        effect(Deed::Kick {
+            users: UserSource::Trigger,
+            message: message.to_owned(),
+        })
+    };
+    let mut stage = Stage::with(&[&[says("out"), kick("bye")], &[says("off"), kick("")]]);
     let (owner, own) = stage.enter_owner();
     settle(&mut stage.room, owner, at(1, 0));
     own.take();
     stage.say(owner, "out");
     assert_eq!(
         news(&own),
-        ["10=1 11=1", "0 whispers I'm the room owner", "0 says out"]
+        ["0 whispers I'm the room owner", "10=1 11=1", "0 says out"]
     );
 
     let (guest, ear) = enter(&mut stage.room, 2);
     stage.say(guest, "out");
     let heard = news(&ear);
-    assert_eq!(heard[0], "1 wears 4");
-    assert_eq!(heard[1], "1 whispers bye");
+    assert_eq!(heard[..2], ["1 whispers bye", "1 wears 4"]);
     let gone = stage.ticks(5, &ear);
     assert_eq!(gone[3], [""; 0]);
     assert_eq!(gone[4], ["hotel view", "left: Kicked"]);
+
+    let (guest, ear) = enter(&mut stage.room, 2);
+    stage.say(guest, "off");
+    let heard = news(&ear);
+    assert_eq!(
+        heard[..2],
+        ["2 whispers ", "2 wears 4"],
+        "or nothing at all"
+    );
 }
 
 #[test]

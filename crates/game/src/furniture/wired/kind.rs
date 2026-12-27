@@ -233,6 +233,20 @@ pub enum ExtraKind {
     RankFurni,
     /// Only the first of the people are.
     RankPeople,
+    /// Messages have the names of people in them.
+    InsertPeople,
+    /// They have the names of furniture.
+    InsertFurni,
+    /// They have what a variable is.
+    InsertNumber,
+    /// What is said in some place is a variable.
+    Catch,
+    /// The numbers of a variable are called something.
+    Captions,
+    /// They are points, with which one gets to levels.
+    Levels,
+    /// They are times.
+    Calendar,
 }
 
 /// What a selector finds.
@@ -766,6 +780,13 @@ impl ExtraKind {
                 .about(HOLDER_LOT)
                 .and_people()
                 .starting_with(&[10, 0, 0, 1]),
+            Self::InsertPeople => Traits::of(14, 0).and_people(),
+            Self::InsertFurni => Traits::of(19, PICKS),
+            Self::InsertNumber => Traits::of(15, PICKS),
+            Self::Catch => Traits::of(16, 0),
+            Self::Captions => Traits::of(1_000, 0),
+            Self::Levels => Traits::of(1_001, 0),
+            Self::Calendar => Traits::of(1_002, 0),
         }
     }
 }
@@ -983,6 +1004,13 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "filter_users" | "filter_user" => ExtraKind::FilterPeople,
         "filter_furni_by_var" => ExtraKind::RankFurni,
         "filter_users_by_var" => ExtraKind::RankPeople,
+        "text_output_username" => ExtraKind::InsertPeople,
+        "text_output_furni_name" => ExtraKind::InsertFurni,
+        "text_output_variable" => ExtraKind::InsertNumber,
+        "text_input_variable" => ExtraKind::Catch,
+        "var_text_connector" => ExtraKind::Captions,
+        "var_lvlup_system" => ExtraKind::Levels,
+        "var_time_util" => ExtraKind::Calendar,
         _ => return None,
     })
 }

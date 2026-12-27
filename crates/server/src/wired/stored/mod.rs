@@ -11,6 +11,7 @@ mod finding;
 mod pushing;
 mod signal;
 mod variable;
+mod wording;
 
 use polaris_game::furniture::Arrangement;
 use polaris_game::furniture::wired::{
@@ -1203,6 +1204,13 @@ impl Source<'_> {
             }
             ExtraKind::RankFurni => Extra::Rank(self.ranking(Holder::Furni)),
             ExtraKind::RankPeople => Extra::Rank(self.ranking(Holder::User)),
+            ExtraKind::InsertPeople | ExtraKind::InsertFurni | ExtraKind::InsertNumber => {
+                Extra::Insert(self.insert(kind))
+            }
+            ExtraKind::Catch => Extra::Catch(self.catcher()),
+            ExtraKind::Captions => Extra::Captions(self.captions()),
+            ExtraKind::Levels => Extra::Levels(self.levels()),
+            ExtraKind::Calendar => Extra::Calendar(self.calendar()),
         }
     }
 
@@ -1696,7 +1704,16 @@ impl Text {
                 ..Self::default()
             },
             // One that goes by a variable has a text of its own.
-            Extra::Unseen | Extra::InOrder | Extra::Still | Extra::Rank(_) => Self::default(),
+            // The last of these have texts of their own.
+            Extra::Unseen
+            | Extra::InOrder
+            | Extra::Still
+            | Extra::Rank(_)
+            | Extra::Insert(_)
+            | Extra::Catch(_)
+            | Extra::Captions(_)
+            | Extra::Levels(_)
+            | Extra::Calendar(_) => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
                 ..Self::default()

@@ -87,6 +87,7 @@ impl WiredCare {
         };
         form.message = self.clamp(&censor(&form.text));
         form.farewell = censor(shorten(&form.text, self.farewell_length));
+        form.captions = censor(&form.text);
         form.keyword = shorten(&form.text, keyword_length).to_owned();
 
         let bubble = form.numbers.get(1).copied();

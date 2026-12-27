@@ -318,7 +318,7 @@ fn whoever_hears_somebody_looks_their_way_for_five_seconds() {
             told.push(cycle);
         }
     }
-    assert_eq!(told, [1, 10], "they look, and look ahead again");
+    assert_eq!(told, [1, 11], "they look, and look ahead again");
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn a_later_line_keeps_them_looking() {
             told.push(cycle);
         }
     }
-    assert_eq!(told, [1, 10]);
+    assert_eq!(told, [1, 11]);
 }
 
 #[test]

@@ -65,6 +65,11 @@
 //!   heights;
 //! - `* 1474`: what somebody holds from now on.
 //!
+//! `tests/golden/wired_phrases.txt` is of what messages have written into them, of what is caught of what people
+//! say, and of what is worked out of variables. It has the lines of the one about variables, and besides them:
+//!
+//! - `> say`: somebody says something, which is the rest of the line. One cycle follows.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -79,6 +84,7 @@ use jiff::tz::TimeZone;
 use polaris_game::furniture::wired::BoxKind;
 use polaris_game::furniture::{Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot};
 use polaris_game::room::bot::{Bot, Lodger};
+use polaris_game::room::chat::{Emotion, Line, Voice};
 use polaris_game::room::pet::Words;
 use polaris_game::room::profile::{Gender, GroupRole, Profile};
 use polaris_game::{
@@ -96,6 +102,7 @@ const MOVES: &str = include_str!("../golden/wired_moves.txt");
 const THROWS: &str = include_str!("../golden/wired_throws.txt");
 const FINDS: &str = include_str!("../golden/wired_finds.txt");
 const VALUES: &str = include_str!("../golden/wired_values.txt");
+const PHRASES: &str = include_str!("../golden/wired_phrases.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
 
@@ -406,6 +413,7 @@ fn definition(words: &[&str]) -> Definition {
         id: id.parse().unwrap(),
         sprite: 1,
         name: "piece".to_owned(),
+        title: format!("piece{id}"),
         mount: Mount::Floor,
         width: width.parse().unwrap(),
         length: length.parse().unwrap(),
@@ -517,7 +525,10 @@ impl Scene {
                 }),
                 ["box", id, behaviour, x, y, z, text] => {
                     let kind = Kind::of(behaviour, "", "");
-                    let definition = definition(&["30", behaviour, "1", "1", "0.5", "1100", "1"]);
+                    let definition = Definition {
+                        title: behaviour.to_owned(),
+                        ..definition(&["30", behaviour, "1", "1", "0.5", "1100", "1"])
+                    };
                     let laid = piece(id, &Arc::new(definition), [x, y, z, "0"], "0");
                     let Nature::Wired(Some(kind)) = kind.nature else {
                         panic!("no box: {behaviour}");
@@ -585,6 +596,10 @@ impl Stage {
             },
             leave_by_door: false,
             idling: None,
+            owner: Owner {
+                id: 2,
+                name: NAMES[0].into(),
+            },
             // Nobody puts down what they hold there.
             hold_for: None,
             wired: WiredRules {
@@ -739,6 +754,26 @@ impl Stage {
                 (0..cycles.parse().unwrap()).for_each(|_| self.tick());
                 self.heard('*')
             }
+            ["say", who, ..] => {
+                let said = line.splitn(3, ' ').nth(2).unwrap();
+                let who: usize = who.parse().unwrap();
+                self.clicks[who] += 1;
+                if self.clicks[who] <= CLICKS {
+                    let line = Line {
+                        voice: Voice::Talk,
+                        text: said.to_owned(),
+                        emotion: Emotion::None,
+                        bubble: 0,
+                        colour: String::new(),
+                        stirs: None,
+                    };
+                    self.room.apply(Command::Say(visit(who), Box::new(line)));
+                }
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
             ["use", who, item] => {
                 let item = ItemId::new(item.parse().unwrap());
                 let who: usize = who.parse().unwrap();
@@ -859,6 +894,11 @@ fn wired_finds_and_signals_the_same_way() {
 fn wired_keeps_variables_the_same_way() {
     let steps = replay(VALUES, Subject::Values);
     assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_writes_and_catches_words_the_same_way() {
+    assert!(replay(PHRASES, Subject::Values) > 500);
 }
 
 #[test]

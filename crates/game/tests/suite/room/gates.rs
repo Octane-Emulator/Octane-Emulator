@@ -49,6 +49,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
             id,
             definition: Arc::new(Definition {
                 id: 1,
+                title: String::new(),
                 sprite: 1,
                 name: kind.to_owned(),
                 mount: Mount::Floor,

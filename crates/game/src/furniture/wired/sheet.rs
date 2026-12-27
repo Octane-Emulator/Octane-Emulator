@@ -2,6 +2,10 @@
 //!
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
+mod wording;
+
+use std::collections::BTreeSet;
+
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::form::Fault;
@@ -13,7 +17,10 @@ use super::setup::{
 };
 use super::signal::Signal;
 use super::source::{FurniSource, Picks, Source, UserSource};
-use super::variable::{Age, Holder, Listed, Moments, Operand, Subject, Variable, VariableWatch};
+use super::variable::{
+    Age, Described, Holder, Listed, Moments, Naming, Operand, Subject, Variable, VariableWatch,
+};
+use super::wording::SAID;
 use crate::furniture::{Arrangement, FloorItem, ItemId};
 
 const REFUSED: Header = Header::new(156);
@@ -28,7 +35,7 @@ const MAKER: Header = Header::new(2955);
 
 /// The number of the part of a form that lists what can be written in a message for something else
 /// to be put in its place.
-const PLACEHOLDERS: i32 = 7;
+const PLACES: i32 = 7;
 
 /// The numbers of the parts that say what the numbers of a variable are: those of everything of one sort that
 /// has it, and the one of the room.
@@ -38,9 +45,6 @@ const NUMBERS_OF_FURNI: i32 = 1;
 
 /// What the client is told is the number of a variable that has none.
 const NO_NUMBER: i32 = -1;
-
-/// What stands in a message for what somebody has said.
-const SAID: &str = "trigger_text";
 
 /// How many effects can send to one trigger.
 const MOST_SENDERS: i32 = 0;
@@ -66,26 +70,46 @@ struct Sheet {
 
 /// What there is around a box that is said on its form.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Around {
-    /// Whether a trigger that hears what people say lies with it.
-    pub hears: bool,
+pub struct Around<'a> {
+    /// The places in messages that something is written in there, by name.
+    places: BTreeSet<String>,
+    /// The places in what people say that are caught there.
+    catches: BTreeSet<String>,
+    /// What the numbers of the variable it makes are called.
+    naming: Naming<'a>,
     /// How many effects send signals to it.
-    pub senders: usize,
+    senders: usize,
     /// What has the variable it makes, by number, and what that is for them. For a variable of the room it is
     /// only the latter.
-    pub holders: Vec<(i32, Option<i32>)>,
+    holders: Vec<(i32, Option<i32>)>,
 }
 
-impl Around {
-    /// What there is around a box, `beside` being what the boxes on its square are set to and `all` what
-    /// those in the room are.
-    pub fn of<'a>(
+impl<'a> Around<'a> {
+    /// What there is around a box, `beside` being what the boxes on its square are set to, from the floor up,
+    /// and `all` what those in the room are.
+    pub fn of(
         setup: &Setup,
         beside: impl IntoIterator<Item = &'a Setup>,
         all: impl IntoIterator<Item = &'a Setup>,
     ) -> Self {
-        let mut beside = beside.into_iter();
-        let hears = beside.any(|beside| matches!(beside, Setup::Trigger(Trigger::Says(_))));
+        let mut places = BTreeSet::new();
+        let mut catches = BTreeSet::new();
+        let mut captions = Vec::new();
+        for beside in beside {
+            match beside {
+                Setup::Trigger(Trigger::Says(_)) => {
+                    places.insert(SAID.to_owned());
+                }
+                Setup::Extra(Extra::Insert(insert)) if !insert.name.is_empty() => {
+                    places.insert(insert.name.clone());
+                }
+                Setup::Extra(Extra::Catch(place)) if !place.name.is_empty() => {
+                    catches.insert(place.name.clone());
+                }
+                Setup::Extra(Extra::Captions(own)) => captions.push(own),
+                _ => {}
+            }
+        }
         let senders = match setup {
             Setup::Trigger(Trigger::Signalled(listening)) => {
                 let is_heard = |setup: &&Setup| match setup {
@@ -99,10 +123,18 @@ impl Around {
             _ => 0,
         };
         Self {
-            hears,
+            places,
+            catches,
+            naming: Naming::of(captions),
             senders,
             holders: Vec::new(),
         }
+    }
+
+    /// The same with what has the variable it makes, by number, and what that is for them.
+    #[must_use]
+    pub fn had_by(self, holders: Vec<(i32, Option<i32>)>) -> Self {
+        Self { holders, ..self }
     }
 }
 
@@ -118,7 +150,7 @@ pub fn sheet(
     shown: &FloorItem,
     setup: &Setup,
     is_fresh: bool,
-    around: &Around,
+    around: &Around<'_>,
     arrangement: &Arrangement,
 ) -> Result<Packet, WriteError> {
     let kind = setup.kind();
@@ -191,10 +223,10 @@ pub fn sheet(
     }
     match setup {
         Setup::Maker(maker) if maker.is_named() => {
-            let id = shown.item.id;
-            made(&mut packet, &Listed::made(id, maker), &around.holders)?;
+            let made = Described::made(shown.item.id, maker, around.naming.clone());
+            has_made(&mut packet, &Listed::made(made), &around.holders)?;
         }
-        _ => placeholders(&mut packet, kind, around.hears)?,
+        _ => places(&mut packet, kind, around)?,
     }
     numbers(&mut packet, traits.numbers);
     Packet::seal(packet)
@@ -262,7 +294,7 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
 }
 
 /// What can be written in a message for something else to be put in its place.
-fn placeholders(packet: &mut PacketWriter, kind: BoxKind, hears: bool) -> Result<(), WriteError> {
+fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Result<(), WriteError> {
     let is_message = matches!(
         kind,
         BoxKind::Effect(EffectKind::Say | EffectKind::SayOtherwise)
@@ -272,18 +304,18 @@ fn placeholders(packet: &mut PacketWriter, kind: BoxKind, hears: bool) -> Result
         return Ok(());
     }
     packet.write_i32(1);
-    packet.write_i32(PLACEHOLDERS);
-    packet.write_i32(i32::from(hears));
-    if hears {
-        packet.write_string(SAID)?;
+    packet.write_i32(PLACES);
+    for names in [&around.places, &around.catches] {
+        packet.write_i32(length(names.len()));
+        for name in names {
+            packet.write_string(name)?;
+        }
     }
-    // Parts of what was said, which nothing here takes apart yet.
-    packet.write_i32(0);
     Ok(())
 }
 
 /// The variable a box makes, and what has it.
-fn made(
+fn has_made(
     packet: &mut PacketWriter,
     listed: &Listed<'_>,
     holders: &[(i32, Option<i32>)],
@@ -848,6 +880,26 @@ impl Sheet {
         .about(users)
     }
 
+    fn of_physics(physics: Physics) -> Self {
+        let Physics {
+            keeps_height,
+            through_furni,
+            through_people,
+            stopped_by,
+        } = physics;
+        Self {
+            furni_sources: vec![through_furni.reach.number(), stopped_by.reach.number()],
+            user_sources: vec![through_people.reach.number()],
+            ..Self::default()
+        }
+        .and(&[
+            keeps_height.into(),
+            through_furni.is_ticked.into(),
+            through_people.is_ticked.into(),
+            stopped_by.is_ticked.into(),
+        ])
+    }
+
     fn of_extra(extra: &Extra) -> Self {
         match extra {
             Extra::Random { pick, skip } => {
@@ -863,25 +915,7 @@ impl Sheet {
                 }
                 .and(&[(*by_square).into(), users])
             }
-            Extra::Physics(physics) => {
-                let Physics {
-                    keeps_height,
-                    through_furni,
-                    through_people,
-                    stopped_by,
-                } = physics;
-                Self {
-                    furni_sources: vec![through_furni.reach.number(), stopped_by.reach.number()],
-                    user_sources: vec![through_people.reach.number()],
-                    ..Self::default()
-                }
-                .and(&[
-                    (*keeps_height).into(),
-                    through_furni.is_ticked.into(),
-                    through_people.is_ticked.into(),
-                    stopped_by.is_ticked.into(),
-                ])
-            }
+            Extra::Physics(physics) => Self::of_physics(*physics),
             Extra::Curve(curve) => {
                 let variable = curve.variable.as_ref().filter(|_| curve.is_variable);
                 Self {
@@ -933,6 +967,11 @@ impl Sheet {
                     amount.what.holder.on_the_wire(),
                 ])
             }
+            Extra::Insert(insert) => Self::of_insert(insert),
+            Extra::Catch(catcher) => Self::of_catcher(catcher),
+            Extra::Captions(captions) => Self::of_captions(captions),
+            Extra::Levels(levels) => Self::of_levels(levels),
+            Extra::Calendar(calendar) => Self::of_calendar(*calendar),
             Extra::OrEval {
                 tally,
                 value,

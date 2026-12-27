@@ -33,6 +33,7 @@ pub(super) fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
         id: ItemId::new(77),
         definition: Arc::new(Definition {
             id: 1,
+            title: String::new(),
             sprite: 9,
             name: "thing".to_owned(),
             mount: Mount::Floor,

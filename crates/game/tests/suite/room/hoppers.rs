@@ -22,6 +22,7 @@ fn hopper(kind: &str, id: ItemId, position: Position, states: i32) -> FloorItem 
             id,
             definition: Arc::new(Definition {
                 id: KIND,
+                title: String::new(),
                 sprite: 1,
                 name: kind.to_owned(),
                 mount: Mount::Floor,

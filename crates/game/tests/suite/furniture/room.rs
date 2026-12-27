@@ -27,6 +27,7 @@ fn crate_() -> Definition {
         id: 1,
         sprite: 10,
         name: "crate".to_owned(),
+        title: String::new(),
         mount: Mount::Floor,
         width: 1,
         length: 1,

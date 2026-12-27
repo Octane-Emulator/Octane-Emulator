@@ -274,6 +274,7 @@ fn definition(line: &str) -> Definition {
         id: id.parse().unwrap(),
         sprite: sprite.parse().unwrap(),
         name: (*name).to_owned(),
+        title: String::new(),
         mount: if *mount == "S" {
             Mount::Floor
         } else {
