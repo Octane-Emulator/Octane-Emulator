@@ -282,19 +282,16 @@ impl<C: Client> Room<C> {
             Who::Visitor(visit) => self.visitor(*visit).map(|v| v.profile.name.clone()),
             Who::Bot(_) | Who::Pet(_) => None,
         };
-        let cycle = self.wired.clock.cycle();
-        let is_signalled = scene.event.signal.is_some();
+        let now = self.wired.clock.now();
         if message.to_everybody {
             if about.is_empty() && message.users != UserSource::Trigger {
                 return;
             }
             let name = about.iter().chain(&scene.event.who).find_map(named);
             if let Some(Who::Bot(bot)) = about.first() {
-                if self.wired.ration.admits(cycle) {
+                if self.wired.ration.admits(now) {
                     let text = self.filled_in(message, &name.unwrap_or_default(), scene);
-                    self.wired
-                        .news
-                        .words(Words::Speech(*bot, text), is_signalled);
+                    self.wired.news.words(Words::Speech(*bot, text));
                 }
                 return;
             }
@@ -313,18 +310,17 @@ impl<C: Client> Room<C> {
 
     /// Shows one person a message, about somebody by that name or else about themselves.
     fn show_one(&mut self, visit: VisitId, message: &Message, about: Option<&str>, scene: &Scene) {
-        let cycle = self.wired.clock.cycle();
+        let now = self.wired.clock.now();
         let Some(reader) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
-        if reader.ears.ignores_wired || !reader.ration.admits(cycle) {
+        if reader.ears.ignores_wired || !reader.ration.admits(now) {
             return;
         }
         let name = about.unwrap_or(&reader.profile.name).to_owned();
         let text = self.filled_in(message, &name, scene);
-        let is_signalled = scene.event.signal.is_some();
         if let Some(words) = self.whisper(visit, text, message.bubble, message.width) {
-            self.wired.news.words(words, is_signalled);
+            self.wired.news.words(words);
             self.tell_at_once(true);
         }
     }
@@ -393,18 +389,10 @@ impl<C: Client> Room<C> {
         self.glow(Who::Visitor(visit), GLOW, due);
     }
 
-    /// Has somebody read something before anybody hears of what else a stack does.
-    fn let_know(&mut self, visit: VisitId, text: String) {
+    /// Has somebody read what is said about what is done with them, before anybody hears of what else a stack does.
+    pub(super) fn let_know(&mut self, visit: VisitId, text: String) {
         if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
             self.tell_words(vec![words]);
-        }
-    }
-
-    /// Has somebody read what is said about what is done with them.
-    pub(super) fn remark(&mut self, visit: VisitId, text: String) {
-        if let Some(words) = self.whisper(visit, text, Message::USUAL_BUBBLE, None) {
-            self.wired.news.words(words, false);
-            self.tell_at_once(true);
         }
     }
 }

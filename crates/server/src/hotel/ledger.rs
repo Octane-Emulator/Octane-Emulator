@@ -9,7 +9,7 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
 use polaris_game::{Entry, Ledger};
 
-use super::{Hotel, Message};
+use super::{Hotel, Message, Moment};
 use crate::store::Desk;
 use crate::wired::stored;
 
@@ -40,7 +40,7 @@ impl Ledger for Books {
 
 impl Hotel {
     /// A room has written something down.
-    pub(super) fn entered(&mut self, room: i32, entry: Entry) {
+    pub(super) fn entered(&mut self, room: i32, entry: Entry, now: Moment) {
         // Everything in a room that is deleted is about to go back to its owners, or has done so.
         if self.deleted.contains(&room) && !self.is_open(room) {
             return;
@@ -54,6 +54,9 @@ impl Hotel {
             Entry::Wished(visit, link, wish, standing) => {
                 self.link_wished(room, visit, link, wish, standing);
             }
+            Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
+            Entry::Shared(news) => self.share(room, news),
+            Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
             entry => self.furniture_entered(entry),
         }
     }
@@ -85,6 +88,14 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
             desk.note(MOVABLES, "what a variable is", move |store| {
                 store.note_variable(room, entry)
             });
+        }
+        Entry::Shared(news) => {
+            if let Some(entry) = news.entry() {
+                let room = news.of.room;
+                desk.note(MOVABLES, "what a variable is", move |store| {
+                    store.note_variable(room, entry)
+                });
+            }
         }
         Entry::Cleared(items) => {
             let items = items.clone();
@@ -122,6 +133,8 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         Entry::Rights(..)
         | Entry::Sent(_)
         | Entry::Wished(..)
+        | Entry::Declared(..)
+        | Entry::Consulted(..)
         | Entry::Refused(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
         | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}

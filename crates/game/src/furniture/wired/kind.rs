@@ -47,6 +47,8 @@ pub enum BoxKind {
     Selector(SelectorKind),
     /// A maker of variables that something of this sort has.
     Maker(Holder),
+    /// One that has a variable of another room be one of this.
+    Reference,
 }
 
 /// What a trigger waits for.
@@ -255,6 +257,12 @@ pub enum ExtraKind {
     Calendar,
     /// What goes through Links goes through others as well.
     Speaker,
+    /// All messages of the room have something in them.
+    Notice,
+    /// What lies with a variable goes with it to other rooms.
+    Share,
+    /// It counts in this one.
+    Import,
 }
 
 /// What a selector finds.
@@ -837,6 +845,9 @@ impl ExtraKind {
             Self::Levels => Traits::of(1_001, 0),
             Self::Calendar => Traits::of(1_002, 0),
             Self::Speaker => Traits::of(2_003, PICKS).about(LINK_LOT),
+            Self::Notice => Traits::of(2_000, 0),
+            Self::Share => Traits::of(1_003, 0),
+            Self::Import => Traits::of(1_004, 0),
         }
     }
 }
@@ -883,6 +894,7 @@ impl BoxKind {
             }
             "xtra" => extra_named(name).map(Self::Extra),
             "slc" => selector_named(name).map(Self::Selector),
+            "var" if name == "reference" => Some(Self::Reference),
             "var" => holder_named(name).map(Self::Maker),
             _ => None,
         }
@@ -897,7 +909,7 @@ impl BoxKind {
             Self::Condition { .. } => Family::Condition,
             Self::Extra(_) => Family::Extra,
             Self::Selector(_) => Family::Selector,
-            Self::Maker(_) => Family::Maker,
+            Self::Maker(_) | Self::Reference => Family::Maker,
         }
     }
 
@@ -909,9 +921,13 @@ impl BoxKind {
             Self::Extra(kind) => kind.traits(),
             Self::Selector(kind) => kind.traits(),
             Self::Maker(holder) => Traits::of(maker_code(holder), 0),
+            Self::Reference => Traits::of(REFERENCE_CODE, 0),
         }
     }
 }
+
+/// The number of the form of a reference.
+const REFERENCE_CODE: i32 = 4;
 
 /// The number of the form of a maker.
 const fn maker_code(holder: Holder) -> i32 {
@@ -1065,6 +1081,9 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "var_lvlup_system" => ExtraKind::Levels,
         "var_time_util" => ExtraKind::Calendar,
         "link_speaker" => ExtraKind::Speaker,
+        "text_output_global" => ExtraKind::Notice,
+        "var_share" => ExtraKind::Share,
+        "var_import" => ExtraKind::Import,
         _ => return None,
     })
 }

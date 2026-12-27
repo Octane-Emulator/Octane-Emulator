@@ -20,12 +20,16 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Links ("Wired" in ARCHITECTURE.md): furniture that a stack in one room sends messages and frames through to stacks in others, the
-five boxes for that, and the window in which owners put their Links on networks. Before that messages that have things written
-into them, what is said and taken apart, and variables with levels, times and names.
+What the rooms of one owner share ("Wired" in ARCHITECTURE.md): variables of one room that are used in others, what lies with
+them and goes along, and texts that hold in all of a room or come from another. Before that Links, messages that have things
+written into them, and variables with levels, times and names.
+
+A room that is open knows all it needs of others by itself. `Entry::Declared` says what it offers and needs, `Entry::Shared` what
+becomes of a shared variable, and `Command::Borrow`, `NoteOffer` and `HearOf` tell it of others. A box whose form needs what is in
+other rooms is another `asks_around` in `room/wired/setting.rs`; rewards and chests have such boxes.
 
 What goes from one room to another goes by the hotel: the room enters it in its ledger (`Entry::Sent`), `hotel/links.rs` says
-where it comes out, and the other room is told (`Command::Deliver`). Variables that several rooms share want the same way.
+where it comes out, and the other room is told (`Command::Deliver`).
 
 Whatever takes a Link out of a room, or changes who has rights in one, has to have `hotel/links.rs` look at the networks again.
 Trading and giving furniture away will, once they are here.
@@ -36,8 +40,8 @@ along.
 What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
 has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
 
-An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those that
-hold in all of a room, and those for lists, are not here yet.
+An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those for
+lists are not here yet.
 
 `furniture/wired/variable/built_in.rs` says what there is and what can be done with it, and `room/wired/variables/facts/`
 what it is worth. Something new the hotel comes to have, such as teams or trades, is read there, and its row is on the
@@ -59,9 +63,9 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is what holds in more than one stack: names in
-messages that hold in all of a room, variables that stand for others, and those that several rooms share. After them
-bots, games and scores, rewards and chests, and the creator tools, with lists and tables of numbers.
+Wired, a block at a time and each in a pull request of its own. The next is lists and tables of numbers, and variables that
+stand for others or are drawn beside who has them. After them bots, games and scores, rewards and chests, and the creator
+tools.
 
 ## Next, as proposed
 

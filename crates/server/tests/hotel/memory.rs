@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
@@ -14,6 +15,7 @@ use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::command;
+use polaris_server::commons::{NeighbourRoom, SharedValue};
 use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::navigator::{
@@ -51,6 +53,8 @@ pub(crate) struct Tables {
     pub(crate) furniture: BTreeMap<i32, StoredItem>,
     /// Rooms whose furniture takes this long to find.
     pub(crate) slow_to_furnish: HashMap<i32, Duration>,
+    /// How long it takes to find what the rooms of somebody offer one another.
+    pub(crate) slow_to_look_around: Duration,
     /// Everybody's networks of Links, and how those are set, by whose they are.
     pub(crate) networks: HashMap<i32, Networks>,
     /// The number of the last network anybody founded.
@@ -341,6 +345,44 @@ impl Store for Memory {
             std::thread::sleep(slow);
         }
         self.items(|item| item.place.room == room)
+    }
+
+    fn boxes_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError> {
+        self.items(|item| item.place.room == room && !item.setup.is_empty())
+    }
+
+    fn neighbour_rooms(&self, owner: i32, but: i32) -> Result<Vec<NeighbourRoom>, StoreError> {
+        let slow = self.tables()?.slow_to_look_around;
+        std::thread::sleep(slow);
+        let rooms: BTreeMap<(String, i32), i32> = {
+            let tables = self.tables()?;
+            let rooms = tables.rooms.values();
+            let theirs = rooms.filter(|room| room.owner_id == owner && room.id != but);
+            theirs
+                .map(|room| ((room.name.clone(), room.id), room.id))
+                .collect()
+        };
+        let rooms = rooms.into_iter().map(|((title, _), room)| {
+            let items = self.boxes_in(room)?;
+            Ok(NeighbourRoom { room, title, items })
+        });
+        let rooms: Vec<NeighbourRoom> = rooms.collect::<Result<_, StoreError>>()?;
+        let has_any = |room: &NeighbourRoom| !room.items.is_empty();
+        Ok(rooms.into_iter().filter(has_any).collect())
+    }
+
+    fn owner_of(&self, room: i32) -> Result<Option<i32>, StoreError> {
+        Ok(self.tables()?.rooms.get(&room).map(|room| room.owner_id))
+    }
+
+    fn shared(&self, of: SharedId) -> Result<Vec<SharedValue>, StoreError> {
+        let tables = self.tables()?;
+        let all = tables.variables.iter();
+        let is_of = |&(&(room, keeper, item), _): &(&(i32, Keeper, ItemId), &Held)| {
+            (room, item) == (of.room, of.item) && !matches!(keeper, Keeper::Somebody(..=0))
+        };
+        let all = all.filter(is_of);
+        Ok(all.map(|(&(_, keeper, _), &held)| (keeper, held)).collect())
     }
 
     fn furniture_of(&self, user: i32) -> Result<Vec<StoredItem>, StoreError> {
@@ -738,6 +780,7 @@ impl Store for Memory {
         let mut tables = self.tables()?;
         tables.rooms.remove(&room);
         tables.favourites.retain(|&(_, other)| other != room);
+        tables.variables.retain(|&(other, ..), _| other != room);
         tables.book.push(format!("room {room} is gone"));
         Ok(())
     }

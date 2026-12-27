@@ -32,6 +32,7 @@ pub mod account;
 pub mod bot;
 pub mod chat;
 pub mod command;
+pub mod commons;
 pub mod config;
 pub mod date;
 pub mod furniture;

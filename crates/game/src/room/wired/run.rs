@@ -298,7 +298,9 @@ impl<C: Client> Room<C> {
         if !placed.memory.may_act(errand, now, rest) {
             return;
         }
+        let other = self.wired.acting.replace(id);
         self.carry_out(scene, id, &effect.deed);
+        self.wired.acting = other;
         if lights_up {
             self.flash(id);
         }

@@ -10,6 +10,7 @@ use super::link::{Frame, Intake, Letter, Speaker};
 use super::path::{Detour, Heading, Turn};
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::selector::{Comparison, Filter, Selector, Sought};
+use super::shared::{Notice, Reference, Ticks};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
 use super::variable::{
@@ -35,6 +36,8 @@ pub enum Setup {
     Selector(Selector),
     /// A maker of variables.
     Maker(Maker),
+    /// A box that has a variable of another room be one of this.
+    Reference(Reference),
 }
 
 /// What a trigger waits for.
@@ -901,6 +904,12 @@ pub enum Extra {
     Calendar(Calendar),
     /// What the effects send through Links goes through these as well.
     Speaker(Speaker),
+    /// Something is written into the messages of the whole room.
+    Notice(Notice),
+    /// Other rooms can have what lies with a variable along with it.
+    Share(Ticks),
+    /// What lies with a variable in its own room counts here as well.
+    Import(Ticks),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -1020,6 +1029,7 @@ impl Setup {
                 seeks: Sought::fresh(kind),
             }),
             BoxKind::Maker(holder) => Self::Maker(Maker::fresh(holder)),
+            BoxKind::Reference => Self::Reference(Reference::unset()),
         }
     }
 
@@ -1036,6 +1046,7 @@ impl Setup {
             Self::Extra(extra) => BoxKind::Extra(extra.kind()),
             Self::Selector(selector) => BoxKind::Selector(selector.seeks.kind()),
             Self::Maker(maker) => BoxKind::Maker(maker.of),
+            Self::Reference(_) => BoxKind::Reference,
         }
     }
 
@@ -1085,7 +1096,7 @@ impl Setup {
                 _ => false,
             },
             Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
-            Self::Maker(_) => false,
+            Self::Maker(_) | Self::Reference(_) => false,
         }
     }
 
@@ -1148,7 +1159,7 @@ impl Setup {
                     drop_from(picks);
                 }
             }
-            Self::Maker(_) => {}
+            Self::Maker(_) | Self::Reference(_) => {}
         }
     }
 }
@@ -1409,8 +1420,7 @@ impl Deed {
         }
     }
 
-    /// Whether people read something that other things can be written into. Those that are told to do something
-    /// are told what was typed as it is, and yet it counts for them who that is about.
+    /// Whether people read something that other things can be written into.
     pub(crate) const fn is_worded(&self) -> bool {
         matches!(
             self,
@@ -1684,6 +1694,9 @@ impl Extra {
             ExtraKind::Levels => Self::Levels(Levels::default()),
             ExtraKind::Calendar => Self::Calendar(Calendar::default()),
             ExtraKind::Speaker => Self::Speaker(Speaker::default()),
+            ExtraKind::Notice => Self::Notice(Notice::default()),
+            ExtraKind::Share => Self::Share(Ticks::default()),
+            ExtraKind::Import => Self::Import(Ticks::default()),
         }
     }
 
@@ -1716,6 +1729,9 @@ impl Extra {
             Self::Levels(_) => ExtraKind::Levels,
             Self::Calendar(_) => ExtraKind::Calendar,
             Self::Speaker(_) => ExtraKind::Speaker,
+            Self::Notice(_) => ExtraKind::Notice,
+            Self::Share(_) => ExtraKind::Share,
+            Self::Import(_) => ExtraKind::Import,
         }
     }
 

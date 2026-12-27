@@ -6,18 +6,20 @@
 //! `wired_selectors.txt` for what finds something or signals, `wired_people.txt` for what is done with
 //! people, `wired_made.txt` for what makes variables and does something with them, `wired_chosen.txt` for
 //! what finds something by a variable or leaves the first of it, and `wired_worded.txt` for what has to do
-//! with messages and says more about variables, and `wired_linked.txt` for what sends something through Links. A `:` is followed by what a client is shown of a box, a `=` by the text it is written down as, a
-//! `<` by one it is read from, a `>` by a form somebody sends in for it and a `*` by the answer. `again` is
-//! another box of the same kind. `lies` is a box in the room, with its square and its text, and `look` has the
-//! number of one that a client is shown then, and what has the variable it makes.
+//! with messages and says more about variables, `wired_linked.txt` for what sends something through Links, and
+//! `wired_shared.txt` for what is about more than one room, or all of it. A `:` is followed by what a client is shown of
+//! a box, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form somebody sends in for it
+//! and a `*` by the answer. `again` is another box of the same kind. `lies` is a box in the room, with its square and its
+//! text, and `look` has the number of one that a client is shown then, and what has the variable it makes. `near` is
+//! another room with its owner and what it is called, and `there` a box in one of those, as the database has it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::sheet::{self, Around};
 use polaris_game::furniture::wired::{
-    BoxKind, Described, Fault, FormLimits, Lastings, Setup, Terms,
+    BoxKind, Described, Fault, FormLimits, Lastings, Neighbour, Offer, Offers, Setup, Terms,
 };
 use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
@@ -37,6 +39,7 @@ const VARIABLES: &str = include_str!("../golden/wired_made.txt");
 const CHOICES: &str = include_str!("../golden/wired_chosen.txt");
 const WORDS: &str = include_str!("../golden/wired_worded.txt");
 const LINKS: &str = include_str!("../golden/wired_linked.txt");
+const COMMON: &str = include_str!("../golden/wired_shared.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -178,6 +181,39 @@ fn boxes(golden: &'static str) -> Vec<Box> {
     }
 }
 
+/// What the other rooms of the owner offer, by what those are called.
+fn neighbours(golden: &'static str) -> Vec<Neighbour> {
+    let rooms = golden.lines().filter_map(|line| line.strip_prefix("near "));
+    let rooms = rooms.map(|line| {
+        let words: Vec<&str> = line.splitn(3, ' ').collect();
+        let title = crate::Fields(words[2].split('\t')).unescaped();
+        (title, words[0], words[1])
+    });
+    let mut rooms: Vec<_> = rooms.filter(|(.., owner)| *owner == "2").collect();
+    rooms.sort_unstable();
+    let neighbours = rooms.into_iter().map(|(title, room, _)| {
+        let there = golden.lines().filter_map(|line| {
+            let line = line.strip_prefix("there ")?.strip_prefix(room)?;
+            let words: Vec<&str> = line.trim_start().splitn(5, ' ').collect();
+            Some((words[0].parse().unwrap(), words[1], (1, 1), words[4]))
+        });
+        let there: Vec<Box> = there.collect();
+        let arrangement = arrangement(&there);
+        let setups: BTreeMap<ItemId, Setup> = there
+            .iter()
+            .filter_map(|&(id, behaviour, _, text)| {
+                let kind = BoxKind::named(behaviour).unwrap();
+                Some((ItemId::new(id), stored::read(kind, text, &arrangement)?))
+            })
+            .collect();
+        let boxes = setups.keys().copied();
+        let room = (room.parse().unwrap(), 2);
+        let offer = Offer::of(room, boxes, &arrangement, |id| setups.get(&id));
+        Neighbour::new(&title, offer)
+    });
+    neighbours.collect()
+}
+
 fn arrangement(boxes: &[Box]) -> Arrangement {
     let floor = FLOOR.map(|(id, article, behaviour, state, square, z, rotation)| {
         floor_item(
@@ -218,6 +254,8 @@ struct Bench {
     arrangement: Arrangement,
     /// What the other boxes in the room are set to.
     boxes: HashMap<ItemId, Setup>,
+    /// What the other rooms of the owner offer.
+    neighbours: Vec<Neighbour>,
     behaviour: &'static str,
     shown: FloorItem,
     setup: Setup,
@@ -245,6 +283,7 @@ impl Bench {
         // One that sends a message lies by itself.
         let beside = (self.behaviour != "wf_act_send_message").then_some(&hears);
         let around = Around::of(&self.setup, beside, [&hears, &sends]);
+        let around = around.among(&self.neighbours);
         sheet::sheet(
             &self.shown,
             &self.setup,
@@ -262,7 +301,7 @@ impl Bench {
         let holders = has.split(',').filter_map(|held| held.split_once('='));
         let holders = holders.map(|(id, number)| (id.parse().unwrap(), number.parse().ok()));
         let around = Around::of(&self.boxes[&id], beside, self.boxes.values());
-        let around = around.had_by(holders.collect());
+        let around = around.had_by(holders.collect()).among(&self.neighbours);
         sheet::sheet(shown, &self.boxes[&id], false, &around, &self.arrangement).unwrap()
     }
 
@@ -327,11 +366,12 @@ impl Bench {
         let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
-            let known = Described::all(self.boxes.keys().copied(), &self.arrangement, |id| {
-                self.boxes.get(&id)
-            });
+            let offers = Offers::default();
+            let boxes = self.boxes.keys().copied();
+            let known = Described::all(boxes, &self.arrangement, &offers, |id| self.boxes.get(&id));
             let terms = Terms::new(self.limits, true);
             let terms = terms.beside(self.boxes.values()).knowing(known);
+            let terms = terms.among(&self.neighbours);
             form.read(&self.setup, &self.arrangement, &terms)
         });
         let answer = match read {
@@ -556,6 +596,7 @@ fn replay(golden: &'static str) {
         house,
         author: author(),
         boxes: boxes.collect(),
+        neighbours: neighbours(golden),
         arrangement,
         behaviour: "",
         shown: floor_item(any, (3, 3), 0.0, 0),
@@ -571,7 +612,7 @@ fn replay(golden: &'static str) {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
-            "#" | "lies" => {}
+            "#" | "lies" | "near" | "there" => {}
             "look" => {
                 let (id, has) = rest.split_once(' ').unwrap();
                 looked = Some(bench.look_at(ItemId::new(id.parse().unwrap()), has));
@@ -642,4 +683,9 @@ fn replay(golden: &'static str) {
 #[test]
 fn boxes_that_send_something_through_links_are_too() {
     replay(LINKS);
+}
+
+#[test]
+fn boxes_about_more_than_one_room_are_too() {
+    replay(COMMON);
 }

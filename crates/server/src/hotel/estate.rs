@@ -250,6 +250,7 @@ impl Hotel {
             error: Some(error),
             ..Cleared::default()
         });
+        self.withdraw_offer(room);
         let mut furniture: BTreeMap<i32, Vec<Item>> = BTreeMap::new();
         for item in cleared.belongings.furniture {
             furniture.entry(item.owner.id).or_default().push(item);

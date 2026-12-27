@@ -13,9 +13,9 @@ use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::survey::Question;
 use super::visitor::VisitId;
-use super::wired::{Delivery, LinkWish, Understanding, WiredPass};
+use super::wired::{Delivery, LinkWish, Loan, SharedNews, Understanding, WiredPass};
 use crate::floor::{Direction, Position};
-use crate::furniture::wired::{Family, Form};
+use crate::furniture::wired::{Family, Form, Neighbour, Offer};
 use crate::furniture::{Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
@@ -104,6 +104,19 @@ pub enum Command<C> {
     OpenBox(VisitId, ItemId),
     /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
     SetBox(VisitId, ItemId, Family, Option<Box<Form>>),
+    /// The other rooms of the owner offer this, which somebody has to know who opens a box or has sent in a form for it.
+    Consult(
+        VisitId,
+        ItemId,
+        Option<(Family, Box<Form>)>,
+        Arc<[Neighbour]>,
+    ),
+    /// This is what the others have that the room goes by, and nothing else.
+    Borrow(Box<Loan>),
+    /// One of them offers something else from now on.
+    NoteOffer(Arc<Offer>),
+    /// Something has become of a variable that several rooms go by, and whether it is this room that has said so.
+    HearOf(SharedNews, bool),
     /// Somebody's client wants to know whether the list of variables it has is still right.
     SumUpVariables(VisitId),
     /// Somebody's client has this list of variables, each by its name and its number, and wants to know what

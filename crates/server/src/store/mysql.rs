@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use polaris_game::furniture::Record;
+use polaris_game::furniture::wired::SharedId;
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::{Item, ItemId, VariableEntry};
@@ -14,6 +15,7 @@ use crate::account::{Ban, Ranks, table as accounts};
 use crate::bot::{Visitor, table as bots};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::command::{self, table as commands};
+use crate::commons::{NeighbourRoom, SharedValue, table as commons};
 use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::link::{Endpoint, Networks, table as link};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
@@ -168,6 +170,22 @@ impl Store for MySqlStore {
 
     fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {
         wired::note(&mut self.database.conn()?, room, entry)
+    }
+
+    fn boxes_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError> {
+        furniture::boxes_in(&mut self.database.conn()?, room)
+    }
+
+    fn neighbour_rooms(&self, owner: i32, but: i32) -> Result<Vec<NeighbourRoom>, StoreError> {
+        commons::rooms(&mut self.database.conn()?, owner, but)
+    }
+
+    fn owner_of(&self, room: i32) -> Result<Option<i32>, StoreError> {
+        commons::owner_of(&mut self.database.conn()?, room)
+    }
+
+    fn shared(&self, of: SharedId) -> Result<Vec<SharedValue>, StoreError> {
+        commons::shared(&mut self.database.conn()?, of)
     }
 
     fn networks_of(&self, user: i32) -> Result<Networks, StoreError> {

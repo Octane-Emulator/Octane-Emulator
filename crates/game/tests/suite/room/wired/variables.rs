@@ -401,3 +401,39 @@ fn a_late_effect_still_knows_whose_variable_it_is_about() {
     tick(&mut stage.room);
     assert_eq!(noted(&stage).len(), 1);
 }
+
+#[test]
+fn what_late_effects_come_to_counts_as_done_by_whoever_it_is_done_to() {
+    let made = [10, 11, 12].map(|_| makes(Holder::User, Lasting::Visit));
+    // It hears of the last of three, and so of the third thing that happens and the sixth.
+    let watches = watches(Holder::User, 12, &[Moments::SET, Moments::RAISED]);
+    let seen = |delay| {
+        let adds = |id| {
+            let what = of(Holder::User, id);
+            let by = number(1);
+            after(
+                delay,
+                Deed::Change {
+                    what,
+                    operation: Operation::Add,
+                    by,
+                },
+            )
+        };
+        let all = [says("go"), adds(10), adds(11), adds(12)];
+        let gives = [10, 11, 12].map(|id| gives(of(Holder::User, id), 0));
+        let begins = [&[says("get")][..], &gives].concat();
+        let watch = [watches.clone(), effect(tells("seen"))];
+        let mut stage = stage(&[&made, &begins, &all, &watch]);
+        let (visit, ear) = enter(&mut stage.room, 2);
+        stage.say(visit, "get");
+        stage.ticks(12, &ear);
+        stage.say(visit, "go");
+        stage.say(visit, "go");
+        let later = stage.ticks(4, &ear).concat();
+        let heard = news(&ear).into_iter().chain(later);
+        heard.filter(|line| line.contains("seen")).count()
+    };
+    assert_eq!(seen(0), 2, "wired has done it");
+    assert_eq!(seen(1), 1, "nobody does more than five things in a second");
+}

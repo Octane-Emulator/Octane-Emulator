@@ -12,6 +12,7 @@ mod belongings;
 mod bots;
 mod chat;
 mod command;
+mod commons;
 mod entrance;
 mod estate;
 mod furniture;
@@ -29,9 +30,11 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use commons::Commons;
 use links::Switchboard;
+use polaris_game::furniture::wired::Neighbour;
 use polaris_game::room::bot::Serve;
-use polaris_game::{Census, Command, Departure, Entry, ItemId, Room, VisitId};
+use polaris_game::{Census, Command, Departure, Entry, ItemId, Loan, Needs, Room, VisitId};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
@@ -125,6 +128,22 @@ pub enum Message {
         user: i32,
         /// What they are.
         networks: Result<Networks, StoreError>,
+    },
+    /// What others have that a room goes by has been looked up.
+    LoanFound {
+        /// Which room.
+        room: i32,
+        /// What was looked up.
+        asked: Needs,
+        /// What they have.
+        loan: Result<Loan, StoreError>,
+    },
+    /// What the other rooms of an owner offer has been looked up, for somebody who opens a box or sets it.
+    NeighboursFound {
+        /// The room that is in.
+        room: i32,
+        /// What the others offer.
+        neighbours: Result<Vec<Neighbour>, StoreError>,
     },
     /// Who has called while the owner of a room was away has been looked up, for its doormen.
     CallersFound {
@@ -326,6 +345,8 @@ pub struct Hotel {
     reloads: HashMap<i32, Instant>,
     tries: PasswordTries,
     switchboard: Switchboard,
+    /// What rooms let each other go by.
+    commons: Commons,
     next_visit: u64,
     next_lookup: u64,
     opened_at: Instant,
@@ -375,6 +396,7 @@ impl Hotel {
             reloads: HashMap::new(),
             tries: PasswordTries::default(),
             switchboard: Switchboard::default(),
+            commons: Commons::default(),
             next_visit: 0,
             next_lookup: 0,
             opened_at: Instant::now(),
@@ -449,6 +471,10 @@ impl Hotel {
                 granted,
             } => self.wish_granted(id, user, (room, link), granted),
             Message::NetworksRead { user, networks } => self.networks_read(user, networks),
+            Message::LoanFound { room, asked, loan } => self.loan_found(room, &asked, loan, now),
+            Message::NeighboursFound { room, neighbours } => {
+                self.neighbours_found(room, neighbours, now);
+            }
             Message::CallersFound { room, callers } => self.callers_found(room, callers),
             Message::PetsFound { id, pets } => self.pets_found(id, pets),
             Message::Browsed { id, results } => self.browsed(id, results, now),
@@ -469,7 +495,7 @@ impl Hotel {
                 people,
             } => self.roll_read(id, room, roll, people),
             Message::Decreed { room, decree } => self.decreed(room, decree, now),
-            Message::Entered { room, entry } => self.entered(room, entry),
+            Message::Entered { room, entry } => self.entered(room, entry, now),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
                 id,

@@ -4,7 +4,7 @@ use super::changes::Sign;
 use super::known::WorkedOut;
 use super::{Held, Keeper, Place, Varied};
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Holder, Moments, Part, Variable};
+use crate::furniture::wired::{Holder, Moments, Origins, Part, Variable};
 use crate::room::Room;
 use crate::room::visitor::Client;
 use crate::room::wired::event::{Cause, Event};
@@ -52,9 +52,6 @@ impl<C: Client> Room<C> {
         after: Option<Held>,
         changed: i32,
     ) {
-        if !self.wired.waits_for(Cause::Varied) {
-            return;
-        }
         let (keeper, variable) = place;
         let maker = self.wired.maker(variable, keeper.holder());
         let has_number = maker.is_some_and(|maker| maker.has_value);
@@ -69,8 +66,11 @@ impl<C: Client> Room<C> {
         if let Some(became) = became {
             self.tell_of(place, became, (was, is));
             self.tell_of_levels(place, became, (was, is));
+            self.tell_other_rooms(place, became, (was, is));
         }
-        self.tell_of_parts(place, (before, after), changed);
+        if self.wired.waits_for(Cause::Varied) {
+            self.tell_of_parts(place, (before, after), changed);
+        }
     }
 
     /// Whether something is just being given a variable. The room has always had its own.
@@ -84,11 +84,15 @@ impl<C: Client> Room<C> {
         became: Moments,
         (before, after): (Option<i32>, Option<i32>),
     ) {
+        if !self.wired.waits_for(Cause::Varied) {
+            return;
+        }
         let varied = Varied {
             variable: Variable::Made(variable),
             holder: keeper.holder(),
             became,
             numbers: (before.unwrap_or_default(), after.unwrap_or_default()),
+            origin: Origins::WIRED,
         };
         let event = Event::new(Cause::Varied, self.who_is(keeper));
         let item = match keeper {
@@ -110,6 +114,9 @@ impl<C: Client> Room<C> {
         became: Moments,
         (before, after): (Option<i32>, Option<i32>),
     ) {
+        if !self.wired.waits_for(Cause::Varied) {
+            return;
+        }
         let holder = keeper.holder();
         let is_the_rooms = holder == Holder::Room;
         let before = before.unwrap_or_default();

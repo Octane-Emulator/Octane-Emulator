@@ -2,7 +2,7 @@
 
 use super::furniture::ways;
 use crate::floor::{Direction, Position};
-use crate::furniture::wired::{Holder, Moments, Variable};
+use crate::furniture::wired::{Holder, Moments, Origins, Variable};
 use crate::furniture::{ItemId, Nature};
 use crate::room::Room;
 use crate::room::ledger::Entry;
@@ -127,6 +127,7 @@ impl<C: Client> Room<C> {
             std::cmp::Ordering::Greater => Moments::RAISED,
         };
         let varied = Varied {
+            origin: Origins::WIRED,
             variable: Variable::BuiltIn(name.to_owned()),
             holder: if item.is_some() {
                 Holder::Furni

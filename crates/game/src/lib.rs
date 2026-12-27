@@ -27,8 +27,8 @@ pub use room::pet::{Pet, PetId};
 pub use room::{
     Answer, Arrival, Census, ChatRules, Client, Command, Delivery, Departure, Ears, Emotion, Entry,
     Errand, Force, Held, IdleChoice, IdleRules, Keeper, Ledger, Licence, Line, LinkRules,
-    LinkStanding, LinkWish, Order, Placement, Presence, Profile, Question, Rights, Room, Settings,
-    Shipment, Shove, Survey, Sway, Understanding, VariableEntry, VisitId, Voice, WiredPass,
-    WiredRules,
+    LinkStanding, LinkWish, Loan, Needs, Order, Placement, Presence, Profile, Question, Rights,
+    Room, Settings, SharedNews, Shipment, Shove, Survey, Sway, Told, Understanding, VariableEntry,
+    VisitId, Voice, WiredPass, WiredRules,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

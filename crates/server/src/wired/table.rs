@@ -123,7 +123,7 @@ fn forget(conn: &mut Conn, room: i32, variable: ItemId, holder: Holder) -> Resul
     Ok(conn.exec_drop(query, (room, variable.get()))?)
 }
 
-fn remembered(row: &mut Columns) -> Result<Remembered, StoreError> {
+pub(crate) fn remembered(row: &mut Columns) -> Result<Remembered, StoreError> {
     let number: i32 = row.get("keeper")?;
     let keeper = match row.get::<i32>("sort")? {
         0 => Keeper::Piece(ItemId::new(number)),

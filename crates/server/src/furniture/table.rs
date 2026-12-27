@@ -48,6 +48,27 @@ pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, Sto
     stored(conn.exec(format!("{ITEMS} WHERE i.room_id = ?"), (room,))?)
 }
 
+/// The boxes in a room that somebody has set.
+pub(crate) fn boxes_in(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, StoreError> {
+    let query = format!("{ITEMS} WHERE i.room_id = ? AND i.wired_data <> ''");
+    stored(conn.exec(query, (room,))?)
+}
+
+/// The boxes in the rooms of somebody, but for one, that others may go by and that somebody has set.
+pub(crate) fn offered_by(
+    conn: &mut Conn,
+    owner: i32,
+    but: i32,
+) -> Result<Vec<StoredItem>, StoreError> {
+    const KINDS: &str = "('wf_var_user', 'wf_var_room', 'wf_xtra_text_output_global')";
+    let query = format!(
+        "{ITEMS} INNER JOIN rooms r ON r.id = i.room_id INNER JOIN items_base b ON b.id = i.item_id \
+         WHERE r.owner_id = ? AND r.id <> ? AND i.wired_data <> '' \
+             AND (b.interaction_type IN {KINDS} OR b.item_name IN {KINDS}) ORDER BY i.id"
+    );
+    stored(conn.exec(query, (owner, but))?)
+}
+
 /// The furniture somebody has that is in no room. What they have on loan from a builders' club is
 /// not theirs.
 pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<StoredItem>, StoreError> {

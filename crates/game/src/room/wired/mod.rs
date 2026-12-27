@@ -93,6 +93,8 @@ pub(super) use setting::{DARK, is_box};
 use signals::Reception;
 use stack::{Laid, Scene};
 use teleport::Traveller;
+use variables::commons::Commons;
+pub use variables::commons::{Loan, Needs, SharedNews, Told};
 use variables::folds::Fold;
 use variables::scopes::{Luggage, Scopes};
 pub use variables::{Held, Keeper, VariableEntry};
@@ -285,6 +287,8 @@ pub(super) struct Wired {
     /// Whether effects go off that have waited. What they have signalled while something else that comes of
     /// them is seen to is heard when all of them are done.
     is_late: bool,
+    /// The effect that is just doing something, if one is.
+    acting: Option<ItemId>,
     news: News,
     /// How many times a stack has gone off, or tried to.
     last_firing: u64,
@@ -302,6 +306,9 @@ pub(super) struct Wired {
     ration: Ration,
     census: Arc<Census>,
     values: Values,
+    commons: Commons,
+    /// How often a box has been set, put down or taken away.
+    settings: u64,
     /// The variables of the stacks that are going off.
     scopes: Scopes,
     /// What those of them want done with numbers whose effects go off at once, the innermost last.
@@ -331,6 +338,7 @@ impl Wired {
             is_busy: false,
             is_prompt: false,
             is_late: false,
+            acting: None,
             news: News::default(),
             last_firing: 0,
             travellers: BTreeMap::new(),
@@ -341,6 +349,8 @@ impl Wired {
             ration: Ration::default(),
             census: Arc::default(),
             values: Values::default(),
+            commons: Commons::default(),
+            settings: 0,
             scopes: Scopes::default(),
             folds: Vec::new(),
             nesting: 0,
@@ -422,7 +432,12 @@ impl Wired {
 
     /// Puts a box in the room, or sets it.
     fn install(&mut self, id: ItemId, setup: Setup, is_fresh: bool) {
+        self.settings = self.settings.wrapping_add(1);
         self.stop_listening(id);
+        self.stop_referring(id);
+        if let Setup::Reference(reference) = &setup {
+            self.commons.refer(id, reference);
+        }
         if let Some(trigger) = stack::trigger(&setup) {
             let listening = self.listening.entry(trigger.cause()).or_default();
             listening.insert(id);
@@ -438,6 +453,14 @@ impl Wired {
         placed.is_fresh = is_fresh;
     }
 
+    fn stop_referring(&mut self, id: ItemId) {
+        if let Some(placed) = self.boxes.get(&id)
+            && let Setup::Reference(reference) = &*placed.setup
+        {
+            self.commons.refer_no_more(id, reference);
+        }
+    }
+
     fn stop_listening(&mut self, id: ItemId) {
         for triggers in self.listening.values_mut() {
             triggers.remove(&id);
@@ -447,6 +470,8 @@ impl Wired {
     /// Something has left the room. If it was a box it is gone, and if it was picked for others they do
     /// without it.
     pub(super) fn forget(&mut self, id: ItemId) {
+        self.settings = self.settings.wrapping_add(1);
+        self.stop_referring(id);
         self.boxes.remove(&id);
         self.gravity.let_go(id);
         self.stop_listening(id);
@@ -557,9 +582,11 @@ impl<C: Client> Room<C> {
         self.wired.nesting = 1;
         while let Some(event) = self.wired.waiting.pop_front() {
             if event.signal.is_some() {
+                self.wired.news.is_signalled(true);
                 self.see_through(|room| {
                     room.set_off(&event);
                 });
+                self.wired.news.is_signalled(false);
             } else {
                 self.set_off(&event);
             }
@@ -589,11 +616,11 @@ impl<C: Client> Room<C> {
 
     /// Has every trigger go off that has waited for this.
     fn set_off(&mut self, event: &Event) {
-        let meter = &mut self.wired.meter;
-        meter.come_to(self.wired.clock.cycle());
+        let (meter, clock) = (&mut self.wired.meter, &self.wired.clock);
+        meter.come_to(clock.cycle());
         if let Some(Who::Visitor(visit)) = event.who
             && !event.is_by_wired
-            && !meter.admits_person(visit, event.cause)
+            && !meter.admits_person((visit, event.cause), clock.now())
         {
             return;
         }

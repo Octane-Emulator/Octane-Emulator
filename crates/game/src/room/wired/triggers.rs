@@ -93,10 +93,14 @@ impl<C: Client> Room<C> {
             },
             Trigger::Toggled(watch) | Trigger::Changed(watch) => self.is_seen(id, watch, event),
             Trigger::Signalled(listening) => self.is_received(id, listening, event),
-            Trigger::Varied(watch) => event
-                .varied
-                .as_ref()
-                .is_some_and(|varied| watch.awaits(&varied.variable, varied.holder, varied.became)),
+            Trigger::Varied(watch) => event.varied.as_ref().is_some_and(|varied| {
+                watch.awaits(
+                    &varied.variable,
+                    varied.holder,
+                    varied.became,
+                    varied.origin,
+                )
+            }),
             Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
             // What comes out of a Link goes to those that listen to it and to no others.
             Trigger::Message(_) | Trigger::Frame(_) => false,

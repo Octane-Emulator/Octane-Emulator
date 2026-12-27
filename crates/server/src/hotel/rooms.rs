@@ -15,8 +15,8 @@ use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
-    Arrangement, Arrival, ChatRules, Command, Departure, ItemId, Layout, Pace, Room, Rules,
-    Settings, VisitId, WiredRules,
+    Arrangement, Arrival, ChatRules, Command, Departure, ItemId, Layout, Loan, Needs, Pace, Room,
+    Rules, Settings, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -29,6 +29,7 @@ use super::{Hotel, Message, Moment, command};
 use crate::account::Account;
 use crate::chat::{self, packet as chat_packet};
 use crate::command::packet::forward;
+use crate::commons;
 use crate::house::House;
 use crate::link::{self, Networks};
 use crate::room::door::{self, Turned};
@@ -115,6 +116,10 @@ pub struct Interior {
     pub banned_words: Vec<String>,
     /// The networks and Links of everybody a Link of whom is in it.
     pub networks: Vec<(i32, Networks)>,
+    /// What it goes by that other rooms have.
+    pub needs: Needs,
+    /// What that is.
+    pub loan: Loan,
 }
 
 /// Somebody's visit to a room, for as long as it lasts.
@@ -408,8 +413,9 @@ impl Hotel {
 
     /// Has it looked up what is in a room that is to open. There may still be one that everybody has left a moment ago,
     /// and what happened in that from now on would be lost.
-    fn look_inside(&self, room: i32, now: Moment) {
+    fn look_inside(&mut self, room: i32, now: Moment) {
         self.stop_room(room);
+        self.commons.expect(room);
         let (catalogue, fauna) = (Arc::clone(&self.catalogue), self.fauna.clone());
         self.desk.ask(
             MOVABLES,
@@ -420,10 +426,18 @@ impl Hotel {
                 let owners = link::owners(&arrangement);
                 let networks = owners.into_iter();
                 let networks = networks.map(|user| Ok((user, store.networks_of(user)?)));
+                let setups = wired::setups(&texts, &arrangement);
+                let needs = Needs::of(room, setups.values());
+                let variables = store.variables_in(room)?.into_iter();
+                let variables = variables.map(|(keeper, id, held)| {
+                    (keeper, id, wired::dated(keeper, held, now.seconds()))
+                });
                 Ok(Box::new(Interior {
                     networks: networks.collect::<Result<_, StoreError>>()?,
-                    setups: wired::setups(&texts, &arrangement),
-                    variables: store.variables_in(room)?,
+                    loan: commons::loan(store, &catalogue, &needs, now.seconds())?,
+                    needs,
+                    setups,
+                    variables: variables.collect(),
                     arrangement,
                     bots: store.bots_in(room)?,
                     pets: store.pets_in(room, &fauna)?,
@@ -475,6 +489,9 @@ impl Hotel {
             } else if let Some(session) = self.sessions.get(&id) {
                 session.send(hotel_view());
             }
+        }
+        if !is_open {
+            self.commons.give_up(room);
         }
     }
 
@@ -599,7 +616,8 @@ impl Hotel {
         .with_bots(interior.bots)
         .with_pets(interior.pets)
         .with_wired(interior.setups, Arc::clone(&self.census))
-        .with_variables(interior.variables, now.millis);
+        .with_variables(interior.variables, now.millis)
+        .with_loan(interior.loan);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
             return false;
@@ -622,6 +640,7 @@ impl Hotel {
             self.know_networks(user, networks);
         }
         self.connect_room(room.id);
+        self.has_opened_knowing(room.id, &interior.needs);
         true
     }
 
@@ -656,6 +675,7 @@ impl Hotel {
             return;
         };
         self.census.count_rooms(self.open.len());
+        self.commons.empty(room, now);
         if self.deleted.contains(&room) {
             self.clear_away(room, now);
             for id in self.openings.remove(&room).unwrap_or_default() {

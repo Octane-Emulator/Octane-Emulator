@@ -5,10 +5,12 @@ use super::known::{Known, WorkedOut};
 use super::reading::{Pairing, References, Target};
 use super::{Held, Keeper, MOST_HELD, Place, VariableEntry, Varied};
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Deed, Holder, Moments, Operand, Operation, Subject, Variable};
+use crate::furniture::wired::{
+    Deed, Holder, Moments, Operand, Operation, Origins, Subject, Variable,
+};
 use crate::room::Room;
 use crate::room::visitor::Client;
-use crate::room::wired::event::{Cause, Event};
+use crate::room::wired::event::{Cause, Event, Who};
 use crate::room::wired::stack::Scene;
 
 /// How deep one thing may be in the middle of another that it comes of.
@@ -203,6 +205,7 @@ impl<C: Client> Room<C> {
                 holder: Holder::Context,
                 became: Moments::LOST,
                 numbers: (before.and_then(|held| held.number).unwrap_or_default(), 0),
+                origin: Origins::WIRED,
             };
             let event = Event::new(Cause::Varied, scene.event.who).by_wired();
             self.interject(&Event {
@@ -310,8 +313,13 @@ impl<C: Client> Room<C> {
             return replaces && number.is_some_and(|number| self.set_part(part, number));
         }
         let before = self.wired.values.get(place).copied();
-        let has_too_many = self.wired.values.count(place.0) >= MOST_HELD;
+        // Those of other rooms are not counted here.
+        let is_own = |id| self.wired.reference(id).is_none();
+        let has_too_many = self.wired.values.count(place.0, is_own) >= MOST_HELD;
         if (before.is_some() && !replaces) || (before.is_none() && has_too_many) {
+            return false;
+        }
+        if !self.may_write(place) {
             return false;
         }
         let now = self.wired.seconds();
@@ -363,6 +371,9 @@ impl<C: Client> Room<C> {
         let is_new = self.wired.values.get(place).is_none();
         let mut held = before;
         let is_changed = before.number != Some(number) || is_new;
+        if is_changed && !self.may_write(place) {
+            return false;
+        }
         if is_changed {
             held = Held {
                 number: Some(number),
@@ -378,6 +389,9 @@ impl<C: Client> Room<C> {
 
     /// Takes a variable from something, and says whether it had it.
     fn withdraw(&mut self, place: Place) -> bool {
+        if !self.may_write(place) {
+            return false;
+        }
         let Some(before) = self.wired.values.take(place) else {
             return false;
         };
@@ -396,12 +410,24 @@ impl<C: Client> Room<C> {
     }
 
     /// Sees to something in the middle of what it comes of, and not when that is done.
+    ///
+    /// What the effects of a stack come to together once time has had them go off counts as done by whoever it is done
+    /// to, who may not do more than so much.
     pub(super) fn interject(&mut self, event: &Event) {
         if !self.wired.waits_for(event.cause) {
             return;
         }
         let wired = &mut self.wired;
         wired.meter.come_to(wired.clock.cycle());
+        if let Some(Who::Visitor(visit)) = event.who
+            && wired.is_prompt
+            && wired.acting.is_none()
+            && !wired
+                .meter
+                .admits_person((visit, event.cause), wired.clock.now())
+        {
+            return;
+        }
         if !wired.meter.admits(event.cause, event.is_by_wired) || wired.nesting >= DEEPEST {
             return;
         }

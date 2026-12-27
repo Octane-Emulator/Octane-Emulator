@@ -330,9 +330,18 @@ pub(super) fn room_with_ledger(settings: Settings) -> (Room<Ear>, Pages) {
 
 /// A room with furniture in it, that enters what happens to that and its pets in a ledger.
 pub(super) fn furnished(settings: Settings, arrangement: Arrangement) -> (Room<Ear>, Pages) {
+    numbered(1, settings, arrangement)
+}
+
+/// The same with another number.
+pub(super) fn numbered(
+    id: i32,
+    settings: Settings,
+    arrangement: Arrangement,
+) -> (Room<Ear>, Pages) {
     let pages = Pages::default();
     let room = Room::new(
-        RoomId::new(1),
+        RoomId::new(id),
         Layout::parse(MODEL, 0, 1, 2).unwrap(),
         settings,
         arrangement,

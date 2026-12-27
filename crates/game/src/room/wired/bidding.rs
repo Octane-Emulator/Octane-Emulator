@@ -30,7 +30,7 @@ impl<C: Client> Room<C> {
                 message,
             } => {
                 for who in self.people_for(*users, scene) {
-                    self.bid(who, *what, message);
+                    self.bid(who, *what, message, scene);
                 }
             }
             Deed::Push { users, push } => {
@@ -106,7 +106,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Has somebody do something and read why.
-    fn bid(&mut self, who: Who, what: Bidding, message: &str) {
+    fn bid(&mut self, who: Who, what: Bidding, message: &str, scene: &Scene) {
         let Who::Visitor(visit) = who else {
             if what == Bidding::Hurry
                 && let Some(unit) = self.unit_of_mut(who)
@@ -126,7 +126,8 @@ impl<C: Client> Room<C> {
         if does && !message.is_empty() {
             let name = self.visitor(visit).map(|v| v.profile.name.clone());
             let text = self.counted_in(message, &name.unwrap_or_default());
-            self.remark(visit, text);
+            let text = self.worded(text, scene);
+            self.let_know(visit, text);
         }
     }
 

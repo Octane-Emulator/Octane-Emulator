@@ -64,8 +64,8 @@ pub use rights::{Licence, Rights};
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{
-    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Shipment, Sway,
-    Understanding, VariableEntry, WiredPass, WiredRules,
+    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan, Needs,
+    SharedNews, Shipment, Sway, Told, Understanding, VariableEntry, WiredPass, WiredRules,
 };
 
 use crate::floor::{Layout, Position};
@@ -578,8 +578,14 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Click(visit, item) => self.click(visit, item),
             Command::OpenBox(visit, item) => self.open_box(visit, item),
             Command::SetBox(visit, item, family, form) => {
-                self.set_box(visit, item, family, form.as_deref());
+                self.set_box(visit, item, family, form);
             }
+            Command::Consult(visit, item, form, neighbours) => {
+                self.consult(visit, item, form, &neighbours);
+            }
+            Command::Borrow(loan) => self.borrow(*loan),
+            Command::NoteOffer(offer) => self.note_offer(offer),
+            Command::HearOf(news, is_own) => self.hear_of(news, is_own),
             Command::SumUpVariables(visit) => self.sum_up_variables(visit),
             Command::CompareVariables(visit, known) => self.compare_variables(visit, &known),
             Command::WishForLink(visit, link, wish) => self.wish_for_link(visit, link, wish),
@@ -618,6 +624,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             }
             Command::KnowSpecies(species) => self.learn_species(&species),
         }
+        self.declare();
     }
 
     fn tick(&mut self, tick: Tick) -> Next {
@@ -640,6 +647,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             visitor.cycles_to_go == Some(0) && !visitor.is_leaving
         });
         self.tell_of_steps(&moved);
+        self.declare();
 
         if !self.visitors.is_empty() {
             return Next::Run;

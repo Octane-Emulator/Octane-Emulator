@@ -8,6 +8,7 @@ use std::borrow::Cow;
 use polaris_protocol::{PacketWriter, WriteError};
 
 use super::built_in::{self, BuiltIn};
+use super::described::Origin;
 use super::{Described, Holder, Naming, Variable};
 
 /// What a variable is by the client's numbers: made by a box, there by itself, worked out of another, or there
@@ -69,6 +70,8 @@ pub struct Listed<'a> {
     holder: Holder,
     uses: Uses,
     texts: Texts<'a>,
+    /// Whether nobody here can do anything with it but read it.
+    is_fixed: bool,
 }
 
 /// What can be done with a variable, in the order in which the client is told.
@@ -103,14 +106,14 @@ impl Uses {
         let is_lasting = !matches!(variable.of, Holder::Context);
         Self {
             is_always_there,
-            is_given: !is_always_there && !variable.is_part,
+            is_given: !is_always_there && matches!(variable.origin, Origin::Written),
             has_number: variable.has_number,
             is_set: variable.is_set,
             is_awaited: is_lasting,
             is_hidden: false,
             is_of_the_moment: false,
-            tells_age: !variable.is_part,
-            tells_changes: !variable.is_part && (is_lasting || variable.has_number),
+            tells_age: !variable.is_worked_out(),
+            tells_changes: !variable.is_worked_out() && (is_lasting || variable.has_number),
         }
     }
 
@@ -136,9 +139,14 @@ impl<'a> Listed<'a> {
     pub(in crate::furniture::wired) fn made(variable: Described<'a>) -> Self {
         Self {
             id: Variable::Made(variable.id).on_the_wire(variable.of),
-            sort: if variable.is_part { PART } else { MADE },
+            sort: if variable.is_worked_out() { PART } else { MADE },
             uses: Uses::of_made(&variable),
             texts: Texts::of(&variable.naming),
+            is_fixed: match variable.origin {
+                Origin::Written => false,
+                Origin::Read => true,
+                Origin::WorkedOut => !variable.is_set,
+            },
             name: variable.name,
             availability: variable.availability,
             holder: variable.of,
@@ -173,14 +181,16 @@ impl<'a> Listed<'a> {
         all.extend(built_in::listed().map(|(holder, number, variable)| {
             let is_special = variable.is_special();
             let is_hidden = is_special && !is_had(holder, variable.name());
+            let uses = Uses::of_built_in(variable, is_hidden);
             Self {
                 id: number.to_owned(),
                 sort: if is_special { SPECIAL } else { BUILT_IN },
                 name: Cow::Borrowed(variable.shown()),
                 availability: 0,
                 holder,
-                uses: Uses::of_built_in(variable, is_hidden),
+                uses,
                 texts: Texts::known(variable.texts()),
+                is_fixed: !uses.is_set,
             }
         }));
         all
@@ -227,11 +237,10 @@ impl<'a> Listed<'a> {
     #[must_use]
     pub fn digest(&self) -> i32 {
         let uses = self.uses;
-        let is_fixed = self.sort != MADE && !uses.is_set;
         let flags = [
             (uses.has_number, 1),
             (self.texts.are_there, 2),
-            (is_fixed, 4),
+            (self.is_fixed, 4),
             (uses.is_of_the_moment, 8),
             (uses.is_always_there, 16),
             (uses.is_given, 32),

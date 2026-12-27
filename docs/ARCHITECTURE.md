@@ -799,6 +799,7 @@ something to happen, conditions say whether to go on, effects do something about
 | `room/wired/` in `game` | what happens: who has set off what, the stacks, time, and how much of it there may be |
 | `wired/` in `server` | what boxes are set to as the database has it, and who may look into them and set them |
 | `link/` in `server` | the networks of Links: who has which, what somebody may do with them, and what their window is told |
+| `commons/` in `server` | what the rooms of one owner let each other go by, as the database has it |
 
 **What a box is set to says what box it is.** Each kind has a variant with just what can be set on one, so
 nothing asks a box for what it does not have. A form is read into one of these or refused as a whole.
@@ -912,6 +913,25 @@ about networks is written and read under one key with where furniture is, so tha
 taken away since. Two rooms may send each other things for ever, and so everything sent says through how many Links it has come.
 What waits before it is sent on begins at none again, as in the emulator, and then the limits for a second are what is left.
 
+**The rooms of one owner share variables and texts.** A box can have a variable of another room be one of this, and a
+text that holds in all of a room can be one of another. No room looks into another for that. Each tells the hotel what it
+offers and which rooms it goes by, and has a copy of what those have. What it writes to a shared variable it writes to its
+copy and tells the hotel, which writes it down and passes it on. `room/wired/variables/commons.rs` is the room's end of it
+and `hotel/commons.rs` the hotel's. What lies with a variable goes along with it where both rooms say so: its levels, its
+times and what its numbers are called.
+
+Two rooms may write to one variable before either has heard of the other. What the hotel hears of last counts, as in the
+database. For all copies to come to the same, whoever has written something is told once the hotel has it, and goes by
+nothing others have written until then. While the hotel looks up what a room has begun to go by, it keeps back what becomes
+of that, and tells the room afterwards. Until then the room does not write to it, for whatever it wrote would take the place
+of what is there.
+
+What the triggers of a room do at once because of something in another is not told on, or two rooms would answer each other
+for ever. What they do later is, as in the emulator, and then the limits for a second are what is left.
+
+A form for one of these boxes has on it what the other rooms of the owner offer, which only the database knows of rooms that
+are closed. The room asks the hotel for that, and shows the box or sets it when it has the answer.
+
 **Boxes choose by variables.** A selector finds what has one, or has as many as it asks for, and an extra leaves the
 first of what was found in the order of one. How many a filter leaves, how high a curve goes, and how far and how fast
 something is thrown can be what a variable is for whoever set it off. `choosing.rs` has the first two.
@@ -965,7 +985,9 @@ all of that. A room ends in it where a box is moved off its stack, or where two 
 `wired_phrases.txt` is 51 in which messages have things written into them, what is said is taken apart, and variables
 have levels, times and names. `wired_linked.txt` holds the boxes that send through Links and that hear them, `links.txt`
 448 things somebody asks of the window for one, and `wired_posts.txt` 59 rooms in which stacks send each other messages
-and frames. In those a Link hears itself, and what comes out of it does so once the room is done with what it was doing. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
+and frames. In those a Link hears itself, and what comes out of it does so once the room is done with what it was doing.
+`wired_shared.txt` holds the boxes that go by other rooms, set where there are five of those, and `wired_commons.txt` 59
+rooms that go by the variables and texts of another, in which things happen as well. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
 were put in the order of their numbers there as well. Beyond that, two clients did the same 59 things in both hotels
 and were told the same, but for the order within one packet, and this:
 
@@ -1004,7 +1026,7 @@ and were told the same, but for the order within one packet, and this:
 | A box that makes lists or tables of numbers | works | is as if nobody had set it, and keeps its text until somebody does |
 | A signal that an effect sends which goes off later than its stack | is seen to by another thread, at the same time as what is left of that effect | is seen to when the effect is done |
 | Whoever has just been taken along or pushed between two cycles | is not told of for three quarters of a second by the clock | is not for as much from when the last cycle began |
-| How much somebody is shown by wired in a while | is counted by the clock | is counted in cycles |
+| How much somebody is shown by wired in a while, and has it do | is counted by the clock | is counted in twentieths of a second |
 | When something falls, and has fallen | is by the clock | is in the twentieth of a second that falls in |
 | A box that is moved off its stack in the middle of what that does | takes what the extras do from the square it is on by then | does as the stack it was in |
 | The first form in which boxes for messages were written down, before there were names in it | is read | is as if nobody had set it |
@@ -1021,16 +1043,23 @@ and were told the same, but for the order within one packet, and this:
 | How much goes through the Links of a room in a second | is counted by the clock | is counted in cycles |
 | A text in the row of a frame that sends a number, which only a hand in the database can have put there | is shown on the form | is left out |
 | The number of a Link that is on loan from a builders' club and is not there | is answered as 0 | is as it was asked for, as there are no loans here |
+| A room of which others use a variable | goes on by what it had when others write to it, until it is opened again | goes by what they have written |
+| Writing to a variable of a room that is just being opened or closed | is refused | is not |
+| A variable that another room no longer shares | is as the database has it | is what it was last |
+| What a variable of another room is, for a box that has just been set to it | is known at once | is a moment later, once it has been looked up, and is not written to until then |
+| A text of another room that is closed | is what it was when the box that goes by it was set | is what it is there now |
+| Texts with the same name in all of a room | are taken out of a hash set, so that chance says which holds | hold by the number of their box |
+| How many texts of other rooms there are to choose from | is no more than 100, of the first 500 boxes there are | is no more than 100 |
 | A variable in the row of a frame | is written down as it was sent, be it by a number alone or an old name | is by the name it has now |
 
 Not here yet: what variables say of games, teams, trades, chests, clocks, plants that grow, furniture in colours,
 hidden parts of a room, and of a throw on its way, for none of these are here; and how much one can see through
-something, which wired can set. Lists and tables of numbers, variables that stand for others, that are drawn beside
-who has them, or that several rooms share; looking into them in the creator tools, and having them copied with a room.
-Having people walk to furniture for a scene, which comes with the creator tools; finding whoever is in a team,
-or by a gesture they have just made; what bots, games, scores, rewards and chests do; names in messages that hold in
-all of a room or for lists; hiding the boxes of a room; and the menu for who may look into them, which goes by what
-the database says.
+something, which wired can set. Lists and tables of numbers, variables that stand for others, and those that are drawn
+beside who has them; looking into variables in the creator tools, and having them copied with a room. The button that has
+other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
+which comes with the creator tools; finding whoever is in a team, or by a gesture they have just made; what bots, games,
+scores, rewards and chests do; names in messages for lists; hiding the boxes of a room; and the menu for who may look into
+them, which goes by what the database says.
 
 ## Guild badges
 

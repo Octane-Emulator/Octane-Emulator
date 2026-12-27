@@ -19,7 +19,7 @@ const OWNER: u8 = 1;
 
 const BOT: BotId = BotId::new(50);
 
-fn bot(id: i32) -> Bot {
+pub(super) fn bot(id: i32) -> Bot {
     Bot {
         id: BotId::new(id),
         name: format!("bot {id}"),
@@ -46,7 +46,7 @@ fn barkeeper() -> Bot {
     }
 }
 
-fn standing(bot: Bot, position: Position) -> Lodger {
+pub(super) fn standing(bot: Bot, position: Position) -> Lodger {
     Lodger {
         bot,
         position,
