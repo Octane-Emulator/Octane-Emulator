@@ -27,6 +27,7 @@ use crate::account::{Account, Ban, Ranks};
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
 use crate::chat::{Bubble, Entry, Word};
+use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
 use crate::command;
@@ -372,6 +373,21 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError>;
+
+    /// What clothing is sold as furniture.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn clothing(&self) -> Result<Vec<Cloth>, StoreError>;
+
+    /// Somebody has this clothing from now on, and the piece of furniture it was in is gone. Whether that was there, and
+    /// theirs.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError>;
 
     /// Every piece of furniture there is.
     ///

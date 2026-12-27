@@ -15,6 +15,7 @@ use crate::account::{Ban, Ranks, table as accounts};
 use crate::bot::{Visitor, table as bots};
 use crate::bundle::{ForSale, Sale, Sold, table as bundles};
 use crate::chat::{Bubble, Entry, Word, table as chat};
+use crate::clothing::{Cloth, table as clothing};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
 use crate::command::{self, table as commands};
@@ -292,6 +293,14 @@ impl Store for MySqlStore {
             "SELECT id, `rank` FROM users WHERE username = ? LIMIT 1",
             (name,),
         )?)
+    }
+
+    fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
+        clothing::all(&mut self.database.conn()?)
+    }
+
+    fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError> {
+        clothing::redeem(&mut self.database.conn()?, user, cloth, item)
     }
 
     fn catalogue(&self) -> Result<Vec<Article>, StoreError> {

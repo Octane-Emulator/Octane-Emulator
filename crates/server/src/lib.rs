@@ -33,6 +33,7 @@ pub mod account;
 pub mod bot;
 pub mod bundle;
 pub mod chat;
+pub mod clothing;
 pub mod club;
 pub mod command;
 pub mod config;

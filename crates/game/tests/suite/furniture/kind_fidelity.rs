@@ -126,7 +126,10 @@ fn line(name: &str, is_known: bool) -> String {
     let height = if height.is_empty() { "-" } else { &height };
     write!(line, " {height} {extra}").unwrap();
     for state in ["0", "2", "abc", "3:4;1"] {
-        if matches!(kind.shown, Shown::Special | Shown::Details(_) | Shown::Gift) {
+        if matches!(
+            kind.shown,
+            Shown::Special | Shown::Details(_) | Shown::Gift | Shown::Cracks
+        ) {
             line += " special";
             break;
         }

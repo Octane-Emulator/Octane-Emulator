@@ -5,6 +5,7 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
+use crate::clothing::packet::wardrobe;
 use crate::club::Club;
 use crate::club::packet::Occasion;
 use crate::friend::Friend;
@@ -123,6 +124,7 @@ impl Hotel {
         for packet in [
             packet::logged_in(),
             account_packet::home_room(&account, &self.house),
+            wardrobe(&self.clothing, &account.clothing),
             account_packet::permissions(&account, now.seconds()),
             packet::availability(),
             packet::ping(),

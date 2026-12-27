@@ -26,8 +26,8 @@ pub use room::bot::{Bot, BotId};
 pub use room::pet::{Pet, PetId};
 pub use room::{
     Adorning, Answer, Arrival, Broken, Census, ChatRules, Client, Command, Departure, Dimming,
-    Ears, Emotion, Encounter, Entry, ExactSpot, Force, Handling, IdleChoice, IdleRules, Keys, Lead,
-    Ledger, Level, Licence, Line, Objection, Order, Placement, Presence, Profile, Purpose,
+    Ears, Emotion, Encounter, End, Entry, ExactSpot, Force, Handling, IdleChoice, IdleRules, Keys,
+    Lead, Ledger, Level, Licence, Line, Objection, Order, Placement, Presence, Profile, Purpose,
     Question, Rights, RollerRules, Room, Settings, Shove, Survey, Tool, Understanding, VisitId,
     Voice, WiredPass, WiredRules, Writing,
 };

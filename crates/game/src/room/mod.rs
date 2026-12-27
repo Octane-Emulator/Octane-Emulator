@@ -58,6 +58,7 @@ mod revision;
 mod rights;
 mod rolling;
 mod ruling;
+mod spending;
 mod sticking;
 mod survey;
 mod tread;
@@ -87,6 +88,7 @@ pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use rolling::RollerRules;
+pub use spending::End;
 pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
@@ -96,7 +98,7 @@ use crate::floor::{Direction, Layout, Position};
 use crate::furniture::placing::Limits;
 use crate::furniture::wired::Action;
 use crate::furniture::{
-    Arrangement, FloorItem, Lights, Nature, Owner, Rule, packet as furniture_packet,
+    Arrangement, FloorItem, ItemId, Lights, Nature, Owner, Rule, packet as furniture_packet,
 };
 use crate::room::gate::Caller;
 use crate::walking::{Rules, Status, StatusRecord, Unit};
@@ -196,6 +198,8 @@ pub struct Room<C> {
     gifts: Vec<gift::Opening>,
     /// What people have struck, and how often.
     cracked: Vec<cracking::Cracked>,
+    /// What is being used up.
+    spending: Vec<ItemId>,
     /// What furniture is busy with, in the order it began.
     chores: Vec<chore::Chore>,
     /// What two people are about to lock together.
@@ -255,6 +259,7 @@ impl<C: Client> Room<C> {
             wired: Wired::none(),
             gifts: Vec::new(),
             cracked: Vec::new(),
+            spending: Vec::new(),
             chores: Vec::new(),
             locks: adorning::Locks::new(),
             signs: Vec::new(),
@@ -712,6 +717,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Handle(visit, item, handling) => self.handle(visit, item, handling),
             Command::Dim(visit, dimming) => self.dim(visit, &dimming),
             Command::BreakUp(item, prize) => self.break_up(item, prize.map(|prize| *prize)),
+            Command::UseUp(visit, item, end) => self.use_up(visit, item, end),
+            Command::Spent(item, is_gone) => self.spent(item, is_gone),
             Command::Lead(visit, lead) => self.lead(visit, lead),
             Command::Relink(visit, one, other) => self.relink(visit, one, other),
             Command::Stick(visit, note, place) => self.stick(visit, &note, place),

@@ -45,6 +45,8 @@ pub struct Account {
     pub home_room: i32,
     /// The rooms they like to come back to.
     pub favourites: Vec<i32>,
+    /// The clothing they have that is sold.
+    pub clothing: Vec<i32>,
     /// Whether they have been through the tour a new user gets.
     pub has_seen_the_tour: bool,
     /// What is behind them on their profile and info stand.

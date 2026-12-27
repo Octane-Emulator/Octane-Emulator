@@ -20,7 +20,11 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Things that people strike until they break, with what `items_crackable` says is in them ("Furniture" in ARCHITECTURE.md). What
+Clothing that comes as furniture and goes into a wardrobe ("Furniture" in ARCHITECTURE.md). What is told of it, and what
+the list of it gets from the furniture, was compared with the emulator's own classes; the rest was read from the Java and
+tested. None of it was tried with a real client.
+
+Before that things that people strike until they break, with what `items_crackable` says is in them ("Furniture" in ARCHITECTURE.md). What
 is told of them, and how that table is read, was compared with the emulator's own classes; the rest was read from the
 Java and tested. None of it was tried with a real client. The achievements for it wait for achievements.
 

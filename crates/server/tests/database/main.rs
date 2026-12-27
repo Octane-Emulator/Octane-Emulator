@@ -14,6 +14,7 @@
 mod bots;
 mod bundles;
 mod buying;
+mod clothing;
 mod club;
 mod cracking;
 mod estate;

@@ -7,6 +7,7 @@ use polaris_game::room::bot::Serve;
 
 use crate::account::Ranks;
 use crate::chat::{Bubble, Word};
+use crate::clothing::Clothing;
 use crate::furniture::Catalogue;
 use crate::guild::badge::Parts;
 use crate::moderation::{Manual, Ticket};
@@ -20,6 +21,8 @@ use crate::store::{Store, StoreError};
 pub struct Knowledge {
     /// What furniture there is.
     pub catalogue: Catalogue,
+    /// The clothing that is sold as furniture.
+    pub clothing: Clothing,
     /// The words it does not want to read.
     pub words: Vec<Word>,
     /// The speech bubbles it has listed.
@@ -53,6 +56,7 @@ impl Knowledge {
     pub fn gather(store: &dyn Store) -> Result<Self, StoreError> {
         Ok(Self {
             catalogue: store.catalogue()?.into_iter().collect(),
+            clothing: store.clothing()?.into_iter().collect(),
             words: store.words()?,
             bubbles: store.bubbles()?,
             texts: Texts(store.texts()?),

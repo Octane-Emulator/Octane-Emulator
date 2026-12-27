@@ -18,6 +18,7 @@ use super::pet::{Pet, PetId, Species, Words};
 use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
+use super::spending::End;
 use super::sticking::Writing;
 use super::survey::Question;
 use super::visitor::VisitId;
@@ -167,6 +168,11 @@ pub enum Command<C> {
     /// Something that is [broken](super::Entry::Broken) is empty, and goes or is whole again. This was in it, if it is to
     /// appear in the room.
     BreakUp(ItemId, Option<Box<Item>>),
+    /// Somebody uses up something of theirs. The room answers with [`Entry::UsedUp`](super::Entry::UsedUp), if they may.
+    UseUp(VisitId, ItemId, End),
+    /// The hotel has seen to something that was [used up](super::Entry::UsedUp). If this is so it is gone, and otherwise it
+    /// stays what it was.
+    Spent(ItemId, bool),
     /// Where a teleporter leads that somebody is in, as the room has [asked](super::Entry::Boarded).
     Lead(VisitId, Lead),
     /// Somebody wants two teleporters to lead to each other.

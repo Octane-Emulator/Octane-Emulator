@@ -12,6 +12,7 @@ use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
 use polaris_server::chat::{Bubble, Entry, Word};
+use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
 use polaris_server::command;
@@ -109,6 +110,10 @@ pub(crate) struct Tables {
     pub(crate) events: HashMap<i32, Event>,
     /// Which rooms users like best.
     pub(crate) favourites: Vec<(i32, i32)>,
+    /// The clothing that is sold as furniture.
+    pub(crate) clothing: Vec<Cloth>,
+    /// Who has had which of it put in their wardrobe.
+    pub(crate) redeemed: Vec<(i32, i32)>,
     /// Who are friends.
     pub(crate) friends: Vec<(i32, i32)>,
     /// Who has asked whom to be friends, whoever was asked first of the two.
@@ -979,6 +984,20 @@ impl Store for Memory {
         let mut accounts = tables.tickets.values();
         let found = accounts.find(|account| account.name == name);
         Ok(found.map(|account| (account.id, account.rank.id)))
+    }
+
+    fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
+        Ok(self.tables()?.clothing.clone())
+    }
+
+    fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        let is_theirs = tables.furniture.get(&item).is_some_and(|i| i.owner == user);
+        if is_theirs {
+            tables.furniture.remove(&item);
+            tables.redeemed.push((user, cloth));
+        }
+        Ok(is_theirs)
     }
 
     fn catalogue(&self) -> Result<Vec<Article>, StoreError> {

@@ -123,6 +123,13 @@ impl Hotel {
                 let text = self.texts.say("hotel.error.roomads.nopermission", "");
                 self.tell(id, alert(&text));
             }
+            Objection::MayNotRedeem => self.notify(
+                id,
+                self.texts.say(
+                    "furniture.clothing.no_rights",
+                    "You can only redeem clothing in a room where you have rights.",
+                ),
+            ),
             Objection::IsNoAdvert => self.notify(
                 id,
                 self.texts.say(

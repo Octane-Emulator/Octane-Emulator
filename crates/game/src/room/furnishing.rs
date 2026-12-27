@@ -220,7 +220,7 @@ impl<C: Client> Room<C> {
         });
         let item = arrangement.wall_item(id);
         let is_note = item.is_some_and(|i| i.item.definition.kind.nature == Nature::Note);
-        if !may_take || is_note || self.is_opening(id) || self.is_broken(id) {
+        if !may_take || is_note || self.is_going(id) {
             return;
         }
 
@@ -240,7 +240,10 @@ impl<C: Client> Room<C> {
             .map(|item| &item.item)
             .or_else(|| arrangement.wall_item(id).map(|item| &item.item));
         let will_do = item.is_some_and(|item| item.owner.id == user && purpose.takes(item));
-        if will_do && let Some(item) = self.take_out(id) {
+        if will_do
+            && !self.is_going(id)
+            && let Some(item) = self.take_out(id)
+        {
             self.ledger.enter(Entry::GivenUp(visit, Box::new(item)));
         }
     }
@@ -264,6 +267,7 @@ impl<C: Client> Room<C> {
         self.wired.forget(id);
         self.rollers.forget(id);
         self.cracked.retain(|cracked| cracked.item != id);
+        self.spending.retain(|&other| other != id);
         self.stop_work(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.see_gone(&taken, news(&taken));
@@ -324,7 +328,8 @@ impl<C: Client> Room<C> {
         for item in floor.chain(walls) {
             let stays = item.definition.kind.nature == Nature::Note
                 || self.is_opening(item.id)
-                || self.is_being_emptied(item.id);
+                || self.is_being_emptied(item.id)
+                || self.is_being_used_up(item.id);
             if !stays && whether(item) {
                 leaving.entry(item.owner.id).or_default().push(item.id);
             }

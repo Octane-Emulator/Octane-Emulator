@@ -6,7 +6,8 @@ use polaris_game::furniture::packet as room_packet;
 use polaris_game::furniture::placing::Refusal;
 use polaris_game::furniture::{Mount, Nature};
 use polaris_game::{
-    Adorning, Command, Dimming, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool, VisitId,
+    Adorning, Command, Dimming, End, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool,
+    VisitId,
 };
 use polaris_net::ConnectionId;
 
@@ -127,6 +128,9 @@ impl Hotel {
                 self.act(id, |visit| Command::Adorn(visit, item, Adorning::Dress));
             }
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
+            FurnitureRequest::Redeem(item) => {
+                self.act(id, |visit| Command::UseUp(visit, item, End::Clothes));
+            }
             FurnitureRequest::PutAway => self.act(id, Command::PutAway),
             FurnitureRequest::HandTo(user) => {
                 self.act(id, |visit| Command::HandTo(visit, user));
@@ -249,6 +253,7 @@ impl Hotel {
             | Entry::Dressed(..)
             | Entry::Objected(..)
             | Entry::Broken(_)
+            | Entry::UsedUp(..)
             | Entry::KickWars(_)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)

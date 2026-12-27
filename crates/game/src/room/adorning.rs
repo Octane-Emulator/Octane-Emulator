@@ -54,6 +54,8 @@ pub enum Objection {
     MayNotAdvertise,
     /// The picture cannot be from there, or a number is none.
     IsNoAdvert,
+    /// They have no rights in the room, which they need to have what is theirs in their wardrobe.
+    MayNotRedeem,
 }
 
 /// Two people about to lock something together, by their numbers.

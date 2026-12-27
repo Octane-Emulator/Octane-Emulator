@@ -14,6 +14,8 @@ mod bots;
 mod bundles;
 mod buying;
 mod chat;
+
+mod clothing;
 mod club;
 mod command;
 mod cracking;
@@ -64,6 +66,7 @@ use polaris_session::{ConnectionLimits, Visitor};
 use crate::account::{Ban, Ranks};
 use crate::bot::Visitor as Caller;
 use crate::chat::Editor;
+use crate::clothing::Clothing;
 use crate::command::Vocabulary;
 use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
@@ -345,6 +348,8 @@ pub enum Message {
     Gift(Box<gifts::News>),
     /// Something has become of what somebody has broken.
     Broken(Box<cracking::News>),
+    /// Somebody has clothing in their wardrobe that came as furniture, or not.
+    Redeemed(clothing::Redeeming, Result<bool, StoreError>),
     /// Something has become of somebody's membership of a club.
     Club(Box<club::News>),
     /// The database has something to say of what the club gives.
@@ -500,6 +505,8 @@ pub struct Hotel {
     reloads: HashMap<i32, Instant>,
     /// What the badges of groups can be made of.
     guild_parts: Parts,
+    /// The clothing that is sold as furniture.
+    clothing: Clothing,
     /// Who was asked of late to join which group.
     throttle: Throttle,
     /// When a group was last given another badge, or, where that is said, a forum or none.
@@ -574,6 +581,7 @@ impl Hotel {
             ),
             census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
+            clothing: knowledge.clothing,
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
             paydays: paydays(&house.money.payouts, Instant::now()),
@@ -742,6 +750,9 @@ impl Hotel {
             Message::Buying(news) => self.buying_moved(*news, now),
             Message::Renewed(renewal) => self.renewed(*renewal, now),
             Message::Broken(news) => self.cracking_moved(*news, now),
+            Message::Redeemed(redeeming, redeemed) => {
+                self.clothing_redeemed(&redeeming, redeemed);
+            }
             Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),

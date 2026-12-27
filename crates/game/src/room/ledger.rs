@@ -5,6 +5,7 @@ use super::bot::BotEntry;
 use super::cracking::Broken;
 use super::pet::PetEntry;
 use super::rights::Rights;
+use super::spending::End;
 use super::visitor::VisitId;
 use crate::furniture::wired::Setup;
 use crate::furniture::{Item, ItemId, Lights, Record};
@@ -61,6 +62,9 @@ pub enum Entry {
     /// Whoever's gift it is has opened it. What is in it is theirs from now on, and the box is no
     /// more, though it may be seen in the room for a while yet.
     Unwrapped(Box<Item>),
+    /// Somebody uses up something of theirs, for this. It is answered with
+    /// [`Command::Spent`](super::Command::Spent), and nobody takes it before.
+    UsedUp(VisitId, End, Box<Item>),
     /// Something is broken, and is to be emptied. Once that is done it is answered with
     /// [`Command::BreakUp`](super::Command::BreakUp).
     Broken(Broken),

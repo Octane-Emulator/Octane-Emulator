@@ -9,6 +9,7 @@ use polaris_session::Ticket;
 
 use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
+use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
@@ -115,6 +116,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
+    let clothing = clothing::of(conn, user)?;
     let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
     let clubs = [
         club::membership(conn, user, Club::Habbo)?,
@@ -126,6 +128,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         purse,
         rank,
         favourites,
+        clothing,
         navigator,
         chat,
         friends,
@@ -263,6 +266,7 @@ struct Known {
     purse: Purse,
     rank: Rank,
     favourites: Vec<i32>,
+    clothing: Vec<i32>,
     navigator: Personal,
     chat: ChatRecord,
     friends: FriendList,
@@ -279,6 +283,7 @@ fn account(
         purse,
         rank,
         favourites,
+        clothing,
         navigator,
         chat,
         friends,
@@ -300,6 +305,7 @@ fn account(
         rank,
         home_room: row.get("home_room")?,
         favourites,
+        clothing,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
             background: row.get("background_id")?,
