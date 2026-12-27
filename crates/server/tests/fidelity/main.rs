@@ -17,6 +17,7 @@ mod estate;
 mod inventory;
 mod navigator;
 mod pets;
+mod settings;
 mod wired;
 
 use std::collections::HashMap;

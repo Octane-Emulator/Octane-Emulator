@@ -32,6 +32,7 @@ use crate::house::House;
 use crate::room::door::{self, Turned};
 use crate::room::occupant::Occupant;
 use crate::room::packet::{self, Occasion, Refusal};
+use crate::room::settings::SettingsForm;
 use crate::room::{RoomRecord, Standing};
 use crate::session::{Invitation, Place, Session, Stage, Stay};
 use crate::store::{Desk, StoreError};
@@ -67,6 +68,10 @@ pub enum Lookup {
         /// Who may trade in it.
         trade_mode: i32,
     },
+    /// To show how it is set.
+    Settings,
+    /// To set it like this.
+    Set(Box<SettingsForm>),
     /// To make it one of somebody's favourites, or no longer.
     Favourite,
 }
@@ -218,6 +223,16 @@ impl Hotel {
                     self.classify_room(id, (&room, standing), category, trade_mode);
                 }
             }
+            Lookup::Settings => {
+                if let Some((room, standing)) = found.map(|found| *found) {
+                    self.show_settings(id, &room, standing);
+                }
+            }
+            Lookup::Set(form) => {
+                if let Some((room, standing)) = found.map(|found| *found) {
+                    self.set_room(id, (&room, standing), &form, now);
+                }
+            }
             Lookup::Favourite => {
                 if let Some(found) = found {
                     self.toggle_favourite(id, found.0.id);
@@ -347,24 +362,23 @@ impl Hotel {
 
         // What is in a room that is closing is known once it has closed.
         let is_closing = open.is_some();
-        let allows_underpass = at.0.allows_underpass;
         guest.place = Place::AtOpening(at);
         let waiting = self.openings.entry(room).or_default();
         waiting.push(id);
         if waiting.len() == 1 && !is_closing {
-            self.look_inside(room, allows_underpass, now);
+            self.look_inside(room, now);
         }
     }
 
     /// Has it looked up what is in a room that is to open.
-    fn look_inside(&self, room: i32, allows_underpass: bool, now: Moment) {
+    fn look_inside(&self, room: i32, now: Moment) {
         let (catalogue, fauna) = (Arc::clone(&self.catalogue), self.fauna.clone());
         self.desk.ask(
             MOVABLES,
             move |store| {
                 let stored = store.furniture_in(room)?;
                 let texts = wired::texts(&stored);
-                let arrangement = catalogue.arrange(stored, allows_underpass, now.seconds());
+                let arrangement = catalogue.arrange(stored, now.seconds());
                 Ok(Box::new(Interior {
                     setups: wired::setups(&texts, &arrangement),
                     arrangement,
@@ -487,7 +501,7 @@ impl Hotel {
     }
 
     /// Opens a room with this in it.
-    fn open_room(&mut self, room: &RoomRecord, interior: Interior, now: Moment) -> bool {
+    fn open_room(&mut self, room: &RoomRecord, mut interior: Interior, now: Moment) -> bool {
         let model = &room.model;
         let layout = Layout::parse(
             &model.squares,
@@ -502,6 +516,7 @@ impl Hotel {
                 return false;
             }
         };
+        interior.arrangement.allow_underpass(room.allows_underpass);
         let running = Room::new(
             RoomId::new(room.id),
             layout,
@@ -574,15 +589,18 @@ impl Hotel {
             return;
         }
         // Whoever has come to the door while it was closing.
-        let waiting = self.openings.get(&room).and_then(|ids| {
-            ids.iter().find_map(|&id| match &self.guest(id)?.place {
-                Place::AtOpening(at) if at.0.id == room => Some(at.0.allows_underpass),
-                _ => None,
+        let is_awaited = self.openings.get(&room).is_some_and(|ids| {
+            ids.iter().any(|&id| {
+                let guest = self.guest(id);
+                guest.is_some_and(
+                    |guest| matches!(&guest.place, Place::AtOpening(at) if at.0.id == room),
+                )
             })
         });
-        match waiting {
-            Some(allows_underpass) => self.look_inside(room, allows_underpass, now),
-            None => drop(self.openings.remove(&room)),
+        if is_awaited {
+            self.look_inside(room, now);
+        } else {
+            self.openings.remove(&room);
         }
         if let Some(Closing::ToOpenAgain(people)) = open.closing {
             for id in people {
@@ -620,6 +638,16 @@ impl Hotel {
         if let Some(open) = self.open.get_mut(&room) {
             open.category = category;
         }
+    }
+
+    /// Notes how an open room is set now. Says whether it is one.
+    pub(super) fn revise_open(&mut self, room: &RoomRecord) -> bool {
+        let Some(open) = self.open.get_mut(&room.id) else {
+            return false;
+        };
+        open.category = room.category;
+        open.max_users = room.max_users;
+        open.closing.is_none()
     }
 
     /// Notes that one more likes an open room, and says how many do.
@@ -780,7 +808,7 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
             approach_occupied: house.approaches_the_taken,
         },
         leave_by_door: room.leaves_by_door,
-        idling: Some(house.idling.with_choice(room.idling)),
+        idling: Some(house.idling.with_choice(room.idling.choice())),
         wall_height: room.wall_height,
         furniture: house.furniture,
         chat: ChatRules {

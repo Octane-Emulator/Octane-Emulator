@@ -19,6 +19,7 @@ mod ledger;
 mod navigator;
 mod pets;
 mod rooms;
+mod settings;
 mod wired;
 
 use std::collections::{HashMap, HashSet};
@@ -51,6 +52,7 @@ pub use belongings::Belongings;
 pub use estate::Cleared;
 pub use rooms::{Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
+pub use settings::Change;
 
 /// How many threads ask the database. What waits there waits for the network, not for a processor.
 const CLERKS: usize = 8;
@@ -156,6 +158,15 @@ pub enum Message {
         room: i32,
         /// What came of it.
         cleared: Result<Cleared, StoreError>,
+    },
+    /// A change to a room has been written down, if it could be.
+    RoomChanged {
+        /// The connection of whoever changed it.
+        id: ConnectionId,
+        /// What is different.
+        change: Change,
+        /// Whether it is written down.
+        written: Result<(), StoreError>,
     },
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
@@ -388,6 +399,11 @@ impl Hotel {
             Message::RoomsCounted { id, count, most } => self.rooms_counted(id, count, most),
             Message::RoomFounded { id, founding, most } => self.room_founded(id, founding, most),
             Message::RoomDeleted { room, cleared } => self.room_deleted(room, cleared),
+            Message::RoomChanged {
+                id,
+                change,
+                written,
+            } => self.room_changed(id, change, written),
             Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {

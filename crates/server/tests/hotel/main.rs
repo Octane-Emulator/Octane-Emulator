@@ -18,5 +18,6 @@ mod navigator;
 mod people;
 mod pets;
 mod rooms;
+mod settings;
 mod wired;
 mod world;

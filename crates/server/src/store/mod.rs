@@ -449,6 +449,13 @@ pub trait Store: Send + Sync + 'static {
     /// [`StoreError`] when the database does not take it.
     fn classify_room(&self, room: i32, category: i32, trade_mode: i32) -> Result<(), StoreError>;
 
+    /// Notes how a room is set: all that its owner can set in its window, and nothing else of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError>;
+
     /// Notes that somebody likes a room.
     ///
     /// # Errors

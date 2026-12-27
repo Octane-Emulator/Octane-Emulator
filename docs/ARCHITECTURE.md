@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 307 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 313 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 329 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 342 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -331,8 +331,36 @@ with a wish is not answered at all, since a client would not have let it be aske
 | A room without any floor plan | can be deleted | cannot be: it is not a room to this hotel |
 | Trying to delete a room of somebody else | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
 
-Not here yet: what a room is set to (`RoomSettingsSave` and the rest of that window), giving and taking
-rights, kicks, bans and mutes, quests and plugins that hear of a new room.
+Not here yet: giving and taking rights, kicks, bans and mutes, quests and plugins that hear of a new room.
+
+## How a room is set
+
+The window in which an owner names their room, says whom it is open to and who may do what in it.
+[`SettingsForm::apply`](../crates/server/src/room/settings/mod.rs) goes through what they send in the
+emulator's order and says what the room is like then, or what is wrong. It needs neither a database nor a
+room that is open, and is held to what the emulator's own handler answers to the same bytes.
+
+**Nobody is told before it is written down.** Every client in the room asks for the room again as soon as it
+hears that something has changed, and is answered from the database. The room itself gets one
+[`Revision`](../crates/game/src/room/revision.rs) with all that matters to whoever is in it, and those at its
+door go by the new settings as well. What a room is listed under goes the same way.
+
+What looks odd and is the emulator's: a room that exists may be for 200 people and a new one for 250; what is
+wrong with a tag may only show with the one after it, and then no tag is named; a tag that belongs to the
+staff is told apart by its capitals; whoever is not in the club may only go back to walls and a floor of the
+usual thickness; a time that is switched off is kept; walking under furniture only begins or ends on a square
+once something on it changes; and turning pets away sends home all but the owner's, who are there already.
+
+| | The emulator | Here |
+|---|---|---|
+| A room the emulator does not have at hand | cannot be looked at or set | can be, like any other |
+| A room whose group is gone | still tells its number, and has admins to choose | has no group |
+| A category that is not theirs | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
+| Whoever did nothing for longer than the new time | never falls asleep | falls asleep at once |
+
+Not here yet: letting in who waits for a full room when more fit in, which comes with the queue. Who may
+mute, show out and ban is kept, and does something once one can. Whether the pets of others may eat is kept
+and shown, and does nothing in the emulator either.
 
 ## The database of a hotel that already exists
 

@@ -125,6 +125,24 @@ impl Guest {
     }
 }
 
+impl Place {
+    /// Has whoever is in a room, or at its door, know it as it is set now.
+    pub(crate) fn revise(&mut self, revised: &RoomRecord) {
+        match self {
+            Self::AtDoor(at) | Self::AtOpening(at) if at.0.id == revised.id => {
+                // It may have been liked since.
+                let score = at.0.score;
+                at.0.clone_from(revised);
+                at.0.score = score;
+            }
+            Self::Inside(stay) if stay.room == revised.id => {
+                stay.protection = revised.chat.protection;
+            }
+            _ => {}
+        }
+    }
+}
+
 /// A room somebody has been told to come to, whose door does not keep them out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Invitation {

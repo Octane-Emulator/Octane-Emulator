@@ -25,7 +25,7 @@ const ALERT: u16 = 3801;
 const CHOOSE_CATEGORY: u16 = 3896;
 
 /// Rooms 1 and 2 of user 1, room 3 of user 2, two categories, of which one is for staff, and a plan.
-fn some_rooms(tables: &mut Tables) {
+pub(crate) fn some_rooms(tables: &mut Tables) {
     for (id, min_rank) in [(1, 5), (2, 1)] {
         tables.directory.categories.push(Category {
             id,

@@ -18,18 +18,23 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-The first part of rooms: making and deleting them, the category asked for afterwards, calling one home,
-favourites and likes. See "Having rooms" in ARCHITECTURE.md.
+Two parts of rooms: making and deleting them, favourites and likes ("Having rooms" in ARCHITECTURE.md), and
+the window with their settings ("How a room is set").
 
 ## In progress
 
-`crates/server/tests/golden/estate.txt`, the emulator's answers for new rooms, is still to be added by hand.
-Until then its test in `tests/fidelity/estate.rs` is ignored; `POLARIS_ESTATE_GOLDEN` can name the file. Once
-it is there, take the `#[ignore]` off and use `include_str!` as the others do.
+Two files with the emulator's answers are still to be added by hand to `crates/server/tests/golden/`. Until
+then their tests in `tests/fidelity/` are ignored, and a variable can name the file instead. Once they are
+there, take the `#[ignore]` off and use `include_str!` as the others do.
+
+| File | Test | Variable |
+|---|---|---|
+| `estate.txt` | `estate.rs` | `POLARIS_ESTATE_GOLDEN` |
+| `settings.txt` | `settings.rs` | `POLARIS_SETTINGS_GOLDEN` |
 
 ## Next, as proposed
 
-1. The rest of rooms: their settings; then rights, kicks, bans and mutes; then the doorbell and the queue.
+1. The rest of rooms: rights, kicks, bans and mutes; then the doorbell and the queue.
 2. Friends and messages.
 3. Money, the shop and trading. Everything that pays out waits for this.
 4. Guilds and their forums (`badge` can draw theirs already).

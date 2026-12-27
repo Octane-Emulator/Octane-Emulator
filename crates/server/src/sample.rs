@@ -7,13 +7,13 @@ use polaris_game::furniture::{Kind, Mount, Owner};
 use polaris_game::room::bot::{Bot, BotId, Patter, Trade};
 use polaris_game::room::pet::{Looks, Needs, Pet, PetId, Species};
 use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
-use polaris_game::{Definition, IdleChoice, Item, ItemId};
+use polaris_game::{Definition, Item, ItemId};
 
 use crate::account::{Account, Preferences, Rank, Respect};
 use crate::chat::ChatRecord;
 use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::navigator::Personal;
-use crate::room::{Access, Chat, Model, Moderation, Papers, RoomRecord};
+use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
 
 /// Somebody called `user-<id>`.
 #[must_use]
@@ -76,6 +76,7 @@ pub fn room(id: i32) -> RoomRecord {
         is_public: false,
         is_staff_pick: false,
         allows_pets: false,
+        feeds_pets: false,
         silences_pets: false,
         trade_mode: 0,
         group: None,
@@ -101,7 +102,8 @@ pub fn room(id: i32) -> RoomRecord {
         allows_diagonals: true,
         allows_underpass: false,
         leaves_by_door: true,
-        idling: IdleChoice::default(),
+        idling: Idling::default(),
+        is_locked_for_loans: false,
         wired: None,
     }
 }

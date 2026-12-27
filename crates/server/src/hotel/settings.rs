@@ -1,0 +1,175 @@
+//! What a room is set to.
+
+use polaris_game::room::Revision;
+use polaris_game::{Command, Rights};
+use polaris_net::ConnectionId;
+
+use super::entrance::key;
+use super::{Hotel, Message, Moment};
+use crate::house::House;
+use crate::room::packet::thickness;
+use crate::room::settings::{Bylaws, Fault, Revised, SettingsForm, packet};
+use crate::room::{RoomRecord, Standing, estate};
+use crate::store::StoreError;
+
+/// Something about a room that is different once it has been written down.
+#[derive(Debug)]
+pub enum Change {
+    /// What it is listed under.
+    Listing {
+        /// Which room.
+        room: i32,
+        /// Under which category.
+        category: i32,
+    },
+    /// Everything its owner can set in its window.
+    Settings(Box<Revised>),
+}
+
+impl Hotel {
+    /// Shows somebody how a room is set, which has been looked up, if they have rights in it.
+    pub(super) fn show_settings(&self, id: ConnectionId, room: &RoomRecord, standing: Standing) {
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        let is_owner = standing.rights(room, &guest.account.rank) == Rights::Owner;
+        // What somebody may do through the group of a room, they may only while they are there.
+        let has_rights_there = guest
+            .stay()
+            .is_some_and(|stay| stay.room == room.id && stay.rights != Rights::None);
+        if is_owner || standing.has_rights || has_rights_there {
+            self.tell(id, packet::settings(room));
+        }
+    }
+
+    /// Somebody sets a room, which has been looked up, like this.
+    pub(super) fn set_room(
+        &self,
+        id: ConnectionId,
+        (room, standing): (&RoomRecord, Standing),
+        form: &SettingsForm,
+        now: Moment,
+    ) {
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        let account = &guest.account;
+        if standing.rights(room, &account.rank) != Rights::Owner {
+            return;
+        }
+        let bylaws = Bylaws {
+            directory: &self.directory,
+            reserved_tags: &self.house.reserved_tags,
+            now: now.seconds(),
+        };
+        let revised = form.apply(room, account, bylaws, |text| {
+            self.editor.censor_for(text, account)
+        });
+        match revised {
+            Ok(revised) => {
+                if revised.has_to_choose {
+                    tracing::info!(
+                        user = account.id,
+                        room = room.id,
+                        category = form.category,
+                        "wants a room under a category that is not theirs to choose"
+                    );
+                }
+                let written = revised.room.clone();
+                self.change_room(id, Change::Settings(Box::new(revised)), move |store| {
+                    store.set_room(&written)
+                });
+            }
+            Err(Fault::Forged) => {
+                tracing::warn!(
+                    user = account.id,
+                    room = room.id,
+                    "sets a room to what it cannot be"
+                );
+            }
+            Err(Fault::Told(why, about)) => self.tell(id, packet::refused(room.id, why, &about)),
+        }
+    }
+
+    /// Has a change to a room written down. Nobody hears of it before that: their clients ask at once
+    /// what the room is like now, and are told what is written down.
+    pub(super) fn change_room(
+        &self,
+        id: ConnectionId,
+        change: Change,
+        write: impl FnOnce(&dyn crate::store::Store) -> Result<(), StoreError> + Send + 'static,
+    ) {
+        let room = match &change {
+            Change::Listing { room, .. } => *room,
+            Change::Settings(revised) => revised.room.id,
+        };
+        self.desk
+            .ask(key(room), write, move |written| Message::RoomChanged {
+                id,
+                change,
+                written,
+            });
+    }
+
+    /// A change to a room has been written down, if it could be.
+    pub(super) fn room_changed(
+        &mut self,
+        id: ConnectionId,
+        change: Change,
+        written: Result<(), StoreError>,
+    ) {
+        if let Err(error) = written {
+            tracing::error!(%error, "a room could not be changed");
+            return;
+        }
+        match change {
+            Change::Listing { room, category } => {
+                self.reclassify(room, category);
+                self.tell_each(self.people_in(room), &estate::packet::changed(room));
+                self.tell(id, estate::packet::saved(room));
+            }
+            Change::Settings(revised) => {
+                let room = &revised.room;
+                self.revise(room);
+                let people = self.people_in(room.id);
+                for told in [
+                    thickness(room),
+                    packet::chat(room),
+                    estate::packet::changed(room.id),
+                ] {
+                    self.tell_each(people.iter().copied(), &told);
+                }
+                self.tell(id, estate::packet::saved(room.id));
+                if revised.has_to_choose {
+                    self.tell(id, packet::choose_category());
+                }
+            }
+        }
+    }
+
+    /// Has a room be as it is set now, for those who are in it and those at its door.
+    fn revise(&mut self, room: &RoomRecord) {
+        for session in self.sessions.values_mut() {
+            if let Some(guest) = session.guest() {
+                guest.place.revise(room);
+            }
+        }
+        if self.revise_open(room) {
+            let revision = Box::new(revision(room, &self.house));
+            self.tell_room(room.id, Command::Revise(revision));
+        }
+    }
+}
+
+fn revision(room: &RoomRecord, house: &House) -> Revision {
+    Revision {
+        name: room.name.clone(),
+        allows_walkthrough: room.allows_walkthrough,
+        allows_underpass: room.allows_underpass,
+        leave_by_door: room.leaves_by_door,
+        idling: Some(house.idling.with_choice(room.idling.choice())),
+        hearing_distance: room.chat.distance,
+        welcomes_pets: room.allows_pets,
+        silences_pets: room.silences_pets,
+    }
+}

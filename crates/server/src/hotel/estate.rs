@@ -14,6 +14,7 @@ use super::belongings::Belongings;
 use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::rooms::Lookup;
+use super::settings::Change;
 use super::{Hotel, Message, Moment};
 use crate::account::packet::home;
 use crate::command::packet::alert;
@@ -51,6 +52,10 @@ impl Hotel {
                 };
                 self.look_up(id, room, lookup, now);
             }
+            EstateRequest::ShowSettings(room) => {
+                self.look_up(id, room, Lookup::Settings, now);
+            }
+            EstateRequest::Set(form) => self.look_up(id, form.room, Lookup::Set(form), now),
             EstateRequest::SetHome(room) => self.set_home(id, room),
             EstateRequest::ToggleFavourite(room) => {
                 self.look_up(id, room, Lookup::Favourite, now);
@@ -277,7 +282,7 @@ impl Hotel {
 
     /// Somebody says what a room is to be listed under, which has been looked up.
     pub(super) fn classify_room(
-        &mut self,
+        &self,
         id: ConnectionId,
         (room, standing): (&RoomRecord, Standing),
         category: i32,
@@ -286,20 +291,16 @@ impl Hotel {
         let Some(guest) = self.guest(id) else {
             return;
         };
-        let (user, rank) = (guest.account.id, &guest.account.rank);
+        let rank = &guest.account.rank;
         if standing.rights(room, rank) != Rights::Owner
             || !may_classify(&self.directory, rank.id, category, trade_mode)
         {
             return;
         }
         let room = room.id;
-        self.desk
-            .note(key(user), "what a room is listed under", move |store| {
-                store.classify_room(room, category, trade_mode)
-            });
-        self.reclassify(room, category);
-        self.tell_each(self.people_in(room), &packet::changed(room));
-        self.tell(id, packet::saved(room));
+        self.change_room(id, Change::Listing { room, category }, move |store| {
+            store.classify_room(room, category, trade_mode)
+        });
     }
 
     /// Somebody wants to call a room home. The hotel does not look at whether there is one.
@@ -390,7 +391,7 @@ impl Hotel {
         }
     }
 
-    fn tell(&self, id: ConnectionId, packet: Result<Packet, WriteError>) {
+    pub(super) fn tell(&self, id: ConnectionId, packet: Result<Packet, WriteError>) {
         if let Some(session) = self.sessions.get(&id) {
             session.send(packet);
         }

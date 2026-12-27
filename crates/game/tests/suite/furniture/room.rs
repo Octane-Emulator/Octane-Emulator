@@ -417,3 +417,20 @@ fn a_place_on_a_wall_is_read_strictly() {
         assert!(WallPlace::parse(bad).is_none(), "{bad:?}");
     }
 }
+
+/// What is there already is only looked at again once something about its square changes, as in the
+/// reference implementation.
+#[test]
+fn one_walks_under_something_high_once_its_square_is_looked_at_again() {
+    let layout = Layout::parse("0000\r0000", 0, 0, 2).unwrap();
+    let mut tile = *layout.tile(at(2, 1)).unwrap();
+    let roof = standing(item(1, 1, crate_()), at(2, 1), 5.0);
+    let mut arrangement = Arrangement::new([roof], [], false);
+    arrangement.settle(&mut tile);
+    assert!(!tile.is_walkable());
+
+    arrangement.allow_underpass(true);
+    assert!(!tile.is_walkable());
+    arrangement.settle(&mut tile);
+    assert!(tile.is_walkable());
+}

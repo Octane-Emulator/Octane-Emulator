@@ -9,6 +9,7 @@ use super::chat::{Ears, Line, Presence};
 use super::order::{Order, Shove};
 use super::pet::{Pet, PetId, Species, Words};
 use super::profile::Profile;
+use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::survey::Question;
 use super::visitor::VisitId;
@@ -109,6 +110,8 @@ pub enum Command<C> {
     Survey(VisitId, Question),
     /// Whether people may walk diagonally from now on.
     AllowDiagonals(bool),
+    /// The owner has changed how the room is set up.
+    Revise(Box<Revision>),
     /// Somebody puts a bot of theirs in the room. The [`Ledger`](super::Ledger) says what became of
     /// it, as for furniture.
     PlaceBot(VisitId, Box<Bot>, Position, Licence),

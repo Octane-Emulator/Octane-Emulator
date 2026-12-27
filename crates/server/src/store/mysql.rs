@@ -18,6 +18,7 @@ use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Whereabouts, table as pets};
 use crate::room::estate::{NewRoom, table as estate};
+use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
 
 /// Answers from the hotel's database.
@@ -320,6 +321,10 @@ impl Store for MySqlStore {
 
     fn classify_room(&self, room: i32, category: i32, trade_mode: i32) -> Result<(), StoreError> {
         estate::classify(&mut self.database.conn()?, room, category, trade_mode)
+    }
+
+    fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError> {
+        settings::save(&mut self.database.conn()?, room)
     }
 
     fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError> {

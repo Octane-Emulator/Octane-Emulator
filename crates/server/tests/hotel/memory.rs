@@ -626,6 +626,11 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn set_room(&self, room: &RoomRecord) -> Result<(), StoreError> {
+        self.tables()?.rooms.insert(room.id, room.clone());
+        Ok(())
+    }
+
     fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         let record = tables.rooms.get_mut(&room).unwrap();

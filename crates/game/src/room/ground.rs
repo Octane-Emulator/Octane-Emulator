@@ -178,6 +178,12 @@ impl Ground {
         self.rules.diagonals = allowed;
     }
 
+    /// Whether people may walk through each other, and under what is high enough, from now on.
+    pub(super) const fn revise(&mut self, walkthrough: bool, underpass: bool) {
+        self.rules.allow_walkthrough = walkthrough;
+        self.arrangement.allow_underpass(underpass);
+    }
+
     /// One cycle of a unit. Says whether the clients have to be told of it.
     pub(super) fn step(&mut self, unit: &mut Unit) -> bool {
         self.occupied.remove(unit.position());
