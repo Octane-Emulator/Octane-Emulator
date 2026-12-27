@@ -13,6 +13,7 @@ use super::selector::{Comparison, Filter, Selector, Sought};
 use super::shared::{Notice, Reference, Ticks};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
+use super::table::{Bookmark, Survey, Upkeep};
 use super::variable::{
     Age, Calendar, Captions, Holder, Levels, Maker, Operand, Operation, Order, Ranking, Subject,
     VariableWatch,
@@ -414,6 +415,8 @@ pub enum Deed {
         /// The number that is done with.
         by: Operand,
     },
+    /// Something is done with the rows of tables.
+    Tabulate(Box<Upkeep>),
     /// A message is sent through Links.
     Message(Letter),
     /// A frame is.
@@ -762,6 +765,8 @@ pub enum Check {
     Has {
         /// The variable, and what has it.
         what: Subject,
+        /// Whether that is not enough if it is a table, and that has to have a row in the place somebody has said.
+        by_row: bool,
         /// Whether all of them have to have it.
         quantifier: Quantifier,
     },
@@ -778,6 +783,8 @@ pub enum Check {
     },
     /// Something has had a variable for some time.
     Aged(Age),
+    /// What is in tables is as it is to be.
+    Survey(Box<Survey>),
 }
 
 /// Whether something has to be so for all or for any.
@@ -898,6 +905,8 @@ pub enum Extra {
     Insert(Insert),
     /// What is said in some place is a variable.
     Catch(Catcher),
+    /// A row of a table is marked, for the others to go by it.
+    Bookmark(Box<Bookmark>),
     /// What the numbers of a variable are called.
     Captions(Captions),
     /// How far one gets with them.
@@ -1084,6 +1093,7 @@ impl Setup {
                 Check::Has { what, .. } => has(&what.furni),
                 Check::Compares { what, with, .. } => has(&what.furni) || has(&with.what.furni),
                 Check::Aged(age) => has(&age.what.furni),
+                Check::Survey(survey) => survey.items.contains(&id),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
                     false
                 }
@@ -1093,6 +1103,7 @@ impl Setup {
                 Extra::Curve(curve) => has(&curve.furni),
                 Extra::Rank(ranking) => has(&ranking.amount.what.furni),
                 Extra::Insert(insert) => insert.picks().is_some_and(has),
+                Extra::Bookmark(mark) => mark.items.contains(&id),
                 Extra::Throw(throw) => throw.items.contains(&id),
                 Extra::Speaker(speaker) => speaker.links.contains(&id),
                 _ => false,
@@ -1140,6 +1151,7 @@ impl Setup {
                     drop_from(&mut age.what.furni);
                     drop_from(&mut age.time.what.furni);
                 }
+                Check::Survey(survey) => survey.items.retain(|item| *item != id),
                 Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
                 }
             },
@@ -1152,6 +1164,7 @@ impl Setup {
                         drop_from(picks);
                     }
                 }
+                Extra::Bookmark(mark) => mark.items.retain(|item| *item != id),
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
                 Extra::Speaker(speaker) => speaker.links.retain(|link| *link != id),
                 _ => {}
@@ -1331,6 +1344,7 @@ impl Deed {
             EffectKind::Give => Self::give_nothing(),
             EffectKind::Take => Self::Take(Subject::default()),
             EffectKind::Change => Self::change_nothing(),
+            EffectKind::Tabulate => Self::Tabulate(Box::default()),
             EffectKind::Message => Self::Message(Letter::fresh()),
             EffectKind::Frame => Self::Frame(Frame::fresh()),
             EffectKind::Gather => Self::Gather {
@@ -1386,6 +1400,7 @@ impl Deed {
             Self::Give { .. } => EffectKind::Give,
             Self::Take(_) => EffectKind::Take,
             Self::Change { .. } => EffectKind::Change,
+            Self::Tabulate(_) => EffectKind::Tabulate,
             Self::Message(_) => EffectKind::Message,
             Self::Frame(_) => EffectKind::Frame,
         }
@@ -1409,7 +1424,7 @@ impl Deed {
     }
 
     /// Whether it is about whoever set the trigger off, and does nothing if nobody did.
-    pub(crate) const fn needs_somebody(&self) -> bool {
+    pub(crate) fn needs_somebody(&self) -> bool {
         match self {
             Self::Say { message, .. } => matches!(message.users, UserSource::Trigger),
             Self::Teleport { users, .. }
@@ -1425,6 +1440,7 @@ impl Deed {
             Self::Change { what, by, .. } => {
                 what.needs_somebody() || (by.is_variable && by.what.needs_somebody())
             }
+            Self::Tabulate(upkeep) => upkeep.needs_somebody(),
             _ => false,
         }
     }
@@ -1475,6 +1491,7 @@ impl Deed {
             Self::Change { what, by, .. } => {
                 what.furni.items.contains(&id) || by.what.furni.items.contains(&id)
             }
+            Self::Tabulate(upkeep) => upkeep.items.contains(&id),
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::Signal { signal, .. } => {
@@ -1516,6 +1533,7 @@ impl Deed {
                 onto.items.retain(|item| *item != id);
             }
             Self::Take(what) => what.furni.items.retain(|item| *item != id),
+            Self::Tabulate(upkeep) => upkeep.items.retain(|item| *item != id),
             Self::Give {
                 what, number: by, ..
             }
@@ -1572,6 +1590,7 @@ impl Check {
         match kind {
             CheckKind::Has => Self::Has {
                 what: Subject::default(),
+                by_row: false,
                 quantifier: Quantifier::All,
             },
             CheckKind::Compares => Self::Compares {
@@ -1580,6 +1599,7 @@ impl Check {
                 with: Operand::default(),
                 quantifier: Quantifier::All,
             },
+            CheckKind::Survey => Self::Survey(Box::default()),
             CheckKind::Aged => Self::Aged(Age {
                 time: Operand::fresh(),
                 ..Age::default()
@@ -1648,6 +1668,7 @@ impl Check {
             Self::Has { .. } => CheckKind::Has,
             Self::Compares { .. } => CheckKind::Compares,
             Self::Aged(_) => CheckKind::Aged,
+            Self::Survey(_) => CheckKind::Survey,
             Self::People { are, .. } => match are {
                 Being::Frozen(_) => CheckKind::Frozen,
                 Being::Wearing(_) => CheckKind::Wearing,
@@ -1701,6 +1722,7 @@ impl Extra {
                 in_words: false,
             })),
             ExtraKind::Catch => Self::Catch(Catcher::default()),
+            ExtraKind::Bookmark => Self::Bookmark(Box::default()),
             ExtraKind::Captions => Self::Captions(Captions::default()),
             ExtraKind::Levels => Self::Levels(Levels::default()),
             ExtraKind::Calendar => Self::Calendar(Calendar::default()),
@@ -1736,6 +1758,7 @@ impl Extra {
                 Written::Number { .. } => ExtraKind::InsertNumber,
             },
             Self::Catch(_) => ExtraKind::Catch,
+            Self::Bookmark(_) => ExtraKind::Bookmark,
             Self::Captions(_) => ExtraKind::Captions,
             Self::Levels(_) => ExtraKind::Levels,
             Self::Calendar(_) => ExtraKind::Calendar,

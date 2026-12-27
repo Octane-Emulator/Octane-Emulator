@@ -4,13 +4,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use polaris_game::furniture::wired::SharedId;
+use polaris_game::furniture::wired::{Rows, SharedId, StoredRows};
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::{
     Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
-    VariableEntry,
+    TableEntry, VariableEntry,
 };
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
@@ -52,7 +52,7 @@ use polaris_server::shop::{
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
-use polaris_server::wired::Remembered;
+use polaris_server::wired::{Remembered, RememberedTable};
 use polaris_session::Ticket;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
@@ -114,6 +114,8 @@ pub(crate) struct Tables {
     pub(crate) banned_words: HashMap<i32, Vec<String>>,
     /// The variables that are for good, by room, what has them and the box that makes them.
     pub(crate) variables: BTreeMap<(i32, Keeper, ItemId), Held>,
+    /// The same of those that are tables.
+    pub(crate) rows: BTreeMap<(i32, Keeper, ItemId), StoredRows>,
     /// The ranks there are.
     pub(crate) ranks: Ranks,
     /// What was typed.
@@ -1351,8 +1353,23 @@ impl Store for Memory {
             .collect())
     }
 
+    fn tables_in(
+        &self,
+        room: i32,
+        variable: Option<ItemId>,
+    ) -> Result<Vec<RememberedTable>, StoreError> {
+        let tables = self.tables()?;
+        let all = tables.rows.iter();
+        let all = all.filter(|((at, _, id), _)| *at == room && variable.is_none_or(|of| of == *id));
+        Ok(all
+            .map(|(&(_, keeper, id), rows)| (keeper, id, rows.clone()))
+            .collect())
+    }
+
     fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {
-        let variables = &mut self.tables()?.variables;
+        let mut tables = self.tables()?;
+        let tables = &mut *tables;
+        let variables = &mut tables.variables;
         match entry {
             VariableEntry::Kept(keeper, id, held) => {
                 variables.insert((room, keeper, id), held);
@@ -1360,10 +1377,19 @@ impl Store for Memory {
             VariableEntry::Lost(keeper, id) => {
                 variables.remove(&(room, keeper, id));
             }
+            VariableEntry::Tabled(keeper, id, entry) => {
+                let rows = tables.rows.entry((room, keeper, id)).or_default();
+                note_table(rows, &entry);
+            }
+            VariableEntry::Untabled(keeper, id) => {
+                tables.rows.remove(&(room, keeper, id));
+            }
             VariableEntry::Gone(id, holder) => {
-                variables.retain(|(at, keeper, other), _| {
+                let is_another = |(at, keeper, other): &(i32, Keeper, ItemId)| {
                     *at != room || *other != id || keeper.holder() != holder
-                });
+                };
+                variables.retain(|key, _| is_another(key));
+                tables.rows.retain(|key, _| is_another(key));
             }
         }
         Ok(())
@@ -2031,6 +2057,7 @@ impl Store for Memory {
         tables.rooms.remove(&room);
         tables.favourites.retain(|&(_, other)| other != room);
         tables.variables.retain(|&(other, ..), _| other != room);
+        tables.rows.retain(|&(other, ..), _| other != room);
         tables.book.push(format!("room {room} is gone"));
         Ok(())
     }
@@ -2194,4 +2221,27 @@ impl Store for Memory {
         self.tables()?.book.push(entry);
         Ok(())
     }
+}
+
+/// Writes down what may have changed of a table, as the database does.
+fn note_table(stored: &mut StoredRows, entry: &TableEntry) {
+    let table = &entry.table;
+    let is_listed = table.layout().rows == Rows::Listed;
+    stored.length = if is_listed {
+        i32::try_from(table.len()).unwrap()
+    } else {
+        0
+    };
+    let touched = entry.touched.clone().unwrap_or_else(|| {
+        stored.rows.clear();
+        table.rows().map(|(place, _)| place).collect()
+    });
+    for place in touched {
+        stored.rows.retain(|(other, _)| *other != i32::from(place));
+        if let Some(row) = table.row(place) {
+            let numbers = table.numbers(row).collect();
+            stored.rows.push((place.into(), numbers));
+        }
+    }
+    stored.rows.sort();
 }

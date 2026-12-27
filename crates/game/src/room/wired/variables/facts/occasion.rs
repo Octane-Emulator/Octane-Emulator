@@ -16,6 +16,9 @@ pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
     if let Some(name) = name.strip_prefix("@event.variable_update.") {
         return fact_of_change(name, scene);
     }
+    if name.starts_with("@array.") {
+        return event.varied.as_ref()?.table.as_ref()?.fact(name);
+    }
     Some(match name {
         "@selector_furni_count" => count(furni),
         "@selector_user_count" => count(people),
@@ -41,7 +44,8 @@ fn fact_of_change(name: &str, scene: &Scene) -> Option<i64> {
     const CREATED: i64 = 0;
     const CHANGED: i64 = 1;
     const DELETED: i64 = 2;
-    let varied = scene.event.varied.as_ref()?;
+    let varied = scene.event.varied.as_ref();
+    let varied = varied.filter(|varied| varied.table.is_none())?;
     let (old, new) = varied.numbers;
     Some(match name {
         "box_id" => scene.trigger.get().into(),

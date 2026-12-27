@@ -152,6 +152,7 @@ impl Reading<'_> {
                         items: Vec::new(),
                     },
                     users: users.and_then(UserSource::of).unwrap_or_default(),
+                    cell: None,
                 },
             });
         }

@@ -35,7 +35,12 @@ impl<C: Client> Room<C> {
     pub(super) fn is_met(&self, condition: &Condition, scene: &Scene) -> bool {
         let wants = !condition.is_negated;
         match &condition.check {
-            Check::Has { what, quantifier } => self.is_had(what, *quantifier, scene) == wants,
+            Check::Has {
+                what,
+                by_row,
+                quantifier,
+            } => self.is_had(what, *by_row, *quantifier, scene) == wants,
+            Check::Survey(survey) => self.surveys(survey, scene),
             Check::Compares {
                 what,
                 order,

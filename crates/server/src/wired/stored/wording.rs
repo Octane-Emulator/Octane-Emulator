@@ -2,8 +2,8 @@
 //! more about a variable.
 
 use polaris_game::furniture::wired::{
-    Calendar, Captions, Catcher, Extra, ExtraKind, Holder, Insert, Ladder, Levels, Occasion, Picks,
-    Rise, Subject, Variable, Written,
+    Address, Calendar, Captions, Catcher, Extra, ExtraKind, Holder, Insert, Ladder, Levels,
+    Occasion, OneCell, Picks, Rise, Subject, Variable, Written,
 };
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +40,9 @@ struct InsertText {
     variable_item_id: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     display_type: Option<i32>,
+    /// Where the number is, if the variable is a table.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    array_address: Option<Address>,
 }
 
 /// The text of one that has what is said be a variable.
@@ -110,6 +113,13 @@ impl Source<'_> {
                 variable_token: if is_number { parts.next() } else { None },
                 placeholder_name: parts.next().unwrap_or_default(),
                 delimiter: parts.next(),
+                array_address: parts
+                    .next()
+                    .filter(|cell| !cell.trim().is_empty())
+                    .map(|cell| {
+                        let cell = serde_json::from_str::<OneCell>(&cell);
+                        cell.map(|cell| cell.address).unwrap_or_default()
+                    }),
                 ..InsertText::default()
             }
         });
@@ -130,6 +140,7 @@ impl Source<'_> {
                     holder: Holder::of(text.target_type.unwrap_or_default()),
                     furni: picks,
                     users,
+                    cell: text.array_address,
                 },
                 in_words: text.display_type == Some(OTHER),
             },
@@ -251,6 +262,7 @@ impl InsertText {
                 variable_token: Some(name(what.variable.as_ref())),
                 variable_item_id: Some(made(what.variable.as_ref())),
                 display_type: Some(choice(*in_words)),
+                array_address: what.cell.clone(),
                 ..text
             },
         }

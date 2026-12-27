@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::Kind;
-use polaris_game::furniture::wired::{Holder, SharedId};
-use polaris_game::{Definition, Held, ItemId, Keeper, VariableEntry};
+use polaris_game::furniture::wired::{Description, Holder, Layout, SharedId, StoredRows, Table};
+use polaris_game::{Definition, Held, ItemId, Keeper, TableEntry, VariableEntry};
 use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::sample;
 use polaris_server::store::Store;
@@ -120,6 +120,116 @@ fn variables_are_kept_by_what_has_them_until_they_are_lost() {
     assert_eq!(kept(), all[..1]);
     lose(VariableEntry::Gone(ItemId::new(21), Holder::Furni));
     assert_eq!(kept(), []);
+}
+
+/// A table with two columns that has these rows.
+fn table(mode: &str, rows: impl IntoIterator<Item = (i32, i64)>) -> Arc<Table> {
+    let text = format!(
+        r#"{{"name":"t","valueShape":"array","arrayFormat":"record","arrayMode":"{mode}","maxEntries":2048,
+            "nextFieldId":9,"fields":[{{"id":1,"name":"a","order":0}},{{"id":3,"name":"b","order":1}}]}}"#
+    );
+    let description: Description = serde_json::from_str(&text).unwrap();
+    let layout = Layout::described(&description, Layout::MOST_ROWS).unwrap();
+    let rows = rows.into_iter();
+    let rows: Vec<_> = rows
+        .map(|(place, number)| (place, vec![(1, number), (3, 7)]))
+        .collect();
+    let length = if mode == "list" { rows.len() } else { 0 };
+    let length = i32::try_from(length).unwrap();
+    let table = Table::stored(
+        Arc::new(layout.unwrap()),
+        StoredRows { length, rows },
+        10_000,
+    );
+    Arc::new(table.unwrap())
+}
+
+#[test]
+fn tables_are_kept_row_by_row() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(ROOMS);
+    let (slots, list) = (ItemId::new(30), ItemId::new(31));
+    let piece = Keeper::Piece(ItemId::new(12));
+    let keep = |keeper, id, table, touched: Option<&[u16]>, at| {
+        let entry = TableEntry {
+            table,
+            touched: touched.map(<[u16]>::to_vec),
+            at,
+        };
+        let entry = VariableEntry::Tabled(keeper, id, entry);
+        hotel.store.note_variable(1, entry).unwrap();
+    };
+    let kept = |of| {
+        let all = hotel.store.tables_in(1, of).unwrap().into_iter();
+        let first = |(place, numbers): (i32, Vec<(i32, i64)>)| {
+            assert_eq!(numbers[1], (3, 7));
+            (place, numbers[0].1)
+        };
+        all.map(|(keeper, id, stored)| {
+            let rows = stored.rows.into_iter().map(first).collect();
+            (keeper, id.get(), stored.length, rows)
+        })
+        .collect::<Vec<(Keeper, i32, i32, Vec<(i32, i64)>)>>()
+    };
+    assert_eq!(kept(None), []);
+
+    keep(
+        Keeper::Room,
+        slots,
+        table("slots", [(0, 5), (3, i64::MIN)]),
+        None,
+        100,
+    );
+    // Only what may have changed is written: what is said of another place is not believed.
+    let changed = table("slots", [(0, 99), (4, 8)]);
+    keep(Keeper::Room, slots, changed, Some(&[3, 4]), 200);
+    keep(Keeper::Somebody(7), list, table("list", []), None, 100);
+    let long = (0..450).map(|place| (place, i64::from(place)));
+    keep(piece, list, table("list", long.clone()), None, 100);
+    let all = [
+        (Keeper::Room, 30, 0, vec![(0, 5), (4, 8)]),
+        (piece, 31, 450, long.collect()),
+        (Keeper::Somebody(7), 31, 0, vec![]),
+    ];
+    assert_eq!(kept(None), all);
+    assert_eq!(kept(Some(slots)), all[..1]);
+    assert_eq!(hotel.store.tables_in(2, None).unwrap(), []);
+    let times = "SELECT CONCAT(owner_id, ' ', version, ' ', created_at, ' ', updated_at) \
+        FROM room_wired_array_values WHERE variable_item_id = 30";
+    assert_eq!(hotel.ask(times), "1 2 100 200");
+
+    // What is behind the last row is gone, whatever is said to have changed.
+    let short = table("list", (0..3).map(|place| (place, 1)));
+    keep(piece, list, short, Some(&[2]), 250);
+    let rows = vec![(0, 0), (1, 1), (2, 1)];
+    assert_eq!(kept(Some(list))[0], (piece, 31, 3, rows));
+    keep(piece, list, table("list", [(0, 1)]), None, 300);
+    assert_eq!(kept(Some(list))[0], (piece, 31, 1, vec![(0, 1)]));
+    let lose = |entry| hotel.store.note_variable(1, entry).unwrap();
+    lose(VariableEntry::Untabled(Keeper::Room, slots));
+    lose(VariableEntry::Gone(list, Holder::User));
+    assert_eq!(kept(None), [(piece, 31, 1, vec![(0, 1)])]);
+    lose(VariableEntry::Gone(list, Holder::Furni));
+    assert_eq!(kept(None), []);
+    let rows = "SELECT COUNT(*) FROM room_wired_array_entries";
+    assert_eq!(hotel.ask(rows), "0");
+}
+
+#[test]
+fn a_row_nobody_can_read_makes_a_table_that_does_not_fit() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(ROOMS);
+    hotel.run(
+        "INSERT INTO room_wired_array_values (room_id, variable_item_id, owner_type, owner_id, logical_length)
+            VALUES (1, 30, 1, 1, 1);
+        INSERT INTO room_wired_array_entries (room_id, variable_item_id, owner_type, owner_id, entry_index, entry_data)
+            VALUES (1, 30, 1, 1, 0, '[1]');",
+    );
+    let mut all = hotel.store.tables_in(1, None).unwrap();
+    let (keeper, _, stored) = all.remove(0);
+    assert_eq!(keeper, Keeper::Room);
+    let layout = Arc::clone(table("list", []).layout());
+    assert_eq!(Table::stored(layout, stored, 10_000), None);
 }
 
 #[test]

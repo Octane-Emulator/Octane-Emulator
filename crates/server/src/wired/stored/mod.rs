@@ -12,6 +12,7 @@ mod link;
 mod pushing;
 mod shared;
 mod signal;
+mod table;
 mod variable;
 mod wording;
 
@@ -29,7 +30,7 @@ use serde::{Deserialize, Serialize};
 /// The longest a delay may be that is in the database already, in half seconds.
 const LONGEST_DELAY: i32 = 3_600;
 
-/// The same for an effect that gives a variable.
+/// The same for an effect that gives a variable, or does something with tables.
 const LONGEST_GIVING: i32 = 120;
 
 /// The longest delay that very old texts have for some of the effects.
@@ -422,7 +423,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
         }
         BoxKind::Selector(kind) => Setup::Selector(source.selector(kind)),
         BoxKind::Maker(holder) => Setup::Maker(source.maker(holder)?),
-        BoxKind::Reference => Setup::Reference(source.reference()?),
+        BoxKind::Reference => Setup::Reference(source.reference()),
     })
 }
 
@@ -433,6 +434,9 @@ pub fn write(setup: &Setup) -> String {
         return String::new();
     }
     if let Some(text) = variable::write(setup) {
+        return text;
+    }
+    if let Some(text) = table::write(setup) {
         return text;
     }
     if let Some(text) = link::write(setup).or_else(|| shared::write(setup)) {
@@ -685,6 +689,7 @@ impl Source<'_> {
             | EffectKind::Give
             | EffectKind::Take
             | EffectKind::Change
+            | EffectKind::Tabulate
             | EffectKind::Message
             | EffectKind::Frame => ("", 0),
             // These were their delay and nothing else.
@@ -716,7 +721,7 @@ impl Source<'_> {
         let old = old.trim().parse::<i32>().ok();
         let old = old.map(|delay| delay.clamp(0, longest));
         let delay = self.field(|text| &text.delay).or(old).unwrap_or_default();
-        let longest = if kind == EffectKind::Give {
+        let longest = if matches!(kind, EffectKind::Give | EffectKind::Tabulate) {
             LONGEST_GIVING
         } else {
             LONGEST_DELAY
@@ -831,6 +836,7 @@ impl Source<'_> {
             EffectKind::Give => self.give(),
             EffectKind::Take => self.take(),
             EffectKind::Change => self.change(),
+            EffectKind::Tabulate => Deed::Tabulate(Box::new(self.upkeep())),
             EffectKind::ResetTimers => Deed::ResetTimers,
             EffectKind::Message => Deed::Message(self.letter()),
             EffectKind::Frame => Deed::Frame(self.frame()),
@@ -1050,6 +1056,7 @@ impl Source<'_> {
             CheckKind::Has => self.has(),
             CheckKind::Compares => self.compares(),
             CheckKind::Aged => self.aged(),
+            CheckKind::Survey => Check::Survey(Box::new(self.survey())),
             CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
                 self.people(kind)
             }
@@ -1237,6 +1244,7 @@ impl Source<'_> {
                 Extra::Insert(self.insert(kind))
             }
             ExtraKind::Catch => Extra::Catch(self.catcher()),
+            ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark())),
             ExtraKind::Captions => Extra::Captions(self.captions()),
             ExtraKind::Levels => Extra::Levels(self.levels()),
             ExtraKind::Calendar => Extra::Calendar(self.calendar()),
@@ -1529,6 +1537,7 @@ impl Text {
             | Deed::Give { .. }
             | Deed::Take(_)
             | Deed::Change { .. }
+            | Deed::Tabulate(_)
             | Deed::Message(_)
             | Deed::Frame(_) => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
@@ -1544,10 +1553,7 @@ impl Text {
                 message: Some(message.clone()),
                 ..Self::about(*users)
             },
-            Deed::Restore(snapshot) => Self {
-                items: Some(snapshot.looks.iter().map(Was::from).collect()),
-                ..Self::of_aspects(snapshot)
-            },
+            Deed::Restore(snapshot) => Self::of_snapshot(snapshot),
             Deed::Move {
                 picks,
                 heading,
@@ -1660,6 +1666,14 @@ impl Text {
         }
     }
 
+    /// How some furniture was that an effect puts back.
+    fn of_snapshot(snapshot: &Snapshot) -> Self {
+        Self {
+            items: Some(snapshot.looks.iter().map(Was::from).collect()),
+            ..Self::of_aspects(snapshot)
+        }
+    }
+
     /// What about some furniture matters, and where that is found.
     fn of_aspects(snapshot: &Snapshot) -> Self {
         Self {
@@ -1675,7 +1689,9 @@ impl Text {
     fn of_check(check: &Check) -> Self {
         let any = |quantifier: Quantifier| Some(i32::from(quantifier == Quantifier::Any));
         match check {
-            Check::Has { .. } | Check::Compares { .. } | Check::Aged(_) => Self::default(),
+            Check::Has { .. } | Check::Compares { .. } | Check::Aged(_) | Check::Survey(_) => {
+                Self::default()
+            }
             Check::Matches(snapshot) => Self {
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
                 quantifier: any(snapshot.quantifier),
@@ -1748,6 +1764,7 @@ impl Text {
             | Extra::Rank(_)
             | Extra::Insert(_)
             | Extra::Catch(_)
+            | Extra::Bookmark(_)
             | Extra::Captions(_)
             | Extra::Levels(_)
             | Extra::Calendar(_)

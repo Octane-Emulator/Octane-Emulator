@@ -6,12 +6,14 @@
 //! `wired_selectors.txt` for what finds something or signals, `wired_people.txt` for what is done with
 //! people, `wired_made.txt` for what makes variables and does something with them, `wired_chosen.txt` for
 //! what finds something by a variable or leaves the first of it, and `wired_worded.txt` for what has to do
-//! with messages and says more about variables, `wired_linked.txt` for what sends something through Links, and
-//! `wired_shared.txt` for what is about more than one room, or all of it. A `:` is followed by what a client is shown of
+//! with messages and says more about variables, `wired_linked.txt` for what sends something through Links,
+//! `wired_shared.txt` for what is about more than one room, or all of it, and `wired_tables.txt` for all that has to do
+//! with variables that are whole tables. A `:` is followed by what a client is shown of
 //! a box, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form somebody sends in for it
 //! and a `*` by the answer. `again` is another box of the same kind. `lies` is a box in the room, with its square and its
 //! text, and `look` has the number of one that a client is shown then, and what has the variable it makes. `near` is
 //! another room with its owner and what it is called, and `there` a box in one of those, as the database has it.
+//! `holds` says of the variable a box makes whether anything has a number of it, and how many rows the longest table has.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
@@ -19,7 +21,8 @@ use std::sync::Arc;
 
 use polaris_game::furniture::wired::sheet::{self, Around};
 use polaris_game::furniture::wired::{
-    BoxKind, Described, Fault, FormLimits, Lastings, Neighbour, Offer, Offers, Setup, Terms,
+    BoxKind, Check, Deed, Described, Fault, FormLimits, Holder, Holdings, Lastings, Maker,
+    Neighbour, Offer, Offers, Setup, Terms, Trigger,
 };
 use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
@@ -40,6 +43,7 @@ const CHOICES: &str = include_str!("../golden/wired_chosen.txt");
 const WORDS: &str = include_str!("../golden/wired_worded.txt");
 const LINKS: &str = include_str!("../golden/wired_linked.txt");
 const COMMON: &str = include_str!("../golden/wired_shared.txt");
+const TABLES: &str = include_str!("../golden/wired_tables.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -267,7 +271,13 @@ struct Bench {
     shown: FloorItem,
     setup: Setup,
     is_fresh: bool,
+    /// What the room has read of others, which is nothing.
+    offers: Offers,
     limits: FormLimits,
+    /// What there is of the variable the box makes.
+    holdings: Holdings,
+    /// The number of it that something has been given, if there was one to it then.
+    number: Option<i32>,
     /// Whether what became of it last is not what became of the emulator's: see [`Bench::read`] and
     /// [`Bench::save`].
     is_apart: bool,
@@ -277,8 +287,76 @@ struct Bench {
 }
 
 impl Bench {
+    /// One for a file, with nothing on it yet.
+    fn new(golden: &'static str) -> Self {
+        // The hotel the file is from has room for longer goodbyes than most.
+        let settings = [("hotel.wired.message.max_length", "512")];
+        let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
+        let house = House::new(&Settings::new(settings.into()));
+        let lies = boxes(golden);
+        let arrangement = arrangement(&lies);
+        let boxes = lies.into_iter().map(|(id, behaviour, _, text)| {
+            let kind = BoxKind::named(behaviour).unwrap();
+            let setup = stored::read(kind, text, &arrangement);
+            (ItemId::new(id), setup.unwrap())
+        });
+        let any = item(500, 20, "default", "0", Mount::Floor);
+        Self {
+            editor: Editor::new(&house.chat, Vec::new(), Vec::new()),
+            house,
+            author: author(),
+            boxes: boxes.collect(),
+            neighbours: neighbours(golden),
+            arrangement,
+            behaviour: "",
+            shown: floor_item(any, (3, 3), 0.0, 0),
+            setup: Setup::fresh(BoxKind::named("wf_trg_enter_room").unwrap()),
+            is_fresh: true,
+            offers: Offers::default(),
+            limits: FormLimits::default(),
+            holdings: Holdings::default(),
+            number: None,
+            is_apart: false,
+            answer: String::new(),
+            faults: Vec::new(),
+        }
+    }
+
+    /// Something has a variable of the box, or some do that is a table and has so many rows at most. In the hotel the
+    /// file is from it is always given the same number, if there is one to it by then.
+    fn hold(&mut self, has_numbers: bool, rows: usize) {
+        let has_number = |maker: &Maker| maker.of == Holder::Room || maker.has_value;
+        self.number = self.setup.made().filter(|made| has_number(made)).map(|_| 7);
+        self.holdings = Holdings { has_numbers, rows };
+    }
+
+    /// Compares what the box is written down as.
+    fn compare_text(&mut self, line: usize, theirs: String) {
+        let ours = stored::write(&self.setup);
+        let has_it_twice = has_a_piece_twice(&theirs) && !has_a_piece_twice(&ours);
+        let ours = in_order(&ours);
+        let is_stray = keeps_stray_users(self.behaviour) && theirs.contains(STRAY_USERS);
+        let theirs = if is_stray {
+            theirs.replace(STRAY_USERS, r#""userSource":0"#)
+        } else {
+            theirs
+        };
+        let theirs = in_order(&theirs);
+        self.compare(line, &ours, &theirs);
+        // The emulator shows such a box with what is not there, or there twice.
+        self.is_apart = is_stray || has_it_twice;
+    }
+
     fn kind(&self) -> BoxKind {
         self.setup.kind()
+    }
+
+    /// The variables that the other boxes in the room make.
+    fn known(&self) -> Vec<Described<'_>> {
+        let boxes = self.boxes.keys().copied();
+        Described::all(boxes, &self.arrangement, &self.offers, |id| {
+            self.boxes.get(&id)
+        })
     }
 
     /// What a client is shown of the box. There is another beside it that hears what people say, and one
@@ -291,6 +369,17 @@ impl Bench {
         let beside = (self.behaviour != "wf_act_send_message").then_some(&hears);
         let around = Around::of(&self.setup, beside, [&hears, &sends]);
         let around = around.among(&self.neighbours);
+        let around = around.knowing(self.known(), self.limits.tables);
+        // What has the variable of a box in the hotel the file is from: one piece of furniture, one of the people, or
+        // the room.
+        let held = match self.behaviour {
+            "wf_var_furni" => Some((101, self.number)),
+            "wf_var_user" => Some((2, self.number)),
+            "wf_var_room" => Some((0, self.number)),
+            _ => None,
+        };
+        let held = held.filter(|_| self.holdings.has_numbers);
+        let around = around.had_by(held.into_iter().collect());
         sheet::sheet(
             &self.shown,
             &self.setup,
@@ -309,6 +398,7 @@ impl Bench {
         let holders = holders.map(|(id, number)| (id.parse().unwrap(), number.parse().ok()));
         let around = Around::of(&self.boxes[&id], beside, self.boxes.values());
         let around = around.had_by(holders.collect()).among(&self.neighbours);
+        let around = around.knowing(self.known(), self.limits.tables);
         sheet::sheet(shown, &self.boxes[&id], false, &around, &self.arrangement).unwrap()
     }
 
@@ -355,7 +445,7 @@ impl Bench {
             // It forgets that it was to write what a number is called where that has no name. Here it is
             // remembered until there is one.
             || (text.contains(r#""displayType":2"#)
-                && [130, 132].iter().any(|id| text.contains(&format!("custom:{id}"))))
+                && [130, 132, 182].iter().any(|id| text.contains(&format!("custom:{id}"))))
             // It writes down the name of a variable that no box can make.
             || text.contains("custom:x");
         self.setup = setup.unwrap_or_else(|| Setup::fresh(self.kind()));
@@ -373,11 +463,11 @@ impl Bench {
         let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
-            let offers = Offers::default();
-            let boxes = self.boxes.keys().copied();
-            let known = Described::all(boxes, &self.arrangement, &offers, |id| self.boxes.get(&id));
             let terms = Terms::new(self.limits, true);
-            let terms = terms.beside(self.boxes.values()).knowing(known);
+            let terms = terms.beside(self.boxes.values()).knowing(self.known());
+            let stacked = self.arrangement.at(self.shown.position);
+            let stacked = stacked.filter_map(|item| self.boxes.get(&item.item.id));
+            let terms = terms.stacked_with(stacked).holding(self.holdings);
             let terms = terms.among(&self.neighbours);
             form.read(&self.setup, &self.arrangement, &terms)
         });
@@ -386,14 +476,16 @@ impl Bench {
                 // The emulator keeps a delay that is none for some of the boxes, and waits for nothing.
                 let is_kept = ["give_var", "remove_var", "change_var_val"];
                 let is_kept = is_kept.iter().any(|name| self.behaviour.ends_with(name));
-                self.is_apart = is_kept && delay < 0;
+                self.is_apart = (is_kept && delay < 0)
+                    || has_stray_number(&setup, &String::from_utf8_lossy(&body))
+                    || has_stray_options(&setup, &String::from_utf8_lossy(&body));
                 self.setup = setup;
                 self.is_fresh = false;
                 Some(sheet::saved())
             }
             Err(fault) => {
                 self.is_apart = true;
-                sheet::refused(fault)
+                sheet::refused(&fault)
             }
         };
         self.answer = answer.map_or_else(|| "-".to_owned(), |answer| line_of(&answer.unwrap()));
@@ -466,8 +558,6 @@ fn in_order(text: &str) -> String {
         squares.retain(|square| square.as_array().is_some_and(|square| square.len() == 2));
     }
     settle_antennas(&mut fields);
-    // Where in a table a number is that no table has.
-    fields.remove("arrayAddress");
     if fields.contains_key("filterExisting") {
         // A selector waits for nothing, whatever is written there.
         fields.insert("delay".to_owned(), Value::from(0));
@@ -498,6 +588,33 @@ fn settle_antennas(fields: &mut serde_json::Map<String, Value>) {
     } else {
         fields.insert("antennaSource".to_owned(), Value::from(0));
     }
+}
+
+/// Whether the emulator keeps what was typed for a number in a table that is written in another way, or is none at all
+/// and a variable goes in its place.
+fn has_stray_number(setup: &Setup, body: &str) -> bool {
+    let typed = body.split_once(r#""referenceConstant":""#);
+    let typed = typed.and_then(|(_, rest)| rest.split_once('"'));
+    let has_numbers = match setup {
+        Setup::Condition(own) => matches!(own.check, Check::Compares { .. }),
+        Setup::Effect(own) => matches!(own.deed, Deed::Change { .. }),
+        _ => false,
+    };
+    let is_plain = |typed: &str| {
+        let typed = typed.trim();
+        typed.is_empty()
+            || typed
+                .parse()
+                .is_ok_and(|number: i64| number.to_string() == typed)
+    };
+    has_numbers && typed.is_some_and(|(typed, _)| !is_plain(typed))
+}
+
+/// Whether the emulator remembers, until its next start, what has to become of a table that a trigger is not about, for it
+/// goes by boxes that were picked.
+fn has_stray_options(setup: &Setup, body: &str) -> bool {
+    let is_by_picks = matches!(setup, Setup::Trigger(Trigger::Varied(watch)) if watch.is_by_picks);
+    is_by_picks && body.contains(r#""options""#)
 }
 
 /// Whether a box is written down with a piece that is there twice.
@@ -585,35 +702,13 @@ fn boxes_about_messages_and_more_of_variables_are_too() {
     replay(WORDS);
 }
 
+#[test]
+fn boxes_about_tables_are_too() {
+    replay(TABLES);
+}
+
 fn replay(golden: &'static str) {
-    // The hotel the file is from has room for longer goodbyes than most.
-    let settings = [("hotel.wired.message.max_length", "512")];
-    let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
-    let house = House::new(&Settings::new(settings.into()));
-    let lies = boxes(golden);
-    let arrangement = arrangement(&lies);
-    let boxes = lies.into_iter().map(|(id, behaviour, _, text)| {
-        let kind = BoxKind::named(behaviour).unwrap();
-        let setup = stored::read(kind, text, &arrangement);
-        (ItemId::new(id), setup.unwrap())
-    });
-    let any = item(500, 20, "default", "0", Mount::Floor);
-    let mut bench = Bench {
-        editor: Editor::new(&house.chat, Vec::new(), Vec::new()),
-        house,
-        author: author(),
-        boxes: boxes.collect(),
-        neighbours: neighbours(golden),
-        arrangement,
-        behaviour: "",
-        shown: floor_item(any, (3, 3), 0.0, 0),
-        setup: Setup::fresh(BoxKind::named("wf_trg_enter_room").unwrap()),
-        is_fresh: true,
-        limits: FormLimits::default(),
-        is_apart: false,
-        answer: String::new(),
-        faults: Vec::new(),
-    };
+    let mut bench = Bench::new(golden);
     let mut looked = None;
     for (index, line) in golden.lines().enumerate() {
         let line_number = index + 1;
@@ -645,28 +740,23 @@ fn replay(golden: &'static str) {
                     room: 0,
                 };
             }
+            "holds" => {
+                let (has_numbers, rows) = rest.split_once(' ').unwrap();
+                bench.hold(has_numbers == "1", rows.parse().unwrap());
+            }
             "=" | ":" if rest == "!" || bench.is_apart => {}
             ":" => {
                 let ours = looked.take().unwrap_or_else(|| bench.sheet().unwrap());
                 bench.compare_sheet(line_number, &line_of(&ours), rest);
             }
             "=" => {
-                let ours = stored::write(&bench.setup);
-                let has_it_twice = has_a_piece_twice(rest) && !has_a_piece_twice(&ours);
-                let ours = in_order(&ours);
                 let theirs = crate::Fields(rest.split('\t')).unescaped();
-                let is_stray = keeps_stray_users(bench.behaviour) && theirs.contains(STRAY_USERS);
-                let theirs = if is_stray {
-                    theirs.replace(STRAY_USERS, r#""userSource":0"#)
-                } else {
-                    theirs
-                };
-                let theirs = in_order(&theirs);
-                bench.compare(line_number, &ours, &theirs);
-                // The emulator shows such a box with what is not there, or there twice.
-                bench.is_apart = is_stray || has_it_twice;
+                bench.compare_text(line_number, theirs);
             }
-            "<" => bench.read(&crate::Fields(rest.split('\t')).unescaped()),
+            "<" => {
+                bench.holdings = Holdings::default();
+                bench.read(&crate::Fields(rest.split('\t')).unescaped());
+            }
             ">" => bench.save(rest),
             "*" => {
                 let ours = bench.answer.clone();

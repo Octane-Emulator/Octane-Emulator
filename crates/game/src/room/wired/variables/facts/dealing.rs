@@ -94,6 +94,18 @@ impl<C: Client> Room<C> {
         what: &Subject,
         (operation, by): (Operation, &Operand),
     ) {
+        if what.holder == Holder::Context {
+            let by = if operation.is_alone() {
+                Some(0)
+            } else {
+                let references = self.references_for(what, operation, by, scene);
+                references.and_then(|mut all| all.number(Target::Occasion, 0, &mut self.chance))
+            };
+            if let Some(by) = by {
+                self.change_marked(name, (operation, by), scene);
+            }
+            return;
+        }
         if !what.holder.can_set(name) {
             return;
         }

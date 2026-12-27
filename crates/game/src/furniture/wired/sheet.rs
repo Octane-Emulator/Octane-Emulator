@@ -4,6 +4,7 @@
 
 mod link;
 mod shared;
+mod table;
 mod wording;
 
 use std::collections::BTreeSet;
@@ -20,6 +21,7 @@ use super::setup::{
 use super::shared::Neighbour;
 use super::signal::Signal;
 use super::source::{FurniSource, Picks, Source, UserSource};
+use super::table::{Survey, TableLimits};
 use super::variable::{
     Age, Described, Holder, Listed, Moments, Naming, Operand, Subject, Variable, VariableWatch,
 };
@@ -89,6 +91,9 @@ pub struct Around<'a> {
     most_picks: Option<usize>,
     /// What the other rooms of the owner offer.
     neighbours: &'a [Neighbour],
+    /// The variables there are in the room, and how much there may be of tables.
+    known: Vec<Described<'a>>,
+    tables: TableLimits,
 }
 
 impl<'a> Around<'a> {
@@ -140,6 +145,18 @@ impl<'a> Around<'a> {
             holders: Vec::new(),
             most_picks: None,
             neighbours: &[],
+            known: Vec::new(),
+            tables: TableLimits::default(),
+        }
+    }
+
+    /// The same with the variables there are in the room, and how much there may be of tables.
+    #[must_use]
+    pub fn knowing(self, known: Vec<Described<'a>>, tables: TableLimits) -> Self {
+        Self {
+            known,
+            tables,
+            ..self
         }
     }
 
@@ -183,6 +200,9 @@ pub fn sheet(
     let mut sheet = Sheet::of(setup);
     if let Setup::Extra(Extra::Notice(notice)) = setup {
         sheet = Sheet::of_notice(notice, around.neighbours);
+    }
+    if let Some(text) = table::text(setup, around) {
+        sheet.text = text;
     }
     if is_fresh {
         if !traits.numbers.is_empty() {
@@ -292,7 +312,7 @@ pub fn open(id: ItemId) -> Result<Packet, WriteError> {
 
 /// A box has not been set, and why, or nothing if that is not told.
 #[must_use]
-pub fn refused(why: Fault) -> Option<Result<Packet, WriteError>> {
+pub fn refused(why: &Fault) -> Option<Result<Packet, WriteError>> {
     let text = why.text()?;
     let mut packet = PacketWriter::with_capacity(REFUSED, text.len() + 6);
     let written = packet.write_string(&text).and_then(|()| {
@@ -405,7 +425,7 @@ impl Sheet {
             Setup::Selector(selector) => Self::of_selector(selector),
             Setup::Reference(reference) => Self::of_reference(reference),
             Setup::Maker(maker) => {
-                let has_value = i32::from(maker.has_value);
+                let has_value = i32::from(maker.is_in_numbers());
                 let lasts = maker.availability();
                 let numbers: &[i32] = match maker.of {
                     Holder::User => &[lasts, has_value],
@@ -422,6 +442,14 @@ impl Sheet {
         Self {
             picks: picks.items.clone(),
             furni_sources: vec![picks.source.number()],
+            ..Self::default()
+        }
+    }
+
+    /// Of a box that has furniture picked for it, and does not say so by a source.
+    fn picking(items: &[ItemId]) -> Self {
+        Self {
+            picks: items.to_vec(),
             ..Self::default()
         }
     }
@@ -570,7 +598,7 @@ impl Sheet {
                 users,
                 resume,
             } => Self::with(picks).about(*users).and(&[resume.number()]),
-            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } => {
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
                 Self::of_deed_with_a_variable(deed)
             }
             Deed::Gather { picks, onto } => {
@@ -632,6 +660,11 @@ impl Sheet {
                     by.is_own.into(),
                 ])
             }
+            Deed::Tabulate(upkeep) => Self::picking(&upkeep.items).and(&[
+                upkeep.table.of.number_on_a_table(),
+                upkeep.handling.number(),
+                upkeep.table.source,
+            ]),
             _ => Self::default(),
         }
     }
@@ -738,7 +771,10 @@ impl Sheet {
 
     fn of_check(check: &Check, is_negated: bool) -> Self {
         match check {
-            Check::Has { what, quantifier } => Self::of_subject(what)
+            Check::Survey(survey) => Self::of_survey(survey),
+            Check::Has {
+                what, quantifier, ..
+            } => Self::of_subject(what)
                 .for_all(*quantifier)
                 .and(&[what.holder.on_the_wire()]),
             Check::Compares {
@@ -826,6 +862,24 @@ impl Sheet {
                     .and(&[number])
             }
         }
+    }
+
+    fn of_survey(survey: &Survey) -> Self {
+        /// What there once was a choice of, and is no more.
+        const UNUSED: i32 = 2;
+        Self::picking(&survey.items)
+            .for_all(survey.quantifier)
+            .and(&[
+                survey.table.of.number_on_a_table(),
+                survey.table.source,
+                survey.is_about_state.into(),
+                survey.is_about_one.into(),
+                survey.is_any_enough.into(),
+                survey.share.number(),
+                UNUSED,
+                survey.state.number(),
+                survey.order.number(),
+            ])
     }
 
     fn of_selector(selector: &Selector) -> Self {
@@ -1012,6 +1066,13 @@ impl Sheet {
             }
             Extra::Insert(insert) => Self::of_insert(insert),
             Extra::Catch(catcher) => Self::of_catcher(catcher),
+            Extra::Bookmark(mark) => Self::picking(&mark.items).and(&[
+                mark.table.of.number_on_a_table(),
+                mark.table.source,
+                mark.is_search.into(),
+                mark.which.number(),
+                mark.is_any_enough.into(),
+            ]),
             Extra::Speaker(speaker) => Self::of_speaker(speaker),
             // What there is to choose from is not the box's to say.
             Extra::Notice(notice) => Self::of_notice(notice, &[]),

@@ -64,8 +64,8 @@ fn is_one_of(item: &Item, names: &[&str]) -> bool {
 }
 
 impl<C: Client> Room<C> {
-    /// Does what an effect does.
-    pub(super) fn carry_out(&mut self, scene: &Scene, id: ItemId, deed: &Deed) {
+    /// Does what an effect does. One that cannot even begin says so, and does not light up.
+    pub(super) fn carry_out(&mut self, scene: &Scene, id: ItemId, deed: &Deed) -> bool {
         match deed {
             Deed::Toggle { picks, backwards } => {
                 for item in self.furniture_for(picks, scene) {
@@ -152,8 +152,8 @@ impl<C: Client> Room<C> {
                     self.join(id, &manner, item, &beside, *side, *gap);
                 }
             }
-            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } => {
-                self.deal_with_variables(scene, id, deed);
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
+                return self.deal_with_variables(scene, id, deed);
             }
             Deed::WalkTo { .. }
             | Deed::Bid { .. }
@@ -165,6 +165,7 @@ impl<C: Client> Room<C> {
             | Deed::PutOn { .. }
             | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
         }
+        true
     }
 
     fn raise_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, lift: Lift) {

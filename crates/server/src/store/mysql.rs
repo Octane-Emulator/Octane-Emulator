@@ -45,7 +45,7 @@ use crate::shop::{
 use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
-use crate::wired::{Remembered, table as wired};
+use crate::wired::{Remembered, RememberedTable, table as wired};
 
 /// Answers from the hotel's database.
 #[derive(Debug, Clone)]
@@ -432,6 +432,14 @@ impl Store for MySqlStore {
 
     fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError> {
         wired::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn tables_in(
+        &self,
+        room: i32,
+        variable: Option<ItemId>,
+    ) -> Result<Vec<RememberedTable>, StoreError> {
+        wired::tables(&mut self.database.conn()?, room, variable)
     }
 
     fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {

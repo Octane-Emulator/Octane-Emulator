@@ -9,6 +9,7 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
 use polaris_game::{End, Entry, Ledger};
 
+use super::commons::Written;
 use super::{Hotel, Message, Moment};
 use crate::store::Desk;
 use crate::wired::stored;
@@ -45,7 +46,7 @@ impl Hotel {
         if self.deleted.contains(&room) && !self.is_open(room) {
             return;
         }
-        write_down(&self.desk, room, &entry);
+        write_down(&self.desk, &mut self.commons.written, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
             Entry::Pet(entry) => self.pet_entered(room, entry),
@@ -103,7 +104,7 @@ impl Hotel {
 }
 
 /// Has the database take down what a room has written.
-pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
+pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &Entry) {
     match entry {
         Entry::Placed(_, record) | Entry::Changed(record) => {
             let record = record.clone();
@@ -129,13 +130,13 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
             });
         }
         Entry::Variable(entry) => {
-            let entry = *entry;
+            let entry = entry.clone();
             desk.note(MOVABLES, "what a variable is", move |store| {
                 store.note_variable(room, entry)
             });
         }
         Entry::Shared(news) => {
-            if let Some(entry) = news.entry() {
+            if let Some(entry) = written.entry(news) {
                 let room = news.of.room;
                 desk.note(MOVABLES, "what a variable is", move |store| {
                     store.note_variable(room, entry)

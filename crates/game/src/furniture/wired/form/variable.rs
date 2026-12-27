@@ -1,9 +1,10 @@
 //! The forms of boxes that make variables, and of those that do something with them.
 
-use super::{Fault, Form, Reading, Terms};
+use super::{Fault, Reading, Terms};
 use crate::furniture::wired::kind::BoxKind;
 use crate::furniture::wired::setup::{Check, Deed, Setup};
 use crate::furniture::wired::source::{FurniSource, Picks, UserSource};
+use crate::furniture::wired::table::{Cells, ChangeCells, CompareCells, RowCell, TableWatch};
 use crate::furniture::wired::variable::{
     Age, Having, Holder, Maker, Moments, Operand, Operation, Order, Origins, Rank, Ranking,
     Subject, Unit, Variable, VariableWatch,
@@ -32,20 +33,6 @@ impl Lot {
     }
 }
 
-impl Form {
-    /// Whether what was typed describes something rather than naming it, as that of a variable that is a whole
-    /// table does. There are none of those here.
-    fn is_description(&self) -> bool {
-        self.text.starts_with('{')
-    }
-
-    /// Whether what was typed can say nothing about where in a table something is.
-    fn is_astray(&self) -> bool {
-        let text = self.text.trim();
-        !(text.is_empty() || (text.starts_with('{') && text.ends_with('}')))
-    }
-}
-
 impl Reading<'_> {
     /// What a box is to make.
     pub(super) fn maker(
@@ -54,10 +41,8 @@ impl Reading<'_> {
         before: &Setup,
         terms: &Terms<'_>,
     ) -> Result<Maker, Fault> {
-        if self.form.is_description() {
-            return Err(Fault::Description);
-        }
-        let name = Maker::typed_name(&self.form.text, &terms.names()).map_err(Fault::Name)?;
+        let description = self.description()?;
+        let name = Maker::typed_name(&description.name, &terms.names()).map_err(Fault::Name)?;
         let number = |index: usize| self.number(index).unwrap_or_default();
         let maker = match of {
             Holder::User => Maker::new(of, name, number(1) == 1, number(0)),
@@ -69,7 +54,8 @@ impl Reading<'_> {
         if maker.lasts.is_kept() && !was_kept && terms.is_full(of) {
             return Err(Fault::TooManyLasting);
         }
-        Ok(maker)
+        let layout = Self::layout(&description, &maker, before, terms);
+        Ok(maker.laid_out(layout.map_err(Fault::Layout)?))
     }
 
     /// The variable that was chosen in some place, or typed by an older client.
@@ -120,10 +106,12 @@ impl Reading<'_> {
         i32::try_from(number).unwrap_or_default()
     }
 
-    /// The people of one of two lots.
+    /// The people of one of two lots. If the box is about one lot no other is sent for it.
     fn people_of(&self, lot: Lot) -> UserSource {
-        let usual = self.kind.traits().people.get(lot.index());
+        let lots = self.kind.traits().people;
+        let usual = lots.get(lot.index());
         let number = self.form.user_sources.get(lot.index()).copied();
+        let number = number.filter(|_| lots.is_empty() || usual.is_some());
         let number = number.or(usual.map(|lot| lot.usual));
         number.and_then(UserSource::of).unwrap_or_default()
     }
@@ -149,6 +137,7 @@ impl Reading<'_> {
                 items: Vec::new(),
             },
             users: self.people_of(lot),
+            cell: None,
         }
     }
 
@@ -227,6 +216,7 @@ impl Reading<'_> {
                 },
             },
             users: self.people_of(Lot::First),
+            cell: None,
         }
     }
 
@@ -256,6 +246,7 @@ impl Reading<'_> {
             with: Operand {
                 is_variable,
                 number: i32::try_from(number).unwrap_or_default(),
+                in_table: 0,
                 what: self.other_subject(other, holder, source, is_variable),
                 is_own: is_variable && self.is_ticked(5),
             },
@@ -285,6 +276,7 @@ impl Reading<'_> {
             amount: Operand {
                 is_variable,
                 number: Ranking::amount(self.number(0).unwrap_or(1)),
+                in_table: 0,
                 what: self.other_subject(other, holder, source, is_variable),
                 is_own: false,
             },
@@ -313,6 +305,7 @@ impl Reading<'_> {
             number: Operand {
                 is_variable,
                 number: self.whole(1),
+                in_table: 0,
                 what: Subject {
                     variable: reference.filter(|_| is_variable),
                     holder: self.number(5).map_or(Holder::Room, Holder::counted),
@@ -345,18 +338,32 @@ impl Reading<'_> {
         self.with_all_picks(what, Lot::First).map(Deed::Take)
     }
 
-    pub(super) fn change(&self) -> Result<Deed, Fault> {
-        if self.form.is_astray() {
-            return Err(Fault::Address);
-        }
+    pub(super) fn change(&self, terms: &Terms<'_>) -> Result<Deed, Fault> {
+        let cells = Self::cells::<ChangeCells>(Some(&self.form.text));
+        let cells = Cells::from(cells.ok_or(Fault::Address)?);
         let sent = |index: usize| {
             let named = self.form.variables.get(index);
             named.and_then(|name| Variable::sent(name))
         };
-        let what = self.subject(sent(0), self.holder(0), Lot::First);
-        let what = self.with_all_picks(what, Lot::First)?;
         let is_variable = self.is_ticked(2);
+        let what = self.subject(sent(0), self.holder(0), Lot::First);
         let by = self.subject(sent(1), self.holder(5), Lot::Second);
+        let is_about_table = cells.are_for((&what, &by), is_variable, terms)?;
+        // Where the second is only matters if the first is in a table as well.
+        if terms.table_of(&what).is_some() {
+            cells.has_second((&by, is_variable), terms)?;
+        }
+        let in_table = cells.number.unwrap_or_else(|| self.whole(3).into());
+        let (first, second) = (cells.first, cells.second);
+        let what = self.with_all_picks(what, Lot::First)?;
+        let what = Subject {
+            cell: is_about_table.then_some(first),
+            ..what
+        };
+        let by = Subject {
+            cell: is_about_table.then_some(second),
+            ..by
+        };
         let is_alike =
             what.holder == by.holder && matches!(what.holder, Holder::User | Holder::Furni);
         Ok(Deed::Change {
@@ -364,6 +371,7 @@ impl Reading<'_> {
             by: Operand {
                 is_variable,
                 number: self.whole(3),
+                in_table: if is_about_table { in_table } else { 0 },
                 is_own: is_variable && is_alike && self.is_ticked(6),
                 what: if is_variable {
                     self.with_all_picks(by, Lot::Second)?
@@ -375,16 +383,33 @@ impl Reading<'_> {
         })
     }
 
-    pub(super) fn has(&self) -> Check {
+    pub(super) fn has(&self, terms: &Terms<'_>) -> Result<Check, Fault> {
         let variable = self.chosen(0, self.form.text.split('\t').next());
         let what = self.subject(variable, self.holder(0), Lot::First);
-        Check::Has {
-            what: self.with_present_picks(what, Lot::First),
-            quantifier: self.quantifier(),
+        let cell = Self::cells::<RowCell>(self.cell_text()).unwrap_or_default();
+        let (by_row, address) = cell.parts();
+        let table = terms.table_of(&what);
+        if by_row && table.is_some_and(|table| !address.is_row_of(table)) {
+            return Err(self.incomplete());
         }
+        Ok(Check::Has {
+            what: Subject {
+                cell: Some(address),
+                ..self.with_present_picks(what, Lot::First)
+            },
+            by_row,
+            quantifier: self.quantifier(),
+        })
     }
 
-    pub(super) fn compares(&self) -> Check {
+    pub(super) fn compares(&self, terms: &Terms<'_>) -> Result<Check, Fault> {
+        let text = if Variable::are_sent(&self.form.variables) {
+            Some(&*self.form.text)
+        } else {
+            self.form.text.split('\t').nth(3)
+        };
+        let cells = Self::cells::<CompareCells>(text).unwrap_or_default();
+        let cells = Cells::from(cells);
         let typed: Vec<&str> = self.form.text.split('\t').collect();
         let typed = |index: usize| typed.get(index).copied();
         let what = self.subject(self.chosen(0, typed(0)), self.holder(0), Lot::First);
@@ -402,12 +427,23 @@ impl Reading<'_> {
         }
         let number = self.long_at_least(3);
         let number = number.clamp((-GREATEST).into(), GREATEST.into());
-        Check::Compares {
+        let is_fine = cells.are_for((&what, &with), is_variable, terms).is_ok()
+            && cells.has_second((&with, is_variable), terms).is_ok();
+        if !is_fine {
+            return Err(self.incomplete());
+        }
+        let what = Subject {
+            cell: Some(cells.first),
+            ..what
+        };
+        with.cell = Some(cells.second);
+        Ok(Check::Compares {
             what: self.with_present_picks(what, Lot::First),
             order: self.number(1).map_or(Order::Same, Order::sent),
             with: Operand {
                 is_variable,
                 number: i32::try_from(number).unwrap_or_default(),
+                in_table: cells.number.unwrap_or(number),
                 is_own: is_variable && self.is_ticked(6),
                 what: if is_variable {
                     self.with_present_picks(with, Lot::Second)
@@ -416,7 +452,7 @@ impl Reading<'_> {
                 },
             },
             quantifier: self.quantifier(),
-        }
+        })
     }
 
     pub(super) fn aged(&self) -> Result<Check, Fault> {
@@ -436,6 +472,7 @@ impl Reading<'_> {
             time: Operand {
                 is_variable: variable.is_some(),
                 number: Age::time(i32::try_from(time).unwrap_or_default()),
+                in_table: 0,
                 what: Subject {
                     variable,
                     holder: self.number(7).map_or(Holder::Room, Holder::counted),
@@ -449,7 +486,7 @@ impl Reading<'_> {
         }))
     }
 
-    pub(super) fn varied(&self) -> Result<VariableWatch, Fault> {
+    pub(super) fn varied(&self, terms: &Terms<'_>) -> Result<VariableWatch, Fault> {
         let is_ticked = |index: usize| self.number(index).is_none_or(|number| number == 1);
         let kinds = self.number(3).unwrap_or(7);
         let typed = self.form.text.split('\t').next();
@@ -475,13 +512,60 @@ impl Reading<'_> {
             origins: self.number(4).map_or(Origins::ANY, Origins::sent),
             is_by_picks: self.is_ticked(5),
             items: self.present(self.picks.get(..WATCHED).unwrap_or(&self.picks)),
+            table: None,
         };
         let watch = watch.settled();
-        if watch.waits() {
-            Ok(watch)
-        } else {
-            Err(self.incomplete())
+        let named = watch.variable.as_ref().filter(|_| !watch.is_by_picks);
+        let table = named.and_then(|variable| terms.table(watch.holder, variable));
+        let Some(table) = table else {
+            return watch
+                .waits()
+                .then_some(watch)
+                .ok_or_else(|| self.incomplete());
+        };
+        let rows = TableWatch::typed(self.cell_text().unwrap_or_default());
+        let has_column = rows.column() == 0 || table.has(rows.column());
+        let is_fine = rows.waits() && has_column;
+        is_fine.then_some(rows).ok_or_else(|| self.incomplete())?;
+        Ok(VariableWatch {
+            table: Some(rows),
+            ..watch
+        })
+    }
+}
+
+impl Cells {
+    /// Whether the second can be where a number is, which only counts if it `is_variable`.
+    fn has_second(
+        &self,
+        (by, is_variable): (&Subject, bool),
+        terms: &Terms<'_>,
+    ) -> Result<(), Fault> {
+        match terms.table_of(by).filter(|_| is_variable) {
+            Some(table) if !self.second.is_cell_of(table) => Err(Fault::Address),
+            _ => Ok(()),
         }
+    }
+
+    /// Whether the first can be where a number is, and what goes with it a number if that is not a variable. It says
+    /// whether either is in a table.
+    fn are_for(
+        &self,
+        (what, by): (&Subject, &Subject),
+        is_variable: bool,
+        terms: &Terms<'_>,
+    ) -> Result<bool, Fault> {
+        let table = terms.table_of(what);
+        let other = terms.table_of(by).filter(|_| is_variable);
+        if let Some(table) = table {
+            if !self.first.is_cell_of(table) {
+                return Err(Fault::Address);
+            }
+            if !is_variable && self.number.is_none() {
+                return Err(Fault::Number);
+            }
+        }
+        Ok(table.is_some() || other.is_some())
     }
 }
 

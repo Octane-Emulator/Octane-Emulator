@@ -9,7 +9,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
-use polaris_game::furniture::wired::{FormLimits, Lastings};
+use polaris_game::furniture::wired::{FormLimits, Lastings, TableLimits};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{IdleRules, LinkRules, MusicRules, PlantRules, mystery_colour};
@@ -568,6 +568,7 @@ fn wired_care(settings: &Settings) -> WiredCare {
                 users: lasting("user", otherwise.lasting.users),
                 room: lasting("global", otherwise.lasting.room),
             },
+            tables: table_limits(settings),
         },
         farewell_length: settings.number("hotel.wired.message.max_length", 100),
         message_length: settings
@@ -580,6 +581,23 @@ fn wired_care(settings: &Settings) -> WiredCare {
         networks: at_most_networks(settings),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
     }
+}
+
+/// How much there may be of variables that are whole tables, as far as anybody can say so.
+fn table_limits(settings: &Settings) -> TableLimits {
+    let rows = settings.number("hotel.wired.arrays.max_entries", 2_048_i64);
+    let cells = settings.number(
+        "hotel.wired.arrays.max_populated_cells_per_owner",
+        4_096_i64,
+    );
+    let tables = settings.number("hotel.wired.arrays.max_owners_per_execution", 50_i64);
+    let whole = |number: i64| usize::try_from(number.max(0)).unwrap_or(usize::MAX);
+    TableLimits {
+        rows: u16::try_from(rows.max(0)).unwrap_or(u16::MAX),
+        cells: whole(cells),
+        tables: whole(tables),
+    }
+    .settled()
 }
 
 /// How many networks somebody may have, as far as anybody can say so.
@@ -943,5 +961,21 @@ mod tests {
         let closed = house(&[rank, ("hotel.maintenance.enabled", "1")]).maintenance;
         assert!(!closed.lets_in(6));
         assert!(closed.lets_in(7));
+    }
+
+    #[test]
+    fn tables_can_be_no_bigger_than_any_hotel_has_them() {
+        let limits = |rows: &str, cells: &str| {
+            let house = house(&[
+                ("hotel.wired.arrays.max_entries", rows),
+                ("hotel.wired.arrays.max_populated_cells_per_owner", cells),
+            ]);
+            let limits = house.wired.limits.tables;
+            (limits.rows, limits.cells, limits.tables)
+        };
+        assert_eq!(limits("100", "200"), (100, 200, 50));
+        assert_eq!(limits("99999", "99999"), (2_048, 16_384, 50));
+        assert_eq!(limits("-1", "0"), (1, 1, 50));
+        assert_eq!(limits("many", ""), (2_048, 4_096, 50));
     }
 }

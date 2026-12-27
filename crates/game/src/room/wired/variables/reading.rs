@@ -2,7 +2,9 @@
 
 use super::Keeper;
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Age, Holder, Operand, Order, Quantifier, Subject, Variable};
+use crate::furniture::wired::{
+    Age, Holder, Operand, Order, Quantifier, Subject, Variable, is_marked,
+};
 use crate::room::Room;
 use crate::room::chance::Chance;
 use crate::room::visitor::Client;
@@ -41,6 +43,18 @@ pub(super) enum References {
     },
 }
 
+/// What is known by a name, for those who only count so far. A number out of a table is the greatest or least there is for
+/// them if it is beyond that, and any other is none.
+pub(super) fn small(name: &str, number: i64) -> Option<i32> {
+    let is_in_a_table = is_marked(name) || name.starts_with("@array.");
+    let number = if is_in_a_table {
+        number.clamp(i32::MIN.into(), i32::MAX.into())
+    } else {
+        number
+    };
+    i32::try_from(number).ok()
+}
+
 impl References {
     /// The number for something, which is so many places along among all that the box is about.
     ///
@@ -66,7 +80,7 @@ impl References {
     }
 
     /// The same, where none are dealt out.
-    fn number_in_place(&self, target: Target, index: usize) -> Option<i64> {
+    pub(super) fn number_in_place(&self, target: Target, index: usize) -> Option<i64> {
         match self {
             Self::Fixed(number) => Some(*number),
             Self::Of {
@@ -183,13 +197,13 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// The number of a variable for the first of what has it that a box goes by.
+    /// The number of a variable for the first of what has it that a box goes by, as near to it as those it is for can count.
     pub(in crate::room::wired) fn number_by(&self, what: &Subject, scene: &Scene) -> Option<i32> {
         let variable = what.variable.as_ref()?;
         let number = |target| match variable {
-            Variable::BuiltIn(_) => {
+            Variable::BuiltIn(name) => {
                 let number = self.number_of(target, variable, scene)?;
-                i32::try_from(number).ok()
+                small(name, number)
             }
             Variable::Made(id) => {
                 let known = self.known(*id, what.holder)?;
@@ -235,6 +249,9 @@ impl<C: Client> Room<C> {
             return Some(References::Fixed(with.number.into()));
         }
         let variable = with.what.variable.as_ref()?;
+        if self.layout_of(&with.what).is_some() {
+            return self.references_in_tables(what, with, scene);
+        }
         let of = if with.is_own { what } else { &with.what };
         let of = Subject {
             holder: with.what.holder,
@@ -255,12 +272,16 @@ impl<C: Client> Room<C> {
     pub(in crate::room::wired) fn is_had(
         &self,
         what: &Subject,
+        by_row: bool,
         quantifier: Quantifier,
         scene: &Scene,
     ) -> bool {
         let Some(variable) = &what.variable else {
             return false;
         };
+        if self.layout_of(what).is_some() {
+            return self.has_table(what, by_row, quantifier, scene);
+        }
         let targets = self.targets(what, scene);
         quantifier.holds(targets, |target| self.has(target, variable, scene))
     }
@@ -277,6 +298,9 @@ impl<C: Client> Room<C> {
         let Some(variable) = &what.variable else {
             return false;
         };
+        if self.layout_of(what).is_some() {
+            return self.compares_in_tables(what, order, with, quantifier, scene);
+        }
         let references = self.references(what, with, scene);
         let targets = self.targets(what, scene).into_iter().enumerate();
         quantifier.holds(targets, |(index, target)| {
@@ -319,5 +343,22 @@ impl<C: Client> Room<C> {
                     gone_by < time
                 }
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::small;
+
+    #[test]
+    fn a_number_out_of_a_table_is_as_near_as_can_be() {
+        let many = 5_000_000_000;
+        for name in ["best.points", "@array.best.points", "@array.new_value"] {
+            assert_eq!(small(name, many), Some(i32::MAX), "{name}");
+            assert_eq!(small(name, -many), Some(i32::MIN), "{name}");
+            assert_eq!(small(name, -7), Some(-7), "{name}");
+        }
+        assert_eq!(small("@event.variable_update.old_value", many), None);
+        assert_eq!(small("@state", 3), Some(3));
     }
 }

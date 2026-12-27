@@ -30,7 +30,7 @@ const BORROWED: i32 = 10;
 const NOTICE: i32 = 11;
 
 /// What each sort of box is by its name, in the order of their articles.
-const BEHAVIOURS: [&str; 7] = [
+const BEHAVIOURS: [&str; 8] = [
     "wf_var_room",
     "wf_var_reference",
     "wf_xtra_text_output_global",
@@ -38,6 +38,7 @@ const BEHAVIOURS: [&str; 7] = [
     "wf_act_change_var_val",
     "wf_xtra_text_output_variable",
     "wf_act_show_message",
+    "wf_act_modify_array",
 ];
 
 fn lay(tables: &mut Tables, (id, article, room): (i32, i32, i32), x: i32, setup: &str) {
@@ -101,6 +102,38 @@ pub(crate) fn shared(tables: &mut Tables) {
         );
         lay(tables, (first + 4, 5, room), 2, &adds);
     }
+}
+
+/// The same where the till is a list, "more" puts another 6 into it, and "what" asks for the second.
+fn shared_list(tables: &mut Tables) {
+    const LIST: &str = r#""definition":{"name":"till","valueShape":"array","arrayFormat":"simple","arrayMode":"list","maxEntries":5}"#;
+    shared(tables);
+    let mut change = |id: i32, change: &dyn Fn(&str) -> String| {
+        let item = tables.furniture.get_mut(&id).unwrap();
+        item.setup = change(item.setup.trim_end_matches('}'));
+    };
+    for id in [TILL, BORROWED] {
+        change(id, &|setup| format!("{setup},{LIST}}}"));
+    }
+    for (first, variable) in [(12, BORROWED), (32, TILL)] {
+        let second = r#""arrayAddress":{"value":1}"#;
+        change(first + 1, &|setup| format!("{setup},{second}}}"));
+        change(first + 4, &|_| {
+            format!(r#"{{"variableItemId":{variable},"fieldInputs":{{"1":{{"value":"6"}}}}}}"#)
+        });
+    }
+    for id in [16, 36] {
+        tables.furniture.get_mut(&id).unwrap().article = 8;
+    }
+}
+
+/// The numbers of the list as they are in the database.
+fn listed(tables: &Tables) -> Vec<i64> {
+    let place = (BANK, Keeper::Room, ItemId::new(TILL));
+    let rows = tables.rows.get(&place).map(|stored| &stored.rows);
+    let rows = rows.into_iter().flatten();
+    rows.flat_map(|(_, numbers)| numbers.iter().map(|&(_, number)| number))
+        .collect()
 }
 
 /// The till as it is in the database.
@@ -178,6 +211,30 @@ async fn what_is_done_in_either_of_two_rooms_is_so_in_both_and_in_the_database()
     heard(&mut there).await;
     assert_eq!(told(&mut here).await, "2 closed");
     world.keeps(kept, Some(2)).await;
+}
+
+#[tokio::test]
+async fn a_table_is_the_same_in_two_rooms_and_there_when_they_open_again() {
+    let world = World::with(shared_list).await;
+    let mut here = world.log_in(1).await;
+    here.go_to(1).await;
+    let mut there = world.log_in(7).await;
+    there.go_to(BANK).await;
+
+    talk(&mut here, "more").await;
+    heard(&mut here).await;
+    assert_eq!(told(&mut there).await, " closed", "there is only one");
+    talk(&mut there, "more").await;
+    heard(&mut there).await;
+    assert_eq!(told(&mut here).await, "6 closed");
+    world.keeps(listed, vec![6, 6]).await;
+
+    here.go_to(2).await;
+    there.go_to(2).await;
+    here.go_to(1).await;
+    assert_eq!(told(&mut here).await, "6 closed");
+    here.go_to(BANK).await;
+    assert_eq!(told(&mut here).await, "6 closed");
 }
 
 #[tokio::test]

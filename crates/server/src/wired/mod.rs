@@ -15,7 +15,7 @@ pub use access::{Access, Masks};
 use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
-use polaris_game::furniture::wired::{Form, FormLimits, Message, Notice, Setup};
+use polaris_game::furniture::wired::{Form, FormLimits, Message, Notice, Setup, StoredRows};
 use polaris_game::{Arrangement, Held, ItemId, Keeper, LinkRules, Rights, Sway, WiredPass};
 
 use crate::account::Account;
@@ -34,6 +34,9 @@ const FREE_BUBBLES: i32 = 200;
 
 /// Something in a room that has a variable for good, the box that makes it, and what it is.
 pub type Remembered = (Keeper, ItemId, Held);
+
+/// The same with a variable that is a table, and what is in it.
+pub type RememberedTable = (Keeper, ItemId, StoredRows);
 
 /// What holds for boxes.
 #[derive(Debug, Clone)]

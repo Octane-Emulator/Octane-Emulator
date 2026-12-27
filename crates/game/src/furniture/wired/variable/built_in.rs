@@ -342,7 +342,7 @@ const FURNITURE: [BuiltIn; 55] = [
 ];
 
 /// What there is to know of what set a stack off.
-const OCCASION: [BuiltIn; 21] = [
+const OCCASION: [BuiltIn; 30] = [
     BuiltIn::new("-400", "@selector_furni_count", ALWAYS | NUMBER),
     BuiltIn::new("-401", "@selector_user_count", ALWAYS | NUMBER),
     BuiltIn::new("-410", "@signal_furni_count", ALWAYS | NUMBER),
@@ -391,6 +391,15 @@ const OCCASION: [BuiltIn; 21] = [
         NUMBER,
     ),
     BuiltIn::new("-478", "@event.transaction_failed.reason", NUMBER),
+    BuiltIn::unlisted("@array.change_type", NUMBER),
+    BuiltIn::unlisted("@array.index", NUMBER),
+    BuiltIn::unlisted("@array.source_index", NUMBER),
+    BuiltIn::unlisted("@array.destination_index", NUMBER),
+    BuiltIn::unlisted("@array.field_index", NUMBER),
+    BuiltIn::unlisted("@array.old_value", NUMBER),
+    BuiltIn::unlisted("@array.new_value", NUMBER),
+    BuiltIn::unlisted("@array.old_length", NUMBER),
+    BuiltIn::unlisted("@array.new_length", NUMBER),
 ];
 
 /// What there is to know of the room and the time.

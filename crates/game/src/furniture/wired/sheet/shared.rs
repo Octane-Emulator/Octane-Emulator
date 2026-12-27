@@ -7,6 +7,7 @@ use super::{Sheet, length};
 use crate::furniture::wired::shared::{
     Neighbour, Notice, Offered, Reference, SharedId, Ticks, Words,
 };
+use crate::furniture::wired::table::written;
 use crate::furniture::wired::variable::{Described, Listed, Variable};
 
 /// The number of the part that lists what can be chosen.
@@ -42,25 +43,6 @@ impl<'a> Choice<'a> {
         }
         Self { rooms }
     }
-
-    /// As the reference implementation writes it, which leaves out signs that mean something to browsers.
-    fn written(&self) -> String {
-        let text = serde_json::to_string(self).unwrap_or_default();
-        let mut written = String::with_capacity(text.len());
-        for sign in text.chars() {
-            match sign {
-                '<' => written.push_str(r"\u003c"),
-                '>' => written.push_str(r"\u003e"),
-                '&' => written.push_str(r"\u0026"),
-                '=' => written.push_str(r"\u003d"),
-                '\'' => written.push_str(r"\u0027"),
-                '\u{2028}' => written.push_str(r"\u2028"),
-                '\u{2029}' => written.push_str(r"\u2029"),
-                _ => written.push(sign),
-            }
-        }
-        written
-    }
 }
 
 impl Sheet {
@@ -69,7 +51,7 @@ impl Sheet {
             Words::Typed(words) => (None, words),
             Words::Of { room, name, .. } => (Some(*room), name),
         };
-        let choice = Choice::of(neighbours).written();
+        let choice = written(&Choice::of(neighbours));
         Self::written(&format!("{}\t{second}\t{choice}", notice.name)).and(&[
             room.is_some().into(),
             0,

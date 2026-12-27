@@ -99,7 +99,7 @@ use variables::commons::Commons;
 pub use variables::commons::{Loan, Needs, SharedNews, Told};
 use variables::folds::Fold;
 use variables::scopes::{Luggage, Scopes};
-pub use variables::{Held, Keeper, VariableEntry};
+pub use variables::{Held, Keeper, TableEntry, VariableEntry};
 use variables::{Strides, Values};
 use wording::Caught;
 

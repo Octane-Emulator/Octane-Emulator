@@ -20,6 +20,7 @@ const OPENED: i64 = 1_800_000_000_000;
 
 fn makes(of: Holder, lasts: Lasting) -> Setup {
     Setup::Maker(Maker {
+        table: None,
         of,
         name: "points".to_owned(),
         has_value: true,
@@ -30,6 +31,7 @@ fn makes(of: Holder, lasts: Lasting) -> Setup {
 /// The variable of a box, had by whoever set the stack off, by the lamp, or by the room.
 fn of(holder: Holder, id: i32) -> Subject {
     Subject {
+        cell: None,
         variable: Some(Variable::Made(ItemId::new(id))),
         holder,
         furni: picked(&[LAMP]),
@@ -156,6 +158,7 @@ fn what_is_only_for_the_visit_is_gone_with_them() {
     let user = of(Holder::User, POINTS);
     for (lasts, says_so) in [(Lasting::Visit, false), (Lasting::Always, true)] {
         let has = Check::Has {
+            by_row: false,
             what: user.clone(),
             quantifier: Quantifier::All,
         };

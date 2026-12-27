@@ -1,7 +1,10 @@
 //! Boxes that make variables.
 
+use std::sync::Arc;
+
 use super::Holder;
 use crate::furniture::wired::letters::{cut, length};
+use crate::furniture::wired::table::Layout;
 
 /// The longest name a variable can have, in the client's units.
 const LONGEST_NAME: usize = 40;
@@ -35,6 +38,8 @@ pub struct Maker {
     pub name: String,
     /// Whether it is a number. If not, something has it or does not, and that is all.
     pub has_value: bool,
+    /// How it is laid out, if it is a whole table of numbers and not one.
+    pub table: Option<Arc<Layout>>,
     /// How long it is remembered.
     pub lasts: Lasting,
 }
@@ -80,8 +85,25 @@ impl Maker {
             of,
             name,
             has_value: has_value || of == Holder::Room,
+            table: None,
             lasts,
         }
+    }
+
+    /// The same as a table that is laid out like this, if it is to be one.
+    #[must_use]
+    pub fn laid_out(self, table: Option<Layout>) -> Self {
+        Self {
+            has_value: self.has_value && table.is_none(),
+            table: table.map(Arc::new),
+            ..self
+        }
+    }
+
+    /// Whether whatever has it has a number, or numbers.
+    #[must_use]
+    pub const fn is_in_numbers(&self) -> bool {
+        self.has_value || self.table.is_some()
     }
 
     /// The number for how long it is remembered.

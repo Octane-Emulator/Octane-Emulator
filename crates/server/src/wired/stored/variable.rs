@@ -4,9 +4,10 @@
 
 use polaris_game::ItemId;
 use polaris_game::furniture::wired::{
-    Age, Check, Deed, Extra, FurniSource, Having, Holder, Maker, Moments, Operand, Operation,
-    Order, Origins, Picks, Quantifier, Rank, Ranking, Selector, Setup, Sought, Subject, Trigger,
-    Unit, UserSource, Variable, VariableWatch,
+    Address, Age, Cells, ChangeCells, Check, CompareCells, Deed, Description, Extra, FurniSource,
+    Having, Holder, Layout, Maker, Moments, Operand, Operation, Order, Origins, Picks, Quantifier,
+    Rank, Ranking, Selector, Setup, Sought, Subject, TableWatch, Trigger, Unit, UserSource,
+    Variable, VariableWatch,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -29,9 +30,9 @@ struct MakerText {
     has_value: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     availability: Option<i32>,
-    /// What makes the variable a whole table of numbers, if it is one.
+    /// How the variable is laid out, if it is a whole table of numbers.
     #[serde(skip_serializing_if = "Option::is_none")]
-    definition: Option<Value>,
+    definition: Option<Description>,
 }
 
 /// The text of a box that gives a variable.
@@ -89,6 +90,9 @@ struct ChangeText {
     destination_selected_furni_ids: Vec<i32>,
     reference_selected_furni_ids: Vec<i32>,
     reference_same_holder: bool,
+    /// Where the numbers are, if either variable is a table.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    array_data: Option<ChangeCells>,
 }
 
 /// The text of a condition on whether something has one.
@@ -103,7 +107,7 @@ struct HavingText {
     furni_source: i32,
     quantifier: i32,
     array_existence_mode: i32,
-    array_address: Place,
+    array_address: Address,
 }
 
 /// The text of a condition on the number of one.
@@ -127,7 +131,7 @@ struct ComparisonText {
     selected_item_ids: Vec<i32>,
     reference_selected_item_ids: Vec<i32>,
     same_holder: bool,
-    array_data: Places,
+    array_data: CompareCells,
 }
 
 /// The text of a condition on how long something has had one.
@@ -211,59 +215,15 @@ struct WatchText {
     unchanged_enabled: bool,
     deleted_enabled: bool,
     origin_mask: Option<i32>,
+    /// What has to become of it, if it is a table.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    array_options: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    array_field_id: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     mode: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     picked_box_ids: Option<Vec<i32>>,
-}
-
-/// Where in a table a number is. There are no tables here, so this is only what it is where nobody has
-/// chosen anything.
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Place {
-    mode: i32,
-    value: i32,
-    variable_type: i32,
-    variable_item_id: i32,
-    variable_token: String,
-    variable_source: i32,
-    capture_path: String,
-    field_id: i32,
-}
-
-/// The same for two tables that are compared.
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Places {
-    address: Place,
-    reference_address: Place,
-    reference_constant: String,
-}
-
-impl Default for Place {
-    fn default() -> Self {
-        Self {
-            mode: 0,
-            value: 0,
-            variable_type: 1,
-            variable_item_id: 0,
-            variable_token: String::new(),
-            variable_source: 0,
-            capture_path: String::new(),
-            field_id: 1,
-        }
-    }
-}
-
-impl Default for Places {
-    fn default() -> Self {
-        Self {
-            address: Place::default(),
-            reference_address: Place::default(),
-            reference_constant: "0".to_owned(),
-        }
-    }
 }
 
 /// The variable a field names, or else the box with a number.
@@ -344,23 +304,25 @@ impl Source<'_> {
         self.old.trim().parse().ok().and_then(numbered)
     }
 
-    /// Nothing if it makes something there is no way to do here, so that its text stays as it is until
-    /// somebody sets it.
+    /// Nothing if it makes a table that cannot be laid out, so that its text stays as it is until somebody sets it.
     pub(super) fn maker(&self, of: Holder) -> Option<Maker> {
         let text = self.own_fields().unwrap_or_else(|| MakerText {
             variable_name: self.old.to_owned(),
             ..MakerText::default()
         });
-        if text.definition.is_some() {
-            tracing::warn!("a wired box makes a table of numbers, which there is no way to do yet");
-            return None;
-        }
-        Some(Maker::new(
+        let table = text.definition.as_ref().map(|definition| {
+            Layout::described(definition, Layout::MOST_ROWS).inspect_err(|fault| {
+                tracing::warn!(?fault, "a wired box makes a table nobody can lay out");
+            })
+        });
+        let table = table.transpose().ok()?.flatten();
+        let maker = Maker::new(
             of,
             Maker::stored_name(&text.variable_name),
             text.has_value.unwrap_or_default(),
             text.availability.unwrap_or_default(),
-        ))
+        );
+        Some(maker.laid_out(table))
     }
 
     pub(super) fn give(&self) -> Deed {
@@ -376,6 +338,7 @@ impl Source<'_> {
                     items: self.present(text.selected_furni_ids),
                 },
                 users: users(text.user_source),
+                cell: None,
             },
             true,
         );
@@ -385,6 +348,7 @@ impl Source<'_> {
             number: Operand {
                 is_variable,
                 number: text.initial_value,
+                in_table: 0,
                 what: Subject {
                     variable: reference,
                     holder: text.reference_target.map_or(Holder::Room, Holder::counted),
@@ -407,6 +371,7 @@ impl Source<'_> {
                 items: self.present(text.selected_furni_ids),
             },
             users: users(text.user_source),
+            cell: None,
         };
         Deed::Take(Self::handed_over(
             text.internal_variable_key.as_deref(),
@@ -443,7 +408,11 @@ impl Source<'_> {
         }
         let [(_, first), (_, second)] = picks;
         let is_variable = text.reference_mode == 1;
+        let has_cells = text.array_data.is_some();
+        let cells = Cells::from(text.array_data.unwrap_or_default());
+        let in_table = cells.number.unwrap_or(text.reference_constant_value.into());
         let what = Subject {
+            cell: has_cells.then_some(cells.first),
             variable: token(
                 text.destination_variable_token.as_deref(),
                 text.destination_variable_item_id,
@@ -456,6 +425,7 @@ impl Source<'_> {
             users: users(text.destination_user_source),
         };
         let by = Subject {
+            cell: has_cells.then_some(cells.second),
             variable: token(
                 text.reference_variable_token.as_deref(),
                 text.reference_variable_item_id,
@@ -475,6 +445,7 @@ impl Source<'_> {
             by: Operand {
                 is_variable,
                 number: text.reference_constant_value,
+                in_table,
                 what: by,
                 is_own: text.reference_same_holder && is_variable && is_alike,
             },
@@ -495,7 +466,9 @@ impl Source<'_> {
                     items: self.present(text.item_ids),
                 },
                 users: users(text.user_source),
+                cell: Some(text.array_address),
             },
+            by_row: text.array_existence_mode == 1,
             quantifier: quantifier(text.quantifier == 1),
         }
     }
@@ -506,6 +479,7 @@ impl Source<'_> {
             ..ComparisonText::default()
         });
         let is_variable = text.reference_mode == 1;
+        let cells = Cells::from(text.array_data);
         Check::Compares {
             what: Subject {
                 variable: token(text.variable_token.as_deref(), text.variable_item_id),
@@ -515,11 +489,13 @@ impl Source<'_> {
                     items: self.present(text.selected_item_ids),
                 },
                 users: users(text.user_source),
+                cell: Some(cells.first),
             },
             order: Order::of(text.comparison),
             with: Operand {
                 is_variable,
                 number: text.reference_constant_value.clamp(-GREATEST, GREATEST),
+                in_table: cells.number.unwrap_or(text.reference_constant_value.into()),
                 what: Subject {
                     variable: token(
                         text.reference_variable_token.as_deref(),
@@ -531,6 +507,7 @@ impl Source<'_> {
                         items: self.present(text.reference_selected_item_ids),
                     },
                     users: users(text.reference_user_source),
+                    cell: Some(cells.second),
                 },
                 is_own: is_variable && text.same_holder,
             },
@@ -552,6 +529,7 @@ impl Source<'_> {
                 items: self.present(text.item_ids),
             },
             users: users(text.user_source),
+            cell: None,
         };
         let time = numbered(text.duration_variable_id);
         Check::Aged(Age {
@@ -560,6 +538,7 @@ impl Source<'_> {
             time: Operand {
                 is_variable: text.from_variable && time.is_some(),
                 number: Age::time(text.duration_amount),
+                in_table: 0,
                 what: Subject {
                     variable: time,
                     holder: text.duration_target.map_or(Holder::Room, Holder::counted),
@@ -590,6 +569,7 @@ impl Source<'_> {
                 with: Operand {
                     is_variable,
                     number: text.reference_constant_value,
+                    in_table: 0,
                     what: Subject {
                         variable: token(
                             text.reference_variable_token.as_deref(),
@@ -601,6 +581,7 @@ impl Source<'_> {
                             items: self.present(text.selected_item_ids),
                         },
                         users: users(text.reference_user_source),
+                        cell: None,
                     },
                     is_own: is_variable && text.same_holder,
                 },
@@ -619,6 +600,7 @@ impl Source<'_> {
             amount: Operand {
                 is_variable: text.amount_mode == 1,
                 number: Ranking::amount(text.amount_constant_value),
+                in_table: 0,
                 what: Subject {
                     variable: token(
                         text.reference_variable_token.as_deref(),
@@ -630,6 +612,7 @@ impl Source<'_> {
                         items: self.present(text.selected_item_ids),
                     },
                     users: users(text.reference_user_source),
+                    cell: None,
                 },
                 is_own: false,
             },
@@ -666,6 +649,13 @@ impl Source<'_> {
             origins: text.origin_mask.map_or(Origins::ANY, Origins::of),
             is_by_picks: text.mode == Some(1),
             items,
+            table: match (text.array_options, text.array_field_id) {
+                (None, None) => None,
+                (options, column) => Some(TableWatch::new(
+                    options.unwrap_or_default(),
+                    column.unwrap_or_default(),
+                )),
+            },
         };
         watch.settled()
     }
@@ -694,9 +684,11 @@ pub(super) fn write(setup: &Setup) -> Option<String> {
             }
         }
         Setup::Condition(condition) => match &condition.check {
-            Check::Has { what, quantifier } => {
-                serde_json::to_string(&HavingText::of(what, *quantifier))
-            }
+            Check::Has {
+                what,
+                by_row,
+                quantifier,
+            } => serde_json::to_string(&HavingText::of(what, *by_row, *quantifier)),
             Check::Compares {
                 what,
                 order,
@@ -721,11 +713,17 @@ impl MakerText {
     fn of(maker: &Maker) -> Self {
         Self {
             variable_name: maker.name.clone(),
-            has_value: (maker.of != Holder::Room).then_some(maker.has_value),
+            has_value: (maker.of != Holder::Room).then_some(maker.is_in_numbers()),
             availability: (maker.of != Holder::Context).then_some(maker.availability()),
-            definition: None,
+            definition: definition(maker),
         }
     }
+}
+
+/// How a variable is laid out, if it is a table.
+pub(super) fn definition(maker: &Maker) -> Option<Description> {
+    let table = maker.table.as_ref()?;
+    Some(Description::of(&maker.name, table))
 }
 
 impl GivingText {
@@ -782,12 +780,16 @@ impl ChangeText {
             destination_selected_furni_ids: numbers(&what.furni.items),
             reference_selected_furni_ids: numbers(&by.what.furni.items),
             reference_same_holder: by.is_own,
+            array_data: what
+                .cell
+                .is_some()
+                .then(|| ChangeCells::from(Cells::of(what, by))),
         }
     }
 }
 
 impl HavingText {
-    fn of(what: &Subject, quantifier: Quantifier) -> Self {
+    fn of(what: &Subject, by_row: bool, quantifier: Quantifier) -> Self {
         Self {
             item_ids: numbers(&what.furni.items),
             target_type: what.holder.number(),
@@ -796,7 +798,8 @@ impl HavingText {
             user_source: what.users.number(),
             furni_source: what.furni.source.number(),
             quantifier: number_of(quantifier),
-            ..Self::default()
+            array_existence_mode: by_row.into(),
+            array_address: what.cell.clone().unwrap_or_default(),
         }
     }
 }
@@ -821,7 +824,7 @@ impl ComparisonText {
             selected_item_ids: numbers(&what.furni.items),
             reference_selected_item_ids: numbers(&with.what.furni.items),
             same_holder: with.is_own,
-            array_data: Places::default(),
+            array_data: CompareCells::from(Cells::of(what, with)),
         }
     }
 }
@@ -905,6 +908,8 @@ impl WatchText {
             unchanged_enabled: has(Moments::SAME),
             deleted_enabled: has(Moments::LOST),
             origin_mask: Some(watch.origins.number()),
+            array_options: watch.table.map(TableWatch::options),
+            array_field_id: watch.table.map(TableWatch::column),
             mode: watch.is_by_picks.then_some(1),
             picked_box_ids: (!watch.items.is_empty()).then(|| numbers(&watch.items)),
         }

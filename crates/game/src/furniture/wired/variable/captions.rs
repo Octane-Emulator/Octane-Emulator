@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::furniture::wired::letters;
+use crate::furniture::wired::table::{Column, Layout};
 
 /// What stands before the name of all numbers that have none of their own.
 const OTHERS: &str = "_";
@@ -24,7 +25,7 @@ pub struct Captions {
     names: Vec<(i64, String)>,
     /// What all others are called, if they are called anything.
     others: Option<String>,
-    /// The column of a table it is about. There are no tables here, so it does nothing where there is one.
+    /// The column of a table it is about, or zero.
     column: i32,
 }
 
@@ -88,9 +89,9 @@ impl Captions {
     }
 
     /// What it calls a number, if that is not just the number.
-    fn name_of(&self, number: i32) -> Option<String> {
+    fn name_of(&self, number: i64) -> Option<String> {
         let mut names = self.names.iter();
-        let (_, name) = names.find(|&&(other, _)| other == i64::from(number))?;
+        let (_, name) = names.find(|&&(other, _)| other == number)?;
         Some(hardened(name)).filter(|name| *name != number.to_string())
     }
 
@@ -116,13 +117,28 @@ impl<'a> Naming<'a> {
         Self(own.filter(|captions| captions.column == 0).collect())
     }
 
+    /// None at all.
+    pub(crate) const NONE: Self = Self(Vec::new());
+
+    /// Of these boxes, as far as they are about a column of a table. If it has only one, what is said of the variable
+    /// itself is as good.
+    pub(super) fn in_column(
+        captions: impl IntoIterator<Item = &'a Captions>,
+        table: &Layout,
+        column: i32,
+    ) -> Self {
+        let is_only = !table.has_columns && column == Column::ONLY;
+        let is_about = |own: &&Captions| own.column == column || (is_only && own.column == 0);
+        Self(captions.into_iter().filter(is_about).collect())
+    }
+
     /// Whether there is any such box, be there nothing on it.
     pub(crate) const fn is_there(&self) -> bool {
         !self.0.is_empty()
     }
 
     /// What is written for a number.
-    pub(crate) fn name_of(&self, number: i32) -> String {
+    pub(crate) fn name_of(&self, number: i64) -> String {
         let mut boxes = self.0.iter();
         let name = boxes.find_map(|captions| captions.name_of(number));
         let name = name.or_else(|| self.name_of_others());

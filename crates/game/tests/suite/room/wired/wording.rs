@@ -24,6 +24,7 @@ const OPENED: i64 = 1_800_000_000_000;
 
 fn makes(of: Holder) -> Setup {
     Setup::Maker(Maker {
+        table: None,
         of,
         name: "points".to_owned(),
         has_value: true,
@@ -37,6 +38,7 @@ fn makes(of: Holder) -> Setup {
 
 fn of(holder: Holder, id: i32) -> Subject {
     Subject {
+        cell: None,
         variable: Some(Variable::Made(ItemId::new(id))),
         holder,
         furni: picked(&[LAMP]),

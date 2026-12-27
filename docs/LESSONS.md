@@ -39,6 +39,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   rule about where they are has to hold for all of them.
 - **Look for every way something changes hands.** Staff give rooms to somebody else, and what is rented runs out. Whatever goes by
   whose a room or a thing is has to hear of both.
+- **What cannot be reached is still what it is.** A table of another room that had changed there was taken for a plain
+  variable, and boxes read a zero of it. Ask what something is apart from whether there is a way to it.
 - **Odd behaviour is often what the emulator does.** Whoever stops at the bar of a fence is only sent on if the square beyond is
   no part of the fence. Read the Java twice before tidying it.
 

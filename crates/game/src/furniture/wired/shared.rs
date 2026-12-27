@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use super::Layout;
 use super::letters::{cut, on_one_line};
 use super::setup::{Extra, Setup};
 use super::variable::{Calendar, Captions, Holder, Lasting, Levels, Maker, Trimmings};
@@ -66,6 +67,7 @@ impl Reference {
                 of,
                 name,
                 has_value,
+                table: None,
                 lasts: Lasting::Shared,
             },
             of: SharedId::NONE,
@@ -333,6 +335,26 @@ impl Offers {
     pub(crate) fn has(&self, id: SharedId, holder: Holder) -> bool {
         let offer = self.by_room.get(&id.room);
         offer.is_some_and(|offer| offer.variable(id.item, holder).is_some())
+    }
+
+    /// Whether there is, and it is still the table it was when it was chosen, if it is one.
+    pub(crate) fn has_as_it_was(&self, reference: &Reference) -> bool {
+        let SharedId { room, item } = reference.of;
+        let offer = self.by_room.get(&room);
+        let offered = offer.and_then(|offer| offer.variable(item, reference.made.of));
+        offered.is_some_and(
+            |offered| match (&offered.made.table, &reference.made.table) {
+                (Some(now), Some(then)) => now.is_like(then),
+                (None, None) => true,
+                _ => false,
+            },
+        )
+    }
+
+    /// How a variable is laid out by now, if it is a table.
+    pub(crate) fn table(&self, id: SharedId, holder: Holder) -> Option<&Arc<Layout>> {
+        let offer = self.by_room.get(&id.room)?;
+        offer.variable(id.item, holder)?.made.table.as_ref()
     }
 
     /// What goes with a variable.
