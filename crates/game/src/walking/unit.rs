@@ -461,13 +461,14 @@ impl Unit {
     }
 
     /// Has the unit be on another square, for clients to see it get there. What it does there it goes on
-    /// doing, but for walking.
+    /// doing, but for walking. Whoever rides comes to be that much above the height.
     pub(crate) fn shift(
         &mut self,
         (position, height): (Position, f64),
         body: Direction,
         head: Direction,
     ) {
+        let height = height + self.lift();
         self.statuses.remove(&Status::Move);
         self.position = position;
         self.height = height;
@@ -735,7 +736,7 @@ impl Unit {
         // Whoever sits on the floor by choice lies down in a bed that is under them all the same.
         let sits_by_choice = self.status(Status::Sit) == Some(SITTING_ON_THE_FLOOR)
             && self.status(Status::Lay) != Some(LYING_ON_THE_FLOOR);
-        if !self.is_walking() && (!self.rests_by_choice || sits_by_choice) {
+        if !self.rides() && !self.is_walking() && (!self.rests_by_choice || sits_by_choice) {
             match grid.bed(self.position) {
                 Some(bed) if self.status(Status::Lay).is_none() => {
                     self.lie(bed);

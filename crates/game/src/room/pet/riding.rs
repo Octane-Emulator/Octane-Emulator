@@ -13,7 +13,7 @@ use crate::room::{Room, packet};
 use crate::walking::{Bond, StatusRecord};
 
 impl Companion {
-    const fn horse(&self) -> Option<&Horse> {
+    pub(in crate::room) const fn horse(&self) -> Option<&Horse> {
         match &self.pet.looks {
             Looks::Horse(horse) => Some(horse),
             _ => None,

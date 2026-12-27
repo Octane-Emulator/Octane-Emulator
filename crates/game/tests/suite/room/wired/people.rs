@@ -17,7 +17,7 @@ const PIT: i32 = 4;
 
 const USERS: UserSource = UserSource::Trigger;
 
-fn pushes(way: Direction, spin: Option<Spin>) -> Setup {
+pub(super) fn pushes(way: Direction, spin: Option<Spin>) -> Setup {
     let push = Push {
         way: Some(way),
         spin,
@@ -52,7 +52,7 @@ fn puts_on_the_lamp(resume: Resume) -> Setup {
     })
 }
 
-fn freezes(ends_elsewhere: bool) -> Setup {
+pub(super) fn freezes(ends_elsewhere: bool) -> Setup {
     let freeze = Freeze {
         ends_elsewhere,
         ..Freeze::default()
@@ -71,7 +71,7 @@ fn takes_to_the_lamp() -> Setup {
     })
 }
 
-fn bids(what: Bidding, message: &str) -> Setup {
+pub(super) fn bids(what: Bidding, message: &str) -> Setup {
     effect(Deed::Bid {
         what,
         users: USERS,

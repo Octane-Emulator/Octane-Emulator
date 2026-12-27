@@ -72,7 +72,7 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 705 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 716 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
 | `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 933 tests |
@@ -1384,7 +1384,6 @@ hotels and were told the same, but for where pets stroll to, which is drawn, and
 | Being told to play where the pet comes across the toy | costs more and teaches more than walking onto it does | is the same |
 | Somebody who gets on a horse | goes to the first free square around it | goes to the nearest that is straight beside it, as for scratching it |
 | Where a horse and its rider are | is told in two packets | is told in one |
-| Wired that moves a rider by themselves | has the horse slide along | has the horse there a cycle later at most, without sliding |
 | A saddle taken off a horse | is made before the horse loses it | is made afterwards, so that nobody waits; if the database fails, it is lost and that is reported |
 | A saddle whose furniture the hotel no longer has | can never be taken off, or is any other saddle if nobody knows which it was | is any other saddle in both cases |
 | A pet whose kind the hotel knows nothing of | is a dog | is drawn as what it is, and can do nothing |

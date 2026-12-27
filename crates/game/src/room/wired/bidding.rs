@@ -131,9 +131,9 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Whether somebody could sit or lie down where they are.
+    /// Whether somebody could sit or lie down where they are. Nobody does so on a horse.
     fn could_rest(&self, visit: VisitId) -> bool {
-        let visitor = self.visitor(visit);
+        let visitor = self.visitor(visit).filter(|_| !self.rides(visit));
         visitor.is_some_and(|visitor| visitor.can_rest(&self.ground))
     }
 

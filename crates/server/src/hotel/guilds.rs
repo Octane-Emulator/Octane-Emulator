@@ -476,6 +476,7 @@ impl Hotel {
         let room = guild.room;
         if let Some(open) = self.open.get_mut(&room) {
             open.record.group = Some(guild.of_room());
+            self.tell_room(room, Command::BelongTo(guild.id));
         }
         self.enlist(room, guild.owner, Some(GroupRank::Owner));
         if self.open.contains_key(&room) {
@@ -856,6 +857,7 @@ impl Hotel {
             open.record.group = None;
         }
         if let Some(room) = room {
+            self.tell_room(room, Command::BelongTo(0));
             for user in self.users_in(room) {
                 self.enlist(room, user, None);
             }

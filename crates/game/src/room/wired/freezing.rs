@@ -5,6 +5,7 @@
 
 use super::Job;
 use super::event::Who;
+use crate::furniture::Goods;
 use crate::furniture::wired::Freeze;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::{Room, packet};
@@ -32,9 +33,8 @@ impl<C: Client> Room<C> {
         } else {
             None
         };
-        let glow = visitor.bearing.wear(visitor.unit.id(), how.glow.into());
         self.wired.frozen.insert(visit, how);
-        self.tell(glow);
+        self.give(Who::Visitor(visit), Goods::Effect, how.glow.into(), None);
         if let Some(record) = record {
             self.tell(packet::user_status(&[record]));
         }

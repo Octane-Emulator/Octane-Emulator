@@ -512,12 +512,18 @@ impl Wired {
         self.next_plan += 1;
     }
 
-    /// Has everything that is planned happen this much later.
+    /// Has every effect that waits go off this much later. What has begun already comes to its end all the same.
     fn put_off(&mut self, pulses: u64) {
         let planned = std::mem::take(&mut self.planned).into_iter();
-        self.planned = planned
-            .map(|((due, order), job)| ((due.saturating_add(pulses), order), job))
-            .collect();
+        let later = planned.map(|((due, order), job)| {
+            let by = if matches!(job, Job::Act(..)) {
+                pulses
+            } else {
+                0
+            };
+            ((due.saturating_add(by), order), job)
+        });
+        self.planned = later.collect();
     }
 
     /// The next thing that is due by now.
@@ -693,13 +699,13 @@ impl<C: Client> Room<C> {
     pub(super) fn run_wired(&mut self, cycles: u32) {
         let pulses = self.wired.clock.advance(cycles);
         self.wired.deafened.clear();
-        if self.rules(Rule::WiredStop) {
-            self.wired.put_off(pulses.end.saturating_sub(pulses.start));
-            self.wired.clock.come_to(pulses.end - 1);
-            return;
+        let is_stopped = self.rules(Rule::WiredStop);
+        if is_stopped {
+            // By as much as it takes for none of them to be due now, if cycles were left out.
+            self.wired.put_off(u64::from(cycles) * clock::PULSES);
         }
         let is_anybody_there = !self.visitors.is_empty() || !self.residents.is_empty();
-        let runs_on_time = is_anybody_there && self.wired.waits_for(Cause::Time);
+        let runs_on_time = !is_stopped && is_anybody_there && self.wired.waits_for(Cause::Time);
         if !runs_on_time && self.wired.planned.is_empty() {
             self.wired.clock.come_to(pulses.end - 1);
             return;
@@ -757,7 +763,7 @@ impl<C: Client> Room<C> {
             Job::Kick(visit) => {
                 self.show_out(Departure::Kicked, |visitor| visitor.visit == visit);
             }
-            Job::Arrive(arrival) => self.arrive(arrival),
+            Job::Arrive(arrival) => self.get_there(arrival),
             Job::ComeToRest(who, at) => self.arrive_by_wired(who, at),
             Job::ShowResting(who, at) => self.show_resting(who, at),
             Job::WalkOn(departing) => self.walk_on(departing),

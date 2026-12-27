@@ -853,6 +853,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::TearOff(visit, item) => self.tear_off(visit, item),
             Command::Link(visit, one, other) => self.link(visit, one, other),
             Command::Unlink(items) => self.unlink(&items),
+            Command::BelongTo(group) => self.settings.group = group,
             Command::Wired(command) => self.see_to_wired(command),
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),

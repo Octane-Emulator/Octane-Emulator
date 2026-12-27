@@ -224,6 +224,8 @@ pub enum Command<C> {
     Link(VisitId, ItemId, ItemId),
     /// These teleporters lead nowhere any more, if they are here.
     Unlink(Vec<ItemId>),
+    /// The room is where this group is at home from now on, or no group if it is zero.
+    BelongTo(i32),
     /// Something is asked of its wired.
     Wired(WiredCommand),
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and

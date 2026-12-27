@@ -22,6 +22,7 @@ mod moves;
 mod people;
 mod riders;
 mod signals;
+mod surroundings;
 mod variables;
 mod wording;
 

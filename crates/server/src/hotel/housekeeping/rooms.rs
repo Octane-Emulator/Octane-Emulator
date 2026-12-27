@@ -309,6 +309,7 @@ impl Hotel {
                 if hotel.is_open(room) {
                     hotel.close_room(room, false);
                 } else {
+                    hotel.stop_room(room);
                     hotel.clear_away(room, now);
                 }
             },

@@ -229,11 +229,16 @@ impl<C: Client> Room<C> {
         if let Some(there) = self.ground.arrangement.floor_item(moved.item.id) {
             moved = there.clone();
         }
+        self.ledger.enter(Entry::Changed((&moved).into()));
+        self.notice_moved_away(moving, moved.position);
+        // What that has set off may have moved it on, or changed it.
+        if let Some(there) = self.ground.arrangement.floor_item(moved.item.id) {
+            moved = there.clone();
+        }
         self.close_passage(moved.item.id);
         self.tell_heights(&squares);
         self.settle_people(&squares);
         self.moved_from_under(moving, &moved);
-        self.ledger.enter(Entry::Changed((&moved).into()));
         self.show_slide(moving, &moved);
         self.rollers.rest(moved.item.id);
         Ok(())

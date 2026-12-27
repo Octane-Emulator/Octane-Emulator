@@ -43,12 +43,16 @@ Whether people have slid all the way is told apart from where they are: `Unit::s
 `Unit::report` says nothing of it until the pulse they were to keep still for is over. Whatever moves people next
 has to go through `pushing.rs` for that.
 
+Whoever wired moves comes to be on something as if they had walked: `arrive` in `pushing.rs` has the furniture react
+(`change_footing` in `room/tread.rs`), and a gate send them back. Whatever a new way to move people or furniture does, it
+has to do all of that as well; `tests/suite/room/wired/surroundings.rs` is where that is tried.
+
 Clients hear where people have stepped at the end of a cycle: `take_turns` says who, and `Room::tell_of_steps` where. Whoever
 is told of otherwise by then has to be taken off that list, as those are whom a roller takes along.
 
 `furniture/wired/variable/built_in.rs` says what there is and what can be done with it, and `room/wired/variables/facts/`
-what it is worth. Something new the hotel comes to have, such as teams or trades, is read there, and its row is on the
-list already.
+what it is worth. Something new the hotel comes to have, such as teams, is read there, and its row is on the list
+already. Trades are here by now, and not read yet.
 
 Clients are told of one thing that happens at a time, and only once all of it is done: whatever wired does goes through
 `news.rs`. An effect that waits alone is the exception (`tell_at_once`), so anything new that tells clients something has

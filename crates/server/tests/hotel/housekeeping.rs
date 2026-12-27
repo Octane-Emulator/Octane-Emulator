@@ -372,6 +372,14 @@ async fn a_ban_is_given_and_lifted() {
 async fn a_rank_is_given_for_good_or_for_a_while() {
     let world = World::open(careful(), |tables| {
         staffed(tables);
+        let ranks = tables.ranks.iter().cloned().map(|mut rank| {
+            if rank.id == HELPER {
+                let every_room = ("acc_anyroomowner".to_owned(), Grant::Held);
+                rank.permissions.extend([every_room]);
+            }
+            rank
+        });
+        tables.ranks = Ranks::new(ranks.collect::<Vec<_>>(), [(102, HIGHEST)].into());
         // User 3 had a rank for a while that is over since before the hotel opened.
         tables.ranks_of.insert(3, HELPER);
         tables.temporary_ranks.insert(3, (100, FIRST));
@@ -380,11 +388,14 @@ async fn a_rank_is_given_for_good_or_for_a_while() {
     let mut boss = world.log_in(1).await;
     let mut helper = world.log_in(8).await;
     let mut two = world.log_in(2).await;
+    two.go_to(1).await;
     assert_eq!(
         order(&mut boss, 9107, these(&[2, HELPER, 600])).await,
         done("user.set_rank", 2)
     );
     two.until(PERMISSIONS).await;
+    // Every room is as good as theirs with that, and so is the one they are in.
+    two.until(339).await;
     let (rank, term) = world.change(|tables| (tables.ranks_of[&2], tables.temporary_ranks[&2]));
     assert_eq!((rank, term.1), (HELPER, FIRST));
     assert!((now() + 590..=now() + 600).contains(&term.0));
