@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**67 of 718** headers a client may send are read.
+**75 of 718** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -18,10 +18,10 @@ for, such as wired, games and what happens by the clock.
 | guilds | 0 | 33 | CancelGroupInvitation, GetGroupInvitationSettings, GetGroupList, GetUserGuildBadgesMessage, GuildAcceptAllMemberships, GuildAcceptMembership and 27 more |
 | modtool | 0 | 33 | DeletePendingCallsForHelp, ModToolAlert, ModToolChangeRoomSettings, ModToolCloseTicket, ModToolDefaultSanction, ModToolIssueChangeTopic and 27 more |
 | catalog | 0 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, CatalogBuyClubDiscount, CatalogBuyItem, CatalogBuyItemAsGift and 23 more |
-| navigator | 12 | 29 | ConvertGlobalRoomId, RequestCanCreateRoom, RequestCreateRoom, RequestDeleteRoom, RequestHighestScoreRooms, RequestMyRooms and 11 more |
+| navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 10 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserBan, RoomUserDance, RoomUserDropHandItem and 10 more |
 | friends | 0 | 25 | AcceptFriendRequest, AddFriendCategory, ChangeRelation, ConsoleTyping, DeclineFriendRequest, FindNewFriends and 19 more |
-| rooms | 4 | 25 | ChangeQueue, HandleDoorbell, RequestRoomRights, RequestRoomSettings, RequestRoomWordFilter, RoomBackground and 15 more |
+| rooms | 9 | 25 | ChangeQueue, HandleDoorbell, RequestRoomRights, RequestRoomSettings, RequestRoomWordFilter, RoomBackground and 10 more |
 | collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
 | rooms/pets | 9 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, HorseRemoveSaddle, PetPackageName, PetRide and 6 more |
 | catalog/marketplace | 0 | 17 | BuyItem, BuyMarketplaceTokens, BuyNftMarketplaceOffer, CancelAllOwnItems, ClearOwnHistory, GetPrivateMarketplaceOffers and 11 more |

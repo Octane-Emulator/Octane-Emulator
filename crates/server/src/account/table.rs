@@ -10,6 +10,7 @@ use polaris_session::Ticket;
 use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
 use crate::navigator::{Personal, table as navigator};
+use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -17,7 +18,8 @@ type Conn = Prepared<PooledConn>;
 /// The columns of a rank `r`, under names no other table uses.
 const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
      r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
-     r.log_commands AS rank_logs_commands";
+     r.log_commands AS rank_logs_commands, r.max_rooms AS rank_rooms, \
+     r.max_favourite_rooms AS rank_favourites";
 
 /// Finds whose ticket this is, and spends it unless it is to be kept.
 ///
@@ -99,7 +101,8 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let rank = rank(conn, &mut row)?;
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
-    account(&mut row, rank, chat, navigator).map(Some)
+    let favourites = estate::favourites(conn, user)?;
+    account(&mut row, rank, chat, navigator, favourites).map(Some)
 }
 
 /// One row of it all. The user comes first: a name that their settings use as well is then theirs.
@@ -146,6 +149,8 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         prefix: row.get("rank_prefix")?,
         prefix_colour: row.get("rank_prefix_colour")?,
         logs_commands: row.flag("rank_logs_commands")?,
+        most_rooms: row.get("rank_rooms")?,
+        most_favourites: row.get("rank_favourites")?,
         permissions: permissions(conn, id)?,
     })
 }
@@ -222,6 +227,7 @@ fn account(
     rank: Rank,
     chat: ChatRecord,
     navigator: Personal,
+    favourites: Vec<i32>,
 ) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
@@ -235,6 +241,7 @@ fn account(
         },
         rank,
         home_room: row.get("home_room")?,
+        favourites,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
             background: row.get("background_id")?,

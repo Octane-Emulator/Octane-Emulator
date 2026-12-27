@@ -5,11 +5,10 @@
 use polaris_game::Rights;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
-use super::{Papers, RoomRecord, Standing};
+use super::{Papers, RoomRecord, Standing, estate};
 
 const RIGHTS: Header = Header::new(780);
 const IS_OWNER: Header = Header::new(339);
-const SCORE: Header = Header::new(482);
 const ROOM_DATA: Header = Header::new(687);
 const PANE: Header = Header::new(749);
 const OPENED: Header = Header::new(758);
@@ -155,10 +154,7 @@ pub fn rights(rights: Rights) -> Result<Packet, WriteError> {
 ///
 /// None that can happen: the packet is a few bytes long.
 pub fn score(room: &RoomRecord, standing: Standing) -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::new(SCORE);
-    packet.write_i32(room.score);
-    packet.write_bool(!standing.is_owner && !standing.has_voted);
-    Packet::seal(packet)
+    estate::packet::score(room.score, standing.may_like())
 }
 
 /// There is no event on in the room.

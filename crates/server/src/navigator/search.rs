@@ -94,7 +94,7 @@ impl Search {
 }
 
 /// Takes off what is not to be seen at both ends, and nothing else that is blank.
-pub(super) fn trim(text: &str) -> &str {
+pub(crate) fn trim(text: &str) -> &str {
     text.trim_matches(|c| c <= ' ')
 }
 

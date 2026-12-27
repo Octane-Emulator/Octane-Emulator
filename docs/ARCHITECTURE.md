@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 307 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 298 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making and deleting rooms, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 321 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -289,9 +289,35 @@ everybody, though they cannot be opened.
 | Where the window is | is written down together with somebody's statistics | at once |
 | A search that could not be written down | is listed until they leave | is not listed |
 
-Not here yet: making and deleting rooms, liking them, adding to one's favourites, putting something on,
-picking them as staff, the lists older clients ask for (`SearchRooms*`, `RequestPopularRooms` and their
+Not here yet: putting something on, picking them as staff, the lists older clients ask for (`SearchRooms*`, `RequestPopularRooms` and their
 like), rooms by the ids of another hotel, and plugins that change what is found.
+
+## Having rooms
+
+Making a room and being rid of it, calling one home, one's favourites, and liking those of others.
+[`Wish::check`](../crates/server/src/room/estate/mod.rs) decides whether somebody may have the room they
+ask for, without a database, and is held to what the emulator's own handler answers. Whether they have too
+many already is asked by the clerk that makes it, so that nobody gets one more by asking twice at once.
+
+**A room that is deleted is closed first.** From the moment its owner asks, nobody gets in, whatever was
+looked up before. Once everybody is out, one clerk gives each thing back to its owner and deletes the room
+after that. The same clerk writes down all that is moved, so nothing can be put away twice. If something
+goes wrong halfway, what was given back stays given back and the room is still there, to be deleted again.
+
+What looks odd and is the emulator's: notes on the walls are not given back; blanks at the ends of a name
+count towards its length, but not towards there being enough of it; any number can be called home, whether
+there is such a room or not; somebody with too many favourites is not told so; and most of what is wrong
+with a wish is not answered at all, since a client would not have let it be asked.
+
+| | The emulator | Here |
+|---|---|---|
+| What somebody calls home | is written down when they leave | at once |
+| A room whose group is gone | cannot be deleted | can be, as there is no group to delete first |
+| A room without any floor plan | can be deleted | cannot be: it is not a room to this hotel |
+| Trying to delete a room of somebody else | makes a ticket for the moderators | is only written to the hotel's log, until there are tickets |
+
+Not here yet: what a room is set to (`RoomSettingsSave` and the rest of that window), giving and taking
+rights, kicks, bans and mutes, quests and plugins that hear of a new room.
 
 ## The database of a hotel that already exists
 

@@ -5,6 +5,7 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
+use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Stage};
 use crate::store::{Login, StoreError};
@@ -123,6 +124,10 @@ impl Hotel {
             packet::ping(),
             packet::notices(self.house.notices),
             account_packet::achievement_score(&account),
+            estate::favourites(
+                &account.favourites,
+                self.house.estate.favourites_for(&account.rank),
+            ),
         ] {
             session.send(packet);
         }

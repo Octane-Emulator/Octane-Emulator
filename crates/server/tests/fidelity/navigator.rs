@@ -61,6 +61,7 @@ impl World {
         let of: Value = serde_json::from_str(json).unwrap();
         let has_pictures = |category: &Value| flag(category, "thumbnails");
         let directory = Directory {
+            plans: Vec::new(),
             categories: all(&of["categories"], |category| Category {
                 id: number(category, "id"),
                 min_rank: number(category, "minRank"),

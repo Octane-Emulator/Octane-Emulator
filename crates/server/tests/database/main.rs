@@ -12,6 +12,7 @@
 )]
 
 mod bots;
+mod estate;
 mod fixture;
 mod navigator;
 mod pets;

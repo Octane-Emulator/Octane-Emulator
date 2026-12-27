@@ -30,6 +30,7 @@ use crate::command;
 use crate::furniture::{Article, StoredItem};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Whereabouts};
+use crate::room::estate::NewRoom;
 use crate::room::{RoomRecord, Standing};
 
 /// Where somebody is calling from.
@@ -411,6 +412,63 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError>;
+
+    /// How many rooms somebody has.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn count_rooms(&self, owner: i32) -> Result<i32, StoreError>;
+
+    /// Makes a room, and says which it is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn create_room(&self, room: &NewRoom, now: i64) -> Result<i32, StoreError>;
+
+    /// Is rid of what is in a room on loan from a builders' club.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn end_loans(&self, room: i32) -> Result<(), StoreError>;
+
+    /// Is rid of a room, of what is known about it, and of its being anybody's home or favourite. What
+    /// is in it has to be out by then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn delete_room(&self, room: i32) -> Result<(), StoreError>;
+
+    /// Notes what a room is listed under, and who may trade in it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn classify_room(&self, room: i32, category: i32, trade_mode: i32) -> Result<(), StoreError>;
+
+    /// Notes that somebody likes a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError>;
+
+    /// Notes which room somebody calls home.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_home(&self, user: i32, room: i32) -> Result<(), StoreError>;
+
+    /// Notes whether a room is one of somebody's favourites.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_favourite(&self, user: i32, room: i32, is_one: bool) -> Result<(), StoreError>;
 
     /// How the hotel sorts its rooms.
     ///

@@ -8,6 +8,7 @@ use super::{
     PublicCategory, Saved, Search, Seeker, Shelf, Shown, Window,
 };
 use crate::room::Access;
+use crate::room::estate::table as estate;
 use crate::room::table::tags_of;
 use crate::store::{Columns, StoreError};
 
@@ -378,6 +379,7 @@ pub(crate) fn directory(conn: &mut Conn) -> Result<Directory, StoreError> {
         (),
     )?;
     Ok(Directory {
+        plans: estate::plans(conn)?,
         categories: categories.collect::<Result<_, StoreError>>()?,
         publics: publics.collect::<Result<_, StoreError>>()?,
         lifted: lifted

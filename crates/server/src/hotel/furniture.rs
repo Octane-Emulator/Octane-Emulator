@@ -122,7 +122,7 @@ impl Hotel {
     }
 
     /// Everything somebody had in a room is out of it, and back with them.
-    fn given_back(&mut self, items: Vec<Item>) {
+    pub(super) fn given_back(&mut self, items: Vec<Item>) {
         let Some(owner) = items.first().map(|item| item.owner.id) else {
             return;
         };

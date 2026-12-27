@@ -20,6 +20,7 @@ use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::date::DateFormat;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare};
 use crate::pet::PetCare;
+use crate::room::estate::EstateCare;
 use crate::wired::WiredCare;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
@@ -136,6 +137,8 @@ pub struct House {
     pub wired: WiredCare,
     /// What holds for the navigator.
     pub navigator: NavigatorCare,
+    /// How many rooms somebody may have.
+    pub estate: EstateCare,
 }
 
 impl House {
@@ -195,6 +198,11 @@ impl House {
             pets: pet_care(settings),
             wired: wired_care(settings),
             navigator: navigator_care(settings),
+            estate: EstateCare {
+                rooms: settings.number("hotel.users.max.rooms", 50),
+                rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
+                favourites: settings.number("hotel.rooms.max.favorite", 30),
+            },
         }
     }
 }

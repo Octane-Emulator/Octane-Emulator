@@ -16,11 +16,13 @@ pub(crate) mod table;
 use browse::top;
 pub use browse::{Block, Browser, MOST_FOUND, More, Results, Shelf, browse};
 pub use personal::{MOST_SEARCHES, Personal, Saved, Shown, Window, trimmed};
+pub(crate) use search::trim;
 pub use search::{Field, Search, is_same};
 
 use std::collections::HashMap;
 
 use crate::room::Access;
+use crate::room::estate::Plan;
 
 /// A room as it is listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -184,6 +186,8 @@ pub struct Directory {
     pub lifted: Vec<Lifted>,
     /// The rooms staff have picked.
     pub picks: Vec<i32>,
+    /// The floor plans there are for new rooms.
+    pub plans: Vec<Plan>,
 }
 
 impl Directory {

@@ -17,7 +17,9 @@ use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Fauna, Whereabouts};
+use polaris_server::room::estate::NewRoom;
 use polaris_server::room::{Access, RoomRecord, Standing};
+use polaris_server::sample;
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_session::Ticket;
 
@@ -80,6 +82,10 @@ pub(crate) struct Tables {
     pub(crate) friends: Vec<(i32, i32)>,
     /// Who is in the hotel.
     pub(crate) online: HashSet<i32>,
+    /// Which rooms users have liked.
+    pub(crate) likes: Vec<(i32, i32)>,
+    /// What users call home, once they have said so.
+    pub(crate) homes: BTreeMap<i32, i32>,
     /// How many people it was last told are in each room.
     pub(crate) people: BTreeMap<i32, i32>,
     /// Whether it answers at all.
@@ -574,6 +580,74 @@ impl Store for Memory {
     }
     fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {
         self.tables()?.people.insert(room, people);
+        Ok(())
+    }
+
+    fn count_rooms(&self, owner: i32) -> Result<i32, StoreError> {
+        let tables = self.tables()?;
+        let rooms = tables.rooms.values();
+        let count = rooms.filter(|room| room.owner_id == owner).count();
+        Ok(i32::try_from(count).unwrap())
+    }
+
+    fn create_room(&self, room: &NewRoom, _now: i64) -> Result<i32, StoreError> {
+        let mut tables = self.tables()?;
+        let id = tables.rooms.keys().max().map_or(1, |last| last + 1);
+        let made = RoomRecord {
+            name: room.wish.name.clone(),
+            description: room.wish.description.clone(),
+            owner_id: room.owner,
+            owner_name: room.owner_name.clone(),
+            max_users: room.wish.max_users,
+            category: room.wish.category,
+            trade_mode: room.wish.trade_mode,
+            ..sample::room(id)
+        };
+        tables.rooms.insert(id, made);
+        Ok(id)
+    }
+
+    fn end_loans(&self, _room: i32) -> Result<(), StoreError> {
+        self.tables().map(drop)
+    }
+
+    fn delete_room(&self, room: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.remove(&room);
+        tables.favourites.retain(|&(_, other)| other != room);
+        tables.book.push(format!("room {room} is gone"));
+        Ok(())
+    }
+
+    fn classify_room(&self, room: i32, category: i32, trade_mode: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let room = tables.rooms.get_mut(&room).unwrap();
+        (room.category, room.trade_mode) = (category, trade_mode);
+        Ok(())
+    }
+
+    fn like_room(&self, room: i32, user: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let record = tables.rooms.get_mut(&room).unwrap();
+        record.score += 1;
+        let is_owner = record.owner_id == user;
+        let standing = tables.standings.entry((room, user)).or_default();
+        (standing.has_voted, standing.is_owner) = (true, is_owner);
+        tables.likes.push((user, room));
+        Ok(())
+    }
+
+    fn set_home(&self, user: i32, room: i32) -> Result<(), StoreError> {
+        self.tables()?.homes.insert(user, room);
+        Ok(())
+    }
+
+    fn set_favourite(&self, user: i32, room: i32, is_one: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.favourites.retain(|&other| other != (user, room));
+        if is_one {
+            tables.favourites.push((user, room));
+        }
         Ok(())
     }
 

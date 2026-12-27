@@ -113,7 +113,7 @@ impl World {
         });
         let mut client = self.connect().await;
         client.offer(&ticket).await;
-        client.until(1968).await;
+        client.until(151).await;
         client
     }
 

@@ -11,6 +11,7 @@ mod bots;
 mod chat;
 mod commands;
 mod entrance;
+mod estate;
 mod furniture;
 mod memory;
 mod navigator;

@@ -13,6 +13,7 @@
 mod bots;
 mod chat;
 mod commands;
+mod estate;
 mod inventory;
 mod navigator;
 mod pets;

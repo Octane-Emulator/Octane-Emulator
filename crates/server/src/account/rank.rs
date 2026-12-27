@@ -30,6 +30,10 @@ pub struct Rank {
     pub prefix_colour: String,
     /// Whether what somebody of it types with a colon in front is written down.
     pub logs_commands: bool,
+    /// How many rooms somebody of it may have, if that is more than the hotel gives everybody.
+    pub most_rooms: i32,
+    /// How many favourite rooms somebody of it may have, if that is more than the hotel gives everybody.
+    pub most_favourites: i32,
     /// Every permission the hotel has, by its key, with what this rank has of it.
     pub permissions: BTreeMap<String, Grant>,
 }
