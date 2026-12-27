@@ -100,6 +100,10 @@ impl<C: Client> Room<C> {
         self.settle_people(&squares);
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
         self.heed(&placed.item);
+        self.rollers.rest(placed.item.id);
+        if placed.item.definition.kind.conduct == Conduct::SetPace {
+            self.light_dial();
+        }
         if is_box(&placed.item) {
             self.offer_box(visit, placed.item.id);
         }
@@ -183,6 +187,7 @@ impl<C: Client> Room<C> {
         self.moved_from_under(&moving, &moved);
         self.ledger.enter(Entry::Changed((&moved).into()));
         self.close_area(&moving);
+        self.rollers.rest(id);
     }
 
     /// Hangs something on a wall somewhere else.
@@ -257,6 +262,7 @@ impl<C: Client> Room<C> {
     ) -> Option<Item> {
         self.free_fixture(id);
         self.wired.forget(id);
+        self.rollers.forget(id);
         self.stop_work(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.see_gone(&taken, news(&taken));
@@ -524,6 +530,11 @@ impl<C: Client> Room<C> {
             | Conduct::Vend(..)
             | Conduct::Serve(_)
             | Conduct::LetThrough => return,
+            Conduct::SetPace => {
+                self.turn_dial(used.item.id, false, false);
+                self.notice_change(visit, used.item.id);
+                return;
+            }
             Conduct::Switch
             | Conduct::SwitchForTheClub
             | Conduct::Feed

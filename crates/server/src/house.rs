@@ -151,6 +151,10 @@ pub struct House {
     pub daily_respects: i32,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
+    /// How many people a roller takes along at a time.
+    pub rollers_carry: usize,
+    /// How many cycles somebody may have rollers rest between two turns.
+    pub slowest_rollers: i32,
     /// What may be put up behind rooms.
     pub adverts: AdvertCare,
     /// From how far under the floor to how far above it people may pick a height to build at.
@@ -257,14 +261,9 @@ impl House {
                 ..TradeCare::default()
             },
             daily_respects: settings.number("hotel.daily.respect", 0),
-            furniture: FurnitureLimits {
-                total: settings.number("hotel.room.furni.max", 8000),
-                floor: settings.number("hotel.room.floorfurni.max", 4000),
-                walls: settings.number("hotel.room.wallfurni.max", 4000),
-                notes: settings.number("hotel.room.stickies.max", 200),
-                under_people: settings.flag("wired.place.under", false),
-                locks_need_owner: settings.flag("hotel.lovelock.owner.required.enabled", false),
-            },
+            furniture: furniture_limits(settings),
+            rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
+            slowest_rollers: settings.number("hotel.rollers.speed.maximum", 100),
             adverts: AdvertCare {
                 hosts: settings.text("room.background.allowed_hosts", ""),
                 keeps_https: settings.flag("camera.use.https", false),
@@ -316,6 +315,18 @@ impl House {
                 keeps_log: settings.flag("save.private.chats", false),
             },
         }
+    }
+}
+
+fn furniture_limits(settings: &Settings) -> FurnitureLimits {
+    FurnitureLimits {
+        total: settings.number("hotel.room.furni.max", 8000),
+        floor: settings.number("hotel.room.floorfurni.max", 4000),
+        walls: settings.number("hotel.room.wallfurni.max", 4000),
+        notes: settings.number("hotel.room.stickies.max", 200),
+        under_people: settings.flag("wired.place.under", false),
+        locks_need_owner: settings.flag("hotel.lovelock.owner.required.enabled", false),
+        rollers_are_free: settings.flag("hotel.room.rollers.norules", false),
     }
 }
 

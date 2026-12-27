@@ -217,6 +217,7 @@ impl Hotel {
             Verb::PromoteDeal => self.promote_deal(by, typed),
             Verb::SellRoom => self.put_up_room(by, typed),
             Verb::SetMax => self.set_max(by, typed, now),
+            Verb::SetSpeed => return self.set_speed(by, typed),
             Verb::Diagonal => return self.toggle_diagonals(by),
             Verb::Multi => self.tell(by.id, polaris_game::room::packet::leave_a_note(None)),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),

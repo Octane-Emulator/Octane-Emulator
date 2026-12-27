@@ -79,6 +79,8 @@ pub enum Conduct {
     Switch,
     /// It goes on or off, however many states it has.
     Flip,
+    /// It goes on to its next speed, at which the rollers of the room go from then on.
+    SetPace,
     /// It opens or closes, unless somebody stands in it.
     Gate,
     /// It goes to its next height, unless something stands on it.
@@ -208,6 +210,8 @@ pub enum Nature {
     RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
+    /// It takes along whatever is on it.
+    Roller,
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
 }
@@ -858,7 +862,11 @@ fn controls(behaviour: &str) -> Option<Kind> {
         },
         "obstacle" => hidden(FLAT),
         "effect_tile" | "effect_tile_group" => used_by(Usage::Nobody, trodden(Tread::Costume)),
-        "gym_equipment" | "roller" | "wf_room_linker" => used_by(Usage::Nobody, hidden(FLAT)),
+        "roller" => Kind {
+            nature: Nature::Roller,
+            ..used_by(Usage::Nobody, hidden(FLAT))
+        },
+        "gym_equipment" | "wf_room_linker" => used_by(Usage::Nobody, hidden(FLAT)),
         "conf_pet_movement_disable" | "wf_conf_pet_movement_disable" => {
             used_by(Usage::Rights, doing(Conduct::Flip, PLAIN))
         }
@@ -869,7 +877,9 @@ fn controls(behaviour: &str) -> Option<Kind> {
         },
         "effect_giver" => working(Conduct::Serve(Goods::Effect), IDLE),
         "pet_toy" | "pet_trampoline" | "pet_tree" => hidden(IDLE),
-        "conf_queue_speed" | "wf_conf_queue_speed" => used_by(Usage::Rights, IDLE),
+        "conf_queue_speed" | "wf_conf_queue_speed" => {
+            used_by(Usage::Rights, doing(Conduct::SetPace, IDLE))
+        }
         name if is_room_control(name) => used_by(Usage::Rights, doing(Conduct::Flip, IDLE)),
         _ => return None,
     })

@@ -72,7 +72,7 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 479 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 490 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
 | `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 816 tests |
@@ -1077,6 +1077,12 @@ opens with one or somebody comes in who has one, and notes it with the piece. Pe
 of those ways, and wired turns it from one to the next. Without the folder, and for a piece whose drawing says
 nothing, everything faces every way and is turned by quarters.
 
+**Rollers turn once in so many cycles** (`room/rolling.rs`), as the room says, or its switch if there is one. All of
+them look at the room as it was before the turn, one after the other in the order in which the emulator's hash map
+gives them, because that decides who gets the last free square. One takes along whatever stands on it and at most one
+person, to the square in front of it, and lifts nothing. Somebody who was taken along steps on what is there once the
+clients have shown it.
+
 Where this differs from the emulator, on purpose:
 
 | Thing | The emulator | Here |
@@ -1111,9 +1117,11 @@ Where this differs from the emulator, on purpose:
 | A mannequin nobody has dressed | is saved as wearing nothing the first time anybody is told of it, and from then on told a little differently | is told the same each time, and saved when somebody dresses it |
 | The colour behind a room in a state that is none | nobody can be told of the piece | is told as in a new one |
 | What is paid for renting something longer | is taken before the new time is saved, which can fail | both happen or neither does |
+| Several things before a roller where `hotel.room.rollers.norules` is on | whether people are let onto them goes by which comes first out of a hash set, up to the first roller | goes by them from the lowest number up |
+| What rollers have moved | is saved with the next thing that has the piece saved, or when the room closes | is saved every half minute, all at once, and when the room closes |
 | What the drawings said | is kept for as many pieces as `furni.directions.cache_size` says | is kept with every piece |
 
-Not here yet: how fast rollers go and the switch for it (`conf_queue_speed`); `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; picking another colour for furniture that can have one; the way a piece usually faces, which `furnidata` says; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Talking
 
@@ -1154,7 +1162,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 86 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 89 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -1195,7 +1203,7 @@ told the same, but for this:
 | `:lay` where there is no room to lie | is said aloud | does nothing |
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
-Not here yet, and said aloud until then: what gives and takes badges and furniture; rollers; `:mimic`, `:transform` and `:control`; what
+Not here yet, and said aloud until then: what gives and takes badges and furniture; `:mimic`, `:transform` and `:control`; what
 has the shop and other unwritten parts read anew.
 
 ## Bots

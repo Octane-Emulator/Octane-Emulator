@@ -22,6 +22,8 @@ const BETWEEN_RELOADS: Duration = Duration::from_secs(30);
 const BETWEEN_RESTOCKINGS: Duration = Duration::from_secs(5);
 /// How many people can be let into a room.
 const MAX_USERS: std::ops::RangeInclusive<i32> = 1..=9998;
+/// The speed at which rollers do not go at all.
+const STANDSTILL: i32 = -1;
 /// The rank of those whose own is no longer there.
 const FIRST_RANK: i32 = 1;
 
@@ -66,6 +68,45 @@ impl Hotel {
             "Success! Maximum users in this room changed to %value%.",
             ("%value%", &max.to_string()),
         );
+    }
+
+    /// Says how many cycles the rollers of the room rest between two turns.
+    pub(super) fn set_speed(&mut self, by: &Typist, typed: &Typed) -> Outcome {
+        if by.rights == Rights::None {
+            return Outcome::Said;
+        }
+        let Some(speed) = number(typed.argument(0)) else {
+            self.answer(
+                by,
+                "commands.error.cmd_setspeed.invalid_amount",
+                "Please use a valid number.",
+            );
+            return Outcome::Done;
+        };
+        if speed < STANDSTILL || speed > self.house.slowest_rollers {
+            self.answer(
+                by,
+                "commands.error.cmd_setspeed.bounds",
+                "Please use a number between 0 and 100.",
+            );
+            return Outcome::Done;
+        }
+        let room = by.room;
+        let before = self.open.get_mut(&room).map_or(speed, |open| {
+            std::mem::replace(&mut open.record.roller_speed, speed)
+        });
+        self.tell_room(room, Command::SetRollerSpeed(speed));
+        self.desk
+            .note(key(room), "how fast rollers go in a room", move |store| {
+                store.set_roller_speed(room, speed)
+            });
+        let answer = self.texts.say(
+            "commands.succes.cmd_setspeed",
+            "Succes! Old speed: %oldspeed%. New Speed: %newspeed%.",
+        );
+        let answer = answer.replace("%oldspeed%", &before.to_string());
+        self.notify(by.id, answer.replace("%newspeed%", &speed.to_string()));
+        Outcome::Done
     }
 
     /// Has people walk diagonally in the room, or not any more.

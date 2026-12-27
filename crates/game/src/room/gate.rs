@@ -37,7 +37,7 @@ pub(super) fn gate(item: &FloorItem) -> Option<Gate> {
 
 impl Caller<'_> {
     /// Whether something lets them through. What is no gate does.
-    fn passes(&self, item: &FloorItem) -> bool {
+    pub(super) fn passes(&self, item: &FloorItem) -> bool {
         match gate(item) {
             None => true,
             Some(Gate::Club) => self.keys.is_some_and(|(keys, _)| keys.is_in_club),
@@ -79,7 +79,7 @@ impl Caller<'_> {
 }
 
 impl<C: Client> Room<C> {
-    fn caller(&self, who: Who) -> Caller<'_> {
+    pub(super) fn caller(&self, who: Who) -> Caller<'_> {
         let keys = match who {
             Who::Visitor(visit) => self
                 .visitor(visit)

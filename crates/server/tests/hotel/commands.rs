@@ -875,7 +875,7 @@ async fn as_many_are_summoned_as_there_is_room_for() {
 
 #[tokio::test]
 async fn an_owner_changes_their_room() {
-    let world = World::with(staff(&["cmd_setmax", "cmd_diagonal"])).await;
+    let world = World::with(staff(&["cmd_setmax", "cmd_diagonal", "cmd_setspeed"])).await;
     let mut one = world.log_in(1).await;
     one.go_to(1).await;
     for (line, answer) in [
@@ -897,6 +897,9 @@ async fn an_owner_changes_their_room() {
             "Success! Maximum users in this room changed to 1.",
         ),
         (":diagonal", "You can no longer walk diagonally!"),
+        (":setspeed fast", "Please use a valid number."),
+        (":setspeed 101", "Please use a number between 0 and 100."),
+        (":speed -1", "Succes! Old speed: 4. New Speed: -1."),
     ] {
         talk(&mut one, line).await;
         told(&mut one, answer).await;
@@ -907,9 +910,9 @@ async fn an_owner_changes_their_room() {
     two.until(2208).await;
     let rules = |tables: &Tables| {
         let room = &tables.rooms[&1];
-        (room.max_users, room.allows_diagonals)
+        (room.max_users, room.allows_diagonals, room.roller_speed)
     };
-    world.keeps(rules, (1, false)).await;
+    world.keeps(rules, (1, false, -1)).await;
     talk(&mut one, ":diagonal").await;
     told(&mut one, "You can now walk diagonally!").await;
 

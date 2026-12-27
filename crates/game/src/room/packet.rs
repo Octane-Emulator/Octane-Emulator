@@ -655,13 +655,14 @@ pub fn action(unit: i32, action: i32) -> Result<Packet, WriteError> {
 }
 
 /// A unit is on another square without having walked there. The client is told the way it is told of
-/// a roller that has carried somebody along, and without one, as here, puts them there at once.
+/// a roller that has carried somebody along, and without one puts them there at once.
 ///
 /// # Errors
 ///
 /// None that can happen: the packet is of a few bytes.
 pub fn leapt(
     unit: i32,
+    roller: Option<ItemId>,
     (from, from_height): (Position, f64),
     (to, to_height): (Position, f64),
 ) -> Result<Packet, WriteError> {
@@ -672,13 +673,35 @@ pub fn leapt(
     for coordinate in [from.x, from.y, to.x, to.y] {
         packet.write_i32(i32::from(coordinate));
     }
-    // No furniture comes along, and there is no roller.
+    // No furniture comes along.
     packet.write_i32(0);
-    packet.write_i32(0);
+    packet.write_i32(roller.map_or(0, ItemId::get));
     packet.write_i32(SLIDES);
     packet.write_i32(unit);
     packet.write_string(&height::text(from_height))?;
     packet.write_string(&height::text(to_height))?;
+    Packet::seal(packet)
+}
+
+/// A piece slides from one square to another, on a roller or by itself.
+///
+/// # Errors
+///
+/// None that can come of a few numbers.
+pub fn rolled(
+    item: ItemId,
+    (from, from_height): (Position, f64),
+    (to, to_height): (Position, f64),
+    roller: Option<ItemId>,
+) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LEAPT, 56);
+    for number in [from.x, from.y, to.x, to.y, 1] {
+        packet.write_i32(number.into());
+    }
+    packet.write_i32(item.get());
+    packet.write_string(&height::text(from_height))?;
+    packet.write_string(&height::text(to_height))?;
+    packet.write_i32(roller.map_or(-1, ItemId::get));
     Packet::seal(packet)
 }
 

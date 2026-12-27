@@ -545,20 +545,36 @@ impl<C: Client> Room<C> {
             if left == entered {
                 continue;
             }
-            for (cause, item) in [(Cause::WalkedOff, left), (Cause::WalkedOn, entered)] {
-                // It is not told of a tile that takes people somewhere, only of their stepping off it.
-                let is_silent = cause == Cause::WalkedOn
-                    && item
-                        .and_then(|item| self.teleporter_of(item))
-                        .is_some_and(|which| {
-                            matches!(which, Teleporter::Tile | Teleporter::ClubTile)
-                        });
-                if let Some(item) = item.filter(|_| !is_silent) {
-                    self.happen(Event::new(cause, Some(who)).with(item));
-                }
-            }
+            self.tell_of_steps(who, left, entered);
             self.tread(who, from, to);
         }
+    }
+
+    /// Lets wired know that somebody is off something, or on something else, or both.
+    fn tell_of_steps(&mut self, who: Who, left: Option<ItemId>, entered: Option<ItemId>) {
+        for (cause, item) in [(Cause::WalkedOff, left), (Cause::WalkedOn, entered)] {
+            // It is not told of a tile that takes people somewhere, only of their stepping off it.
+            let is_silent = cause == Cause::WalkedOn
+                && item
+                    .and_then(|item| self.teleporter_of(item))
+                    .is_some_and(|which| matches!(which, Teleporter::Tile | Teleporter::ClubTile));
+            if let Some(item) = item.filter(|_| !is_silent) {
+                self.happen(Event::new(cause, Some(who)).with(item));
+            }
+        }
+    }
+
+    /// Somebody who has not walked has come off something, and onto something else.
+    pub(super) fn cross(
+        &mut self,
+        who: Who,
+        from: Position,
+        left: Option<ItemId>,
+        entered: Option<ItemId>,
+    ) {
+        self.wired.clock.begin();
+        self.tell_of_steps(who, left, entered);
+        self.change_footing(who, from, left, entered);
     }
 
     /// Whoever it is, as they walk about the room.

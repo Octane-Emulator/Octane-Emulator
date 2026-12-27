@@ -955,6 +955,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError>;
 
+    /// Notes how fast rollers go in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError>;
+
     /// Notes how many people there are in a room, which websites like to show.
     ///
     /// # Errors

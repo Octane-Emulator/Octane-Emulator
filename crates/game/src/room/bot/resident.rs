@@ -62,7 +62,7 @@ impl Resident {
     }
 
     /// The bot as it is to be written down.
-    pub(super) fn lodger(&self) -> Lodger {
+    pub(in crate::room) fn lodger(&self) -> Lodger {
         Lodger {
             bot: Bot {
                 dance: self.bearing.dancing(),

@@ -14,8 +14,9 @@
 //!    after them: they grow idle, which bots and pets do not, and take a step. The others move out of
 //!    the way or into it as it happens, so somebody may step where the one before them has just left.
 //!    Wired goes off for whoever has walked onto something or off it.
-//! 4. Whoever has been idle for too long leaves, and whoever was told to and has not found the door.
-//! 5. Everybody hears, in one packet, of all who moved.
+//! 4. The [rollers](RollerRules) turn, if it is time for that, and take along what is on them.
+//! 5. Whoever has been idle for too long leaves, and whoever was told to and has not found the door.
+//! 6. Everybody hears, in one packet, of all who moved.
 //!
 //! The order in the third step is where this is stricter than the reference implementation, which
 //! goes by a hash map's.
@@ -54,6 +55,7 @@ mod passage;
 mod renting;
 mod revision;
 mod rights;
+mod rolling;
 mod ruling;
 mod sticking;
 mod survey;
@@ -82,6 +84,7 @@ pub use order::{Force, Order, Shove};
 pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
+pub use rolling::RollerRules;
 pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
@@ -133,6 +136,8 @@ pub struct Settings {
     pub wall_height: i32,
     /// How much furniture it holds.
     pub furniture: Limits,
+    /// How its rollers run.
+    pub rollers: RollerRules,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -162,6 +167,7 @@ impl Default for Settings {
             is_public: false,
             wall_height: -1,
             furniture: Limits::default(),
+            rollers: RollerRules::default(),
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -192,6 +198,7 @@ pub struct Room<C> {
     locks: adorning::Locks,
     /// Signs that people see for a moment.
     signs: Vec<ruling::Signs>,
+    rollers: rolling::Rollers,
     /// How long it has been since the rents were last gone through.
     rents: renting::RentClock,
     /// Who is on their way through a gate.
@@ -246,6 +253,7 @@ impl<C: Client> Room<C> {
             chores: Vec::new(),
             locks: adorning::Locks::new(),
             signs: Vec::new(),
+            rollers: rolling::Rollers::new(),
             rents: renting::RentClock::default(),
             passages: Vec::new(),
             journeys: Vec::new(),
@@ -434,7 +442,7 @@ impl<C: Client> Room<C> {
             self.tell_idle(unit, false);
         }
         if let Some(leap) = walked.leapt {
-            self.tell(packet::leapt(unit, leap.from, leap.to));
+            self.tell(packet::leapt(unit, None, leap.from, leap.to));
         }
         if let Some(record) = resync {
             self.tell(packet::user_status(&[record]));
@@ -475,7 +483,7 @@ impl<C: Client> Room<C> {
                 let walked = visitor.walk(&mut self.ground, to);
                 news.extend(walked.woke.then(|| packet::user_idle(unit, false)));
                 let leap = walked.leapt;
-                news.extend(leap.map(|leap| packet::leapt(unit, leap.from, leap.to)));
+                news.extend(leap.map(|leap| packet::leapt(unit, None, leap.from, leap.to)));
             }
 
             visitor.hurry(cycles);
@@ -728,6 +736,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
             Command::Survey(visit, question) => self.survey(visit, question),
             Command::AllowDiagonals(allowed) => self.ground.allow_diagonals(allowed),
+            Command::SetRollerSpeed(speed) => self.settings.rollers.speed = speed,
             Command::Revise(revision) => self.revise(*revision),
             Command::PlaceBot(visit, bot, at, licence) => self.place_bot(visit, *bot, at, licence),
             Command::MoveBot(visit, bot, to, facing) => self.move_bot(visit, bot, to, facing),
@@ -768,10 +777,12 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_chores(cycles);
         self.run_rents(cycles);
         self.run_signs(cycles);
+        self.run_rollers(cycles);
         self.run_journeys(cycles);
         let before = self.whereabouts_now();
-        let records = self.take_turns(cycles);
+        let mut records = self.take_turns(cycles);
         self.notice_steps(&before);
+        self.turn_rollers(&mut records);
         if let Some(rules) = self.settings.idling {
             self.show_out(Departure::Idle, |visitor| {
                 visitor.rights != Rights::Owner && visitor.idleness.has_outstayed(rules)

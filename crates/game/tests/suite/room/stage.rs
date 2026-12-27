@@ -293,8 +293,16 @@ fn of_pets(header: u16, body: &mut PacketReader<'_>) -> String {
             let [from_x, from_y, x, y, pieces] = std::array::from_fn(|_| body.read_i32().unwrap());
             if pieces == 1 {
                 let id = body.read_i32().unwrap();
-                let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
-                return format!("{id} rolls from {from_x},{from_y} at {from} to {x},{y} at {to}");
+                let [from, to] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
+                let roller = body.read_i32().unwrap();
+                let by = if roller == -1 {
+                    String::new()
+                } else {
+                    format!(" on {roller}")
+                };
+                return format!(
+                    "{id} rolls from {from_x},{from_y} at {from} to {x},{y} at {to}{by}"
+                );
             }
             let [_, _, unit] = std::array::from_fn(|_| body.read_i32().unwrap());
             let [from, to] = std::array::from_fn(|_| body.read_string().unwrap());
@@ -481,7 +489,7 @@ fn profile(id: i32) -> Profile {
     }
 }
 
-pub(super) fn arrival(user: i32, visit: u64, client: &Ear) -> Arrival<Ear> {
+pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C> {
     Arrival {
         by: None,
         visit: VisitId::new(visit),

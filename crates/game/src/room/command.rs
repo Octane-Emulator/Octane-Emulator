@@ -210,6 +210,8 @@ pub enum Command<C> {
     Survey(VisitId, Question),
     /// Whether people may walk diagonally from now on.
     AllowDiagonals(bool),
+    /// How many cycles rollers rest from now on, or `-1` for them to stand still.
+    SetRollerSpeed(i32),
     /// The owner has changed how the room is set up.
     Revise(Box<Revision>),
     /// Somebody puts a bot of theirs in the room. The [`Ledger`](super::Ledger) says what became of

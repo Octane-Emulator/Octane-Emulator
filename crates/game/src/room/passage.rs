@@ -13,7 +13,7 @@ use crate::walking::Status;
 /// Somebody on their way through a gate.
 #[derive(Debug)]
 pub(super) struct Passage {
-    gate: ItemId,
+    pub(super) gate: ItemId,
     at: Position,
     visit: VisitId,
     /// Where they are on their way to: the other side, or `None` as long as they are not in the gate.

@@ -1580,6 +1580,11 @@ impl Store for Memory {
         tables.rooms.get_mut(&room).unwrap().allows_diagonals = are_allowed;
         Ok(())
     }
+    fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
+        self.tables()?.rooms.get_mut(&room).unwrap().roller_speed = speed;
+        Ok(())
+    }
+
     fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {
         self.tables()?.people.insert(room, people);
         Ok(())

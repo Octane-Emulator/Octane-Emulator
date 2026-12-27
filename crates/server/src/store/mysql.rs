@@ -599,6 +599,10 @@ impl Store for MySqlStore {
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
         rooms::allow_diagonals(&mut self.database.conn()?, room, are_allowed)
     }
+    fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
+        rooms::set_roller_speed(&mut self.database.conn()?, room, speed)
+    }
+
     fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {
         rooms::count_people(&mut self.database.conn()?, room, people)
     }

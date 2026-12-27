@@ -8,7 +8,6 @@ use crate::floor::{Direction, Position, height};
 use crate::furniture::wired::Bend;
 
 const MOVEMENTS: Header = Header::new(3999);
-const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
 
 /// How many pieces or people a packet can say of that they do not go the usual way.
@@ -70,17 +69,7 @@ pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, Writ
 ///
 /// None that can come of a few numbers.
 pub(super) fn rolled(slide: &Slide) -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::with_capacity(ROLLED, 56);
-    let (from, to) = (slide.from.0, slide.to.0);
-    for number in [from.x, from.y, to.x, to.y, 1] {
-        packet.write_i32(number.into());
-    }
-    packet.write_i32(slide.id.get());
-    packet.write_string(&height::text(slide.from.1))?;
-    packet.write_string(&height::text(slide.to.1))?;
-    // The roller, which is none.
-    packet.write_i32(-1);
-    Packet::seal(packet)
+    crate::room::packet::rolled(slide.id, slide.from, slide.to, None)
 }
 
 /// Somebody turns, wherever they are.

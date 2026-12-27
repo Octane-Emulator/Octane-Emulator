@@ -228,6 +228,7 @@ impl<C: Client> Room<C> {
         self.moved_from_under(moving, &moved);
         self.ledger.enter(Entry::Changed((&moved).into()));
         self.show_slide(moving, &moved);
+        self.rollers.rest(moved.item.id);
         Ok(())
     }
 }

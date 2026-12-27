@@ -984,16 +984,17 @@ fn what_commands_change_is_written_down() {
 
     let rooms = || {
         hotel.ask(
-            "SELECT GROUP_CONCAT(users_max, ':', move_diagonally ORDER BY id) \
+            "SELECT GROUP_CONCAT(users_max, ':', move_diagonally, ':', roller_speed ORDER BY id) \
              FROM rooms WHERE id IN (50, 51)",
         )
     };
-    assert_eq!(rooms(), "25:1,25:1");
+    assert_eq!(rooms(), "25:1:4,25:1:4");
     hotel.store.set_max_users(50, 40).unwrap();
     hotel.store.allow_diagonals(51, false).unwrap();
-    assert_eq!(rooms(), "40:1,25:0");
+    assert_eq!(rooms(), "40:1:4,25:0:4");
     hotel.store.allow_diagonals(51, true).unwrap();
-    assert_eq!(rooms(), "40:1,25:1");
+    hotel.store.set_roller_speed(50, -1).unwrap();
+    assert_eq!(rooms(), "40:1:-1,25:1:4");
 }
 
 #[test]

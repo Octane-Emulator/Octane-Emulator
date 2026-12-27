@@ -7,7 +7,7 @@ use super::teleport::GLOW;
 use super::{Job, clock::PULSES};
 use crate::floor::Position;
 use crate::furniture::wired::{Deed, Message, UserSource};
-use crate::furniture::{Item, ItemId, Nature, packet as furniture_packet};
+use crate::furniture::{Conduct, Item, ItemId, Nature, packet as furniture_packet};
 use crate::room::adorning::switched;
 use crate::room::chat::{Emotion, Line, Voice};
 use crate::room::ledger::Entry;
@@ -167,6 +167,11 @@ impl<C: Client> Room<C> {
         let definition = &item.definition;
         if matches!(definition.kind.nature, Nature::Wired(_)) {
             self.flash(id);
+            return;
+        }
+        if definition.kind.conduct == Conduct::SetPace {
+            self.turn_dial(id, backwards, true);
+            self.happen(Event::new(Cause::Changed, who).with(id).by_wired());
             return;
         }
         let states = definition.states;

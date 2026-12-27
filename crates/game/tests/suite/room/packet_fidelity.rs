@@ -253,7 +253,7 @@ fn what_somebody_does_is_told_as_the_emulator_tells_it() {
             "action" => packet::action(unit, line.read()),
             "leapt" => {
                 let from = (line.position(), line.read());
-                packet::leapt(unit, from, (line.position(), line.read()))
+                packet::leapt(unit, None, from, (line.position(), line.read()))
             }
             other => panic!("no such line: {other}"),
         };

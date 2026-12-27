@@ -333,7 +333,8 @@ impl<C: Client> Room<C> {
     }
 
     /// Puts somebody somewhere with what they are on.
-    fn ride(&mut self, who: Who, to: Position, z: f64) {
+    pub(in crate::room) fn ride(&mut self, who: Who, to: Position, z: f64) {
+        self.rollers.carry(who);
         let Some(unit) = self.unit_of_mut(who) else {
             return;
         };

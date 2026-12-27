@@ -28,7 +28,7 @@ pub use room::{
     Adorning, Answer, Arrival, Census, ChatRules, Client, Command, Departure, Dimming, Ears,
     Emotion, Encounter, Entry, ExactSpot, Force, Handling, IdleChoice, IdleRules, Keys, Lead,
     Ledger, Level, Licence, Line, Objection, Order, Placement, Presence, Profile, Purpose,
-    Question, Rights, Room, Settings, Shove, Survey, Tool, Understanding, VisitId, Voice,
-    WiredPass, WiredRules, Writing,
+    Question, Rights, RollerRules, Room, Settings, Shove, Survey, Tool, Understanding, VisitId,
+    Voice, WiredPass, WiredRules, Writing,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

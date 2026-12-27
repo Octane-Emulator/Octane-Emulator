@@ -58,7 +58,7 @@ impl<C: Client> Room<C> {
         self.tell(packet);
     }
 
-    fn gender_of(&self, who: Who) -> Option<Gender> {
+    pub(super) fn gender_of(&self, who: Who) -> Option<Gender> {
         match who {
             Who::Visitor(visit) => self.visitor(visit).map(|visitor| visitor.profile.gender),
             Who::Bot(bot) => {
@@ -77,6 +77,17 @@ impl<C: Client> Room<C> {
         if from == to || left == entered {
             return;
         }
+        self.change_footing(who, from, left, entered);
+    }
+
+    /// Somebody has stepped off something, or onto something else, or both.
+    pub(super) fn change_footing(
+        &mut self,
+        who: Who,
+        from: Position,
+        left: Option<ItemId>,
+        entered: Option<ItemId>,
+    ) {
         if let Some(left) = left {
             self.step_off(who, left, from);
         }
@@ -147,7 +158,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Everybody but pets who is on one of these squares, with where that is.
-    fn people_on(&self, squares: &[Position]) -> Vec<(Who, Position)> {
+    pub(super) fn people_on(&self, squares: &[Position]) -> Vec<(Who, Position)> {
         let people = self.visitors.iter();
         let people = people.map(|v| (Who::Visitor(v.visit), v.unit.position()));
         let bots = self.residents.iter();
@@ -207,7 +218,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Has a plate go down or up, by who is on it. Everybody is told, whether that is news or not.
-    fn press_down(&mut self, id: ItemId) {
+    pub(super) fn press_down(&mut self, id: ItemId) {
         let Some(plate) = self.ground.arrangement.floor_item(id) else {
             return;
         };

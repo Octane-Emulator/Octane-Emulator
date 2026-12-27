@@ -116,6 +116,7 @@ pub fn room(id: i32) -> RoomRecord {
         moderation: Moderation::default(),
         allows_walkthrough: true,
         allows_diagonals: true,
+        roller_speed: 4,
         allows_underpass: false,
         leaves_by_door: true,
         idling: Idling::default(),

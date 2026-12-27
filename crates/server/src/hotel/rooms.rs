@@ -15,8 +15,8 @@ use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
-    Arrangement, Arrival, ChatRules, Command, Departure, ItemId, Layout, Pace, Room, Rules,
-    Settings, VisitId, WiredRules,
+    Arrangement, Arrival, ChatRules, Command, Departure, ItemId, Layout, Pace, RollerRules, Room,
+    Rules, Settings, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -954,6 +954,10 @@ fn settings(room: &RoomRecord, banned_words: Vec<String>, house: &House) -> Sett
         idling: Some(house.idling.with_choice(room.idling.choice())),
         wall_height: room.wall_height,
         furniture: house.furniture,
+        rollers: RollerRules {
+            speed: room.roller_speed,
+            carries: house.rollers_carry,
+        },
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {

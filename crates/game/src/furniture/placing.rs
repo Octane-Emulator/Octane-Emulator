@@ -6,7 +6,7 @@
 
 use super::arrangement::Arrangement;
 use super::item::{FloorItem, Item, ItemId, footprint};
-use super::kind::Helper;
+use super::kind::{Helper, Nature};
 use crate::floor::{Direction, Layout, Position, Tile, TileState, height};
 use crate::walking::Occupied;
 
@@ -28,6 +28,8 @@ pub struct Limits {
     pub under_people: bool,
     /// Whether what two people lock together has to belong to one of them.
     pub locks_need_owner: bool,
+    /// Whether rollers may go on top of things and under them, and lift what they take along.
+    pub rollers_are_free: bool,
 }
 
 impl Default for Limits {
@@ -40,6 +42,7 @@ impl Default for Limits {
             notes: 200,
             under_people: false,
             locks_need_owner: false,
+            rollers_are_free: false,
         }
     }
 }
@@ -168,7 +171,7 @@ impl Site<'_> {
             tiles.push(tile);
         }
 
-        if self.is_stopped(item, &tiles) {
+        if self.is_stopped(item, &tiles) || !self.is_bare_for(item, &tiles) {
             return Some(Obstacle::NoRoom);
         }
 
@@ -231,6 +234,9 @@ impl Site<'_> {
         let tiles = self.tiles(item, position, rotation)?;
 
         if item.definition.kind.helper.is_none() {
+            if !self.is_bare_for(item, &tiles) {
+                return Err(Refusal::NoSpace);
+            }
             for tile in &tiles {
                 self.check_free(item, tile)?;
                 let top = self.arrangement.top(tile.position(), None);
@@ -274,7 +280,7 @@ impl Site<'_> {
                     self.check_room_on(item, tile)?;
                 }
             }
-            if self.is_stopped(item, &tiles) {
+            if self.is_stopped(item, &tiles) || !self.is_bare_for(item, &tiles) {
                 return Err(Refusal::NoSpace);
             }
         }
@@ -341,6 +347,16 @@ impl Site<'_> {
         self.passage.is_some_and(|passage| {
             id != moving.id && passage.through.has(id) && !passage.stopped_by.has(id)
         })
+    }
+
+    /// Whether these squares have nothing on them, if that is what this takes. A roller goes on the floor itself.
+    fn is_bare_for(&self, item: &Item, tiles: &[&Tile]) -> bool {
+        self.limits.rollers_are_free
+            || item.definition.kind.nature != Nature::Roller
+            || tiles.iter().all(|tile| {
+                let mut there = self.arrangement.at(tile.position());
+                there.all(|other| other.item.id == item.id || self.is_passed(item, other))
+            })
     }
 
     /// Whether there is something on any of these squares that a piece cannot be on a square with.
