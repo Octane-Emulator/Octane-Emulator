@@ -25,6 +25,7 @@ mod pets;
 mod regime;
 mod rooms;
 mod settings;
+mod trade;
 mod wired;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -49,6 +50,7 @@ use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
+use crate::purse::Verdict;
 use crate::room::door::PasswordTries;
 use crate::room::estate::Founding;
 use crate::room::line::Lines;
@@ -56,7 +58,9 @@ use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::store::{Desk, Login, Store, StoreError};
+use crate::trade::Trade;
 pub use belongings::Belongings;
+pub use command::Trader;
 pub use estate::Cleared;
 use friends::Searches;
 pub use letters::Answer;
@@ -271,6 +275,16 @@ pub enum Message {
     },
     /// Something has become of money.
     Money(News),
+    /// Somebody who is not in the hotel, and is to be let trade or not, has been looked up: which user
+    /// they are, and of which rank.
+    TraderFound(Trader, Result<Option<(i32, i32)>, StoreError>),
+    /// The database is done with a trade.
+    Traded {
+        /// Which.
+        trade: Box<Trade>,
+        /// What came of it.
+        verdict: Result<Verdict, StoreError>,
+    },
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
         /// Which room.
@@ -402,6 +416,8 @@ pub struct Hotel {
     opened_at: Instant,
     /// When what is too old is thrown away.
     cleans_at: Instant,
+    /// Everybody who trades.
+    trades: Vec<Trade>,
     /// When everybody is next given what for.
     paydays: Vec<Payday>,
     /// When it closes by itself, if somebody has said that it is to.
@@ -438,6 +454,7 @@ impl Hotel {
             census: Arc::default(),
             catalogue: Arc::new(knowledge.catalogue),
             lines: Lines::new(house.holds_places_for),
+            trades: Vec::new(),
             paydays: paydays(&house.money.payouts, Instant::now()),
             house,
             inbox,
@@ -575,7 +592,9 @@ impl Hotel {
             } => self.written((from, to), text, at, kept),
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Money(news) => self.money_moved(news),
-            Message::Entered { room, entry } => self.entered(room, entry),
+            Message::TraderFound(trader, them) => self.trader_found(&trader, them),
+            Message::Traded { trade, verdict } => self.traded(&trade, verdict),
+            Message::Entered { room, entry } => self.entered(room, entry, now),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
                 id,
@@ -729,6 +748,7 @@ impl Hotel {
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),
+            Request::Trade(request) => self.see_to_trade(id, request, now),
             Request::Money(request) => self.see_to_money(id, request),
             Request::Navigator(request) => self.navigate(id, request, now),
         }

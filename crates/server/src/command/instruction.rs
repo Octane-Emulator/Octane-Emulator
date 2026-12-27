@@ -2,6 +2,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[expect(missing_docs, reason = "each is named after what is typed for it")]
 pub enum Verb {
+    AllowTrading,
     About,
     Afk,
     Alert,
@@ -124,7 +125,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 75] = [
+pub(super) static ALL: [Instruction; 76] = [
     anybody(
         Verb::About,
         None,
@@ -138,6 +139,12 @@ pub(super) static ALL: [Instruction; 75] = [
         "AfkCommand",
     ),
     permitted!(Alert, "cmd_alert", "alert;warning", "AlertCommand"),
+    permitted!(
+        AllowTrading,
+        "cmd_allow_trading",
+        "tradelock;blocktrading;disabletrade",
+        "AllowTradingCommand"
+    ),
     permitted!(
         BlockAlerts,
         "cmd_blockalert",

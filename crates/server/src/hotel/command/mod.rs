@@ -12,6 +12,7 @@ mod order;
 mod pets;
 mod running;
 mod telling;
+mod trading;
 
 use money::{Crowd, Kind};
 use polaris_game::{Command, Order, Rights, VisitId};
@@ -29,7 +30,7 @@ const DECORATES: &str = "acc_placefurni";
 
 /// Somebody who has typed something, as they were then.
 #[derive(Debug, Clone)]
-struct Typist {
+pub(super) struct Typist {
     id: ConnectionId,
     user: i32,
     name: String,
@@ -148,6 +149,7 @@ impl Hotel {
             Verb::Coordinates => return self.tell_where(by, typed),
             Verb::Ping => self.tell_latency(by),
             Verb::StaffOnline => self.tell_staff(by, typed),
+            Verb::AllowTrading => self.allow_trading(by, typed),
             Verb::BlockAlerts => self.block_alerts(by),
             Verb::ChatColour => self.colour_chat(by, typed, now),
             Verb::Alert => self.alert(by, typed),
@@ -308,4 +310,15 @@ impl Hotel {
 /// A number somebody has typed.
 fn number(typed: Option<&str>) -> Option<i32> {
     typed?.parse().ok()
+}
+
+/// Somebody who is to be let trade, or not any more.
+#[derive(Debug, Clone)]
+pub struct Trader {
+    /// Who says so.
+    by: Typist,
+    /// What was typed for a name.
+    name: String,
+    /// Whether they may.
+    is_allowed: bool,
 }

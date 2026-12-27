@@ -360,6 +360,13 @@ impl Hotel {
 
     /// Exchanges everything somebody has in no room that is worth something.
     pub(super) fn exchange_all(&mut self, id: ConnectionId) {
+        let user = self.guest(id).map(|guest| guest.account.id);
+        if user.is_some_and(|user| self.is_trading(user)) {
+            let text = self
+                .texts
+                .say("generic.cannot_do_that", "You cannot do that!");
+            return self.notify(id, text);
+        }
         let care = &self.house.money;
         let guest = self
             .sessions

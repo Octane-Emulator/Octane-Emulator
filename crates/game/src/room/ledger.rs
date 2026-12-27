@@ -2,6 +2,7 @@
 
 use super::bot::BotEntry;
 use super::pet::PetEntry;
+use super::rights::Rights;
 use super::visitor::VisitId;
 use crate::furniture::wired::Setup;
 use crate::furniture::{Item, ItemId, Record};
@@ -13,6 +14,17 @@ use crate::furniture::{Item, ItemId, Record};
 pub trait Ledger: Send + 'static {
     /// Takes an entry. Must not wait: the whole room does, for as long as this takes.
     fn enter(&self, entry: Entry);
+}
+
+/// Somebody in the room, for whoever is looking for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Encounter {
+    /// As what the hotel knows them.
+    pub visit: VisitId,
+    /// The number they go by in the room.
+    pub unit: i32,
+    /// What they may do there.
+    pub rights: Rights,
 }
 
 /// Something that happened to a piece of furniture, a bot or a pet.
@@ -29,6 +41,8 @@ pub enum Entry {
     /// Somebody has given up what was theirs by [`Command::GiveUp`](super::Command::GiveUp). It is out
     /// of the room, and nowhere else yet.
     GivenUp(VisitId, Box<Item>),
+    /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.
+    Met(Encounter, Option<Encounter>),
     /// Everybody who is awake, as was asked for with this number.
     Awake(u32, Vec<i32>),
     /// These were taken out all at once, and are back with their owner: they all have the same.

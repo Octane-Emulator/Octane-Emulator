@@ -23,6 +23,7 @@ use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
 use crate::room::estate::EstateCare;
+use crate::trade::TradeCare;
 use crate::wired::WiredCare;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
@@ -147,6 +148,8 @@ pub struct House {
     pub friends: FriendCare,
     /// What holds for money.
     pub money: MoneyCare,
+    /// How people trade.
+    pub trading: TradeCare,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
 }
@@ -184,6 +187,13 @@ impl House {
             notices: settings.flag("bubblealerts.enabled", false),
             trading_is_earned: settings.flag("hotel.talenttrack.enabled", false)
                 && settings.flag("hotel.trading.requires.perk", false),
+            trading: TradeCare {
+                is_open: settings.flag("hotel.trading.enabled", false),
+                is_logged: settings.flag("hotel.log.trades", false),
+                pays_out_credits: settings.flag("redeem.currency.trade", false),
+                minds_blocks: settings.flag("hotel.blocked.users.refuse.contact.enabled", false),
+                ..TradeCare::default()
+            },
             daily_respects: settings.number("hotel.daily.respect", 0),
             furniture: FurnitureLimits {
                 total: settings.number("hotel.room.furni.max", 8000),

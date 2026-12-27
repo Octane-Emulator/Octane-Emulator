@@ -24,5 +24,6 @@ mod pets;
 mod regime;
 mod rooms;
 mod settings;
+mod trading;
 mod wired;
 mod world;

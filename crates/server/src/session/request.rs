@@ -15,6 +15,7 @@ use super::letters::{self, LetterRequest};
 use super::money::MoneyRequest;
 use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
+use super::trade::TradeRequest;
 use crate::chat::{Said, Tone};
 use crate::wired::form;
 
@@ -238,6 +239,8 @@ pub enum Request {
     Letters(LetterRequest),
     /// It asks something about who may do what in a room.
     Regime(RegimeRequest),
+    /// Something about a trade.
+    Trade(TradeRequest),
     /// Something about money.
     Money(MoneyRequest),
     /// It wants something for its navigator.
@@ -384,6 +387,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = LetterRequest::read(header, body)? {
         return Ok(Some(Request::Letters(request)));
+    }
+    if let Some(request) = TradeRequest::read(header, body)? {
+        return Ok(Some(Request::Trade(request)));
     }
     if let Some(request) = MoneyRequest::read(header, body)? {
         return Ok(Some(Request::Money(request)));

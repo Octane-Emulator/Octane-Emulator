@@ -56,7 +56,7 @@ use tracing::error;
 pub use chat::{ChatRules, Ears, Emotion, Line, Presence, Voice};
 pub use command::{Arrival, Command, Placement, Purpose};
 pub use idle::{IdleChoice, IdleRules};
-pub use ledger::{Entry, Ledger};
+pub use ledger::{Encounter, Entry, Ledger};
 pub use order::{Force, Order, Shove};
 pub use profile::Profile;
 pub use revision::Revision;
@@ -463,6 +463,42 @@ impl<C: Client> Room<C> {
         self.visitors.iter().find(|visitor| visitor.visit == visit)
     }
 
+    /// Looks for whoever goes by a number, for somebody else.
+    fn meet(&self, visit: VisitId, unit: i32) {
+        let encounter = |visitor: &Visitor<C>| Encounter {
+            visit: visitor.visit,
+            unit: visitor.unit.id(),
+            rights: visitor.rights,
+        };
+        let Some(by) = self.visitor(visit).map(encounter) else {
+            return;
+        };
+        if by.unit != unit {
+            let mut others = self.visitors.iter();
+            let other = others.find(|visitor| visitor.unit.id() == unit);
+            self.ledger.enter(Entry::Met(by, other.map(encounter)));
+        }
+    }
+
+    /// Has the clients see that somebody is trading, or not any more. Whoever walks is seen to begin
+    /// it at their next step.
+    fn show_trading(&mut self, visit: VisitId, is_trading: bool) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        let unit = &mut visitor.unit;
+        if is_trading {
+            unit.set_status(Status::Trading, "");
+            if unit.is_walking() {
+                return;
+            }
+        } else {
+            unit.clear_status(Status::Trading);
+        }
+        let record = unit.announce();
+        self.tell(packet::user_status(&[record]));
+    }
+
     /// Writes down who is awake.
     fn count_awake(&self, number: u32) {
         let awake = self.visitors.iter().filter(|v| !v.idleness.is_asleep());
@@ -534,6 +570,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::PickUp(visit, item) => self.pick_up(visit, item),
             Command::GiveUp(visit, item, purpose) => self.give_up(visit, item, purpose),
             Command::CountAwake(number) => self.count_awake(number),
+            Command::Meet(visit, unit) => self.meet(visit, unit),
+            Command::Trade(visit, is_trading) => self.show_trading(visit, is_trading),
             Command::Use(visit, item) => self.use_item(visit, item),
             Command::Click(visit, item) => self.click(visit, item),
             Command::OpenBox(visit, item) => self.open_box(visit, item),

@@ -26,6 +26,7 @@ use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
+use crate::trade::{self, Deal};
 
 /// Answers from the hotel's database.
 #[derive(Debug, Clone)]
@@ -147,6 +148,20 @@ impl Store for MySqlStore {
 
     fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError> {
         money::exchange(&mut self.database.conn()?, item, booking)
+    }
+
+    fn trade(&self, deal: &Deal) -> Result<Verdict, StoreError> {
+        trade::table::trade(&mut self.database.conn()?, deal)
+    }
+
+    fn allow_trading(&self, user: i32, is_allowed: bool) -> Result<(), StoreError> {
+        let (may, locks) = if is_allowed { ("1", 0) } else { ("0", 1) };
+        self.database.conn()?.exec_drop(
+            "UPDATE users_settings SET can_trade = ?, tradelock_amount = tradelock_amount + ? \
+             WHERE user_id = ?",
+            (may, locks, user),
+        )?;
+        Ok(())
     }
 
     fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError> {

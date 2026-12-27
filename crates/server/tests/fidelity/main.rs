@@ -22,6 +22,7 @@ mod navigator;
 mod pets;
 mod regime;
 mod settings;
+mod trade;
 mod wired;
 
 use std::collections::HashMap;

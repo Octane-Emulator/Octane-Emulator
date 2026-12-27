@@ -120,7 +120,7 @@ pub(super) struct Visit {
     /// Who they are.
     user: i32,
     /// Which room.
-    room: i32,
+    pub(super) room: i32,
     /// When they came, in seconds since 1970.
     since: i64,
 }
@@ -773,6 +773,7 @@ impl Hotel {
 
     /// Wherever somebody was, they are at the front of the hotel now. Their client is not told.
     pub(super) fn step_out(&mut self, id: ConnectionId) {
+        self.stop_trading(id);
         let inside = self.whereabouts(id);
         if let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) {
             guest.place = Place::Front;
@@ -790,6 +791,9 @@ impl Hotel {
         };
         write_down_exit(&self.desk, ended, now);
         let Visit { id, room, .. } = ended;
+        if self.whereabouts(id).is_some_and(|(_, now)| now == visit) {
+            self.stop_trading(id);
+        }
         let was_there = self.see_out(id, visit, why);
         if was_there {
             self.tell_friends(id);

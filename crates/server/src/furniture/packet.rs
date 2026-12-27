@@ -138,12 +138,41 @@ fn write_item(
     packet.write_i32(-1);
     if definition.mount == Mount::Floor {
         packet.write_string("")?;
-        packet.write_i32(match article.category {
-            Category::Song => song(&item.state),
-            _ => 1,
-        });
+        packet.write_i32(extra(item, article));
     }
     Ok(())
+}
+
+/// Something that is offered in a trade.
+pub(crate) fn write_offered(
+    packet: &mut PacketWriter,
+    item: &Item,
+    article: &Article,
+) -> Result<(), WriteError> {
+    let is_on_floor = item.definition.mount == Mount::Floor;
+    packet.write_i32(item.id.get());
+    packet.write_string(if is_on_floor { "S" } else { "I" })?;
+    packet.write_i32(item.id.get());
+    packet.write_i32(item.definition.sprite);
+    packet.write_i32(article.category.number());
+    packet.write_bool(article.is_stackable && item.limited.is_none());
+    write_state(packet, item, article.category)?;
+    // When it was made: day, month and year.
+    for _ in 0..3 {
+        packet.write_i32(0);
+    }
+    if is_on_floor {
+        packet.write_i32(extra(item, article));
+    }
+    Ok(())
+}
+
+/// What there is to know about something for the floor besides its state.
+fn extra(item: &Item, article: &Article) -> i32 {
+    match article.category {
+        Category::Song => song(&item.state),
+        _ => 1,
+    }
 }
 
 /// The state of a piece, which an inventory shows of some that a room does not.

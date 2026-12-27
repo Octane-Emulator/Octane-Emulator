@@ -46,6 +46,7 @@ pub mod sample;
 pub mod server;
 pub mod session;
 pub mod store;
+pub mod trade;
 pub mod wired;
 
 pub use hotel::Hotel;

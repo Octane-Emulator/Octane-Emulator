@@ -97,6 +97,7 @@ impl Hotel {
             }
             Entry::Changed(_)
             | Entry::Awake(..)
+            | Entry::Met(..)
             | Entry::Wired(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}

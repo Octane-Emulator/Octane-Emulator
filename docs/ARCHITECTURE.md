@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport | **done**, 63 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 316 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 318 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 430 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 444 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -491,6 +491,28 @@ what somebody loses is something they have received, below zero.
 
 Not here yet: `:rewardpoints`, and what plugins may do to a payment.
 
+## Trading
+
+Two people in a room swap furniture. The hotel has the table between them, in
+[`trade/`](../crates/server/src/trade/mod.rs), as it has what everybody owns; the room only says who goes by the
+number a client clicked on and what rights both have, and shows that they trade.
+
+What is on the table stays in its owner's inventory, marked as being on its way somewhere, as something is that is
+being put in a room. So it is lost with nothing: whoever leaves simply still has it. Once both have accepted and
+confirmed, it is in neither inventory until the database has done all of it or nothing.
+
+What looks odd and is the emulator's: whoever has just come in has to wait ten seconds before they begin a trade;
+when something is not there any more, the client is told the number of the unit where it is told that of the user
+otherwise; and confirming looks the same to the client as accepting.
+
+| | The emulator | Here |
+|---|---|---|
+| The order of what somebody gets | any | that in which it was put on the table |
+| A trade that cannot be finished, while one of the two leaves | the room waits for it | they are gone, and what is theirs is there when they come back |
+| `:tradelock` on somebody who is in the hotel | is saved when they leave | is saved at once |
+
+Not here yet: trades with chests and by contract, which are wired, and locks that a sanction puts on somebody.
+
 ## The database of a hotel that already exists
 
 Two structures have to work: the one the emulator's migrations leave, and the one of a hotel that has run for
@@ -733,7 +755,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 75 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 76 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -775,8 +797,7 @@ told the same, but for this:
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
 Not here yet, and said aloud until then: what gives and takes badges and furniture; rollers; bans, `:userinfo`, and what else is the moderators'; `:mimic`, `:transform` and `:control`; what
-has the shop and other unwritten parts read anew; and stopping trades before the hotel
-closes, as there are none.
+has the shop and other unwritten parts read anew.
 
 ## Bots
 

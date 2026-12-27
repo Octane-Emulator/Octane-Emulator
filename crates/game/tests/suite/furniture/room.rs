@@ -282,6 +282,39 @@ fn people_give_up_only_what_is_theirs_and_will_do() {
     assert_eq!(ear.take(), [2703, 558], "it is gone for everybody");
 }
 
+#[test]
+fn a_room_knows_who_goes_by_a_number() {
+    let (mut room, pages) = room_with(Arrangement::default(), Limits::default());
+    let (one, _) = enter(&mut room, 1, Rights::Owner);
+    let (two, _) = enter(&mut room, 2, Rights::None);
+    room.apply(Command::Meet(one, 1));
+    let entries = pages.take();
+    let [Entry::Met(by, Some(other))] = entries.as_slice() else {
+        panic!("they are both there: {entries:?}");
+    };
+    assert_eq!((by.visit, by.rights), (one, Rights::Owner));
+    assert_eq!(
+        (other.visit, other.unit, other.rights),
+        (two, 1, Rights::None)
+    );
+
+    room.apply(Command::Meet(two, 9));
+    assert!(matches!(pages.take().as_slice(), [Entry::Met(by, None)] if by.visit == two));
+    room.apply(Command::Meet(two, 1));
+    assert_eq!(pages.take(), [], "nobody meets themselves");
+}
+
+#[test]
+fn a_room_sees_who_trades() {
+    let (mut room, _) = room_with(Arrangement::default(), Limits::default());
+    let (visit, ear) = enter(&mut room, 1, Rights::Owner);
+    ear.take();
+    room.apply(Command::Trade(visit, true));
+    assert_eq!(ear.take(), [1640]);
+    room.apply(Command::Trade(visit, false));
+    assert_eq!(ear.take(), [1640]);
+}
+
 /// A room of things on the floor and on a wall, some of them user 1's and some of them user 2's, and
 /// a note of either.
 fn cluttered() -> Arrangement {

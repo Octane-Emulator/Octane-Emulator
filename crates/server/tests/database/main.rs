@@ -22,6 +22,7 @@ mod pets;
 mod regime;
 mod settings;
 mod tables;
+mod trading;
 mod wired;
 
 use std::sync::Barrier;

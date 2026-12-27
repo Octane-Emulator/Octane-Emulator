@@ -11,6 +11,7 @@ mod money;
 mod navigator;
 mod regime;
 mod request;
+mod trade;
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -32,6 +33,7 @@ pub use navigator::NavigatorRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
+pub use trade::TradeRequest;
 
 use crate::account::Account;
 use crate::chat::Pace;
@@ -102,6 +104,8 @@ pub(crate) struct Guest {
     pub(crate) invitation: Option<Invitation>,
     /// When they last looked for people.
     pub(crate) searched_at: Option<Instant>,
+    /// When they last began a trade, or else came in.
+    pub(crate) traded_at: Instant,
     /// When they last wrote to a friend.
     pub(crate) wrote_at: Option<Instant>,
 }
@@ -123,6 +127,7 @@ impl Guest {
             waits_at: None,
             invitation: None,
             searched_at: None,
+            traded_at: Instant::now(),
             wrote_at: None,
         }
     }

@@ -114,6 +114,11 @@ pub enum Command<C> {
     GiveUp(VisitId, ItemId, Purpose),
     /// Says who is awake, by [`Entry::Awake`](super::Entry::Awake) with the same number.
     CountAwake(u32),
+    /// Looks for whoever goes by a number in the room, who is not who asks, and says what both are to
+    /// it: [`Entry::Met`](super::Entry::Met).
+    Meet(VisitId, i32),
+    /// Has the clients see that somebody is trading, or is not any more.
+    Trade(VisitId, bool),
     /// Somebody uses something.
     Use(VisitId, ItemId),
     /// Somebody clicks something, whether they may use it or not.

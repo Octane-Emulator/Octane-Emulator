@@ -25,6 +25,7 @@ use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
 use polaris_server::sample;
 use polaris_server::store::{Caller, Login, Store, StoreError};
+use polaris_server::trade::Deal;
 use polaris_session::Ticket;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
@@ -112,6 +113,10 @@ pub(crate) struct Tables {
     pub(crate) people: BTreeMap<i32, i32>,
     /// What users have who do not have what their account says, by user and currency.
     pub(crate) money: BTreeMap<(i32, i32), i32>,
+    /// Everything that was to change hands, whether it did or not.
+    pub(crate) deals: Vec<Deal>,
+    /// Who was let trade, or not any more.
+    pub(crate) traders: BTreeMap<i32, bool>,
     /// Every booking there was.
     pub(crate) bookings: Vec<Booking>,
     /// Whether it answers at all.
@@ -391,6 +396,39 @@ impl Store for Memory {
             tables.furniture.remove(&item);
         }
         Ok(verdict)
+    }
+
+    fn trade(&self, deal: &Deal) -> Result<Verdict, StoreError> {
+        let mut tables = self.tables.lock().unwrap();
+        let [one, two] = &deal.parties;
+        for (from, to) in [(one, two), (two, one)] {
+            for (item, _) in &from.gives {
+                let stored = tables.furniture.get(item);
+                if to.user == from.user || stored.is_none_or(|stored| stored.owner != from.user) {
+                    return Ok(Verdict::Refused(0));
+                }
+            }
+        }
+        let verdict = tables.book_money(&deal.bookings(1));
+        if matches!(verdict, Verdict::Done(_)) {
+            for (from, to) in [(one, two), (two, one)] {
+                for (item, credits) in &from.gives {
+                    if *credits > 0 {
+                        tables.furniture.remove(item);
+                    } else {
+                        tables.furniture.get_mut(item).unwrap().owner = to.user;
+                    }
+                }
+            }
+        }
+        tables.deals.push(deal.clone());
+        Ok(verdict)
+    }
+
+    fn allow_trading(&self, user: i32, is_allowed: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables.lock().unwrap();
+        tables.traders.insert(user, is_allowed);
+        Ok(())
     }
 
     fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError> {

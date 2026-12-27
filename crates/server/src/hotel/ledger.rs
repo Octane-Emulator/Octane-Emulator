@@ -9,6 +9,7 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
 use polaris_game::{Entry, Ledger};
 
+use super::Moment;
 use super::{Hotel, Message};
 use crate::store::Desk;
 use crate::wired::stored;
@@ -40,11 +41,12 @@ impl Ledger for Books {
 
 impl Hotel {
     /// A room has written something down.
-    pub(super) fn entered(&mut self, room: i32, entry: Entry) {
+    pub(super) fn entered(&mut self, room: i32, entry: Entry, now: Moment) {
         write_down(&self.desk, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
             Entry::Pet(entry) => self.pet_entered(room, entry),
+            Entry::Met(by, other) => self.met(by, other, now),
             Entry::Awake(number, users) => self.are_awake(number, &users),
             entry => self.furniture_entered(entry),
         }
@@ -108,6 +110,7 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         Entry::Refused(..)
         | Entry::GivenUp(..)
         | Entry::Awake(..)
+        | Entry::Met(..)
         | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
         | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..)) => {}
     }

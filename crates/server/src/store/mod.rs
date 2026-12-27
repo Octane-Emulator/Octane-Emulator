@@ -36,6 +36,7 @@ use crate::purse::{Booking, Verdict};
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
+use crate::trade::Deal;
 
 /// Where somebody is calling from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -145,6 +146,21 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database does not take it.
     fn exchange(&self, item: i32, booking: &Booking) -> Result<Verdict, StoreError>;
+
+    /// Has furniture change hands, all of it or nothing. It is refused when any of it is not whose it
+    /// was, or somebody would have too much by it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn trade(&self, deal: &Deal) -> Result<Verdict, StoreError>;
+
+    /// Notes whether somebody may trade.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn allow_trading(&self, user: i32, is_allowed: bool) -> Result<(), StoreError>;
 
     /// Which user is called this, and their rank.
     ///

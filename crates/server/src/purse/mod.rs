@@ -97,7 +97,7 @@ impl Purse {
 pub enum Name {
     /// One nobody has had before, behind this, and with something behind it for each of those that are
     /// booked together.
-    New(String, &'static str),
+    New(String, String),
     /// This one, for what can only be booked once.
     Only(String),
 }
@@ -135,7 +135,7 @@ impl Booking {
             format!("currency:{user}:{}", currency.get())
         };
         Self {
-            name: Name::New(name, ""),
+            name: Name::New(name, String::new()),
             user,
             by: user,
             what: match (currency == Currency::CREDITS, amount > 0) {
@@ -162,7 +162,7 @@ impl Booking {
         staff: i32,
     ) -> Self {
         Self {
-            name: Name::New(format!("{command}:{staff}"), ""),
+            name: Name::New(format!("{command}:{staff}"), String::new()),
             by: staff,
             ..Self::grant(user, currency, amount, &format!("command.{command}"))
         }
@@ -180,11 +180,24 @@ impl Booking {
         }
     }
 
+    /// Credits for somebody who has traded for furniture that stood for them, by what the trade is
+    /// written down as.
+    #[must_use]
+    pub fn for_trade(user: i32, from: i32, credits: i32, log: u64) -> Self {
+        Self {
+            name: Name::New("room-trade".to_owned(), format!(":recipient:{user}")),
+            by: from,
+            what: "trade_credit_conversion",
+            note: format!("tradeId={log}"),
+            ..Self::grant(user, Currency::CREDITS, credits, "room.trade.credit_furni")
+        }
+    }
+
     /// Both sides of what one pays the other.
     #[must_use]
     pub fn payment(from: i32, to: i32, currency: Currency, amount: i32) -> [Self; 2] {
-        let side = |user, amount: i32, suffix, what, note| Self {
-            name: Name::New(format!("cmd_pay:{from}"), suffix),
+        let side = |user, amount: i32, suffix: &str, what, note| Self {
+            name: Name::New(format!("cmd_pay:{from}"), suffix.to_owned()),
             by: from,
             what,
             note,
