@@ -18,8 +18,8 @@ The reference is the emulator's `dev` at `3b10d6a3`, which is what every golden 
 
 ## Done last
 
-The doorbell and the line before a full room ("Before the door of a room" in ARCHITECTURE.md), which was the last
-part of rooms. Before that rights, kicks, bans and mutes.
+Friends ("Friends" in ARCHITECTURE.md), without what they write to each other. Before that
+the doorbell and the line before a full room ("Before the door of a room"), which was the last part of rooms.
 
 ## In progress
 
@@ -28,10 +28,11 @@ Files with the emulator's answers that are made and agree, and that somebody who
 `include_str!`, as `settings.rs` does. Until then the variable holds the test to a file anywhere:
 
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
+- `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 
 ## Next, as proposed
 
-1. Friends and messages.
+1. What friends write to each other: 3567, 9416, 1276, 4087, 4085 and 4900 to 4903.
 2. Money, the shop and trading. Everything that pays out waits for this.
 3. Guilds and their forums (`badge` can draw theirs already).
 4. Moderation and housekeeping.

@@ -14,6 +14,7 @@
 mod bots;
 mod estate;
 mod fixture;
+mod friends;
 mod navigator;
 mod pets;
 mod regime;

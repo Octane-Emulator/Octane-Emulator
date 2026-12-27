@@ -14,6 +14,7 @@ use crate::account::{Ban, Ranks, table as accounts};
 use crate::bot::{Visitor, table as bots};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::command::{self, table as commands};
+use crate::friend::{Asker, Friend, Person, Prospect, Whom, table as friends};
 use crate::furniture::{Article, StoredItem, table as furniture};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Whereabouts, table as pets};
@@ -255,6 +256,62 @@ impl Store for MySqlStore {
         text_size: Option<i32>,
     ) -> Result<(), StoreError> {
         chat::choose_bubble(&mut self.database.conn()?, user, bubble, text_size)
+    }
+
+    fn askers(&self, user: i32) -> Result<Vec<Asker>, StoreError> {
+        friends::askers(&mut self.database.conn()?, user)
+    }
+
+    fn prospect(&self, whom: &Whom, asker: i32) -> Result<Option<Prospect>, StoreError> {
+        friends::prospect(&mut self.database.conn()?, whom, asker)
+    }
+
+    fn ask_for_friendship(&self, asker: i32, user: i32) -> Result<(), StoreError> {
+        friends::ask(&mut self.database.conn()?, asker, user)
+    }
+
+    fn befriend(&self, asker: i32, acceptor: i32, now: i64) -> Result<bool, StoreError> {
+        friends::befriend(&mut self.database.conn()?, asker, acceptor, now)
+    }
+
+    fn friend_in(&self, user: i32, other: i32) -> Result<Option<Friend>, StoreError> {
+        friends::friend_in(&mut self.database.conn()?, user, other)
+    }
+
+    fn forget_requests(&self, one: i32, other: i32) -> Result<(), StoreError> {
+        friends::forget_requests(&mut self.database.conn()?, one, other)
+    }
+
+    fn forget_all_requests(&self, user: i32) -> Result<(), StoreError> {
+        friends::forget_all_requests(&mut self.database.conn()?, user)
+    }
+
+    fn unfriend(&self, one: i32, other: i32) -> Result<(), StoreError> {
+        friends::unfriend(&mut self.database.conn()?, one, other)
+    }
+
+    fn set_relation(&self, user: i32, friend: i32, relation: i32) -> Result<(), StoreError> {
+        friends::set_relation(&mut self.database.conn()?, user, friend, relation)
+    }
+
+    fn move_friend(&self, user: i32, friend: i32, heading: i32) -> Result<(), StoreError> {
+        friends::move_friend(&mut self.database.conn()?, user, friend, heading)
+    }
+
+    fn add_heading(&self, user: i32, name: &str) -> Result<i32, StoreError> {
+        friends::add_heading(&mut self.database.conn()?, user, name)
+    }
+
+    fn rename_heading(&self, user: i32, heading: i32, name: &str) -> Result<(), StoreError> {
+        friends::rename_heading(&mut self.database.conn()?, user, heading, name)
+    }
+
+    fn drop_heading(&self, user: i32, heading: i32) -> Result<(), StoreError> {
+        friends::drop_heading(&mut self.database.conn()?, user, heading)
+    }
+
+    fn people_called(&self, beginning: &str, most: u32) -> Result<Vec<Person>, StoreError> {
+        friends::people_called(&mut self.database.conn()?, beginning, most)
     }
 
     fn ranks(&self) -> Result<Ranks, StoreError> {

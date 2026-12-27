@@ -20,13 +20,14 @@ use polaris_game::room::pet::{Lodging, Pet, PetId};
 use polaris_game::{Item, ItemId};
 use polaris_session::Ticket;
 
-pub(crate) use self::columns::Columns;
+pub(crate) use self::columns::{Columns, escaped};
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::bot::Visitor;
 use crate::chat::{Bubble, Entry, Word};
 use crate::command;
+use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::{Article, StoredItem};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Whereabouts};
@@ -391,6 +392,104 @@ pub trait Store: Send + Sync + 'static {
     ///
     /// [`StoreError`] when the database cannot say.
     fn friend(&self, user: i32, friend: i32) -> Result<Option<String>, StoreError>;
+
+    /// Who would like to be a friend of a user's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn askers(&self, user: i32) -> Result<Vec<Asker>, StoreError>;
+
+    /// Somebody who may become a friend of `asker`. `None` when there is no such user.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn prospect(&self, whom: &Whom, asker: i32) -> Result<Option<Prospect>, StoreError>;
+
+    /// Notes that somebody would like to be a friend of a user's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn ask_for_friendship(&self, asker: i32, user: i32) -> Result<(), StoreError>;
+
+    /// Makes two users friends, if the one has asked the other. Says whether they had.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn befriend(&self, asker: i32, acceptor: i32, now: i64) -> Result<bool, StoreError>;
+
+    /// Somebody, as a user has them among their friends. `None` when they are not.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn friend_in(&self, user: i32, other: i32) -> Result<Option<Friend>, StoreError>;
+
+    /// Forgets that either of two users has asked the other to be friends.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn forget_requests(&self, one: i32, other: i32) -> Result<(), StoreError>;
+
+    /// Forgets everybody who would like to be a friend of a user's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn forget_all_requests(&self, user: i32) -> Result<(), StoreError>;
+
+    /// Notes that two users are friends no longer.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn unfriend(&self, one: i32, other: i32) -> Result<(), StoreError>;
+
+    /// Notes what a friend is to a user.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn set_relation(&self, user: i32, friend: i32, relation: i32) -> Result<(), StoreError>;
+
+    /// Notes under which heading a user keeps a friend, or, with 0, that it is none.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn move_friend(&self, user: i32, friend: i32, heading: i32) -> Result<(), StoreError>;
+
+    /// Notes a new heading of a user's, and says its number.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn add_heading(&self, user: i32, name: &str) -> Result<i32, StoreError>;
+
+    /// Notes that a heading says something else.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn rename_heading(&self, user: i32, heading: i32, name: &str) -> Result<(), StoreError>;
+
+    /// Does away with a heading. The friends under it are under none.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn drop_heading(&self, user: i32, heading: i32) -> Result<(), StoreError>;
+
+    /// The first few users whose names begin like this.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn people_called(&self, beginning: &str, most: u32) -> Result<Vec<Person>, StoreError>;
 
     /// Every rank there is.
     ///

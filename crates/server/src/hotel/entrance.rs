@@ -5,6 +5,7 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
+use crate::friend::Friend;
 use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Stage};
@@ -141,6 +142,7 @@ impl Hotel {
         self.desk.note(key(user), "who came in", move |store| {
             store.came_in(user, &caller, now.seconds())
         });
+        self.tell_friends(id);
         self.read_belongings(id, user, now);
     }
 
@@ -166,8 +168,11 @@ impl Hotel {
             return;
         };
         self.names.remove(&guest.account.name.to_lowercase());
+        let who = Friend::new(&guest.account);
+        let friends: Vec<i32> = guest.account.friends.friends.keys().copied().collect();
         session.stage = Stage::Over;
         self.connections.remove(&user);
+        self.tell_these_friends(&friends, &who);
         self.census.count_people(self.connections.len());
         tracing::info!(user, "out");
         self.desk.note(key(user), "who went out", move |store| {

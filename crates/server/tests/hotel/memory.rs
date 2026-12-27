@@ -12,6 +12,7 @@ use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::command;
+use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
 use polaris_server::furniture::{Article, StoredItem};
 use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
@@ -81,6 +82,12 @@ pub(crate) struct Tables {
     pub(crate) favourites: Vec<(i32, i32)>,
     /// Who are friends.
     pub(crate) friends: Vec<(i32, i32)>,
+    /// Who has asked whom to be friends, whoever was asked first of the two.
+    pub(crate) requests: Vec<(i32, i32)>,
+    /// What users are like who may be asked. The rest are like everybody else.
+    pub(crate) prospects: HashMap<i32, Prospect>,
+    /// What was written down about friends, but for who they are.
+    pub(crate) friend_book: Vec<String>,
     /// Until when who is banned from which room, by room and user.
     pub(crate) room_bans: BTreeMap<(i32, i32), i64>,
     /// The ranks of users who are not in the hotel.
@@ -519,6 +526,132 @@ impl Store for Memory {
         let entry = format!("{user} talks in {bubble} at {text_size:?}");
         self.tables()?.book.push(entry);
         Ok(())
+    }
+
+    fn askers(&self, user: i32) -> Result<Vec<Asker>, StoreError> {
+        let tables = self.tables()?;
+        let requests = tables.requests.iter().filter(|(to, _)| *to == user);
+        let asker = |&(_, from): &(i32, i32)| Asker {
+            id: from,
+            name: format!("user-{from}"),
+            figure: "hd-180-1".to_owned(),
+        };
+        Ok(requests.map(asker).collect())
+    }
+
+    fn prospect(&self, whom: &Whom, asker: i32) -> Result<Option<Prospect>, StoreError> {
+        let tables = self.tables()?;
+        let id = match whom {
+            Whom::User(id) => Some(*id),
+            Whom::Called(name) => name
+                .to_lowercase()
+                .strip_prefix("user-")
+                .and_then(|n| n.parse().ok()),
+        };
+        // Nobody else lives here.
+        let Some(id) = id.filter(|id| (1..100).contains(id)) else {
+            return Ok(None);
+        };
+        let them = tables.prospects.get(&id).copied().unwrap_or(Prospect {
+            rank: 1,
+            most: 300,
+            ..Prospect::default()
+        });
+        Ok(Some(Prospect {
+            id,
+            is_asked: tables.requests.contains(&(id, asker)),
+            has_asked: tables.requests.contains(&(asker, id)),
+            ..them
+        }))
+    }
+
+    fn ask_for_friendship(&self, asker: i32, user: i32) -> Result<(), StoreError> {
+        self.tables()?.requests.push((user, asker));
+        Ok(())
+    }
+
+    fn befriend(&self, asker: i32, acceptor: i32, _now: i64) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        if !tables.requests.contains(&(acceptor, asker)) {
+            return Ok(false);
+        }
+        let two = [(acceptor, asker), (asker, acceptor)];
+        tables.requests.retain(|request| !two.contains(request));
+        tables.friends.push((asker, acceptor));
+        Ok(true)
+    }
+
+    fn friend_in(&self, user: i32, other: i32) -> Result<Option<Friend>, StoreError> {
+        let tables = self.tables()?;
+        let are =
+            tables.friends.contains(&(user, other)) || tables.friends.contains(&(other, user));
+        Ok(are.then(|| Friend::new(&sample::account(other))))
+    }
+
+    fn forget_requests(&self, one: i32, other: i32) -> Result<(), StoreError> {
+        let two = [(one, other), (other, one)];
+        self.tables()?
+            .requests
+            .retain(|request| !two.contains(request));
+        Ok(())
+    }
+
+    fn forget_all_requests(&self, user: i32) -> Result<(), StoreError> {
+        self.tables()?.requests.retain(|&(to, _)| to != user);
+        Ok(())
+    }
+
+    fn unfriend(&self, one: i32, other: i32) -> Result<(), StoreError> {
+        let two = [(one, other), (other, one)];
+        self.tables()?
+            .friends
+            .retain(|friends| !two.contains(friends));
+        Ok(())
+    }
+
+    fn set_relation(&self, user: i32, friend: i32, relation: i32) -> Result<(), StoreError> {
+        let line = format!("{user}: {friend} is {relation}");
+        self.tables()?.friend_book.push(line);
+        Ok(())
+    }
+
+    fn move_friend(&self, user: i32, friend: i32, heading: i32) -> Result<(), StoreError> {
+        let line = format!("{user}: {friend} under {heading}");
+        self.tables()?.friend_book.push(line);
+        Ok(())
+    }
+
+    fn add_heading(&self, user: i32, name: &str) -> Result<i32, StoreError> {
+        let mut tables = self.tables()?;
+        tables.friend_book.push(format!("{user}: new {name}"));
+        Ok(i32::try_from(tables.friend_book.len()).unwrap() + 40)
+    }
+
+    fn rename_heading(&self, user: i32, heading: i32, name: &str) -> Result<(), StoreError> {
+        let line = format!("{user}: {heading} says {name}");
+        self.tables()?.friend_book.push(line);
+        Ok(())
+    }
+
+    fn drop_heading(&self, user: i32, heading: i32) -> Result<(), StoreError> {
+        let line = format!("{user}: no {heading}");
+        self.tables()?.friend_book.push(line);
+        Ok(())
+    }
+
+    fn people_called(&self, beginning: &str, most: u32) -> Result<Vec<Person>, StoreError> {
+        self.tables()?
+            .friend_book
+            .push(format!("looked for {beginning}"));
+        let person = |id: i32| Person {
+            id,
+            name: format!("user-{id}"),
+            figure: "hd-180-1".to_owned(),
+        };
+        let people = (1..100)
+            .map(person)
+            .filter(|p| p.name.starts_with(beginning));
+        Ok(people.take(usize::try_from(most).unwrap()).collect())
     }
 
     fn ranks(&self) -> Result<Ranks, StoreError> {

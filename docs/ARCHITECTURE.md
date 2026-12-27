@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 315 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; no guilds yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 371 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 393 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -411,6 +411,33 @@ leaves the hotel only hear that they have moved up with the next change.
 |---|---|---|
 | Somebody goes from a full room straight to another | nobody is let in for them until somebody else leaves | the next in line is |
 | A full room is read anew | those in line are sent there at once, before those who were in it | they get what is left half a minute later |
+
+## Friends
+
+A friendship is two rows, one for each of the two, with what only they decide: the heading they keep the
+other under, and what the other is to them. Whoever is in the hotel has their half in
+[`FriendList`](../crates/server/src/friend/mod.rs). Whether a friend is in, and in a room, is not kept
+anywhere: the hotel looks each time it tells somebody, in [`hotel/friends.rs`](../crates/server/src/hotel/friends.rs).
+
+Everything that is written about friendships goes through one key at the desk, whoever it is about, so that
+two people who say yes to each other at once become friends once. Whoever says yes to many is counted as the
+answers come: when their own list is full, the rest go on waiting.
+
+What looks odd and is the emulator's: friends are told twice when somebody leaves the hotel from a room; the
+motto of a friend stays what it was when one came in; people who are no friends are all shown as men and
+without a motto in a search; the staff's talk is a friend with the number -1, who is always in; and a hotel
+that does not set `hotel.messenger.search.maxresults` finds nobody. Names are
+looked for in small letters: a database whose `users` table tells those from capitals, as that of
+`Old_setup/export.sql` does, finds nobody whose name has any.
+
+| | The emulator | Here |
+|---|---|---|
+| Two people say yes to each other, or one to many, at once | each does so on their own thread, with locks between them | one after another |
+| A new heading | the client is told after the database has it, on its own thread | the same, but others may be told of the heading as number 0 in between |
+| A search that nobody has made lately | that thread waits for the database | the hotel goes on, and the answer comes when it is there |
+
+Not here yet: what is written to friends, what the friend bar shows them doing, relationships on a profile,
+and the achievements and quests for having friends.
 
 ## The database of a hotel that already exists
 

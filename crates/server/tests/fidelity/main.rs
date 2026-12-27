@@ -15,6 +15,7 @@ mod chat;
 mod commands;
 mod door;
 mod estate;
+mod friends;
 mod inventory;
 mod navigator;
 mod pets;

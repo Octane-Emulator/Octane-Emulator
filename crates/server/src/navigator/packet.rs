@@ -5,7 +5,7 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::{Block, Category, EventCategory, Lifted, Listing, More, Results, Saved, Window};
 
 const WINDOW: Header = Header::new(518);
-const NO_ROOM_TO_MEET_IN: Header = Header::new(1210);
+const MEETING_PLACE: Header = Header::new(1210);
 const PEOPLE: Header = Header::new(1455);
 const FOLDED: Header = Header::new(1543);
 const CATEGORIES: Header = Header::new(1562);
@@ -301,13 +301,13 @@ fn write_listing(packet: &mut PacketWriter, room: &Listing, now: i64) -> Result<
     Ok(())
 }
 
-/// There is no room to meet anybody in.
+/// Whether there is a room to meet people in.
 ///
 /// # Errors
 ///
 /// None that can happen: the packet is a few bytes long.
-pub fn no_room_to_meet_in() -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::new(NO_ROOM_TO_MEET_IN);
-    packet.write_bool(false);
+pub fn meeting_place(is_found: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(MEETING_PLACE);
+    packet.write_bool(is_found);
     Packet::seal(packet)
 }

@@ -4,6 +4,7 @@ pub mod packet;
 
 mod door;
 mod estate;
+mod friends;
 mod latency;
 mod navigator;
 mod regime;
@@ -21,6 +22,7 @@ use polaris_session::Visitor;
 
 pub use door::DoorRequest;
 pub use estate::EstateRequest;
+pub use friends::FriendRequest;
 pub use latency::Latency;
 pub use navigator::NavigatorRequest;
 pub use regime::RegimeRequest;
@@ -94,6 +96,8 @@ pub(crate) struct Guest {
     pub(crate) waits_at: Option<i32>,
     /// Where they are asked to come.
     pub(crate) invitation: Option<Invitation>,
+    /// When they last looked for people.
+    pub(crate) searched_at: Option<Instant>,
 }
 
 impl Guest {
@@ -112,6 +116,7 @@ impl Guest {
             walks_fast: false,
             waits_at: None,
             invitation: None,
+            searched_at: None,
         }
     }
 

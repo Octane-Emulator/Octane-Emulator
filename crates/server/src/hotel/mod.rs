@@ -15,6 +15,7 @@ mod command;
 mod door;
 mod entrance;
 mod estate;
+mod friends;
 mod furniture;
 mod ledger;
 mod navigator;
@@ -40,6 +41,7 @@ use crate::account::{Ban, Ranks};
 use crate::bot::Visitor as Caller;
 use crate::chat::Editor;
 use crate::command::Vocabulary;
+use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
@@ -54,6 +56,7 @@ use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::store::{Desk, Login, Store, StoreError};
 pub use belongings::Belongings;
 pub use estate::Cleared;
+use friends::Searches;
 pub use regime::{Decree, Roll};
 pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
@@ -136,6 +139,8 @@ pub enum Message {
     MeetingPlaceFound {
         /// Which connection.
         id: ConnectionId,
+        /// Whether they are told as well that there is one.
+        is_told: bool,
         /// The room, if there is one.
         room: Result<Option<i32>, StoreError>,
     },
@@ -191,6 +196,45 @@ pub enum Message {
         room: i32,
         /// What.
         decree: Result<Option<Decree>, StoreError>,
+    },
+    /// Who would like to be a friend of somebody's has been looked up.
+    AskersFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// Who.
+        askers: Result<Vec<Asker>, StoreError>,
+    },
+    /// Whoever somebody would like to be a friend of has been looked up.
+    ProspectFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// Who that is, or `None` when there is nobody.
+        them: Result<Option<Prospect>, StoreError>,
+    },
+    /// Somebody has said yes to others who would like to be friends.
+    Befriended {
+        /// Which user.
+        user: i32,
+        /// What came of it.
+        accepted: Result<Accepted, StoreError>,
+    },
+    /// People have been looked for by the beginning of their names.
+    PeopleFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// What was looked for.
+        name: String,
+        /// Who was found.
+        people: Result<Vec<Person>, StoreError>,
+    },
+    /// A heading for somebody's friends has been written down.
+    HeadingAdded {
+        /// Which connection.
+        id: ConnectionId,
+        /// What it says.
+        name: String,
+        /// Its number.
+        heading: Result<i32, StoreError>,
     },
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
@@ -312,6 +356,7 @@ pub struct Hotel {
     /// When rooms were last closed and opened again because somebody wanted that.
     reloads: HashMap<i32, Instant>,
     tries: PasswordTries,
+    searches: Searches,
     /// Who waits for a place in which room.
     lines: Lines,
     /// When it is looked in which rooms whether those came for whom a place was held, soonest first.
@@ -364,6 +409,7 @@ impl Hotel {
             deleted: HashSet::new(),
             reloads: HashMap::new(),
             tries: PasswordTries::default(),
+            searches: Searches::new(),
             turns: VecDeque::new(),
             next_visit: 0,
             next_lookup: 0,
@@ -442,7 +488,9 @@ impl Hotel {
             Message::PetsFound { id, pets } => self.pets_found(id, pets),
             Message::Browsed { id, results } => self.browsed(id, results, now),
             Message::SearchKept { id, search } => self.search_kept(id, search),
-            Message::MeetingPlaceFound { id, room } => self.meeting_place_found(id, room),
+            Message::MeetingPlaceFound { id, is_told, room } => {
+                self.meeting_place_found(id, is_told, room);
+            }
             Message::RoomsCounted { id, count, most } => self.rooms_counted(id, count, most),
             Message::RoomFounded { id, founding, most } => self.room_founded(id, founding, most),
             Message::RoomDeleted { room, cleared } => self.room_deleted(room, cleared),
@@ -458,6 +506,11 @@ impl Hotel {
                 people,
             } => self.roll_read(id, room, roll, people),
             Message::Decreed { room, decree } => self.decreed(room, decree, now),
+            Message::AskersFound { id, askers } => self.askers_found(id, askers),
+            Message::ProspectFound { id, them } => self.prospect_found(id, them, now),
+            Message::Befriended { user, accepted } => self.befriended(user, accepted),
+            Message::PeopleFound { id, name, people } => self.people_found(id, name, people, now),
+            Message::HeadingAdded { id, name, heading } => self.heading_added(id, &name, heading),
             Message::Entered { room, entry } => self.entered(room, entry),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
             Message::Learnt {
@@ -618,6 +671,7 @@ impl Hotel {
             Request::Estate(request) => self.see_to_rooms(id, request, now),
             Request::Door(request) => self.at_door(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
+            Request::Friends(request) => self.befriend(id, request, now),
             Request::Navigator(request) => self.navigate(id, request, now),
         }
     }

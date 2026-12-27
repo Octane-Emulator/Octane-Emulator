@@ -9,6 +9,7 @@ use polaris_session::Ticket;
 
 use super::{Account, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::chat::{ChatRecord, table as chat};
+use crate::friend::{FriendList, table as friends};
 use crate::navigator::{Personal, table as navigator};
 use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
@@ -19,7 +20,7 @@ type Conn = Prepared<PooledConn>;
 const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge AS rank_badge, \
      r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
      r.log_commands AS rank_logs_commands, r.max_rooms AS rank_rooms, \
-     r.max_favourite_rooms AS rank_favourites";
+     r.max_favourite_rooms AS rank_favourites, r.max_friends AS rank_friends";
 
 /// Finds whose ticket this is, and spends it unless it is to be kept.
 ///
@@ -104,7 +105,15 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
-    account(&mut row, rank, chat, navigator, favourites).map(Some)
+    let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
+    let known = Known {
+        rank,
+        favourites,
+        navigator,
+        chat,
+        friends,
+    };
+    account(&mut row, known).map(Some)
 }
 
 /// One row of it all. The user comes first: a name that their settings use as well is then theirs.
@@ -153,6 +162,7 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         logs_commands: row.flag("rank_logs_commands")?,
         most_rooms: row.get("rank_rooms")?,
         most_favourites: row.get("rank_favourites")?,
+        most_friends: row.get("rank_friends")?,
         permissions: permissions(conn, id)?,
     })
 }
@@ -224,12 +234,24 @@ pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result
     )?)
 }
 
+/// What is known of somebody from other tables than their own.
+struct Known {
+    rank: Rank,
+    favourites: Vec<i32>,
+    navigator: Personal,
+    chat: ChatRecord,
+    friends: FriendList,
+}
+
 fn account(
     row: &mut Columns,
-    rank: Rank,
-    chat: ChatRecord,
-    navigator: Personal,
-    favourites: Vec<i32>,
+    Known {
+        rank,
+        favourites,
+        navigator,
+        chat,
+        friends,
+    }: Known,
 ) -> Result<Account, StoreError> {
     Ok(Account {
         id: row.get("id")?,
@@ -279,6 +301,7 @@ fn account(
         preferences: preferences(row)?,
         navigator,
         chat,
+        friends,
     })
 }
 

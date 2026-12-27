@@ -580,6 +580,7 @@ impl Hotel {
             client: Occupant::new(visit, outbound, self.inbox.clone()),
         };
         self.tell_room(room.id, Command::Enter(Box::new(arrival)));
+        self.tell_friends(id);
     }
 
     /// Opens a room with this in it.
@@ -778,6 +779,7 @@ impl Hotel {
         }
         if let Some((room, visit)) = inside {
             self.tell_room(room, Command::Leave(visit));
+            self.tell_friends(id);
         }
     }
 
@@ -789,6 +791,9 @@ impl Hotel {
         write_down_exit(&self.desk, ended, now);
         let Visit { id, room, .. } = ended;
         let was_there = self.see_out(id, visit, why);
+        if was_there {
+            self.tell_friends(id);
+        }
         let Some(open) = self.open.get_mut(&room) else {
             return;
         };

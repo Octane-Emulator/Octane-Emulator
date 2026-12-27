@@ -197,6 +197,22 @@ CREATE TABLE `items_base` (
   KEY `idx_items_base_sprite_id` (`sprite_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `messenger_categories` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(25) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  UNIQUE KEY `identifier` (`id`) USING BTREE,
+  KEY `idx_messenger_categories_user_id` (`user_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `messenger_friendrequests` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_to_id` int(11) NOT NULL DEFAULT 0,
+  `user_from_id` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uq_messenger_friendrequests_pair` (`user_to_id`,`user_from_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `messenger_friendships` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_one_id` int(11) NOT NULL DEFAULT 0,

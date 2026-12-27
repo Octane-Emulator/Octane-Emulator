@@ -11,6 +11,7 @@ use polaris_game::{Definition, Item, ItemId};
 
 use crate::account::{Account, Preferences, Rank, Respect};
 use crate::chat::ChatRecord;
+use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::navigator::Personal;
 use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
@@ -34,6 +35,7 @@ pub fn account(id: i32) -> Account {
             logs_commands: false,
             most_rooms: 0,
             most_favourites: 0,
+            most_friends: 0,
             permissions: BTreeMap::new(),
         },
         home_room: 0,
@@ -55,6 +57,10 @@ pub fn account(id: i32) -> Account {
         preferences: Preferences::default(),
         navigator: Personal::default(),
         chat: ChatRecord::default(),
+        friends: FriendList {
+            most: 300,
+            ..FriendList::default()
+        },
     }
 }
 

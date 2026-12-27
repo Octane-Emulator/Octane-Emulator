@@ -3,7 +3,7 @@
 //! - [`server`] puts a [`Hotel`] behind the network and runs it.
 //! - [`hotel`] knows who is in and where, and decides what comes of what they ask.
 //! - [`session`], [`account`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`chat`],
-//!   [`navigator`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
+//!   [`navigator`], [`friend`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
 //!   and how it is read from the database.
 //! - [`store`] is what is asked of the database, and who goes and asks.
 //! - [`house`] is the hotel's own settings, and [`knowledge`] what else it reads before it opens.
@@ -31,6 +31,7 @@ pub mod chat;
 pub mod command;
 pub mod config;
 pub mod date;
+pub mod friend;
 pub mod furniture;
 pub mod hotel;
 pub mod house;

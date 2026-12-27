@@ -217,8 +217,12 @@ async fn a_box_that_is_taken_away_forgets_what_it_was_set_to() {
     owner.until(PICKED_UP).await;
     assert_eq!(world.stored(SAYS, 0).await.setup, "");
     talk(&mut owner, "hi").await;
-    let heard = owner.so_far().await;
-    assert!(heard.contains(&TALK) && !heard.contains(&STATES));
+    // The room answers when it gets to it.
+    let mut heard = owner.so_far().await;
+    while !heard.contains(&TALK) {
+        heard.extend(owner.so_far().await);
+    }
+    assert!(!heard.contains(&STATES));
 }
 
 #[tokio::test]

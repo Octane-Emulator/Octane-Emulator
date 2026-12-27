@@ -18,6 +18,7 @@ use polaris_session::{Limits, release};
 use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::date::DateFormat;
+use crate::friend::FriendCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::room::estate::EstateCare;
@@ -141,6 +142,8 @@ pub struct House {
     pub navigator: NavigatorCare,
     /// How many rooms somebody may have.
     pub estate: EstateCare,
+    /// What holds for friends.
+    pub friends: FriendCare,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
 }
@@ -214,6 +217,11 @@ impl House {
                 rooms: settings.number("hotel.users.max.rooms", 50),
                 rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
                 favourites: settings.number("hotel.rooms.max.favorite", 30),
+            },
+            friends: FriendCare {
+                most: settings.number("hotel.users.max.friends", 300),
+                most_in_club: settings.number("hotel.users.max.friends.hc", 1100),
+                results: settings.number("hotel.messenger.search.maxresults", 0),
             },
         }
     }

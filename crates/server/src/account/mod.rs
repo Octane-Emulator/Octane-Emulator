@@ -11,6 +11,7 @@ use polaris_game::Profile;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
 
 use crate::chat::ChatRecord;
+use crate::friend::FriendList;
 use crate::navigator::Personal;
 pub use rank::{Grant, Rank};
 pub use ranks::Ranks;
@@ -72,6 +73,8 @@ pub struct Account {
     pub navigator: Personal,
     /// How they take part in chat.
     pub chat: ChatRecord,
+    /// Who their friends are.
+    pub friends: FriendList,
 }
 
 /// Respects given and received.
