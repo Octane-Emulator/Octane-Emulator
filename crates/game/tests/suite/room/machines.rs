@@ -398,15 +398,28 @@ fn a_gate_lets_people_through_one_way() {
 }
 
 #[test]
-fn a_gate_with_no_way_out_keeps_whoever_is_in_it_and_shuts() {
-    let mut wall = thing("dice", 1, Service::default());
-    wall.item.id = ItemId::new(2);
-    wall.position = at(4, 1);
-    let (mut room, _, visit, ear) = room_with([thing("onewaygate", 2, Service::default()), wall]);
+fn a_gate_with_no_way_out_stays_shut() {
+    let wall = |name| {
+        let mut wall = thing(name, 1, Service::default());
+        wall.item.id = ItemId::new(2);
+        wall.position = at(4, 1);
+        wall
+    };
+    let gate = || thing("onewaygate", 2, Service::default());
+    let (mut room, _, visit, ear) = room_with([gate(), wall("dice")]);
     walk_to(&mut room, visit, &ear, at(2, 1));
     room.apply(Command::Handle(visit, THING, Handling::PassThrough));
-    assert_eq!(
-        hear(&mut room, &ear, 4).concat(),
-        "gate 1 opensgate 1 shuts"
-    );
+    assert_eq!(hear(&mut room, &ear, 4).concat(), "");
+
+    // Nor is there one where somebody stands.
+    let (mut room, _, visit, ear) = room_with([gate()]);
+    let (other, _) = enter(&mut room, 5);
+    let (_, _) = enter(&mut room, 6);
+    room.apply(Command::Handle(other, THING, Handling::PassThrough));
+    walk_to(&mut room, visit, &ear, at(2, 1));
+    room.apply(Command::Handle(visit, THING, Handling::PassThrough));
+    hear(&mut room, &ear, 6);
+    walk_to(&mut room, other, &ear, at(2, 1));
+    room.apply(Command::Handle(other, THING, Handling::PassThrough));
+    assert_eq!(hear(&mut room, &ear, 4).concat(), "", "the first is there");
 }

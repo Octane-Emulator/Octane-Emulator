@@ -167,7 +167,7 @@ pub struct Stored {
     pub order: Order,
     /// With how much.
     pub amount: Operand,
-    /// Whether that is for all of them or for any, which makes no difference.
+    /// Whether each chest has to have it, or any. Where sorts count it is each sort, in all chests together.
     pub quantifier: Quantifier,
 }
 

@@ -1155,6 +1155,7 @@ fn watch(settings: &Settings) -> WatchCare {
         reports_forgery: settings.flag("scripter.modtool.tickets", true),
         rules: settings.text("hotel.habboway.url", ""),
         opens_rules: settings.flag("modtools.caution.opens_habbo_way", false),
+        asks_each: settings.flag("modtools.permissions.per_action", false),
         what_people_are: settings.text("hotel.player.name", ""),
     }
 }

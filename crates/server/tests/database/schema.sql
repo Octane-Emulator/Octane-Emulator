@@ -1266,7 +1266,7 @@ CREATE TABLE `support_tickets` (
   `reported_id` int(11) NOT NULL DEFAULT 0,
   `room_id` int(11) NOT NULL DEFAULT 0,
   `mod_id` int(11) NOT NULL DEFAULT 0,
-  `issue` varchar(500) NOT NULL DEFAULT '',
+  `issue` varchar(2000) NOT NULL DEFAULT '',
   `category` int(11) NOT NULL DEFAULT 0,
   `group_id` int(11) NOT NULL,
   `thread_id` int(11) NOT NULL,
@@ -1284,7 +1284,7 @@ CREATE TABLE `support_tickets` (
   KEY `timestamp` (`timestamp`) USING BTREE,
   KEY `user_data` (`sender_id`,`reported_id`) USING BTREE,
   KEY `room_id` (`room_id`) USING BTREE,
-  KEY `issue` (`issue`) USING BTREE,
+  KEY `issue` (`issue`(191)) USING BTREE,
   KEY `sender_timestamp` (`sender_id`,`timestamp`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
@@ -2308,3 +2308,10 @@ CREATE TABLE `wheel_user_state` (
   `last_reset` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `wired_emulator_settings` (
+  `key` varchar(191) NOT NULL,
+  `value` mediumtext NOT NULL,
+  `comment` mediumtext NOT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;

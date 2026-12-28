@@ -103,17 +103,21 @@ impl MySqlStore {
         self
     }
 
-    /// The hotel's settings, by their names.
+    /// The hotel's settings, by their names. Those about wired have a table of their own, which goes before the other.
     ///
     /// # Errors
     ///
     /// [`StoreError`] when the database cannot say.
     pub fn settings(&self) -> Result<HashMap<String, String>, StoreError> {
-        let rows: Vec<(String, String)> = self
-            .database
-            .conn()?
-            .exec("SELECT `key`, `value` FROM emulator_settings", ())?;
-        Ok(rows.into_iter().collect())
+        let mut conn = self.database.conn()?;
+        let rows: Vec<(String, String)> =
+            conn.exec("SELECT `key`, `value` FROM emulator_settings", ())?;
+        let of_wired: Vec<(String, String)> =
+            conn.exec("SELECT `key`, `value` FROM wired_emulator_settings", ())?;
+        let of_wired = of_wired
+            .into_iter()
+            .filter(|(name, _)| name.starts_with("wired.") || name.starts_with("hotel.wired."));
+        Ok(rows.into_iter().chain(of_wired).collect())
     }
 
     /// Notes that nobody is in, which is so when the hotel opens, whatever it said when it was last

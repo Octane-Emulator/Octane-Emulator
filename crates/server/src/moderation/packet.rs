@@ -2,6 +2,7 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::permits::buttons;
 use super::records::Sanction;
 use super::{Dossier, Drawer, Handbook, Kind, Line, Measure, Outcome, Record, Ticket, Visit};
 use crate::account::Rank;
@@ -41,17 +42,6 @@ const MOST_TICKETS: usize = 200;
 
 /// Whoever holds this sees the calls for help.
 pub const SEES_TICKETS: &str = "acc_modtool_ticket_q";
-
-/// What the tool has a button for, in the order it asks whether somebody may press it.
-const BUTTONS: [&str; 7] = [
-    SEES_TICKETS,
-    "acc_modtool_user_logs",
-    "acc_modtool_user_alert",
-    "acc_modtool_user_kick",
-    "acc_modtool_user_ban",
-    "acc_modtool_room_info",
-    "acc_modtool_room_logs",
-];
 
 /// How many of something there are.
 fn count(packet: &mut PacketWriter, length: usize) {
@@ -133,7 +123,8 @@ fn write_ticket(packet: &mut PacketWriter, ticket: &Ticket, now: i64) -> Result<
     Ok(())
 }
 
-/// Gives somebody the tool, with the oldest of the open calls for help if they see those.
+/// Gives somebody the tool, with the oldest of the open calls for help if they see those. What they may do with it may
+/// take a permission for each thing.
 ///
 /// # Errors
 ///
@@ -141,7 +132,7 @@ fn write_ticket(packet: &mut PacketWriter, ticket: &Ticket, now: i64) -> Result<
 pub fn tool<'a>(
     book: &Handbook,
     tickets: impl IntoIterator<Item = &'a Ticket>,
-    rank: &Rank,
+    (rank, asks_each): (&Rank, bool),
     now: i64,
 ) -> Result<Packet, WriteError> {
     let mut tickets: Vec<&Ticket> = if rank.holds(SEES_TICKETS) {
@@ -159,8 +150,8 @@ pub fn tool<'a>(
     }
     texts(&mut packet, &book.for_people)?;
     texts(&mut packet, &book.headings)?;
-    for button in BUTTONS {
-        packet.write_bool(rank.holds(button));
+    for may_press in buttons(rank, asks_each) {
+        packet.write_bool(may_press);
     }
     texts(&mut packet, &book.for_rooms)?;
     Packet::seal(packet)

@@ -8,6 +8,7 @@
 //! - [`Dossier`] and the rest is what they look up.
 
 pub mod packet;
+pub(crate) mod permits;
 pub mod records;
 pub(crate) mod table;
 
@@ -26,6 +27,10 @@ pub const LONGEST_MESSAGE: usize = 1000;
 
 /// How the hotel is looked after.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting of its own, and any goes with any"
+)]
 pub struct WatchCare {
     /// Whether it gets worse, step by step, for whoever does not learn.
     pub has_steps: bool,
@@ -35,6 +40,8 @@ pub struct WatchCare {
     pub rules: String,
     /// Whether the client shows them its own page with the rules once somebody has read a warning.
     pub opens_rules: bool,
+    /// Whether each thing moderators do takes a permission of its own.
+    pub asks_each: bool,
     /// What the hotel calls those who come to it.
     pub what_people_are: String,
 }

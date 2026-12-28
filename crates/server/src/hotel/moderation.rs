@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use polaris_game::Order;
 use polaris_net::ConnectionId;
+use polaris_protocol::{Packet, WriteError};
 
 use super::command::Typist;
 use super::command::banning::Sentence;
@@ -12,6 +13,7 @@ use super::sanctions::Case;
 use super::tickets::Answering;
 use super::{Hotel, Message, Moment};
 use crate::moderation::packet::{self, Clock, Scene};
+use crate::moderation::permits;
 use crate::moderation::records::{Log, Sanction};
 use crate::moderation::{
     Dossier, Drawer, Handbook, Kind, Line, Measure, Outcome, Portrait, Record, Ticket, Visit,
@@ -211,6 +213,14 @@ const fn forgery(request: &ModerationRequest) -> Option<&'static str> {
     })
 }
 
+/// Tells a moderator that they may not do what they want, to somebody or at all.
+fn refusal(about: Option<i32>) -> Result<Packet, WriteError> {
+    match about {
+        Some(user) => packet::result(user, false),
+        None => packet::message("You have insufficient permissions."),
+    }
+}
+
 impl Hotel {
     /// Somebody asks something of those who look after the hotel, or one of those does.
     pub(super) fn look_after(&mut self, id: ConnectionId, request: ModerationRequest, now: Moment) {
@@ -240,6 +250,12 @@ impl Hotel {
             if let Some(text) = forgery(&request) {
                 self.report_forgery(id, text, &[], now);
             }
+            return;
+        }
+        if let Some((permission, about)) = permits::needed(&request)
+            && !self.may_do(id, permission)
+        {
+            self.tell(id, refusal(about));
             return;
         }
         match request {
@@ -285,6 +301,13 @@ impl Hotel {
             } if room > 0 => self.raid(id, room, [locks, renames, clears], now),
             request => self.look_into(id, &request, now),
         }
+    }
+
+    /// Whether somebody who looks after the hotel has what something takes, if the hotel asks for that.
+    pub(super) fn may_do(&self, id: ConnectionId, permission: &str) -> bool {
+        let guest = self.guest(id);
+        !self.house.watch.asks_each
+            || guest.is_some_and(|guest| guest.account.rank.holds(permission))
     }
 
     /// Has something looked up for somebody.
@@ -523,6 +546,10 @@ impl Hotel {
         let Some(rank) = self.guest(id).map(|guest| guest.account.rank.id) else {
             return;
         };
+        if clears && !self.may_do(id, permits::KICKS) {
+            self.tell(id, refusal(None));
+            return;
+        }
         if !owner.is_some_and(|owner| self.ranks.may_act_on(rank, owner)) {
             self.tell(id, packet::result(room.owner_id, false));
             return;

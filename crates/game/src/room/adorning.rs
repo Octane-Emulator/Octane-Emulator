@@ -259,10 +259,11 @@ impl<C: Client> Room<C> {
                 kits.state()
             }
             (Details::Mannequin, Adorning::Name(name)) => {
+                let clothes = clothes_of(&visitor.profile.figure);
                 let mut worn = Mannequin::read(&item.state);
                 if worn.name.is_none() {
                     worn.gender = visitor.profile.gender.letter();
-                    worn.figure = &visitor.profile.figure;
+                    worn.figure = &clothes;
                 }
                 worn.name = Some(&name);
                 worn.state()

@@ -1084,6 +1084,23 @@ fn the_settings_are_read_by_name() {
     assert_eq!(settings.get("a").map(String::as_str), Some("1"));
 }
 
+#[test]
+fn settings_of_wired_are_in_a_table_of_their_own() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO emulator_settings (`key`, `value`) VALUES
+             ('hotel.wired.max_delay', '1'), ('wired.place.under', '1'), ('hotel.name', 'here');
+         INSERT INTO wired_emulator_settings (`key`, `value`, `comment`) VALUES
+             ('hotel.wired.max_delay', '40', ''), ('hotel.name', 'there', ''), ('wired.link.max_hops', '3', '');\n",
+    );
+    let settings = hotel.store.settings().unwrap();
+    let said = |name: &str| settings.get(name).map(String::as_str);
+    assert_eq!(said("hotel.wired.max_delay"), Some("40"));
+    assert_eq!(said("wired.link.max_hops"), Some("3"));
+    assert_eq!(said("wired.place.under"), Some("1"), "it is not there");
+    assert_eq!(said("hotel.name"), Some("here"), "it is not about wired");
+}
+
 /// A database that is not up to date says what is missing.
 #[test]
 fn a_missing_column_is_named() {

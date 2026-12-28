@@ -35,10 +35,15 @@ pub(crate) struct Fixture {
 type Kept = Mutex<Option<mysql::Conn>>;
 
 impl Fixture {
+    /// Whether the tests go over the tables of a hotel that has been running for years.
+    pub(crate) fn is_old() -> bool {
+        std::env::var("POLARIS_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old")
+    }
+
     /// One with the emulator's tables, and nothing in them.
     pub(crate) fn new() -> Option<Self> {
         let fixture = Self::empty()?;
-        if std::env::var("POLARIS_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old") {
+        if Self::is_old() {
             fixture.run(&old_schema());
         } else {
             fixture.run(SCHEMA);
