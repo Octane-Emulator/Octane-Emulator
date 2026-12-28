@@ -8,7 +8,7 @@ use super::ledger::Entry;
 use super::packet as room_packet;
 use super::visitor::{Client, VisitId};
 use crate::furniture::details::{
-    self, Details, Mannequin, Toner, Values, Votes, clothes_of, dressed,
+    self, Details, Kits, Mannequin, Toner, Values, Votes, clothes_of, dressed,
 };
 use crate::furniture::{Definition, Item, ItemId, Shown};
 
@@ -19,6 +19,13 @@ pub enum Adorning {
     Tint([i32; 3]),
     /// They have a mannequin wear what they do.
     Dress,
+    /// They pick what the gate of a team has men wear, or women.
+    Kit {
+        /// Whether it is for women.
+        for_women: bool,
+        /// What they wear.
+        figure: String,
+    },
     /// They give what a mannequin wears a name.
     Name(String),
     /// They say whether they want to lock something with somebody else. The date is what it will say.
@@ -65,6 +72,8 @@ pub enum Objection {
     IsNoAdvert,
     /// They have no rights in the room, which they need to have what is theirs in their wardrobe.
     MayNotRedeem,
+    /// As many pets as may play football do so already.
+    PetsPlayAlready,
     /// The box is not theirs for good, so what is in it is not theirs.
     BoxIsRented,
 }
@@ -224,6 +233,15 @@ impl<C: Client> Room<C> {
                     name: name.or(Some(&own)),
                 };
                 worn.state()
+            }
+            (Details::Kits, Adorning::Kit { for_women, figure }) => {
+                let mut kits = Kits::read(&item.state);
+                *(if for_women {
+                    &mut kits.women
+                } else {
+                    &mut kits.men
+                }) = &figure;
+                kits.state()
             }
             (Details::Mannequin, Adorning::Name(name)) => {
                 let mut worn = Mannequin::read(&item.state);

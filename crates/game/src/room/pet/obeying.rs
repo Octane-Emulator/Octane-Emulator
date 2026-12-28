@@ -89,7 +89,10 @@ impl Companion {
         scene: &mut Scene<'_>,
     ) {
         self.hear();
-        if matches!(self.doing, Some(Doing::Staying(_))) {
+        if matches!(
+            self.doing,
+            Some(Doing::Staying(_) | Doing::PlayingFootball(_))
+        ) {
             self.turn_to(None);
         }
         match self.memory.weigh(teaching.number, temper) {

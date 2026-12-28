@@ -308,6 +308,10 @@ pub enum Nature {
     Banzai(Banzai),
     /// Freeze is played with it or on it.
     Freeze(Freeze),
+    /// Football is played with it.
+    Football(Football),
+    /// Tag is played on it.
+    Tag(Tag),
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
 }
@@ -392,6 +396,80 @@ impl Banzai {
                     _ => return None,
                 }
             }
+        })
+    }
+}
+
+/// A piece of furniture of football.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Football {
+    /// A ball, which people kick.
+    Ball,
+    /// A ball that goes along with whoever walks into it.
+    Dribbled,
+    /// What goes into it counts for a team.
+    Goal(TeamColour),
+    /// It counts what goes into the goals of a team.
+    Board(TeamColour),
+    /// Whoever walks through it wears the clothes of a team.
+    Gate,
+}
+
+impl Football {
+    /// What a behaviour stands for.
+    fn named(behaviour: &str) -> Option<Self> {
+        Some(match behaviour {
+            "football" => Self::Ball,
+            "rebug_football" => Self::Dribbled,
+            "football_gate" => Self::Gate,
+            name => {
+                let (what, colour) = name.strip_prefix("football_")?.split_once('_')?;
+                let colour = TeamColour::named(colour)?;
+                match what {
+                    "goal" => Self::Goal(colour),
+                    "counter" => Self::Board(colour),
+                    _ => return None,
+                }
+            }
+        })
+    }
+
+    /// Whether what it shows is of the moment, and not kept.
+    const fn begins_anew(self) -> bool {
+        matches!(self, Self::Ball | Self::Dribbled | Self::Board(_))
+    }
+}
+
+/// What tag is played on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rink {
+    /// Grass, where whoever is it has the ears of a bunny.
+    Grass,
+    /// Ice.
+    Ice,
+    /// A floor for roller skates.
+    Rollers,
+}
+
+/// A piece of furniture of tag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tag {
+    /// Whoever is on it plays.
+    Field(Rink),
+    /// There is somebody who is it for each of them.
+    Pole(Rink),
+}
+
+impl Tag {
+    /// What a behaviour stands for.
+    fn named(behaviour: &str) -> Option<Self> {
+        Some(match behaviour {
+            "bunnyrun_field" => Self::Field(Rink::Grass),
+            "bunnyrun_pole" => Self::Pole(Rink::Grass),
+            "icetag_field" => Self::Field(Rink::Ice),
+            "icetag_pole" => Self::Pole(Rink::Ice),
+            "rollerskate_field" => Self::Field(Rink::Rollers),
+            _ => return None,
         })
     }
 }
@@ -532,6 +610,12 @@ impl Nature {
         }
         if let Some(name) = behaviour.strip_prefix("freeze_") {
             return Freeze::named(name).map(Self::Freeze);
+        }
+        if let Some(football) = Football::named(behaviour) {
+            return Some(Self::Football(football));
+        }
+        if let Some(tag) = Tag::named(behaviour) {
+            return Some(Self::Tag(tag));
         }
         Some(match behaviour {
             "game_timer" => Self::Clock(Clock::Down),
@@ -866,6 +950,7 @@ impl Kind {
         }
         match self.nature {
             Nature::Banzai(_) | Nature::Freeze(_) => "0".to_owned(),
+            Nature::Football(football) if football.begins_anew() => "0".to_owned(),
             Nature::Clock(clock) => Dial::begun(clock, &saved).text(),
             _ => saved,
         }
@@ -1296,11 +1381,10 @@ fn is_room_control(behaviour: &str) -> bool {
 /// Balls, goals, scoreboards and the fields they stand on.
 fn games(behaviour: &str) -> Option<Kind> {
     Some(match behaviour {
-        "battlebanzai_puck" => Kind {
+        "battlebanzai_puck" | "football" | "rebug_football" => Kind {
             footing: Footing::Always,
             ..PLAIN
         },
-        "football" | "rebug_football" => hidden(FLAT),
         "battlebanzai_random_teleport"
         | "battlebanzai_sphere"
         | "battlebanzai_tile"
@@ -1333,7 +1417,7 @@ fn games(behaviour: &str) -> Option<Kind> {
         {
             SOLID
         }
-        name if name.starts_with("football_counter_") => hidden(SOLID),
+        name if name.starts_with("football_counter_") => SOLID,
         name if name.starts_with("football_goal_") => IDLE,
         _ => return None,
     })
@@ -1361,7 +1445,8 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             nature: Nature::Space,
             ..showing(Details::Tenant, FLAT)
         },
-        "football_gate" | "wf_highscore" => special(FLAT),
+        "football_gate" => showing(Details::Kits, FLAT),
+        "wf_highscore" => special(FLAT),
         "badge_display" => showing(Details::Badge, SOLID),
         "buildarea" => showing(Details::Values(Values::BuildArea), SOLID),
         "clothing" => showing(Details::Clothing, SOLID),
@@ -1456,5 +1541,21 @@ mod tests {
         );
         assert_eq!(listed("a_box"), Kind::named("wf_act_move_furni_as_group"));
         assert_ne!(listed("a_box"), listed("wf_act_move_group_step"));
+    }
+
+    #[test]
+    fn what_games_show_is_of_the_moment_and_what_people_wear_for_them_is_kept() {
+        let begins = |name| Kind::named(name).begins_in("7".to_owned());
+        for name in [
+            "football",
+            "rebug_football",
+            "football_counter_red",
+            "freeze_tile",
+        ] {
+            assert_eq!(begins(name), "0", "{name}");
+        }
+        for name in ["football_gate", "football_goal_red", "icetag_pole"] {
+            assert_eq!(begins(name), "7", "{name}");
+        }
     }
 }

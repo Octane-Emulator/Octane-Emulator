@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 1973 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1991 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -46,7 +46,7 @@ There are 1973 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading | marketplace, the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
 | 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | reporting photos |
-| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze | football, tag, and what is achieved by playing |
+| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | what is achieved by playing, and the boxes of wired for games |
 | ⬜ | Achievements, quests, reward tracks | | |
 | ⬜ | Camera, crafting, collectibles, soundboard, polls and the rest | | |
 
@@ -84,8 +84,7 @@ Still to come, in this order:
 ## What comes next
 
 1. The rest of wired, as above
-2. The rest of games: football and tag
-3. Quests, achievements, camera, marketplace, crafting and what else there is
+2. Quests, achievements, camera, marketplace, crafting and what else there is
 
 ## More
 

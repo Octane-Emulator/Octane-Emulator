@@ -31,12 +31,13 @@ const PEN: ItemId = ItemId::new(1);
 const THING: ItemId = ItemId::new(2);
 
 /// The words the tests know, with their numbers. Each is learnt at the first level, but for the last.
-const TRICKS: [(i32, &str); 20] = [
+const TRICKS: [(i32, &str); 21] = [
     (0, "free"),
     (1, "sit"),
     (2, "down"),
     (3, "here"),
     (5, "play dead"),
+    (17, "football"),
     (6, "stay"),
     (7, "follow"),
     (9, "jump"),
@@ -637,7 +638,7 @@ fn a_pet_is_looked_at_and_asked_what_it_can_do() {
     let (mut room, _, owner, ear) = playground(pet(50, OWNER), None);
     room.apply(Command::InspectPet(owner, REX, 1_000));
     room.apply(Command::AskPet(owner, REX));
-    assert_eq!(ear.take(), ["about 50", "50 can do 19 of 20"]);
+    assert_eq!(ear.take(), ["about 50", "50 can do 20 of 21"]);
 }
 
 #[test]

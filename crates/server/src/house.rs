@@ -193,6 +193,8 @@ pub struct House {
     pub banzai: BanzaiRules,
     /// What is settled about Freeze.
     pub freeze: FreezeRules,
+    /// Whether people keep on what the gate of a football team has nothing in place of.
+    pub kits_keep_clothes: bool,
     /// What is settled about jukeboxes.
     pub music: MusicRules,
     /// For how many days somebody rents a space in a room.
@@ -271,8 +273,6 @@ impl House {
     /// The rules these settings make.
     #[must_use]
     pub fn new(settings: &Settings) -> Self {
-        let seconds = |name, default| Duration::from_secs(settings.number(name, default));
-
         let (proxies, unread) = Proxies::parse(
             &settings.text("ws.ip.header", ""),
             &settings.text("ws.ip.header.trusted", ""),
@@ -285,12 +285,7 @@ impl House {
             releases: settings.text("client.release.allowed", release::DEFAULT_ALLOWED),
             origins: Origins::parse(&settings.text("ws.whitelist", "localhost")),
             proxies,
-            limits: Limits {
-                max_connections: settings.number("ws.connections.per_ip", 20),
-                max_failures: settings.number("login.sso.max_failures", 10),
-                failure_window: seconds("login.sso.failure_window_sec", 300),
-                block: seconds("login.sso.block_sec", 600),
-            },
+            limits: limits(settings),
             maintenance: maintenance(settings),
             is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
             keeps_tickets: settings.flag("debug_sso", false),
@@ -320,6 +315,7 @@ impl House {
             plants: plants(settings),
             banzai: banzai(settings),
             freeze: freeze(settings),
+            kits_keep_clothes: settings.flag("hotel.footballgate.keep.clothes.enabled", false),
             music: music(settings),
             rent_days: settings.number("hotel.rentablespace.days", 7),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
@@ -373,6 +369,16 @@ impl House {
                 keeps_log: settings.flag("save.private.chats", false),
             },
         }
+    }
+}
+
+fn limits(settings: &Settings) -> Limits {
+    let seconds = |name, default| Duration::from_secs(settings.number(name, default));
+    Limits {
+        max_connections: settings.number("ws.connections.per_ip", 20),
+        max_failures: settings.number("login.sso.max_failures", 10),
+        failure_window: seconds("login.sso.failure_window_sec", 300),
+        block: seconds("login.sso.block_sec", 600),
     }
 }
 

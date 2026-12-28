@@ -6,6 +6,7 @@ use super::{Condition, Lodging, Pet, PetEntry, PetId, Vocal, packet};
 use crate::floor::{Direction, Position, height};
 use crate::furniture::ItemId;
 use crate::room::Entry;
+use crate::room::adorning::Objection;
 use crate::room::bearing::Bearing;
 use crate::room::chance::Chance;
 use crate::room::clock::Countdown;
@@ -33,6 +34,8 @@ pub(super) enum Doing {
     Jumping,
     Speaking,
     Playing,
+    /// Running after a ball, which is this one once it has picked it.
+    PlayingFootball(Option<ItemId>),
     /// Sleeping in a nest.
     Nesting,
     Eating,
@@ -83,6 +86,7 @@ impl Doing {
             Self::Jumping => "JUMP",
             Self::Speaking => "SPEAK",
             Self::Playing => "PLAY",
+            Self::PlayingFootball(_) => "PLAY_FOOTBALL",
             Self::Nesting => "NEST",
             Self::Eating => "EAT",
             Self::Waving => "WAVE",
@@ -121,6 +125,8 @@ pub(super) enum News {
     Learnt(i32),
     /// It has come to its next level.
     Grew,
+    /// It would be one too many that plays football, as whoever asked it hears.
+    IsOneTooMany(VisitId),
     /// It has changed the state of a piece of furniture.
     Used(ItemId),
 }
@@ -136,6 +142,8 @@ pub(super) struct Scene<'a> {
     pub(super) people: &'a [Person],
     /// Whether pets may stroll about.
     pub(super) may_stroll: bool,
+    /// How many pets play football.
+    pub(super) footballers: usize,
     pub(super) news: Vec<News>,
 }
 
@@ -302,6 +310,8 @@ impl<C: Client> Room<C> {
         let people = self.people();
         let may_stroll = !self.ground.arrangement.keeps_pets();
         self.wait_for_riders();
+        self.have_pets_play();
+        let footballers = self.footballers();
         let mut heard = Vec::new();
         for companion in &mut self.companions {
             let mut scene = Scene {
@@ -309,6 +319,7 @@ impl<C: Client> Room<C> {
                 chance: &mut self.chance,
                 people: &people,
                 may_stroll,
+                footballers,
                 news: Vec::new(),
             };
             if companion.rider.is_some() {
@@ -332,6 +343,7 @@ impl<C: Client> Room<C> {
         what: impl FnOnce(&mut Companion, &mut Scene<'_>),
     ) {
         let people = self.people();
+        let footballers = self.footballers();
         let may_stroll = !self.ground.arrangement.keeps_pets();
         let Some(companion) = self.companions.iter_mut().find(|c| c.pet.id == id) else {
             return;
@@ -341,6 +353,7 @@ impl<C: Client> Room<C> {
             chance: &mut self.chance,
             people: &people,
             may_stroll,
+            footballers,
             news: Vec::new(),
         };
         what(companion, &mut scene);
@@ -373,6 +386,10 @@ impl<C: Client> Room<C> {
                 self.tell(packet::grown(id, unit, pet.level()));
                 let lodging = Box::new(companion.lodging());
                 self.ledger.enter(Entry::Pet(PetEntry::Grew(lodging)));
+            }
+            News::IsOneTooMany(visit) => {
+                self.ledger
+                    .enter(Entry::Objected(visit, Objection::PetsPlayAlready));
             }
             News::Used(item) => self.tell_of_fixture(item),
         }

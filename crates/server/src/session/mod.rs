@@ -142,6 +142,8 @@ pub(crate) struct Guest {
     pub(crate) bound_for: Option<Bound>,
     /// The room they come to by a teleporter, and which.
     pub(crate) comes_by: Option<(i32, ItemId)>,
+    /// What they looked like before they put on the clothes of a team, for as long as they wear those.
+    pub(crate) own_figure: Option<String>,
     /// When they last looked for people.
     pub(crate) searched_at: Option<Instant>,
     /// When they last began a trade, or else came in.
@@ -181,6 +183,7 @@ impl Guest {
             invitation: None,
             bound_for: None,
             comes_by: None,
+            own_figure: None,
             searched_at: None,
             traded_at: Instant::now(),
             wrote_at: None,

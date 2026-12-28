@@ -127,6 +127,9 @@ impl Hotel {
             FurnitureRequest::Dress(item) => {
                 self.act(id, |visit| Command::Adorn(visit, item, Adorning::Dress));
             }
+            FurnitureRequest::PickKit(item, for_women, figure) => self.act(id, |visit| {
+                Command::Adorn(visit, item, Adorning::Kit { for_women, figure })
+            }),
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
             FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
             FurnitureRequest::Engrave(item, text) => self.engrave(id, item, &text, now),
@@ -275,6 +278,7 @@ impl Hotel {
             | Entry::Discarded(_)
             | Entry::RanOut(..)
             | Entry::Dressed(..)
+            | Entry::Kitted(..)
             | Entry::Objected(..)
             | Entry::Broken(_)
             | Entry::Endowed(..)

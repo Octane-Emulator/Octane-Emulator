@@ -890,6 +890,10 @@ impl Hotel {
             guest.place = Place::Front;
             guest.comes_by = None;
             guest.bound_for = None;
+            // They may be in the next room before this one has their kit back.
+            if let Some(own) = guest.own_figure.take() {
+                guest.account.figure = own;
+            }
         }
         if let Some((room, visit)) = inside {
             self.tell_room(room, Command::Leave(visit));
@@ -1041,6 +1045,7 @@ fn settings(
         plants: house.plants,
         banzai: house.banzai,
         freeze: house.freeze,
+        kits_keep_clothes: house.kits_keep_clothes,
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {

@@ -96,6 +96,7 @@ impl<C: Client> Room<C> {
     ) {
         if let Some(left) = left {
             self.step_off(who, left, from);
+            self.play_off(who, left, from);
         }
         if let Some(entered) = entered {
             self.step_on(who, entered);

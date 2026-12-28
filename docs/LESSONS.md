@@ -49,6 +49,12 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A test of what happens between cycles has to ask the room as a worker does.** Calling `tick` alone runs all of it at the
   end of the cycle, and hides the order. `cycle` in `tests/suite/room/games.rs` asks `due` and calls `reach` first.
 
+- **Somebody can be in the next room before the last one has let them go.** What a room gives back when they leave comes too late for
+  whatever the next one is told of them. The kit of a team was worn there until the hotel gave their own look back itself,
+  in `step_out`.
+- **Copy the order of a Java `HashMap` where a client sees it.** The parts of a figure are put together in that order. Run the
+  emulator's own class on a few long examples; one short example can be right by chance.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

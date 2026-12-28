@@ -803,6 +803,7 @@ impl<C: Client> Room<C> {
             if let Who::Visitor(visit) = who {
                 self.ride_over(visit, from, to);
             }
+            self.skate(who, to);
             let arrangement = &self.ground.arrangement;
             let left = arrangement.top(from, None);
             let entered = arrangement.top(to, None).filter(|item| {

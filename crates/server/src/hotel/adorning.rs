@@ -8,7 +8,7 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::furniture::OWNS_ANY_ROOM;
 use super::{Hotel, Moment};
-use crate::account::packet::user_data;
+use crate::account::packet::{looks_like, user_data};
 use crate::chat::shorten;
 use crate::command::packet::alert;
 use crate::date::DateFormat;
@@ -95,6 +95,26 @@ impl Hotel {
         }
     }
 
+    /// Somebody wears the clothes of a team, or their own again. Only their own are kept.
+    pub(super) fn kitted(&mut self, visit: VisitId, figure: String, is_own: bool) {
+        let Some(id) = self.visits.get(&visit).map(|visit| visit.id) else {
+            return;
+        };
+        let Some(guest) = self.guest_mut(id) else {
+            return;
+        };
+        let before = std::mem::replace(&mut guest.account.figure, figure.clone());
+        guest.own_figure = (!is_own).then_some(before);
+        let (user, gender) = (guest.account.id, guest.account.gender);
+        self.tell(id, looks_like(&figure, gender));
+        if is_own {
+            self.desk
+                .note(key(user), "what somebody wears", move |store| {
+                    store.dress(user, &figure)
+                });
+        }
+    }
+
     /// Something was not done with a piece of furniture, and somebody hears why.
     pub(super) fn objected(&self, visit: VisitId, why: Objection, now: Moment) {
         let Some(visit) = self.visits.get(&visit) else {
@@ -112,6 +132,10 @@ impl Hotel {
                 ];
                 self.report_forgery(id, "scripter.warning.item.bgtoner.permission", &about, now);
             }
+            Objection::PetsPlayAlready => self.tell(
+                id,
+                alert("Sorry, you already have 5 pets playing football in the rooms"),
+            ),
             Objection::NoKeyFits { is_theirs: true } => self.notify(
                 id,
                 self.texts.say(

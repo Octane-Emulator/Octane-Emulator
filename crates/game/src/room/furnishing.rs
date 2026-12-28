@@ -21,8 +21,8 @@ use crate::furniture::details::{Details, Values};
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::wired::Action;
 use crate::furniture::{
-    Conduct, FloorItem, Item, ItemId, Nature, Shown, Stage, Teleporter, Totem, WallItem, WallPlace,
-    packet,
+    Conduct, FloorItem, Football, Item, ItemId, Nature, Shown, Stage, Teleporter, Totem, WallItem,
+    WallPlace, packet,
 };
 use crate::walking::{Occupied, Status};
 
@@ -450,6 +450,7 @@ impl<C: Client> Room<C> {
         match item.map(|item| item.definition.kind.nature) {
             Some(Nature::Jukebox) => self.use_jukebox(visit, id, place),
             Some(Nature::Clock(_)) => self.use_clock(visit, id, place),
+            Some(Nature::Football(Football::Board(_))) => self.use_board(visit, id, place),
             _ => self.use_item(visit, id),
         }
     }

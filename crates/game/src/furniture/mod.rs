@@ -42,8 +42,9 @@ pub use item::{
     FloorItem, Growth, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace,
 };
 pub use kind::{
-    Banzai, Clock, Conduct, Crackable, Footing, Freeze, Gate, Goods, Helper, Kind, Nature, Noticed,
-    PetFixture, Reach, Rule, Shown, TeamColour, Teleporter, Tread, Usage, Yields,
+    Banzai, Clock, Conduct, Crackable, Football, Footing, Freeze, Gate, Goods, Helper, Kind,
+    Nature, Noticed, PetFixture, Reach, Rink, Rule, Shown, Tag, TeamColour, Teleporter, Tread,
+    Usage, Yields,
 };
 pub use parcel::{Figure, Parcel, rarity, seeded};
 pub use service::{Cracks, Membership, Service, Shuffle};

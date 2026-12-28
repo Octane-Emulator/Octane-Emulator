@@ -2,16 +2,20 @@
 //!
 //! What all games have in common is here: who is in which team, what they have scored, and whether a round is going
 //! on. A [clock] begins a round of every game the room has and ends it. What is peculiar to a game is in a
-//! module of its own: [banzai] and [freeze].
+//! module of its own: [banzai] and [freeze]. What is played without teams and clocks is [football] and [tag].
 
 mod ball;
 mod banzai;
 mod clock;
+mod dribble;
 mod field;
 mod fighter;
+mod football;
 mod freeze;
 mod hop;
+mod kit;
 mod side;
+mod tag;
 
 pub use banzai::BanzaiRules;
 pub use freeze::FreezeRules;
@@ -24,13 +28,18 @@ use super::ledger::Entry;
 use super::packet;
 use super::visitor::{Client, VisitId, Visitor};
 use super::wired::Who;
-use crate::furniture::{Banzai, Freeze, Goods, Item, ItemId, Nature, Stage, TeamColour};
+use crate::floor::Position;
+use crate::furniture::{
+    Banzai, Football, Freeze, Goods, Item, ItemId, Nature, Stage, Tag, TeamColour,
+};
 use ball::Roll;
 use banzai::BanzaiGame;
 use clock::Running;
+use dribble::Dribble;
 use freeze::FreezeGame;
 use hop::Hop;
 use side::Match;
+use tag::TagGames;
 
 /// The bubbles people talk in who are in a team.
 const fn bubble(colour: TeamColour) -> i32 {
@@ -84,6 +93,11 @@ pub(super) struct Games {
     clocks: BTreeMap<ItemId, Running>,
     /// What rolls.
     balls: BTreeMap<ItemId, Roll>,
+    /// What goes along with whoever walks into it.
+    dribbles: BTreeMap<ItemId, Dribble>,
+    /// What those looked like before who wear the clothes of a team.
+    kits: BTreeMap<VisitId, String>,
+    tag: TagGames,
     /// Counts up, to tell what has been planned for a clock or a ball from what was before.
     serial: u64,
 }
@@ -137,6 +151,10 @@ pub(super) enum Task {
     Banzai(u32),
     /// The tiles of whoever has won go on or off.
     Flicker(banzai::Flicker),
+    /// A ball that is dribbled or shot is due on the next square, if it still rolls as it did when this was planned.
+    Dribble(ItemId, u64),
+    /// It shows that somebody is it.
+    Tagged(VisitId),
     /// Freeze goes on, if it is still the same round.
     Freeze(u32),
     /// A snowball bursts.
@@ -158,6 +176,8 @@ impl<C: Client> Room<C> {
             Task::Roll(ball, serial) => self.roll_on(ball, serial),
             Task::Banzai(round) => self.run_banzai(round),
             Task::Flicker(flicker) => self.flicker(flicker),
+            Task::Dribble(id, serial) => self.dribble_on(id, serial),
+            Task::Tagged(visit) => self.show_tagged(visit),
             Task::Freeze(round) => self.run_freeze(round),
             Task::Burst(snowball) => self.burst(snowball),
             Task::Clear(tiles, state, is_short) => self.clear_tiles(&tiles, state, is_short),
@@ -233,6 +253,7 @@ impl<C: Client> Room<C> {
     fn pass_gate(&mut self, who: Who, gate: ItemId, sport: Sport, colour: TeamColour) {
         self.games.of_mut(sport).is_known = true;
         if let Who::Visitor(visit) = who {
+            self.leave_the_field(visit);
             let plays = self.games.played_by(visit).map(|(sport, _)| sport);
             if let Some(other) = plays {
                 self.discharge(visit, other);
@@ -291,13 +312,16 @@ impl<C: Client> Room<C> {
 
     /// Somebody who is gone from the room is out of their team as well.
     pub(super) fn leave_the_team(&mut self, gone: &Visitor<C>) {
+        self.hand_in_kit(gone);
+        let mut played = self.games.tag.drop_out(gone.visit);
         if let Some((sport, _)) = self.games.played_by(gone.visit) {
             self.games.of_mut(sport).leave(gone.visit);
             self.games.freeze.fighters.remove(&gone.visit);
             self.count_players(sport);
-            if let Some(packet) = self.sound(packet::is_playing(false)) {
-                gone.client.send(&packet);
-            }
+            played = true;
+        }
+        if played && let Some(packet) = self.sound(packet::is_playing(false)) {
+            gone.client.send(&packet);
         }
     }
 
@@ -364,6 +388,27 @@ impl<C: Client> Room<C> {
             Some(Nature::Banzai(Banzai::Puck)) => {
                 self.games.balls.remove(&id);
             }
+            Some(
+                Nature::Football(Football::Ball | Football::Dribbled | Football::Board(_))
+                | Nature::Tag(Tag::Pole(_)),
+            ) => {
+                self.games.balls.remove(&id);
+                self.games.dribbles.remove(&id);
+                self.ground.arrangement.set_state(id, "0".to_owned());
+            }
+            _ => {}
+        }
+    }
+
+    /// Somebody has stepped off something that games are played with, from this square.
+    pub(super) fn play_off(&mut self, who: Who, id: ItemId, from: Position) {
+        let item = self.ground.arrangement.item(id);
+        match item.map(|item| item.definition.kind.nature) {
+            Some(Nature::Football(Football::Ball)) => self.heel(who, id, from),
+            Some(Nature::Football(Football::Dribbled)) => {
+                let to = self.unit_of(who).map(crate::walking::Unit::position);
+                self.stop_dribbling(who, id, (from, to.unwrap_or(from)));
+            }
             _ => {}
         }
     }
@@ -384,6 +429,10 @@ impl<C: Client> Room<C> {
             Nature::Banzai(Banzai::Teleporter) => self.hop(who, id),
             Nature::Banzai(Banzai::Puck) => self.kick(who, id),
             Nature::Freeze(Freeze::Block) => self.take_what_is_in(who, id),
+            Nature::Football(Football::Ball) => self.run_into(who, id),
+            Nature::Football(Football::Dribbled) => self.dribble(who, id),
+            Nature::Football(Football::Gate) => self.change_clothes(who, id),
+            Nature::Tag(Tag::Field(rink)) => self.step_onto_field(who, rink),
             _ => {}
         }
     }

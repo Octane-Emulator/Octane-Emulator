@@ -185,6 +185,8 @@ pub struct Settings {
     pub banzai: BanzaiRules,
     /// What is settled about Freeze.
     pub freeze: FreezeRules,
+    /// Whether people keep on what the gate of a team has nothing in place of.
+    pub kits_keep_clothes: bool,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -222,6 +224,7 @@ impl Default for Settings {
             plants: PlantRules::default(),
             banzai: BanzaiRules::default(),
             freeze: FreezeRules::default(),
+            kits_keep_clothes: false,
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -566,8 +569,9 @@ impl<C: Client> Room<C> {
     fn look(&mut self, visit: VisitId, at: Position) {
         if self.ground.layout.holds(at)
             && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
+            && visitor.look(at)
         {
-            visitor.look(at);
+            self.reach_out(visit, at);
         }
     }
 

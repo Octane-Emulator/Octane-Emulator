@@ -56,6 +56,8 @@ pub enum Entry {
     Discarded(ItemId),
     /// Somebody has put on what a mannequin wears, and looks like this from now on.
     Dressed(VisitId, String),
+    /// Somebody looks like this from now on, in the clothes of a team, or, if this is so, in their own again.
+    Kitted(VisitId, String, bool),
     /// Whether everybody may show everybody else out now.
     KickWars(bool),
     /// Something was not done, which the hotel has words for.

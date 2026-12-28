@@ -25,6 +25,7 @@ const RECOLOUR: Header = Header::new(2852);
 const DRESS: Header = Header::new(2209);
 const NAME_PARCEL: Header = Header::new(3698);
 const REDEEM: Header = Header::new(3374);
+const PICK_KIT: Header = Header::new(924);
 const NAME_CLOTHES: Header = Header::new(2850);
 const ENGRAVE: Header = Header::new(3074);
 const CANCEL_MYSTERY: Header = Header::new(2012);
@@ -53,6 +54,23 @@ const ON_TOP: i32 = -100;
 /// What a client writes on in place of a note for several commands at once.
 const COMMANDS: i32 = -1234;
 
+/// Whether something is a figure: parts of two or three letters and some numbers, with a point between each and the
+/// next.
+fn is_figure(text: &str) -> bool {
+    const LONGEST: usize = 512;
+    let is_part = |part: &str| {
+        let mut pieces = part.split('-');
+        let sort = pieces.next().unwrap_or_default();
+        let is_sort = matches!(sort.len(), 2 | 3) && sort.bytes().all(|b| b.is_ascii_lowercase());
+        let mut numbers = pieces.peekable();
+        let is_number = |number: &str| {
+            (1..=9).contains(&number.len()) && number.bytes().all(|b| b.is_ascii_digit())
+        };
+        is_sort && numbers.peek().is_some() && numbers.all(is_number)
+    };
+    text.len() <= LONGEST && text.split('.').all(is_part)
+}
+
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
@@ -60,7 +78,7 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
             Some(Duration::from_millis(100))
         }
         RECOLOUR | UNDERPASS => Some(Duration::from_millis(250)),
-        CANCEL_MYSTERY | REDEEM | SET_VALUES | SHUFFLE | SWITCH_DIMMER | STICK_NOTE
+        PICK_KIT | CANCEL_MYSTERY | REDEEM | SET_VALUES | SHUFFLE | SWITCH_DIMMER | STICK_NOTE
         | LEAVE_NOTE => Some(Duration::from_millis(500)),
         ENGRAVE | RELINK => Some(Duration::from_secs(1)),
         _ => None,
@@ -108,6 +126,8 @@ pub enum FurnitureRequest {
     CancelSpace(ItemId),
     /// Somebody wants the clothing in it in their wardrobe.
     Redeem(ItemId),
+    /// Somebody picks what the gate of a football team has people wear, which is for women if this is so.
+    PickKit(ItemId, bool, String),
     /// Somebody gives what a mannequin wears a name.
     NameClothes(ItemId, String),
     /// Somebody puts away what they hold.
@@ -281,7 +301,10 @@ impl FurnitureRequest {
         header: Header,
         body: &mut PacketReader<'_>,
     ) -> Result<Option<Self>, ReadError> {
-        if !matches!(header, TINT | DRESS | NAME_CLOTHES | VOW | SET_VALUES) {
+        if !matches!(
+            header,
+            TINT | DRESS | PICK_KIT | NAME_CLOTHES | VOW | SET_VALUES
+        ) {
             return Ok(None);
         }
         let item = ItemId::new(body.read_i32()?);
@@ -291,6 +314,14 @@ impl FurnitureRequest {
                 Self::Tint(item, [hue, body.read_i32()?, body.read_i32()?])
             }
             DRESS => Self::Dress(item),
+            PICK_KIT => {
+                let gender = body.read_string()?.to_lowercase();
+                let figure = body.read_string()?.into_owned();
+                if !matches!(gender.as_str(), "m" | "f") || !is_figure(&figure) {
+                    return Ok(None);
+                }
+                Self::PickKit(item, gender == "f", figure)
+            }
             NAME_CLOTHES => Self::NameClothes(item, body.read_string()?.into_owned()),
             VOW => Self::Vow(item, body.read_bool()?),
             _ => {

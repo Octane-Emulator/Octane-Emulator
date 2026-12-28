@@ -181,12 +181,18 @@ impl<C> Visitor<C> {
         }
     }
 
-    /// Turns them towards a square, unless they are asleep or on their way somewhere.
-    pub(super) fn look(&mut self, at: Position) {
+    /// Turns them towards a square, unless they are asleep or on their way somewhere. Says whether they could.
+    pub(super) fn look(&mut self, at: Position) -> bool {
         let is_moving = self.unit.is_walking() || self.unit.status(Status::Move).is_some();
-        if !is_moving && !self.idleness.is_asleep() {
+        let can = !is_moving
+            && !self.is_lying()
+            && !self.idleness.is_asleep()
+            && self.unit.may_turn()
+            && self.unit.position() != at;
+        if can {
             self.unit.look_at(at);
         }
+        can
     }
 }
 

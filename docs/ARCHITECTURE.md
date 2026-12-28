@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 796 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 813 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 953 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 954 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1232,6 +1232,12 @@ team, what they have scored, and whether a round is going on. Clocks (`clock.rs`
 has. Battle Banzai is in `banzai.rs`, what a team closes in on the field in `field.rs`, the puck in `ball.rs` and its teleporters
 in `hop.rs`. Freeze is in `freeze.rs`, and what somebody has who plays it, such as lives and snowballs, in `fighter.rs`.
 
+**Football and tag have neither teams nor clocks.** A ball rolls as the puck does (`ball.rs`), at the paces of `football.rs`; the
+one that is dribbled and shot has rules of its own (`dribble.rs`). A goal counts on the boards of its colour. The gate of a team
+(`kit.rs`) has people wear its kit until they go through it again or leave the room, and that is not written down. Pets run
+after a ball in `pet/footballing.rs`. Tag on grass, ice and roller skates is in `tag.rs`: whoever is it touches somebody by
+turning to them, and a room has one who is it for every pole.
+
 **A room can be woken between its cycles.** A puck takes a step every 150 ms, and a cycle is 500 ms. `room/timetable.rs` holds
 what a room is to do at which thousandth of a second. A worker asks a room when the next thing is due (`Room::due`), and wakes it
 then (`Room::reach`) if that is before the next cycle. A room without anything on its timetable costs nothing by it. What
@@ -1249,12 +1255,20 @@ written into `room_game_scores` once a round is over.
 | A setting for Freeze that is not in the database | is nothing, so that nobody stays frozen | is what the emulator's own database has |
 | Somebody who is out in Freeze and goes to another room at once | loses the effect they have there | keeps it |
 | The squares a snowball bursts over | come in any order | from the middle outwards, one way after the other |
+| Pets that play football | are five at most in the whole hotel, and one that leaves while it plays is counted for ever | are five at most in a room |
+| The kit of a team | is saved as what somebody looks like, and put right when they leave, so that a crash has them keep it | is not saved |
+| A ball to dribble that is picked up while it rolls | rolls on, unseen | stops |
+| Leaving the room from the square of a ball | kicks it | leaves it where it is |
+| Somebody who plays tag | is in the red team, for wired and for what they say | is in no team |
+| A ball that has nowhere to bounce to | is asked where it goes over and over | lies still |
 | What is planned for a clock, a round or a puck | is a task each in the hotel's scheduler | is on the timetable of the room, and gone with it |
 
 All of this was read from the Java and tested, not compared with the emulator's own classes, and nobody has played it in a client.
 
-Not here yet: football, and the fields for tag, ice and roller skates; what is achieved by playing (`GamePlayed`,
-`GameAuthorExperience`, `GamePlayerExperience`, `BattleBallPlayer`, `BattleBallWinner`, `BattleBallTilesLocked`, `FreezePlayer`, `FreezeWinner`, `FreezePowerUp`, `EsA`). The boxes of wired for
+Not here yet: what is achieved by playing (`GamePlayed`,
+`GameAuthorExperience`, `GamePlayerExperience`, `BattleBallPlayer`, `BattleBallWinner`, `BattleBallTilesLocked`, `FreezePlayer`, `FreezeWinner`, `FreezePowerUp`, `EsA`, `FootballGoalScored`, `FootballGoalScoredInRoom`, `TagA`, `TagC`,
+`RbTagA`, `RbTagC`, `RbBunnyTag`); and whether somebody may wear the clothes of a kit (`hotel.users.clothingvalidation.onfballgate`).
+Once people can change what they look like, that has to drop the look the room keeps for them (`games.kits`). The boxes of wired for
 games are for whoever does the next part of wired: those that put people in teams, give them points and set clocks, those
 that go off when a round begins or ends, somebody scores or a clock comes to a time, the game that wired has of its own,
 and the boards with the best scores. A clock begins a round in `begin_games`, ends it in `end_games`, and wired reads and
@@ -1459,7 +1473,7 @@ fence, as those squares count as taken there too; that is so in the emulator. Ri
 and tested, not compared with the emulator's own classes.
 
 Not here yet: breeding and monster plants, which are left alone in the database; what is fed to
-pets and what they retire to; football and swimming; the achievements and quests that come of looking after
+pets and what they retire to; swimming; the achievements and quests that come of looking after
 them; toys that only pets can walk on; and buying one, as there is no shop.
 
 ## Wired
