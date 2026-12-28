@@ -20,6 +20,7 @@ use super::music::{Disc, MusicOrder};
 use super::mystery::Pair;
 use super::order::{Order, Shove};
 use super::pet::{Grooming, Pet, PetId, Species, Words};
+use super::pocket::Pocket;
 use super::profile::{Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
@@ -56,6 +57,8 @@ pub struct Arrival<C> {
     pub wired: WiredPass,
     /// What their client understands of what wired does.
     pub understands: Understanding,
+    /// What they have in their pocket, which the hotel goes on counting.
+    pub pocket: Arc<Pocket>,
     /// The effect they wear, by the client's number. Zero is none.
     pub effect: i32,
     /// How many seconds it lasts yet, or zero for as long as they have no other.

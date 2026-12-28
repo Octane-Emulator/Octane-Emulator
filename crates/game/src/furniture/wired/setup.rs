@@ -3,6 +3,7 @@
 //! Each kind of box has a variant with just what can be set on one, so that a [`Setup`] says by itself
 //! what [kind](Setup::kind) of box it is for.
 
+use super::bot::{Cast, Cue};
 use super::catching::Catcher;
 use super::flight::{Curve, Throw};
 use super::gauge::Gauge;
@@ -72,6 +73,15 @@ pub enum Trigger {
     Leaves(String),
     /// A piece of furniture that wired moves runs into somebody.
     Collides,
+    /// One of these bots walks onto some furniture.
+    BotArrives {
+        /// The bots.
+        bots: Cast,
+        /// The furniture.
+        picks: Picks,
+    },
+    /// One of these bots gets to somebody it has walked up to.
+    BotMeets(Cast),
     /// A signal comes to an antenna.
     Signalled(Listening),
     /// Something gets a variable or loses it, or it changes.
@@ -426,6 +436,8 @@ pub enum Deed {
     Message(Letter),
     /// A frame is.
     Frame(Frame),
+    /// Bots do something, or pets.
+    Cue(Box<Cue>),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -1078,9 +1090,10 @@ impl Setup {
         let has = |picks: &Picks| picks.items.contains(&id);
         match self {
             Self::Trigger(trigger) => match trigger {
-                Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
-                    has(picks)
-                }
+                Trigger::WalksOn(picks)
+                | Trigger::WalksOff(picks)
+                | Trigger::Clicks(picks)
+                | Trigger::BotArrives { picks, .. } => has(picks),
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.iter().any(|(item, _)| *item == id)
                 }
@@ -1129,9 +1142,10 @@ impl Setup {
         let drop_from = |picks: &mut Picks| picks.items.retain(|item| *item != id);
         match self {
             Self::Trigger(trigger) => match trigger {
-                Trigger::WalksOn(picks) | Trigger::WalksOff(picks) | Trigger::Clicks(picks) => {
-                    drop_from(picks);
-                }
+                Trigger::WalksOn(picks)
+                | Trigger::WalksOff(picks)
+                | Trigger::Clicks(picks)
+                | Trigger::BotArrives { picks, .. } => drop_from(picks),
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.retain(|(item, _)| *item != id);
                 }
@@ -1207,6 +1221,11 @@ impl Trigger {
             TriggerKind::Enters => Self::Enters(String::new()),
             TriggerKind::Leaves => Self::Leaves(String::new()),
             TriggerKind::Collides => Self::Collides,
+            TriggerKind::BotArrives => Self::BotArrives {
+                bots: Cast::default(),
+                picks: Picks::default(),
+            },
+            TriggerKind::BotMeets => Self::BotMeets(Cast::default()),
             TriggerKind::Signalled => Self::Signalled(Listening::default()),
             TriggerKind::Varied => Self::Varied(VariableWatch::fresh()),
             TriggerKind::Message => Self::Message(Vec::new()),
@@ -1230,6 +1249,8 @@ impl Trigger {
             Self::Enters(_) => TriggerKind::Enters,
             Self::Leaves(_) => TriggerKind::Leaves,
             Self::Collides => TriggerKind::Collides,
+            Self::BotArrives { .. } => TriggerKind::BotArrives,
+            Self::BotMeets(_) => TriggerKind::BotMeets,
             Self::Signalled(_) => TriggerKind::Signalled,
             Self::Varied(_) => TriggerKind::Varied,
             Self::Message(_) => TriggerKind::Message,
@@ -1358,6 +1379,7 @@ impl Deed {
             EffectKind::Tabulate => Self::Tabulate(Box::default()),
             EffectKind::Message => Self::Message(Letter::fresh()),
             EffectKind::Frame => Self::Frame(Frame::fresh()),
+            EffectKind::Cue(kind) => Self::Cue(Box::new(Cue::fresh(kind))),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1414,6 +1436,7 @@ impl Deed {
             Self::Tabulate(_) => EffectKind::Tabulate,
             Self::Message(_) => EffectKind::Message,
             Self::Frame(_) => EffectKind::Frame,
+            Self::Cue(cue) => EffectKind::Cue(cue.act.kind()),
         }
     }
 
@@ -1452,32 +1475,35 @@ impl Deed {
                 what.needs_somebody() || (by.is_variable && by.what.needs_somebody())
             }
             Self::Tabulate(upkeep) => upkeep.needs_somebody(),
+            Self::Cue(cue) => cue.needs_somebody(),
             _ => false,
         }
     }
 
     /// Whether people read something that other things can be written into.
     pub(crate) const fn is_worded(&self) -> bool {
-        matches!(
-            self,
-            Self::Say { .. } | Self::Kick { .. } | Self::Bid { .. }
-        )
+        match self {
+            Self::Say { .. } | Self::Kick { .. } | Self::Bid { .. } => true,
+            Self::Cue(cue) => cue.is_worded(),
+            _ => false,
+        }
     }
 
-    /// Whether it moves something a step at a time, after which it rests for half a second.
-    pub(crate) const fn is_step(&self) -> bool {
-        matches!(
-            self,
+    /// Whether it rests for half a second after it, as whatever moves something a step at a time does.
+    pub(crate) const fn rests(&self) -> bool {
+        match self {
             Self::Chase(_)
-                | Self::Flee(_)
-                | Self::Patrol(_)
-                | Self::Join { .. }
-                | Self::MoveTogether(_)
-                | Self::StepTogether { .. }
-                | Self::Push { .. }
-                | Self::PushFar { .. }
-                | Self::Gather { .. }
-        )
+            | Self::Flee(_)
+            | Self::Patrol(_)
+            | Self::Join { .. }
+            | Self::MoveTogether(_)
+            | Self::StepTogether { .. }
+            | Self::Push { .. }
+            | Self::PushFar { .. }
+            | Self::Gather { .. } => true,
+            Self::Cue(cue) => cue.rests(),
+            _ => false,
+        }
     }
 
     fn mentions(&self, id: ItemId) -> bool {
@@ -1509,6 +1535,10 @@ impl Deed {
                 signal.antennas.items.contains(&id) || signal.furni.items.contains(&id)
             }
             Self::Message(letter) => letter.links.items.contains(&id),
+            Self::Cue(cue) => cue
+                .act
+                .picks()
+                .is_some_and(|picks| picks.items.contains(&id)),
             Self::Frame(frame) => frame.links.items.contains(&id) || frame.furni.contains(&id),
             Self::ResetTimers
             | Self::Dim
@@ -1559,6 +1589,11 @@ impl Deed {
                 signal.furni.items.retain(|item| *item != id);
             }
             Self::Message(letter) => letter.links.items.retain(|link| *link != id),
+            Self::Cue(cue) => {
+                if let Some(picks) = cue.act.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
             Self::Frame(frame) => {
                 frame.links.items.retain(|link| *link != id);
                 frame.furni.retain(|item| *item != id);

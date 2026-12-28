@@ -344,6 +344,7 @@ fn come(ear: &Raw) -> Arrival<Raw> {
         keys: arrival.keys,
         wired: arrival.wired,
         understands: arrival.understands,
+        pocket: arrival.pocket,
         effect: arrival.effect,
         effect_for: 0,
         muted_until: 0,

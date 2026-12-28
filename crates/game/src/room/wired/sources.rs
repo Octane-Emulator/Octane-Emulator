@@ -42,7 +42,8 @@ impl<C: Client> Room<C> {
     pub(super) fn people_for(&self, users: UserSource, scene: &Scene) -> Vec<Who> {
         let people = match users {
             UserSource::Trigger => scene.event.who.into_iter().collect(),
-            UserSource::Reached | UserSource::Clicked => Vec::new(),
+            UserSource::Reached => scene.event.target.into_iter().collect(),
+            UserSource::Clicked => Vec::new(),
             UserSource::Selector => scene.selection.ask_for_people().to_vec(),
             UserSource::Signal => match &scene.event.signal {
                 Some(signal) if !signal.people.is_empty() => signal.people.clone(),

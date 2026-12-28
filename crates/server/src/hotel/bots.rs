@@ -260,6 +260,12 @@ impl Hotel {
             serving,
             phrases: Phrases {
                 served: self.texts.say("bots.butler.given", &otherwise.served),
+                user_name: self
+                    .texts
+                    .say("wired.variable.username", &otherwise.user_name),
+                credits: self.texts.say("wired.variable.credits", &otherwise.credits),
+                duckets: self.texts.say("wired.variable.pixels", &otherwise.duckets),
+                points: self.texts.say("wired.variable.points", &otherwise.points),
                 owner: self.texts.say("wired.variable.owner", &otherwise.owner),
                 item_count: self
                     .texts

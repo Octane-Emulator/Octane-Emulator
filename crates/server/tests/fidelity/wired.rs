@@ -8,8 +8,8 @@
 //! what finds something by a variable or leaves the first of it, and `wired_worded.txt` for what has to do
 //! with messages and says more about variables, `wired_linked.txt` for what sends something through Links,
 //! `wired_shared.txt` for what is about more than one room, or all of it, `wired_tables.txt` for all that has to do
-//! with variables that are whole tables, and `wired_aliases.txt` for variables that go by another name and for what shows
-//! them beside whoever has them. A `:` is followed by what a client is shown of
+//! with variables that are whole tables, `wired_aliases.txt` for variables that go by another name and for what shows
+//! them beside whoever has them, and `wired_bots.txt` for what has bots and pets do something and waits for a bot. A `:` is followed by what a client is shown of
 //! a box, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form somebody sends in for it
 //! and a `*` by the answer. `again` is another box of the same kind. `lies` is a box in the room, with its square and its
 //! text, and `look` has the number of one that a client is shown then, and what has the variable it makes. `near` is
@@ -46,6 +46,7 @@ const LINKS: &str = include_str!("../golden/wired_linked.txt");
 const COMMON: &str = include_str!("../golden/wired_shared.txt");
 const TABLES: &str = include_str!("../golden/wired_tables.txt");
 const ALIASES: &str = include_str!("../golden/wired_aliases.txt");
+const BOTS: &str = include_str!("../golden/wired_bots.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -70,8 +71,9 @@ const FLOOR: [Standing; 12] = [
 ];
 
 /// What the furniture that was picked for a box is written down as.
-const PICKS: [&str; 9] = [
+const PICKS: [&str; 10] = [
     "itemIds",
+    "items",
     "pickedFurniIds",
     "targetItemIds",
     "selectedFurniIds",
@@ -305,6 +307,7 @@ impl Bench {
         let any = item(500, 20, "default", "0", Mount::Floor);
         Self {
             editor: Editor::new(&house.chat, Vec::new(), Vec::new()),
+            limits: house.wired.limits,
             house,
             author: author(),
             boxes: boxes.collect(),
@@ -315,7 +318,6 @@ impl Bench {
             setup: Setup::fresh(BoxKind::named("wf_trg_enter_room").unwrap()),
             is_fresh: true,
             offers: Offers::default(),
-            limits: FormLimits::default(),
             holdings: Holdings::default(),
             number: None,
             is_apart: false,
@@ -717,6 +719,11 @@ fn boxes_about_other_names_and_gauges_are_too() {
     replay(ALIASES);
 }
 
+#[test]
+fn boxes_about_bots_and_pets_are_too() {
+    replay(BOTS);
+}
+
 fn replay(golden: &'static str) {
     let mut bench = Bench::new(golden);
     let mut looked = None;
@@ -736,7 +743,7 @@ fn replay(golden: &'static str) {
                 bench.setup = Setup::fresh(BoxKind::named(behaviour).unwrap());
                 bench.is_fresh = true;
                 bench.is_apart = false;
-                bench.limits = FormLimits::default();
+                bench.limits = bench.house.wired.limits;
             }
             "again" => {
                 bench.another();

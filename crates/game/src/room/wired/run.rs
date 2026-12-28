@@ -75,6 +75,7 @@ impl<C: Client> Room<C> {
         {
             return;
         }
+        self.wired.line.is_hushed |= !scene.is_called && trigger.hides_line();
         self.light_up(&scene, &stack, looked.map(|looked| looked.selectors));
         let is_at_once = !stack.is_in_order();
         self.wired.news.begin(is_at_once);
@@ -294,7 +295,7 @@ impl<C: Client> Room<C> {
         };
         let rest = match &effect.deed {
             Deed::Call { .. } | Deed::Signal { .. } => REST_AFTER_CALL,
-            deed if deed.is_step() => REST_AFTER_STEP,
+            deed if deed.rests() => REST_AFTER_STEP,
             _ => 0,
         };
         if !placed.memory.may_act(errand, now, rest) {

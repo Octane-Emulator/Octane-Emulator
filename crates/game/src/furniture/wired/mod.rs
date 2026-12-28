@@ -12,6 +12,7 @@
 
 pub mod sheet;
 
+mod bot;
 mod catching;
 mod drawing;
 mod flight;
@@ -31,6 +32,7 @@ mod table;
 mod variable;
 mod wording;
 
+pub use bot::{Act, ActKind, Cast, CastSource, Cue, CueFault, Speech};
 pub use catching::Catcher;
 pub(crate) use catching::catch;
 pub use flight::{Bend, Curve, Shape, Throw};
@@ -42,6 +44,7 @@ pub use kind::{
 };
 pub(crate) mod packet;
 
+pub(crate) use letters::is_same;
 pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Worth};
 pub use path::{Detour, Heading, Turn};
 pub use push::{Being, Bidding, Freeze, Push, Resume, Spin};

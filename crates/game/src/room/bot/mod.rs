@@ -24,6 +24,7 @@ mod speech;
 use std::fmt;
 
 pub use speech::Phrases;
+pub(super) use speech::Utterance;
 
 pub(super) use resident::Resident;
 

@@ -15,6 +15,7 @@ use polaris_game::{
 use polaris_runtime::Room as _;
 
 mod aliases;
+mod bots;
 mod commons;
 mod facts;
 mod finding;

@@ -681,6 +681,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         keys: Keys::default(),
         wired: WiredPass::default(),
         understands: Understanding::default(),
+        pocket: Arc::default(),
         muted_until: 0,
         effect: 0,
         effect_for: 0,

@@ -88,6 +88,11 @@ impl Meter {
         self.work.saturating_add(work) <= WORK
     }
 
+    /// So much work has been done, which nobody could tell before.
+    pub(super) const fn has_done(&mut self, work: u32) {
+        self.work = self.work.saturating_add(work);
+    }
+
     /// Whether there is time left for so much work.
     pub(super) const fn admits_work(&mut self, work: u32) -> bool {
         count(&mut self.work, work, WORK)
@@ -140,7 +145,7 @@ pub(in crate::room) struct Ration {
 
 impl Ration {
     /// Whether they may be shown another in this pulse.
-    pub(super) fn admits(&mut self, now: u64) -> bool {
+    pub(in crate::room) fn admits(&mut self, now: u64) -> bool {
         let within = |shown: &VecDeque<u64>, pulses: u64| {
             let is_recent = |&&at: &&u64| at + pulses > now;
             shown.iter().rev().take_while(is_recent).count()
@@ -178,6 +183,17 @@ mod tests {
         meter.come_to(2);
         assert!(!meter.admits_person((visit, Cause::Said), 26));
         assert!(meter.admits_person((visit, Cause::Said), 27));
+    }
+
+    #[test]
+    fn work_that_nobody_could_tell_before_counts_however_much_it_is() {
+        let mut meter = Meter::default();
+        meter.has_done(9_999);
+        assert!(meter.has_time_for(1));
+        meter.has_done(50_000);
+        assert!(!meter.has_time_for(1));
+        meter.come_to(2);
+        assert!(meter.has_time_for(1));
     }
 
     #[test]

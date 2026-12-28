@@ -33,7 +33,8 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-Beside that, variables that are whole tables ("Wired" in ARCHITECTURE.md): the boxes that make them, those that change, ask for and
+Beside that, bots and pets that do what wired says (`room/wired/bots.rs`), other names for variables and what shows them, and
+variables that are whole tables ("Wired" in ARCHITECTURE.md): the boxes that make them, those that change, ask for and
 mark their rows, and tables in all other boxes for variables. Before that what the rooms of one owner share, Links, messages that have things
 written into them, and variables with levels, times and names.
 
@@ -97,12 +98,17 @@ loops over targets there must not hold on to anything of the room.
 `order.rs` has the rules for effects that wait for others beside them, but for those about scores, clocks and
 scenes, whose boxes are not here yet.
 
+Anything new that has a bot say something goes through `speak_up`, or `utter_as_bot` for what wired has already heard. A bot
+that brings something or goes after somebody is a `Job` that plans the next look itself. Going after somebody ends when
+`Resident::follows` is no longer its own. Bringing something ends once it is handed over, after a minute, when there is no way,
+or when the bot has been taken out.
+
 A selector for gestures finds whoever sits, stands, lies, sleeps, dances or shows a sign. Waving, kissing and
 laughing have to be remembered in `Visitor::lately` once the hotel reads the requests for them.
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is bots, games and scores. After them rewards and
+Wired, a block at a time and each in a pull request of its own. The next is games and scores. After them rewards and
 chests, and the creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in

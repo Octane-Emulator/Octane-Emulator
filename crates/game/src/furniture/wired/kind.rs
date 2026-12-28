@@ -1,5 +1,6 @@
 //! Which boxes there are.
 
+use super::bot::{ActKind, CastSource};
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
 use super::variable::Holder;
 
@@ -86,6 +87,10 @@ pub enum TriggerKind {
     Leaves,
     /// A piece that wired moves runs into somebody.
     Collides,
+    /// A bot walks onto furniture.
+    BotArrives,
+    /// A bot gets to somebody it has walked up to.
+    BotMeets,
     /// A signal comes to an antenna.
     Signalled,
     /// Something gets a variable or loses it, or it changes.
@@ -177,6 +182,8 @@ pub enum EffectKind {
     Message,
     /// A frame does.
     Frame,
+    /// Bots do something, or pets.
+    Cue(ActKind),
 }
 
 /// What a condition looks at.
@@ -412,6 +419,48 @@ const SOME_PEOPLE: &[i32] = &[
 const ANY_PEOPLE: &[Lot] = &[Lot {
     allowed: SOME_PEOPLE,
     usual: UserSource::Trigger.number(),
+}];
+
+/// The sources bots may come from.
+const SOME_BOTS: &[i32] = &[
+    UserSource::Trigger.number(),
+    CastSource::Named.number(),
+    UserSource::Selector.number(),
+    UserSource::Signal.number(),
+];
+
+/// The bots who say something.
+const BOTS: Lot = Lot {
+    allowed: SOME_BOTS,
+    usual: CastSource::Named.number(),
+};
+
+const ONLY_BOTS: &[Lot] = &[BOTS];
+
+/// The same, and the people they do something for.
+const BOTS_AND_PEOPLE: &[Lot] = &[
+    BOTS,
+    Lot {
+        allowed: SOME_PEOPLE,
+        usual: UserSource::Trigger.number(),
+    },
+];
+
+/// The bots a trigger waits for.
+const AWAITED_BOTS: &[Lot] = &[Lot {
+    allowed: &[CastSource::Named.number(), UserSource::Selector.number()],
+    usual: CastSource::Named.number(),
+}];
+
+/// The pets that are sent somewhere.
+const PETS: &[Lot] = &[Lot {
+    allowed: &[
+        UserSource::Trigger.number(),
+        CastSource::Named.number_for_pets(),
+        UserSource::Selector.number(),
+        UserSource::Signal.number(),
+    ],
+    usual: CastSource::Named.number_for_pets(),
 }];
 
 /// The same, where it is usually whom selectors find.
@@ -678,6 +727,8 @@ impl TriggerKind {
             Self::Enters => Traits::of(7, IDLE_PICKS),
             Self::Leaves => Traits::of(23, IDLE_PICKS),
             Self::Collides => Traits::of(11, PICKS),
+            Self::BotArrives => Traits::of(13, PICKS),
+            Self::BotMeets => Traits::of(14, IDLE_PICKS).and(AWAITED_BOTS),
             Self::Signalled => Traits::of(17, PICKS),
             Self::Varied => Traits::of(22, PICKS),
             Self::Message => Traits::of(29, PICKS).about(LINK_LOT),
@@ -751,6 +802,31 @@ impl EffectKind {
                 .and(OWNERS)
                 .and_walls()
                 .starting_with(&[1, 0, 0, 0, 0, -10, 0]),
+            Self::Cue(act) => act.traits(),
+        }
+    }
+}
+
+impl ActKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Teleport => Traits::of(21, PICKS),
+            Self::Walk => Traits::of(22, PICKS),
+            Self::Speak => Traits::of(23, IDLE_PICKS)
+                .and(ONLY_BOTS)
+                .starting_with(&[0, -1, 0]),
+            Self::Bring => Traits::of(24, IDLE_PICKS)
+                .and(BOTS_AND_PEOPLE)
+                .starting_with(&[2]),
+            Self::Follow => Traits::of(25, IDLE_PICKS)
+                .and(BOTS_AND_PEOPLE)
+                .starting_with(&[1]),
+            Self::Dress => Traits::of(26, IDLE_PICKS),
+            Self::Address => Traits::of(27, IDLE_PICKS)
+                .and(BOTS_AND_PEOPLE)
+                .starting_with(&[0, -1, 0]),
+            Self::Dance => Traits::of(1089, 0),
+            Self::Roam => Traits::of(77, PICKS).about(ONE_LOT).and(PETS),
         }
     }
 }
@@ -1036,6 +1112,8 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "enter_room" => TriggerKind::Enters,
         "leave_room" | "user_exits_room" => TriggerKind::Leaves,
         "collision" => TriggerKind::Collides,
+        "bot_reached_stf" => TriggerKind::BotArrives,
+        "bot_reached_avtr" => TriggerKind::BotMeets,
         "recv_signal" => TriggerKind::Signalled,
         "var_changed" => TriggerKind::Varied,
         "receive_message" => TriggerKind::Message,
@@ -1093,6 +1171,15 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "modify_array" => EffectKind::Tabulate,
         "send_message" => EffectKind::Message,
         "send_dataframe" => EffectKind::Frame,
+        "bot_teleport" | "teleport_bots_to_furni" => EffectKind::Cue(ActKind::Teleport),
+        "bot_move" => EffectKind::Cue(ActKind::Walk),
+        "bot_talk" | "bot_talk_custom" => EffectKind::Cue(ActKind::Speak),
+        "bot_talk_to_avatar" | "bot_talk_to_avatar_custom" => EffectKind::Cue(ActKind::Address),
+        "bot_give_handitem" | "bot_give_handitem_or_effect" => EffectKind::Cue(ActKind::Bring),
+        "bot_follow_avatar" => EffectKind::Cue(ActKind::Follow),
+        "bot_clothes" => EffectKind::Cue(ActKind::Dress),
+        "bot_start_dance" | "bot_stop_dance" => EffectKind::Cue(ActKind::Dance),
+        "pet_move" => EffectKind::Cue(ActKind::Roam),
         _ => return None,
     })
 }

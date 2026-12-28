@@ -51,7 +51,7 @@ pub enum UserSource {
     /// Whoever set the trigger off.
     #[default]
     Trigger,
-    /// Whom a bot has walked up to. No trigger here waits for that yet.
+    /// Whom a bot has got to that has walked up to them.
     Reached,
     /// Whom somebody has clicked. No trigger here waits for that yet.
     Clicked,

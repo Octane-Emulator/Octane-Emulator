@@ -447,10 +447,10 @@ impl<C: Client> Room<C> {
     /// Sees to something in the middle of what it comes of, and not when that is done.
     ///
     /// What the effects of a stack come to together once time has had them go off counts as done by whoever it is done
-    /// to, who may not do more than so much.
-    pub(super) fn interject(&mut self, event: &Event) {
+    /// to, who may not do more than so much. Says whether it is seen to at all.
+    pub(in crate::room::wired) fn interject(&mut self, event: &Event) -> bool {
         if !self.wired.waits_for(event.cause) {
-            return;
+            return false;
         }
         let wired = &mut self.wired;
         wired.meter.come_to(wired.clock.cycle());
@@ -461,10 +461,10 @@ impl<C: Client> Room<C> {
                 .meter
                 .admits_person((visit, event.cause), wired.clock.now())
         {
-            return;
+            return false;
         }
         if !wired.meter.admits(event.cause, event.is_by_wired) || wired.nesting >= DEEPEST {
-            return;
+            return false;
         }
         let chain = wired.chain;
         let is_prompt = std::mem::take(&mut wired.is_prompt);
@@ -481,6 +481,7 @@ impl<C: Client> Room<C> {
         self.wired.nesting -= 1;
         self.wired.is_prompt = is_prompt;
         self.wired.chain = chain;
+        true
     }
 
     /// Has the box that makes a variable show what has become of it, and the extras that lie with it flash. If it is one

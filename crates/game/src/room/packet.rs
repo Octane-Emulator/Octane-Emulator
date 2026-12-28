@@ -771,19 +771,28 @@ pub fn user_removed(unit: i32) -> Result<Packet, WriteError> {
 ///
 /// [`WriteError`] when one of the texts is too long to send.
 pub fn line(line: &Line, unit: i32, style: &NameStyle) -> Result<Packet, WriteError> {
-    line_as_wide(line, unit, style, None)
+    line_in(line, unit, style, Balloon::default())
 }
 
-/// The same, in a bubble of a width that the client knows by a number, if there is one.
+/// How the bubble looks that somebody says something in, where wired has them say it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Balloon {
+    /// Its width, by the client's number, if it is not for the client to say.
+    pub width: Option<u8>,
+    /// Whether it does not say who it is.
+    pub is_anonymous: bool,
+}
+
+/// The same, in a bubble that looks like this.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when the line is too long to send.
-pub fn line_as_wide(
+pub fn line_in(
     line: &Line,
     unit: i32,
     style: &NameStyle,
-    width: Option<u8>,
+    balloon: Balloon,
 ) -> Result<Packet, WriteError> {
     let header = match line.voice {
         Voice::Talk => TALK,
@@ -803,10 +812,9 @@ pub fn line_as_wide(
     prefix(&mut packet, style)?;
     packet.write_string(&style.icon)?;
     packet.write_string(&style.order)?;
-    packet.write_i32(width.map_or(-1, i32::from));
-    // Whether to leave the name out, and a colour for the mark on the bubble: what some wired does to a
-    // line, and nobody by talking.
-    packet.write_bool(false);
+    packet.write_i32(balloon.width.map_or(-1, i32::from));
+    packet.write_bool(balloon.is_anonymous);
+    // A colour for the mark on the bubble: what some wired does to a line, and nobody by talking.
     packet.write_i32(-1);
     Packet::seal(packet)
 }

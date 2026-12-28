@@ -651,6 +651,7 @@ impl Hotel {
             keys: guest.account.keys(now.seconds()),
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
+            pocket: guest.account.purse.pocket(self.house.money.primary),
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
             muted_until: open

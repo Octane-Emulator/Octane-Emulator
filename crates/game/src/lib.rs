@@ -30,9 +30,9 @@ pub use room::{
     ExactSpot, Force, Gear, Handling, Held, IdleChoice, IdleRules, Jukebox, Keeper, Keys, Lead,
     Lease, Ledger, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, Loan, MusicOrder,
     MusicRules, Naming, Needs, Objection, Order, Pair, Placement, Plant, PlantRules, Playlist,
-    Playlists, Presence, Profile, Purpose, Question, Rights, RollerRules, Room, ScreenOrder,
-    Settings, SharedNews, Shipment, Shove, Space, Survey, Sway, TableEntry, Talker, Told, Tool,
-    Understanding, Unpacked, VariableEntry, Video, VisitId, Voice, WiredCommand, WiredPass,
-    WiredRules, Writing, mystery_colour,
+    Playlists, Pocket, Presence, Profile, Purpose, Question, Rights, RollerRules, Room,
+    ScreenOrder, Settings, SharedNews, Shipment, Shove, Space, Survey, Sway, TableEntry, Talker,
+    Told, Tool, Understanding, Unpacked, VariableEntry, Video, VisitId, Voice, WiredCommand,
+    WiredPass, WiredRules, Writing, mystery_colour,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

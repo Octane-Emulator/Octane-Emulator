@@ -1,5 +1,7 @@
 //! Somebody's visit to a room, from coming in to going out.
 
+use std::sync::Arc;
+
 use polaris_protocol::Packet;
 
 use super::bearing::Bearing;
@@ -10,6 +12,7 @@ use super::group::Keys;
 use super::idle::Idleness;
 use super::intent::Intent;
 use super::pet::Words;
+use super::pocket::Pocket;
 use super::profile::Profile;
 use super::rights::Rights;
 use super::wired::{Ration, Understanding, WiredPass};
@@ -106,6 +109,8 @@ pub(super) struct Visitor<C> {
     pub(super) colours_at: u64,
     /// What their client understands of it.
     pub(super) understands: Understanding,
+    /// What they have in their pocket.
+    pub(super) pocket: Arc<Pocket>,
     /// How many of its messages they have been shown.
     pub(super) ration: Ration,
     /// The teleporter they came in by, if they did.

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::{Fault, FormLimits, Holdings};
 use crate::furniture::ItemId;
-use crate::furniture::wired::setup::{Extra, Setup};
+use crate::furniture::wired::setup::{Extra, Setup, Trigger};
 use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
 use crate::furniture::wired::table::Layout;
 use crate::furniture::wired::variable::{Described, Holder, Maker, Naming, Subject, Variable};
@@ -134,6 +134,12 @@ impl<'a> Terms<'a> {
     /// Whether whoever sets the box may write to variables of other rooms.
     pub(super) const fn may_write_elsewhere(&self) -> bool {
         self.may_give_rights
+    }
+
+    /// Whether a trigger on the same square waits for a bot to get to somebody.
+    pub(super) fn has_met(&self) -> bool {
+        let mut stacked = self.stacked.iter();
+        stacked.any(|setup| matches!(setup, Setup::Trigger(Trigger::BotMeets(_))))
     }
 
     /// Whether another box has this variable be one of the room.

@@ -563,6 +563,7 @@ fn wired_care(settings: &Settings) -> WiredCare {
         limits: FormLimits {
             picks: settings.number("hotel.wired.furni.selection.count", otherwise.picks),
             delay: settings.number("hotel.wired.max_delay", otherwise.delay),
+            names: settings.number("hotel.wired.message.max_length", otherwise.names),
             lasting: Lastings {
                 furni: lasting("furni", otherwise.lasting.furni),
                 users: lasting("user", otherwise.lasting.users),
@@ -571,6 +572,7 @@ fn wired_care(settings: &Settings) -> WiredCare {
             tables: table_limits(settings),
         },
         farewell_length: settings.number("hotel.wired.message.max_length", 100),
+        line_length: settings.number("hotel.wired.bot.message.max_length", 400),
         message_length: settings
             .number("hotel.wired.show_message.max_length", 400)
             .max(1),

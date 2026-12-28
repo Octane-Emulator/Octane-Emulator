@@ -3,7 +3,7 @@
 use super::chance::Chance;
 use crate::floor::{Direction, Layout, Position, Tile, TileState};
 use crate::furniture::{Arrangement, FurnishedFloor, Nature};
-use crate::walking::{Cover, Occupied, Rules, Search, Status, Unit};
+use crate::walking::{Cover, Grid as _, Occupied, Rules, Search, Status, Unit};
 
 /// How many squares in front of somebody lying down are their own bed, and no place to walk to.
 const BED_LENGTH: u32 = 2;
@@ -33,6 +33,8 @@ pub(super) struct Ground {
     pub(super) arrangement: Arrangement,
     rules: Rules,
     pub(super) occupied: Occupied,
+    /// Where there are bots and pets, and no people, when anybody last set off.
+    pub(super) figures: Vec<Position>,
     search: Search,
 }
 
@@ -45,6 +47,7 @@ impl Ground {
                 ..rules
             },
             occupied: Occupied::for_floor(layout.width(), layout.length()),
+            figures: Vec::new(),
             search: Search::new(),
             layout,
             arrangement,
@@ -71,8 +74,9 @@ impl Ground {
     }
 
     fn set_off(&mut self, unit: &mut Unit, to: Position) -> bool {
-        let floor =
-            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
+        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied)
+            .with_figures(&self.figures)
+            .crossed_by(unit);
         let goal = match self
             .arrangement
             .free_pillow(to, |pillow| self.occupied.contains(pillow))
@@ -90,7 +94,7 @@ impl Ground {
             let is_something_else = self.arrangement.surface(tile).cover == Cover::Other;
             tile.is_walkable()
                 || is_beside_bar
-                || (!is_something_else && !self.occupied.contains(goal))
+                || (!is_something_else && !floor.is_rest_taken(goal))
         });
         if is_goal {
             unit.send_to(&mut self.search, &floor, &self.rules, goal);
@@ -101,8 +105,9 @@ impl Ground {
     /// Has a unit set off for a square it did not choose itself, by whatever way there is.
     pub(super) fn drive(&mut self, unit: &mut Unit, to: Position) {
         self.occupied.remove(unit.position());
-        let floor =
-            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
+        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied)
+            .with_figures(&self.figures)
+            .crossed_by(unit);
         unit.send_to(&mut self.search, &floor, &self.rules, to);
         self.occupied.insert(unit.position());
     }
@@ -195,6 +200,12 @@ impl Ground {
             .min_by(|&one, &other| from.distance(one).total_cmp(&from.distance(other)))
     }
 
+    /// Whether somebody could stand on a square, for whom nobody is in the way unless people walk through one another.
+    pub(super) fn is_free_to_stand(&self, tile: &Tile) -> bool {
+        let is_empty = self.rules.allow_walkthrough || !self.occupied.contains(tile.position());
+        tile.state() == TileState::Open && tile.is_walkable() && is_empty
+    }
+
     /// The next square along, if one can walk there.
     pub(super) fn square_in_front(&self, from: Position, facing: Direction) -> Option<Position> {
         self.layout
@@ -235,12 +246,38 @@ impl Ground {
 
     /// One cycle of a unit. Says whether the clients have to be told of it.
     pub(super) fn step(&mut self, unit: &mut Unit) -> bool {
+        let from = unit.position();
+        let has_changed = self.go_on(unit);
+        if unit.position() != from {
+            self.figures.retain(|&square| square != unit.position());
+        }
+        has_changed
+    }
+
+    /// The same for a bot or a pet.
+    pub(super) fn step_figure(&mut self, unit: &mut Unit) -> bool {
+        let from = unit.position();
+        let has_changed = self.go_on(unit);
+        let to = unit.position();
+        if to != from && self.occupied.is_alone(to) {
+            self.figures.push(to);
+        }
+        has_changed
+    }
+
+    fn go_on(&mut self, unit: &mut Unit) -> bool {
         self.occupied.remove(unit.position());
-        let floor =
-            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
+        let floor = FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied)
+            .with_figures(&self.figures)
+            .crossed_by(unit);
         let changed = unit.tick(&floor, &self.rules);
         self.occupied.insert(unit.position());
         changed
+    }
+
+    /// How many squares the last look for a way went to.
+    pub(super) const fn searched(&self) -> usize {
+        self.search.expanded()
     }
 
     /// Puts a unit right after something has changed where it stands.

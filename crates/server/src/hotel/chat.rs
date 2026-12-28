@@ -1,7 +1,7 @@
 //! What people say, and whom they do not want to hear.
 
 use polaris_game::room::packet::{Ignoring, ignoring};
-use polaris_game::{Command, Echoes, Emotion, Line, Rights, Talker, Voice};
+use polaris_game::{Command, Echoes, Emotion, Line, Rights, Talker, Voice, WiredCommand};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -93,6 +93,9 @@ impl Hotel {
         {
             self.act(id, Command::SayNothing);
             if self.carry_out(id, instruction, &typed, now) {
+                self.act(id, |visit| {
+                    WiredCommand::HearCommand(visit, wording.text).into()
+                });
                 return;
             }
         }

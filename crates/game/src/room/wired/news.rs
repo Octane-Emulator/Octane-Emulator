@@ -35,10 +35,6 @@ pub(super) struct News {
     /// and put back again.
     stacks: Vec<Option<u32>>,
     last_stack: u32,
-    /// What all that follows comes of.
-    occasion: Occasion,
-    /// What is read once that line has been heard, for it took a signal to get to.
-    replies: Vec<Words>,
 }
 
 /// What is told together.
@@ -86,18 +82,6 @@ pub(super) struct Ride {
     pub(super) walks: bool,
     /// How many thousandths of a second it takes.
     pub(super) pace: u16,
-}
-
-/// What something comes of that is to be read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum Occasion {
-    /// Anything that happens.
-    #[default]
-    Any,
-    /// A line that somebody says.
-    Line,
-    /// A signal that such a line has a stack send.
-    Signal,
 }
 
 /// Something that is read.
@@ -269,29 +253,7 @@ impl News {
 
     /// Something to read.
     pub(super) fn words(&mut self, words: Words) {
-        match self.occasion {
-            Occasion::Any | Occasion::Line => self.batch.lines.push(words),
-            Occasion::Signal => self.replies.push(words),
-        }
-    }
-
-    /// Whether all that follows comes of a line that somebody says.
-    pub(super) const fn answers(&mut self, is_answer: bool) {
-        self.occasion = if is_answer {
-            Occasion::Line
-        } else {
-            Occasion::Any
-        };
-    }
-
-    /// Whether all that follows comes of a signal. What is to be read because of a line is read after that then,
-    /// whatever has a stack write it.
-    pub(super) const fn is_signalled(&mut self, is_signalled: bool) {
-        self.occasion = match (self.occasion, is_signalled) {
-            (Occasion::Line, true) => Occasion::Signal,
-            (Occasion::Signal, false) => Occasion::Line,
-            (occasion, _) => occasion,
-        };
+        self.batch.lines.push(words);
     }
 }
 
@@ -466,12 +428,6 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn show_slide(&mut self, was: &FloorItem, is: &FloorItem) {
         let slide = Slide::of(was, is, Extra::USUAL_PACE);
         self.tell(wired_packet::movements(&[slide], &[], &[]));
-    }
-
-    /// A line has been heard. Tells people what it had stacks write that it reached through a signal.
-    pub(in crate::room) fn tell_replies(&mut self) {
-        let replies = std::mem::take(&mut self.wired.news.replies);
-        self.tell_words(replies);
     }
 
     pub(super) fn tell_words(&mut self, lines: Vec<Words>) {

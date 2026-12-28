@@ -36,6 +36,10 @@ pub(in crate::room) enum Cause {
     Left,
     /// A piece of furniture that wired moves has run into somebody.
     Collided,
+    /// A bot has walked onto some furniture.
+    Arrived,
+    /// A bot has got to somebody it has walked up to.
+    Met,
     /// A signal has come to an antenna.
     Signalled,
     /// Something got a variable or lost it, or it changed.
@@ -60,6 +64,8 @@ pub(in crate::room) struct Event {
     pub(super) cause: Cause,
     /// Who did it, if anybody.
     pub(super) who: Option<Who>,
+    /// The person a bot has got to, if that is what happened.
+    pub(super) target: Option<Who>,
     /// The furniture it happened to, or with.
     pub(super) item: Option<ItemId>,
     /// What was said.
@@ -86,6 +92,7 @@ impl Event {
         Self {
             cause,
             who,
+            target: None,
             item: None,
             said: None,
             speech: None,
@@ -103,6 +110,14 @@ impl Event {
         Self {
             item: Some(item),
             ..self
+        }
+    }
+
+    /// There are words from somebody that are in no bubble yet, or never will be.
+    pub(in crate::room) fn uttered(who: Who, words: &str) -> Self {
+        Self {
+            said: Some(words.into()),
+            ..Self::new(Cause::Said, Some(who))
         }
     }
 

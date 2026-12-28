@@ -17,6 +17,12 @@ pub trait Grid {
     /// Whether somebody other than the walker, and the pet it rides, stands there.
     fn is_occupied(&self, position: Position) -> bool;
 
+    /// Whether nobody can make for a square to sit or lie down there, since somebody does already. Where that is a bot
+    /// or a pet they can. They come as far as the square before, or onto it where people walk through one another.
+    fn is_rest_taken(&self, position: Position) -> bool {
+        self.is_occupied(position)
+    }
+
     /// Whether the walker may enter a square whatever its state: a teleporter it is using, a gate
     /// it may open.
     fn may_override(&self, position: Position) -> bool;
@@ -103,6 +109,13 @@ impl Occupied {
         node_of(position, self.width, self.length)
             .and_then(|node| self.counts.get(node))
             .is_some_and(|&count| count > 0)
+    }
+
+    /// Whether whoever stands here does so alone.
+    #[must_use]
+    pub fn is_alone(&self, position: Position) -> bool {
+        let node = node_of(position, self.width, self.length);
+        node.and_then(|node| self.counts.get(node)) == Some(&1)
     }
 
     fn count_mut(&mut self, position: Position) -> Option<&mut u16> {
