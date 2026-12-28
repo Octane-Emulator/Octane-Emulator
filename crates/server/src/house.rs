@@ -32,6 +32,7 @@ use crate::friend::FriendCare;
 use crate::furniture::drawing::Drawings;
 use crate::guild::GuildCare;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
+use crate::market::{CollectibleCare, MarketCare};
 use crate::moderation::WatchCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
@@ -218,6 +219,8 @@ pub struct House {
     pub feats: FeatRules,
     /// What is settled about the camera.
     pub camera: CameraCare,
+    /// What is settled about the marketplace.
+    pub market: MarketCare,
     /// For how many seconds the prizes of a reward track can be taken after its end.
     pub tracks_grace: i64,
     /// What it counts for to be in the club.
@@ -384,7 +387,39 @@ impl House {
             friends: friends(settings),
             tracks_grace: tracks_grace(settings),
             camera: camera(settings),
+            market: market(settings),
         }
+    }
+}
+
+fn market(settings: &Settings) -> MarketCare {
+    let currency = settings.number("hotel.marketplace.currency", 0);
+    MarketCare {
+        is_open: settings.flag("hotel.marketplace.enabled", false),
+        currency: if currency > 0 {
+            Currency::new(currency)
+        } else {
+            Currency::CREDITS
+        },
+        takes_tokens: settings.flag("marketplace.tokens.enabled", false),
+        token_price: settings.number("marketplace.tokens.price", 1).max(0),
+        token_batch: settings.number("marketplace.tokens.amount", 5).max(1),
+        has_private_offers: settings.flag("hotel.marketplace.private.enabled", false),
+        only_to_friends: settings.flag("hotel.marketplace.private.friends_only", true),
+        collectibles: CollectibleCare::new(
+            settings.flag("hotel.marketplace.nft.enabled", false),
+            (
+                settings.number("hotel.marketplace.nft.price.min", 1),
+                settings.number("hotel.marketplace.nft.price.max", 100_000),
+            ),
+            settings.number("hotel.marketplace.nft.offer.minutes", 10_080),
+            settings.number("hotel.marketplace.nft.offers.max", 25),
+            (
+                settings.number("hotel.marketplace.nft.fee.percent", 5),
+                settings.number("hotel.marketplace.nft.halftax.limit", 0),
+            ),
+            Currency::new(settings.number("hotel.collectibles.currency.emerald", 1001)),
+        ),
     }
 }
 

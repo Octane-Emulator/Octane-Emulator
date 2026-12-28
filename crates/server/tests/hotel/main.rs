@@ -47,6 +47,8 @@ mod invitations;
 mod letters;
 mod letting;
 mod links;
+mod market;
+mod market_memory;
 mod memory;
 mod moderation;
 mod moderation_memory;

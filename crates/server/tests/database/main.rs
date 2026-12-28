@@ -29,6 +29,7 @@ mod housekeeping;
 mod letters;
 mod letting;
 mod mannequins;
+mod market;
 mod moderation;
 mod money;
 mod music;

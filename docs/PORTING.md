@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**363 of 719** headers a client may send are read.
+**381 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -17,14 +17,14 @@ for, such as wired, games and what happens by the clock.
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
 | modtool | 33 | 33 |  |
-| catalog | 24 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer, RequestMarketplaceConfig |
+| catalog | 25 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 19 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserGiveRespect, RoomUserSign and 1 more |
 | friends | 24 | 25 | RequestFriends |
 | rooms | 19 | 25 | RequestRoomWordFilter, RoomPlacePaint, RoomRemoveBackground, RoomRemovePaint, RoomStaffPick, RoomWordFilterModify |
 | collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
 | rooms/pets | 14 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, PetSupplement, PetSupplement, StopBreeding and 1 more |
-| catalog/marketplace | 0 | 17 | BuyItem, BuyMarketplaceTokens, BuyNftMarketplaceOffer, CancelAllOwnItems, ClearOwnHistory, GetPrivateMarketplaceOffers and 11 more |
+| catalog/marketplace | 17 | 17 |  |
 | catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
 | hotelview | 1 | 14 | GetIsBadgeRequestFulfilled, HotelViewClaimBadge, HotelViewData, HotelViewLandingRequest, HotelViewLandingResetVotes, HotelViewLandingSave and 7 more |
 | quests | 14 | 14 |  |

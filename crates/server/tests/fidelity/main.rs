@@ -30,6 +30,7 @@ mod gifts;
 mod guilds;
 mod housekeeping;
 mod inventory;
+mod market;
 mod moderation;
 mod money;
 mod moves;

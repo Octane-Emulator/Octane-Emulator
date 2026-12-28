@@ -14,6 +14,7 @@ use crate::housekeeping::records::{RankChange, RankTerm};
 use crate::housekeeping::{
     Citizen, KEYS, LONGEST_NAME, LONGEST_REASON, Target, fits, normal, on_one_line, packet, seconds,
 };
+use crate::market;
 use crate::moderation::records::Reach;
 use crate::purse::Currency;
 use crate::room::regime::UNKICKABLE;
@@ -381,6 +382,7 @@ impl Hotel {
         let care = &self.house.shop;
         self.tell(id, shop::renewed());
         self.tell(id, shop::discount(care));
+        self.tell(id, market::packet::settings(&self.house.market));
         self.tell(id, shop::gifts(&self.shop, care));
         let told = self
             .texts

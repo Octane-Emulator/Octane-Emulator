@@ -21,6 +21,7 @@ use super::horses::HorseRequest;
 use super::housekeeping::{self, HousekeepingRequest};
 use super::invitations::{self, InvitationRequest};
 use super::letters::{self, LetterRequest};
+use super::market::{self, MarketRequest};
 use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
 use super::music::MusicRequest;
@@ -136,6 +137,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             promises::pause_after(header),
             tracks::pause_after(header),
             camera::pause_after(header),
+            market::pause_after(header),
         ]),
     }
 }
@@ -300,6 +302,8 @@ pub enum Request {
     Quest(QuestRequest),
     /// Something about the camera.
     Camera(CameraRequest),
+    /// Something about the marketplace.
+    Market(MarketRequest),
     /// Something about reward tracks.
     Track(TrackRequest),
     /// Something of the clubs.
@@ -447,6 +451,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = CameraRequest::read(header, body)? {
         return Ok(Some(Request::Camera(request)));
+    }
+    if let Some(request) = MarketRequest::read(header, body)? {
+        return Ok(Some(Request::Market(request)));
     }
     if let Some(request) = QuestRequest::read(header, body)? {
         return Ok(Some(Request::Quest(request)));

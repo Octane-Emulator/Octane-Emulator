@@ -11,6 +11,7 @@ use crate::account::packet::permissions;
 use crate::command::{Closing, Typed, Vocabulary, packet};
 use crate::hotel::Message;
 use crate::knowledge::{Lesson, Subject};
+use crate::market;
 use crate::shop::{Shop, packet as shop};
 use crate::store::StoreError;
 use crate::talent::Talents;
@@ -191,11 +192,7 @@ impl Hotel {
         self.desk.ask(
             key(by.user),
             move |store| subject.learn(store),
-            move |lesson| Message::Learnt {
-                id,
-                subject,
-                lesson,
-            },
+            move |lesson| Message::Learnt(id, subject, lesson),
         );
     }
 
@@ -230,6 +227,7 @@ impl Hotel {
         for packet in [
             shop::renewed(),
             shop::discount(care),
+            market::packet::settings(&self.house.market),
             shop::gifts(&self.shop, care),
         ] {
             self.tell_each(self.everybody(), &packet);

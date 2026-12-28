@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1068 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1099 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -613,7 +613,7 @@ comes of it. What somebody who buys something is told is held to the emulator's 
 Not here yet: clothes that are worn at once, icons of
 one's own and boxes that belong to somebody's web API, all of which are refused; how a member of the
 builders' club stands, which follows their index; and
-what the recycler and the marketplace are told after `:update_catalogue`.
+what the recycler is told after `:update_catalogue`.
 
 ## The club and vouchers
 
@@ -684,6 +684,36 @@ How often somebody has had it is looked up in the database whenever they are sho
 | How often somebody has had one, and how they left the window | is saved when they leave the hotel, and so is lost in a crash | is saved at once |
 | What the books call it | `economy.api.credits`, as anything a plugin takes | `catalog.purchase` |
 | A deal of which something cannot be made half way | leaves them with what was made before | leaves them with nothing, and nothing is paid |
+
+## The marketplace
+
+[`market/`](../crates/server/src/market/mod.rs) knows what an offer is and what it costs, `market/table.rs` finds and changes offers, and `hotel/market.rs` says what comes of
+them. The seller names a price and the buyer pays a hundredth more, rounded up. An offer is up for two days, and is still the seller's to take back after that. What is for
+sale belongs to nobody (`-1`) until it is sold or taken back.
+
+**A sale is one change in the database.** The offer is marked as sold, the thing changes hands and the buyer pays, or nothing of it. Whoever comes second finds the offer
+sold and is pointed to the cheapest other one of the same. The seller is not paid then: what they have earned waits until they fetch it.
+
+**Whoever is here has their own offers with them** (`Stall`), read with everything else they own. A sale changes it for a seller who is here, and one who has it wrong is told what the database says.
+
+Collectibles, whose names begin with `nft_`, are sold beside that if `hotel.marketplace.nft.enabled` says so. They cost emeralds, are found by name and not by offer, have a
+time and a limit of their own, and the seller is paid at once, less what the hotel keeps. Private offers (`hotel.marketplace.private.enabled`) are for one person alone and on no list.
+With `marketplace.tokens.enabled` it costs a token to put something up, and tokens cost credits.
+
+A search for nothing in particular is answered from memory for a minute, until something is sold, put up or taken back.
+
+| | The emulator | Here |
+|---|---|---|
+| What a search for nothing is answered with | is forgotten when a change begins, so a search meanwhile can bring the old list back | is forgotten when the change is done |
+| The order of somebody's own offers | is by chance | is by number |
+| Putting something up, taking it back | is told of along the way | is told of once it is written down |
+| Something that is not the seller's in the database any more | is put up for sale all the same | is not |
+| How something sells, when that cannot be read | half of an answer | no answer |
+| Somebody's own offers | are read when they come in | are read with their belongings, and whoever asks sooner is told as soon as they are |
+
+What is told, the commission, what the hotel keeps, and what is found for 607 questions over the same rows are held to the emulator's own classes, over both structures of the database.
+
+Not here yet: the notice about what somebody has earned in the window for earnings, and giving tokens by RCON. Nobody has tried any of it in a real client.
 
 ## Rooms for sale
 
@@ -1011,7 +1041,7 @@ Compared with the emulator's own classes: every packet of it, with 176 answers. 
 read from the emulator and is held by the tests over a real connection. It was not compared by running both.
 
 Not here yet: taking away a picture of somebody's profile, which is refused as if there were none; the packets of the
-marketplace and the recycler that go with a new rank; and RCON.
+recycler that goes with a new rank; and RCON.
 
 ## The database of a hotel that already exists
 

@@ -18,6 +18,7 @@ mod invitations;
 mod latency;
 mod letters;
 mod link;
+mod market;
 mod moderation;
 mod money;
 mod music;
@@ -57,6 +58,7 @@ pub use housekeeping::{HousekeepingRequest, RoomWish};
 pub use invitations::InvitationRequest;
 pub use latency::Latency;
 pub use letters::LetterRequest;
+pub use market::MarketRequest;
 pub use moderation::{About, Call, ModerationRequest, Order, Pick, Term};
 pub use money::MoneyRequest;
 pub use music::MusicRequest;
@@ -77,6 +79,7 @@ use crate::camera::Album;
 use crate::chat::Pace;
 use crate::effect::Closet;
 use crate::inventory::Inventory;
+use crate::market::Stall;
 use crate::room::{RoomRecord, Standing};
 use crate::store::Caller;
 
@@ -97,7 +100,7 @@ pub(crate) struct Session {
     pub(crate) ticket: Option<Ticket>,
     /// How long it takes to answer, once it has.
     pub(crate) latency: Option<Latency>,
-    /// When it last asked what it may not ask again right away.
+    /// When it may ask again what it may not ask right away.
     asked: HashMap<Header, Instant>,
     /// How to write to it, until the hotel is done with it.
     outbound: Option<Outbound>,
@@ -127,6 +130,8 @@ pub(crate) struct Guest {
     pub(crate) furniture: Inventory<Item>,
     /// Until when the time has gone by for what of it is rented, in seconds since 1970.
     pub(crate) rents_at: i64,
+    /// What they have put up for sale.
+    pub(crate) stall: Stall,
     /// The bots they have that are in no room.
     pub(crate) bots: Inventory<Bot>,
     /// The pets they have that are in no room.
@@ -186,6 +191,7 @@ impl Guest {
             account,
             place: Place::Front,
             furniture: Inventory::default(),
+            stall: Stall::default(),
             rents_at: 0,
             bots: Inventory::default(),
             pets: Inventory::default(),
@@ -334,13 +340,10 @@ impl Session {
         let Some(pause) = pause_after(what) else {
             return true;
         };
-        let what = link::counted_as(what);
-        let is_too_soon = self
-            .asked
-            .get(&what)
-            .is_some_and(|&last| now.saturating_duration_since(last) < pause);
-        if !is_too_soon {
-            self.asked.insert(what, now);
+        let what = market::counted_as(link::counted_as(what));
+        let is_too_soon = self.asked.get(&what).is_some_and(|&until| now < until);
+        if let Some(until) = now.checked_add(pause).filter(|_| !is_too_soon) {
+            self.asked.insert(what, until);
         }
         !is_too_soon
     }

@@ -33,12 +33,16 @@ use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
 use crate::games::table as games;
 use crate::link::{Endpoint, Networks, table as link};
+use crate::market::{
+    CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
+    Recall, Search, Stats, Upshot, table as market,
+};
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
 use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen, table as promises};
-use crate::purse::{Booked, Booking, Verdict, table as money};
+use crate::purse::{Booked, Booking, Currency, Verdict, table as money};
 use crate::quest::{self, Completion, Pursuit, Quest, table as quests};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
@@ -525,6 +529,69 @@ impl Store for MySqlStore {
             (may, locks, user),
         )?;
         Ok(())
+    }
+
+    fn offers_of(&self, user: i32) -> Result<Vec<Offer>, StoreError> {
+        market::offers_of(&mut self.database.conn()?, user)
+    }
+
+    fn search_market(
+        &self,
+        search: &Search,
+        care: &MarketCare,
+        now: i64,
+    ) -> Result<Vec<Lot>, StoreError> {
+        market::search(&mut self.database.conn()?, search, care, now)
+    }
+
+    fn market_stats(&self, sprite: i32, poster: &str, now: i64) -> Result<Stats, StoreError> {
+        market::stats(&mut self.database.conn()?, sprite, poster, now)
+    }
+
+    fn collectible_stats(&self, name: &str, window: i64, now: i64) -> Result<Stats, StoreError> {
+        market::collectible_stats(&mut self.database.conn()?, name, window, now)
+    }
+
+    fn buy_offer(&self, errand: &Errand) -> Result<Upshot, StoreError> {
+        market::buy(&mut self.database.conn()?, errand)
+    }
+
+    fn buy_collectible(&self, errand: &CollectibleErrand) -> Result<CollectibleUpshot, StoreError> {
+        market::buy_collectible(&mut self.database.conn()?, errand)
+    }
+
+    fn post_offers(&self, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError> {
+        Ok(market::post(&mut self.database.conn()?, posting))
+    }
+
+    fn take_back(&self, user: i32, offers: &[i32]) -> Result<Vec<(i32, Recall)>, StoreError> {
+        Ok(market::take_back(&mut self.database.conn()?, user, offers))
+    }
+
+    fn collect_sales(
+        &self,
+        user: i32,
+        offers: &[i32],
+        earned: (Currency, i32),
+    ) -> Result<Option<Booked>, StoreError> {
+        market::collect(&mut self.database.conn()?, user, offers, earned)
+    }
+
+    fn market_tokens(&self, user: i32) -> Result<i32, StoreError> {
+        market::tokens(&mut self.database.conn()?, user)
+    }
+
+    fn buy_market_tokens(
+        &self,
+        user: i32,
+        price: i32,
+        batch: i32,
+    ) -> Result<Option<(i32, Option<Booked>)>, StoreError> {
+        market::buy_tokens(&mut self.database.conn()?, user, price, batch)
+    }
+
+    fn private_offers(&self, user: i32, now: i64) -> Result<Vec<PrivateOffer>, StoreError> {
+        market::private_offers(&mut self.database.conn()?, user, now)
     }
 
     fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError> {

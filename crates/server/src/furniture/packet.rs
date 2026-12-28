@@ -19,9 +19,6 @@ const OUT_OF_DATE: Header = Header::new(3151);
 /// How many items one packet holds.
 const ITEMS_PER_PACKET: usize = 1000;
 
-/// Furniture that stands for money, which nobody sells for money.
-const MONEY_NAMES: [&str; 4] = ["CF_", "CFC_", "PF_", "DF_"];
-
 /// The number of a kind of new thing, of which furniture is the first.
 pub const FURNITURE: i32 = 1;
 /// The client's number for pets among what is new.
@@ -200,13 +197,10 @@ fn write_item(
     packet.write_i32(article.category.number());
     write_state(packet, item, article.category)?;
 
-    let is_money = MONEY_NAMES
-        .iter()
-        .any(|start| definition.name.starts_with(start));
     packet.write_bool(article.is_recyclable && article.is_tradable);
     packet.write_bool(article.is_tradable);
     packet.write_bool(article.is_stackable && item.limited.is_none());
-    packet.write_bool(article.is_sellable && article.is_tradable && !is_money);
+    packet.write_bool(article.goes_to_market());
 
     packet.write_i32(item.rented_for);
     packet.write_bool(is_rented);

@@ -46,13 +46,17 @@ use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::link::{Endpoint, Networks};
+use crate::market::{
+    CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
+    Recall, Search, Stats, Upshot,
+};
 use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen};
-use crate::purse::{Booked, Booking, Verdict};
+use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::quest::{self, Completion, Pursuit, Quest};
 use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
@@ -346,6 +350,106 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn enter_photo(&self, photo: &Exposure, most: i32) -> Result<bool, StoreError>;
+
+    /// What somebody has put up for sale and has not been paid for.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn offers_of(&self, user: i32) -> Result<Vec<Offer>, StoreError>;
+
+    /// Everything that is for sale and is looked for, by the cheapest of each sort.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn search_market(
+        &self,
+        search: &Search,
+        care: &MarketCare,
+        now: i64,
+    ) -> Result<Vec<Lot>, StoreError>;
+
+    /// How furniture that looks like this sells, and if it is a poster, how this one does.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn market_stats(&self, sprite: i32, poster: &str, now: i64) -> Result<Stats, StoreError>;
+
+    /// How a collectible sells, which can be bought for so many seconds.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn collectible_stats(&self, name: &str, window: i64, now: i64) -> Result<Stats, StoreError>;
+
+    /// Somebody buys something that is up for sale: it is theirs and they have paid, or neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn buy_offer(&self, errand: &Errand) -> Result<Upshot, StoreError>;
+
+    /// Somebody buys the cheapest collectible of a sort, and its seller is paid, or nothing of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn buy_collectible(&self, errand: &CollectibleErrand) -> Result<CollectibleUpshot, StoreError>;
+
+    /// Puts things up for sale, each on its own. Says which offer each of those is that are for sale now.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database is not there. Nothing is for sale then.
+    fn post_offers(&self, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError>;
+
+    /// Gives somebody back what they had put up for sale, each on its own.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database is not there. Nothing is given back then.
+    fn take_back(&self, user: i32, offers: &[i32]) -> Result<Vec<(i32, Recall)>, StoreError>;
+
+    /// Pays somebody for what they have sold, all of it or nothing. `None` when that cannot be.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn collect_sales(
+        &self,
+        user: i32,
+        offers: &[i32],
+        earned: (Currency, i32),
+    ) -> Result<Option<Booked>, StoreError>;
+
+    /// How many things somebody may still put up for sale, where that costs tokens.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn market_tokens(&self, user: i32) -> Result<i32, StoreError>;
+
+    /// Somebody buys this many tokens for so many credits. Says how many they have now, and what is left of their
+    /// credits unless it cost nothing. `None` when they cannot pay for it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn buy_market_tokens(
+        &self,
+        user: i32,
+        price: i32,
+        batch: i32,
+    ) -> Result<Option<(i32, Option<Booked>)>, StoreError>;
+
+    /// What is offered to somebody alone, the latest first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn private_offers(&self, user: i32, now: i64) -> Result<Vec<PrivateOffer>, StoreError>;
 
     /// A copy of a piece of furniture, if there is such a one.
     ///

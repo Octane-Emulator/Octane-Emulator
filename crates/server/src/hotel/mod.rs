@@ -39,6 +39,7 @@ mod ledger;
 mod letters;
 mod letting;
 mod links;
+mod market;
 mod member;
 mod moderation;
 mod money;
@@ -101,6 +102,7 @@ use crate::guild::invitation::Throttle;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::link::{Granted, Networks};
+use crate::market::Shelf;
 use crate::moderation::Handbook;
 use crate::music::Songs;
 use crate::navigator::{Directory, Results, Saved};
@@ -461,6 +463,8 @@ pub enum Message {
     Housekeeping(Rest),
     /// Something has become of a photo somebody has taken.
     Camera(ConnectionId, Box<camera::News>),
+    /// Something has come of what this user asked about the marketplace.
+    Market(i32, Box<market::News>),
     /// Something has become of a deal.
     Deal(Box<deals::News>),
     /// Something has become of the furniture in a room, or of its bots or pets.
@@ -477,15 +481,8 @@ pub enum Message {
         /// Why, or `None` when the room could not say.
         why: Option<Departure>,
     },
-    /// Something the hotel knows has been read again.
-    Learnt {
-        /// The connection of whoever asked for it.
-        id: ConnectionId,
-        /// What.
-        subject: Subject,
-        /// What it says now.
-        lesson: Result<Lesson, StoreError>,
-    },
+    /// Something the hotel knows has been read again, as somebody asked: what, and what it says now.
+    Learnt(ConnectionId, Subject, Result<Lesson, StoreError>),
     /// The hotel is to close.
     Close,
 }
@@ -560,6 +557,8 @@ pub struct Hotel {
     tasks: Tasks,
     /// The reward tracks.
     tracks: Tracks,
+    /// What was last shown of the marketplace.
+    shelf: Shelf,
     /// How people have used the camera.
     takes: HashMap<i32, Takes>,
     /// For how many seconds people have skated since that last counted for this.
@@ -718,6 +717,7 @@ impl Hotel {
             playlists: Arc::default(),
             clothing: knowledge.clothing,
             achievements: knowledge.achievements,
+            shelf: Shelf::default(),
             takes: HashMap::new(),
             skated: HashMap::new(),
             counts_time_at: achievements::next_count(Instant::now()),
@@ -931,6 +931,7 @@ impl Hotel {
             Message::Moderation(id, news) => self.moderation_moved(id, *news, now),
             Message::Housekeeping(rest) => self.go_on(rest, now),
             Message::Bundle(news) => self.bundle_moved(*news, now),
+            Message::Market(user, news) => self.market_moved(user, *news, now),
             Message::Camera(id, news) => self.camera_moved(id, *news, now),
             Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
@@ -939,11 +940,7 @@ impl Hotel {
             Message::Traded { trade, verdict } => self.traded(&trade, verdict),
             Message::Entered { room, entry } => self.entered(room, entry, now),
             Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
-            Message::Learnt {
-                id,
-                subject,
-                lesson,
-            } => self.learnt(id, subject, lesson, now),
+            Message::Learnt(id, subject, lesson) => self.learnt(id, subject, lesson, now),
             // Taken before it gets here.
             Message::Asked(enquiry) => self.asked_at_reception(enquiry, now),
             Message::Close => {}
@@ -1042,9 +1039,7 @@ impl Hotel {
                 self.act(id, |visit| Command::MoveOnWall(visit, item, to));
             }
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
-            Request::Use(item, which) => {
-                self.act(id, |visit| Command::UseAt(visit, item, which));
-            }
+            Request::Use(item, at) => self.act(id, |visit| Command::UseAt(visit, item, at)),
             Request::Achievements => self.list_achievements(id),
             Request::Did(names) => self.has_seen(id, &names),
             Request::Music(request) => self.with_music(id, request),
@@ -1100,6 +1095,7 @@ impl Hotel {
             Request::Talent(request) => self.see_to_talents(id, &request, now),
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
+            Request::Market(request) => self.use_market(id, request, now),
             Request::Camera(request) => self.use_camera(id, request, now),
             Request::Track(request) => self.see_to_tracks(id, request, now),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),

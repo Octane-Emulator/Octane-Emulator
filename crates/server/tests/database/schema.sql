@@ -1949,3 +1949,30 @@ CREATE TABLE `users_reward_track_prizes` (
   `claimed_at` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`user_id`,`track_id`,`prize_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `marketplace_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `item_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `price` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  `sold_timestamp` int(11) NOT NULL DEFAULT 0,
+  `state` int(11) NOT NULL DEFAULT 1,
+  `seller_claimed` tinyint(1) NOT NULL DEFAULT 0,
+  `nft` tinyint(1) NOT NULL DEFAULT 0,
+  `recipient_id` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `itemdata` (`item_id`,`user_id`) USING BTREE,
+  KEY `price` (`price`) USING BTREE,
+  KEY `time` (`timestamp`,`sold_timestamp`) USING BTREE,
+  KEY `idx_marketplace_items_user_id` (`user_id`,`id`),
+  KEY `idx_marketplace_items_state_timestamp_price` (`state`,`timestamp`,`price`),
+  KEY `idx_marketplace_items_state_sold_timestamp` (`state`,`sold_timestamp`),
+  KEY `idx_marketplace_items_recipient` (`recipient_id`,`state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_marketplace_tokens` (
+  `user_id` int(11) NOT NULL,
+  `tokens` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

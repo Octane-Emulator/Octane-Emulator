@@ -35,6 +35,10 @@ use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
 use polaris_server::housekeeping::records::Permission;
 use polaris_server::link::{Endpoint, Network, Networks};
+use polaris_server::market::{
+    CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
+    Recall, Search, Stats, Upshot,
+};
 use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::music::{Pause, Song};
@@ -65,6 +69,7 @@ use polaris_server::wired::{Remembered, RememberedTable};
 use polaris_session::Ticket;
 
 use crate::achievement_memory::Achieved;
+use crate::market_memory::Market;
 use crate::promise_memory::Promises;
 use crate::quest_memory::Kept as KeptQuests;
 use crate::task_memory::Kept as KeptTasks;
@@ -86,6 +91,7 @@ pub(crate) struct Tables {
     /// The photos everybody can see, and those in the competition.
     pub(crate) published: Vec<Exposure>,
     pub(crate) entered: Vec<Exposure>,
+    pub(crate) market: Market,
     pub(crate) achieved: Achieved,
     /// What web pages ask about.
     pub(crate) reception: crate::reception_memory::Desk,
@@ -690,6 +696,70 @@ impl Store for Memory {
         _points: i32,
     ) -> Result<Paid, StoreError> {
         Ok(self.tables()?.upgrade_track(user, track, price))
+    }
+
+    fn offers_of(&self, user: i32) -> Result<Vec<Offer>, StoreError> {
+        Ok(self.tables()?.offers_of(user))
+    }
+
+    fn search_market(
+        &self,
+        search: &Search,
+        _care: &MarketCare,
+        _now: i64,
+    ) -> Result<Vec<Lot>, StoreError> {
+        Ok(self.tables()?.search_market(search))
+    }
+
+    fn market_stats(&self, sprite: i32, _poster: &str, _now: i64) -> Result<Stats, StoreError> {
+        Ok(self.tables()?.market_stats(|ware| ware.sprite == sprite))
+    }
+
+    fn collectible_stats(&self, name: &str, _window: i64, _now: i64) -> Result<Stats, StoreError> {
+        Ok(self.tables()?.market_stats(|ware| ware.name == name))
+    }
+
+    fn buy_offer(&self, errand: &Errand) -> Result<Upshot, StoreError> {
+        Ok(self.tables()?.buy_offer(errand))
+    }
+
+    fn buy_collectible(&self, errand: &CollectibleErrand) -> Result<CollectibleUpshot, StoreError> {
+        Ok(self.tables()?.buy_collectible(errand))
+    }
+
+    fn post_offers(&self, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError> {
+        Ok(self.tables()?.post_offers(posting))
+    }
+
+    fn take_back(&self, user: i32, offers: &[i32]) -> Result<Vec<(i32, Recall)>, StoreError> {
+        Ok(self.tables()?.take_back(user, offers))
+    }
+
+    fn collect_sales(
+        &self,
+        user: i32,
+        offers: &[i32],
+        earned: (Currency, i32),
+    ) -> Result<Option<Booked>, StoreError> {
+        Ok(self.tables()?.collect_sales(user, offers, earned))
+    }
+
+    fn market_tokens(&self, user: i32) -> Result<i32, StoreError> {
+        let tables = self.tables()?;
+        Ok(tables.market.tokens.get(&user).copied().unwrap_or(0))
+    }
+
+    fn buy_market_tokens(
+        &self,
+        user: i32,
+        price: i32,
+        batch: i32,
+    ) -> Result<Option<(i32, Option<Booked>)>, StoreError> {
+        Ok(self.tables()?.buy_market_tokens(user, price, batch))
+    }
+
+    fn private_offers(&self, user: i32, _now: i64) -> Result<Vec<PrivateOffer>, StoreError> {
+        Ok(self.tables()?.private_offers(user))
     }
 
     fn buy_photo(&self, purchase: &Purchase) -> Result<Option<Receipt>, StoreError> {

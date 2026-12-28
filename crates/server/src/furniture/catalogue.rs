@@ -11,6 +11,9 @@ use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
 use super::{Category, Make};
 
+/// Furniture that stands for money, which nobody sells for money.
+const MONEY_NAMES: [&str; 4] = ["CF_", "CFC_", "PF_", "DF_"];
+
 /// A piece of furniture as a hotel has it: what a room has to know of it, and what may be done with
 /// a copy of it outside one.
 #[derive(Debug, Clone, PartialEq)]
@@ -100,6 +103,14 @@ impl Sort {
 }
 
 impl Article {
+    /// Whether a copy can be put up for sale.
+    #[must_use]
+    pub fn goes_to_market(&self) -> bool {
+        let name = &self.definition.name;
+        let is_money = MONEY_NAMES.iter().any(|start| name.starts_with(start));
+        self.is_sellable && self.is_tradable && !is_money
+    }
+
     /// Whether it is a pet and no furniture.
     #[must_use]
     pub fn is_pet(&self) -> bool {
