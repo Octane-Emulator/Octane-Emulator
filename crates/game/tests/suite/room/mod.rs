@@ -33,6 +33,7 @@ mod pet_fidelity;
 mod pets;
 mod plants;
 mod promising;
+mod quizzing;
 mod renting;
 mod revisions;
 mod riding;

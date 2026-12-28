@@ -14,6 +14,7 @@ mod inquiry;
 mod money;
 mod order;
 mod pets;
+mod polls;
 mod running;
 mod telling;
 mod trading;
@@ -237,6 +238,7 @@ impl Hotel {
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),
+            Verb::SetPoll | Verb::UpdatePolls | Verb::WordQuiz => self.run_polls(by, verb, typed),
             Verb::UpdateTracks => self.learn(by, Subject::Tracks),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),

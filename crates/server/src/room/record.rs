@@ -100,11 +100,13 @@ pub struct Papers {
 
 impl RoomRecord {
     /// Sets the room as this one is, but for what has its own way of changing and may have done so since: how many like it,
-    /// its papers, and who may press pads in it.
+    /// its papers, its poll, and who may press pads in it.
     pub(crate) fn revise(&mut self, revised: &Self) {
-        let (score, papers, soundboard) = (self.score, self.papers.clone(), self.soundboard);
+        let (score, papers) = (self.score, self.papers.clone());
+        let (poll, soundboard) = (self.poll, self.soundboard);
         self.clone_from(revised);
-        (self.score, self.papers, self.soundboard) = (score, papers, soundboard);
+        (self.score, self.papers) = (score, papers);
+        (self.poll, self.soundboard) = (poll, soundboard);
     }
 }
 
@@ -283,6 +285,8 @@ pub struct RoomRecord {
     pub model: Model,
     /// Its papers.
     pub papers: Papers,
+    /// The poll that whoever comes in is asked, or 0.
+    pub poll: i32,
     /// Who may press pads of the soundboard in it.
     pub soundboard: Pressers,
     /// Whether the walls are not drawn.

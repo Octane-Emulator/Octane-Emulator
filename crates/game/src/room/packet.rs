@@ -59,6 +59,9 @@ const BUBBLE: Header = Header::new(1992);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
 const PAD_PRESSED: Header = Header::new(9406);
+const QUIZ: Header = Header::new(2665);
+const VOTE: Header = Header::new(2589);
+const VOTES: Header = Header::new(1066);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
@@ -550,6 +553,59 @@ pub fn leave_a_note(note: Option<ItemId>) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LEAVE_A_NOTE, 8);
     packet.write_i32(note.map_or(COMMANDS, ItemId::get));
     packet.write_string("")?;
+    Packet::seal(packet)
+}
+
+/// Everybody is asked something for so many thousandths of a second.
+///
+/// # Errors
+///
+/// [`WriteError`] when the question is too long.
+pub fn quiz(question: &str, left: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(QUIZ);
+    packet.write_string(question)?;
+    packet.write_i32(0);
+    packet.write_i32(0);
+    packet.write_i32(left);
+    // Its number, which question it is, and that it takes a yes or a no.
+    packet.write_i32(-1);
+    packet.write_i32(0);
+    packet.write_i32(3);
+    packet.write_string(question)?;
+    Packet::seal(packet)
+}
+
+fn write_votes(packet: &mut PacketWriter, no: i32, yes: i32) -> Result<(), WriteError> {
+    packet.write_i32(2);
+    packet.write_string("0")?;
+    packet.write_i32(no);
+    packet.write_string("1")?;
+    packet.write_i32(yes);
+    Ok(())
+}
+
+/// A user says yes or no to it, and how many have by now.
+///
+/// # Errors
+///
+/// None in practice.
+pub fn vote(user: i32, is_yes: bool, no: i32, yes: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(VOTE);
+    packet.write_i32(user);
+    packet.write_string(if is_yes { "1" } else { "0" })?;
+    write_votes(&mut packet, no, yes)?;
+    Packet::seal(packet)
+}
+
+/// How many have said yes and no to it.
+///
+/// # Errors
+///
+/// None in practice.
+pub fn votes(no: i32, yes: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(VOTES);
+    packet.write_i32(-1);
+    write_votes(&mut packet, no, yes)?;
     Packet::seal(packet)
 }
 

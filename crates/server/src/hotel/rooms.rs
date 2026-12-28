@@ -674,6 +674,7 @@ impl Hotel {
                 Pace::Walk
             },
             welcome: welcome(&room, standing, &guest.account, &self.house, open, now),
+            poll: super::polls::offer(&self.polls, open, &room, standing),
             afterword: afterword(&self.soundboard, &guest.account, open),
             client: Occupant::new(visit, outbound, self.inbox.clone()),
         };

@@ -126,6 +126,7 @@ pub fn room(id: i32) -> RoomRecord {
             floor: "0.0".to_owned(),
             landscape: "0.0".to_owned(),
         },
+        poll: 0,
         soundboard: Pressers::Off,
         hides_walls: false,
         wall_thickness: 0,

@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**423 of 719** headers a client may send are read.
+**426 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -59,7 +59,7 @@ for, such as wired, games and what happens by the clock.
 | guardians | 0 | 3 | GuardianAcceptRequest, GuardianNoUpdatesWanted, GuardianVote |
 | inventory/nickicons | 0 | 3 | PurchaseNickIcon, RequestUserNickIcons, SetActiveNickIcon |
 | inventory/pets | 1 | 3 | GetPetRetirementPrice, RetirePet |
-| polls | 0 | 3 | AnswerPoll, CancelPoll, GetPollData |
+| polls | 3 | 3 |  |
 | rooms/items/rentable | 3 | 3 |  |
 | rooms/items/rentablespace | 3 | 3 |  |
 | rooms/items/youtube | 3 | 3 |  |

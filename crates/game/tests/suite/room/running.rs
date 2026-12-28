@@ -39,6 +39,7 @@ fn a_newcomer_is_welcomed_once_the_room_has_been_described() {
     room.apply(Command::Enter(Box::new(Arrival {
         welcome: vec![packet::hotel_view().unwrap()],
         afterword: Vec::new(),
+        poll: None,
         ..arrival(2, 2, &ear)
     })));
 

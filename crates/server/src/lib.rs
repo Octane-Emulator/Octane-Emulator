@@ -60,6 +60,7 @@ pub mod music;
 pub mod navigator;
 mod order;
 pub mod pet;
+pub mod poll;
 pub mod prize;
 pub mod promise;
 pub mod purse;

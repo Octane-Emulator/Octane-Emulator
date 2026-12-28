@@ -51,6 +51,7 @@ use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
+use polaris_server::poll::{Earned, Finish, Poll, Polls, Reply, StoredQuestion};
 use polaris_server::prize::Present;
 use polaris_server::promise::{Kept, Look, Seen};
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
@@ -189,12 +190,17 @@ pub(crate) struct Tables {
     pub(crate) discs: Vec<(ItemId, ItemId)>,
     /// The clothing that is sold as furniture.
     pub(crate) clothing: Vec<Cloth>,
-    /// What can be made out of furniture.
+    /// The pads of the soundboard.
     pub(crate) sounds: Vec<Sound>,
     /// What was done to pads, by whom.
     pub(crate) sound_log: Vec<(i32, String)>,
     /// How loud people want to hear them.
     pub(crate) sound_volumes: HashMap<i32, i32>,
+    /// The polls there are, what they ask, and what users have said to which question of which.
+    pub(crate) polls: Vec<Poll>,
+    pub(crate) poll_questions: Vec<StoredQuestion>,
+    pub(crate) poll_answers: BTreeMap<(i32, i32, i32), String>,
+    /// What can be made out of furniture.
     pub(crate) recipes: Recipes,
     /// What there is to win from the recycler, and what is in which box of it.
     pub(crate) prizes: Vec<(i32, Prize)>,
@@ -931,7 +937,11 @@ impl Store for Memory {
                     is_owner: record.owner_id == user,
                     ..Standing::default()
                 };
-                (record.clone(), standing.unwrap_or(stranger))
+                let mut standing = standing.unwrap_or(stranger);
+                let mut answers = tables.poll_answers.keys();
+                standing.has_answered =
+                    answers.any(|&(poll, by, _)| (poll, by) == (record.poll, user));
+                (record.clone(), standing)
             });
             (found, tables.slow.get(&room).copied())
         };
@@ -1563,6 +1573,50 @@ impl Store for Memory {
 
     fn recipes(&self) -> Result<Recipes, StoreError> {
         Ok(self.tables()?.recipes.clone())
+    }
+
+    fn polls(&self) -> Result<Polls, StoreError> {
+        let tables = self.tables()?;
+        Ok(Polls::new(
+            tables.polls.clone(),
+            tables.poll_questions.clone(),
+        ))
+    }
+
+    fn answer_poll(
+        &self,
+        user: i32,
+        reply: &Reply,
+        finish: Option<&Finish>,
+    ) -> Result<Option<Earned>, StoreError> {
+        let mut tables = self.tables()?;
+        let answers = &mut tables.poll_answers;
+        answers.insert((reply.poll, user, reply.question), reply.text());
+        let is_done = |one: &i32| answers.contains_key(&(reply.poll, user, *one));
+        let Some(finish) = finish.filter(|finish| finish.questions.iter().all(is_done)) else {
+            return Ok(None);
+        };
+        let badge = (user, finish.badge.clone());
+        if tables.badges.contains(&badge) {
+            return Ok(Some(Earned::Before));
+        }
+        tables.badges.push(badge);
+        Ok(Some(Earned::Badge(NewBadge {
+            id: tables.badges.len().try_into().unwrap(),
+            code: finish.badge.clone(),
+            owners: 1,
+        })))
+    }
+
+    fn decline_poll(&self, user: i32, poll: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.poll_answers.insert((poll, user, 0), String::new());
+        Ok(())
+    }
+
+    fn set_poll(&self, room: i32, poll: i32) -> Result<(), StoreError> {
+        self.tables()?.rooms.get_mut(&room).unwrap().poll = poll;
+        Ok(())
     }
 
     fn sounds(&self) -> Result<Vec<Sound>, StoreError> {

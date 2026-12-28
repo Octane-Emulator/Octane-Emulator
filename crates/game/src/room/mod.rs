@@ -68,6 +68,7 @@ mod pads;
 mod passage;
 mod plants;
 mod promising;
+mod quizzing;
 mod renting;
 mod revision;
 mod rights;
@@ -294,6 +295,8 @@ pub struct Room<C> {
     games: games::Games,
     /// What is to be done at some moment that need not be the beginning of a cycle.
     timetable: timetable::Timetable,
+    /// What everybody is asked, or was the last time.
+    quiz: Option<quizzing::Quiz>,
     tally: feat::Tally,
     /// What is told of people at the end of the cycle, after where everybody is, each by itself.
     afterwards: Vec<StatusRecord>,
@@ -359,6 +362,7 @@ impl<C: Client> Room<C> {
             fences: fence::Fences::default(),
             games: games::Games::default(),
             timetable: timetable::Timetable::default(),
+            quiz: None,
             tally: feat::Tally::default(),
             afterwards: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
@@ -437,6 +441,10 @@ impl<C: Client> Room<C> {
         self.describe_to_newcomer(&arrival.welcome);
         self.tell_badges();
         if let Some(newcomer) = self.visitors.last() {
+            if let Some(poll) = &arrival.poll {
+                newcomer.client.send(poll);
+            }
+            self.ask_newcomer();
             for packet in &arrival.afterword {
                 newcomer.client.send(packet);
             }
@@ -912,6 +920,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Endow(visit, endowment) => self.endow(visit, endowment),
             Command::Music(visit, order) => self.order_music(visit, order),
             Command::Screen(visit, screen, order) => self.order_screen(visit, screen, order),
+            Command::Quiz(question, seconds) => self.ask_everybody(question, seconds),
+            Command::Vote(visit, is_yes) => self.vote(visit, is_yes),
             Command::Press(visit, pad) => self.play_pad(visit, &pad),
             Command::LoadDiscs(jukebox, discs) => self.load_discs(jukebox, discs),
             Command::UseAt(visit, item, place) => self.use_at(visit, item, place),

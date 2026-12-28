@@ -64,6 +64,7 @@ pub enum Verb {
     Say,
     SellRoom,
     SetMax,
+    SetPoll,
     SetSpeed,
     ShoutAll,
     Shout,
@@ -91,6 +92,7 @@ pub enum Verb {
     UpdateNavigator,
     UpdatePermissions,
     UpdatePetData,
+    UpdatePolls,
     UpdateTracks,
     UpdateTexts,
     UpdateWordFilter,
@@ -98,6 +100,7 @@ pub enum Verb {
     UpdateSoundboard,
     AddPlaylist,
     UserInfo,
+    WordQuiz,
 }
 
 /// Something that can be typed, and who may.
@@ -145,7 +148,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 96] = [
+pub(super) static ALL: [Instruction; 99] = [
     anybody(
         Verb::About,
         None,
@@ -427,6 +430,12 @@ pub(super) static ALL: [Instruction; 96] = [
     permitted!(Say, "cmd_say", "say;makesay", "SayCommand"),
     permitted!(SetMax, "cmd_setmax", "setmax;set_max", "SetMaxCommand"),
     permitted!(
+        SetPoll,
+        "cmd_set_poll",
+        "setpoll;set_poll",
+        "SetPollCommand"
+    ),
+    permitted!(
         SetSpeed,
         "cmd_setspeed",
         "speed;setspeed",
@@ -536,6 +545,12 @@ pub(super) static ALL: [Instruction; 96] = [
         "UpdatePetDataCommand"
     ),
     permitted!(
+        UpdatePolls,
+        "cmd_update_polls",
+        "update_polls;reload_polls",
+        "UpdatePollsCommand"
+    ),
+    permitted!(
         UpdateTracks,
         "cmd_update_reward_tracks",
         "reloadrewards;updaterewards;update_reward_tracks",
@@ -546,6 +561,12 @@ pub(super) static ALL: [Instruction; 96] = [
         "cmd_update_texts",
         "update_texts;reload_texts",
         "UpdateTextsCommand"
+    ),
+    permitted!(
+        WordQuiz,
+        "cmd_word_quiz",
+        "wordquiz;quiz",
+        "WordQuizCommand"
     ),
     permitted!(
         UpdatePlaylists,

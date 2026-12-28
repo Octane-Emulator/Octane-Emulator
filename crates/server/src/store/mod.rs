@@ -59,6 +59,7 @@ use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
+use crate::poll::{Earned, Finish, Polls, Reply};
 use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booked, Booking, Currency, Verdict};
@@ -999,6 +1000,39 @@ pub trait Store:
         look: (&str, Gender),
         now: i64,
     ) -> Result<Option<Outfit>, StoreError>;
+
+    /// Every poll there is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn polls(&self) -> Result<Polls, StoreError>;
+
+    /// Somebody answers a question of a poll, and gets what there is for that once they have answered all of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn answer_poll(
+        &self,
+        user: i32,
+        reply: &Reply,
+        finish: Option<&Finish>,
+    ) -> Result<Option<Earned>, StoreError>;
+
+    /// Somebody does not want to take part in a poll.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn decline_poll(&self, user: i32, poll: i32) -> Result<(), StoreError>;
+
+    /// Whoever comes into this room is asked this poll from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn set_poll(&self, room: i32, poll: i32) -> Result<(), StoreError>;
 
     /// Every pad of the soundboard, in order.
     ///

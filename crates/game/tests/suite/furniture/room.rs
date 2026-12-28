@@ -159,6 +159,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         pace: Pace::Walk,
         welcome: Vec::new(),
         afterword: Vec::new(),
+        poll: None,
         client: ear.clone(),
     })));
     (visit, ear)

@@ -2166,3 +2166,31 @@ CREATE TABLE `soundboard_sounds` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `idx_soundboard_sounds_classname` (`classname`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `polls_answers` (
+  `poll_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `question_id` int(11) NOT NULL,
+  `answer` varchar(255) NOT NULL,
+  UNIQUE KEY `unique_index` (`poll_id`,`user_id`,`question_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `polls_questions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `parent_id` int(11) NOT NULL DEFAULT 0,
+  `poll_id` int(11) NOT NULL,
+  `order` int(11) NOT NULL,
+  `question` varchar(255) NOT NULL,
+  `type` int(11) NOT NULL DEFAULT 2,
+  `min_selections` int(11) NOT NULL DEFAULT 1,
+  `options` varchar(255) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `polls` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `title` varchar(255) NOT NULL DEFAULT 'Hey! We''d appreciate it if you could take some time to answer these questions. It will help improve our hotel.',
+  `thanks_message` varchar(255) NOT NULL,
+  `reward_badge` varchar(10) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;

@@ -72,6 +72,8 @@ pub struct Arrival<C> {
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,
+    /// The poll they are asked to take part in, if there is one.
+    pub poll: Option<Packet>,
     /// What they alone are sent after everything else about the room.
     pub afterword: Vec<Packet>,
     /// How to reach them.
@@ -202,6 +204,10 @@ pub enum Command<C> {
     Music(VisitId, MusicOrder),
     /// Somebody wants something of a screen.
     Screen(VisitId, ItemId, ScreenOrder),
+    /// Everybody is asked this, for so many seconds.
+    Quiz(String, u16),
+    /// Somebody says yes or no to what everybody is asked.
+    Vote(VisitId, bool),
     /// Somebody has pressed a pad of the soundboard, and everybody hears it.
     Press(VisitId, Box<Pad>),
     /// These discs are in a jukebox that has come into the room.

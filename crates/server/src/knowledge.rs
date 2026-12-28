@@ -16,6 +16,7 @@ use crate::moderation::{Manual, Ticket};
 use crate::music::Songs;
 use crate::navigator::Directory;
 use crate::pet::Fauna;
+use crate::poll::Polls;
 use crate::quest::Quests;
 use crate::recycler::Prize;
 use crate::shop::Assortment;
@@ -38,6 +39,8 @@ pub struct Knowledge {
     pub recipes: Recipes,
     /// What there is to win from the recycler, each with its level.
     pub prizes: Vec<(i32, Prize)>,
+    /// The polls there are.
+    pub polls: Polls,
     /// The pads of the soundboard.
     pub sounds: Vec<Sound>,
     /// What there is to achieve.
@@ -92,6 +95,10 @@ impl Knowledge {
                 tracing::error!(%error, "it is not known which sounds there are");
                 Vec::new()
             }),
+            polls: store.polls().unwrap_or_else(|error| {
+                tracing::error!(%error, "it is not known which polls there are");
+                Polls::default()
+            }),
             achievements: store.achievements()?.into_iter().collect(),
             talents: store.talents()?,
             quests: store.quests()?.into_iter().collect(),
@@ -137,6 +144,8 @@ pub enum Subject {
     Achievements,
     /// The reward tracks.
     Tracks,
+    /// The polls there are.
+    Polls,
 }
 
 /// What is in its shop and what goes with that.
@@ -175,6 +184,8 @@ pub enum Lesson {
     Achievements(Achievements, Vec<StoredLevel>),
     /// The reward tracks.
     Tracks(Vec<Track>),
+    /// The polls there are.
+    Polls(Polls),
 }
 
 impl Subject {
@@ -198,6 +209,7 @@ impl Subject {
                 Lesson::Achievements(achievements, store.talents()?)
             }
             Self::Tracks => Lesson::Tracks(store.tracks()?),
+            Self::Polls => Lesson::Polls(store.polls()?),
             Self::Assortment => Lesson::Assortment(Box::new(Stock {
                 assortment: store.assortment()?,
                 recipes: store.recipes()?,

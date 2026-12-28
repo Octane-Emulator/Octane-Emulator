@@ -168,6 +168,8 @@ pub(super) enum Task {
     Fade(VisitId),
     /// Somebody is on their way through a teleporter.
     Hop(Hop),
+    /// The time is over for what everybody is asked until then.
+    CountVotes(i32),
 }
 
 impl<C: Client> Room<C> {
@@ -185,6 +187,7 @@ impl<C: Client> Room<C> {
             Task::TakeOut(visit) => self.take_off_the_field(visit),
             Task::Fade(visit) => self.stop_glowing(visit),
             Task::Hop(hop) => self.hop_further(hop),
+            Task::CountVotes(ends) => self.count_votes(ends),
         }
     }
 

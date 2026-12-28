@@ -907,6 +907,7 @@ impl Stage {
             pace: Pace::Walk,
             welcome: Vec::new(),
             afterword: Vec::new(),
+            poll: None,
             client: self.ears[who].clone(),
         })));
     }

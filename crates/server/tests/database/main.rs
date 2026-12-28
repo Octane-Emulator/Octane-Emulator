@@ -40,6 +40,7 @@ mod navigator;
 mod papers;
 mod pets;
 mod plants;
+mod polls;
 mod promises;
 mod quests;
 mod reception;
@@ -597,6 +598,7 @@ INSERT INTO guilds_members (guild_id, user_id, level_id)
             is_blocked: true,
             is_friend: true,
             has_voted: true,
+            has_answered: false,
         }
     );
     assert_eq!(standing(8), Standing::default(), "all of it is elsewhere");

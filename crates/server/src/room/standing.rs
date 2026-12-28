@@ -38,6 +38,8 @@ pub struct Standing {
     pub is_friend: bool,
     /// They have liked the room.
     pub has_voted: bool,
+    /// They have answered the room's poll, or do not want to.
+    pub has_answered: bool,
 }
 
 impl Standing {

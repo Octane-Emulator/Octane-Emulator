@@ -88,6 +88,11 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **When a list of packets no longer fits, look up the order first.** The tests that name everything a client is sent on its way into a room failed over
   the soundboard's packet, and they were right: it had to come after the furniture and the badges (`sendRoomExtras`), not before them.
 
+- **Compare what other subjects made as well.** The packet of a badge had been in use for months with two of its levels swapped. No golden file had a badge
+  that two people had, until that of polls. Where a number is looked up by ranges, a test names both ends of each.
+- **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
+  chance at all.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

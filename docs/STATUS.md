@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2296 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2310 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -55,7 +55,8 @@ There are 2296 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | The recycler | giving furniture for a box, what that costs and how long one waits, prizes that are furniture or bubbles, opening the boxes | |
 | ✅ | Collectibles | buying them, sets and levels with their rewards, boxes, relics and stamps, emeralds for furniture, whole looks, clothing, passing them on, `:givecollectible` | |
 | ✅ | Soundboard | pads and who may press them, pauses, changing and ordering them, `:update_soundboard` | |
-| ⬜ | Polls and the rest | | |
+| ✅ | Polls | asking them in a room, answers, badges, `:setpoll`, and `:wordquiz` for a whole room | |
+| ⬜ | The rest | the wheel of fortune, habbicons, RCON | |
 
 ## Wired
 
@@ -91,7 +92,7 @@ Still to come, in this order:
 ## What comes next
 
 1. The rest of wired, as above
-2. Polls and what else there is
+2. The wheel of fortune, habbicons and what else there is
 
 ## More
 

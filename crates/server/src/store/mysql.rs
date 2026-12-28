@@ -46,6 +46,7 @@ use crate::market::{
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
+use crate::poll::{Earned, Finish, Polls, Reply, table as poll};
 use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen, table as promises};
 use crate::purse::{Booked, Booking, Currency, Verdict, table as money};
@@ -692,6 +693,27 @@ impl Store for MySqlStore {
         now: i64,
     ) -> Result<Option<Outfit>, StoreError> {
         collectibles::wear(&mut self.database.conn()?, user, token, look, now)
+    }
+
+    fn polls(&self) -> Result<Polls, StoreError> {
+        poll::all(&mut self.database.conn()?)
+    }
+
+    fn answer_poll(
+        &self,
+        user: i32,
+        reply: &Reply,
+        finish: Option<&Finish>,
+    ) -> Result<Option<Earned>, StoreError> {
+        poll::answer(&mut self.database.conn()?, user, reply, finish)
+    }
+
+    fn decline_poll(&self, user: i32, poll: i32) -> Result<(), StoreError> {
+        poll::decline(&mut self.database.conn()?, user, poll)
+    }
+
+    fn set_poll(&self, room: i32, poll: i32) -> Result<(), StoreError> {
+        poll::put_in(&mut self.database.conn()?, room, poll)
     }
 
     fn sounds(&self) -> Result<Vec<Sound>, StoreError> {

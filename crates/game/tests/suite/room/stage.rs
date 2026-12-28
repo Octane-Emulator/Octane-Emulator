@@ -592,6 +592,10 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
             );
             format!("box {id} asks for a name{which}")
         }
+        // The question, or its number and the votes, are compared with the emulator's in `polaris-server`.
+        2665 => format!("asked{}", body.read_string().unwrap()),
+        2589 => format!("vote of {}", body.read_i32().unwrap()),
+        1066 => "votes are counted".to_owned(),
         1924 => format!("horse {} looks otherwise", body.read_i32().unwrap()),
         other => of_gauges(other, body),
     }
@@ -743,6 +747,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         pace: Pace::Walk,
         welcome: Vec::new(),
         afterword: Vec::new(),
+        poll: None,
         client: client.clone(),
     }
 }

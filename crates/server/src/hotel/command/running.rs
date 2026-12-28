@@ -38,6 +38,8 @@ const fn failure(subject: Subject) -> (&'static str, &'static str) {
             "commands.error.cmd_update_texts.failed",
             "Failed to update texts!",
         ),
+        // The emulator says so either way, and goes on with those it has.
+        Subject::Polls => super::polls::READ_AGAIN,
         _ => (
             "commands.error.generic",
             "Something went wrong running that command.",
@@ -319,6 +321,7 @@ impl Hotel {
                     )
                     .replace("%count%", &count.to_string())
             }
+            Lesson::Polls(polls) => self.learn_polls(polls),
             Lesson::GuildParts(parts) => {
                 self.darkroom.learn(parts.clone());
                 self.guild_parts = parts;

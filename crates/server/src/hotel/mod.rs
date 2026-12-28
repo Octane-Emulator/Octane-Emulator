@@ -52,6 +52,7 @@ mod notes;
 mod papers;
 mod parcels;
 mod pets;
+mod polls;
 mod prizes;
 mod promises;
 mod quests;
@@ -113,6 +114,7 @@ use crate::moderation::Handbook;
 use crate::music::Songs;
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
+use crate::poll::Polls;
 use crate::purse::Verdict;
 use crate::quest::Quests;
 use crate::reception::Enquiry;
@@ -639,6 +641,8 @@ pub struct Hotel {
     workshop: Workshop,
     /// What there is to win from the recycler.
     prizes: Prizes,
+    /// The polls there are.
+    polls: Polls,
     /// The pads of the soundboard, and who has to wait before they press another.
     soundboard: Soundboard,
     /// When who can use that again, in seconds since 1970.
@@ -732,6 +736,7 @@ impl Hotel {
             tracks: knowledge.tracks,
             workshop: Workshop::new(knowledge.recipes, &knowledge.catalogue),
             prizes: Prizes::new(knowledge.prizes, &knowledge.catalogue),
+            polls: knowledge.polls,
             soundboard: Soundboard::new(knowledge.sounds),
             recycles_at: HashMap::new(),
             catalogue: Arc::new(knowledge.catalogue),
@@ -1116,6 +1121,7 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Poll(request) => self.use_polls(id, request),
             Request::Sound(request) => self.use_soundboard(id, request, now),
             Request::Market(request) => self.use_market(id, request, now),
             Request::Camera(request) => self.use_camera(id, request, now),

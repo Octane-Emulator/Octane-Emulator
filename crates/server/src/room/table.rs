@@ -132,6 +132,8 @@ pub(crate) fn standing(
                     OR (user_one_id = :user AND user_two_id = :owner)) AS is_friend, \
              EXISTS(SELECT 1 FROM room_votes WHERE room_id = :room AND user_id = :user) \
                  AS has_voted, \
+             EXISTS(SELECT 1 FROM polls_answers WHERE poll_id = :poll AND user_id = :user) \
+                 AS has_answered, \
              (SELECT level_id FROM guilds_members \
                  WHERE guild_id = :group AND user_id = :user LIMIT 1) AS group_rank",
         params! {
@@ -139,6 +141,7 @@ pub(crate) fn standing(
             "user" => user,
             "owner" => owner,
             "group" => group,
+            "poll" => room.poll,
             "now" => now,
         },
     )?;
@@ -160,6 +163,7 @@ pub(crate) fn standing(
         is_blocked: row.flag("is_blocked")?,
         is_friend: row.flag("is_friend")?,
         has_voted: row.flag("has_voted")?,
+        has_answered: row.flag("has_answered")?,
     })
 }
 
@@ -242,6 +246,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
             floor: row.get_or("paper_floor", NO_PAPER.to_owned())?,
             landscape: row.get_or("paper_landscape", NO_PAPER.to_owned())?,
         },
+        poll: row.get("poll_id")?,
         soundboard: Pressers::of(row.get_or("soundboard_enabled", 0)?),
         hides_walls: row.flag("allow_hidewall")?,
         wall_thickness: row.get("thickness_wall")?,

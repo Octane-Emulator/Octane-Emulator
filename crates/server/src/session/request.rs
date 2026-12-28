@@ -27,6 +27,7 @@ use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
 use super::music::MusicRequest;
 use super::navigator::{self, NavigatorRequest};
+use super::polls::{self, PollRequest};
 use super::promises;
 use super::quests::QuestRequest;
 use super::regime::{self, RegimeRequest};
@@ -142,6 +143,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             market::pause_after(header),
             collectibles::pause_after(header),
             soundboard::pause_after(header),
+            polls::pause_after(header),
         ]),
     }
 }
@@ -308,6 +310,8 @@ pub enum Request {
     Camera(CameraRequest),
     /// Something about collectibles.
     Collectible(CollectibleRequest),
+    /// Something about a poll.
+    Poll(PollRequest),
     /// Something about the soundboard.
     Sound(SoundRequest),
     /// Something about the marketplace.
@@ -462,6 +466,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = CollectibleRequest::read(header, body)? {
         return Ok(Some(Request::Collectible(request)));
+    }
+    if let Some(request) = PollRequest::read(header, body)? {
+        return Ok(Some(Request::Poll(request)));
     }
     if let Some(request) = SoundRequest::read(header, body)? {
         return Ok(Some(Request::Sound(request)));

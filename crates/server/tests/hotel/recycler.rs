@@ -70,9 +70,10 @@ fn recycler(tables: &mut Tables) {
     });
 }
 
+/// There is nothing to be had on level 3, so that nobody ever draws it.
 fn house(costs: i32, pause: i32, box_: &str) -> House {
     House {
-        recycler: RecyclerCare::new(true, box_, costs, pause, [(1, 1), (3, 40)].into()),
+        recycler: RecyclerCare::new(true, box_, costs, pause, [(1, 1), (3, i32::MAX)].into()),
         shop: ShopCare {
             recycler_slots: 2,
             ..ShopCare::default()

@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 876 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 878 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1179 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1191 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -826,6 +826,25 @@ Which addresses and names will do, what files are called and what becomes of a f
 classes, the last in both structures of the database. The rest was read from the Java and tested over a real connection.
 
 Not here yet: going through the folder over RCON. Nobody has tried it in a real client.
+
+## Polls
+
+A room may have a poll, `poll_id` of `rooms`, that whoever comes in is asked to take part in. [`poll/`](../crates/server/src/poll/mod.rs) has the polls and what is said to them, and
+[`hotel/polls.rs`](../crates/server/src/hotel/polls.rs) what is done with them. Whoever has answered anything of it, or did not want to, is not asked again. Whoever answers the last question and has answered all the others gets
+the poll's badge, or hears that they have it. The last is the one of those everybody is asked that comes last in the table's order. Questions that only follow on an answer do not count.
+`:setpoll` gives the room a poll and `:update_polls` reads them again. `:setpoll 0` says that there is no poll 0, as the emulator does, though its own help says that it takes the poll away.
+
+`:wordquiz` asks everybody in the room something that they say yes or no to, for a minute or as many seconds as its last word says, of 5 to 3600. The room keeps that itself ([`room/quizzing.rs`](../crates/game/src/room/quizzing.rs)):
+everybody hears each vote and, when the time is over, how many there were. A vote comes as an answer to poll 0.
+
+| | The emulator | Here |
+|---|---|---|
+| A question whose choices cannot be read (`name:text;name:text`) | keeps the hotel from starting | is left out, and the log says which |
+
+What is read from the tables, every packet, what thousands of answers leave in the database and who gets a badge for them are held to the emulator's own classes, in both structures of the database. So is a room that is
+asked one thing after another. The commands were read from the Java and tested over a real connection.
+
+Not here yet: reading polls again over RCON. Nobody has tried it in a real client.
 
 ## Rooms for sale
 
@@ -1654,7 +1673,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 89 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 99 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 

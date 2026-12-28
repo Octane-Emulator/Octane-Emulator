@@ -140,8 +140,9 @@ pub fn badge(badge: &NewBadge) -> Result<Packet, WriteError> {
 pub(crate) const fn rarity(owners: i32) -> i32 {
     match owners {
         1 => 6,
-        2..=3 => 4,
-        4..=6 => 5,
+        // The client calls these legendary, and those after them mythical.
+        2..=3 => 5,
+        4..=6 => 4,
         7..=10 => 3,
         11..=50 => 2,
         _ => 0,
@@ -267,4 +268,15 @@ pub fn drawn(what: &str, draw: Draw) -> Result<Packet, WriteError> {
         Draw::Lost => 1,
     });
     Packet::seal(packet)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rarity;
+
+    #[test]
+    fn a_badge_is_as_rare_as_the_emulator_says() {
+        let owners = [0, 1, 2, 3, 4, 6, 7, 10, 11, 50, 51];
+        assert_eq!(owners.map(rarity), [0, 6, 5, 5, 4, 4, 3, 3, 2, 2, 0]);
+    }
 }
