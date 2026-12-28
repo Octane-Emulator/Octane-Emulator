@@ -10,6 +10,7 @@
     clippy::indexing_slicing
 )]
 
+mod achievements;
 mod bots;
 mod building;
 mod bundles;

@@ -8,6 +8,7 @@ use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
 use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
+use crate::achievement::{Progress, table as achievements};
 use crate::chat::{ChatRecord, table as chat};
 use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
@@ -135,6 +136,14 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         friends,
         clubs,
         guilds,
+        progress: achievements::progress(
+            conn,
+            user,
+            (
+                row.get_or("login_streak", 0)?,
+                row.get_or("online_time", 0)?,
+            ),
+        )?,
         sanctions: moderation::sanctions(conn, user)?,
     };
     account(&mut row, known).map(Some)
@@ -276,6 +285,7 @@ struct Known {
     clubs: [Membership; 2],
     /// The groups they are in, and how many they were asked to join.
     guilds: (Vec<i32>, i32),
+    progress: Progress,
     /// What was done to them.
     sanctions: Vec<Sanction>,
 }
@@ -292,6 +302,7 @@ fn account(
         friends,
         clubs: [club, builders],
         guilds: (guilds, invitations),
+        progress,
         sanctions,
     }: Known,
 ) -> Result<Account, StoreError> {
@@ -330,6 +341,7 @@ fn account(
         purse,
         space: (row.get("rent_space_id")?, row.get("rent_space_endtime")?),
         achievement_score: row.get("achievement_score")?,
+        progress,
         respect: Respect {
             received: row.get("respects_received")?,
             for_people: row.get("daily_respect_points")?,

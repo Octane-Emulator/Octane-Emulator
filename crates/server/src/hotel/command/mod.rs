@@ -226,6 +226,7 @@ impl Hotel {
             Verb::UnloadRoom => self.unload_room(by),
             Verb::UpdatePlaylists => self.update_playlists(by),
             Verb::AddPlaylist => self.want_playlist(by, typed),
+            Verb::UpdateAchievements => self.learn(by, Subject::Achievements),
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
             Verb::UpdateCatalogue => self.restock(by, now),

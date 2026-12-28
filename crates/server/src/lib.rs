@@ -3,7 +3,7 @@
 //! - [`server`] puts a [`Hotel`] behind the network and runs it.
 //! - [`hotel`] knows who is in and where, and decides what comes of what they ask.
 //! - [`session`], [`account`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`chat`],
-//!   [`navigator`], [`friend`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
+//!   [`navigator`], [`friend`], [`achievement`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
 //!   and how it is read from the database.
 //! - [`reception`] is where web pages ask for a ticket, before anybody is in.
 //! - [`store`] is what is asked of the database, and who goes and asks.
@@ -30,6 +30,7 @@
 #![forbid(unsafe_code)]
 
 pub mod account;
+pub mod achievement;
 pub mod bot;
 pub mod bundle;
 pub mod chat;

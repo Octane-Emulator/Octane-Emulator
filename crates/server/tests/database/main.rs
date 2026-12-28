@@ -11,6 +11,7 @@
     clippy::print_stderr
 )]
 
+mod achievements;
 mod bots;
 mod bundles;
 mod buying;
@@ -421,8 +422,13 @@ fn coming_and_going_is_written_down() {
         "it is not forgotten"
     );
     hotel.store.is_on_machine(7, "another").unwrap();
-    hotel.store.went_out(7, 300).unwrap();
+    hotel.store.went_out(7, 90, 300).unwrap();
     assert_eq!(user(), "0 200 300 203.0.113.7 another");
+    let settings = "SELECT CONCAT_WS(' ', online_time, login_streak) \
+         FROM users_settings WHERE user_id = 7";
+    hotel.store.went_out(7, 30, 300).unwrap();
+    hotel.store.keep_days(7, 4).unwrap();
+    assert_eq!(hotel.ask(settings), "120 4");
 
     hotel.store.came_in(7, &caller(), 400).unwrap();
     hotel.store.nobody_is_in().unwrap();

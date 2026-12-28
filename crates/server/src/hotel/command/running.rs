@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::{Command, Rights};
+use polaris_game::{BotRule, Command, Rights};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment, Outcome, Typist, key, number};
@@ -272,7 +272,7 @@ impl Hotel {
             }
             Lesson::Menu(menu) => {
                 for &room in self.open.keys() {
-                    self.tell_room(room, Command::ServeFrom(menu.clone()));
+                    self.tell_room(room, Command::RuleBots(BotRule::Serve(menu.clone())));
                 }
                 self.menu = menu;
                 self.texts
@@ -287,6 +287,11 @@ impl Hotel {
                     "commands.succes.cmd_update_pet_data",
                     "Petdata have been refreshed!",
                 )
+            }
+            Lesson::Achievements(achievements) => {
+                self.achievements = achievements;
+                self.texts
+                    .say("commands.succes.cmd_update_achievements.updated", "")
             }
             Lesson::GuildParts(parts) => {
                 self.guild_parts = parts;

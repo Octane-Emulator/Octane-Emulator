@@ -45,6 +45,7 @@ mod command;
 mod cracking;
 mod curios;
 mod dimming;
+mod feat;
 mod fence;
 mod furnishing;
 mod games;
@@ -93,10 +94,11 @@ pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Echoes, Emotion, Line, Presence, Talker, Voice};
 pub use chore::Handling;
 pub use colouring::Reach as ColourReach;
-pub use command::{Arrival, Command, Placement, Purpose};
+pub use command::{Arrival, BotRule, Command, Placement, Purpose};
 pub use cracking::Broken;
 pub use curios::Endowment;
 pub use dimming::Dimming;
+pub use feat::{Feat, Step};
 pub use games::{BanzaiRules, FreezeRules, Results, Score};
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
@@ -891,6 +893,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::ReturnTo(user) => self.return_to(user),
             Command::Entitle(visit, rights, wired) => self.entitle(visit, rights, wired),
             Command::Wear(visit, group, is_told) => self.wear(visit, group.as_ref(), is_told),
+            Command::Honour(visit, score, wears) => self.honour(visit, score, wears),
             Command::KnowGroup(group) => self.know_group(&group),
             Command::Dress(crest, is_told) => self.dress(&crest, is_told),
             Command::HandKeys(visit, keys, groups) => self.hand_keys(visit, keys, groups),
@@ -908,8 +911,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Teach(visit, bot, lesson) => self.teach(visit, bot, *lesson),
             Command::Brief(briefing) => self.brief(*briefing),
             Command::Equip(gear) => self.settings.gear = gear,
-            Command::AllowBotsToWalk(allowed) => self.settings.bots.may_walk = allowed,
-            Command::ServeFrom(menu) => self.settings.bots.serving.menu = menu,
+            Command::RuleBots(rule) => self.settings.bots.follow(rule),
             Command::PlacePet(visit, pet, at, licence) => self.place_pet(visit, *pet, at, licence),
             Command::MovePet(visit, pet, to, facing) => self.move_pet(visit, pet, to, facing),
             Command::TakePet(visit, pet, licence) => self.take_pet(visit, pet, licence),

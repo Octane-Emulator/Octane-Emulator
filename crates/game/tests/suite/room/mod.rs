@@ -15,6 +15,7 @@ mod football;
 mod games;
 mod gates;
 mod heavy;
+mod honours;
 mod hoppers;
 mod horses;
 mod letting;

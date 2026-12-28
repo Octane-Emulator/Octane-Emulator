@@ -44,6 +44,8 @@ pub struct FriendCare {
     pub filters: bool,
     /// Whether what they write is put in the log.
     pub keeps_log: bool,
+    /// Whether they hear of what each other achieve.
+    pub tells_achievements: bool,
 }
 
 /// A friend, as somebody has them in their list.

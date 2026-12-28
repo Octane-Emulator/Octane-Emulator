@@ -10,8 +10,8 @@ use polaris_game::room::pet::{
     Words,
 };
 use polaris_game::{
-    Answer, Arrangement, Command, Definition, Direction, Ears, Item, ItemId, Licence, Pet, PetId,
-    Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
+    Answer, Arrangement, BotRule, Command, Definition, Direction, Ears, Item, ItemId, Licence, Pet,
+    PetId, Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
 };
 use polaris_runtime::{Next, Room as _};
 
@@ -1309,11 +1309,11 @@ fn pets_stroll_unless_something_keeps_them() {
 fn time_stands_still_for_pets_where_bots_may_not_walk() {
     let (mut room, _, owner, ear) = playground(pet(50, OWNER), None);
     tell(&mut room, owner, &ear, "Rex stay");
-    room.apply(Command::AllowBotsToWalk(false));
+    room.apply(Command::RuleBots(BotRule::MayWalk(false)));
     let before = needs(&mut room, owner, &ear);
     ticks(&mut room, 600);
     assert_eq!(needs(&mut room, owner, &ear), before);
-    room.apply(Command::AllowBotsToWalk(true));
+    room.apply(Command::RuleBots(BotRule::MayWalk(true)));
     ticks(&mut room, 600);
     assert_ne!(needs(&mut room, owner, &ear), before);
 }

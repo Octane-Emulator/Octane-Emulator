@@ -5,6 +5,7 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
+use crate::achievement;
 use crate::clothing::packet::wardrobe;
 use crate::club::Club;
 use crate::club::packet::Occasion;
@@ -169,10 +170,12 @@ impl Hotel {
         self.tell_friends(id);
         self.read_belongings(id, user, now);
         self.hold_out_deal(id, now);
+        self.tell(id, achievement::packet::levels(&self.achievements));
         if let Some(guest) = self.guest(id) {
             self.tell(id, invitation::count(guest.account.invitations));
         }
         self.pick_up_where_left(id, now);
+        self.count_arrival(id, now);
     }
 
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.
@@ -185,6 +188,7 @@ impl Hotel {
             return;
         };
         let user = guest.account.id;
+        let seconds = now.seconds().saturating_sub(guest.came_at);
         if let Some(room) = guest.waits_at {
             self.leave_bell(id, room);
         }
@@ -205,7 +209,7 @@ impl Hotel {
         self.census.count_people(self.connections.len());
         tracing::info!(user, "out");
         self.desk.note(key(user), "who went out", move |store| {
-            store.went_out(user, now.seconds())
+            store.went_out(user, seconds, now.seconds())
         });
     }
 

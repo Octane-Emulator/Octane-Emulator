@@ -50,6 +50,7 @@ const START_TYPING: Header = Header::new(1597);
 const BOT_SETTING: Header = Header::new(1986);
 const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
+const ACHIEVEMENTS: Header = Header::new(219);
 const ASK_PET: Header = Header::new(2161);
 const ROOM_DATA: Header = Header::new(2230);
 const ROOM_FLOOR: Header = Header::new(2300);
@@ -188,6 +189,8 @@ pub enum Request {
     Click(ItemId),
     /// Somebody opens a gift.
     Unwrap(ItemId),
+    /// It wants to know what there is to achieve, and how far somebody is.
+    Achievements,
     /// It wants to know what bots somebody has that are in no room.
     Bots,
     /// Somebody puts a bot of theirs in the room. `None` is no square that any floor has.
@@ -346,6 +349,7 @@ impl Request {
             // client has the number of what is on a wall negated.
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
             UNWRAP => Self::Unwrap(ItemId::new(body.read_i32()?)),
+            ACHIEVEMENTS => Self::Achievements,
             BOTS => Self::Bots,
             PLACE_BOT => Self::PlaceBot(bot(&mut body)?, position(&mut body)?),
             MOVE_BOT => Self::MoveBot(

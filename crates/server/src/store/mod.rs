@@ -25,6 +25,7 @@ pub(crate) use self::columns::{Columns, escaped};
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
+use crate::achievement::{Achievement, Advance, Due, Step};
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
 use crate::chat::{Bubble, Entry, Word};
@@ -131,6 +132,40 @@ pub trait Store:
     /// [`StoreError`] when the database cannot say.
     fn ban(&self, user: i32, caller: &Caller, now: i64) -> Result<Option<Ban>, StoreError>;
 
+    /// Everything there is to achieve.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn achievements(&self) -> Result<Vec<Achievement>, StoreError>;
+
+    /// Gets somebody further with an achievement, and gives them all that comes of it, or does nothing. `None` when
+    /// it comes to nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn achieve(
+        &self,
+        user: i32,
+        achievement: &Achievement,
+        due: Due,
+    ) -> Result<Option<Advance>, StoreError>;
+
+    /// Has what was done for somebody who is away wait for them.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_by(&self, user: i32, achievement: &Achievement, step: Step) -> Result<(), StoreError>;
+
+    /// Notes on how many days in a row somebody has come.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_days(&self, user: i32, days: i32) -> Result<(), StoreError>;
+
     /// Notes that somebody has come in, and from where.
     ///
     /// # Errors
@@ -145,12 +180,12 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn is_on_machine(&self, user: i32, machine: &str) -> Result<(), StoreError>;
 
-    /// Notes that somebody has gone.
+    /// Notes that somebody has gone, who was here for this many seconds.
     ///
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn went_out(&self, user: i32, now: i64) -> Result<(), StoreError>;
+    fn went_out(&self, user: i32, seconds: i64, now: i64) -> Result<(), StoreError>;
 
     /// A room, and what this user is to it.
     ///

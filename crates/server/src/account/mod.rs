@@ -10,6 +10,7 @@ pub(crate) mod table;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
 use polaris_game::{Keys, Profile};
 
+use crate::achievement::Progress;
 use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::effect::Owned;
@@ -68,6 +69,8 @@ pub struct Account {
     pub purse: Purse,
     /// Their achievement points.
     pub achievement_score: i32,
+    /// How far they are with everything there is to achieve.
+    pub progress: Progress,
     /// Their respects.
     pub respect: Respect,
     /// When they first came to the hotel, in seconds since 1970.

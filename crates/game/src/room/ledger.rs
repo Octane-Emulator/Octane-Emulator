@@ -6,6 +6,7 @@ use super::adorning::Objection;
 use super::bot::BotEntry;
 use super::cracking::Broken;
 use super::curios::Endowment;
+use super::feat::Feat;
 use super::games::Results;
 use super::letting::Space;
 use super::mystery::Pair;
@@ -144,6 +145,8 @@ pub enum Entry {
     /// Somebody opens a box, or sends in a form for one of some family, that has something on it which the other rooms of
     /// the owner offer. The room is to be told with [`WiredCommand::Consult`](super::WiredCommand::Consult) what that is.
     Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
+    /// Somebody has done something that is counted for them.
+    Feat(Feat),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

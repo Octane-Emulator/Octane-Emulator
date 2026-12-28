@@ -8,6 +8,8 @@
 )]
 
 mod account;
+mod achievement_memory;
+mod achievements;
 mod adorning;
 mod bots;
 mod building;

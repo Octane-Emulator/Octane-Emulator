@@ -1,6 +1,48 @@
 -- The tables the hotel reads and writes, as the emulator's database has them. Structure only.
 -- Taken from its own schema and migrations with `mariadb-dump --no-data`; not written by hand.
 
+CREATE TABLE `achievement_resolutions` (
+  `item_id` int(11) NOT NULL,
+  `achievement_id` int(11) NOT NULL,
+  `badge_code` varchar(64) NOT NULL DEFAULT '',
+  `completed_at` int(11) NOT NULL DEFAULT 0,
+  `ends_at` int(11) NOT NULL DEFAULT 0,
+  `started_at` int(11) NOT NULL DEFAULT 0,
+  `target_level` int(11) NOT NULL DEFAULT 0,
+  `user_id` int(11) NOT NULL,
+  PRIMARY KEY (`item_id`),
+  KEY `user_achievement` (`user_id`,`achievement_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `achievements` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) NOT NULL DEFAULT 'ACH_',
+  `category` enum('identity','explore','music','social','games','room_builder','pets','tools','events','other','test','invisible','misc','archive','wired_games') NOT NULL DEFAULT 'identity',
+  `level` int(11) NOT NULL DEFAULT 1,
+  `reward_amount` int(11) NOT NULL DEFAULT 100,
+  `reward_type` int(11) NOT NULL DEFAULT 0,
+  `points` int(11) DEFAULT 10,
+  `progress_needed` int(11) NOT NULL DEFAULT 1,
+  `state` smallint(6) NOT NULL DEFAULT 1,
+  `display_method` int(11) NOT NULL DEFAULT 0,
+  `subcategory` varchar(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`name`,`level`) USING BTREE,
+  UNIQUE KEY `id` (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `achievements_talents` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `type` enum('citizenship','helper') NOT NULL DEFAULT 'citizenship',
+  `level` int(11) NOT NULL DEFAULT 0,
+  `achievement_ids` varchar(100) NOT NULL DEFAULT '',
+  `achievement_levels` varchar(100) NOT NULL DEFAULT '',
+  `reward_furni` varchar(100) NOT NULL DEFAULT '',
+  `reward_perks` varchar(100) NOT NULL DEFAULT '',
+  `reward_badges` varchar(100) NOT NULL DEFAULT '',
+  `reward_hc_days` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `bans` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -1356,6 +1398,22 @@ CREATE TABLE `users` (
   KEY `auth_ticket` (`auth_ticket`) USING BTREE,
   KEY `idx_users_ip_register` (`ip_register`),
   KEY `idx_users_mail` (`mail`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_achievements` (
+  `user_id` int(11) NOT NULL,
+  `achievement_name` varchar(255) NOT NULL,
+  `progress` int(11) NOT NULL DEFAULT 1,
+  UNIQUE KEY `uq_users_achievements_user_achievement` (`user_id`,`achievement_name`),
+  KEY `achievement_name` (`achievement_name`) USING BTREE,
+  KEY `progress` (`progress`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_achievements_queue` (
+  `user_id` int(11) NOT NULL,
+  `achievement_id` int(11) NOT NULL,
+  `amount` int(11) NOT NULL,
+  UNIQUE KEY `unique_index` (`user_id`,`achievement_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `users_badges` (

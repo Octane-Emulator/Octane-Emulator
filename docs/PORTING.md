@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**329 of 719** headers a client may send are read.
+**330 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -74,7 +74,7 @@ for, such as wired, games and what happens by the clock.
 | rooms/raidprotection | 0 | 2 | GetRaidProtectionSettings, SaveRaidProtectionSettings |
 | translation | 0 | 2 | TranslationLanguagesRequest, TranslationTextRequest |
 | users/namechange | 0 | 2 | BuyNameChange, GetNameChangeOffer |
-| achievements | 0 | 1 | RequestAchievements |
+| achievements | 1 | 1 |  |
 | hotlooks | 0 | 1 | GetHotLooks |
 | notifications | 0 | 1 | ActivateNotifications |
 | plugins | 0 | 1 | PluginChannelAction |

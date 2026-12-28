@@ -10,6 +10,7 @@ use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
 use polaris_game::{Definition, Item, ItemId};
 
 use crate::account::{Account, Allowance, Preferences, Rank, Respect};
+use crate::achievement::Progress;
 use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::friend::FriendList;
@@ -56,6 +57,7 @@ pub fn account(id: i32) -> Account {
         purse: Purse::default(),
         space: (0, 0),
         achievement_score: 0,
+        progress: Progress::default(),
         respect: Respect::default(),
         joined: 0,
         last_here: 0,

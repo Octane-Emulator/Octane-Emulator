@@ -101,7 +101,12 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Nothing of games but what is achieved by them, which waits for achievements. What is played in teams is a `Sport` in
+Achievements. The core is here (`hotel/achievements.rs`): `Hotel::achieve(user, name, step)` counts what somebody has done, and a room says
+it by an `Entry::Feat`. What comes next is to call these wherever the emulator does, which is a search for
+`AchievementManager.progressAchievement` in it; then talents, and then statues with a promise. The boxes of wired are for
+whoever does wired.
+
+Nothing of games but what is achieved by them. What is played in teams is a `Sport` in
 `room/games/mod.rs`, which says what goes for all of them; the game that wired has of its own would be another.
 
 What the emulator changed up to `404e846` is here, but for storage chests of wired, which are for whoever does those: what may be taken
@@ -119,6 +124,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `details.txt`, `ruling.txt`, `rollers.txt` and `cracks.txt`: `POLARIS_CRACKS_GOLDEN=<file> POLARIS_DETAILS_GOLDEN=<file> POLARIS_RULING_GOLDEN=<file> POLARIS_ROLLERS_GOLDEN=<file> cargo test -p polaris-game --test suite -- --ignored`
 - `parcels.txt`: the same with `POLARIS_PARCELS_GOLDEN`.
 - `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
+- `achievements.txt`: `POLARIS_ACHIEVEMENTS_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 - `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.
@@ -145,7 +151,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, emeralds for collectibles, statues with a promise for achievements, and
    checking sold clothing for changing one's looks.
-3. What is left: quests, achievements, camera, marketplace, crafting and so on.
+3. What is left: the rest of achievements, quests, camera, marketplace, crafting and so on.
 
 ## Watch out for
 

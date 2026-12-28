@@ -74,6 +74,15 @@ pub struct Arrival<C> {
     pub client: C,
 }
 
+/// Something that goes for all bots of a room.
+#[derive(Debug, Clone)]
+pub enum BotRule {
+    /// Whether they may walk, and pets do anything.
+    MayWalk(bool),
+    /// What barkeepers have.
+    Serve(Arc<[Serve]>),
+}
+
 /// Where something new is meant to go in a room.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Placement {
@@ -243,6 +252,9 @@ pub enum Command<C> {
     /// Somebody shows another group with their name from now on, or none, and the room hears of it if
     /// that is so.
     Wear(VisitId, Option<Group>, bool),
+    /// Somebody has this many points for what they have achieved from now on, and everybody sees it. They are told this
+    /// first, if there is something: which badges they wear by then.
+    Honour(VisitId, i32, Option<Packet>),
     /// A group has come to be called something else, or has another badge.
     KnowGroup(Group),
     /// The furniture of a group comes to look like this, and everybody sees it at once if that is so.
@@ -279,12 +291,10 @@ pub enum Command<C> {
     Teach(VisitId, BotId, Box<Lesson>),
     /// The hotel has found out for a doorman who has called.
     Brief(Box<Briefing>),
-    /// Whether bots may walk from now on, and pets do anything.
-    AllowBotsToWalk(bool),
+    /// Something about bots goes differently from now on.
+    RuleBots(BotRule),
     /// What is settled about furniture that people step onto is something else from now on.
     Equip(Arc<Gear>),
-    /// What barkeepers have from now on.
-    ServeFrom(Arc<[Serve]>),
     /// Somebody puts a pet of theirs in the room, on a square or wherever there is space beside them.
     /// The [`Ledger`](super::Ledger) says what became of it, as for furniture.
     PlacePet(VisitId, Box<Pet>, Option<Position>, Licence),

@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 814 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 815 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 960 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 975 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -748,6 +748,40 @@ where only members may, and then cannot.
 
 Not here yet: being asked by wired; reporting what is written in a forum; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
 is in a group; and what plugins may do about any of it.
+
+## Achievements
+
+An achievement counts one thing somebody does, and has levels that take more and more of it. Whoever gets to one is paid for it, has
+points for it, and has its badge in place of the one of the level before.
+
+| Where | Holds |
+|---|---|
+| `achievement/` in `server` | what there is, which levels a step leads to, the packets, and the tables |
+| `hotel/achievements.rs` | what somebody has done comes in here, and what came of it is told from here |
+| `room/feat.rs` in `game` | what a room says when somebody has done something that may count |
+
+**The database counts.** `Hotel::achieve` takes a name and a `Step`: so much more, or up to so much. The hotel's copy of how far
+somebody is only serves to list it and to leave out what comes to nothing. The rest is one transaction in
+`achievement/table.rs`: how far they are, the money, the points and the badge, or none of it. Two steps at once can
+therefore not both lead to the same level, and `UpTo` never counts twice.
+
+**What is done for somebody who is away waits**, in `users_achievements_queue`, and counts when they come. How long they have been
+here, on how many days in a row they have come and how long they are known are counted when they come as well, and the
+first again every five minutes.
+
+**Only the hotel knows the names.** A room says that somebody has done a thing by an `Entry::Feat` with the emulator's name for it. If the
+hotel has no such achievement, or has it switched off, nothing happens.
+
+| | The emulator | Here |
+|---|---|---|
+| A level that the books say was paid, and is worth something else by now | fails, and somebody never gets past it | is not paid again, and the rest goes on |
+| The levels of everything, told to whoever comes in | in the order of a hash table | by their numbers |
+
+The packets are held to the emulator's own classes. The rest was read from the Java and tested.
+
+Not here yet: most of what is counted, as nothing but coming in and staying does so; the talents of citizens and helpers
+(`achievements_talents`); statues with a promise (`achievement_resolutions`); the earnings somebody can collect; the boxes of wired that
+give achievements; and doing it from the hotel's website.
 
 ## Looking after the hotel
 

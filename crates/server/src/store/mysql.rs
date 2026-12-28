@@ -13,6 +13,7 @@ use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};
+use crate::achievement::{Achievement, Advance, Due, Step, table as achievements};
 use crate::bot::{Visitor, table as bots};
 use crate::bundle::{ForSale, Sale, Sold, table as bundles};
 use crate::chat::{Bubble, Entry, Word, table as chat};
@@ -123,6 +124,27 @@ impl Store for MySqlStore {
         accounts::ban(&mut self.database.conn()?, user, caller, now)
     }
 
+    fn achievements(&self) -> Result<Vec<Achievement>, StoreError> {
+        achievements::all(&mut self.database.conn()?)
+    }
+
+    fn achieve(
+        &self,
+        user: i32,
+        achievement: &Achievement,
+        due: Due,
+    ) -> Result<Option<Advance>, StoreError> {
+        achievements::achieve(&mut self.database.conn()?, user, achievement, due)
+    }
+
+    fn put_by(&self, user: i32, achievement: &Achievement, step: Step) -> Result<(), StoreError> {
+        achievements::put_by(&mut self.database.conn()?, user, achievement, step)
+    }
+
+    fn keep_days(&self, user: i32, days: i32) -> Result<(), StoreError> {
+        achievements::keep_days(&mut self.database.conn()?, user, days)
+    }
+
     fn came_in(&self, user: i32, caller: &Caller, now: i64) -> Result<(), StoreError> {
         // A client says what its machine is around the time it logs in, before or after: what is not
         // known yet leaves what was known before.
@@ -146,8 +168,13 @@ impl Store for MySqlStore {
         )?)
     }
 
-    fn went_out(&self, user: i32, now: i64) -> Result<(), StoreError> {
-        Ok(self.database.conn()?.exec_drop(
+    fn went_out(&self, user: i32, seconds: i64, now: i64) -> Result<(), StoreError> {
+        let mut conn = self.database.conn()?;
+        conn.exec_drop(
+            "UPDATE users_settings SET online_time = online_time + ? WHERE user_id = ?",
+            (seconds.max(0), user),
+        )?;
+        Ok(conn.exec_drop(
             "UPDATE users SET online = '0', last_online = ? WHERE id = ?",
             (now, user),
         )?)

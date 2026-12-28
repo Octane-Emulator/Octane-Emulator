@@ -367,6 +367,8 @@ impl House {
                 results: settings.number("hotel.messenger.search.maxresults", 0),
                 filters: settings.flag("hotel.wordfilter.messenger", false),
                 keeps_log: settings.flag("save.private.chats", false),
+                tells_achievements: settings.flag("hotel.friendbar.activity.enabled", true)
+                    && settings.flag("hotel.friendbar.activity.achievements", true),
             },
         }
     }

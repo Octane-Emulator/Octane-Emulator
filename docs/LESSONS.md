@@ -55,6 +55,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Copy the order of a Java `HashMap` where a client sees it.** The parts of a figure are put together in that order. Run the
   emulator's own class on a few long examples; one short example can be right by chance.
 
+- **Leave counting to whoever keeps the count.** What the hotel remembers of how far somebody is runs behind while a step is on its
+  way. "Up to so much" is settled in the transaction, where it cannot count twice.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

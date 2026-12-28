@@ -13,6 +13,7 @@ use polaris_game::{
     TableEntry, VariableEntry,
 };
 use polaris_server::account::{Account, Ban, Ranks};
+use polaris_server::achievement::{Achievement, Advance, Due, Step};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
 use polaris_server::chat::{Bubble, Entry, Word};
@@ -55,6 +56,8 @@ use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
 use polaris_server::wired::{Remembered, RememberedTable};
 use polaris_session::Ticket;
 
+use crate::achievement_memory::Achieved;
+
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
 #[derive(Debug, Default)]
 pub(crate) struct Memory {
@@ -63,6 +66,8 @@ pub(crate) struct Memory {
 
 #[derive(Debug, Default)]
 pub(crate) struct Tables {
+    /// What there is to achieve, and who has.
+    pub(crate) achieved: Achieved,
     /// What web pages ask about.
     pub(crate) reception: crate::reception_memory::Desk,
     /// How many of what is in a room that is sold.
@@ -522,9 +527,10 @@ impl Store for Memory {
     fn redeem(&self, ticket: &Ticket, caller: &Caller, _now: i64) -> Result<Login, StoreError> {
         assert_ne!(ticket.as_str(), "trips-up-the-clerk");
         let mut tables = self.tables()?;
-        let Some(account) = tables.tickets.remove(ticket.as_str()) else {
+        let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
             return Ok(Login::UnknownTicket);
         };
+        tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
         Ok(match self.ban(account.id, caller, 0)? {
             Some(ban) => Login::Banned(ban),
@@ -545,6 +551,47 @@ impl Store for Memory {
         Ok(tables.bans.get(&user).cloned().or(on_machine))
     }
 
+    fn achievements(&self) -> Result<Vec<Achievement>, StoreError> {
+        Ok(self.tables()?.achieved.achievements.clone())
+    }
+
+    fn achieve(
+        &self,
+        user: i32,
+        achievement: &Achievement,
+        due: Due,
+    ) -> Result<Option<Advance>, StoreError> {
+        let mut tables = self.tables()?;
+        let Some((progress, levels)) = tables.achieved.advance(user, achievement, due) else {
+            return Ok(None);
+        };
+        let mut paid = Vec::new();
+        for level in levels.iter().filter(|level| level.reward > 0) {
+            let (currency, reward) = (level.currency, level.reward);
+            let name = format!("{user}:{}:{}", achievement.name, level.level);
+            let booking = Booking::for_level(user, name, (currency, reward), &achievement.name);
+            let line = tables.book_money(&[booking]).first().unwrap();
+            paid.push((currency, reward, line));
+        }
+        let honours = tables.achieved.honour(user, achievement, &levels);
+        Ok(Some(Advance {
+            progress,
+            levels,
+            paid,
+            honours,
+        }))
+    }
+
+    fn put_by(&self, user: i32, achievement: &Achievement, step: Step) -> Result<(), StoreError> {
+        self.tables()?.achieved.put_by(user, achievement, step);
+        Ok(())
+    }
+
+    fn keep_days(&self, user: i32, days: i32) -> Result<(), StoreError> {
+        self.tables()?.achieved.days.insert(user, days);
+        Ok(())
+    }
+
     fn came_in(&self, user: i32, _caller: &Caller, _now: i64) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         tables.online.insert(user);
@@ -557,7 +604,7 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn went_out(&self, user: i32, _now: i64) -> Result<(), StoreError> {
+    fn went_out(&self, user: i32, _seconds: i64, _now: i64) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         tables.online.remove(&user);
         tables.book.push(format!("{user} out"));

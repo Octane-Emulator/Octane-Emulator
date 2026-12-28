@@ -8,6 +8,7 @@
 //! Between asking and being answered, anything may have happened. Whoever asked may be gone, or have
 //! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
 
+mod achievements;
 mod adorning;
 mod belongings;
 mod bots;
@@ -78,6 +79,7 @@ use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
 use polaris_session::{ConnectionLimits, Visitor};
 
 use crate::account::{Ban, Ranks};
+use crate::achievement::Achievements;
 use crate::bot::Visitor as Caller;
 use crate::chat::Editor;
 use crate::clothing::Clothing;
@@ -387,6 +389,8 @@ pub enum Message {
     },
     /// Something has become of money.
     Money(News),
+    /// Somebody has got further with an achievement.
+    Achieved(Box<achievements::Achieved>),
     /// Something has become of what somebody buys.
     Buying(Box<buying::News>),
     /// Something of the shop has been looked up for whoever is on a connection.
@@ -533,6 +537,10 @@ pub struct Hotel {
     shop: Shop,
     /// The editions that lots are to be drawn for, by their offers.
     raffles: HashMap<i32, buying::Raffle>,
+    /// What there is to achieve.
+    achievements: Achievements,
+    /// When it is next counted how long everybody has been here.
+    counts_time_at: Instant,
     /// When it is next looked who is out of the club.
     clubs_at: Option<Instant>,
     /// Whether the database is busy with the club's payday.
@@ -673,6 +681,8 @@ impl Hotel {
             songs: Arc::new(knowledge.songs),
             playlists: Arc::default(),
             clothing: knowledge.clothing,
+            achievements: knowledge.achievements,
+            counts_time_at: achievements::next_count(Instant::now()),
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
             paydays: paydays(&house.money.payouts, Instant::now()),
@@ -733,6 +743,7 @@ impl Hotel {
                     self.close_clubs(Moment::now());
                     self.answer_calls(Moment::now());
                     self.keep_time(Moment::now());
+                    self.count_time(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -772,7 +783,7 @@ impl Hotel {
             .into_iter()
             .chain(self.closes_at)
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
-            .chain([self.cleans_at, self.rents_at])
+            .chain([self.cleans_at, self.rents_at, self.counts_time_at])
             .chain(self.effects_at)
             .chain(self.clubs_at)
             .chain(self.office.wakes_at(Moment::now()))
@@ -859,6 +870,7 @@ impl Hotel {
             } => self.written((from, to), text, at, kept),
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Money(news) => self.money_moved(news),
+            Message::Achieved(achieved) => self.achieved(*achieved),
             Message::Buying(news) => self.buying_moved(*news, now),
             Message::Renewed(renewal) => self.renewed(*renewal, now),
             Message::Broken(news) => self.cracking_moved(*news, now),
@@ -873,9 +885,7 @@ impl Hotel {
                 discs,
             } => self.discs_found(room, jukebox, discs),
             Message::Mystery(news) => self.mystery_moved(news, now),
-            Message::Redeemed(redeeming, redeemed) => {
-                self.clothing_redeemed(&redeeming, redeemed);
-            }
+            Message::Redeemed(what, done) => self.clothing_redeemed(&what, done),
             Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),
             Message::Member(news) => self.member_moved(news, now),
@@ -999,6 +1009,7 @@ impl Hotel {
             Request::Use(item, which) => {
                 self.act(id, |visit| Command::UseAt(visit, item, which));
             }
+            Request::Achievements => self.list_achievements(id),
             Request::Music(request) => self.with_music(id, request),
             Request::Effect(request) => self.with_effect(id, request, now),
             Request::Horse(horse, request) => self.with_horse(id, horse, request),

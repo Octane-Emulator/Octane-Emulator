@@ -137,7 +137,7 @@ pub fn badge(badge: &NewBadge) -> Result<Packet, WriteError> {
 }
 
 /// How rare a badge is that this many have, as the client counts it.
-const fn rarity(owners: i32) -> i32 {
+pub(crate) const fn rarity(owners: i32) -> i32 {
     match owners {
         1 => 6,
         2..=3 => 4,

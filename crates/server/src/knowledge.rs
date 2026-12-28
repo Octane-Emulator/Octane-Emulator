@@ -6,6 +6,7 @@ use std::sync::Arc;
 use polaris_game::room::bot::Serve;
 
 use crate::account::Ranks;
+use crate::achievement::Achievements;
 use crate::chat::{Bubble, Word};
 use crate::clothing::Clothing;
 use crate::furniture::Catalogue;
@@ -26,6 +27,8 @@ pub struct Knowledge {
     pub songs: Songs,
     /// The clothing that is sold as furniture.
     pub clothing: Clothing,
+    /// What there is to achieve.
+    pub achievements: Achievements,
     /// The words it does not want to read.
     pub words: Vec<Word>,
     /// The speech bubbles it has listed.
@@ -61,6 +64,7 @@ impl Knowledge {
             catalogue: store.catalogue()?.into_iter().collect(),
             songs: store.songs()?.into_iter().collect(),
             clothing: store.clothing()?.into_iter().collect(),
+            achievements: store.achievements()?.into_iter().collect(),
             words: store.words()?,
             bubbles: store.bubbles()?,
             texts: Texts(store.texts()?),
@@ -97,6 +101,8 @@ pub enum Subject {
     Assortment,
     /// What the badges of groups can be made of.
     GuildParts,
+    /// What there is to achieve.
+    Achievements,
 }
 
 /// What came of reading it again.
@@ -120,6 +126,8 @@ pub enum Lesson {
     Assortment(Box<Assortment>),
     /// What the badges of groups can be made of.
     GuildParts(Parts),
+    /// What there is to achieve.
+    Achievements(Achievements),
 }
 
 impl Subject {
@@ -138,6 +146,7 @@ impl Subject {
             Self::Fauna => Lesson::Fauna(store.fauna()?),
             Self::Directory => Lesson::Directory(store.directory()?),
             Self::GuildParts => Lesson::GuildParts(store.guild_parts()?.into_iter().collect()),
+            Self::Achievements => Lesson::Achievements(store.achievements()?.into_iter().collect()),
             Self::Assortment => Lesson::Assortment(Box::new(store.assortment()?)),
         })
     }
