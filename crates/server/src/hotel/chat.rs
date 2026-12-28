@@ -114,6 +114,10 @@ impl Hotel {
             }
         }
         self.write_down_said(entry);
+        if self.is_silenced_by_hiding(id) {
+            self.act(id, Command::SayNothing);
+            return;
+        }
 
         let stirs = self.stirred_by(id, wording.bubble);
         let line = Line {

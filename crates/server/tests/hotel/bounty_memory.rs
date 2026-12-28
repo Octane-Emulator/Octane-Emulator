@@ -8,6 +8,7 @@ use polaris_server::guild::Tie;
 use polaris_server::pet::Fauna;
 use polaris_server::purse::Currency;
 use polaris_server::rcon::bounty::{BountyRecords, Entry, Lent};
+use polaris_server::room::replica::{Kept, Replica};
 use polaris_server::shop::{Good, NewBadge, Order, Outcome, Parcel, Receipt, Way};
 use polaris_server::store::{Store as _, StoreError};
 
@@ -143,7 +144,7 @@ impl BountyRecords for Memory {
         Ok((pets.len(), self.bots_of(user)?.len()))
     }
 
-    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<i32>, StoreError> {
+    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<Replica>, StoreError> {
         let mut tables = self.tables()?;
         let Some(mut made) = tables.rooms.get(&room).cloned() else {
             return Ok(None);
@@ -151,9 +152,22 @@ impl BountyRecords for Memory {
         made.id = tables.rooms.keys().max().unwrap() + 1;
         made.owner_id = owner;
         name.clone_into(&mut made.owner_name);
-        let id = made.id;
-        tables.rooms.insert(id, made);
-        Ok(Some(id))
+        let room = made.id;
+        tables.rooms.insert(room, made);
+        Ok(Some(Replica {
+            room,
+            pieces: 2,
+            bots: 1,
+        }))
+    }
+
+    fn keep_as_template(&self, room: i32) -> Result<Option<Kept>, StoreError> {
+        let is_there = self.tables()?.rooms.contains_key(&room);
+        Ok(is_there.then_some(Kept {
+            template: 12,
+            pieces: 3,
+            left_out: 1,
+        }))
     }
 
     fn put_in_guild(

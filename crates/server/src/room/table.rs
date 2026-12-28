@@ -76,6 +76,14 @@ pub(crate) fn allow_diagonals(
     )?)
 }
 
+/// Writes down whether nobody who comes in sees the wired of a room.
+pub(crate) fn hide_wired(conn: &mut Conn, room: i32, are_hidden: bool) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE rooms SET hidewired = ? WHERE id = ?",
+        (if are_hidden { "1" } else { "0" }, room),
+    )?)
+}
+
 /// Writes down how fast rollers go in a room.
 /// Puts a paper on something in a room. If a piece of furniture is used up by that, whose it is goes with it, and nothing
 /// is done unless it is there and theirs. Says whether it is done.
@@ -273,6 +281,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         },
         allows_walkthrough: row.flag("allow_walkthrough")?,
         allows_diagonals: row.flag("move_diagonally")?,
+        hides_wired: row.flag("hidewired")?,
         roller_speed: row.get("roller_speed")?,
         allows_underpass: row.flag("allow_underpass")?,
         leaves_by_door: row.flag("leave_on_door_tile")?,

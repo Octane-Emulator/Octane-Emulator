@@ -10,6 +10,7 @@ use super::curios::Endowment;
 use super::feat::Feat;
 use super::games::Results;
 use super::goal::Goal;
+use super::guise::Findings;
 use super::letting::Space;
 use super::mystery::Pair;
 use super::pet::PetEntry;
@@ -111,6 +112,8 @@ pub enum Entry {
     /// Somebody asked by [`Command::Identify`](super::Command::Identify) who goes by this number: it is this user, who
     /// looks like this.
     Identified(VisitId, i32, i32, String),
+    /// Somebody asked by [`Command::LookInto`](super::Command::LookInto) how a piece of furniture is.
+    LookedInto(Box<Findings>),
     /// They have said this aloud, which has an `@` in it, in a room with bots and pets of these names.
     Called(VisitId, String, Vec<String>),
     /// Somebody wants to respect somebody who is here too. It is answered with

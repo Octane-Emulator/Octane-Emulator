@@ -320,6 +320,9 @@ impl<C: Client> Room<C> {
 
     /// Has a box show what `next` makes of the state it is in, unless it has just shown something else.
     pub(super) fn light(&mut self, id: ItemId, next: impl FnOnce(&str) -> &'static str) {
+        if self.settings.wired.are_hidden {
+            return;
+        }
         let clock = self.wired.clock.clone();
         let Some(memory) = self.wired.memory(id) else {
             return;

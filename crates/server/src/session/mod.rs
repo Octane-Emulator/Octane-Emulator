@@ -212,6 +212,8 @@ pub(crate) struct Guest {
     pub(crate) effect: i32,
     /// Whether they walk fast, wherever they may.
     pub(crate) walks_fast: bool,
+    /// What comes of it when they use furniture.
+    pub(crate) touch: Touch,
     /// The room whose bell they have rung, or for a place in which they wait.
     pub(crate) waits_at: Option<i32>,
     /// Where they are asked to come.
@@ -268,6 +270,7 @@ impl Guest {
             pace: Pace::default(),
             effect: 0,
             walks_fast: false,
+            touch: Touch::Uses,
             waits_at: None,
             invitation: None,
             bound_for: None,
@@ -371,6 +374,16 @@ pub(crate) struct Bound {
     pub(crate) passes_locks: bool,
 }
 
+/// What comes of it when somebody uses furniture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Touch {
+    /// It is used.
+    #[default]
+    Uses,
+    /// They read all about it, and it stays as it is.
+    Reads,
+}
+
 /// Somebody's stay in a room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Stay {
@@ -386,10 +399,21 @@ pub(crate) struct Stay {
     pub(crate) may_like: bool,
     /// How strictly the room stops a flood of chat.
     pub(crate) protection: i32,
+    /// What has been done to them by typing it.
+    pub(crate) spell: Spell,
+}
+
+/// What has been done to somebody in a room by typing it, for as long as they stay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct Spell {
     /// Whether somebody has had them stay where they are.
     pub(crate) is_frozen: bool,
     /// Whether they leap to where they click.
     pub(crate) leaps: bool,
+    /// Whether nobody sees them.
+    pub(crate) is_unseen: bool,
+    /// Who goes, dances and waves when they want to do so themselves.
+    pub(crate) leads: Option<VisitId>,
 }
 
 impl Session {

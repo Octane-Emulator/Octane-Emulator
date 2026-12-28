@@ -272,6 +272,7 @@ impl Hotel {
             | Entry::Scored(_)
             | Entry::Awake(..)
             | Entry::Identified(..)
+            | Entry::LookedInto(_)
             | Entry::Respects(..)
             | Entry::TagsAsked(..)
             | Entry::Redrawn(..)

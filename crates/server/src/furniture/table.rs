@@ -494,6 +494,7 @@ fn article(
         sort: Sort::of(&mount),
         effect: effect_on_men,
         effect_on_women,
+        behaviour: behaviour.clone(),
         make: Make::of(&behaviour, &name),
         definition: Arc::new(Definition {
             id,

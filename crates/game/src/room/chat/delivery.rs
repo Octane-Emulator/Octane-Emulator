@@ -33,7 +33,11 @@ impl<C> Visitor<C> {
             || [Status::Move, Status::Sit, Status::Lay]
                 .into_iter()
                 .any(|status| self.unit.status(status).is_some());
-        if !is_busy && !self.idleness.is_asleep() && self.unit.glance_at(speaker) {
+        if !is_busy
+            && !self.guise.is_unseen
+            && !self.idleness.is_asleep()
+            && self.unit.glance_at(speaker)
+        {
             self.glance = Some(Glance {
                 head: self.unit.head(),
                 cycles_left: GLANCE_CYCLES,

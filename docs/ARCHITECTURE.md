@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 897 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 903 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1451 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1463 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -2183,7 +2183,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 129 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 139 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -2228,8 +2228,19 @@ The staff give badges, ranks, presents and time in a club (`hotel/command/bestow
 (`calling.rs`). What a website may order as well goes the same way as its orders do. `:plugins` says that there are none, as there can be none here.
 What these say was read from the Java and tested, not compared with a recording.
 
-Not here yet, and said aloud until then: `:mimic`, `:transform`, `:control` and others that change how people look or go; copying rooms by typing;
-and what has the shop and other unwritten parts read anew. `:test` is for those who write the emulator and stays out.
+They also look like others or like animals, go out of sight and have others do things (`hotel/command/disguising.rs`, `room/guise.rs`), and copy
+rooms, keep them as templates and hide their wired (`copying.rs`). These too were read from the Java and tested, not compared with a recording.
+How that works:
+
+- Who is out of sight, looks like an animal or leads somebody stays so until they leave the room, and the room keeps it.
+- Whoever leads somebody has them walk, turn, dance and wave, and does none of it themselves. Nobody gets on in an achievement or a quest by being led.
+- `:furnidata` has furniture that is used told about instead. The room answers where it is and in what state, and the hotel writes the text.
+- Hidden wired goes out of sight for everybody at once and is left out for those who come in later. When it is shown again the boxes come in as few packets as
+  they fit in; the emulator sends one for each sort of box, also when it has none.
+- `:copyroom` and `:setroom_template` do all or nothing, in one transaction. What is limited is left out of a copy.
+
+Not here yet, and said aloud until then: `:perm` and `:profileimage`, `:pickallbc`, and what has unwritten parts read anew. `:test` and `:debugload` are for
+those who write the emulator and stay out.
 
 ## Bots
 

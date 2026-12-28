@@ -17,6 +17,7 @@ mod games;
 mod gates;
 mod gestures;
 mod goals;
+mod guises;
 mod heavy;
 mod honours;
 mod hoppers;

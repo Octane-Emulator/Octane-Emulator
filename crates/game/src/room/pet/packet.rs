@@ -9,7 +9,9 @@ use super::species::Young;
 use super::{FULL, Looks, MonsterPlant, Pet, PetId, TOP_LEVEL, chances, monster};
 use crate::floor::height;
 use crate::furniture::{Figure, ItemId};
+use crate::room::guise::Shape;
 use crate::room::packet::{KIND_PET, USERS, length, numbers};
+use crate::room::profile::Profile;
 use crate::walking::Unit;
 use crate::wall_clock::now;
 
@@ -64,6 +66,53 @@ where
     for (pet, unit) in pets {
         write_in_room(&mut packet, pet, unit)?;
     }
+    Packet::seal(packet)
+}
+
+/// Somebody in the room who looks like an animal.
+///
+/// # Errors
+///
+/// [`WriteError`] when their name or their colour is too long to send.
+pub(in crate::room) fn person(
+    profile: &Profile,
+    unit: &Unit,
+    shape: &Shape,
+) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(USERS, 128);
+    packet.write_i32(1);
+    packet.write_i32(profile.id);
+    packet.write_string(&profile.name)?;
+    packet.write_string("")?;
+    for _ in 0..4 {
+        packet.write_i32(0);
+    }
+    let Shape {
+        species,
+        breed,
+        colour,
+    } = shape;
+    packet.write_string(&format!("{species} {breed} {colour} 2 2 -1 0 3 -1 0"))?;
+
+    packet.write_i32(unit.id());
+    packet.write_i32(i32::from(unit.position().x));
+    packet.write_i32(i32::from(unit.position().y));
+    packet.write_string(&height::text(unit.height()))?;
+    packet.write_i32(i32::from(unit.body().rotation()));
+
+    packet.write_i32(KIND_PET);
+    packet.write_i32(*species);
+    packet.write_i32(profile.id);
+    packet.write_string(&profile.name)?;
+    packet.write_i32(1);
+    for flag in [false, true, true, true, true, true] {
+        packet.write_bool(flag);
+    }
+    packet.write_i32(0);
+    packet.write_string("")?;
+    packet.write_string("unknown")?;
+    packet.write_i32(0);
+    packet.write_i32(0);
     Packet::seal(packet)
 }
 

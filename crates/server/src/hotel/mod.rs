@@ -1145,7 +1145,7 @@ impl Hotel {
                 self.act(id, |visit| Command::MoveOnWall(visit, item, to));
             }
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
-            Request::Use(item, at) => self.act(id, |visit| Command::UseAt(visit, item, at)),
+            Request::Use(item, at) => self.touch(id, item, at),
             Request::Achievements => self.list_achievements(id),
             Request::Did(names) => self.has_seen(id, &names),
             Request::Music(request) => self.with_music(id, request),

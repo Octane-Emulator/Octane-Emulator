@@ -314,6 +314,8 @@ pub struct RoomRecord {
     pub allows_walkthrough: bool,
     /// Whether they walk diagonally.
     pub allows_diagonals: bool,
+    /// Whether nobody who comes in sees its wired.
+    pub hides_wired: bool,
     /// How many cycles its rollers rest between two turns, or `-1` for them to stand still.
     pub roller_speed: i32,
     /// Whether they walk under whatever is high enough.

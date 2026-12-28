@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use mysql::{PooledConn, Transaction, TxOpts, params};
 use polaris_persistence::Prepared;
 
-use super::repointed;
+use super::{Kept, Replica, repointed};
 use crate::bundle::table::NOT_COPIED;
 use crate::shop::till::id_of;
 use crate::store::StoreError;
@@ -61,7 +61,7 @@ pub(crate) fn copy(
     conn: &mut Conn,
     like: i32,
     (owner, name): (i32, &str),
-) -> Result<Option<i32>, StoreError> {
+) -> Result<Option<Replica>, StoreError> {
     let mut work = conn.transaction(TxOpts::default())?;
     let columns = columns(&mut work, "rooms", &OWN_OF_ROOM)?;
     let written = work.exec_iter(
@@ -86,7 +86,7 @@ pub(crate) fn copy(
          SELECT ?, word FROM room_wordfilter WHERE room_id = ?",
         (room, like),
     )?;
-    bots(&mut work, like, (owner, room))?;
+    let bots = bots(&mut work, like, (owner, room))?;
     work.exec_drop(
         "INSERT INTO room_models_custom (id, name, door_x, door_y, door_dir, heightmap) \
          SELECT :room, CONCAT('custom_', :room), door_x, door_y, door_dir, heightmap \
@@ -94,18 +94,74 @@ pub(crate) fn copy(
         params! { room, like },
     )?;
     work.commit()?;
-    Ok(Some(room))
+    Ok(Some(Replica {
+        room,
+        pieces: copies.len(),
+        bots,
+    }))
 }
 
-fn bots(work: &mut Work<'_>, like: i32, (owner, room): (i32, i32)) -> Result<(), StoreError> {
+fn bots(work: &mut Work<'_>, like: i32, (owner, room): (i32, i32)) -> Result<u64, StoreError> {
     let columns = columns(work, "bots", &OWN_OF_BOT)?;
-    Ok(work.exec_drop(
+    let written = work.exec_iter(
         format!(
             "INSERT INTO bots (user_id, room_id, {columns}) \
              SELECT ?, ?, {columns} FROM bots WHERE room_id = ?"
         ),
         (owner, room, like),
-    )?)
+    )?;
+    Ok(written.affected_rows())
+}
+
+/// Keeps a room, with the furniture in it, as one that newcomers can begin with. `None` when there is no such room.
+pub(crate) fn keep_as_template(conn: &mut Conn, room: i32) -> Result<Option<Kept>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let written = work.exec_iter(
+        "INSERT INTO room_templates (title, description, thumbnail, sort_order, enabled, name, \
+             room_description, model, password, state, users_max, category, paper_floor, \
+             paper_wall, paper_landscape, thickness_wall, thickness_floor, moodlight_data, \
+             override_model, trade_mode) \
+         SELECT name, description, '', 0, '1', name, description, model, password, state, \
+             users_max, category, paper_floor, paper_wall, paper_landscape, thickness_wall, \
+             thickness_floor, moodlight_data, override_model, trade_mode \
+         FROM rooms WHERE id = ?",
+        (room,),
+    )?;
+    let is_made = written.affected_rows() > 0;
+    let template = id_of(&written);
+    drop(written);
+    if !is_made {
+        work.rollback()?;
+        return Ok(None);
+    }
+    work.exec_drop(
+        "UPDATE room_templates t JOIN room_models_custom c ON c.id = ? \
+         JOIN rooms r ON r.id = c.id AND r.override_model = '1' \
+         SET t.heightmap = c.heightmap, t.door_x = c.door_x, t.door_y = c.door_y, \
+             t.door_dir = c.door_dir \
+         WHERE t.template_id = ?",
+        (room, template),
+    )?;
+    let written = work.exec_iter(
+        format!(
+            "INSERT INTO room_templates_items \
+                 (template_id, item_id, wall_pos, x, y, z, rot, extra_data, wired_data) \
+             SELECT ?, item_id, COALESCE(wall_pos, ''), x, y, z, rot, COALESCE(extra_data, ''), \
+                 COALESCE(wired_data, '') \
+             FROM items WHERE room_id = ? AND item_id NOT IN ({NOT_COPIED})"
+        ),
+        (template, room),
+    )?;
+    let pieces = written.affected_rows();
+    drop(written);
+    let all: Option<u64> =
+        work.exec_first("SELECT COUNT(*) FROM items WHERE room_id = ?", (room,))?;
+    work.commit()?;
+    Ok(Some(Kept {
+        template,
+        pieces,
+        left_out: all.unwrap_or_default().saturating_sub(pieces),
+    }))
 }
 
 /// Copies the furniture piece by piece, so that it is known which is a copy of which.

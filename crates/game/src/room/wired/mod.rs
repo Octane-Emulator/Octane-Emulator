@@ -134,6 +134,8 @@ pub struct WiredRules {
     pub links: LinkRules,
     /// How many extras may show what variables are beside whoever has them.
     pub gauges: usize,
+    /// Whether nobody who comes in sees its boxes, and those do not light up.
+    pub are_hidden: bool,
 }
 
 impl Default for WiredRules {
@@ -145,6 +147,7 @@ impl Default for WiredRules {
             zone: TimeZone::UTC,
             links: LinkRules::default(),
             gauges: gauges::USUAL_MOST,
+            are_hidden: false,
         }
     }
 }

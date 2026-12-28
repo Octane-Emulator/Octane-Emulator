@@ -5,6 +5,7 @@ use crate::club::{Club, Membership};
 use crate::effect::Owned;
 use crate::furniture::StoredItem;
 use crate::pet::Fauna;
+use crate::room::replica::{Kept, Replica};
 use crate::shop::{Good, NewBadge, Parcel, Receipt};
 use crate::store::StoreError;
 
@@ -125,7 +126,14 @@ pub trait BountyRecords {
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<i32>, StoreError>;
+    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<Replica>, StoreError>;
+
+    /// Keeps a room, with the furniture in it, as one that newcomers can begin with. `None` when there is no such room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not answer. Then nothing is kept.
+    fn keep_as_template(&self, room: i32) -> Result<Option<Kept>, StoreError>;
 
     /// Has somebody be in a guild, or run it, whether they have asked or not. It is not theirs.
     ///

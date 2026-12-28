@@ -1908,6 +1908,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError>;
 
+    /// Writes down whether nobody who comes in sees the wired of a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn hide_wired(&self, room: i32, are_hidden: bool) -> Result<(), StoreError>;
+
     /// Notes how fast rollers go in a room.
     ///
     /// # Errors

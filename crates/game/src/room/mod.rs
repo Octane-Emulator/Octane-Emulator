@@ -56,6 +56,7 @@ mod gift;
 mod goal;
 mod ground;
 mod group;
+mod guise;
 mod handing;
 mod intent;
 mod journey;
@@ -111,6 +112,7 @@ pub use games::{BanzaiRules, FreezeRules, Results, Score};
 pub use gesture::{Gesture, Stage};
 pub use goal::Goal;
 pub use group::Keys;
+pub use guise::{Findings, Shape};
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
 pub use ledger::{Encounter, Entry, Ledger};
@@ -422,6 +424,7 @@ impl<C: Client> Room<C> {
             muted_until: arrival.muted_until,
             cycles_to_go: None,
             is_leaving: false,
+            guise: guise::Guise::default(),
         };
 
         // Put together before they are in: were they in a room that cannot describe them, nobody who
@@ -505,9 +508,13 @@ impl<C: Client> Room<C> {
                 self.companions.iter().map(|c| (&c.pet, &c.unit)),
             ));
         }
-        packets.push(packet::users(
-            self.visitors.iter().map(|v| (&v.profile, &v.unit, v.by)),
-        ));
+        let seen: Vec<_> = self
+            .visitors
+            .iter()
+            .filter(|visitor| !visitor.guise.is_unseen)
+            .map(|v| (&v.profile, &v.unit, v.by))
+            .collect();
+        packets.push(packet::users(seen));
 
         // Between cycles nobody is on their way from one square to the next, so telling one client
         // about a unit takes nothing away from what the others hear of it at the next cycle.
@@ -517,7 +524,11 @@ impl<C: Client> Room<C> {
             .companions
             .iter_mut()
             .map(|companion| &mut companion.unit);
-        let people = self.visitors.iter_mut().map(|visitor| &mut visitor.unit);
+        let people = self
+            .visitors
+            .iter_mut()
+            .filter(|visitor| !visitor.guise.is_unseen)
+            .map(|visitor| &mut visitor.unit);
         let units = bots.chain(pets).chain(people);
         let records: Vec<StatusRecord> = units.filter_map(|unit| unit.report(now)).collect();
         packets.push(packet::user_status(&records));
@@ -533,6 +544,7 @@ impl<C: Client> Room<C> {
                 .bearing
                 .describe(unit)
                 .chain(is_asleep.then(|| packet::user_idle(unit, true)))
+                .chain(visitor.show_shape())
         }));
 
         let Some(newcomer) = self.visitors.last() else {
@@ -553,10 +565,10 @@ impl<C: Client> Room<C> {
         if let Some(walls) = self.sound(furniture_packet::wall_items(arrangement.wall_items())) {
             newcomer.client.send(&walls);
         }
-        let hides_wired = arrangement.rules(Rule::HiddenWired);
-        let floor = arrangement.floor_items().filter(|item| {
-            !hides_wired || !matches!(item.item.definition.kind.nature, Nature::Wired(_))
-        });
+        let hides_wired = self.settings.wired.are_hidden || arrangement.rules(Rule::HiddenWired);
+        let floor = arrangement
+            .floor_items()
+            .filter(|item| !hides_wired || !guise::is_wired(item));
         let floor: Vec<&FloorItem> = floor.collect();
         let floor = self.sound(furniture_packet::floor_items(floor.into_iter()));
         for packet in floor.into_iter().flatten() {
@@ -574,6 +586,7 @@ impl<C: Client> Room<C> {
     }
 
     fn walk(&mut self, visit: VisitId, to: Position) {
+        let visit = self.led_by(visit);
         if self.is_frozen(visit) {
             return;
         }
@@ -610,6 +623,7 @@ impl<C: Client> Room<C> {
     }
 
     fn look(&mut self, visit: VisitId, at: Position) {
+        let visit = self.led_by(visit);
         if self.ground.layout.holds(at)
             && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
             && visitor.look(at)
@@ -975,6 +989,11 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Enrol(visit, role, is_told) => self.enrol(visit, role, is_told),
             Command::Order(visit, order) => self.order(visit, order),
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
+            Command::Vanish(visit, is_unseen) => self.vanish(visit, is_unseen),
+            Command::TakeShape(visit, shape) => self.take_shape(visit, shape),
+            Command::LeadOn(visit, whom) => self.lead_on(visit, whom),
+            Command::LookInto(visit, item, clicked) => self.look_into(visit, item, clicked),
+            Command::HideWired(are_hidden) => self.hide_wired(are_hidden),
             Command::Survey(visit, question) => self.survey(visit, question),
             Command::AllowDiagonals(allowed) => self.ground.allow_diagonals(allowed),
             Command::SetRollerSpeed(speed) => self.settings.rollers.speed = speed,

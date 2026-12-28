@@ -70,13 +70,20 @@ const fn remembered(action: i32) -> Option<Action> {
 impl<C: Client> Room<C> {
     /// Somebody does something.
     pub(super) fn gesture(&mut self, visit: VisitId, gesture: Gesture) {
+        let by = visit;
+        let visit = match gesture {
+            Gesture::Dance(_) | Gesture::Act(_) => self.led_by(visit),
+            _ => visit,
+        };
+        // Whoever is led does not get on by it.
+        let is_own = visit == by;
         match gesture {
             Gesture::Act(DOZE) | Gesture::Settle(_) | Gesture::HoldUp(_) => {}
             _ => self.has_stirred(visit),
         }
         match gesture {
-            Gesture::Dance(dance) => self.dance(visit, dance),
-            Gesture::Act(action) => self.act_out(visit, action),
+            Gesture::Dance(dance) => self.dance(visit, dance, is_own),
+            Gesture::Act(action) => self.act_out(visit, action, is_own),
             Gesture::Sign(sign) => self.hold_up(visit, sign),
             Gesture::HoldUp(icon) => {
                 let visitor = self.visitors.iter().find(|v| v.visit == visit);
@@ -102,7 +109,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn dance(&mut self, visit: VisitId, dance: i32) {
+    fn dance(&mut self, visit: VisitId, dance: i32, is_own: bool) {
         let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
         let Some(visitor) = visitor.filter(|visitor| visitor.bearing.dancing() != dance) else {
             return;
@@ -110,12 +117,12 @@ impl<C: Client> Room<C> {
         let packet = visitor.bearing.dance(visitor.unit.id(), dance);
         let user = visitor.profile.id;
         self.tell(packet);
-        if dance > 0 {
+        if dance > 0 && is_own {
             self.ledger.enter(Entry::Strove(user, Goal::Dance));
         }
     }
 
-    fn act_out(&mut self, visit: VisitId, action: i32) {
+    fn act_out(&mut self, visit: VisitId, action: i32, is_own: bool) {
         let now = self.wired.now();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
@@ -139,7 +146,7 @@ impl<C: Client> Room<C> {
         for packet in told {
             self.tell(packet);
         }
-        if action == WAVE {
+        if action == WAVE && is_own {
             self.ledger.enter(Entry::Strove(user, Goal::Wave));
         }
     }

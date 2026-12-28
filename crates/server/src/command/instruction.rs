@@ -131,6 +131,16 @@ pub enum Verb {
     Subscription,
     PoweredBy,
     Stats,
+    Control,
+    CopyRoom,
+    Faceless,
+    FurniData,
+    HideWired,
+    Invisible,
+    Mimic,
+    SetRoomTemplate,
+    Habnam,
+    Transform,
 }
 
 /// Something that can be typed, and who may.
@@ -178,7 +188,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 129] = [
+pub(super) static ALL: [Instruction; 139] = [
     permitted!(
         GivePrefix,
         "cmd_give_prefix",
@@ -771,5 +781,36 @@ pub(super) static ALL: [Instruction; 129] = [
         words_text: None,
         words: "emustats",
         logged_as: "EmuStatsCommand",
+    },
+    permitted!(Control, "cmd_control", "control", "ControlCommand"),
+    permitted!(CopyRoom, "cmd_copyroom", "copyroom", "CopyRoomCommand"),
+    permitted!(Faceless, "cmd_faceless", "faceless;face", "FacelessCommand"),
+    permitted!(FurniData, "cmd_furnidata", "furnidata", "FurniDataCommand"),
+    permitted!(
+        HideWired,
+        "cmd_hidewired",
+        "hidewired;hidemywired;wiredbegone",
+        "HideWiredCommand"
+    ),
+    permitted!(
+        Invisible,
+        "cmd_invisible",
+        "invisible;hideme",
+        "InvisibleCommand"
+    ),
+    permitted!(Mimic, "cmd_mimic", "mimic;copy", "MimicCommand"),
+    permitted!(
+        SetRoomTemplate,
+        "cmd_setroom_template",
+        "setroom_template;set_room_template",
+        "SetRoomTemplateCommand"
+    ),
+    anybody(Verb::Habnam, None, "habnam;gangnam", "HabnamCommand"),
+    Instruction {
+        verb: Verb::Transform,
+        permission: Some("cmd_transform"),
+        words_text: None,
+        words: "transform",
+        logged_as: "TransformCommand",
     },
 ];

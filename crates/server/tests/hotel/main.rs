@@ -40,6 +40,7 @@ mod cracking;
 mod crafting;
 mod deals;
 mod discarding;
+mod disguising;
 mod door;
 mod drawing;
 mod earnings;

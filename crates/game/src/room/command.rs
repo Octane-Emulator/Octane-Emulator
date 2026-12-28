@@ -17,6 +17,7 @@ use super::curios::Endowment;
 use super::dimming::Dimming;
 use super::gesture::Gesture;
 use super::group::Keys;
+use super::guise::Shape;
 use super::journey::Lead;
 use super::letting::Lease;
 use super::music::{Disc, MusicOrder};
@@ -304,6 +305,17 @@ pub enum Command<C> {
     Order(VisitId, Order),
     /// Somebody makes somebody else go somewhere: the first the second.
     Shove(VisitId, VisitId, Box<Shove>),
+    /// Nobody sees somebody from now on, or they come in by the door again if this is not so.
+    Vanish(VisitId, bool),
+    /// Somebody looks like an animal from now on.
+    TakeShape(VisitId, Shape),
+    /// Somebody else, or nobody, goes, dances and waves from now on when they want to do so themselves.
+    LeadOn(VisitId, Option<VisitId>),
+    /// Somebody wants to know everything about a piece of furniture, which they have clicked for it to have this state.
+    /// The room answers with [`Entry::LookedInto`](super::Entry::LookedInto).
+    LookInto(VisitId, ItemId, i32),
+    /// Whether nobody who comes in sees the wired of the room from now on.
+    HideWired(bool),
     /// Somebody wants to know what a square is like.
     Survey(VisitId, Question),
     /// Whether people may walk diagonally from now on.

@@ -2792,6 +2792,12 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn hide_wired(&self, room: i32, are_hidden: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.get_mut(&room).unwrap().hides_wired = are_hidden;
+        Ok(())
+    }
+
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         tables.rooms.get_mut(&room).unwrap().allows_diagonals = are_allowed;

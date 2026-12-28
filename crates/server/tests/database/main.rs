@@ -67,6 +67,7 @@ mod reception;
 mod recycler;
 mod regime;
 mod renting;
+mod replicas;
 mod respect;
 mod settings;
 mod shop;
@@ -1086,6 +1087,9 @@ fn what_commands_change_is_written_down() {
     };
     assert_eq!(rooms(), "25:1:4,25:1:4");
     hotel.store.set_max_users(50, 40).unwrap();
+    hotel.store.hide_wired(51, true).unwrap();
+    let hidden = "SELECT GROUP_CONCAT(id) FROM rooms WHERE hidewired = '1'";
+    assert_eq!(hotel.ask(hidden), "51");
     hotel.store.allow_diagonals(51, false).unwrap();
     assert_eq!(rooms(), "40:1:4,25:0:4");
     hotel.store.allow_diagonals(51, true).unwrap();

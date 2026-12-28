@@ -5,7 +5,29 @@
 
 pub(crate) mod table;
 
+/// A room that has been made after another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Replica {
+    /// Its number.
+    pub room: i32,
+    /// How many pieces of furniture are in it.
+    pub pieces: usize,
+    /// How many bots.
+    pub bots: u64,
+}
+
 use std::collections::HashMap;
+
+/// A room that newcomers can begin with, made after one there is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Kept {
+    /// Its number among those.
+    pub template: i32,
+    /// How many pieces of furniture it has.
+    pub pieces: u64,
+    /// How many the room has that it does not.
+    pub left_out: u64,
+}
 
 /// What a field of a wired box is called that has the number of a piece of furniture.
 const PIECES: [&str; 10] = [

@@ -7,6 +7,7 @@ use super::building::Tools;
 use super::chat::{Ears, Glance, Presence};
 use super::ground::Ground;
 use super::group::Keys;
+use super::guise::Guise;
 use super::idle::Idleness;
 use super::intent::Intent;
 use super::pet::Words;
@@ -122,6 +123,8 @@ pub(super) struct Visitor<C> {
     pub(super) cycles_to_go: Option<u32>,
     /// They have stepped onto the door, and are gone at the next cycle.
     pub(super) is_leaving: bool,
+    /// How they are seen, and whom they lead.
+    pub(super) guise: Guise,
 }
 
 impl<C> Visitor<C> {

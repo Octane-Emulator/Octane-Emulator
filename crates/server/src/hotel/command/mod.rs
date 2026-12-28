@@ -9,7 +9,9 @@ mod bestowing;
 mod bots;
 mod bundles;
 mod calling;
+mod copying;
 mod deals;
+mod disguising;
 mod doing;
 mod emptying;
 mod enrolling;
@@ -293,6 +295,17 @@ impl Hotel {
             Verb::MassGift => self.send_gift_to_many(by, typed, Many::Hotel),
             Verb::RoomGift => self.send_gift_to_many(by, typed, Many::Room),
             Verb::Subscription => self.change_club_of(by, typed),
+
+            Verb::Mimic => self.mimic(by, typed),
+            Verb::Faceless => return self.lose_face(by),
+            Verb::Habnam => return self.dance_habnam(by, now),
+            Verb::Invisible => self.go_unseen(by),
+            Verb::Control => self.take_control(by, typed),
+            Verb::Transform => self.transform(by, typed),
+            Verb::FurniData => self.look_into_furniture(by),
+            Verb::CopyRoom => self.copy_this_room(by),
+            Verb::SetRoomTemplate => self.keep_as_template(by, typed),
+            Verb::HideWired => self.hide_wired_here(by),
 
             Verb::Event => self.call_event(by, typed, now),
             Verb::EpicPopup => self.show_large(by, typed),

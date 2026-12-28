@@ -92,6 +92,7 @@ impl Hotel {
             zone: zone.unwrap_or(TimeZone::UTC),
             links: self.house.wired.links,
             gauges: self.house.wired.gauges,
+            are_hidden: room.hides_wired,
         }
     }
 }

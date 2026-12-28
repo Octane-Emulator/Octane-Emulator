@@ -1198,6 +1198,10 @@ impl Store for MySqlStore {
     fn allow_diagonals(&self, room: i32, are_allowed: bool) -> Result<(), StoreError> {
         rooms::allow_diagonals(&mut self.database.conn()?, room, are_allowed)
     }
+    fn hide_wired(&self, room: i32, are_hidden: bool) -> Result<(), StoreError> {
+        rooms::hide_wired(&mut self.database.conn()?, room, are_hidden)
+    }
+
     fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
         rooms::set_roller_speed(&mut self.database.conn()?, room, speed)
     }

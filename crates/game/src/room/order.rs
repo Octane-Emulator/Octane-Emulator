@@ -7,6 +7,7 @@
 use polaris_protocol::{Packet, WriteError};
 
 use super::chat::Line;
+use super::curios::cycles_of;
 use super::ground::Ground;
 use super::profile::NameStyle;
 use super::visitor::{Client, Departure, VisitId, Visitor};
@@ -45,6 +46,8 @@ pub enum Order {
     Act(i32),
     /// Wear an effect.
     Wear(i32),
+    /// Wear an effect for so many seconds.
+    WearFor(i32, i32),
     /// Wear an effect, or take it off if it is the one they wear.
     PutOnOrOff(i32),
     /// Hold something in their hand, for a while.
@@ -124,6 +127,10 @@ impl<C> Visitor<C> {
                 .chain([packet::action(unit, action)])
                 .collect(),
             Order::Wear(effect) => vec![self.bearing.wear(unit, effect)],
+            Order::WearFor(effect, seconds) => {
+                let lasts = cycles_of(seconds);
+                vec![self.bearing.wear_for(unit, effect, lasts)]
+            }
             Order::PutOnOrOff(effect) => {
                 let is_worn = self.bearing.effect() == effect;
                 vec![self.bearing.wear(unit, if is_worn { 0 } else { effect })]
@@ -210,6 +217,7 @@ impl<C: Client> Room<C> {
                 | Order::GetUp
                 | Order::LieDown
                 | Order::Wear(_)
+                | Order::WearFor(..)
                 | Order::PutOnOrOff(_)
                 | Order::Go(_)
                 | Order::Leap(_)

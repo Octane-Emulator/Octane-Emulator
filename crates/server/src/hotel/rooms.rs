@@ -46,7 +46,7 @@ use crate::room::packet::{self, Occasion, Refusal};
 use crate::room::regime::{self, Named};
 use crate::room::settings::SettingsForm;
 use crate::room::{RoomRecord, Standing};
-use crate::session::{Invitation, Place, Session, Stage, Stay};
+use crate::session::{Invitation, Place, Session, Spell, Stage, Stay};
 use crate::soundboard::Soundboard;
 use crate::store::{Desk, StoreError};
 use crate::wired::{self, Remembered, RememberedTable};
@@ -180,6 +180,8 @@ pub(super) struct OpenRoom {
     pub(super) record: RoomRecord,
     /// Whether people walk diagonally.
     pub(super) allows_diagonals: bool,
+    /// Whether nobody who comes in sees its wired.
+    pub(super) hides_wired: bool,
     /// Whether its bots and pets may walk.
     pub(super) lets_bots_walk: bool,
     /// Whether only those with rights may say something.
@@ -654,8 +656,7 @@ impl Hotel {
             rights,
             may_like: standing.may_like(),
             protection: room.chat.protection,
-            is_frozen: false,
-            leaps: false,
+            spell: Spell::default(),
         });
         let (place, user, came_at) = (room.id, guest.account.id, now.seconds());
         guest.account.badge_rank = self.decorated.place(user);
@@ -772,6 +773,7 @@ impl Hotel {
                 ringers: Vec::new(),
                 record: room.clone(),
                 allows_diagonals: room.allows_diagonals,
+                hides_wired: room.hides_wired,
                 lets_bots_walk: true,
                 is_muted: self.office.mutes.contains_key(&room.id),
                 banned_words,

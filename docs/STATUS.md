@@ -13,13 +13,13 @@ a hotel to try things out in, and not one to open.
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
 | Requests of a client that are read | 621 | 719 | 86% |
-| `:commands` | 129 | 145 | 89% |
+| `:commands` | 139 | 145 | 96% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2589 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2607 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -38,7 +38,7 @@ There are 2589 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Walking | finding the way, sitting, lying | |
 | 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, chests and keys to press for wired, and seeds |
 | ✅ | Chat | talking, shouting, whispering, the filters, bubbles, naming people | |
-| 🟡 | Commands | 129 of them | those that need what is not here yet |
+| 🟡 | Commands | 139 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
 | 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding, breeding, monster plants, retiring | swimming |
 | 🟡 | Wired | see below | see below |

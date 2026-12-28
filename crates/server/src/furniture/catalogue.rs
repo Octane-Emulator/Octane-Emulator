@@ -68,6 +68,8 @@ pub struct Article {
     pub effect: i32,
     /// The effect that it is on a woman, or 0.
     pub effect_on_women: i32,
+    /// What the database says it does.
+    pub behaviour: String,
     /// How a new copy of it is made.
     pub make: Make,
 }
