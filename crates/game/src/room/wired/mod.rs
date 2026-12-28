@@ -49,6 +49,7 @@ mod chests;
 pub(super) mod clock;
 mod command;
 mod conditions;
+mod contracts;
 mod effects;
 mod event;
 mod following;
@@ -85,7 +86,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use bots::{Delivery as Carrying, Tail};
 use clock::Clock;
 pub use command::WiredCommand;
-pub(super) use event::{Cause, Event, Who};
+pub use event::Who;
+pub(super) use event::{Cause, Event};
 use following::Follower;
 use gauges::Gauges;
 use gravity::Gravity;
@@ -113,6 +115,7 @@ use super::Room;
 use super::bearing::Bearing;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
+use crate::furniture::wired::contract::Wares;
 use crate::furniture::wired::{Bounty, FormLimits, Freeze, Setup};
 use crate::furniture::{FloorItem, Footing, ItemId, Nature, Rule, Teleporter};
 use crate::walking::Unit;
@@ -138,6 +141,10 @@ pub struct WiredRules {
     pub links: LinkRules,
     /// How many extras may show what variables are beside whoever has them.
     pub gauges: usize,
+    /// Whether people deal only with chests of whoever has the effect that has them do so.
+    pub own_chests_only: bool,
+    /// The furniture there is in the hotel, for contracts.
+    pub wares: Arc<Wares>,
 }
 
 impl Default for WiredRules {
@@ -149,6 +156,8 @@ impl Default for WiredRules {
             zone: TimeZone::UTC,
             links: LinkRules::default(),
             gauges: gauges::USUAL_MOST,
+            own_chests_only: false,
+            wares: Arc::default(),
         }
     }
 }

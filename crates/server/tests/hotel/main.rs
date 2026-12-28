@@ -31,6 +31,7 @@ mod collectibles;
 mod colouring;
 mod commands;
 mod commons;
+mod contracts;
 mod cracking;
 mod crafting;
 mod deals;

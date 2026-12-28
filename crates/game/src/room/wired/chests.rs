@@ -8,11 +8,12 @@ use super::event::Who;
 use super::stack::{Scene, Stack};
 use crate::furniture::ItemId;
 use crate::furniture::chest::{Chest, Keeps, Refusal, Stowed, refused, shown};
+use crate::furniture::wired::contract::Outcome;
 use crate::furniture::wired::{
     Extra, FurniSource, Held, Holder, Models, Operand, Payment, Payout, Picks, Setup, Stocktaking,
     Stored,
 };
-use crate::room::chests::{ChestGift, ChestShare};
+use crate::room::chests::{ChestGift, ChestShare, Reason};
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
 use crate::room::{Room, packet as room_packet};
@@ -66,7 +67,12 @@ impl<C: Client> Room<C> {
     }
 
     /// The number a box goes by, which may be that of a variable of what was picked first.
-    fn number_beside(&self, by: &Operand, first: &[ItemId], scene: &Scene) -> Option<i32> {
+    pub(super) fn number_beside(
+        &self,
+        by: &Operand,
+        first: &[ItemId],
+        scene: &Scene,
+    ) -> Option<i32> {
         if !by.is_variable {
             return Some(by.number);
         }
@@ -85,7 +91,13 @@ impl<C: Client> Room<C> {
             let first = &payout.chests.items;
             match self.number_beside(&payout.amount, first, scene) {
                 Some(amount) if amount > 0 => amount,
-                _ => return,
+                // Only what somebody has typed can be nothing on purpose.
+                Some(_) if !payout.amount.is_variable => return,
+                _ => {
+                    let who = (scene.event.who, id);
+                    let outcome = Outcome::Failed(Refusal::Misconfigured);
+                    return self.note_outcome(scene, who, outcome);
+                }
             }
         };
         let owner = |id: ItemId| Some(self.ground.arrangement.floor_item(id)?.item.owner.id);
@@ -104,11 +116,15 @@ impl<C: Client> Room<C> {
             }
         }
         if chests.is_empty() {
-            return self.warn_of_chests(scene);
+            self.warn_of_chests(scene);
+            let outcome = Outcome::Failed(Refusal::Forbidden);
+            return self.note_outcome(scene, (scene.event.who, id), outcome);
         }
         let people = self.people_for(payout.users, scene);
         if payout.is_everything && people.len() > 1 {
-            return self.refuse_somebody(scene.event.who, Refusal::AllForMany);
+            self.refuse_somebody(scene.event.who, Refusal::AllForMany);
+            let outcome = Outcome::Failed(Refusal::AllForMany);
+            return self.note_outcome(scene, (scene.event.who, id), outcome);
         }
         for who in people {
             let Who::Visitor(visit) = who else {
@@ -122,8 +138,13 @@ impl<C: Client> Room<C> {
                 self.refuse_somebody(Some(who), Refusal::MayNotTrade);
                 continue;
             }
+            let Some(coming) = pocket.expect_gift() else {
+                continue;
+            };
             let parts = self.draw_from(&chests, payout.what, amount, own.unwrap_or_default());
             if parts.is_empty() {
+                let outcome = Outcome::Failed(Refusal::FundsGone);
+                self.note_outcome(scene, (Some(who), id), outcome);
                 continue;
             }
             let coins = parts.iter().map(|part| part.coins);
@@ -142,6 +163,12 @@ impl<C: Client> Room<C> {
                 text: payout.text.clone(),
                 is_shown: payout.is_shown,
                 about: format!("{id}, {much}"),
+                why: Reason::Box(id),
+                times: 1,
+                by: Some(who),
+                is_quiet: scene.event.is_of_a_deal(),
+                owners: Vec::new(),
+                coming,
             };
             self.ledger.enter(Entry::ChestGave(visit, Box::new(gift)));
         }
@@ -181,7 +208,7 @@ impl<C: Client> Room<C> {
         parts
     }
 
-    fn refuse_somebody(&self, who: Option<Who>, why: Refusal) {
+    pub(super) fn refuse_somebody(&self, who: Option<Who>, why: Refusal) {
         if let Some(Who::Visitor(visit)) = who {
             self.tell_one(visit, refused(why));
         }

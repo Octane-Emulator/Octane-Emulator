@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 958 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 983 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1319 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1344 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -595,7 +595,7 @@ otherwise; and confirming looks the same to the client as accepting.
 | A trade that cannot be finished, while one of the two leaves | the room waits for it | they are gone, and what is theirs is there when they come back |
 | `:tradelock` on somebody who is in the hotel | is saved when they leave | is saved at once |
 
-Not here yet: trades by contract, which are wired.
+What people trade by contracts with chests is wired, and is described there.
 
 ## The shop
 
@@ -2116,6 +2116,18 @@ may do something with and that are not locked. Conditions ask how much is in the
 for the boxes beside it. Wired moves the lid of a chest whose owner has left that to it. All that was put in and taken out is
 written down for whoever may see what boxes are set to, and an owner is told of it if they want to be, or once they are back.
 
+**Contracts say what people give and get** (`furniture/wired/contract/`): one of several prices, and what is given back for it,
+once, so many times or as often as somebody likes. A bespoke one stands for whatever furniture or variables it points to in
+that moment. An effect has people deal by one, with chests of its own. The room (`room/wired/contracts.rs`) finds out who is to
+deal by what and hands that on as a `Proposal`; if they need give nothing it takes what they get out of the chests itself. The hotel
+(`hotel/contracts.rs`) puts them before the same counter as anybody who fills a chest. Only what is asked for goes on it, and
+they can agree once it is exactly that and the chests have what is given for it. What then goes where is worked out
+([`Exchange`](../crates/server/src/chest/exchange.rs)) and is one transaction in the database: all of it, or nothing. Nobody is turned
+away because a chest is full, for what there is no room for goes to its owner. The room hears of what has come of it, and has the
+triggers go off that wait for that. Another effect has somebody stop, and if the next has them deal by something else their client
+shows that in its place. Clients have a window of their own for contracts, which shows a
+[`Draft`](../crates/game/src/furniture/wired/contract/draft.rs) of those that fit in there, and the usual form is for all others.
+
 **Conditions ask what people have**: badges, those they wear, credits, duckets, diamonds, and how much furniture or which. A room
 finds that in the `Pocket` of each, which the hotel fills in as it changes, so nothing is asked of the database. What a box has
 given somebody, or taken from them, counts there at once, so the next box goes by it. Prizes only do once they are won.
@@ -2164,7 +2176,7 @@ every click. Nothing is shuffled there, and no box with levels or times lies bes
 holds the boxes that have variables go by other names or show them, and those that go by such a name, and `wired_gauges.txt` 38
 rooms with them, in which some of those boxes are picked up as well: what is on either client's screen after every click,
 whichever packets that took. `wired_bots.txt` holds the boxes that have bots and pets do something and those that wait for
-bots, `wired_gifts.txt` those that give people something or ask what they have, `wired_chests.txt` those about chests, `chests.txt` how 40 chests at random look, are written down and give away what is in them, with all other packets about them, `chest_log.txt` what is read of 60 things that were done with some, `prizes.txt` what 500 boxes with prizes have come to for somebody, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
+bots, `wired_gifts.txt` those that give people something or ask what they have, `wired_chests.txt` those about chests, `wired_contracts.txt` contracts and those that go by them, `contracts.txt` 60 contracts that somebody changes in the window for them, and 120 deals with whether each piece that is offered will do, how many times there is enough and what the client is shown, `chests.txt` how 40 chests at random look, are written down and give away what is in them, with all other packets about them, `chest_log.txt` what is read of 60 things that were done with some, `prizes.txt` what 500 boxes with prizes have come to for somebody, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
 drawn lots, so whoever is followed there is so at the end of a corridor, with one square beside them. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
 were put in the order of their numbers there as well. Beyond that, two clients did the same 59 things in both hotels
 and were told the same, but for the order within one packet, and this:
@@ -2265,14 +2277,33 @@ and were told the same, but for the order within one packet, and this:
 | Making a chest larger | does so first, and then takes the money, if it can | is one with paying for it |
 | What is in a chest that is gone, if it is gone for the second time | is paid for once only, be it more or less by then | is paid for each time |
 | What was done with chests, while a page of it is read | may not be there yet | is there |
+| Dealing by a contract | is several transactions, so somebody can have paid and get less if one fails | is one |
+| A way to pay for something that asks for nothing, beside others that do | is not shown, but takes nothing and gives everything | is none |
+| Two clauses of a contract about the same thing somebody gets | are looked for one by one, so that half of it may be given | are looked for together |
+| Any poster, as something that somebody gets | cannot be had | is whichever has been in the chest for longest |
+| Whether there is enough, in currencies other than credits, before somebody agrees | is asked of each by itself | is asked of all together, as it is once they mean it |
+| Which poster coins are to be | is kept | is nothing |
+| Coins for the owner of a chest that is full, while they are not in the hotel | keep somebody from paying, unless they go into the window for earnings | are theirs |
+| An owner of a chest who may not trade, where that matters, while they are not in the hotel | keeps people from beginning to deal | keeps them from getting anything once they mean it |
+| Whether somebody can agree, for boxes that ask | is so of an empty counter for whatever they like, and of what the chests do not have | is what their client shows |
+| An effect of old that has people deal, for which chests and contracts were picked together | is sorted out once it goes off | is once it is read |
+| An effect of old that has somebody stop | is as any other once it is written down | tells triggers of it even if nobody was dealing, until it is set, but not in a stack that waits for what comes of deals |
+| What comes out of one chest for a deal, if it is of several sorts | is written down once for each, and its owner is told of each | is once for all of it |
+| A deal nobody begins, as an owner may not trade, with several people who were to | has triggers go off once | has them go off for each |
+| A reward that the database or an owner who may not trade keeps back, or a deal that is called off, in a stack that waits for what comes of deals | has triggers go off again | does not, or it might never end |
+| What somebody gets out of chests while 32 such gifts are on their way to them | is one more | is nothing |
+| What somebody would get out of chests, on their counter | is all of it, however much | is no more than 1000 pieces, for a packet has an end |
+| What somebody has got for nothing, as they are told of it | is in the order in which the contract says it | is in that of the chests |
+| Something offered under a number below zero | is what has the number above | is nothing |
+| The state of a seed that somebody gets out of a chest, on their counter | is sent in a way that no client reads | is sent as in the chest |
 
 The box that switches the dimmer came later, and was compared with what the emulator's class writes for it.
 
-Not here yet: what variables say of trades with contracts, clocks, and of a throw on its way; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
+Not here yet: what variables say of clocks, and of a throw on its way; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
 but are not read for them yet; and how much one can see through something, which wired can set. Looking into variables and tables in the creator tools, and having them copied with a room. The button that has
 other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
-which comes with the creator tools; showing a variable to whoever is on the same team, or in the colour of that; finding whoever has just made some gesture; what games,
-scores and contracts do; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; what is achieved by being respected by wired; names in messages for lists; hiding the boxes of a room; and the menu for who may look into
+which comes with the creator tools; showing a variable to whoever is on the same team, or in the colour of that; finding whoever has just made some gesture; what games
+and scores do; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; what is achieved by being respected by wired; names in messages for lists; hiding the boxes of a room; telling the owners of a room in a list of its own why nothing has come of a deal; and the menu for who may look into
 them, which goes by what the database says.
 
 ## Guild badges

@@ -886,6 +886,7 @@ fn chest_care(settings: &Settings) -> ChestCare {
     let diamonds = settings.number("wired.chests.upgrade_cost_diamonds", diamonds);
     ChestCare {
         is_for_its_owner: settings.flag("wired.chests.withdraw_owner_only", true),
+        needs_trading_owner: settings.flag("wired.chests.owner_trade_lock", false),
         price: (credits.max(0), diamonds.max(0)),
     }
 }
@@ -923,6 +924,7 @@ fn wired_care(settings: &Settings) -> WiredCare {
         links: link_rules(settings),
         networks: at_most_networks(settings),
         gauges: at_most_gauges(settings),
+        own_chests_only: settings.flag("wired.chests.own_chests_only", false),
         anybody_gives: !settings.flag("hotel.wired.reward.require_permission", true),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
     }

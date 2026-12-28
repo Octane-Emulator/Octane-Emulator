@@ -68,7 +68,7 @@ impl<C: Client> Room<C> {
             }
             may_look
         } else {
-            self.show_box(visit, id, &[])
+            self.touch_contract(visit, id) || self.show_box(visit, id, &[])
         };
         if is_shown {
             self.flash(id);

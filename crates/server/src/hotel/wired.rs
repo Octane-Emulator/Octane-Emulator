@@ -31,6 +31,14 @@ impl Hotel {
                     WiredCommand::WishForLink(visit, link, wish).into()
                 });
             }
+            WiredRequest::Contract(contract) => {
+                self.act(id, |visit| {
+                    WiredCommand::ShowContract(visit, contract).into()
+                });
+            }
+            WiredRequest::SetContract(draft) => {
+                self.act(id, |visit| WiredCommand::SetContract(visit, draft).into());
+            }
         }
     }
 
@@ -92,6 +100,8 @@ impl Hotel {
             zone: zone.unwrap_or(TimeZone::UTC),
             links: self.house.wired.links,
             gauges: self.house.wired.gauges,
+            own_chests_only: self.house.wired.own_chests_only,
+            wares: self.catalogue.wares(),
         }
     }
 }

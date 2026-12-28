@@ -10,6 +10,7 @@
 //! [form](Form) people fill in to set it, and what they are [shown](sheet) of it. What happens when
 //! they go off is the running room's, in `room::wired`.
 
+pub mod contract;
 pub mod sheet;
 
 mod bot;

@@ -7,7 +7,7 @@ use polaris_game::furniture::chest::{Chest, Inside, Keeps, Lid, Order as Turn};
 use polaris_game::furniture::wired::{
     Aspects, Check, Deed, Earnings, Extra, Family, Form, FurniSource, Holder, Looks, Models,
     Operand, Order, Payment, Payout, Picks, Quantifier, Selector, Setup, Snapshot, Sorts, Sought,
-    Stocktaking, Stored, Subject, UserSource, Variable,
+    Stocktaking, Stored, Subject, Trigger, UserSource, Variable,
 };
 use polaris_game::{
     ChestCommand, ChestGift, ChestWish, Command, Entry, ItemId, Moved, VisitId, WiredCommand,
@@ -440,4 +440,40 @@ fn an_article_that_somebody_typed_stays_until_something_is_picked() {
     assert!(set(&mut stage, &[]), "there is one sofa");
     assert!(!set(&mut stage, &[LAMP]), "there are two chairs");
     assert!(!set(&mut stage, &[]), "it is forgotten by now");
+}
+
+#[test]
+fn an_amount_that_is_no_amount_is_a_fault_unless_somebody_typed_it() {
+    let hears_of_it = |amount: Operand| {
+        let mut paid = payout(&[COINS], PAYS, 1);
+        paid.amount = amount;
+        let fails = Setup::Trigger(Trigger::Dealt {
+            by: Vec::new(),
+            has_failed: true,
+        });
+        let stacks: [&[Setup]; 2] = [
+            &[says("pay"), effect(Deed::Pay(Box::new(paid)))],
+            &[fails, effect(tells("nothing"))],
+        ];
+        let mut stage = Stage::around(furniture(), &stacks);
+        let (visit, ear) = guest(&mut stage);
+        stage.say(visit, "pay");
+        assert_eq!(given(&stage), []);
+        news(&ear).iter().any(|heard| heard.contains("nothing"))
+    };
+    let state = Operand {
+        is_variable: true,
+        what: Subject {
+            variable: Some(Variable::BuiltIn("@state".to_owned())),
+            holder: Holder::Furni,
+            furni: Picks {
+                source: FurniSource::SecondPicks,
+                ..picked(&[LAMP])
+            },
+            ..Subject::default()
+        },
+        ..Operand::default()
+    };
+    assert!(hears_of_it(state));
+    assert!(!hears_of_it(amount(0)));
 }

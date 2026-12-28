@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use polaris_game::furniture::chest::{Chest, Inside, Seeds, Stowed};
 use polaris_game::furniture::details::{Details, coloured};
+use polaris_game::furniture::wired::contract::{Ware, Wares};
 use polaris_game::furniture::{
     Crest, FloorItem, Limited, Mount, Nature, Owner, Shown, WallItem, WallPlace, rarity, seeded,
 };
@@ -161,6 +162,8 @@ pub struct Catalogue {
     names: HashMap<String, i32>,
     /// What the hotel says about chests.
     chests: ChestCare,
+    /// What the rooms have to know of all of it.
+    wares: Arc<Wares>,
 }
 
 /// Where a stored copy is.
@@ -214,13 +217,23 @@ pub struct StoredItem {
 impl FromIterator<Article> for Catalogue {
     fn from_iter<T: IntoIterator<Item = Article>>(articles: T) -> Self {
         let mut catalogue = Self::default();
+        let mut wares = Vec::new();
         for article in articles {
             let id = article.definition.id;
             let name = article.definition.name.to_lowercase();
             let first = catalogue.names.entry(name).or_insert(id);
             *first = id.min(*first);
+            let definition = &article.definition;
+            let is_chest = matches!(definition.kind.nature, Nature::Chest(_));
+            let ware = Ware {
+                is_wall: definition.mount == Mount::Wall,
+                sprite: definition.sprite,
+                is_fit: article.is_tradable && article.is_storable && !is_chest,
+            };
+            wares.push((id, ware));
             catalogue.pieces.insert(id, article);
         }
+        catalogue.wares = Arc::new(wares.into_iter().collect());
         catalogue
     }
 }
@@ -238,6 +251,12 @@ impl Catalogue {
     pub const fn with_chests(mut self, chests: ChestCare) -> Self {
         self.chests = chests;
         self
+    }
+
+    /// What the rooms have to know of all of it.
+    #[must_use]
+    pub fn wares(&self) -> Arc<Wares> {
+        Arc::clone(&self.wares)
     }
 
     /// The chest that a copy is, if it is one.

@@ -3,6 +3,7 @@
 mod alias;
 mod bot;
 mod chest;
+mod contract;
 mod gauge;
 mod gift;
 mod link;
@@ -644,6 +645,9 @@ impl Reading<'_> {
             TriggerKind::Varied => Trigger::Varied(self.varied(terms)?),
             TriggerKind::Message => Trigger::Message(self.links()?),
             TriggerKind::Frame => Trigger::Frame(self.intake(terms)?),
+            TriggerKind::Dealt | TriggerKind::Undealt => {
+                self.dealt(kind == TriggerKind::Undealt)?
+            }
         })
     }
 
@@ -776,6 +780,7 @@ impl Reading<'_> {
             EffectKind::Grant(kind) => Deed::Grant(self.gift(kind, terms)?),
             EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle(terms)?)),
             EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps, terms)?)),
+            EffectKind::Deal | EffectKind::Rescind => self.deed_of_contract(kind)?,
         })
     }
 
@@ -1165,6 +1170,7 @@ impl Reading<'_> {
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark(terms)?)),
             ExtraKind::Stocktaking => Extra::Stocktaking(Box::new(self.stocktaking(terms)?)),
+            ExtraKind::Contract(kind) => Extra::Contract(Box::new(self.contract(kind, before)?)),
             ExtraKind::Captions => Extra::Captions(self.captions(terms)?),
             ExtraKind::Levels => Extra::Levels(self.levels(before)?),
             ExtraKind::Calendar => Extra::Calendar(self.calendar(before)),

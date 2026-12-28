@@ -45,7 +45,7 @@ pub enum Earnings {
     Agency,
 }
 
-/// What is wrong with a form for a box that has to do with chests.
+/// What is wrong with a form for a box that has to do with chests, or with contracts that go by them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChestFault {
     /// Something was picked that is no chest for coins, or not one that it can give anything out of.
@@ -54,6 +54,10 @@ pub enum ChestFault {
     NoFurnitureChest,
     /// Something was picked that is no chest.
     NoChest,
+    /// Something was picked that is no contract.
+    NoContract,
+    /// The same, nor anything else that has people deal.
+    NoDeal,
 }
 
 impl ChestFault {
@@ -62,6 +66,8 @@ impl ChestFault {
             Self::NoCoinChest => "wiredfurni.error.require_coin_chests",
             Self::NoFurnitureChest => "wiredfurni.error.require_furni_chests",
             Self::NoChest => "wiredfurni.error.require_chests",
+            Self::NoContract => "wiredfurni.error.require_contracts",
+            Self::NoDeal => "wiredfurni.error.require_contracts_or_trade_wired",
         }
     }
 }

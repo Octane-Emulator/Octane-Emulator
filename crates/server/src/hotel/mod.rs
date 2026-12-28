@@ -23,6 +23,7 @@ mod club;
 mod collectibles;
 mod command;
 mod commons;
+mod contracts;
 mod cracking;
 mod crafting;
 mod deals;
@@ -696,6 +697,10 @@ pub struct Hotel {
     trades: Vec<Trade>,
     /// Everybody who puts something in a chest.
     counters: Vec<Counter>,
+    /// Those who stopped dealing for something else that is to come, and until when their clients wait for it.
+    replaced: Vec<(Instant, i32)>,
+    /// Those whose counters the database is busy with.
+    settling: Vec<contracts::Settling>,
     /// What went into a chest last, or came out of several, by its number.
     last_batch: i64,
     /// When everybody is next given what for.
@@ -770,6 +775,8 @@ impl Hotel {
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
             counters: Vec::new(),
+            replaced: Vec::new(),
+            settling: Vec::new(),
             last_batch: 0,
             paydays: paydays(&house.money.payouts, Instant::now()),
             office: Office::new(&house, Instant::now()),
@@ -829,6 +836,7 @@ impl Hotel {
                     self.answer_calls(Moment::now());
                     self.keep_time(Moment::now());
                     self.close_counters(Moment::now());
+                    self.end_waiting_for_deals(Moment::now());
                     self.count_time(Moment::now());
                 }
                 Next::Close => break,
@@ -899,7 +907,8 @@ impl Hotel {
             .chain(self.office.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
             .chain(self.paydays.iter().map(|&(at, _)| at))
-            .chain(self.counters.iter().map(|counter| counter.lapses_at))
+            .chain(self.counters.iter().filter_map(|counter| counter.lapses_at))
+            .chain(self.replaced.iter().map(|&(until, _)| until))
             .min();
         let message = match wakes_at {
             None => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),

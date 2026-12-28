@@ -10,6 +10,7 @@
 mod alias;
 mod bot;
 mod chest;
+mod contract;
 mod finding;
 mod gauge;
 mod gift;
@@ -405,6 +406,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                     || bot::has_own_text(kind)
                     || gift::has_own_text(kind)
                     || chest::has_own_text(kind)
+                    || contract::has_own_text(kind)
                 {
                     link::common(text)
                 } else {
@@ -455,6 +457,7 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| gauge::write(setup));
     let own = own.or_else(|| gift::write(setup));
     let own = own.or_else(|| chest::write(setup));
+    let own = own.or_else(|| contract::write(setup));
     if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
@@ -684,6 +687,7 @@ impl Source<'_> {
             TriggerKind::Varied => Trigger::Varied(self.varied()),
             TriggerKind::Message => Trigger::Message(self.letter_box()),
             TriggerKind::Frame => Trigger::Frame(self.intake()),
+            TriggerKind::Dealt | TriggerKind::Undealt => self.dealt(kind == TriggerKind::Undealt),
         }
     }
 
@@ -712,6 +716,8 @@ impl Source<'_> {
             | EffectKind::Tabulate
             | EffectKind::Message
             | EffectKind::Pay(_)
+            | EffectKind::Deal
+            | EffectKind::Rescind
             | EffectKind::Frame => ("", 0),
             EffectKind::Cue(kind) => (bot::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Grant(_) | EffectKind::Raffle => {
@@ -872,6 +878,8 @@ impl Source<'_> {
             EffectKind::Grant(kind) => Deed::Grant(self.gift(kind)),
             EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle())),
             EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps))),
+            EffectKind::Deal => Deed::Deal(Box::new(self.dealing())),
+            EffectKind::Rescind => Deed::Rescind(self.rescission()),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -1286,6 +1294,7 @@ impl Source<'_> {
             ExtraKind::Catch => Extra::Catch(self.catcher()),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark())),
             ExtraKind::Stocktaking => Extra::Stocktaking(Box::new(self.stocktaking())),
+            ExtraKind::Contract(kind) => Extra::Contract(Box::new(self.contract(kind))),
             ExtraKind::Captions => Extra::Captions(self.captions()),
             ExtraKind::Levels => Extra::Levels(self.levels()),
             ExtraKind::Calendar => Extra::Calendar(self.calendar()),
@@ -1562,7 +1571,8 @@ impl Text {
             | Trigger::BotMeets(_)
             | Trigger::Varied(_)
             | Trigger::Message(_)
-            | Trigger::Frame(_) => Self::default(),
+            | Trigger::Frame(_)
+            | Trigger::Dealt { .. } => Self::default(),
             Trigger::Signalled(listening) => Self::of_listening(listening),
         }
     }
@@ -1588,7 +1598,9 @@ impl Text {
             | Deed::Cue(_)
             | Deed::Grant(_)
             | Deed::Raffle(_)
-            | Deed::Pay(_) => Self::default(),
+            | Deed::Pay(_)
+            | Deed::Deal(_)
+            | Deed::Rescind(_) => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
@@ -1822,6 +1834,7 @@ impl Text {
             | Extra::Catch(_)
             | Extra::Bookmark(_)
             | Extra::Stocktaking(_)
+            | Extra::Contract(_)
             | Extra::Captions(_)
             | Extra::Levels(_)
             | Extra::Calendar(_)

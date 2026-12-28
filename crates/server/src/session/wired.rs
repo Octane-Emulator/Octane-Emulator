@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use polaris_game::furniture::wired::contract::Draft;
 use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::{ItemId, LinkWish, Understanding};
 use polaris_protocol::{Header, PacketReader, ReadError};
@@ -18,6 +19,8 @@ const SET_EFFECT: Header = Header::new(2281);
 const SET_MAKER: Header = Header::new(2310);
 const SET_CONDITION: Header = Header::new(3203);
 const SET_SELECTOR: Header = Header::new(3883);
+const SHOW_CONTRACT: Header = Header::new(9346);
+const SET_CONTRACT: Header = Header::new(9347);
 const UNDERSTAND: Header = Header::new(10029);
 
 /// How many variables a client can say it knows of. What comes after them is not read.
@@ -28,7 +31,7 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     let pause = match header {
         SUM_UP_VARIABLES | COMPARE_VARIABLES => 50,
         SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA | SET_SELECTOR | SET_MAKER => 200,
-        OPEN_BOX => 250,
+        OPEN_BOX | SHOW_CONTRACT | SET_CONTRACT => 250,
         UNDERSTAND => 500,
         _ if link::has_pause(header) => link::PAUSE,
         _ => return None,
@@ -49,6 +52,10 @@ pub enum WiredRequest {
     SumUpVariables,
     /// It has this list of them, each by its name and its number, and wants to know what is not right about it.
     CompareVariables(Vec<(String, i32)>),
+    /// Its own window for contracts wants to know what is in one.
+    Contract(ItemId),
+    /// Somebody changes a contract in that window.
+    SetContract(Box<Draft>),
     /// Somebody wants something with a Link.
     Link(ItemId, LinkWish),
 }
@@ -70,6 +77,10 @@ impl WiredRequest {
             UNDERSTAND => Self::Understand(understanding(body)?),
             SUM_UP_VARIABLES => Self::SumUpVariables,
             COMPARE_VARIABLES => Self::CompareVariables(variables(body)?),
+            SHOW_CONTRACT => Self::Contract(ItemId::new(body.read_i32()?)),
+            SET_CONTRACT => {
+                return Ok(Draft::read(body)?.map(|draft| Self::SetContract(Box::new(draft))));
+            }
             _ => return Ok(link::read(header, body)?.map(|(link, wish)| Self::Link(link, wish))),
         }))
     }

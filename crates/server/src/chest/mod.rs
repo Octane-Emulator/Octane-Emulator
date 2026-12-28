@@ -1,10 +1,11 @@
 //! Chests: what is in them is in tables of its own, and what becomes of it is written down.
 //!
 //! What a [`Chest`](polaris_game::furniture::chest::Chest) is like is for `polaris-game` to know. Here is how one is
-//! [kept](settings), what somebody [puts before it](counter) to have it put in, and what there is to read of
-//! [all that went in and came out](ledger).
+//! [kept](settings), what somebody [puts before it](counter) to have it put in, what [changes hands](exchange) when they deal by a
+//! contract, and what there is to read of [all that went in and came out](ledger).
 
 pub mod counter;
+pub mod exchange;
 pub mod ledger;
 pub mod packet;
 pub mod records;
@@ -23,6 +24,8 @@ use crate::purse::{Booked, Booking};
 pub struct ChestCare {
     /// Whether only its owner may take something out of a chest that wired has no use for.
     pub is_for_its_owner: bool,
+    /// Whether nobody can deal with chests by contracts whose owner may not trade.
+    pub needs_trading_owner: bool,
     /// What it costs to make one larger by a step: credits, and diamonds.
     pub price: (i32, i32),
 }
@@ -31,6 +34,7 @@ impl Default for ChestCare {
     fn default() -> Self {
         Self {
             is_for_its_owner: true,
+            needs_trading_owner: false,
             price: (10, 10),
         }
     }
@@ -115,7 +119,7 @@ pub struct Filling {
     pub user: i32,
     /// What, by its numbers. It is in no room, and theirs.
     pub items: Vec<i32>,
-    /// How many coins that is, if it is a chest for coins. All of it goes in then, or nothing, and is gone.
+    /// How many coins go in, if it is a chest for coins. What they are the worth of is gone then.
     pub coins: i32,
     /// What it comes in with.
     pub batch: i64,
@@ -143,7 +147,16 @@ pub struct Part {
     pub coins: i32,
 }
 
-/// What has come of that.
+/// Everything that changes hands when somebody deals by a contract: all of it, or nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Settlement {
+    /// What goes into chests. All of it has to.
+    pub fillings: Vec<Filling>,
+    /// What comes out of them then, for whom.
+    pub emptyings: Vec<Emptying>,
+}
+
+/// What has come of what somebody gets out of chests.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Emptied {
     /// The furniture that came out.

@@ -1,6 +1,7 @@
 //! Which boxes there are.
 
 use super::bot::{ActKind, CastSource};
+use super::contract::ContractKind;
 use super::gift::{BoonKind, Fund};
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
 use super::variable::Holder;
@@ -101,6 +102,10 @@ pub enum TriggerKind {
     Message,
     /// A frame does.
     Frame,
+    /// A deal is done.
+    Dealt,
+    /// Nothing has come of one.
+    Undealt,
 }
 
 /// What an effect does.
@@ -192,6 +197,10 @@ pub enum EffectKind {
     Raffle,
     /// They get something out of chests for this.
     Pay(Keeps),
+    /// They are to deal by a contract.
+    Deal,
+    /// Whoever set it off is not to deal any more.
+    Rescind,
 }
 
 /// What a condition looks at.
@@ -292,6 +301,8 @@ pub enum ExtraKind {
     Bookmark,
     /// It counts how much of some sorts of furniture there is in chests.
     Stocktaking,
+    /// It is a contract, which says what people give and get.
+    Contract(ContractKind),
     /// The numbers of a variable are called something.
     Captions,
     /// They are points, with which one gets to levels.
@@ -771,6 +782,29 @@ const SCANNED: Lot = Lot {
     usual: FurniSource::SecondPicks.number(),
 };
 
+/// The chests of a deal, the contract, and the furniture whose variable says how often it can be had.
+const DEALING_LOTS: &[Lot] = &[MODELS, SCANNED, REFERRED];
+
+/// The furniture that stands for what people give and get, and that whose variables say how much.
+const BESPOKE_LOTS: &[Lot] = &[MODELS, SCANNED, REFERRED, REFERRED];
+
+const REFERRED: Lot = Lot {
+    allowed: EITHER_FURNI,
+    usual: FurniSource::Selector.number(),
+};
+
+/// The people whose variables say how much people give, and how much they get.
+const BESPOKE_PEOPLE: &[Lot] = &[
+    Lot {
+        allowed: SOME_PEOPLE,
+        usual: UserSource::Selector.number(),
+    },
+    Lot {
+        allowed: SOME_PEOPLE,
+        usual: UserSource::Selector.number(),
+    },
+];
+
 /// The first two of those.
 const SCANNED_LOTS: &[Lot] = &[MODELS, SCANNED];
 
@@ -809,6 +843,8 @@ impl TriggerKind {
             Self::Varied => Traits::of(22, PICKS),
             Self::Message => Traits::of(29, PICKS).about(LINK_LOT),
             Self::Frame => Traits::of(30, PICKS).about(LINK_LOT),
+            Self::Dealt => Traits::of(25, PICKS).about(LINK_LOT),
+            Self::Undealt => Traits::of(26, PICKS).about(LINK_LOT),
         }
     }
 }
@@ -885,6 +921,11 @@ impl EffectKind {
             Self::Raffle => Traits::of(17, 0),
             Self::Pay(Keeps::Coins) => Traits::of(45, PICKS).paying(),
             Self::Pay(Keeps::Furniture) => Traits::of(46, PICKS).paying(),
+            Self::Deal => Traits::of(47, PICKS)
+                .about(DEALING_LOTS)
+                .and(OWNERS)
+                .starting_with(&[0, 1, 0, -10, 0, 300]),
+            Self::Rescind => Traits::of(48, PICKS).about(ONE_LOT).starting_with(&[0]),
         }
     }
 }
@@ -1085,6 +1126,14 @@ impl ExtraKind {
             Self::Catch => Traits::of(16, 0),
             Self::Bookmark => Traits::of(3007, PICKS),
             Self::Stocktaking => Traits::of(18, PICKS).about(SCANNED_LOTS).and_walls(),
+            Self::Contract(ContractKind::Payment) => Traits::of(3_004, PICKS),
+            Self::Contract(ContractKind::Reward) => Traits::of(3_005, PICKS),
+            Self::Contract(ContractKind::Trade) => Traits::of(3_006, PICKS),
+            Self::Contract(ContractKind::Bespoke) => Traits::of(20, PICKS)
+                .about(BESPOKE_LOTS)
+                .and(BESPOKE_PEOPLE)
+                .and_walls()
+                .starting_with(&[0, 0, 0, 1, -10, 0, 0, 0, 1, -10]),
             Self::Captions => Traits::of(1_000, 0),
             Self::Levels => Traits::of(1_001, 0),
             Self::Calendar => Traits::of(1_002, 0),
@@ -1138,6 +1187,7 @@ impl BoxKind {
                 check_named(name).map(|(what, is_negated)| Self::Condition { what, is_negated })
             }
             "xtra" => extra_named(name).map(Self::Extra),
+            "contract" => contract_named(name).map(|kind| Self::Extra(ExtraKind::Contract(kind))),
             "slc" => selector_named(name).map(Self::Selector),
             "var" if name == "reference" => Some(Self::Reference),
             "var" if name == "echo" => Some(Self::Echo),
@@ -1232,6 +1282,8 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "var_changed" => TriggerKind::Varied,
         "receive_message" => TriggerKind::Message,
         "receive_dataframe" => TriggerKind::Frame,
+        "transaction_complete" => TriggerKind::Dealt,
+        "transaction_fail" => TriggerKind::Undealt,
         _ => return None,
     })
 }
@@ -1305,6 +1357,8 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "give_reward" => EffectKind::Raffle,
         "give_currency" => EffectKind::Pay(Keeps::Coins),
         "give_furni" => EffectKind::Pay(Keeps::Furniture),
+        "init_transaction" => EffectKind::Deal,
+        "cancel_transaction" => EffectKind::Rescind,
         _ => return None,
     })
 }
@@ -1364,11 +1418,21 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
     })
 }
 
+fn contract_named(name: &str) -> Option<ContractKind> {
+    Some(match name {
+        "payment" => ContractKind::Payment,
+        "reward" => ContractKind::Reward,
+        "trade" => ContractKind::Trade,
+        _ => return None,
+    })
+}
+
 fn extra_named(name: &str) -> Option<ExtraKind> {
     Some(match name {
         "random" => ExtraKind::Random,
         "unseen" => ExtraKind::Unseen,
         "scan_chest_furni_by_type" => ExtraKind::Stocktaking,
+        "custom_contract" => ExtraKind::Contract(ContractKind::Bespoke),
         "or_eval" | "condition_change" | "one_condition" => ExtraKind::OrEval,
         "exec_in_order" => ExtraKind::InOrder,
         "execution_limit" => ExtraKind::Limit,

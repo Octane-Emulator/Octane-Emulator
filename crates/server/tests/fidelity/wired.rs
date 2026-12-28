@@ -54,6 +54,7 @@ const ALIASES: &str = include_str!("../golden/wired_aliases.txt");
 const BOTS: &str = include_str!("../golden/wired_bots.txt");
 const GIFTS: &str = include_str!("../golden/wired_gifts.txt");
 const CHESTS: &str = include_str!("../golden/wired_chests.txt");
+const CONTRACTS: &str = include_str!("../golden/wired_contracts.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -393,7 +394,14 @@ impl Bench {
             theirs
         };
         // It remembers what is not there for those about chests, and shows it.
-        let is_about_chests = ["chest", "give_currency", "give_furni"];
+        let is_about_chests = [
+            "chest",
+            "give_currency",
+            "give_furni",
+            "contract",
+            "act_init_transaction",
+            "act_cancel_transaction",
+        ];
         let is_about_chests = is_about_chests
             .iter()
             .any(|name| self.behaviour.contains(name));
@@ -403,6 +411,12 @@ impl Bench {
                 .replace(",999", "")
                 .replace("999,", "")
                 .replace("[999]", "[]")
+        } else {
+            theirs
+        };
+        // It forgets that it was set before anybody could say who is to stop.
+        let theirs = if self.behaviour.contains("cancel") && !ours.contains("matchCriteria") {
+            theirs.replace(r#""matchCriteria":0,"#, "")
         } else {
             theirs
         };
@@ -805,6 +819,11 @@ fn boxes_that_give_people_something_are_too() {
 #[test]
 fn boxes_about_chests_are_too() {
     replay(CHESTS);
+}
+
+#[test]
+fn contracts_and_boxes_about_them_are_too() {
+    replay(CONTRACTS);
 }
 
 fn replay(golden: &'static str) {

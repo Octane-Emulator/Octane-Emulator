@@ -13,13 +13,13 @@ mod refusal;
 mod stowed;
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 pub use self::care::{Access, Alert, Alerts, Care, Lid, Lock, Plan, Watch};
 pub(crate) use self::look::{appearance, is_opened, write_look};
 pub use self::packet::{
     Settled, arranged, coins, contents, furniture, history, moved, objection, opened, refused,
-    settled, upgraded, write_terms,
+    settled, upgraded, write_dealt, write_terms,
 };
 pub use self::preview::{Order, Preview, Seeds, Showcase, in_order, shown};
 pub use self::refusal::Refusal;
@@ -127,12 +127,14 @@ pub struct Inside {
 }
 
 /// Where a chest stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spot {
     /// The number of the room.
     pub room: i32,
     /// Whose it is there.
     pub owner: i32,
+    /// What they are called.
+    pub name: Arc<str>,
 }
 
 /// Something that was put into a chest, or taken out of it.
@@ -210,10 +212,16 @@ impl Chest {
         self.capacity().saturating_sub(expected).max(0)
     }
 
+    /// How much of this there would be no room for in it.
+    #[must_use]
+    pub fn past(&self, amount: i32) -> i32 {
+        amount.saturating_sub(self.space()).max(0)
+    }
+
     /// Where it stands, if it does anywhere.
     #[must_use]
     pub fn stands(&self) -> Option<Spot> {
-        self.inside().stands
+        self.inside().stands.clone()
     }
 
     /// Whether somebody is to write down how it is set, from now on. Says whether somebody was about to before.

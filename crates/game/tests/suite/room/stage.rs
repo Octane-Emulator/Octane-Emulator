@@ -616,6 +616,7 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
             );
             format!("box {id} asks for a name{which}")
         }
+        9348 => format!("contract {} is to be set", body.read_i32().unwrap()),
         // The question, or its number and the votes, are compared with the emulator's in `polaris-server`.
         2665 => format!("asked{}", body.read_string().unwrap()),
         2589 => format!("vote of {}", body.read_i32().unwrap()),

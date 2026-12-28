@@ -11,7 +11,7 @@ use crate::furniture::wired::variable::{Holder, Operand, Subject, Variable};
 
 impl Reading<'_> {
     /// The variable that was chosen, which has to be one that a box makes.
-    fn made_variable(&self) -> Option<ItemId> {
+    pub(super) fn made_variable(&self) -> Option<ItemId> {
         let named = self.form.variables.first()?;
         match Variable::sent(named)? {
             Variable::Made(id) => Some(id),
@@ -20,7 +20,7 @@ impl Reading<'_> {
     }
 
     /// The people of one of two lots.
-    fn users_of(&self, lot: usize) -> UserSource {
+    pub(super) fn users_of(&self, lot: usize) -> UserSource {
         let usual = self.kind.traits().people.get(lot).map(|lot| lot.usual);
         let sent = self.form.user_sources.get(lot).copied();
         let source = sent.or(usual).and_then(UserSource::of);
@@ -28,7 +28,11 @@ impl Reading<'_> {
     }
 
     /// Whether something that was picked is something it cannot be. What is not there any more does no harm.
-    fn picked_other(&self, items: &[ItemId], mut is_right: impl FnMut(ItemId) -> bool) -> bool {
+    pub(super) fn picked_other(
+        &self,
+        items: &[ItemId],
+        mut is_right: impl FnMut(ItemId) -> bool,
+    ) -> bool {
         let mut there = items.iter().filter(|&&id| self.item(id).is_some());
         !there.all(|&id| is_right(id))
     }

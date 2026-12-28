@@ -1,5 +1,6 @@
 //! What there is to know of what set a stack off.
 
+use crate::furniture::wired::contract::Outcome;
 use crate::room::wired::event::Cause;
 use crate::room::wired::stack::Scene;
 
@@ -15,6 +16,9 @@ pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
     let (furni, people) = scene.selection.counts(event, scene.is_selecting);
     if let Some(name) = name.strip_prefix("@event.variable_update.") {
         return fact_of_change(name, scene);
+    }
+    if let Some(name) = name.strip_prefix("@event.transaction_") {
+        return fact_of_outcome(name, event.outcome?).map(i64::from);
     }
     if name.starts_with("@array.") {
         return event.varied.as_ref()?.table.as_ref()?.fact(name);
@@ -37,6 +41,19 @@ pub(super) fn fact_of_occasion(name: &str, scene: &Scene) -> Option<i64> {
             .into(),
         _ => return None,
     })
+}
+
+/// The number of something about what has come of a deal.
+fn fact_of_outcome(name: &str, outcome: Outcome) -> Option<i32> {
+    match (name, outcome) {
+        ("failed.reason", Outcome::Failed(why)) => Some(why.number()),
+        ("complete.multiplier", Outcome::Done(totals)) => Some(totals.times),
+        ("complete.deposit.furni_count", Outcome::Done(totals)) => Some(totals.furniture_in),
+        ("complete.deposit.coins_count", Outcome::Done(totals)) => Some(totals.coins_in),
+        ("complete.withdrawal.furni_count", Outcome::Done(totals)) => Some(totals.furniture_out),
+        ("complete.withdrawal.coins_count", Outcome::Done(totals)) => Some(totals.coins_out),
+        _ => None,
+    }
 }
 
 /// The number of something about a variable that has changed.

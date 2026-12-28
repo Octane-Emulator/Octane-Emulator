@@ -164,6 +164,8 @@ impl<C: Client> Room<C> {
             Deed::Grant(gift) => self.grant(scene, gift),
             Deed::Raffle(raffle) => self.draw_prizes(scene, id, raffle),
             Deed::Pay(payout) => self.pay_out_of_chests(scene, id, payout),
+            Deed::Deal(dealing) => self.deal(scene, id, dealing),
+            Deed::Rescind(rescission) => self.rescind(scene, id, rescission),
         }
         true
     }

@@ -29,6 +29,10 @@ impl Trigger {
             Self::Varied(_) => Cause::Varied,
             Self::Message(_) => Cause::Message,
             Self::Frame(_) => Cause::Frame,
+            Self::Dealt {
+                has_failed: false, ..
+            } => Cause::Dealt,
+            Self::Dealt { .. } => Cause::Undealt,
         }
     }
 
@@ -42,6 +46,7 @@ impl Trigger {
                 | Self::Varied(_)
                 | Self::Message(_)
                 | Self::Frame(_)
+                | Self::Dealt { .. }
         )
     }
 
@@ -112,6 +117,9 @@ impl<C: Client> Room<C> {
             Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
             // What comes out of a Link goes to those that listen to it and to no others.
             Trigger::Message(_) | Trigger::Frame(_) => false,
+            Trigger::Dealt { by, .. } => {
+                by.is_empty() || event.item.is_some_and(|item| by.contains(&item))
+            }
             Trigger::Says(keyword) => {
                 let said = event.said.as_deref();
                 said.is_some_and(|said| keyword.is_said(said)) && self.may_say(keyword, event)

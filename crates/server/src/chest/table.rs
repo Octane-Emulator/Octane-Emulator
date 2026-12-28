@@ -12,7 +12,9 @@ use super::ledger::{
     Deed, Details, KEPT_FOR, Line, Overview, Query, Summary, method, put_together,
 };
 use super::records::ChestRecords;
-use super::{Emptied, Emptying, Enlarging, Filling, Notice, Page, Part, StoredChest, StoredPiece};
+use super::{
+    Emptied, Emptying, Enlarging, Filling, Notice, Page, Part, Settlement, StoredChest, StoredPiece,
+};
 use crate::furniture::table as furniture;
 use crate::purse::table::book_within;
 use crate::purse::{Booking, Currency, Name, Verdict};
@@ -61,58 +63,47 @@ impl ChestRecords for MySqlStore {
     fn fill_chest(&self, filling: &Filling) -> Result<Vec<i32>, StoreError> {
         let mut conn = self.conn()?;
         let mut work = conn.transaction(TxOpts::default())?;
-        let chest = filling.page.chest.get();
-        let stands: Option<i32> =
-            work.exec_first("SELECT id FROM items WHERE id = ? FOR UPDATE", (chest,))?;
-        if stands.is_none() {
+        let there = fill_within(&mut work, filling)?.unwrap_or_default();
+        if there.is_empty() {
             work.rollback()?;
-            return Ok(Vec::new());
+        } else {
+            work.commit()?;
         }
-        work.exec_drop(NEW_CHEST, new_chest(&filling.page))?;
-        let mut there = Vec::new();
-        for ids in filling.items.chunks(AT_ONCE) {
-            let theirs: Vec<i32> = work.exec(
-                format!(
-                    "SELECT id FROM items WHERE user_id = ? AND room_id = 0 AND id IN ({}) FOR UPDATE",
-                    marks(ids)
-                ),
-                with([filling.user.into()], ids),
-            )?;
-            there.extend(theirs);
-        }
-        let is_for_coins = filling.page.keeps == Keeps::Coins;
-        if there.is_empty() || (is_for_coins && there.len() != filling.items.len()) {
-            work.rollback()?;
-            return Ok(Vec::new());
-        }
-        for ids in there.chunks(AT_ONCE) {
-            if !is_for_coins {
-                work.exec_drop(
-                    format!(
-                        "INSERT INTO wired_chest_items (id, chest_id, sequence, {MAKE}) \
-                         SELECT id, ?, ?, item_id, COALESCE(extra_data, ''), \
-                             COALESCE(wired_data, ''), COALESCE(limited_data, '0:0'), \
-                             COALESCE(guild_id, 0), COALESCE(expires, 0), \
-                             COALESCE(allow_underpass, 0) \
-                         FROM items WHERE id IN ({})",
-                        marks(ids)
-                    ),
-                    with([chest.into(), filling.batch.into()], ids),
-                )?;
-            }
-            work.exec_drop(
-                format!("DELETE FROM items WHERE id IN ({})", marks(ids)),
-                with([], ids),
-            )?;
-        }
-        if is_for_coins {
-            work.exec_drop(
-                "UPDATE wired_chests SET coins = coins + ? WHERE item_id = ?",
-                (filling.coins, chest),
-            )?;
-        }
-        work.commit()?;
         Ok(there)
+    }
+
+    fn settle_deal(&self, settlement: &Settlement) -> Result<Option<Vec<Emptied>>, StoreError> {
+        let mut conn = self.conn()?;
+        let mut work = conn.transaction(TxOpts::default())?;
+        let settled = settle_within(&mut work, settlement)?;
+        if settled.is_some() {
+            work.commit()?;
+        } else {
+            work.rollback()?;
+        }
+        Ok(settled)
+    }
+
+    fn may_all_trade(&self, users: &[i32], is_earned: bool, now: i64) -> Result<bool, StoreError> {
+        if users.is_empty() {
+            return Ok(true);
+        }
+        let kept_from_it: Option<i32> = self.conn()?.exec_first(
+            format!(
+                "SELECT us.user_id FROM users_settings us \
+                 WHERE us.user_id IN ({}) AND ((? AND us.perk_trade <> '1') \
+                     OR COALESCE((SELECT IF(MAX(s.trade_locked_until) > 0, \
+                             MAX(s.trade_locked_until) > ?, NULL) \
+                         FROM sanctions s WHERE s.habbo_id = us.user_id), us.can_trade <> '1')) \
+                 LIMIT 1",
+                marks(users)
+            ),
+            with([], users)
+                .into_iter()
+                .chain([is_earned.into(), now.into()])
+                .collect::<Vec<Value>>(),
+        )?;
+        Ok(kept_from_it.is_none())
     }
 
     fn empty_chests(&self, emptying: &Emptying) -> Result<Option<Emptied>, StoreError> {
@@ -416,6 +407,80 @@ fn refund(chest: i32, owner: i32, coins: i32) -> Booking {
         item: Some(chest),
         note: "Wired chest deleted: its coins went back to the owner".to_owned(),
     }
+}
+
+/// Has everything change hands, or says that it cannot.
+fn settle_within(
+    work: &mut Work<'_>,
+    settlement: &Settlement,
+) -> Result<Option<Vec<Emptied>>, StoreError> {
+    for filling in &settlement.fillings {
+        let filled = fill_within(work, filling)?;
+        if filled.is_none_or(|filled| filled.len() != filling.items.len()) {
+            return Ok(None);
+        }
+    }
+    let mut settled = Vec::with_capacity(settlement.emptyings.len());
+    for emptying in &settlement.emptyings {
+        let Some(emptied) = empty_within(work, emptying)? else {
+            return Ok(None);
+        };
+        settled.push(emptied);
+    }
+    Ok(Some(settled))
+}
+
+/// Puts what somebody has into a chest, and says which of it is in there now. `None` if nothing can go in.
+fn fill_within(work: &mut Work<'_>, filling: &Filling) -> Result<Option<Vec<i32>>, StoreError> {
+    let chest = filling.page.chest.get();
+    let stands: Option<i32> =
+        work.exec_first("SELECT id FROM items WHERE id = ? FOR UPDATE", (chest,))?;
+    if stands.is_none() {
+        return Ok(None);
+    }
+    work.exec_drop(NEW_CHEST, new_chest(&filling.page))?;
+    let mut there = Vec::new();
+    for ids in filling.items.chunks(AT_ONCE) {
+        let theirs: Vec<i32> = work.exec(
+            format!(
+                "SELECT id FROM items WHERE user_id = ? AND room_id = 0 AND id IN ({}) FOR UPDATE",
+                marks(ids)
+            ),
+            with([filling.user.into()], ids),
+        )?;
+        there.extend(theirs);
+    }
+    let is_for_coins = filling.page.keeps == Keeps::Coins;
+    if is_for_coins && there.len() != filling.items.len() {
+        return Ok(None);
+    }
+    for ids in there.chunks(AT_ONCE) {
+        if !is_for_coins {
+            work.exec_drop(
+                format!(
+                    "INSERT INTO wired_chest_items (id, chest_id, sequence, {MAKE}) \
+                     SELECT id, ?, ?, item_id, COALESCE(extra_data, ''), \
+                         COALESCE(wired_data, ''), COALESCE(limited_data, '0:0'), \
+                         COALESCE(guild_id, 0), COALESCE(expires, 0), \
+                         COALESCE(allow_underpass, 0) \
+                     FROM items WHERE id IN ({})",
+                    marks(ids)
+                ),
+                with([chest.into(), filling.batch.into()], ids),
+            )?;
+        }
+        work.exec_drop(
+            format!("DELETE FROM items WHERE id IN ({})", marks(ids)),
+            with([], ids),
+        )?;
+    }
+    if is_for_coins {
+        work.exec_drop(
+            "UPDATE wired_chests SET coins = coins + ? WHERE item_id = ?",
+            (filling.coins, chest),
+        )?;
+    }
+    Ok(Some(there))
 }
 
 fn empty_within(work: &mut Work<'_>, emptying: &Emptying) -> Result<Option<Emptied>, StoreError> {

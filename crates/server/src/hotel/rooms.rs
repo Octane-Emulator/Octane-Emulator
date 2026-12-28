@@ -896,7 +896,6 @@ impl Hotel {
     /// Wherever somebody was, they are at the front of the hotel now. Their client is not told.
     pub(super) fn step_out(&mut self, id: ConnectionId) {
         self.stop_trading(id);
-        self.close_counter(id, ChestRefusal::CalledOff);
         let inside = self.whereabouts(id);
         if let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) {
             guest.place = Place::Front;
@@ -911,6 +910,8 @@ impl Hotel {
             self.tell_room(room, Command::Leave(visit));
             self.tell_friends(id);
         }
+        // Triggers that hear of it find them gone.
+        self.close_counter(id, ChestRefusal::CalledOff);
     }
 
     /// A visit is over, for whatever reason: every one that began ends here, once.

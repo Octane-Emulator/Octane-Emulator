@@ -5,6 +5,7 @@
 mod alias;
 mod bot;
 mod chest;
+mod contract;
 mod gauge;
 mod gift;
 mod link;
@@ -210,6 +211,10 @@ pub fn sheet(
     }
     if let Some(text) = table::text(setup, around) {
         sheet.text = text;
+    }
+    if matches!(setup, Setup::Trigger(Trigger::Dealt { .. })) {
+        // It remembers what is gone.
+        sheet.picks.retain(|id| arrangement.item(*id).is_some());
     }
     if is_fresh {
         if !traits.numbers.is_empty() {
@@ -532,6 +537,10 @@ impl Sheet {
             Trigger::Varied(watch) => Self::of_varied(watch),
             Trigger::Message(links) => Self::of_links(links),
             Trigger::Frame(intake) => Self::of_intake(intake),
+            Trigger::Dealt { by, .. } => Self {
+                furni_sources: vec![FurniSource::Picked.number()],
+                ..Self::picking(by)
+            },
         }
     }
 
@@ -549,6 +558,10 @@ impl Sheet {
             Deed::Grant(gift) => Self::of_gift(gift),
             Deed::Raffle(raffle) => Self::of_raffle(raffle),
             Deed::Pay(payout) => Self::of_payout(payout),
+            Deed::Deal(dealing) => Self::of_dealing(dealing),
+            Deed::Rescind(rescission) => {
+                Self::with(&rescission.contracts).and(&[rescission.is_any.into()])
+            }
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,
@@ -1102,6 +1115,7 @@ impl Sheet {
             }
             Extra::Insert(insert) => Self::of_insert(insert),
             Extra::Stocktaking(stocktaking) => Self::of_stocktaking(stocktaking),
+            Extra::Contract(contract) => Self::of_contract(contract),
             Extra::Catch(catcher) => Self::of_catcher(catcher),
             Extra::Bookmark(mark) => Self::picking(&mark.items).and(&[
                 mark.table.of.number_on_a_table(),

@@ -6,6 +6,7 @@
 use super::bot::{Cast, Cue};
 use super::catching::Catcher;
 use super::chest::{Payout, Stocktaking, Stored};
+use super::contract::{Contract, Dealing, Rescission};
 use super::flight::{Curve, Throw};
 use super::form::FormLimits;
 use super::gauge::Gauge;
@@ -93,6 +94,14 @@ pub enum Trigger {
     Message(Vec<ItemId>),
     /// A frame does, of which it takes something.
     Frame(Intake),
+    /// Something has come of a deal, or nothing has.
+    Dealt {
+        /// The contracts it can be by, and the effects that can have done it. If there are none, any can, so those that are gone
+        /// stay in here.
+        by: Vec<ItemId>,
+        /// Whether nothing has to have come of it.
+        has_failed: bool,
+    },
 }
 
 /// What somebody has to say.
@@ -447,6 +456,10 @@ pub enum Deed {
     Raffle(Box<Raffle>),
     /// They get something out of chests.
     Pay(Box<Payout>),
+    /// They are to deal by a contract.
+    Deal(Box<Dealing>),
+    /// Whoever set it off is not to deal any more.
+    Rescind(Rescission),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -948,6 +961,8 @@ pub enum Extra {
     Bookmark(Box<Bookmark>),
     /// A variable is how much of some sorts of furniture there is in chests.
     Stocktaking(Box<Stocktaking>),
+    /// What people give and get who deal by it.
+    Contract(Box<Contract>),
     /// What the numbers of a variable are called.
     Captions(Captions),
     /// How far one gets with them.
@@ -1194,6 +1209,7 @@ impl Setup {
                 Extra::Stocktaking(stocktaking) => {
                     has(&stocktaking.sorts) || has(&stocktaking.chests)
                 }
+                Extra::Contract(contract) => contract.is_about(id),
                 Extra::Throw(throw) => throw.items.contains(&id),
                 Extra::Speaker(speaker) => speaker.links.contains(&id),
                 _ => false,
@@ -1265,6 +1281,7 @@ impl Setup {
                     drop_from(&mut stocktaking.sorts);
                     drop_from(&mut stocktaking.chests);
                 }
+                Extra::Contract(contract) => contract.forget(id),
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
                 Extra::Speaker(speaker) => speaker.links.retain(|link| *link != id),
                 _ => {}
@@ -1305,6 +1322,10 @@ impl Trigger {
             TriggerKind::Varied => Self::Varied(VariableWatch::fresh()),
             TriggerKind::Message => Self::Message(Vec::new()),
             TriggerKind::Frame => Self::Frame(Intake::default()),
+            TriggerKind::Dealt | TriggerKind::Undealt => Self::Dealt {
+                by: Vec::new(),
+                has_failed: matches!(kind, TriggerKind::Undealt),
+            },
         }
     }
 
@@ -1330,6 +1351,10 @@ impl Trigger {
             Self::Varied(_) => TriggerKind::Varied,
             Self::Message(_) => TriggerKind::Message,
             Self::Frame(_) => TriggerKind::Frame,
+            Self::Dealt {
+                has_failed: false, ..
+            } => TriggerKind::Dealt,
+            Self::Dealt { .. } => TriggerKind::Undealt,
         }
     }
 }
@@ -1364,6 +1389,14 @@ impl Deed {
         Self::Signal {
             signal: Signal::default(),
             is_negative,
+        }
+    }
+
+    fn shift_nowhere() -> Self {
+        Self::Shift {
+            picks: Picks::default(),
+            columns: 0,
+            rows: 0,
         }
     }
 
@@ -1409,11 +1442,7 @@ impl Deed {
                 side: 0,
                 gap: 1,
             },
-            EffectKind::Shift => Self::Shift {
-                picks,
-                columns: 0,
-                rows: 0,
-            },
+            EffectKind::Shift => Self::shift_nowhere(),
             EffectKind::Raise => Self::Raise {
                 picks,
                 lift: Lift::default(),
@@ -1463,6 +1492,8 @@ impl Deed {
             EffectKind::Grant(kind) => Self::Grant(Gift::fresh(kind)),
             EffectKind::Raffle => Self::Raffle(Box::default()),
             EffectKind::Pay(keeps) => Self::Pay(Box::new(Payout::fresh(keeps))),
+            EffectKind::Deal => Self::Deal(Box::default()),
+            EffectKind::Rescind => Self::Rescind(Rescission::default()),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1523,6 +1554,8 @@ impl Deed {
             Self::Grant(gift) => EffectKind::Grant(gift.what.kind()),
             Self::Raffle(_) => EffectKind::Raffle,
             Self::Pay(payout) => EffectKind::Pay(payout.what.keeps()),
+            Self::Deal(_) => EffectKind::Deal,
+            Self::Rescind(_) => EffectKind::Rescind,
         }
     }
 
@@ -1638,6 +1671,8 @@ impl Deed {
             Self::Pay(payout) => {
                 payout.chests.items.contains(&id) || payout.amount.what.furni.items.contains(&id)
             }
+            Self::Deal(dealing) => dealing.picks().any(|picks| picks.items.contains(&id)),
+            Self::Rescind(rescission) => rescission.contracts.items.contains(&id),
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::Signal { signal, .. } => {
@@ -1708,6 +1743,14 @@ impl Deed {
             Self::Pay(payout) => {
                 payout.chests.items.retain(|item| *item != id);
                 payout.amount.what.furni.items.retain(|item| *item != id);
+            }
+            Self::Deal(dealing) => {
+                for picks in dealing.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
+            }
+            Self::Rescind(rescission) => {
+                rescission.contracts.items.retain(|item| *item != id);
             }
             Self::Frame(frame) => {
                 frame.links.items.retain(|link| *link != id);
@@ -1932,6 +1975,7 @@ impl Extra {
             ExtraKind::Catch => Self::Catch(Catcher::default()),
             ExtraKind::Bookmark => Self::Bookmark(Box::default()),
             ExtraKind::Stocktaking => Self::Stocktaking(Box::default()),
+            ExtraKind::Contract(kind) => Self::Contract(Box::new(Contract::fresh(kind))),
             ExtraKind::Captions => Self::Captions(Captions::default()),
             ExtraKind::Levels => Self::Levels(Levels::default()),
             ExtraKind::Calendar => Self::Calendar(Calendar::default()),
@@ -1970,6 +2014,7 @@ impl Extra {
             Self::Catch(_) => ExtraKind::Catch,
             Self::Bookmark(_) => ExtraKind::Bookmark,
             Self::Stocktaking(_) => ExtraKind::Stocktaking,
+            Self::Contract(contract) => ExtraKind::Contract(contract.kind),
             Self::Captions(_) => ExtraKind::Captions,
             Self::Levels(_) => ExtraKind::Levels,
             Self::Calendar(_) => ExtraKind::Calendar,
