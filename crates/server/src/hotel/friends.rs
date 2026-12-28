@@ -303,8 +303,14 @@ impl Hotel {
         };
         for two in accepted.befriended {
             let (acceptor, asker) = (two.acceptor, two.asker);
+            let both = [acceptor.id, asker.id];
             self.add_friend(acceptor.id, asker.clone());
             self.add_friend(asker.id, acceptor);
+            for user in both {
+                if let Some(&id) = self.connections.get(&user) {
+                    self.count_friends(id);
+                }
+            }
         }
         let Some(&id) = self.connections.get(&user) else {
             return;

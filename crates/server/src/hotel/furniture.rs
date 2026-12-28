@@ -290,6 +290,7 @@ impl Hotel {
             | Entry::UsedUp(..)
             | Entry::KickWars(_)
             | Entry::Feat(_)
+            | Entry::Skated(..)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)
             | Entry::Departed(_)

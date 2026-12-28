@@ -7,7 +7,7 @@ What of the Polaris emulator is here, and what is not. The reference is its `dev
 ## In short
 
 The core is finished, and so is most of what happens in a room and of what is around the rooms: friends, money, the
-shop, trading, guilds and moderation. The rest of wired and of games, most of achievements, and quests are still to be done. It is
+shop, trading, guilds and moderation. The rest of wired and of games, talents, and quests are still to be done. It is
 a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2014 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2033 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -36,7 +36,7 @@ There are 2014 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue | word filter, wallpaper, promotions |
 | 🟡 | Navigator | searching, categories, favourites, saved searches | the lists older clients ask for, staff picks |
 | ✅ | Walking | finding the way, sitting, lying | |
-| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, chests and keys to press for wired, seeds, and what is achieved with furniture |
+| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, chests and keys to press for wired, and seeds |
 | 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions |
 | 🟡 | Commands | 72 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
@@ -46,8 +46,8 @@ There are 2014 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading | marketplace, the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
 | 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | reporting photos |
-| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | what is achieved by playing, and the boxes of wired for games |
-| 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; coming in and staying count | what is done in rooms, the shop and elsewhere, talents, statues with a promise |
+| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |
+| 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts | what counts for things that are not here yet, talents, statues with a promise |
 | ⬜ | Quests, reward tracks | | |
 | ⬜ | Camera, crafting, collectibles, soundboard, polls and the rest | | |
 

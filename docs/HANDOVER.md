@@ -102,11 +102,11 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 ## In progress
 
 Achievements. The core is here (`hotel/achievements.rs`): `Hotel::achieve(user, name, step)` counts what somebody has done, and a room says
-it by an `Entry::Feat`. What comes next is to call these wherever the emulator does, which is a search for
-`AchievementManager.progressAchievement` in it; then talents, and then statues with a promise. The boxes of wired are for
+it by an `Entry::Feat`. Everything that is here counts by now; "Achievements" in ARCHITECTURE.md says what does not yet. Whatever is ported next calls these where
+the emulator calls `AchievementManager.progressAchievement`. What comes next is talents, and then statues with a promise. The boxes of wired are for
 whoever does wired.
 
-Nothing of games but what is achieved by them. What is played in teams is a `Sport` in
+Nothing of games. What is played in teams is a `Sport` in
 `room/games/mod.rs`, which says what goes for all of them; the game that wired has of its own would be another.
 
 What the emulator changed up to `404e846` is here, but for storage chests of wired, which are for whoever does those: what may be taken

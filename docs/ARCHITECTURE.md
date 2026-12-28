@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 815 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 829 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 975 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 980 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -456,7 +456,7 @@ on speaking; "for ever" is ten years; and nobody is told when nobody is banned.
 | Whoever is banned while their client puts the room up | gets in | is turned away |
 | A ban of somebody whose rank goes anywhere | is lifted when they come to the door | does nothing to them, and stays on the list until it ends |
 
-Not here yet: achievements for it, plugins that may stop it, and mutes by wired.
+Not here yet: plugins that may stop it, and mutes by wired.
 
 ## Before the door of a room
 
@@ -505,7 +505,7 @@ looked for in small letters: a database whose `users` table tells those from cap
 | A search that nobody has made lately | that thread waits for the database | the hotel goes on, and the answer comes when it is there |
 
 Not here yet: what the friend bar shows them doing, relationships on a profile,
-and the achievements and quests for having friends.
+and the quests for having friends.
 
 ## What friends write to each other
 
@@ -611,7 +611,7 @@ somebody has changes only when it says so. The number of a limited copy is taken
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
 Not here yet: clothes that are worn at once, icons of
-one's own and boxes that belong to somebody's web API, all of which are refused; achievements for buying; how a member of the
+one's own and boxes that belong to somebody's web API, all of which are refused; how a member of the
 builders' club stands, which follows their index; and
 what the recycler and the marketplace are told after `:update_catalogue`.
 
@@ -642,7 +642,7 @@ its code, and what it is good for is given in one transaction with the line that
 | Somebody whose club time was written off before it was over | has been in it until it was written off | counts as having been in it to the end |
 
 Not here yet: anything that comes of being in the builders' club, whose offers are shown and not sold; clothes that are
-only for the club, which stay on when it is over; achievements and the badge for being in it; the window for what
+only for the club, which stay on when it is over; the badge for being in it; the window for what
 people have earned, in which a payday waits when `earnings.enabled` is on.
 
 ## Gifts
@@ -667,7 +667,7 @@ number negated for the client, until it is put down.
 | What is in a gift, and its box | are saved one by one, so both or neither may be left | change hands in one transaction |
 | A gift whose number of things cannot be read | fails when it is opened, and is stuck after that | is not opened, and can be picked up |
 
-Not here yet: achievements for giving and getting; boxes of the recycler, which open by the same request; gifts from
+Not here yet: boxes of the recycler, which open by the same request; gifts from
 the commands and from outside the hotel; what `gifts` cannot hold because it is not in the hotel at all, which is
 furniture of a guild and the builders' club.
 
@@ -765,6 +765,25 @@ somebody is only serves to list it and to leave out what comes to nothing. The r
 `achievement/table.rs`: how far they are, the money, the points and the badge, or none of it. Two steps at once can
 therefore not both lead to the same level, and `UpTo` never counts twice.
 
+**What counts is said where it happens**, by `feat` in the room and by `achieve` in the hotel, each with the emulator's own name for it:
+
+- furniture somebody has put down, notes left and got, fireworks, the stone, things struck and broken (`items_crackable` says what
+  for), hoppers for a costume, music that plays, equipment to work out on (`hotel.furni.gym.achievement.<name>`)
+- games: rounds, points, tiles, power-ups, goals, and time on ice, skates and grass
+- pets: feeding, scratching, levels, and jumps over fences
+- guests in one's room, once a minute, if `hotel.rooms.deco_hosting` is on
+- in the hotel: rooms of others that somebody comes into for the first time since they came, friends, gifts, pets and discs bought, months in
+  the club (`subscriptions.hc.achievement`), whoever is kicked, muted and ignored, and the settings of a room looked at
+
+**Some of it is only for who is there.** The emulator asks for whoever is in the hotel before some of these, and gives a number to
+others, for which it waits. `Feat::waits` tells these apart.
+
+**Time on a rink is counted by the minute, over rooms.** A room says for how many seconds somebody has skated, and the hotel keeps
+what is left of a minute until it closes.
+
+**A client says what only it can know**: that somebody has seen a setting or done the quiz about safety (`session/activity.rs`). It may
+say so as often as it likes, so each of these counts once.
+
 **What is done for somebody who is away waits**, in `users_achievements_queue`, and counts when they come. How long they have been
 here, on how many days in a row they have come and how long they are known are counted when they come as well, and the
 first again every five minutes.
@@ -779,7 +798,9 @@ hotel has no such achievement, or has it switched off, nothing happens.
 
 The packets are held to the emulator's own classes. The rest was read from the Java and tested.
 
-Not here yet: most of what is counted, as nothing but coming in and staying does so; the talents of citizens and helpers
+Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
+the filter of a room, paper on walls and floors, respect between people, monster plants, crafting, the recycler, the camera, guides and
+their quiz; the talents of citizens and helpers
 (`achievements_talents`); statues with a promise (`achievement_resolutions`); the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
@@ -1264,7 +1285,7 @@ room, and take it off again. One that lasts for a while begins when it is first 
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: what is achieved by jumping over fences; `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; what is achieved by fireworks, by the stone, by building slopes, by working out, and by playing and buying music; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 
@@ -1306,9 +1327,7 @@ written into `room_game_scores` once a round is over.
 
 All of this was read from the Java and tested, not compared with the emulator's own classes, and nobody has played it in a client.
 
-Not here yet: what is achieved by playing (`GamePlayed`,
-`GameAuthorExperience`, `GamePlayerExperience`, `BattleBallPlayer`, `BattleBallWinner`, `BattleBallTilesLocked`, `FreezePlayer`, `FreezeWinner`, `FreezePowerUp`, `EsA`, `FootballGoalScored`, `FootballGoalScoredInRoom`, `TagA`, `TagC`,
-`RbTagA`, `RbTagC`, `RbBunnyTag`); and whether somebody may wear the clothes of a kit (`hotel.users.clothingvalidation.onfballgate`).
+Not here yet: whether somebody may wear the clothes of a kit (`hotel.users.clothingvalidation.onfballgate`).
 Once people can change what they look like, that has to drop the look the room keeps for them (`games.kits`). The boxes of wired for
 games are for whoever does the next part of wired: those that put people in teams, give them points and set clocks, those
 that go off when a round begins or ends, somebody scores or a clock comes to a time, the game that wired has of its own,
@@ -1514,7 +1533,7 @@ fence, as those squares count as taken there too; that is so in the emulator. Ri
 and tested, not compared with the emulator's own classes.
 
 Not here yet: breeding and monster plants, which are left alone in the database; what is fed to
-pets and what they retire to; swimming; the achievements and quests that come of looking after
+pets and what they retire to; swimming; the quests that come of looking after
 them; toys that only pets can walk on; and buying one, as there is no shop.
 
 ## Wired

@@ -7,6 +7,7 @@ use polaris_game::room::pet::Words;
 use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::activity;
 use super::club::{self, ClubRequest};
 use super::door::DoorRequest;
 use super::effects::EffectRequest;
@@ -125,6 +126,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             invitations::pause_after(header),
             forums::pause_after(header),
             housekeeping::pause_after(header),
+            activity::pause_after(header),
         ]),
     }
 }
@@ -191,6 +193,8 @@ pub enum Request {
     Unwrap(ItemId),
     /// It wants to know what there is to achieve, and how far somebody is.
     Achievements,
+    /// Somebody has seen or done something in it that counts for these.
+    Did(Vec<&'static str>),
     /// It wants to know what bots somebody has that are in no room.
     Bots,
     /// Somebody puts a bot of theirs in the room. `None` is no square that any floor has.
@@ -412,6 +416,9 @@ impl Request {
 fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = NavigatorRequest::read(header, body)? {
         return Ok(Some(Request::Navigator(request)));
+    }
+    if let Some(names) = activity::read(header, body)? {
+        return Ok(Some(Request::Did(names)));
     }
     if let Some(request) = DoorRequest::read(header, body)? {
         return Ok(Some(Request::Door(request)));

@@ -3,6 +3,7 @@
 use polaris_protocol::PacketReader;
 use polaris_server::chat::{Bubble, Entry, Word};
 
+use crate::achievements::count;
 use crate::memory::Tables;
 use crate::people::*;
 use crate::world::{Client, World, number};
@@ -274,7 +275,11 @@ async fn a_room_and_everybody_in_it_have_words_of_their_own() {
 
 #[tokio::test]
 async fn somebody_ignored_is_not_heard_until_they_are_again() {
-    let world = World::with(rooms).await;
+    let world = World::with(|tables| {
+        rooms(tables);
+        count(tables, &["SelfModIgnoreSeen"]);
+    })
+    .await;
     let [mut one, mut two] = together(&world).await;
 
     ask_about(&mut one, 1117, 2).await;
@@ -288,6 +293,9 @@ async fn somebody_ignored_is_not_heard_until_they_are_again() {
         one.until(IGNORED).await,
         [0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 77]
     );
+
+    let times = |tables: &Tables| tables.achieved.of(1, "SelfModIgnoreSeen");
+    world.keeps(times, 3).await;
 
     talk(&mut two, "can you hear me?").await;
     heard(&mut two).await;

@@ -58,6 +58,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Leave counting to whoever keeps the count.** What the hotel remembers of how far somebody is runs behind while a step is on its
   way. "Up to so much" is settled in the transaction, where it cannot count twice.
 
+- **Ask who is looked up before something counts.** The emulator gives some achievements to a user it has to find in the hotel first, and
+  others to a number, which waits for them. The names say nothing of which it is; the call does.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

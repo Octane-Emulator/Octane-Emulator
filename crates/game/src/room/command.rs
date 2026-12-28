@@ -305,7 +305,7 @@ pub enum Command<C> {
     /// Somebody goes to scratch a pet. The [`Ledger`](super::Ledger) hears when they are there.
     ScratchPet(VisitId, PetId),
     /// Somebody has scratched a pet, and may.
-    PetScratched(PetId),
+    PetScratched(PetId, i32),
     /// Somebody goes to give a pet what they hold.
     GivePet(VisitId, PetId),
     /// Somebody puts away what they hold.

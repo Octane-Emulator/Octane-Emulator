@@ -2,6 +2,7 @@
 
 pub mod packet;
 
+mod activity;
 mod club;
 mod door;
 mod effects;
@@ -27,7 +28,7 @@ mod shop;
 mod trade;
 mod wired;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::time::Instant;
 
@@ -160,6 +161,8 @@ pub(crate) struct Guest {
     pub(crate) club_told_at: i64,
     /// When they came, in seconds since 1970.
     pub(crate) came_at: i64,
+    /// The rooms they have been in since.
+    pub(crate) been_in: HashSet<i32>,
 }
 
 impl Guest {
@@ -192,6 +195,7 @@ impl Guest {
             is_buying: false,
             club_told_at: 0,
             came_at: 0,
+            been_in: HashSet::new(),
         }
     }
 

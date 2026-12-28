@@ -536,7 +536,7 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
     assert_eq!(pages.take_pets().0, [PetEntry::Reached(owner, REX)]);
 
     ear.take();
-    room.apply(Command::PetScratched(REX));
+    room.apply(Command::PetScratched(REX, 1));
     assert_eq!(
         ear.take(),
         [
@@ -546,6 +546,8 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
             "scratched 1 times"
         ]
     );
+    let feats = pages.take_feats();
+    assert!(feats.contains(&"1 PetLevelUp +1 if here".to_owned()));
     let (entries, _) = pages.take_pets();
     assert!(
         matches!(&entries[..], [PetEntry::Grew(_), PetEntry::Changed(l)]
@@ -882,6 +884,7 @@ fn eating_is_seen_by_everybody() {
     );
     let (_, furniture) = pages.take_pets();
     assert_eq!(furniture, ["1"], "what is left in it is worth writing down");
+    assert_eq!(pages.take_feats(), ["1 PetFeeding +40 if here"]);
     tick(&mut room);
     assert_eq!(of_pet(&ear), ["0 at 3,2 facing 4 /"], "it has had enough");
 }
@@ -894,9 +897,10 @@ fn a_bowl_of_water_is_drunk_from_and_filled() {
         ..Needs::default()
     });
     let bowl = furniture(THING, "pet_drink", 6, "1", at(3, 2));
-    let (mut room, _, owner, ear) = playground(thirsty, Some(bowl));
+    let (mut room, pages, owner, ear) = playground(thirsty, Some(bowl));
     tell(&mut room, owner, &ear, "Rex drink");
     ticks(&mut room, 4);
+    assert_eq!(pages.take_feats(), ["1 PetFeeding +75 if here"]);
     let heard = of_pet(&ear);
     assert!(heard.contains(&"0 says drinking".to_owned()), "{heard:?}");
     assert!(heard.contains(&"item 2 is 0".to_owned()), "{heard:?}");

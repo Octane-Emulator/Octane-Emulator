@@ -129,6 +129,11 @@ impl<C: Client> Room<C> {
         }
         for (horse, fence) in std::mem::take(&mut self.fences.ready) {
             self.jump(horse, fence, CLEAN);
+            let horse = self.companions.iter().find(|c| c.pet.id == horse);
+            if let Some(rider) = horse.and_then(|horse| horse.rider) {
+                self.feat_of(rider, "HorseConsecutiveJumpsCount", 1);
+                self.feat_of(rider, "HorseJumping", 1);
+            }
         }
         self.clear_bars();
     }

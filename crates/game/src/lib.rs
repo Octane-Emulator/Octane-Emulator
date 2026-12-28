@@ -27,8 +27,8 @@ pub use room::pet::{Pet, PetId};
 pub use room::{
     Adorning, Answer, Arrival, BanzaiRules, BotRule, Broken, Census, ChatRules, Client,
     ColourReach, Command, Delivery, Departure, Dimming, Disc, Ears, Echoes, Emotion, Encounter,
-    End, Endowment, Entry, Errand, ExactSpot, Feat, Force, FreezeRules, Gear, Handling, Held,
-    IdleChoice, IdleRules, Jukebox, Keeper, Keys, Lead, Lease, Ledger, Level, Licence, Line,
+    End, Endowment, Entry, Errand, ExactSpot, Feat, FeatRules, Force, FreezeRules, Gear, Handling,
+    Held, IdleChoice, IdleRules, Jukebox, Keeper, Keys, Lead, Lease, Ledger, Level, Licence, Line,
     LinkRules, LinkStanding, LinkWish, Loan, MusicOrder, MusicRules, Naming, Needs, Objection,
     Order, Pair, Placement, Plant, PlantRules, Playlist, Playlists, Presence, Profile, Purpose,
     Question, Results, Rights, RollerRules, Room, Score, ScreenOrder, Settings, SharedNews,

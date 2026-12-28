@@ -44,6 +44,8 @@ pub struct Cracks {
     pub costume: i32,
     /// What may be in it, by its number in the catalogue, and how likely that is next to the others.
     pub prizes: Vec<(i32, i32)>,
+    /// What each blow counts for, and what breaking it does, by the names of achievements. They are empty for nothing.
+    pub counts_for: (String, String),
     /// How many days in which club whoever breaks it gets.
     pub membership: Option<(Membership, i32)>,
 }

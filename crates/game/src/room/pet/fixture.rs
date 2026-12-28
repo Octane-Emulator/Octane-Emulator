@@ -245,6 +245,7 @@ impl Companion {
                 self.unit.pose(Status::Eat, level);
                 self.say(Vocal::Drinking, scene);
                 self.expect(1, Later::Drunk(id));
+                scene.news.push(News::Drank(GULP));
             }
             PetFixture::Toy => {
                 self.unit.pose(Status::Play, level);
@@ -293,6 +294,7 @@ impl Companion {
         }
         self.pet.hunger(-BITE);
         scene.set_state(bowl, &(gone + 1).to_string());
+        scene.news.push(News::Fed(BITE));
     }
 
     /// Has drunk from a bowl.

@@ -24,6 +24,7 @@ pub use side::{Results, Score};
 use std::collections::BTreeMap;
 
 use super::Room;
+use super::feat::Step;
 use super::ledger::Entry;
 use super::packet;
 use super::visitor::{Client, VisitId, Visitor};
@@ -303,7 +304,9 @@ impl<C: Client> Room<C> {
             self.give(Who::Visitor(visit), Goods::Effect, 0, None);
         }
         self.let_walk(Who::Visitor(visit));
-        self.games.of_mut(sport).leave(visit);
+        if let Some(user) = self.games.of_mut(sport).leave(visit) {
+            self.feat(user, "GamePlayed", Step::By(1));
+        }
         self.games.freeze.fighters.remove(&visit);
         self.count_players(sport);
         self.ledger.enter(Entry::Plays(visit, false));
@@ -313,9 +316,12 @@ impl<C: Client> Room<C> {
     /// Somebody who is gone from the room is out of their team as well.
     pub(super) fn leave_the_team(&mut self, gone: &Visitor<C>) {
         self.hand_in_kit(gone);
+        self.forget_feats(gone.visit);
         let mut played = self.games.tag.drop_out(gone.visit);
         if let Some((sport, _)) = self.games.played_by(gone.visit) {
-            self.games.of_mut(sport).leave(gone.visit);
+            if let Some(user) = self.games.of_mut(sport).leave(gone.visit) {
+                self.feat(user, "GamePlayed", Step::By(1));
+            }
             self.games.freeze.fighters.remove(&gone.visit);
             self.count_players(sport);
             played = true;
@@ -338,6 +344,22 @@ impl<C: Client> Room<C> {
         }
         self.begin_banzai();
         self.begin_freeze();
+    }
+
+    /// A round has come to its end. The owner of the room gets further by what was scored in it, and whoever has won
+    /// by that.
+    fn count_round(&self, sport: Sport) {
+        let game = self.games.of(sport);
+        self.feat_if_here(
+            self.settings.owner.id,
+            "GameAuthorExperience",
+            game.played_points(),
+        );
+        for colour in game.winners() {
+            for player in game.team(colour).map_or(&[][..], |team| &team.members) {
+                self.feat(player.user, "GamePlayerExperience", Step::By(1));
+            }
+        }
     }
 
     /// Every game that goes on is over.
@@ -405,6 +427,7 @@ impl<C: Client> Room<C> {
         let item = self.ground.arrangement.item(id);
         match item.map(|item| item.definition.kind.nature) {
             Some(Nature::Football(Football::Ball)) => self.heel(who, id, from),
+            Some(Nature::Tag(Tag::Field(rink))) => self.end_skating(who, id, rink),
             Some(Nature::Football(Football::Dribbled)) => {
                 let to = self.unit_of(who).map(crate::walking::Unit::position);
                 self.stop_dribbling(who, id, (from, to.unwrap_or(from)));
@@ -432,7 +455,10 @@ impl<C: Client> Room<C> {
             Nature::Football(Football::Ball) => self.run_into(who, id),
             Nature::Football(Football::Dribbled) => self.dribble(who, id),
             Nature::Football(Football::Gate) => self.change_clothes(who, id),
-            Nature::Tag(Tag::Field(rink)) => self.step_onto_field(who, rink),
+            Nature::Tag(Tag::Field(rink)) => {
+                self.begin_skating(who, id, rink);
+                self.step_onto_field(who, rink);
+            }
             _ => {}
         }
     }

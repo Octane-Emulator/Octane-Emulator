@@ -16,6 +16,7 @@ use super::side::{Match, Phase};
 use super::{Sport, Task};
 use crate::floor::{Direction, Position};
 use crate::furniture::{Freeze, Goods, ItemId, Nature, TeamColour};
+use crate::room::feat::Step;
 use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::Who;
@@ -205,7 +206,7 @@ impl<C: Client> Room<C> {
         for visit in out {
             // They lose once more what it costs to be hit.
             let points = self.settings.freeze.for_hit.saturating_neg();
-            self.games.freeze.game.score(visit, points);
+            self.score_in_freeze(visit, points);
             self.discharge(visit, Sport::Freeze);
             self.send_out(visit);
         }
@@ -290,18 +291,27 @@ impl<C: Client> Room<C> {
         if !results.scores.is_empty() {
             self.ledger.enter(Entry::Scored(results));
         }
+        self.count_round(Sport::Freeze);
+        let now = self.wired.seconds();
         let game = &mut self.games.freeze.game;
-        game.phase = Phase::Idle;
+        game.end(now);
         let winners = game.winners();
         let players = game.teams.iter().flat_map(|(colour, team)| {
             let has_won = winners.contains(colour);
             let members = team.members.iter();
-            members.map(move |player| (player.visit, has_won && player.score > 0))
+            members.map(move |&player| (player, has_won && player.score > 0))
         });
-        for (visit, waves) in players.collect::<Vec<_>>() {
+        for (player, has_won) in players.collect::<Vec<_>>() {
+            let visit = player.visit;
             self.let_walk(Who::Visitor(visit));
-            if waves && let Some(unit) = self.visitor(visit).map(|v| v.unit.id()) {
-                self.tell(packet::action(unit, WAVE));
+            if has_won {
+                self.feat(player.user, "FreezeWinner", Step::By(player.score));
+                if let Some(unit) = self.visitor(visit).map(|v| v.unit.id()) {
+                    self.tell(packet::action(unit, WAVE));
+                }
+            }
+            if player.score > 0 {
+                self.feat(player.user, "FreezePlayer", Step::By(1));
             }
         }
         self.share_among_gates();
@@ -472,14 +482,14 @@ impl<C: Client> Room<C> {
             let Some((colour, mut fighter)) = self.fighter(visit) else {
                 continue;
             };
-            let game = &mut self.games.freeze.game;
+            let game = &self.games.freeze.game;
             // One that bursts after the round is over hits nobody.
             if game.phase != Phase::Running || !fighter.may_be_hit() {
                 continue;
             }
             let rules = self.settings.freeze;
             let is_own = game.team_of(by) == Some(colour);
-            game.score(
+            self.score_in_freeze(
                 by,
                 if is_own {
                     rules.for_hit.saturating_neg()
@@ -494,7 +504,16 @@ impl<C: Client> Room<C> {
                 unit.allow_walking(false);
             }
             self.show_fighter(visit);
+            if visit != by {
+                self.feat_of(visit, "EsA", 1);
+            }
         }
+    }
+
+    /// Somebody has scored, or lost some of it. What they score counts for them at once.
+    fn score_in_freeze(&mut self, visit: VisitId, points: i32) {
+        self.games.freeze.game.score(visit, points);
+        self.feat_of(visit, "FreezePlayer", points);
     }
 
     fn tell_lives(&mut self, visit: VisitId, fighter: Fighter) {
@@ -514,7 +533,7 @@ impl<C: Client> Room<C> {
         let what = if is_in { self.chance.below(6) + 2 } else { 1 };
         let state = format!("{what}{:03}", ring * BREAKS_LATER);
         self.put_in(block, state);
-        self.games.freeze.game.score(by, rules.for_block);
+        self.score_in_freeze(by, rules.for_block);
         true
     }
 
@@ -535,7 +554,7 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.set_state(block, state);
         self.show_anew(block);
         let rules = self.settings.freeze;
-        self.games.freeze.game.score(visit, rules.for_finding);
+        self.score_in_freeze(visit, rules.for_finding);
         let lives = fighter.lives;
         if what == *HELPS.end() {
             // They only look shielded once something else about them changes.
@@ -546,5 +565,6 @@ impl<C: Client> Room<C> {
         if fighter.lives != lives {
             self.tell_lives(visit, fighter);
         }
+        self.feat_of(visit, "FreezePowerUp", 1);
     }
 }

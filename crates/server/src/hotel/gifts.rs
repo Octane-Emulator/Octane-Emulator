@@ -6,7 +6,7 @@
 use std::hash::{BuildHasher, RandomState};
 
 use polaris_game::furniture::Gift;
-use polaris_game::{Item, ItemId};
+use polaris_game::{Item, ItemId, Step};
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
@@ -394,7 +394,14 @@ impl Hotel {
                         guest.gave_at = now.seconds();
                     }
                 }
+                let is_for_another = order.user != parcel.to;
+                if is_for_another {
+                    self.achieve(order.user, "GiftGiver", Step::By(1));
+                }
                 self.deliver(parcel, furniture, now);
+                if is_for_another {
+                    self.achieve(parcel.to, "GiftReceiver", Step::By(1));
+                }
                 if let Some(id) = giver {
                     let offer = self.shop.offer(Wing::Normal, order.offer);
                     let done = offer.map_or_else(notice::done, |offer| {
@@ -555,6 +562,9 @@ impl Hotel {
             let days = self.texts.say("generic.days", "days");
             let text = format!("{received} HC ({} {days})", joining.bill.days);
             self.tell(id, notice::gift_notice(true, &text));
+        }
+        if joining.payer != joining.user {
+            self.achieve(joining.payer, "GiftGiver", Step::By(1));
         }
         if let Some(id) = giver {
             self.tell(id, notice::done());

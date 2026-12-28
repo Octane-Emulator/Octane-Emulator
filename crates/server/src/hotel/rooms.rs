@@ -16,7 +16,7 @@ use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Jukebox, Layout, Loan,
-    Needs, Pace, Plant, RollerRules, Room, Rules, Settings, VisitId, WiredRules,
+    Needs, Pace, Plant, RollerRules, Room, Rules, Settings, Step, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -640,6 +640,8 @@ impl Hotel {
         // Where they may not hurry they stop doing so, for good.
         guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
 
+        let is_new_to_them = guest.been_in.insert(room.id) && room.owner_id != user;
+
         let by = guest.comes_by.take().filter(|(to, _)| *to == room.id);
         // What they have on by a command goes before what they have.
         let worn = guest.closet.worn().filter(|_| guest.effect == 0);
@@ -656,11 +658,7 @@ impl Hotel {
             understands: guest.understands,
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
-            muted_until: open
-                .mutes
-                .get(&guest.account.id)
-                .copied()
-                .unwrap_or_default(),
+            muted_until: open.mutes.get(&user).copied().unwrap_or_default(),
             pace: if guest.walks_fast {
                 Pace::Fast
             } else {
@@ -671,6 +669,9 @@ impl Hotel {
         };
         self.tell_room(room.id, Command::Enter(Box::new(arrival)));
         self.tell_friends(id);
+        if is_new_to_them {
+            self.achieve(user, "RoomEntry", Step::By(1));
+        }
     }
 
     /// Opens a room with this in it.

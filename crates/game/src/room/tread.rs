@@ -132,6 +132,7 @@ impl<C: Client> Room<C> {
             Tread::Exercise => {
                 self.dress_up(who, id, effect);
                 self.work_out(who, id);
+                self.begin_workout(who, id);
             }
             Tread::Trap => self.snare(who, id, before),
             Tread::Slope => self.slide(who),

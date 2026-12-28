@@ -272,6 +272,9 @@ impl Hotel {
         }
         self.hand_keys(id, now);
         self.tell_changed(id, now);
+        if is_new {
+            self.count_months(id, now);
+        }
     }
 
     /// When it is next looked who is out of the club.

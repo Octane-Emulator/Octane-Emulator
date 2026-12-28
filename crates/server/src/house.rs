@@ -13,7 +13,8 @@ use polaris_game::furniture::wired::{FormLimits, Lastings, TableLimits};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
 use polaris_game::{
-    BanzaiRules, FreezeRules, IdleRules, LinkRules, MusicRules, PlantRules, mystery_colour,
+    BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, MusicRules, PlantRules,
+    mystery_colour,
 };
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
@@ -205,6 +206,10 @@ pub struct House {
     pub talkers: BTreeMap<String, TalkManner>,
     /// How many squares away such furniture hears people.
     pub furniture_hears: i32,
+    /// What is settled about what counts for people in rooms.
+    pub feats: FeatRules,
+    /// What it counts for to be in the club.
+    pub club_achievement: String,
     /// The equipment to work out on, by name, on which one faces whichever way one likes.
     pub turns_freely: BTreeSet<String>,
     /// How many cycles somebody may have rollers rest between two turns.
@@ -322,6 +327,8 @@ impl House {
             traps: traps(settings),
             talkers: talkers(settings),
             furniture_hears: settings.number("furniture.talking.range", 0),
+            feats: feats(settings),
+            club_achievement: settings.text("subscriptions.hc.achievement", "VipHC"),
             turns_freely: turns_freely(settings),
             slowest_rollers: settings.number("hotel.rollers.speed.maximum", 100),
             adverts: AdvertCare {
@@ -469,6 +476,16 @@ fn music(settings: &Settings) -> MusicRules {
         holds: settings.number("hotel.jukebox.limit.normal", 10),
         large_holds: settings.number("hotel.jukebox.limit.large", 20),
         is_for_owner: settings.flag("hotel.jukebox.owner.only.enabled", false),
+    }
+}
+
+/// What is settled about what counts for people in rooms.
+fn feats(settings: &Settings) -> FeatRules {
+    let equipment = settings.named("hotel.furni.gym.achievement.");
+    let workouts = equipment.map(|(name, setting)| (name, settings.text(setting, "")));
+    FeatRules {
+        workouts: workouts.collect(),
+        counts_hosting: settings.flag("hotel.rooms.deco_hosting", false),
     }
 }
 

@@ -13,6 +13,7 @@ use polaris_server::purse::{Currency, Purse};
 use polaris_server::sample;
 use polaris_server::shop::{Assortment, Good, ShopCare, StoredEdition, StoredOffer, StoredPage};
 
+use crate::achievements::count;
 use crate::memory::Tables;
 use crate::people::*;
 use crate::world::{Client, World, number};
@@ -346,7 +347,11 @@ async fn an_effect_is_as_somebody_is_drawn() {
 
 #[tokio::test]
 async fn bots_and_pets_are_bought_with_their_names() {
-    let world = World::open(quick(), shop).await;
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        count(tables, &["PetLover"]);
+    })
+    .await;
     let mut one = world.log_in(1).await;
     buy(&mut one, 1, 6, "", 1).await;
     one.until(BOUGHT).await;
@@ -372,6 +377,9 @@ async fn bots_and_pets_are_bought_with_their_names() {
         assert_eq!((kind.as_str(), gender.as_str()), ("bartender", "F"));
         assert_eq!(tables.pets.values().next().unwrap().1.pet.name, "Rexy");
     });
+    world
+        .keeps(|tables| tables.achieved.of(1, "PetLover"), 1)
+        .await;
 }
 
 #[tokio::test]
@@ -489,6 +497,7 @@ async fn somebody_asks_about_a_pet_before_they_buy_it() {
 async fn a_disc_has_the_song_on_it_that_the_offer_names() {
     let world = World::open(quick(), |tables| {
         shop(tables);
+        count(tables, &["MusicCollector"]);
         tables.catalogue[0].make = Make::Disc;
         tables.assortment.offers[0].details = "tune".to_owned();
         tables.songs = vec![Song {
@@ -514,4 +523,6 @@ async fn a_disc_has_the_song_on_it_that_the_offer_names() {
     assert!(numbers[0] <= 31 && numbers[1] <= 12 && numbers[2] > 2000);
 
     world.change(|tables| assert_eq!(tables.has(1, -1), 97));
+    let discs = |tables: &Tables| tables.achieved.of(1, "MusicCollector");
+    world.keeps(discs, 1).await;
 }

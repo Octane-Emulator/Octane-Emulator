@@ -272,6 +272,8 @@ pub enum Nature {
     RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
+    /// A hole in the floor.
+    BlackHole,
     /// A Link, which wired sends things through to others in the same room or elsewhere.
     Link,
     /// A piece of a totem.
@@ -644,6 +646,7 @@ impl Nature {
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
             "room_o_matic" => Self::RoomMaker,
             "antenna" => Self::Antenna,
+            "blackhole" => Self::BlackHole,
             "wf_link" => Self::Link,
             "totem_head" => Self::Totem(Totem::Head),
             "totem_leg" => Self::Totem(Totem::Legs),

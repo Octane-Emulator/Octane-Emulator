@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use polaris_game::{Command, Step};
+use polaris_game::{Command, Feat, Step};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -20,6 +20,8 @@ use crate::store::StoreError;
 
 /// How often it is counted how long people have been here.
 const BETWEEN_COUNTS: Duration = Duration::from_secs(5 * 60);
+
+const A_MINUTE: i32 = 60;
 
 /// How long somebody has been here in all, in minutes.
 const TIME_HERE: &str = "AllTimeHotelPresence";
@@ -35,6 +37,13 @@ pub struct Achieved {
 /// When it is counted again how long people have been here.
 pub(super) fn next_count(now: Instant) -> Instant {
     now.checked_add(BETWEEN_COUNTS).unwrap_or(now)
+}
+
+/// How many minutes are full with so many seconds more. What is left over is kept.
+fn full_minutes(kept: &mut i32, seconds: i32) -> i32 {
+    let all = kept.saturating_add(seconds);
+    *kept = all.rem_euclid(A_MINUTE);
+    all.div_euclid(A_MINUTE)
 }
 
 impl Hotel {
@@ -61,6 +70,62 @@ impl Hotel {
         };
         if achievement.is_open() && !comes_to_nothing && !achievement.is_done(known) {
             self.count(user, achievement, Due::Now(step));
+        }
+    }
+
+    /// Something was done in a room that counts for somebody.
+    pub(super) fn did(&mut self, feat: &Feat) {
+        if feat.waits || self.connections.contains_key(&feat.user) {
+            self.achieve(feat.user, &feat.name, feat.step);
+        }
+    }
+
+    /// Somebody has skated. Each minute counts, and what is left over is kept for the next time.
+    pub(super) fn skated_for(&mut self, user: i32, name: &'static str, seconds: i32) {
+        let kept = self.skated.entry((user, name)).or_default();
+        let minutes = full_minutes(kept, seconds);
+        self.achieve(user, name, Step::By(minutes));
+    }
+
+    /// Whoever is on this connection has done something once.
+    pub(super) fn achieve_once(&mut self, id: ConnectionId, name: &str) {
+        if let Some(user) = self.user_on(id) {
+            self.achieve(user, name, Step::By(1));
+        }
+    }
+
+    /// Somebody has done what only their client knows of. Each of these counts once, for the client may say it again and
+    /// again.
+    pub(super) fn has_seen(&mut self, id: ConnectionId, names: &[&str]) {
+        if let Some(user) = self.user_on(id) {
+            for name in names {
+                self.achieve(user, name, Step::UpTo(1));
+            }
+        }
+    }
+
+    /// Counts how many friends somebody has. The first time it only counts that they have been looked at.
+    pub(super) fn count_friends(&mut self, id: ConnectionId) {
+        const FRIENDS: &str = "FriendListSize";
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        let account = &guest.account;
+        let friends = if account.progress.with(FRIENDS) > 0 {
+            i32::try_from(account.friends.friends.len()).unwrap_or(i32::MAX)
+        } else {
+            1
+        };
+        self.achieve(account.id, FRIENDS, Step::UpTo(friends));
+    }
+
+    /// Counts for how many months somebody has been in the club.
+    pub(super) fn count_months(&mut self, id: ConnectionId, now: Moment) {
+        let name = self.house.club_achievement.clone();
+        if let Some(guest) = self.guest(id) {
+            let months = guest.account.club.gifts(now.seconds());
+            let months = i32::try_from(months).unwrap_or(i32::MAX);
+            self.achieve(guest.account.id, &name, Step::UpTo(months));
         }
     }
 
@@ -224,6 +289,8 @@ impl Hotel {
             }
         }
         self.count_time_of(id, now);
+        self.count_months(id, now);
+        self.count_friends(id);
     }
 
     /// Counts how long everybody has been here, if that has not been done for a while.
@@ -245,5 +312,17 @@ impl Hotel {
         let seconds = guest.account.progress.seconds_here.saturating_add(here);
         let minutes = i32::try_from(seconds.div_euclid(60)).unwrap_or(i32::MAX);
         self.achieve(guest.account.id, TIME_HERE, Step::UpTo(minutes));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::full_minutes;
+
+    #[test]
+    fn what_is_left_of_a_minute_counts_the_next_time() {
+        let mut kept = 0;
+        let minutes = [50, 9, 1, 185, 55].map(|seconds| full_minutes(&mut kept, seconds));
+        assert_eq!((minutes, kept), ([0, 0, 1, 3, 1], 0));
     }
 }

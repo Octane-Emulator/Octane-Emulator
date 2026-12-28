@@ -8,8 +8,8 @@ use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Keys, Layout, Ledger,
-    Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Understanding, VisitId, Voice,
-    WiredPass,
+    Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Step, Understanding, VisitId,
+    Voice, WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, Tick};
@@ -59,9 +59,14 @@ impl Client for Ear {
 
 /// A ledger that keeps what is entered.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Pages(Arc<Mutex<Vec<Entry>>>);
+pub(super) struct Pages(Arc<Mutex<Vec<Entry>>>, Arc<Mutex<Vec<String>>>);
 
 impl Pages {
+    /// What somebody has got further with since last asked, as `who name how far`.
+    pub(super) fn take_feats(&self) -> Vec<String> {
+        std::mem::take(&mut *self.1.lock().unwrap())
+    }
+
     /// What was entered since last asked, in a room with nothing but bots in it.
     pub(super) fn take(&self) -> Vec<BotEntry> {
         let entries = std::mem::take(&mut *self.0.lock().unwrap());
@@ -93,7 +98,20 @@ impl Pages {
 
 impl Ledger for Pages {
     fn enter(&self, entry: Entry) {
-        self.0.lock().unwrap().push(entry);
+        let feat = match &entry {
+            Entry::Feat(feat) => {
+                let (user, name) = (feat.user, &feat.name);
+                let step = match feat.step {
+                    Step::By(more) => format!("+{more}"),
+                    Step::UpTo(all) => format!("={all}"),
+                };
+                let waits = if feat.waits { "" } else { " if here" };
+                format!("{user} {name} {step}{waits}")
+            }
+            Entry::Skated(user, name, seconds) => format!("{user} {name} {seconds}s"),
+            _ => return self.0.lock().unwrap().push(entry),
+        };
+        self.1.lock().unwrap().push(feat);
     }
 }
 

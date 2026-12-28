@@ -7,6 +7,7 @@
 use super::ball::Roll;
 use crate::floor::{Direction, Position};
 use crate::furniture::{FloorItem, Football, ItemId, Nature, TeamColour};
+use crate::room::feat::Step;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::Who;
 use crate::room::{Room, packet};
@@ -171,6 +172,7 @@ impl<C: Client> Room<C> {
         let goal = arrangement.top(to, Some(id));
         let goal = goal.filter(|goal| Some(goal.item.id) != was_over);
         if let Some(colour) = goal.and_then(is_goal) {
+            self.count_goal(roll.by);
             if let Some(unit) = self.unit_of(roll.by).map(crate::walking::Unit::id) {
                 self.tell(packet::action(unit, WAVE));
             }
@@ -185,6 +187,16 @@ impl<C: Client> Room<C> {
             FAST
         } else {
             SLOW
+        }
+    }
+
+    /// Somebody has scored, which counts for the owner of the room as well.
+    fn count_goal(&self, by: Who) {
+        let Who::Visitor(visit) = by else { return };
+        let owner = self.settings.owner.id;
+        self.feat_of(visit, "FootballGoalScored", 1);
+        if self.visitor(visit).is_some_and(|by| by.profile.id != owner) {
+            self.feat(owner, "FootballGoalScoredInRoom", Step::By(1));
         }
     }
 

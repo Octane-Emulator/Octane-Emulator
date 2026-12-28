@@ -128,6 +128,7 @@ impl<C: Client> Room<C> {
         if is_box(&placed.item) {
             self.offer_box(visit, placed.item.id);
         }
+        self.count_furniture(&placed.item);
         Ok(())
     }
 
@@ -156,6 +157,9 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.hang(placed);
         if is_dimmer {
             self.light_anew(id);
+        }
+        if let Some(hung) = self.ground.arrangement.wall_item(id) {
+            self.count_furniture(&hung.item);
         }
         Ok(())
     }

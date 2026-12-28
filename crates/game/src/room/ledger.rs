@@ -147,6 +147,8 @@ pub enum Entry {
     Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
     /// Somebody has done something that is counted for them.
     Feat(Feat),
+    /// This user has skated for so many seconds, of which each minute counts for this.
+    Skated(i32, &'static str, i32),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

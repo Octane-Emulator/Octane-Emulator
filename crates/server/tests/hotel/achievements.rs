@@ -37,6 +37,13 @@ pub(crate) fn achievement(id: i32, name: &str, levels: &[(i32, i32)]) -> Achieve
     }
 }
 
+/// Has the hotel count these, of which nobody ever gets to a level.
+pub(crate) fn count(tables: &mut Tables, names: &[&str]) {
+    let counted = (100..).zip(names);
+    let counted = counted.map(|(id, name)| achievement(id, name, &[(10_000, 0)]));
+    tables.achieved.achievements.extend(counted);
+}
+
 fn days(tables: &mut Tables) {
     rooms(tables);
     tables.achieved.achievements = vec![
@@ -218,4 +225,84 @@ async fn staff_can_have_it_read_again() {
     one.say(219, |_| {}).await;
     let all = one.until(ALL).await;
     assert_eq!(PacketReader::new(&all).read_i32().unwrap(), 1);
+}
+
+/// Says that somebody has done this in their client.
+async fn did(client: &mut Client, what: [&str; 3]) {
+    client
+        .say(3457, |body| {
+            for word in what {
+                body.write_string(word).unwrap();
+            }
+        })
+        .await;
+}
+
+#[tokio::test]
+async fn what_somebody_has_seen_in_their_client_counts_once() {
+    let names = ["SafetyQuizGraduate", "SelfModForumCanReadSeen"];
+    let world = World::with(|tables| {
+        rooms(tables);
+        count(tables, &names);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    for what in [
+        ["Quiz", "7", ""],
+        ["", "", "forum.can.read.seen"],
+        ["", "", "forum.can.read.seen"],
+        ["Quiz", "8", "something.else"],
+    ] {
+        did(&mut one, what).await;
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    }
+    let far = |tables: &Tables| names.map(|name| tables.achieved.of(1, name));
+    world.keeps(far, [1, 1]).await;
+}
+
+#[tokio::test]
+async fn a_room_of_somebody_else_counts_the_first_time() {
+    let world = World::with(|tables| {
+        rooms(tables);
+        count(tables, &["RoomEntry", "RoomDecoFurniCount"]);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let mut two = world.log_in(2).await;
+    for room in [1, 2, 1, 2] {
+        one.go_to(room).await;
+        two.go_to(room).await;
+    }
+    let been = |tables: &Tables| [1, 2].map(|user| tables.achieved.of(user, "RoomEntry"));
+    world.keeps(been, [1, 2]).await;
+}
+
+#[tokio::test]
+async fn coming_in_counts_friends_and_months_in_the_club() {
+    let world = World::with(|tables| {
+        rooms(tables);
+        count(tables, &["FriendListSize", "VipHC"]);
+        for user in [1, 2] {
+            with(tables, user, |account| {
+                for friend in 3..=6 {
+                    let friend = polaris_server::friend::Friend::new(&sample::account(friend));
+                    account.friends.friends.insert(friend.id, friend);
+                }
+                account.club.before = 40 * 86_400;
+            });
+        }
+        let friends = (2, "FriendListSize".to_owned());
+        tables.achieved.progress.insert(friends, 2);
+    })
+    .await;
+    let _one = world.log_in(1).await;
+    let _two = world.log_in(2).await;
+    let far = |tables: &Tables| {
+        [1, 2].map(|user| {
+            let of = |name| tables.achieved.of(user, name);
+            [of("FriendListSize"), of("VipHC")]
+        })
+    };
+    // The first time it only counts that somebody has friends at all, or might.
+    world.keeps(far, [[1, 2], [4, 2]]).await;
 }

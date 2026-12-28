@@ -56,7 +56,8 @@ impl Hotel {
             Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
             Entry::TouchedPole(visit) => self.explain_pole(visit),
             Entry::Dressed(visit, figure) => self.dressed(visit, figure),
-            Entry::Feat(feat) => self.achieve(feat.user, &feat.name, feat.step),
+            Entry::Feat(feat) => self.did(&feat),
+            Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
             Entry::Kitted(visit, figure, is_own) => self.kitted(visit, figure, is_own),
             Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
             Entry::Objected(visit, why) => self.objected(visit, why, now),
@@ -195,6 +196,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Objected(..)
         | Entry::KickWars(_)
         | Entry::Feat(_)
+        | Entry::Skated(..)
         | Entry::Unwrapped(..)
         | Entry::Broken(_)
         | Entry::Endowed(..)

@@ -123,7 +123,7 @@ impl Hotel {
             .note(key(user), "whom they scratched", move |store| {
                 store.keep_pet_respects(user, left)
             });
-        self.tell_room(room, Command::PetScratched(pet));
+        self.tell_room(room, Command::PetScratched(pet, user));
     }
 
     /// Somebody calls a pet of theirs something else, wherever it is.

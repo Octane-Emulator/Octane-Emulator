@@ -42,12 +42,16 @@ fn stable(horse: Pet, things: Vec<FloorItem>) -> Room<Ear> {
 
 fn stable_with(settings: Settings, horse: Pet, things: Vec<FloorItem>) -> Room<Ear> {
     let (room, _) = furnished(settings, Arrangement::new(things, [], false));
-    room.with_pets([Lodging {
+    room.with_pets([above_the_door(horse)])
+}
+
+fn above_the_door(horse: Pet) -> Lodging {
+    Lodging {
         pet: horse,
         position: at(0, 0),
         height: 0.0,
         facing: Direction::East,
-    }])
+    }
 }
 
 fn ride(room: &mut Room<Ear>, visit: VisitId) {
@@ -325,6 +329,20 @@ fn a_horse_jumps_over_a_fence_that_it_comes_straight_at() {
             vec![],
         ]
     );
+}
+
+#[test]
+fn a_jump_counts_for_the_rider_unless_the_bar_is_knocked() {
+    let things = Arrangement::new(vec![fence()], [], false);
+    let (room, pages) = furnished(Settings::default(), things);
+    let mut room = room.with_pets([above_the_door(horse(false, true))]);
+    let (one, ear) = rider(&mut room);
+    for (to, jumps) in [(at(4, 0), 1), (at(0, 0), 1)] {
+        room.apply(Command::Walk(one, to));
+        cycles(&mut room, &ear, 10);
+        let right = ["1 HorseConsecutiveJumpsCount +1", "1 HorseJumping +1"].repeat(jumps);
+        assert_eq!(pages.take_feats(), right);
+    }
 }
 
 #[test]

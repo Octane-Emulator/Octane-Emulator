@@ -1,6 +1,6 @@
 //! Teams, what they have scored, and whether a round is going on.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::furniture::TeamColour;
 use crate::room::visitor::VisitId;
@@ -9,7 +9,7 @@ use crate::room::visitor::VisitId;
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Player {
     pub(super) visit: VisitId,
-    user: i32,
+    pub(super) user: i32,
     pub(super) score: i32,
 }
 
@@ -67,6 +67,10 @@ pub(super) struct Match {
     pub(super) phase: Phase,
     /// When the last round began, in seconds since 1970.
     began: i32,
+    /// When the last round was over.
+    ended: i32,
+    /// Those who were in a team when it began, and have been since.
+    from_the_start: BTreeSet<i32>,
     pub(super) teams: BTreeMap<TeamColour, Team>,
     /// Whether the room has it: since somebody came through one of its gates, or a clock was started.
     pub(super) is_known: bool,
@@ -102,8 +106,9 @@ impl Match {
         });
     }
 
-    /// Somebody leaves their team, if they are in one. While a round goes on it keeps what they have scored.
-    pub(super) fn leave(&mut self, visit: VisitId) -> bool {
+    /// Somebody leaves their team, if they are in one. While a round goes on it keeps what they have scored. Gives back
+    /// who they are if they have played the last round to its end.
+    pub(super) fn leave(&mut self, visit: VisitId) -> Option<i32> {
         let is_on = self.is_on();
         for team in self.teams.values_mut() {
             let mut members = team.members.iter();
@@ -112,10 +117,17 @@ impl Match {
                 if is_on {
                     team.own = team.own.saturating_add(left.score);
                 }
-                return true;
+                let was_there = self.from_the_start.remove(&left.user);
+                return (was_there && self.ended > self.began).then_some(left.user);
             }
         }
-        false
+        None
+    }
+
+    /// What everybody has scored in all.
+    pub(super) fn played_points(&self) -> i32 {
+        let players = self.teams.values().flat_map(|team| &team.members);
+        players.fold(0, |points, player| points.saturating_add(player.score))
     }
 
     /// Somebody has scored, or lost some of it. Nobody has less than nothing.
@@ -130,7 +142,15 @@ impl Match {
     pub(super) fn begin(&mut self, now: i32) {
         self.phase = Phase::Running;
         self.began = now;
+        let players = self.teams.values().flat_map(|team| &team.members);
+        self.from_the_start = players.map(|player| player.user).collect();
         self.reset();
+    }
+
+    /// The round is over at this time.
+    pub(super) const fn end(&mut self, now: i32) {
+        self.phase = Phase::Idle;
+        self.ended = now;
     }
 
     /// Everybody has scored nothing.

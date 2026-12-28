@@ -2,6 +2,7 @@
 
 use super::living::Clock;
 use super::obeying::Memory;
+use super::species::{GNOME, LEPRECHAUN};
 use super::{Condition, Lodging, Pet, PetEntry, PetId, Vocal, packet};
 use crate::floor::{Direction, Position, height};
 use crate::furniture::ItemId;
@@ -125,6 +126,10 @@ pub(super) enum News {
     Learnt(i32),
     /// It has come to its next level.
     Grew,
+    /// It has eaten so much.
+    Fed(i32),
+    /// It has drunk so much.
+    Drank(i32),
     /// It would be one too many that plays football, as whoever asked it hears.
     IsOneTooMany(VisitId),
     /// It has changed the state of a piece of furniture.
@@ -373,6 +378,23 @@ impl<C: Client> Room<C> {
             .collect()
     }
 
+    /// The owner of a gnome or a leprechaun gets further with it. Whether it is either.
+    pub(super) fn feat_of_dwarf(
+        &self,
+        pet: &Pet,
+        gnome: &'static str,
+        leprechaun: &'static str,
+        times: i32,
+    ) -> bool {
+        let name = match pet.species.number {
+            GNOME => gnome,
+            LEPRECHAUN => leprechaun,
+            _ => return false,
+        };
+        self.feat_if_here(pet.owner.id, name, times);
+        true
+    }
+
     /// Tells the room, and the hotel, what a pet has done.
     fn pass_on(&self, id: PetId, news: News) {
         let Some(companion) = self.companion(id) else {
@@ -386,7 +408,15 @@ impl<C: Client> Room<C> {
                 self.tell(packet::grown(id, unit, pet.level()));
                 let lodging = Box::new(companion.lodging());
                 self.ledger.enter(Entry::Pet(PetEntry::Grew(lodging)));
+                self.feat_if_here(pet.owner.id, "PetLevelUp", 1);
+                self.feat_of_dwarf(pet, "GnomeLevelUp", "LeprechaunLevelUp", 1);
             }
+            News::Fed(amount) => {
+                if !self.feat_of_dwarf(pet, "GnomeFeeding", "LeprechaunFeeding", amount) {
+                    self.feat_if_here(pet.owner.id, "PetFeeding", amount);
+                }
+            }
+            News::Drank(amount) => self.feat_if_here(pet.owner.id, "PetFeeding", amount),
             News::IsOneTooMany(visit) => {
                 self.ledger
                     .enter(Entry::Objected(visit, Objection::PetsPlayAlready));

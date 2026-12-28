@@ -65,7 +65,7 @@ fn on_the_field(heard: Vec<String>) -> Vec<String> {
 
 #[test]
 fn a_snowball_bursts_after_two_seconds_and_freezes_whoever_threw_it_as_well() {
-    let (mut room, _) = field(things(), FreezeRules::default());
+    let (mut room, pages) = field(things(), FreezeRules::default());
     let (one, ear) = red(&mut room);
     throw(&mut room, one, MIDDLE);
     // There is one already, and they have no other.
@@ -98,6 +98,7 @@ fn a_snowball_bursts_after_two_seconds_and_freezes_whoever_threw_it_as_well() {
         ]
     );
     assert_eq!(on_the_field(hear(&mut room, &ear, 10)), ["0 wears 40"]);
+    assert_eq!(pages.take_feats(), [""; 0], "it counts for nobody");
 }
 
 #[test]
@@ -169,6 +170,16 @@ fn whoever_is_hit_three_times_is_out_and_is_taken_to_an_exit() {
     assert_eq!(round.game, "polaris.hotel.games.freeze.FreezeGame");
     let scores: Vec<_> = round.scores.iter().map(|s| (s.user, s.score)).collect();
     assert_eq!(scores, [(1, 30)]);
+    let feats = pages.take_feats();
+    let hits = ["1 FreezePlayer +10", "2 EsA +1"].repeat(3);
+    assert_eq!(feats[..6], hits);
+    let end = [
+        "0 GameAuthorExperience +30 if here",
+        "1 GamePlayerExperience +1",
+        "1 FreezeWinner +30",
+        "1 FreezePlayer +1",
+    ];
+    assert_eq!(feats[6..], end);
 }
 
 /// The middle of the field with a block on it, and somebody beside that.

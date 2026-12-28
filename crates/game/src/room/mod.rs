@@ -98,7 +98,7 @@ pub use command::{Arrival, BotRule, Command, Placement, Purpose};
 pub use cracking::Broken;
 pub use curios::Endowment;
 pub use dimming::Dimming;
-pub use feat::{Feat, Step};
+pub use feat::{Feat, FeatRules, Step};
 pub use games::{BanzaiRules, FreezeRules, Results, Score};
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
@@ -286,6 +286,7 @@ pub struct Room<C> {
     games: games::Games,
     /// What is to be done at some moment that need not be the beginning of a cycle.
     timetable: timetable::Timetable,
+    tally: feat::Tally,
     /// What is told of people at the end of the cycle, after where everybody is, each by itself.
     afterwards: Vec<StatusRecord>,
     /// How long until the pets are written down again.
@@ -350,6 +351,7 @@ impl<C: Client> Room<C> {
             fences: fence::Fences::default(),
             games: games::Games::default(),
             timetable: timetable::Timetable::default(),
+            tally: feat::Tally::default(),
             afterwards: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
@@ -916,7 +918,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::MovePet(visit, pet, to, facing) => self.move_pet(visit, pet, to, facing),
             Command::TakePet(visit, pet, licence) => self.take_pet(visit, pet, licence),
             Command::ScratchPet(visit, pet) => self.approach_pet(visit, pet, Act::Scratch(pet)),
-            Command::PetScratched(pet) => self.scratch_pet(pet),
+            Command::PetScratched(pet, by) => self.scratch_pet(pet, by),
             Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
             Command::PutAway(visit) => self.put_away(visit),
             Command::HandTo(visit, user) => self.go_to_give(visit, user),
@@ -948,6 +950,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_rents(cycles);
         self.run_signs(cycles);
         self.run_music();
+        self.run_tally(cycles);
         self.run_screens();
         self.tend_plants();
         self.run_rollers(cycles);

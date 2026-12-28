@@ -65,13 +65,22 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
 /// What it takes to break some pieces, and what is in them. What the table gives last of a piece counts, as an
 /// old hotel may have several rows of one.
 fn cracks(conn: &mut Conn) -> Result<HashMap<i32, Cracks>, StoreError> {
-    type Row = (i32, i32, String, i32, Option<i32>, Option<String>);
+    type Row = (
+        i32,
+        i32,
+        String,
+        i32,
+        Option<i32>,
+        Option<String>,
+        String,
+        String,
+    );
     let rows: Vec<Row> = conn.exec(
-        "SELECT item_id, count, prizes, required_effect, subscription_duration, subscription_type \
-         FROM items_crackable",
+        "SELECT item_id, count, prizes, required_effect, subscription_duration, subscription_type, \
+         achievement_tick, achievement_cracked FROM items_crackable",
         (),
     )?;
-    let cracks = |(item, blows, prizes, costume, days, club): Row| {
+    let cracks = |(item, blows, prizes, costume, days, club, each, last): Row| {
         let club = match club.as_deref() {
             Some("hc") => Some(Membership::Club),
             Some("bc") => Some(Membership::Builders),
@@ -82,6 +91,7 @@ fn cracks(conn: &mut Conn) -> Result<HashMap<i32, Cracks>, StoreError> {
             costume,
             prizes: Cracks::prizes(&prizes),
             membership: club.zip(days),
+            counts_for: (each, last),
         };
         (item, cracks)
     };

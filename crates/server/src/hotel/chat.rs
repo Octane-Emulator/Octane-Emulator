@@ -18,6 +18,9 @@ const NEVER_FLOODS: &str = "acc_chat_no_flood";
 /// Whoever holds this is not ignored, unless the hotel lets its staff be.
 const NOT_IGNORED: &str = "acc_unignorable";
 
+/// What it counts for to ignore somebody.
+const IGNORES: &str = "SelfModIgnoreSeen";
+
 impl Hotel {
     /// Somebody says something in the room they are in.
     ///
@@ -269,7 +272,7 @@ impl Hotel {
         let (told, no_longer) = match guest.account.chat.ignore(other) {
             Ignored::Already => {
                 session.send(ignoring(other, Ignoring::Begun));
-                return;
+                return self.achieve_once(id, IGNORES);
             }
             Ignored::Newly => (Ignoring::Begun, None),
             Ignored::InPlaceOf(first) => (Ignoring::BegunInPlaceOfAnother, Some(first)),
@@ -279,6 +282,7 @@ impl Hotel {
             store.ignore(user, other, no_longer)
         });
         self.prick_ears(id);
+        self.achieve_once(id, IGNORES);
     }
 
     /// Whether somebody may be ignored. Of those who are not in the hotel nothing is known, so they may.

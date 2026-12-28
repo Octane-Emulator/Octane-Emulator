@@ -177,6 +177,7 @@ impl Hotel {
             turns_freely: self.house.turns_freely.clone(),
             reserved: self.ranks.reserved_effects(),
             echoes: self.echoes(),
+            feats: self.house.feats.clone(),
         })
     }
 

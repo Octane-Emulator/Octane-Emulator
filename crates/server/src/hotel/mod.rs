@@ -539,6 +539,8 @@ pub struct Hotel {
     raffles: HashMap<i32, buying::Raffle>,
     /// What there is to achieve.
     achievements: Achievements,
+    /// For how many seconds people have skated since that last counted for this.
+    skated: HashMap<(i32, &'static str), i32>,
     /// When it is next counted how long everybody has been here.
     counts_time_at: Instant,
     /// When it is next looked who is out of the club.
@@ -682,6 +684,7 @@ impl Hotel {
             playlists: Arc::default(),
             clothing: knowledge.clothing,
             achievements: knowledge.achievements,
+            skated: HashMap::new(),
             counts_time_at: achievements::next_count(Instant::now()),
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
@@ -1010,6 +1013,7 @@ impl Hotel {
                 self.act(id, |visit| Command::UseAt(visit, item, which));
             }
             Request::Achievements => self.list_achievements(id),
+            Request::Did(names) => self.has_seen(id, &names),
             Request::Music(request) => self.with_music(id, request),
             Request::Effect(request) => self.with_effect(id, request, now),
             Request::Horse(horse, request) => self.with_horse(id, horse, request),

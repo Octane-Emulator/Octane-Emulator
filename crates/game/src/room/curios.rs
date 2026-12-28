@@ -92,6 +92,7 @@ impl<C: Client> Room<C> {
         let state = self.ground.arrangement.item(id).map(|i| i.state.as_str());
         if state == Some(GOING_OFF) {
             self.reload_later(id, lasts);
+            self.feat_of(visit, "FireworksCharger", 1);
         }
     }
 
@@ -112,6 +113,9 @@ impl<C: Client> Room<C> {
             let state = hewn.saturating_add(1).to_string();
             self.ground.arrangement.set_state(id, state);
             self.show_anew(id);
+            if hewn.saturating_add(1) == HEWN {
+                self.feat_of(visit, "ViciousViking", 1);
+            }
         }
     }
 

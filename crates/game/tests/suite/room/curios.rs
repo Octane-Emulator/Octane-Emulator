@@ -119,6 +119,7 @@ fn a_stone_is_hewn_at_by_its_owner_with_a_helmet_until_it_is_done() {
     }
     assert_eq!(shown(&mut room, &ear, 0), ["item 5: 4", "item 5: 5"]);
     assert_eq!(pages.take_all().len(), 0, "it is not written down");
+    assert_eq!(pages.take_feats(), ["1 ViciousViking +1"]);
 }
 
 #[test]
