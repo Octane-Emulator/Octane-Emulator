@@ -128,6 +128,11 @@ impl<T: Belonging> Inventory<T> {
         }
     }
 
+    /// Whether it is known what is in it.
+    pub(crate) const fn is_known(&self) -> bool {
+        matches!(self, Self::Read(_))
+    }
+
     /// One of the things in it, even if it is being put down.
     pub(crate) fn get(&self, id: T::Id) -> Option<&T> {
         match self {

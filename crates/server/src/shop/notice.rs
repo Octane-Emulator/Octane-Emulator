@@ -125,11 +125,19 @@ pub fn done() -> Result<Packet, WriteError> {
 ///
 /// [`WriteError`] when its code is too long to send.
 pub fn badge(badge: &NewBadge) -> Result<Packet, WriteError> {
+    badge_from(badge, "")
+}
+
+/// The same, from somebody.
+///
+/// # Errors
+///
+/// [`WriteError`] when its code or their name is too long to send.
+pub fn badge_from(badge: &NewBadge, giver: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(BADGE);
     packet.write_i32(badge.id);
     packet.write_string(&badge.code)?;
-    // Who gave it to them.
-    packet.write_string("")?;
+    packet.write_string(giver)?;
     let owners = badge.owners.max(1);
     packet.write_i32(owners);
     packet.write_i32(rarity(owners));
@@ -137,11 +145,12 @@ pub fn badge(badge: &NewBadge) -> Result<Packet, WriteError> {
 }
 
 /// How rare a badge is that this many have, as the client counts it.
-const fn rarity(owners: i32) -> i32 {
+pub(crate) const fn rarity(owners: i32) -> i32 {
     match owners {
         1 => 6,
-        2..=3 => 4,
-        4..=6 => 5,
+        // The client calls these legendary, and those after them mythical.
+        2..=3 => 5,
+        4..=6 => 4,
         7..=10 => 3,
         11..=50 => 2,
         _ => 0,
@@ -267,4 +276,15 @@ pub fn drawn(what: &str, draw: Draw) -> Result<Packet, WriteError> {
         Draw::Lost => 1,
     });
     Packet::seal(packet)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rarity;
+
+    #[test]
+    fn a_badge_is_as_rare_as_the_emulator_says() {
+        let owners = [0, 1, 2, 3, 4, 6, 7, 10, 11, 50, 51];
+        assert_eq!(owners.map(rarity), [0, 6, 5, 5, 4, 4, 3, 3, 2, 2, 0]);
+    }
 }

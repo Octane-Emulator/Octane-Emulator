@@ -10,13 +10,19 @@ use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
 use polaris_game::{Definition, Item, ItemId};
 
 use crate::account::{Account, Allowance, Preferences, Rank, Respect};
+use crate::achievement::Progress;
 use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::navigator::Personal;
 use crate::purse::Purse;
+use crate::quest::Pursuits;
 use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
+use crate::soundboard::Pressers;
+use crate::talent::Standing;
+use crate::task::Efforts;
+use crate::track::Journeys;
 
 /// Somebody called `user-<id>`.
 #[must_use]
@@ -39,12 +45,15 @@ pub fn account(id: i32) -> Account {
             most_rooms: 0,
             most_favourites: 0,
             most_friends: 0,
+            sound_pause: 60,
             allowance: Allowance::default(),
             permissions: BTreeMap::new(),
         },
         home_room: 0,
         favourites: Vec::new(),
         clothing: Vec::new(),
+        collected_parts: Vec::new(),
+        recipes: Vec::new(),
         effects: Vec::new(),
         has_seen_the_tour: true,
         backdrop: Backdrop::default(),
@@ -56,6 +65,11 @@ pub fn account(id: i32) -> Account {
         purse: Purse::default(),
         space: (0, 0),
         achievement_score: 0,
+        progress: Progress::default(),
+        quests: Pursuits::default(),
+        efforts: Efforts::default(),
+        journeys: Journeys::default(),
+        talents: Standing::default(),
         respect: Respect::default(),
         joined: 0,
         last_here: 0,
@@ -112,6 +126,8 @@ pub fn room(id: i32) -> RoomRecord {
             floor: "0.0".to_owned(),
             landscape: "0.0".to_owned(),
         },
+        poll: 0,
+        soundboard: Pressers::Off,
         hides_walls: false,
         wall_thickness: 0,
         floor_thickness: 0,
@@ -163,6 +179,7 @@ pub fn article(id: i32) -> Article {
         is_stackable: true,
         is_giftable: true,
         is_of_a_guild: false,
+        is_for_pets: false,
         sort: crate::furniture::Sort::Floor,
         details: String::new(),
         effect: 0,

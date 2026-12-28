@@ -8,9 +8,12 @@ use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
 use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
+use crate::achievement::{Progress, table as achievements};
 use crate::chat::{ChatRecord, table as chat};
 use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
+use crate::collectible::table as collectibles;
+use crate::craft::table as crafts;
 use crate::effect::{Owned, table as effects};
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
@@ -19,8 +22,12 @@ use crate::moderation::records::Sanction;
 use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
 use crate::purse::{Purse, table as money};
+use crate::quest::{Pursuits, table as quests};
 use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
+use crate::talent::Standing;
+use crate::task::{Efforts, table as tasks};
+use crate::track::{Journeys, table as tracks};
 
 type Conn = Prepared<PooledConn>;
 
@@ -29,6 +36,7 @@ const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge
      r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
      r.log_commands AS rank_logs_commands, r.room_effect AS rank_effect, r.max_rooms AS rank_rooms, \
      r.max_favourite_rooms AS rank_favourites, r.max_friends AS rank_friends, \
+     COALESCE(r.soundboard_cooldown_seconds, -1) AS rank_sound_pause, \
      COALESCE(r.auto_credits_amount, 0) AS rank_credits, \
      COALESCE(r.auto_pixels_amount, 0) AS rank_duckets, \
      COALESCE(r.auto_points_amount, 0) AS rank_points, \
@@ -96,17 +104,23 @@ pub(crate) fn ban(
     }))
 }
 
+/// Makes settings for somebody who has none.
+pub(crate) fn add_settings(conn: &mut Conn, user: i32) -> Result<(), StoreError> {
+    conn.exec_drop(
+        // In a hotel that is old enough, nothing in the table keeps somebody from having two rows.
+        "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ? \
+         AND NOT EXISTS (SELECT 1 FROM users_settings WHERE user_id = ?)",
+        (user, user),
+    )?;
+    Ok(())
+}
+
 /// Everything about a user that the hotel needs while they are in it.
 pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreError> {
     let mut found = row(conn, user)?;
     if found.is_none() {
         // Websites make an account without its settings, and leave it to the hotel to add them.
-        conn.exec_drop(
-            // In a hotel that is old enough, nothing in the table keeps somebody from having two rows.
-            "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ? \
-             AND NOT EXISTS (SELECT 1 FROM users_settings WHERE user_id = ?)",
-            (user, user),
-        )?;
+        add_settings(conn, user)?;
         found = row(conn, user)?;
     }
     let Some(row) = found else {
@@ -117,7 +131,11 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
-    let wardrobe = (clothing::of(conn, user)?, effects::of(conn, user)?);
+    let wardrobe = Wardrobe {
+        clothing: clothing::of(conn, user)?,
+        parts: collectibles::parts(conn, user)?,
+        effects: effects::of(conn, user)?,
+    };
     let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
     let clubs = [
         club::membership(conn, user, Club::Habbo)?,
@@ -130,11 +148,23 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         rank,
         favourites,
         wardrobe,
+        recipes: crafts::found_by(conn, user)?,
         navigator,
         chat,
         friends,
         clubs,
         guilds,
+        progress: achievements::progress(
+            conn,
+            user,
+            (
+                row.get_or("login_streak", 0)?,
+                row.get_or("online_time", 0)?,
+            ),
+        )?,
+        quests: quests::of(conn, user)?,
+        efforts: tasks::of(conn, user)?,
+        journeys: tracks::of(conn, user)?,
         sanctions: moderation::sanctions(conn, user)?,
     };
     account(&mut row, known).map(Some)
@@ -186,6 +216,7 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         most_rooms: row.get("rank_rooms")?,
         most_favourites: row.get("rank_favourites")?,
         most_friends: row.get("rank_friends")?,
+        sound_pause: row.get("rank_sound_pause")?,
         allowance: Allowance {
             credits: row.get("rank_credits")?,
             duckets: row.get("rank_duckets")?,
@@ -263,19 +294,33 @@ pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result
     )?)
 }
 
+/// What somebody can put on.
+struct Wardrobe {
+    /// The clothing they have that is sold.
+    clothing: Vec<i32>,
+    /// The parts of a figure they have as collectibles.
+    parts: Vec<i32>,
+    effects: Vec<Owned>,
+}
+
 /// What is known of somebody from other tables than their own.
 struct Known {
     purse: Purse,
     rank: Rank,
     favourites: Vec<i32>,
-    /// The clothing they have that is sold, and their effects.
-    wardrobe: (Vec<i32>, Vec<Owned>),
+    wardrobe: Wardrobe,
+    /// The recipes they have found out.
+    recipes: Vec<i32>,
     navigator: Personal,
     chat: ChatRecord,
     friends: FriendList,
     clubs: [Membership; 2],
     /// The groups they are in, and how many they were asked to join.
     guilds: (Vec<i32>, i32),
+    progress: Progress,
+    quests: Pursuits,
+    efforts: Efforts,
+    journeys: Journeys,
     /// What was done to them.
     sanctions: Vec<Sanction>,
 }
@@ -286,12 +331,22 @@ fn account(
         purse,
         rank,
         favourites,
-        wardrobe: (clothing, effects),
+        wardrobe:
+            Wardrobe {
+                clothing,
+                parts: collected_parts,
+                effects,
+            },
+        recipes,
         navigator,
         chat,
         friends,
         clubs: [club, builders],
         guilds: (guilds, invitations),
+        progress,
+        quests,
+        efforts,
+        journeys,
         sanctions,
     }: Known,
 ) -> Result<Account, StoreError> {
@@ -309,6 +364,8 @@ fn account(
         home_room: row.get("home_room")?,
         favourites,
         clothing,
+        collected_parts,
+        recipes,
         effects,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
@@ -330,6 +387,14 @@ fn account(
         purse,
         space: (row.get("rent_space_id")?, row.get("rent_space_endtime")?),
         achievement_score: row.get("achievement_score")?,
+        progress,
+        quests,
+        efforts,
+        journeys,
+        talents: Standing {
+            citizen: row.get("talent_track_citizenship_level")?,
+            helper: row.get("talent_track_helpers_level")?,
+        },
         respect: Respect {
             received: row.get("respects_received")?,
             for_people: row.get("daily_respect_points")?,

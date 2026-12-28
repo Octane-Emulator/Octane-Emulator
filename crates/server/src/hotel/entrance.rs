@@ -5,7 +5,7 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
-use crate::clothing::packet::wardrobe;
+use crate::achievement;
 use crate::club::Club;
 use crate::club::packet::Occasion;
 use crate::effect::{Closet, packet as effect};
@@ -119,6 +119,7 @@ impl Hotel {
             }
         }
 
+        let wardrobe = self.wardrobe_of(&account);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -128,7 +129,7 @@ impl Hotel {
             packet::logged_in(),
             account_packet::home_room(&account, &self.house),
             effect::all(&closet, now.seconds()),
-            wardrobe(&self.clothing, &account.clothing),
+            wardrobe,
             effect::wears(closet.wears()),
             account_packet::permissions(&account, now.seconds()),
             packet::availability(),
@@ -169,10 +170,16 @@ impl Hotel {
         self.tell_friends(id);
         self.read_belongings(id, user, now);
         self.hold_out_deal(id, now);
+        self.tell(id, achievement::packet::levels(&self.achievements));
+        self.tell_talents(id);
+        self.tell_tracks(id, false, now);
+        self.tell_tasks_at_the_door(id, now);
+        self.tell_tracked_quest(id, now);
         if let Some(guest) = self.guest(id) {
             self.tell(id, invitation::count(guest.account.invitations));
         }
         self.pick_up_where_left(id, now);
+        self.count_arrival(id, now);
     }
 
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.
@@ -185,6 +192,7 @@ impl Hotel {
             return;
         };
         let user = guest.account.id;
+        let seconds = now.seconds().saturating_sub(guest.came_at);
         if let Some(room) = guest.waits_at {
             self.leave_bell(id, room);
         }
@@ -205,7 +213,7 @@ impl Hotel {
         self.census.count_people(self.connections.len());
         tracing::info!(user, "out");
         self.desk.note(key(user), "who went out", move |store| {
-            store.went_out(user, now.seconds())
+            store.went_out(user, seconds, now.seconds())
         });
     }
 

@@ -109,7 +109,7 @@ pub struct Booking {
     pub name: Name,
     /// Whose money it is.
     pub user: i32,
-    /// Who does it.
+    /// Who does it, or 0 when that is nobody in the hotel.
     pub by: i32,
     /// What it is.
     pub what: &'static str,
@@ -165,6 +165,22 @@ impl Booking {
             name: Name::New(format!("{command}:{staff}"), String::new()),
             by: staff,
             ..Self::grant(user, currency, amount, &format!("command.{command}"))
+        }
+    }
+
+    /// What somebody is paid for getting to a level of an achievement, by what that is written down as.
+    #[must_use]
+    pub fn for_level(
+        user: i32,
+        name: String,
+        (currency, reward): (Currency, i32),
+        achievement: &str,
+    ) -> Self {
+        Self {
+            name: Name::Only(name),
+            what: "achievement_reward",
+            note: achievement.to_owned(),
+            ..Self::grant(user, currency, reward, "achievement.level")
         }
     }
 

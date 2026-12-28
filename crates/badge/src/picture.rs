@@ -74,18 +74,26 @@ impl Picture {
 ///
 /// What shows through is rounded at each step, as in the reference implementation, so a pixel that
 /// is hardly there may come out in a slightly different colour even over nothing.
-fn over(above: Pixel, below: Pixel) -> Pixel {
+#[must_use]
+pub fn over(above: Pixel, below: Pixel) -> Pixel {
     let [red, green, blue, alpha] = above;
+    let colours = [red, green, blue].map(|colour| share(alpha, colour));
+    over_shares(colours, alpha, below)
+}
+
+/// The same for a pixel whose colours have been multiplied by how solid it is.
+#[must_use]
+pub fn over_shares([red, green, blue]: [u8; 3], alpha: u8, below: Pixel) -> Pixel {
     let [red_below, green_below, blue_below, alpha_below] = below;
     match alpha {
         0 => return below,
-        u8::MAX => return above,
+        u8::MAX => return [red, green, blue, alpha],
         _ => {}
     }
     let shows_through = share(u8::MAX - alpha, alpha_below);
     let solid = alpha + shows_through;
-    let mix = |above, below| {
-        let mixed = share(alpha, above) + share(shows_through, below);
+    let mix = |above: u8, below| {
+        let mixed = above.saturating_add(share(shows_through, below));
         unshare(mixed, solid)
     };
     [
@@ -97,7 +105,8 @@ fn over(above: Pixel, below: Pixel) -> Pixel {
 }
 
 /// As much of `amount` as `of` is of 255, rounded.
-pub(crate) fn share(amount: u8, of: u8) -> u8 {
+#[must_use]
+pub fn share(amount: u8, of: u8) -> u8 {
     // 0x10101 is 255 parts of 2 to the 32nd, near enough for any two bytes.
     let [share, ..] = (u32::from(amount) * u32::from(of) * 0x01_0101 + HALF).to_be_bytes();
     share

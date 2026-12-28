@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
-use polaris_game::furniture::Mount;
+use polaris_game::furniture::{Kind, Mount};
 use polaris_protocol::PacketReader;
 use polaris_server::House;
+use polaris_server::promise::Promise;
 use polaris_server::sample;
 use polaris_server::trade::TradeCare;
 
@@ -212,6 +213,49 @@ async fn what_two_agree_on_changes_hands() {
 
     // They can go on right away.
     begin(&mut one, &mut two).await;
+}
+
+#[tokio::test]
+async fn a_promise_ends_when_its_statue_changes_hands() {
+    let world = World::open(market(), |tables| {
+        traders(tables);
+        let definition = &mut tables.catalogue[0].definition;
+        let definition = std::sync::Arc::make_mut(definition);
+        definition.kind = Kind::named("achievement_resolution");
+        for (id, state) in [
+            (1, "1\tA\tada\t1-1-2026\t2000000000"),
+            (2, "2\tA\tada\t1-1-2026\t5"),
+        ] {
+            state.clone_into(&mut tables.furniture.get_mut(&id).unwrap().state);
+            let promise = Promise {
+                item: id,
+                user: 1,
+                achievement: id,
+                level: 1,
+                badge: "A".to_owned(),
+                since: 1,
+                until: 2_000_000_000,
+                kept_at: 0,
+            };
+            tables.promises.0.insert(id, promise);
+        }
+    })
+    .await;
+    let [mut one, mut two] = together(&world).await;
+    both_say(&mut one, &mut two, 3150).await;
+    one.until(ITEMS).await;
+    two.until(ITEMS).await;
+    begin(&mut one, &mut two).await;
+    offer(&mut one, &[1, 2]).await;
+    both_say(&mut one, &mut two, 3863).await;
+    both_say(&mut one, &mut two, 2760).await;
+    world.wait_for(|tables| tables.promises.0.is_empty()).await;
+    world
+        .wait_for(|tables| {
+            let states = [1, 2].map(|id| tables.furniture[&id].state.as_str());
+            states == ["0\tACH_0\t\t\t0", "2\tA\tada\t1-1-2026\t5"]
+        })
+        .await;
 }
 
 #[tokio::test]

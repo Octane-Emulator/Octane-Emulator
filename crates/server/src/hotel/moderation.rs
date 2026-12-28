@@ -81,7 +81,7 @@ pub enum Sight {
     /// What has become of the calls of whoever asks.
     Calls(Vec<Outcome>),
     /// The same, after they said that they do not agree about this one.
-    Appealed(i32, Vec<Outcome>),
+    Appealed(Box<Ticket>, Vec<Outcome>),
 }
 
 /// What was said when somebody called for help.
@@ -192,7 +192,9 @@ const fn forgery(request: &ModerationRequest) -> Option<&'static str> {
         Request::Pick(_) => "scripter.warning.modtools.ticket.pick",
         Request::Release(_) => "scripter.warning.modtools.ticket.release",
         Request::Close(..) => "scripter.warning.modtools.ticket.close",
-        Request::Punish(crate::session::Pick::Ban(_), _) => "scripter.warning.modtools.ban",
+        Request::Punish(crate::session::Pick::Ban(_) | crate::session::Pick::BanComputer, _) => {
+            "scripter.warning.modtools.ban"
+        }
         _ => return None,
     })
 }
@@ -345,11 +347,13 @@ impl Hotel {
                 }
             }
             ModerationRequest::Appeal(ticket) if ticket > 0 => self.look(id, move |store| {
-                if store.appeal(user, ticket, now)? {
-                    Ok(Some(Sight::Appealed(ticket, store.calls_of(user)?)))
-                } else {
-                    Ok(None)
-                }
+                let Some(ticket) = store.appeal(user, ticket, now)? else {
+                    return Ok(None);
+                };
+                Ok(Some(Sight::Appealed(
+                    Box::new(ticket),
+                    store.calls_of(user)?,
+                )))
             }),
             ModerationRequest::Calls => {
                 self.look(id, move |store| {
@@ -377,7 +381,7 @@ impl Hotel {
         }
     }
 
-    fn show_sight(&self, id: ConnectionId, sight: Sight, now: Moment) {
+    fn show_sight(&mut self, id: ConnectionId, sight: Sight, now: Moment) {
         let clock = Clock {
             now: now.seconds(),
             timezone: &self.house.timezone,
@@ -429,8 +433,9 @@ impl Hotel {
             Sight::Standing(sanctions) => packet::standing(&self.watch.book, &sanctions, clock),
             Sight::Calls(calls) => packet::calls(&calls),
             Sight::Appealed(ticket, calls) => {
-                self.announce_appeal(id, ticket);
-                packet::calls(&calls)
+                self.appealed(id, *ticket, now);
+                self.tell(id, packet::calls(&calls));
+                return;
             }
         };
         self.tell(id, told);

@@ -1,13 +1,17 @@
 //! Calls for help: who makes them, who sees to them, and what comes of them.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use polaris_game::furniture::Nature;
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::moderation::{News, Sight, WATCH, level};
 use super::{Hotel, Message, Moment};
+use crate::camera::photographer;
 use crate::command::packet::alert;
+use crate::furniture::{Catalogue, StoredItem};
 use crate::moderation::packet::{self, SEES_TICKETS, Verdict};
 use crate::moderation::records::Tally;
 use crate::moderation::{Condition, Handling, Kind, Ticket};
@@ -19,6 +23,9 @@ const ANSWERED_AFTER: Duration = Duration::from_secs(30);
 
 /// Whoever holds this hears what is for all the staff.
 const HEARS_ALERTS: &str = "cmd_staffalert";
+
+/// The topic of a call for help that nobody has made.
+const NOTICED: i32 = 28;
 
 const BULLYING: &str = "Bullying (the user is no longer in the reporter's room)";
 
@@ -50,6 +57,7 @@ fn complete(
     store: &dyn Store,
     mut ticket: Ticket,
     about: &About,
+    catalogue: &Catalogue,
 ) -> Result<Option<Ticket>, StoreError> {
     match *about {
         About::Room {
@@ -63,6 +71,30 @@ fn complete(
         }
         // Whose room it is, is known where it is known at all.
         About::Room { user: None, .. } => {}
+        About::Photo { room, item } => {
+            let is_photo = |stored: &StoredItem| {
+                let article = catalogue.article(stored.article);
+                let nature = article.map(|article| article.definition.kind.nature);
+                stored.place.room == room && nature == Some(Nature::Photo)
+            };
+            let Some(photo) = store.copy(item)?.filter(is_photo) else {
+                return Ok(None);
+            };
+            // Whoever took it is to blame for it, not whoever has it on the wall.
+            let whom = match photographer(&photo.state) {
+                Some(user) => store.subject(user)?,
+                None => None,
+            };
+            let whom = match whom {
+                Some(whom) => Some(whom),
+                None => store.subject(photo.owner)?,
+            };
+            let Some(whom) = whom else {
+                return Ok(None);
+            };
+            ticket.reported = (whom.user, whom.name);
+            ticket.photo = item;
+        }
         About::Thread {
             guild,
             thread,
@@ -87,7 +119,7 @@ fn complete(
 }
 
 /// Writes a call down. One that cannot be is seen to all the same, without a number.
-fn file(store: &dyn Store, mut ticket: Ticket) -> Ticket {
+pub(super) fn file(store: &dyn Store, mut ticket: Ticket) -> Ticket {
     ticket.id = store.file_ticket(&ticket).unwrap_or_else(|error| {
         tracing::error!(%error, "a call for help could not be written down");
         0
@@ -106,7 +138,7 @@ impl Hotel {
         };
         let by = (guest.account.id, guest.account.name.clone());
         let topic = self.watch.book.topic(call.topic);
-        let (reply, handling) = topic.map_or_else(Default::default, |topic| {
+        let (mut reply, handling) = topic.map_or_else(Default::default, |topic| {
             (topic.reply.clone(), topic.handling)
         });
         // Only a friend may write what nobody has a name for.
@@ -137,6 +169,15 @@ impl Hotel {
                 }
                 ticket.kind = Kind::LETTERS;
                 handling = None;
+            }
+            About::Photo { room, .. } => {
+                if !self.open.contains_key(&room) {
+                    return;
+                }
+                ticket.kind = Kind::PHOTO;
+                ticket.room = room;
+                handling = None;
+                reply = String::new();
             }
             About::Thread { .. } => {
                 ticket.kind = Kind::FORUM;
@@ -174,11 +215,13 @@ impl Hotel {
         self.watch.calling.contains(&user)
     }
 
-    /// What somebody has called for help about that nobody has taken.
+    /// What somebody has called for help about that nobody has taken. What they have appealed against does not keep
+    /// them from calling for help once more.
     fn open_calls(&self, user: i32) -> Vec<&Ticket> {
         let tickets = self.watch.tickets.values();
         let mut open: Vec<&Ticket> = tickets
             .filter(|ticket| ticket.sender.0 == user && ticket.condition == Condition::Open)
+            .filter(|ticket| !ticket.is_appealed())
             .collect();
         open.sort_by_key(|ticket| ticket.id);
         open
@@ -194,9 +237,12 @@ impl Hotel {
     ) {
         let user = ticket.sender.0;
         self.watch.calling.insert(user);
+        let catalogue = Arc::clone(&self.catalogue);
         self.desk.ask(
             WATCH,
-            move |store| Ok(complete(store, ticket, &about)?.map(|ticket| file(store, ticket))),
+            move |store| {
+                Ok(complete(store, ticket, &about, &catalogue)?.map(|ticket| file(store, ticket)))
+            },
             move |ticket| {
                 let filed = Filed {
                     user: Some(user),
@@ -270,6 +316,7 @@ impl Hotel {
         let by = (0, by.to_owned());
         let mut ticket = Ticket::new(Kind::AUTOMATIC, by, whom, now.seconds());
         ticket.text = text;
+        ticket.topic = NOTICED;
         self.desk.ask(
             WATCH,
             move |store| Ok(Some(file(store, ticket))),
@@ -323,7 +370,7 @@ impl Hotel {
     }
 
     /// Shows a ticket to all who see to them.
-    fn tell_watch(&self, ticket: &Ticket, now: Moment) {
+    pub(super) fn tell_watch(&self, ticket: &Ticket, now: Moment) {
         self.tell_holders(SEES_TICKETS, &packet::ticket(ticket, now.seconds()));
     }
 
@@ -550,8 +597,12 @@ impl Hotel {
         });
     }
 
-    /// Tells the staff that somebody does not agree with what became of a call for help.
-    pub(super) fn announce_appeal(&self, id: ConnectionId, ticket: i32) {
+    /// Somebody does not agree with what became of a call for help. It is back with the moderators, and all the staff
+    /// are told.
+    pub(super) fn appealed(&mut self, id: ConnectionId, ticket: Ticket, now: Moment) {
+        let number = ticket.id;
+        self.tell_watch(&ticket, now);
+        self.watch.tickets.insert(number, ticket);
         let Some(guest) = self.guest(id) else {
             return;
         };
@@ -563,7 +614,7 @@ impl Hotel {
                 "%username% appealed report #%id%.",
             )
             .replace("%username%", &guest.account.name)
-            .replace("%id%", &ticket.to_string());
+            .replace("%id%", &number.to_string());
         self.tell_holders(HEARS_ALERTS, &alert(&format!("{title}\r\n{text}")));
     }
 

@@ -10,6 +10,7 @@ pub(crate) mod table;
 use polaris_game::room::profile::{Backdrop, Gender, Group, GroupRole, NameStyle, Pose};
 use polaris_game::{Keys, Profile};
 
+use crate::achievement::Progress;
 use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::effect::Owned;
@@ -17,6 +18,10 @@ use crate::friend::FriendList;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
 use crate::purse::Purse;
+use crate::quest::Pursuits;
+use crate::talent::Standing;
+use crate::task::Efforts;
+use crate::track::Journeys;
 pub use rank::{Allowance, Grant, Rank};
 pub use ranks::Ranks;
 
@@ -48,6 +53,10 @@ pub struct Account {
     pub favourites: Vec<i32>,
     /// The clothing they have that is sold.
     pub clothing: Vec<i32>,
+    /// The parts of a figure they may wear for the collectibles they have.
+    pub collected_parts: Vec<i32>,
+    /// The recipes they have found out.
+    pub recipes: Vec<i32>,
     /// The effects they have.
     pub effects: Vec<Owned>,
     /// Whether they have been through the tour a new user gets.
@@ -68,6 +77,16 @@ pub struct Account {
     pub purse: Purse,
     /// Their achievement points.
     pub achievement_score: i32,
+    /// How far they are with everything there is to achieve.
+    pub progress: Progress,
+    /// What they have become by that.
+    pub talents: Standing,
+    /// How far they are with quests.
+    pub quests: Pursuits,
+    /// How far they are with the tasks of the day.
+    pub efforts: Efforts,
+    /// How far they are on reward tracks.
+    pub journeys: Journeys,
     /// Their respects.
     pub respect: Respect,
     /// When they first came to the hotel, in seconds since 1970.

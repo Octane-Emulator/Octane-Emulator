@@ -35,6 +35,7 @@ pub mod pet;
 pub mod profile;
 
 mod adorning;
+mod altar;
 mod bearing;
 mod building;
 mod chance;
@@ -45,10 +46,13 @@ mod command;
 mod cracking;
 mod curios;
 mod dimming;
+mod feat;
 mod fence;
 mod furnishing;
+mod games;
 mod gate;
 mod gift;
+mod goal;
 mod ground;
 mod group;
 mod handing;
@@ -60,8 +64,11 @@ mod music;
 mod mystery;
 mod neighbours;
 mod order;
+mod pads;
 mod passage;
 mod plants;
+mod promising;
+mod quizzing;
 mod renting;
 mod revision;
 mod rights;
@@ -72,6 +79,7 @@ mod snares;
 mod spending;
 mod sticking;
 mod survey;
+mod timetable;
 mod tread;
 mod visitor;
 mod wired;
@@ -79,21 +87,26 @@ mod wired;
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
 
 pub use adorning::{Adorning, Objection};
+pub use altar::Craft;
 pub(crate) use building::has_many;
 pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Echoes, Emotion, Line, Presence, Talker, Voice};
 pub use chore::Handling;
 pub use colouring::Reach as ColourReach;
-pub use command::{Arrival, Command, Placement, Purpose};
+pub use command::{Arrival, BotRule, Command, Placement, Purpose};
 pub use cracking::Broken;
 pub use curios::Endowment;
 pub use dimming::Dimming;
+pub use feat::{Feat, FeatRules, Step};
+pub use games::{BanzaiRules, FreezeRules, Results, Score};
+pub use goal::Goal;
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
@@ -102,8 +115,10 @@ pub use letting::{Lease, Space};
 pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
+pub use pads::Pad;
 pub use plants::{Plant, PlantRules};
 pub use profile::Profile;
+pub use promising::PromiseWish;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use rolling::RollerRules;
@@ -177,6 +192,12 @@ pub struct Settings {
     pub music: MusicRules,
     /// What is settled about plants.
     pub plants: PlantRules,
+    /// What tiles are worth in Battle Banzai.
+    pub banzai: BanzaiRules,
+    /// What is settled about Freeze.
+    pub freeze: FreezeRules,
+    /// Whether people keep on what the gate of a team has nothing in place of.
+    pub kits_keep_clothes: bool,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -212,6 +233,9 @@ impl Default for Settings {
             gear: Arc::default(),
             music: MusicRules::default(),
             plants: PlantRules::default(),
+            banzai: BanzaiRules::default(),
+            freeze: FreezeRules::default(),
+            kits_keep_clothes: false,
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -268,6 +292,12 @@ pub struct Room<C> {
     /// Who is on their way through a teleporter.
     journeys: Vec<journey::Journey>,
     fences: fence::Fences,
+    games: games::Games,
+    /// What is to be done at some moment that need not be the beginning of a cycle.
+    timetable: timetable::Timetable,
+    /// What everybody is asked, or was the last time.
+    quiz: Option<quizzing::Quiz>,
+    tally: feat::Tally,
     /// What is told of people at the end of the cycle, after where everybody is, each by itself.
     afterwards: Vec<StatusRecord>,
     /// How long until the pets are written down again.
@@ -330,12 +360,18 @@ impl<C: Client> Room<C> {
             passages: Vec::new(),
             journeys: Vec::new(),
             fences: fence::Fences::default(),
+            games: games::Games::default(),
+            timetable: timetable::Timetable::default(),
+            quiz: None,
+            tally: feat::Tally::default(),
             afterwards: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
         };
         room.settle_water();
+        room.open_gates(games::Sport::Banzai);
+        room.open_gates(games::Sport::Freeze);
         room
     }
 
@@ -404,6 +440,15 @@ impl<C: Client> Room<C> {
         }
         self.describe_to_newcomer(&arrival.welcome);
         self.tell_badges();
+        if let Some(newcomer) = self.visitors.last() {
+            if let Some(poll) = &arrival.poll {
+                newcomer.client.send(poll);
+            }
+            self.ask_newcomer();
+            for packet in &arrival.afterword {
+                newcomer.client.send(packet);
+            }
+        }
         self.meet_owner(arrival.visit);
         self.greet(user);
         let who = Who::Visitor(arrival.visit);
@@ -414,6 +459,14 @@ impl<C: Client> Room<C> {
             Cause::Entered,
             Some(Who::Visitor(arrival.visit)),
         ));
+        if user != self.settings.owner.id {
+            self.strive_for(user, Goal::VisitRoom);
+        }
+        if let Some((by, _)) = landing
+            && !self.is_hopper(by)
+        {
+            self.strive_for(user, Goal::UseTeleporter);
+        }
     }
 
     /// Where people come in, how high they stand there, and which way they face.
@@ -549,8 +602,9 @@ impl<C: Client> Room<C> {
     fn look(&mut self, visit: VisitId, at: Position) {
         if self.ground.layout.holds(at)
             && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
+            && visitor.look(at)
         {
-            visitor.look(at);
+            self.reach_out(visit, at);
         }
     }
 
@@ -687,6 +741,7 @@ impl<C: Client> Room<C> {
             if let Some(packet) = self.sound(packet::user_removed(visitor.unit.id())) {
                 self.broadcast(&packet);
             }
+            self.leave_the_team(&visitor);
             if why.shows_hotel_view()
                 && let Some(packet) = self.sound(packet::hotel_view())
             {
@@ -720,6 +775,16 @@ impl<C: Client> Room<C> {
             let mut others = self.visitors.iter();
             let other = others.find(|visitor| visitor.unit.id() == unit);
             self.ledger.enter(Entry::Met(by, other.map(encounter)));
+        }
+    }
+
+    /// Says who goes by a number, for whoever asks.
+    fn identify(&self, visit: VisitId, unit: i32) {
+        let mut visitors = self.visitors.iter();
+        if let Some(them) = visitors.find(|visitor| visitor.unit.id() == unit) {
+            let (user, figure) = (them.profile.id, them.profile.figure.clone());
+            self.ledger
+                .enter(Entry::Identified(visit, unit, user, figure));
         }
     }
 
@@ -803,6 +868,18 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.id
     }
 
+    fn reach(&mut self, into_cycle: Duration) {
+        self.catch_up_with(into_cycle);
+    }
+
+    fn due(&self) -> Option<Duration> {
+        self.due_in_cycle()
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what can be asked, with a line for each"
+    )]
     fn apply(&mut self, command: Self::Command) {
         self.wired.interrupt();
         match command {
@@ -817,6 +894,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Type(visit, is_typing) => self.type_away(visit, is_typing),
             Command::Hear(visit, ears) => self.hear(visit, *ears),
             Command::Notify(visit, text) => self.notify(visit, text),
+            Command::NotifyIn(visit, text, bubble) => self.notify_in(visit, text, bubble),
+            Command::Introduce(visit, news) => self.introduce(visit, news),
             Command::Place(visit, item, at) => self.place(visit, &item, at),
             Command::Move(visit, item, to, rotation) => self.move_item(visit, item, to, rotation),
             Command::Build(visit, tool) => self.take_tool(visit, tool),
@@ -842,17 +921,25 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Endow(visit, endowment) => self.endow(visit, endowment),
             Command::Music(visit, order) => self.order_music(visit, order),
             Command::Screen(visit, screen, order) => self.order_screen(visit, screen, order),
+            Command::Quiz(question, seconds) => self.ask_everybody(question, seconds),
+            Command::Vote(visit, is_yes) => self.vote(visit, is_yes),
+            Command::Press(visit, pad) => self.play_pad(visit, &pad),
             Command::LoadDiscs(jukebox, discs) => self.load_discs(jukebox, discs),
             Command::UseAt(visit, item, place) => self.use_at(visit, item, place),
             Command::Recolour(visit, item, reach, to) => self.recolour(visit, item, reach, to),
+            Command::AtAltar(visit, item, craft) => self.at_altar(visit, item, craft),
             Command::AskSpace(visit, item) => self.ask_space(visit, item),
             Command::WantSpace(visit, item) => self.want_space(visit, item),
             Command::CancelSpace(visit, item) => self.cancel_space(visit, item),
+            Command::Promise(item, engraving) => self.show_promise(item, &engraving),
             Command::LetSpace(item, lease) => self.let_space(item, lease),
             Command::Engrave(visit, item, text) => self.engrave(visit, item, text),
             Command::CancelMystery(visit) => self.cancel_mystery(visit),
             Command::Unlocked(pair, is_done) => self.unlocked(pair, is_done),
             Command::Spent(item, is_gone) => self.spent(item, is_gone),
+            Command::Reveal(item, seen) => self.reveal(item, &seen),
+            Command::Appear(visit, figure, gender) => self.appear(visit, figure, gender),
+            Command::Identify(visit, unit) => self.identify(visit, unit),
             Command::Lead(visit, lead) => self.lead(visit, lead),
             Command::Relink(visit, one, other) => self.relink(visit, one, other),
             Command::Stick(visit, note, place) => self.stick(visit, &note, place),
@@ -869,6 +956,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::ReturnTo(user) => self.return_to(user),
             Command::Entitle(visit, rights, wired) => self.entitle(visit, rights, wired),
             Command::Wear(visit, group, is_told) => self.wear(visit, group.as_ref(), is_told),
+            Command::Honour(visit, score, wears) => self.honour(visit, score, wears),
             Command::KnowGroup(group) => self.know_group(&group),
             Command::Dress(crest, is_told) => self.dress(&crest, is_told),
             Command::HandKeys(visit, keys, groups) => self.hand_keys(visit, keys, groups),
@@ -886,13 +974,12 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Teach(visit, bot, lesson) => self.teach(visit, bot, *lesson),
             Command::Brief(briefing) => self.brief(*briefing),
             Command::Equip(gear) => self.settings.gear = gear,
-            Command::AllowBotsToWalk(allowed) => self.settings.bots.may_walk = allowed,
-            Command::ServeFrom(menu) => self.settings.bots.serving.menu = menu,
+            Command::RuleBots(rule) => self.settings.bots.follow(rule),
             Command::PlacePet(visit, pet, at, licence) => self.place_pet(visit, *pet, at, licence),
             Command::MovePet(visit, pet, to, facing) => self.move_pet(visit, pet, to, facing),
             Command::TakePet(visit, pet, licence) => self.take_pet(visit, pet, licence),
             Command::ScratchPet(visit, pet) => self.approach_pet(visit, pet, Act::Scratch(pet)),
-            Command::PetScratched(pet) => self.scratch_pet(pet),
+            Command::PetScratched(pet, by) => self.scratch_pet(pet, by),
             Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
             Command::PutAway(visit) => self.put_away(visit),
             Command::HandTo(visit, user) => self.go_to_give(visit, user),
@@ -917,12 +1004,14 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.burst_gifts(cycles);
         self.run_cracks(cycles);
         self.run_chores(cycles);
+        self.keep_time(cycles);
         self.run_snares(cycles);
         self.run_shots(cycles);
         self.run_mysteries(cycles);
         self.run_rents(cycles);
         self.run_signs(cycles);
         self.run_music();
+        self.run_tally(cycles);
         self.run_screens();
         self.tend_plants();
         self.run_rollers(cycles);
@@ -953,6 +1042,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         if self.empty_cycles > EMPTY_CYCLES {
             self.write_down_pets();
             self.write_down_music();
+            self.put_games_away();
             Next::Close
         } else {
             Next::Run

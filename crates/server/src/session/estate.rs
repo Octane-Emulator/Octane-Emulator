@@ -2,12 +2,16 @@
 
 use std::time::Duration;
 
+use polaris_game::ItemId;
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use crate::room::estate::Wish;
 use crate::room::settings::{Extras, MOST_TAGS, Options, SettingsForm};
-use crate::room::{Chat, Idling, Moderation};
+use crate::room::{Chat, Idling, Moderation, Surface};
 
+const HANG_PAPER: Header = Header::new(711);
+const STRIP_LANDSCAPE: Header = Header::new(7020);
+const STRIP_PAPER: Header = Header::new(7021);
 const FORGET_FAVOURITE: Header = Header::new(309);
 const DELETE_ROOM: Header = Header::new(532);
 const CLASSIFY_ROOM: Header = Header::new(1265);
@@ -22,6 +26,7 @@ const TOGGLE_FAVOURITE: Header = Header::new(3817);
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
+        STRIP_LANDSCAPE | STRIP_PAPER => Some(Duration::from_millis(250)),
         DELETE_ROOM => Some(Duration::from_millis(500)),
         CREATE_ROOM => Some(Duration::from_secs(3)),
         _ => None,
@@ -56,6 +61,10 @@ pub enum EstateRequest {
     ToggleFavourite(i32),
     /// Somebody no longer wants a room among their favourites.
     ForgetFavourite(i32),
+    /// Somebody puts up a paper of theirs in the room they are in.
+    HangPaper(ItemId),
+    /// Somebody takes the paper off this in the room they are in. `None` is something that has none.
+    StripPaper(Option<Surface>),
     /// Somebody likes the room they are in this much, which can only be once.
     Like(i32),
 }
@@ -68,6 +77,12 @@ impl EstateRequest {
     ) -> Result<Option<Self>, ReadError> {
         Ok(Some(match header {
             COUNT_ROOMS => Self::MayCreate,
+            HANG_PAPER => Self::HangPaper(ItemId::new(body.read_i32()?)),
+            STRIP_LANDSCAPE => Self::StripPaper(Some(Surface::Landscape)),
+            // What is outside the window is asked about in the other way.
+            STRIP_PAPER => Self::StripPaper(
+                Surface::of(&body.read_string()?).filter(|&on| on != Surface::Landscape),
+            ),
             CREATE_ROOM => Self::Create(Wish {
                 name: body.read_string()?.into_owned(),
                 description: body.read_string()?.into_owned(),

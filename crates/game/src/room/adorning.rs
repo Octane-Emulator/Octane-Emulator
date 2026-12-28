@@ -4,11 +4,14 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::Room;
+use super::goal::Goal;
 use super::ledger::Entry;
 use super::packet as room_packet;
+use super::profile::{Gender, Introduction};
+use super::promising::PromiseWish;
 use super::visitor::{Client, VisitId};
 use crate::furniture::details::{
-    self, Details, Mannequin, Toner, Values, Votes, clothes_of, dressed,
+    self, Details, Kits, Mannequin, Toner, Values, Votes, clothes_of, dressed,
 };
 use crate::furniture::{Definition, Item, ItemId, Shown};
 
@@ -19,6 +22,13 @@ pub enum Adorning {
     Tint([i32; 3]),
     /// They have a mannequin wear what they do.
     Dress,
+    /// They pick what the gate of a team has men wear, or women.
+    Kit {
+        /// Whether it is for women.
+        for_women: bool,
+        /// What they wear.
+        figure: String,
+    },
     /// They give what a mannequin wears a name.
     Name(String),
     /// They say whether they want to lock something with somebody else. The date is what it will say.
@@ -28,6 +38,8 @@ pub enum Adorning {
         /// Today, as it is written on it.
         date: String,
     },
+    /// They want something with what they have promised on it.
+    Promise(PromiseWish),
     /// They change its settings, each by its name.
     Set {
         /// What they are to be.
@@ -65,8 +77,16 @@ pub enum Objection {
     IsNoAdvert,
     /// They have no rights in the room, which they need to have what is theirs in their wardrobe.
     MayNotRedeem,
+    /// It gives no collectible, or is not theirs.
+    GivesNothing,
+    /// It stands for no emeralds, or, if this is so, does and is somebody else's.
+    NoEmeralds(ItemId, bool),
+    /// As many pets as may play football do so already.
+    PetsPlayAlready,
     /// The box is not theirs for good, so what is in it is not theirs.
     BoxIsRented,
+    /// They cannot wear the effect in a box now.
+    EffectNotNow,
 }
 
 /// Two people about to lock something together, by their numbers.
@@ -104,7 +124,7 @@ pub(super) fn switched(item: &Item) -> Option<String> {
 
 impl<C: Client> Room<C> {
     /// Puts something in a state that everybody is to see.
-    fn adorn_with(&mut self, id: ItemId, state: String) {
+    pub(super) fn adorn_with(&mut self, id: ItemId, state: String) {
         self.ground.arrangement.set_state(id, state);
         self.show_anew(id);
         self.save(id);
@@ -181,6 +201,7 @@ impl<C: Client> Room<C> {
             Details::Tenant => self.ask_space(visit, id),
             Details::Mannequin => self.put_on(visit, id),
             Details::Lock => self.propose(visit, id),
+            Details::Promise if has_rights && has_states => self.notice_change(visit, id),
             _ => {}
         }
         true
@@ -192,6 +213,9 @@ impl<C: Client> Room<C> {
 
     /// Somebody does something with such a piece.
     pub(super) fn adorn(&mut self, visit: VisitId, id: ItemId, adorning: Adorning) {
+        if let Adorning::Promise(wish) = adorning {
+            return self.ask_promise(visit, id, wish);
+        }
         let Some(item) = self.ground.arrangement.item(id) else {
             return;
         };
@@ -224,6 +248,15 @@ impl<C: Client> Room<C> {
                     name: name.or(Some(&own)),
                 };
                 worn.state()
+            }
+            (Details::Kits, Adorning::Kit { for_women, figure }) => {
+                let mut kits = Kits::read(&item.state);
+                *(if for_women {
+                    &mut kits.women
+                } else {
+                    &mut kits.men
+                }) = &figure;
+                kits.state()
             }
             (Details::Mannequin, Adorning::Name(name)) => {
                 let mut worn = Mannequin::read(&item.state);
@@ -288,6 +321,40 @@ impl<C: Client> Room<C> {
             self.tell(room_packet::looks(&visitor.profile, visitor.unit.id()));
         }
         self.ledger.enter(Entry::Dressed(visit, figure));
+    }
+
+    /// Somebody looks like something else from now on, and everybody sees it.
+    pub(super) fn appear(&mut self, visit: VisitId, figure: String, gender: Gender) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        visitor.profile.figure = figure;
+        visitor.profile.gender = gender;
+        let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
+        self.tell(looks);
+    }
+
+    /// Something about somebody is different from now on, and everybody sees it.
+    pub(super) fn introduce(&mut self, visit: VisitId, news: Introduction) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        let profile = &mut visitor.profile;
+        profile.achievement_score = news.achievement_score.unwrap_or(profile.achievement_score);
+        let is_seen = news.motto.is_some() || news.figure.is_some();
+        for (known, new) in [
+            (&mut profile.motto, news.motto),
+            (&mut profile.figure, news.figure),
+        ] {
+            if let Some(new) = new {
+                *known = new;
+            }
+        }
+        if !is_seen {
+            return;
+        }
+        let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
+        self.tell(looks);
     }
 
     /// The visit of whoever has this number in the hotel, if they are here.
@@ -426,6 +493,9 @@ impl<C: Client> Room<C> {
         self.adorn_with(id, state.join("\t"));
         for visit in pair {
             self.tell_one(visit, room_packet::lock_is_done(id));
+        }
+        for visit in pair {
+            self.strive(visit, Goal::CloseLoveLock);
         }
     }
 }

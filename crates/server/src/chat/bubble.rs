@@ -126,6 +126,13 @@ impl Bubbles {
         named.map_or_else(|| known.to_string(), |name| (*name).to_owned())
     }
 
+    /// Whether a bubble is sold.
+    #[must_use]
+    pub fn is_sold(&self, bubble: i32) -> bool {
+        let listed = self.listed.get(&bubble);
+        listed.is_some_and(|bubble| bubble.sold_by > 0)
+    }
+
     /// Which bubble an offer in the shop is, or 0 when it is none.
     #[must_use]
     pub fn sold_as(&self, offer: i32) -> i32 {

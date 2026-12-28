@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Room;
 use super::chat::Echoes;
 use super::clock::Countdown;
+use super::feat::FeatRules;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
 use super::wired::Who;
@@ -33,6 +34,8 @@ pub struct Gear {
     pub reserved: BTreeMap<i32, i32>,
     /// What furniture has to do with chat.
     pub echoes: Echoes,
+    /// What it counts for to use some.
+    pub feats: FeatRules,
 }
 
 /// Somebody is in a trap.
@@ -146,6 +149,7 @@ impl<C: Client> Room<C> {
     pub(super) fn stop_working_out(&mut self, who: Who, id: ItemId) {
         self.give(who, Goods::Effect, 0, None);
         self.hold_facing(who, None);
+        self.end_workout(id);
         self.ground.arrangement.set_state(id, AT_REST.to_owned());
         self.show_anew(id);
     }

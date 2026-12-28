@@ -127,7 +127,10 @@ struct Pages(Arc<Mutex<Vec<Entry>>>);
 
 impl Ledger for Pages {
     fn enter(&self, entry: Entry) {
-        self.0.lock().unwrap().push(entry);
+        // What counts for somebody has tests of its own.
+        if !matches!(entry, Entry::Feat(_) | Entry::Strove(..)) {
+            self.0.lock().unwrap().push(entry);
+        }
     }
 }
 
@@ -192,6 +195,8 @@ impl Stage {
                 effect_for: 0,
                 pace: Pace::Walk,
                 welcome: Vec::new(),
+                afterword: Vec::new(),
+                poll: None,
                 client: ear.clone(),
             })));
         }

@@ -82,6 +82,10 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        if let Some(bubble) = self.team_bubble(visit) {
+            line.bubble = bubble;
+        }
+
         // Bots are asked for things in words the room may not like.
         let said = line.text.clone();
         let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;
@@ -193,6 +197,11 @@ impl<C: Client> Room<C> {
 
     /// The hotel tells somebody something in a bubble of their own.
     pub(in crate::room) fn notify(&self, visit: VisitId, text: String) {
+        self.notify_in(visit, text, NOTICE_BUBBLE);
+    }
+
+    /// The same, in one that looks like this.
+    pub(in crate::room) fn notify_in(&self, visit: VisitId, text: String, bubble: i32) {
         let Some(visitor) = self.visitor(visit) else {
             return;
         };
@@ -200,7 +209,7 @@ impl<C: Client> Room<C> {
             voice: Voice::Whisper(visitor.profile.id),
             text,
             emotion: Emotion::None,
-            bubble: NOTICE_BUBBLE,
+            bubble,
             colour: String::new(),
             stirs: None,
         };

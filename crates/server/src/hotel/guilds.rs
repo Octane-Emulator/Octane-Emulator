@@ -28,7 +28,7 @@ use crate::store::{Store, StoreError};
 
 /// The key at the desk for everything about groups. It is one for all of it, so that nobody comes
 /// between what is looked up and what is written down.
-const GUILDS: u64 = u64::MAX - 1;
+pub(super) const GUILDS: u64 = u64::MAX - 1;
 
 /// How long a group keeps its forum, or stays without one.
 const FORUM_STAYS: Duration = Duration::from_secs(30);
@@ -711,15 +711,20 @@ impl Hotel {
             self.tell(id, packet::list_changed(guild.id));
         }
         for &user in &let_in.who {
-            self.is_in_now(user, guild, Some(Tie::Member), now);
-            let Some(&whom) = self.connections.get(&user) else {
-                continue;
-            };
-            self.enrol(whom, guild.id);
-            if self.is_in_room_of(whom, guild) {
-                self.tell_guild(whom, guild, Some(Tie::Member), false);
-                self.refresh_rights(whom, now);
-            }
+            self.is_let_in_as(user, guild, Tie::Member, now);
+        }
+    }
+
+    /// Somebody has come to be in a group without asking for it just now. They only see it in its room.
+    pub(super) fn is_let_in_as(&mut self, user: i32, guild: &Guild, tie: Tie, now: Moment) {
+        self.is_in_now(user, guild, Some(tie), now);
+        let Some(&whom) = self.connections.get(&user) else {
+            return;
+        };
+        self.enrol(whom, guild.id);
+        if self.is_in_room_of(whom, guild) {
+            self.tell_guild(whom, guild, Some(tie), false);
+            self.refresh_rights(whom, now);
         }
     }
 

@@ -26,10 +26,16 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 
 ## The database
 
+- **Look how much a column holds.** A room has five characters for its wallpaper, in both structures, and what is longer is an error. Whatever is used up
+  for it has to be in the same transaction, or it is gone for nothing.
 - **Try every query on both structures.** The older one lacks columns and keys, and has `NULL` where the newer has a value.
   A column without a default there fails on an insert that leaves it out.
 - **Change numbers in the database by how much, not to how much** where two things may write to them, and say in the `WHERE`
   what it was. Effects are ended that way, so that one is never ended twice.
+
+- **A setting whose name ends with something of its own is only described in `example/config.ini`.** One with a fixed name has a line
+  there. A test holds the two together: `cargo test -p polaris-server --lib` after any new setting.
+- **Append to `tests/database/schema.sql`, do not sort it.** A table with a foreign key has to come after the one it points to.
 
 ## Rooms
 
@@ -44,15 +50,70 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Odd behaviour is often what the emulator does.** Whoever stops at the bar of a fence is only sent on if the square beyond is
   no part of the fence. Read the Java twice before tidying it.
 
+- **Plan by the time a thing was due, not by when it is done.** A puck whose next step was counted from when the last one was
+  taken falls behind with every late cycle. The timetable sets its clock to each thing's own time while that is done.
+- **A test of what happens between cycles has to ask the room as a worker does.** Calling `tick` alone runs all of it at the
+  end of the cycle, and hides the order. `cycle` in `tests/suite/room/games.rs` asks `due` and calls `reach` first.
+
+- **Somebody can be in the next room before the last one has let them go.** What a room gives back when they leave comes too late for
+  whatever the next one is told of them. The kit of a team was worn there until the hotel gave their own look back itself,
+  in `step_out`.
+- **Copy the order of a Java `HashMap` where a client sees it.** The parts of a figure are put together in that order. Run the
+  emulator's own class on a few long examples; one short example can be right by chance.
+
+- **Leave counting to whoever keeps the count.** What the hotel remembers of how far somebody is runs behind while a step is on its
+  way. "Up to so much" is settled in the transaction, where it cannot count twice.
+
+- **Ask who is looked up before something counts.** The emulator gives some achievements to a user it has to find in the hotel first, and
+  others to a number, which waits for them. The names say nothing of which it is; the call does.
+
+- **A file that says when something is counted is better than its name.** "Find a hand item" is not counted for a machine that hands out
+  drinks, and "use a teleporter" not for an arrow in the same room. Search for every place that names the goal, and test those that
+  do not count too.
+
+- **Give the emulator what cannot be read as well.** A habbicon without a number is sent without a picture and not with the one it was given,
+  which nobody saw until its own class was asked about each kind of reward, the broken ones too.
+
+- **Let the emulator answer from the same rows.** Its own SQL ran over `market.sql`, and ours over the same file, for hundreds of searches. That compares what is
+  found, in which order and how it is sent at once, where reading two long queries side by side compares nothing. Count days from today in such rows, or the answers are good for one day.
+
+- **Let both do the same things in the same order.** `collect.txt` holds a hotel's rows, what people then did, and what each was told in between. One file
+  tries the SQL, the rules and the packets at once, and where it goes wrong first says after what.
+
+- **Rebuild a library's arithmetic from its source, one operation at a time.** Java2D rounds edges, slants and shares each in a way of its own. A few hundred random
+  cases of a single operation say at once which one is wrong. With whole pictures alone one would still be guessing.
+- **Compare whole things after that, in hundreds, and look at one.** The last mistake in drawing photos was six points in one of 200. And a picture has to be
+  looked at once, as two empty ones are the same as well.
+
+- **When a list of packets no longer fits, look up the order first.** The tests that name everything a client is sent on its way into a room failed over
+  the soundboard's packet, and they were right: it had to come after the furniture and the badges (`sendRoomExtras`), not before them.
+
+- **Compare what other subjects made as well.** The packet of a badge had been in use for months with two of its levels swapped. No golden file had a badge
+  that two people had, until that of polls. Where a number is looked up by ranges, a test names both ends of each.
+- **Look at everything in one query.** A test that opened a connection for each of nine tables after each of thousands of steps used up all ports of the machine, and
+  then every test failed with "server disconnected", not only that one. That passes after a minute. The `Fixture` keeps its connection open since, for as many recordings as there are.
+- **Play a recording against the whole server.** For RCON the emulator got thousands of odd requests at a real database, and the hotel gets the same ones. That found what reading had missed five times over: what Java calls blank, a row
+  that is written twice, somebody without settings who got another look all the same.
+- **Looking can change something.** To ask how often somebody can spin the wheel begins their new day. Asking that after giving spins to somebody who is away took their first day from them; the recording showed it. Before calling a
+  function that only seems to read, see what it writes.
+- **What a new thing begins as is decided in one place.** In the emulator every new copy of a piece goes through `ItemManager.insertItem`, which also gives a piece that comes in colours its first one. Reading only what calls it does not show that.
+- **The same thing done another way finds what the first test did not ask.** Rooms from the shop had been copied for months when a website was to give them too. The new recording looked at what the bots in them say, and each line has an end behind it.
+- **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
+  chance at all.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes
   about ten minutes, and the next piece can be begun meanwhile. Push when both are through.
 - **Clippy is not all of it.** A public doc comment that links to something private only fails in the documentation step
   of `check.sh`.
+- **Name a setting where it is read.** A test looks for `settings.flag("…")` and its like in the source and holds `example/config.ini` to it. A
+  helper that is given the name hides it.
 - **Format before editing by script.** `cargo fmt` moves lines, and a replacement that looks for the old ones stops halfway. Look
   at what was changed before going on.
 - **Golden files are the owner's to upload.** Make the answers with the emulator's classes, keep them elsewhere, and hand
   them over.
+- **Compare with the emulator as it is now.** Classes that were compiled before the last pull answer for the source of that day. Compile the ones
+  that are asked from the source (`javac -sourcepath … -Xprefer:source`), into a folder of their own.
 - **Say what was compared.** "Read from the Java and tested" is less than "compared with the emulator's own classes", and
   neither is "tried in a client". Write down which it is.

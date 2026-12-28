@@ -16,7 +16,7 @@ use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Jukebox, Layout, Loan,
-    Needs, Pace, Plant, RollerRules, Room, Rules, Settings, VisitId, WiredRules,
+    Needs, Pace, Plant, RollerRules, Room, Rules, Settings, Step, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -41,6 +41,7 @@ use crate::room::regime::{self, Named};
 use crate::room::settings::SettingsForm;
 use crate::room::{RoomRecord, Standing};
 use crate::session::{Invitation, Place, Session, Stage, Stay};
+use crate::soundboard::Soundboard;
 use crate::store::{Desk, StoreError};
 use crate::wired::{self, Remembered, RememberedTable};
 
@@ -143,13 +144,19 @@ pub(super) struct Visit {
     pub(super) room: i32,
     /// When they came, in seconds since 1970.
     since: i64,
+    /// Whether they are in a team of a game there.
+    pub(super) plays: bool,
 }
 
 /// A room people are in, as far as the hotel has to know of it.
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a thing of its own that somebody turns on or off"
+)]
 pub(super) struct OpenRoom {
     /// How many visits it has.
-    crowd: i32,
+    pub(super) crowd: i32,
     /// Who has rung its bell and is not answered yet.
     pub(super) ringers: Vec<i32>,
     /// How it is set, and how many have liked it.
@@ -160,6 +167,10 @@ pub(super) struct OpenRoom {
     pub(super) lets_bots_walk: bool,
     /// Whether only those with rights may say something.
     pub(super) is_muted: bool,
+    /// Whether nobody may take photos in it for now.
+    pub(super) forbids_photos: bool,
+    /// The colour behind it on photos.
+    pub(super) background: [u8; 3],
     /// Who may show people out for now, whatever the room says.
     pub(super) kicks_by: Option<i32>,
     /// Until when who may say nothing in it, in seconds since 1970.
@@ -625,6 +636,7 @@ impl Hotel {
                 user,
                 room: room.id,
                 since: came_at,
+                plays: false,
             },
         );
         let place = room.id;
@@ -636,6 +648,8 @@ impl Hotel {
         write_down_crowd(&self.desk, place, open.crowd);
         // Where they may not hurry they stop doing so, for good.
         guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
+
+        let is_new_to_them = guest.been_in.insert(room.id) && room.owner_id != user;
 
         let by = guest.comes_by.take().filter(|(to, _)| *to == room.id);
         // What they have on by a command goes before what they have.
@@ -653,21 +667,22 @@ impl Hotel {
             understands: guest.understands,
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
-            muted_until: open
-                .mutes
-                .get(&guest.account.id)
-                .copied()
-                .unwrap_or_default(),
+            muted_until: open.mutes.get(&user).copied().unwrap_or_default(),
             pace: if guest.walks_fast {
                 Pace::Fast
             } else {
                 Pace::Walk
             },
             welcome: welcome(&room, standing, &guest.account, &self.house, open, now),
+            poll: super::polls::offer(&self.polls, open, &room, standing),
+            afterword: afterword(&self.soundboard, &guest.account, open),
             client: Occupant::new(visit, outbound, self.inbox.clone()),
         };
         self.tell_room(room.id, Command::Enter(Box::new(arrival)));
         self.tell_friends(id);
+        if is_new_to_them {
+            self.achieve(user, "RoomEntry", Step::By(1));
+        }
     }
 
     /// Opens a room with this in it.
@@ -722,6 +737,8 @@ impl Hotel {
                 allows_diagonals: room.allows_diagonals,
                 lets_bots_walk: true,
                 is_muted: self.office.mutes.contains_key(&room.id),
+                forbids_photos: false,
+                background: [0; 3],
                 kicks_by: None,
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),
@@ -838,10 +855,7 @@ impl Hotel {
         let Some(open) = self.open.get_mut(&room.id) else {
             return false;
         };
-        // It may have been liked since.
-        let score = open.record.score;
-        open.record.clone_from(room);
-        open.record.score = score;
+        open.record.revise(room);
         open.closing.is_none()
     }
 
@@ -887,6 +901,10 @@ impl Hotel {
             guest.place = Place::Front;
             guest.comes_by = None;
             guest.bound_for = None;
+            // They may be in the next room before this one has their kit back.
+            if let Some(own) = guest.own_figure.take() {
+                guest.account.figure = own;
+            }
         }
         if let Some((room, visit)) = inside {
             self.tell_room(room, Command::Leave(visit));
@@ -1036,6 +1054,9 @@ fn settings(
         pyramids_wait: house.pyramids_wait,
         music: house.music,
         plants: house.plants,
+        banzai: house.banzai,
+        freeze: house.freeze,
+        kits_keep_clothes: house.kits_keep_clothes,
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {
@@ -1059,6 +1080,12 @@ fn settings(
         wired: WiredRules::default(),
         seed: 0,
     }
+}
+
+/// What somebody is sent once they know the rest of a room.
+fn afterword(soundboard: &Soundboard, account: &Account, open: &OpenRoom) -> Vec<Packet> {
+    let pads = soundboard.settings_for(&account.rank, open.record.soundboard);
+    pads.into_iter().collect()
 }
 
 /// What somebody is told once the room has been described to them.

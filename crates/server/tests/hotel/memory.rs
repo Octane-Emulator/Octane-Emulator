@@ -8,19 +8,26 @@ use polaris_game::furniture::wired::{Rows, SharedId, StoredRows};
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
+use polaris_game::room::profile::Gender;
 use polaris_game::{
-    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
+    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position, Results,
     TableEntry, VariableEntry,
 };
 use polaris_server::account::{Account, Ban, Ranks};
+use polaris_server::achievement::{Achievement, Advance, Due, Step};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
+use polaris_server::camera::{Exposure, Purchase};
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
+use polaris_server::collectible::{
+    Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
+};
 use polaris_server::command;
 use polaris_server::commons::{NeighbourRoom, SharedValue};
+use polaris_server::craft::{Made, Making, Recipes};
 use polaris_server::effect::{Gift as EffectGift, Given};
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -33,6 +40,10 @@ use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
 use polaris_server::housekeeping::records::Permission;
 use polaris_server::link::{Endpoint, Network, Networks};
+use polaris_server::market::{
+    CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
+    Recall, Search, Stats, Upshot,
+};
 use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::music::{Pause, Song};
@@ -40,20 +51,39 @@ use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
+use polaris_server::poll::{Earned, Finish, Poll, Polls, Reply, StoredQuestion};
+use polaris_server::prize::Present;
+use polaris_server::promise::{Kept, Look, Seen};
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
+use polaris_server::quest::{self, Completion, Pursuit, Quest};
+use polaris_server::recycler::{Exchange, Exchanged, Opened, Prize};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
-use polaris_server::room::{Access, RoomRecord, Standing};
+use polaris_server::room::{Access, RoomRecord, Standing, Surface};
 use polaris_server::sample;
 use polaris_server::shop::{
     Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
     Refusal, StoredOffer, StoredPage, Struck, Unwrapped,
 };
+use polaris_server::soundboard::{PadDraft, PadRefusal, PadVerdict, Pressers, Sound};
 use polaris_server::store::{Caller, Login, Store, StoreError};
+use polaris_server::talent::{Climb, Rewards, StoredLevel};
+use polaris_server::task::{Effort, OnDay, Task};
+use polaris_server::track::edit::Edit;
+use polaris_server::track::{Paid, Times, Track};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
+use polaris_server::wheel::{Balance as Turns, Gift as Won, Slice, Spin, Wheel, Winner};
 use polaris_server::wired::{Remembered, RememberedTable};
 use polaris_session::Ticket;
+
+use crate::achievement_memory::Achieved;
+use crate::cabinet::Cabinet;
+use crate::market_memory::Market;
+use crate::promise_memory::Promises;
+use crate::quest_memory::Kept as KeptQuests;
+use crate::task_memory::Kept as KeptTasks;
+use crate::track_memory::Kept as KeptTracks;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
 #[derive(Debug, Default)]
@@ -63,6 +93,16 @@ pub(crate) struct Memory {
 
 #[derive(Debug, Default)]
 pub(crate) struct Tables {
+    /// What there is to achieve, and who has.
+    pub(crate) promises: Promises,
+    pub(crate) quests: KeptQuests,
+    pub(crate) tasks: KeptTasks,
+    pub(crate) tracks: KeptTracks,
+    /// The photos everybody can see, and those in the competition.
+    pub(crate) published: Vec<Exposure>,
+    pub(crate) entered: Vec<Exposure>,
+    pub(crate) market: Market,
+    pub(crate) achieved: Achieved,
     /// What web pages ask about.
     pub(crate) reception: crate::reception_memory::Desk,
     /// How many of what is in a room that is sold.
@@ -143,12 +183,38 @@ pub(crate) struct Tables {
     pub(crate) plants: HashMap<ItemId, Plant>,
     /// The playlists for screens.
     pub(crate) playlists: Vec<(i32, String)>,
+    /// What people have scored in games, by room.
+    pub(crate) scores: Vec<(i32, Results)>,
     /// The jukebox of each room.
     pub(crate) music: HashMap<i32, Pause>,
     /// Which discs are in which jukebox.
     pub(crate) discs: Vec<(ItemId, ItemId)>,
     /// The clothing that is sold as furniture.
     pub(crate) clothing: Vec<Cloth>,
+    /// The pads of the soundboard.
+    pub(crate) sounds: Vec<Sound>,
+    /// What was done to pads, by whom.
+    pub(crate) sound_log: Vec<(i32, String)>,
+    /// How loud people want to hear them.
+    pub(crate) sound_volumes: HashMap<i32, i32>,
+    /// The wheel of fortune, and for whom it was which day last, with how often they can spin for nothing and otherwise.
+    pub(crate) wheel: Wheel,
+    pub(crate) spins: HashMap<i32, (i32, i32, i32)>,
+    /// The polls there are, what they ask, and what users have said to which question of which.
+    pub(crate) polls: Vec<Poll>,
+    pub(crate) poll_questions: Vec<StoredQuestion>,
+    pub(crate) poll_answers: BTreeMap<(i32, i32, i32), String>,
+    /// What can be made out of furniture.
+    pub(crate) recipes: Recipes,
+    /// What there is to win from the recycler, and what is in which box of it.
+    pub(crate) prizes: Vec<(i32, Prize)>,
+    pub(crate) boxed: HashMap<i32, i32>,
+    /// Who has come to the hotel, by name, and their rank.
+    pub(crate) come: HashMap<String, (i32, i32)>,
+    /// Everything about collectibles.
+    pub(crate) cabinet: Cabinet,
+    /// Which recipes people have found out, each with whom.
+    pub(crate) found: Vec<(i32, i32)>,
     /// Who has had which of it put in their wardrobe.
     pub(crate) redeemed: Vec<(i32, i32)>,
     /// Who are friends.
@@ -319,7 +385,7 @@ impl Tables {
         money.or_else(account).unwrap_or(0)
     }
 
-    fn hand_over(&mut self, order: &Order, good: &Good, receipt: &mut Receipt) {
+    pub(crate) fn hand_over(&mut self, order: &Order, good: &Good, receipt: &mut Receipt) {
         match good {
             Good::Furniture {
                 article,
@@ -377,7 +443,18 @@ impl Tables {
         }
     }
 
-    fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
+    pub(crate) fn turns(&mut self, user: i32, day: i32, free: i32) -> Turns {
+        let kept = self.spins.entry(user).or_insert((day, free, 0));
+        if kept.0 != day {
+            (kept.0, kept.1) = (day, free);
+        }
+        Turns {
+            free: kept.1,
+            extra: kept.2,
+        }
+    }
+
+    pub(crate) fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
         let mut lines = Vec::new();
         let before = self.money.clone();
         for (index, booking) in bookings.iter().enumerate() {
@@ -520,9 +597,10 @@ impl Store for Memory {
     fn redeem(&self, ticket: &Ticket, caller: &Caller, _now: i64) -> Result<Login, StoreError> {
         assert_ne!(ticket.as_str(), "trips-up-the-clerk");
         let mut tables = self.tables()?;
-        let Some(account) = tables.tickets.remove(ticket.as_str()) else {
+        let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
             return Ok(Login::UnknownTicket);
         };
+        tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
         Ok(match self.ban(account.id, caller, 0)? {
             Some(ban) => Login::Banned(ban),
@@ -543,6 +621,304 @@ impl Store for Memory {
         Ok(tables.bans.get(&user).cloned().or(on_machine))
     }
 
+    fn achievements(&self) -> Result<Vec<Achievement>, StoreError> {
+        Ok(self.tables()?.achieved.achievements.clone())
+    }
+
+    fn achieve(
+        &self,
+        user: i32,
+        achievement: &Achievement,
+        due: Due,
+    ) -> Result<Option<Advance>, StoreError> {
+        let mut tables = self.tables()?;
+        let Some((progress, levels)) = tables.achieved.advance(user, achievement, due) else {
+            return Ok(None);
+        };
+        let mut paid = Vec::new();
+        for level in levels.iter().filter(|level| level.reward > 0) {
+            let (currency, reward) = (level.currency, level.reward);
+            let name = format!("{user}:{}:{}", achievement.name, level.level);
+            let booking = Booking::for_level(user, name, (currency, reward), &achievement.name);
+            let line = tables.book_money(&[booking]).first().unwrap();
+            paid.push((currency, reward, line));
+        }
+        let honours = tables.achieved.honour(user, achievement, &levels);
+        Ok(Some(Advance {
+            progress,
+            levels,
+            paid,
+            honours,
+        }))
+    }
+
+    fn talents(&self) -> Result<Vec<StoredLevel>, StoreError> {
+        Ok(self.tables()?.achieved.talents.clone())
+    }
+
+    fn quests(&self) -> Result<Vec<Quest>, StoreError> {
+        Ok(self.tables()?.quests.all.clone())
+    }
+
+    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
+        self.tables()?.quests.pursuits.insert((user, quest), how);
+        Ok(())
+    }
+
+    fn tasks(&self) -> Result<Vec<Task>, StoreError> {
+        Ok(self.tables()?.tasks.all.clone())
+    }
+
+    fn keep_task(&self, user: i32, at: OnDay, how: Effort, _now: i64) -> Result<(), StoreError> {
+        self.tables()?.tasks.efforts.insert((user, at.1), how);
+        Ok(())
+    }
+
+    fn claim_task(
+        &self,
+        present: &Present,
+        (at, effort): (OnDay, Effort),
+        _fauna: &Fauna,
+        _now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        let mut tables = self.tables()?;
+        let receipt = tables.give(present);
+        if receipt.is_some() {
+            tables.tasks.efforts.insert((present.user, at.1), effort);
+        }
+        Ok(receipt)
+    }
+
+    fn tracks(&self) -> Result<Vec<Track>, StoreError> {
+        Ok(self.tables()?.tracks.all.clone())
+    }
+
+    fn prizes_taken(&self) -> Result<BTreeMap<(String, String), i32>, StoreError> {
+        Ok(self.tables()?.tracks.count_taken())
+    }
+
+    fn keep_points(
+        &self,
+        user: i32,
+        track: &str,
+        points: i32,
+        has_paid: bool,
+    ) -> Result<(), StoreError> {
+        let kept = (points, has_paid);
+        let mut tables = self.tables()?;
+        tables.tracks.points.insert((user, track.to_owned()), kept);
+        Ok(())
+    }
+
+    fn keep_times(
+        &self,
+        user: i32,
+        (_, task): (&str, &str),
+        times: Times,
+    ) -> Result<(), StoreError> {
+        self.tables()?
+            .tracks
+            .times
+            .insert((user, task.to_owned()), times);
+        Ok(())
+    }
+
+    fn claim_prize(
+        &self,
+        present: &Present,
+        prize: (&str, &str),
+        _fauna: &Fauna,
+        _now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        Ok(self.tables()?.claim_prize(present, prize))
+    }
+
+    fn upgrade_track(
+        &self,
+        user: i32,
+        track: &str,
+        price: &[Booking],
+        _points: i32,
+    ) -> Result<Paid, StoreError> {
+        Ok(self.tables()?.upgrade_track(user, track, price))
+    }
+
+    fn offers_of(&self, user: i32) -> Result<Vec<Offer>, StoreError> {
+        Ok(self.tables()?.offers_of(user))
+    }
+
+    fn search_market(
+        &self,
+        search: &Search,
+        _care: &MarketCare,
+        _now: i64,
+    ) -> Result<Vec<Lot>, StoreError> {
+        Ok(self.tables()?.search_market(search))
+    }
+
+    fn market_stats(&self, sprite: i32, _poster: &str, _now: i64) -> Result<Stats, StoreError> {
+        Ok(self.tables()?.market_stats(|ware| ware.sprite == sprite))
+    }
+
+    fn collectible_stats(&self, name: &str, _window: i64, _now: i64) -> Result<Stats, StoreError> {
+        Ok(self.tables()?.market_stats(|ware| ware.name == name))
+    }
+
+    fn buy_offer(&self, errand: &Errand) -> Result<Upshot, StoreError> {
+        Ok(self.tables()?.buy_offer(errand))
+    }
+
+    fn buy_collectible(&self, errand: &CollectibleErrand) -> Result<CollectibleUpshot, StoreError> {
+        Ok(self.tables()?.buy_collectible(errand))
+    }
+
+    fn post_offers(&self, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError> {
+        Ok(self.tables()?.post_offers(posting))
+    }
+
+    fn take_back(&self, user: i32, offers: &[i32]) -> Result<Vec<(i32, Recall)>, StoreError> {
+        Ok(self.tables()?.take_back(user, offers))
+    }
+
+    fn collect_sales(
+        &self,
+        user: i32,
+        offers: &[i32],
+        earned: (Currency, i32),
+    ) -> Result<Option<Booked>, StoreError> {
+        Ok(self.tables()?.collect_sales(user, offers, earned))
+    }
+
+    fn market_tokens(&self, user: i32) -> Result<i32, StoreError> {
+        let tables = self.tables()?;
+        Ok(tables.market.tokens.get(&user).copied().unwrap_or(0))
+    }
+
+    fn buy_market_tokens(
+        &self,
+        user: i32,
+        price: i32,
+        batch: i32,
+    ) -> Result<Option<(i32, Option<Booked>)>, StoreError> {
+        Ok(self.tables()?.buy_market_tokens(user, price, batch))
+    }
+
+    fn private_offers(&self, user: i32, _now: i64) -> Result<Vec<PrivateOffer>, StoreError> {
+        Ok(self.tables()?.private_offers(user))
+    }
+
+    fn buy_photo(&self, purchase: &Purchase) -> Result<Option<Receipt>, StoreError> {
+        Ok(self.tables()?.buy_photo(purchase))
+    }
+
+    fn publish_photo(
+        &self,
+        photo: &Exposure,
+        price: &[Booking],
+    ) -> Result<Option<Vec<Booked>>, StoreError> {
+        Ok(self.tables()?.publish_photo(photo, price))
+    }
+
+    fn enter_photo(&self, photo: &Exposure, most: i32) -> Result<bool, StoreError> {
+        Ok(self.tables()?.enter_photo(photo, most))
+    }
+
+    fn copy(&self, item: i32) -> Result<Option<StoredItem>, StoreError> {
+        Ok(self.tables()?.furniture.get(&item).cloned())
+    }
+
+    fn edit_track(&self, edit: &Edit, _now: i64) -> Result<bool, StoreError> {
+        Ok(self.tables()?.tracks.edit(edit))
+    }
+
+    fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError> {
+        Ok(self.tables()?.complete_quest(done))
+    }
+
+    fn see_promise(&self, look: &Look) -> Result<Seen, StoreError> {
+        Ok(self.tables()?.promises.see(look))
+    }
+
+    fn take_back_promise(&self, item: i32) -> Result<bool, StoreError> {
+        Ok(self.tables()?.promises.take_back(item))
+    }
+
+    fn keep_promises(&self, reached: (i32, i32, i32), now: i64) -> Result<Vec<Kept>, StoreError> {
+        let mut tables = self.tables()?;
+        let promises = tables.promises.keep(reached, now).into_iter();
+        let kept = promises.map(|promise| {
+            let statue = &tables.furniture[&promise.item];
+            Kept {
+                article: statue.article,
+                room: statue.place.room,
+                promise,
+            }
+        });
+        Ok(kept.collect())
+    }
+
+    fn engrave(&self, item: i32, state: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        state.clone_into(&mut tables.furniture.get_mut(&item).unwrap().state);
+        Ok(())
+    }
+
+    fn hand_on_promise(&self, item: i32, state: Option<&str>) -> Result<(), StoreError> {
+        self.tables()?.promises.0.remove(&item);
+        state.map_or(Ok(()), |state| self.engrave(item, state))
+    }
+
+    fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError> {
+        let mut rewards = Rewards::default();
+        {
+            let mut tables = self.tables()?;
+            let at = (climb.user, climb.track.name());
+            let at = tables.achieved.standing.entry(at).or_insert(-1);
+            if *at != climb.from {
+                return Ok(None);
+            }
+            *at = climb.to;
+            for &article in &climb.furniture {
+                let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+                let item = StoredItem {
+                    article,
+                    ..sample::stored(id, climb.user)
+                };
+                tables.furniture.insert(id, item.clone());
+                rewards.furniture.push(item);
+            }
+            for code in &climb.badges {
+                let badge = (climb.user, code.clone());
+                if !tables.badges.contains(&badge) {
+                    tables.badges.push(badge);
+                    rewards.badges.push(NewBadge {
+                        id: 70,
+                        code: code.clone(),
+                        owners: 1,
+                    });
+                }
+            }
+        }
+        if let Some(joining) = &climb.joining
+            && let Joined::Done {
+                membership, is_new, ..
+            } = self.join_club(joining)?
+        {
+            rewards.club = Some((membership, is_new));
+        }
+        Ok(Some(rewards))
+    }
+
+    fn put_by(&self, user: i32, achievement: &Achievement, step: Step) -> Result<(), StoreError> {
+        self.tables()?.achieved.put_by(user, achievement, step);
+        Ok(())
+    }
+
+    fn keep_days(&self, user: i32, days: i32) -> Result<(), StoreError> {
+        self.tables()?.achieved.days.insert(user, days);
+        Ok(())
+    }
+
     fn came_in(&self, user: i32, _caller: &Caller, _now: i64) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         tables.online.insert(user);
@@ -555,7 +931,7 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn went_out(&self, user: i32, _now: i64) -> Result<(), StoreError> {
+    fn went_out(&self, user: i32, _seconds: i64, _now: i64) -> Result<(), StoreError> {
         let mut tables = self.tables()?;
         tables.online.remove(&user);
         tables.book.push(format!("{user} out"));
@@ -576,7 +952,11 @@ impl Store for Memory {
                     is_owner: record.owner_id == user,
                     ..Standing::default()
                 };
-                (record.clone(), standing.unwrap_or(stranger))
+                let mut standing = standing.unwrap_or(stranger);
+                let mut answers = tables.poll_answers.keys();
+                standing.has_answered =
+                    answers.any(|&(poll, by, _)| (poll, by) == (record.poll, user));
+                (record.clone(), standing)
             });
             (found, tables.slow.get(&room).copied())
         };
@@ -838,6 +1218,11 @@ impl Store for Memory {
             Some(is) => tables.plants.insert(plant, is),
             None => tables.plants.remove(&plant),
         };
+        Ok(())
+    }
+
+    fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError> {
+        self.tables()?.scores.push((room, results.clone()));
         Ok(())
     }
 
@@ -1164,7 +1549,8 @@ impl Store for Memory {
         let tables = self.tables.lock().unwrap();
         let mut accounts = tables.tickets.values();
         let found = accounts.find(|account| account.name == name);
-        Ok(found.map(|account| (account.id, account.rank.id)))
+        let found = found.map(|account| (account.id, account.rank.id));
+        Ok(found.or_else(|| tables.come.get(name).copied()))
     }
 
     fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
@@ -1175,9 +1561,6 @@ impl Store for Memory {
         let mut tables = self.tables()?;
         if tables.effects.contains(&(gift.user, gift.effect)) {
             return Ok(Given::Known { lasts: 0, left: 0 });
-        }
-        if let Some(item) = gift.from {
-            tables.furniture.remove(&item);
         }
         tables.effects.push((gift.user, gift.effect));
         Ok(Given::New)
@@ -1201,6 +1584,328 @@ impl Store for Memory {
             tables.redeemed.push((user, cloth));
         }
         Ok(is_theirs)
+    }
+
+    fn recipes(&self) -> Result<Recipes, StoreError> {
+        Ok(self.tables()?.recipes.clone())
+    }
+
+    fn wheel(&self) -> Result<Wheel, StoreError> {
+        Ok(self.tables()?.wheel.clone())
+    }
+
+    fn wheel_balance(&self, user: i32, day: i32, free: i32) -> Result<Turns, StoreError> {
+        Ok(self.tables()?.turns(user, day, free))
+    }
+
+    fn spin_wheel(&self, spin: &Spin) -> Result<(Turns, Option<Receipt>), StoreError> {
+        let mut tables = self.tables()?;
+        let mut turns = tables.turns(spin.user, spin.day, spin.free);
+        if turns.free > 0 {
+            turns.free -= 1;
+        } else if turns.extra > 0 {
+            turns.extra -= 1;
+        } else {
+            return Ok((turns, None));
+        }
+        let mut receipt = Receipt::default();
+        match &spin.gift {
+            Won::Spins(more) => turns.extra += more,
+            Won::Present(present) => receipt = tables.give(present).unwrap(),
+        }
+        let kept = (spin.day, turns.free, turns.extra);
+        tables.spins.insert(spin.user, kept);
+        Ok((turns, Some(receipt)))
+    }
+
+    fn note_winner(&self, _: i32, winner: &Winner, _: i64) -> Result<(), StoreError> {
+        self.tables()?.wheel.won(winner.clone());
+        Ok(())
+    }
+
+    fn buy_spin(
+        &self,
+        booking: &Booking,
+        day: i32,
+        free: i32,
+    ) -> Result<(Turns, Option<Booked>), StoreError> {
+        let mut tables = self.tables()?;
+        let mut turns = tables.turns(booking.user, day, free);
+        let Verdict::Done(lines) = tables.book_money(std::slice::from_ref(booking)) else {
+            return Ok((turns, None));
+        };
+        turns.extra += 1;
+        let kept = (day, turns.free, turns.extra);
+        tables.spins.insert(booking.user, kept);
+        Ok((turns, lines.first().copied()))
+    }
+
+    fn put_slices(&self, slices: &[Slice]) -> Result<Vec<Slice>, StoreError> {
+        let mut tables = self.tables()?;
+        let slices: Vec<Slice> = (100..)
+            .zip(slices)
+            .map(|(new, slice)| Slice {
+                id: if slice.id > 0 { slice.id } else { new },
+                ..slice.clone()
+            })
+            .collect();
+        tables.wheel.slices.clone_from(&slices);
+        Ok(slices)
+    }
+
+    fn polls(&self) -> Result<Polls, StoreError> {
+        let tables = self.tables()?;
+        Ok(Polls::new(
+            tables.polls.clone(),
+            tables.poll_questions.clone(),
+        ))
+    }
+
+    fn answer_poll(
+        &self,
+        user: i32,
+        reply: &Reply,
+        finish: Option<&Finish>,
+    ) -> Result<Option<Earned>, StoreError> {
+        let mut tables = self.tables()?;
+        let answers = &mut tables.poll_answers;
+        answers.insert((reply.poll, user, reply.question), reply.text());
+        let is_done = |one: &i32| answers.contains_key(&(reply.poll, user, *one));
+        let Some(finish) = finish.filter(|finish| finish.questions.iter().all(is_done)) else {
+            return Ok(None);
+        };
+        let badge = (user, finish.badge.clone());
+        if tables.badges.contains(&badge) {
+            return Ok(Some(Earned::Before));
+        }
+        tables.badges.push(badge);
+        Ok(Some(Earned::Badge(NewBadge {
+            id: tables.badges.len().try_into().unwrap(),
+            code: finish.badge.clone(),
+            owners: 1,
+        })))
+    }
+
+    fn decline_poll(&self, user: i32, poll: i32) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.poll_answers.insert((poll, user, 0), String::new());
+        Ok(())
+    }
+
+    fn set_poll(&self, room: i32, poll: i32) -> Result<(), StoreError> {
+        self.tables()?.rooms.get_mut(&room).unwrap().poll = poll;
+        Ok(())
+    }
+
+    fn sounds(&self) -> Result<Vec<Sound>, StoreError> {
+        let mut sounds = self.tables()?.sounds.clone();
+        sounds.sort_by_key(|sound| (sound.place, sound.id));
+        Ok(sounds)
+    }
+
+    fn put_sound(&self, staff: i32, draft: &PadDraft) -> Result<PadVerdict, StoreError> {
+        let mut tables = self.tables()?;
+        let last = tables.sounds.iter().map(|sound| sound.place).max();
+        let id = if draft.id == 0 {
+            let id = i32::try_from(tables.sounds.len()).unwrap() + 1;
+            tables.sounds.push(Sound {
+                id,
+                place: last.unwrap_or(0) + 10,
+                ..Sound::default()
+            });
+            id
+        } else {
+            draft.id
+        };
+        let Some(sound) = tables.sounds.iter_mut().find(|sound| sound.id == id) else {
+            return Ok(Err(PadRefusal::Unknown));
+        };
+        *sound = Sound {
+            id,
+            name: draft.name.clone(),
+            classname: draft.classname.clone(),
+            url: draft.url.clone(),
+            is_on: draft.is_on,
+            place: sound.place,
+            rank: draft.rank,
+            pause: if draft.pause < 0 {
+                sound.pause
+            } else {
+                draft.pause
+            },
+        };
+        tables.sound_log.push((staff, draft.name.clone()));
+        Ok(Ok(id))
+    }
+
+    fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        for (at, id) in (1..).zip(ids) {
+            let sound = tables.sounds.iter_mut().find(|sound| sound.id == *id);
+            sound.unwrap().place = at * 10;
+        }
+        tables.sound_log.push((staff, format!("{ids:?}")));
+        Ok(())
+    }
+
+    fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.get_mut(&room).unwrap().soundboard = openness;
+        Ok(())
+    }
+
+    fn set_sound_volume(&self, user: i32, volume: i32) -> Result<(), StoreError> {
+        self.tables()?.sound_volumes.insert(user, volume);
+        Ok(())
+    }
+
+    fn recycler_prizes(&self) -> Result<Vec<(i32, Prize)>, StoreError> {
+        Ok(self.tables()?.prizes.clone())
+    }
+
+    fn recycle(&self, exchange: &Exchange) -> Result<Option<Exchanged>, StoreError> {
+        let mut tables = self.tables()?;
+        let user = exchange.user;
+        let is_theirs = |id| tables.furniture.get(id).is_some_and(|i| i.owner == user);
+        if !exchange.spent.iter().all(is_theirs) {
+            return Ok(None);
+        }
+        let mut paid = None;
+        if let Some(booking) = &exchange.booking {
+            let Verdict::Done(lines) = tables.book_money(std::slice::from_ref(booking)) else {
+                return Ok(None);
+            };
+            paid = lines.into_iter().next();
+        }
+        for item in &exchange.spent {
+            tables.furniture.remove(item);
+        }
+        let mut item = sample::stored(5000, user);
+        item.article = exchange.gives;
+        item.state.clone_from(&exchange.day);
+        tables.boxed.insert(5000, exchange.prize.number());
+        tables.furniture.insert(5000, item.clone());
+        let gives = vec![item];
+        Ok(Some(Exchanged { gives, paid }))
+    }
+
+    fn open_box(&self, gift: i32, user: i32, _: i64) -> Result<Opened, StoreError> {
+        let mut tables = self.tables()?;
+        let prize = tables.boxed.remove(&gift).and_then(Prize::in_box);
+        if tables.furniture.remove(&gift).is_none() {
+            return Ok(Opened::Shut);
+        }
+        Ok(match prize {
+            None => Opened::Empty,
+            Some(Prize::Bubble(bubble)) => Opened::Bubble(bubble, true),
+            Some(Prize::Furniture(article)) => {
+                let mut item = sample::stored(6000, user);
+                item.article = article;
+                tables.furniture.insert(6000, item.clone());
+                Opened::Furniture(vec![item])
+            }
+        })
+    }
+
+    fn collectible_products(&self) -> Result<Vec<Product>, StoreError> {
+        Ok(self.tables()?.cabinet.products.clone())
+    }
+
+    fn collector(&self, user: i32) -> Result<Collector, StoreError> {
+        Ok(self.tables()?.cabinet.collector(user))
+    }
+
+    fn raise_score(&self, user: i32, score: i32) -> Result<i32, StoreError> {
+        Ok(self.tables()?.cabinet.raise(user, score))
+    }
+
+    fn collect(
+        &self,
+        user: i32,
+        way: &Way,
+        delivers: bool,
+        now: i64,
+    ) -> Result<Option<Gains>, StoreError> {
+        Ok(self.tables()?.collect(user, way, delivers, now))
+    }
+
+    fn relics(&self) -> Result<Vec<Relic>, StoreError> {
+        Ok(self.tables()?.cabinet.relics.clone())
+    }
+
+    fn stamp_offers(&self) -> Result<Vec<StampOffer>, StoreError> {
+        Ok(self.tables()?.cabinet.offers.clone())
+    }
+
+    fn buy_stamps(
+        &self,
+        user: i32,
+        amount: i32,
+        booking: Option<&Booking>,
+    ) -> Result<Option<(Option<Booked>, i32)>, StoreError> {
+        Ok(self.tables()?.sell_stamps(user, amount, booking))
+    }
+
+    fn pass_collectibles_on(
+        &self,
+        users: (i32, i32),
+        booking: Option<&Booking>,
+    ) -> Result<Option<Handover>, StoreError> {
+        Ok(self.tables()?.hand_on(users, booking))
+    }
+
+    fn outfits(&self, user: i32) -> Result<Vec<Outfit>, StoreError> {
+        Ok(self.tables()?.cabinet.outfits(user))
+    }
+
+    fn outfit(&self, user: i32) -> Result<Option<WornOutfit>, StoreError> {
+        Ok(self.tables()?.cabinet.worn.get(&user).cloned())
+    }
+
+    fn put_on(
+        &self,
+        user: i32,
+        token: i64,
+        look: (&str, Gender),
+        _now: i64,
+    ) -> Result<Option<Outfit>, StoreError> {
+        Ok(self.tables()?.dress_up(user, token, look))
+    }
+
+    fn make(&self, making: &Making) -> Result<Made, StoreError> {
+        let mut tables = self.tables()?;
+        let mut left = tables.recipes.recipes.iter_mut();
+        let left = left.find(|recipe| recipe.id == making.recipe).unwrap();
+        if let Some(left) = &mut left.left {
+            if *left <= 0 {
+                return Ok(Made::SoldOut);
+            }
+            *left -= 1;
+        }
+        let user = making.user;
+        for item in &making.spent {
+            if tables
+                .furniture
+                .remove(item)
+                .is_none_or(|item| item.owner != user)
+            {
+                return Err(StoreError::Panicked);
+            }
+        }
+        let id = tables
+            .furniture
+            .keys()
+            .max()
+            .map_or(1000, |last| last + 1000);
+        let mut item = sample::stored(id, user);
+        item.article = making.reward;
+        tables.furniture.insert(id, item.clone());
+        let known = (user, making.recipe);
+        let is_new = making.is_found && !tables.found.contains(&known);
+        if is_new {
+            tables.found.push(known);
+        }
+        Ok(Made::Item(vec![item], is_new))
     }
 
     fn catalogue(&self) -> Result<Vec<Article>, StoreError> {
@@ -2014,6 +2719,28 @@ impl Store for Memory {
         tables.rooms.get_mut(&room).unwrap().allows_diagonals = are_allowed;
         Ok(())
     }
+    fn put_paper(
+        &self,
+        room: i32,
+        (surface, paper): (Surface, &str),
+        spent: Option<(i32, i32)>,
+    ) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        if paper == "refused" {
+            return Err(StoreError::Panicked);
+        }
+        if let Some((item, owner)) = spent {
+            let is_theirs = |item: &StoredItem| item.owner == owner;
+            if !tables.furniture.get(&item).is_some_and(is_theirs) {
+                return Ok(false);
+            }
+            tables.furniture.remove(&item);
+        }
+        let room = tables.rooms.get_mut(&room).unwrap();
+        room.papers.put(surface, paper.to_owned());
+        Ok(true)
+    }
+
     fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
         self.tables()?.rooms.get_mut(&room).unwrap().roller_speed = speed;
         Ok(())

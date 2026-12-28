@@ -148,6 +148,7 @@ fn a_rank_is_kept_with_what_it_was_before() {
         term: Some(RankTerm {
             until: NOW + 60,
             then: 1,
+            why: "housekeeping",
         }),
         badges: Some(("ACH_A".to_owned(), "ADM".to_owned())),
         at: NOW,

@@ -8,6 +8,7 @@
 //! stands in the room as it should, can be placed, moved and picked up, and does nothing when it is
 //! used; one with a wire format of its own ([`Shown::Special`]) is shown in its first state.
 
+use super::Dial;
 use super::details::{Details, Values};
 use super::totem::Totem;
 use super::wired::BoxKind;
@@ -23,6 +24,10 @@ pub enum Footing {
     Never,
     /// While it is open, which is when its state is `1`.
     WhenOpen,
+    /// Once it has been blown to pieces, which is when its state is anything but nothing or `0`.
+    WhenBroken,
+    /// While the game it leads into is not being played. The room says so by its [stage](super::Stage::Open).
+    BetweenGames,
 }
 
 /// Whom the client offers to use a piece of furniture.
@@ -57,8 +62,8 @@ pub enum Shown {
     AsSaved,
     /// Nothing: the state is for the server, and the client is told `0`.
     Nothing,
-    /// It, if it is a number, and `0` if it is not.
-    Number,
+    /// What comes before a tab, if that is a number, and `0` if it is not: the time on a clock.
+    BeforeTab,
     /// What comes before a semicolon.
     BeforeSemicolon,
     /// Whether it is lit, and in which colour: a state from `1` up to `9`, and `0` if it is anything else.
@@ -267,6 +272,8 @@ pub enum Nature {
     RoomMaker,
     /// An antenna, which signals come to.
     Antenna,
+    /// A hole in the floor.
+    BlackHole,
     /// A Link, which wired sends things through to others in the same room or elsewhere.
     Link,
     /// A piece of a totem.
@@ -297,8 +304,211 @@ pub enum Nature {
     Cannon,
     /// It takes along whatever is on it.
     Roller,
+    /// It counts the seconds of a game, and starts it.
+    Clock(Clock),
+    /// Battle Banzai is played with it or on it.
+    Banzai(Banzai),
+    /// Freeze is played with it or on it.
+    Freeze(Freeze),
+    /// Football is played with it.
+    Football(Football),
+    /// Tag is played on it.
+    Tag(Tag),
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
+}
+
+/// Which way a clock counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Clock {
+    /// Down, from what it is set to.
+    Down,
+    /// Up, from nothing.
+    Up,
+}
+
+/// The colour of a team.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TeamColour {
+    /// Red.
+    Red,
+    /// Green.
+    Green,
+    /// Blue.
+    Blue,
+    /// Yellow.
+    Yellow,
+}
+
+impl TeamColour {
+    /// Its number, which is what the emulator writes down of it.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Red => 1,
+            Self::Green => 2,
+            Self::Blue => 3,
+            Self::Yellow => 4,
+        }
+    }
+
+    /// The colour a piece of furniture has in its name.
+    fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "red" => Self::Red,
+            "green" => Self::Green,
+            "blue" => Self::Blue,
+            "yellow" => Self::Yellow,
+            _ => return None,
+        })
+    }
+}
+
+/// A piece of furniture of Battle Banzai.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Banzai {
+    /// A tile of the field, which teams colour by walking over it.
+    Tile,
+    /// Whoever steps onto it is in a team, or in none any more.
+    Gate(TeamColour),
+    /// It shows the score of a team.
+    Counter(TeamColour),
+    /// It shows who is ahead.
+    Sphere,
+    /// It takes whoever steps onto it to another like it.
+    Teleporter,
+    /// It rolls away from whoever runs into it, and colours tiles for them.
+    Puck,
+}
+
+impl Banzai {
+    /// What a behaviour stands for, without what they all begin with.
+    fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "tile" => Self::Tile,
+            "sphere" => Self::Sphere,
+            "random_teleport" => Self::Teleporter,
+            "puck" => Self::Puck,
+            name => {
+                let (what, colour) = name.split_once('_')?;
+                let colour = TeamColour::named(colour)?;
+                match what {
+                    "gate" => Self::Gate(colour),
+                    "counter" => Self::Counter(colour),
+                    _ => return None,
+                }
+            }
+        })
+    }
+}
+
+/// A piece of furniture of football.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Football {
+    /// A ball, which people kick.
+    Ball,
+    /// A ball that goes along with whoever walks into it.
+    Dribbled,
+    /// What goes into it counts for a team.
+    Goal(TeamColour),
+    /// It counts what goes into the goals of a team.
+    Board(TeamColour),
+    /// Whoever walks through it wears the clothes of a team.
+    Gate,
+}
+
+impl Football {
+    /// What a behaviour stands for.
+    fn named(behaviour: &str) -> Option<Self> {
+        Some(match behaviour {
+            "football" => Self::Ball,
+            "rebug_football" => Self::Dribbled,
+            "football_gate" => Self::Gate,
+            name => {
+                let (what, colour) = name.strip_prefix("football_")?.split_once('_')?;
+                let colour = TeamColour::named(colour)?;
+                match what {
+                    "goal" => Self::Goal(colour),
+                    "counter" => Self::Board(colour),
+                    _ => return None,
+                }
+            }
+        })
+    }
+
+    /// Whether what it shows is of the moment, and not kept.
+    const fn begins_anew(self) -> bool {
+        matches!(self, Self::Ball | Self::Dribbled | Self::Board(_))
+    }
+}
+
+/// What tag is played on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rink {
+    /// Grass, where whoever is it has the ears of a bunny.
+    Grass,
+    /// Ice.
+    Ice,
+    /// A floor for roller skates.
+    Rollers,
+}
+
+/// A piece of furniture of tag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tag {
+    /// Whoever is on it plays.
+    Field(Rink),
+    /// There is somebody who is it for each of them.
+    Pole(Rink),
+}
+
+impl Tag {
+    /// What a behaviour stands for.
+    fn named(behaviour: &str) -> Option<Self> {
+        Some(match behaviour {
+            "bunnyrun_field" => Self::Field(Rink::Grass),
+            "bunnyrun_pole" => Self::Pole(Rink::Grass),
+            "icetag_field" => Self::Field(Rink::Ice),
+            "icetag_pole" => Self::Pole(Rink::Ice),
+            "rollerskate_field" => Self::Field(Rink::Rollers),
+            _ => return None,
+        })
+    }
+}
+
+/// A piece of furniture of Freeze.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Freeze {
+    /// A tile of the field, which people throw snowballs onto.
+    Tile,
+    /// It is in the way until a snowball breaks it, and may have something in it that helps.
+    Block,
+    /// Where people are taken who are out.
+    Exit,
+    /// Whoever steps onto it is in a team, or in none any more.
+    Gate(TeamColour),
+    /// It shows the score of a team.
+    Counter(TeamColour),
+}
+
+impl Freeze {
+    /// What a behaviour stands for, without what they all begin with.
+    fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "tile" => Self::Tile,
+            "block" => Self::Block,
+            "exit" => Self::Exit,
+            name => {
+                let (what, colour) = name.split_once('_')?;
+                let colour = TeamColour::named(colour)?;
+                match what {
+                    "gate" => Self::Gate(colour),
+                    "counter" => Self::Counter(colour),
+                    _ => return None,
+                }
+            }
+        })
+    }
 }
 
 /// What a switch decides for a whole room.
@@ -397,7 +607,21 @@ impl PetFixture {
 impl Nature {
     /// What the furniture of some behaviour is, if the behaviour says any more than its kind does.
     fn of(behaviour: &str) -> Option<Self> {
+        if let Some(name) = behaviour.strip_prefix("battlebanzai_") {
+            return Banzai::named(name).map(Self::Banzai);
+        }
+        if let Some(name) = behaviour.strip_prefix("freeze_") {
+            return Freeze::named(name).map(Self::Freeze);
+        }
+        if let Some(football) = Football::named(behaviour) {
+            return Some(Self::Football(football));
+        }
+        if let Some(tag) = Tag::named(behaviour) {
+            return Some(Self::Tag(tag));
+        }
         Some(match behaviour {
+            "game_timer" => Self::Clock(Clock::Down),
+            "game_upcounter" => Self::Clock(Clock::Up),
             "water" | "water_item" => Self::Water,
             "postit" => Self::Note,
             "puzzle_box" => Self::PuzzleBox,
@@ -422,6 +646,7 @@ impl Nature {
             "conf_dice_disable" | "wf_conf_dice_disable" => Self::DiceStop,
             "room_o_matic" => Self::RoomMaker,
             "antenna" => Self::Antenna,
+            "blackhole" => Self::BlackHole,
             "wf_link" => Self::Link,
             "totem_head" => Self::Totem(Totem::Head),
             "totem_leg" => Self::Totem(Totem::Legs),
@@ -670,34 +895,45 @@ const VARIANTS: [(&str, &str); 1] = [("wf_act_move_group_step", "wf_act_move_fur
 impl Kind {
     /// The kind of a piece of furniture, by the name of its behaviour and what it is called itself.
     ///
-    /// A piece that is listed as `default` may be known by its public name, for wired, or by its
-    /// item name.
+    /// A piece that is listed as `default` may be known by its public name, for wired, or by either of its names.
     #[must_use]
     pub fn of(behaviour: &str, public_name: &str, item_name: &str) -> Self {
+        match Self::behaviour(behaviour, public_name, item_name).as_str() {
+            "" | "default" => PLAIN,
+            behaviour => Self::named(behaviour),
+        }
+    }
+
+    /// The name of the behaviour that a piece has, whatever it is listed with. See [`of`](Self::of).
+    #[must_use]
+    pub fn behaviour(behaviour: &str, public_name: &str, item_name: &str) -> String {
         let mut behaviour = behaviour.trim().to_ascii_lowercase();
         let item_name = item_name.trim().to_ascii_lowercase();
         if VARIANTS.contains(&(item_name.as_str(), behaviour.as_str())) {
             behaviour.clone_from(&item_name);
         }
         if !matches!(behaviour.as_str(), "" | "default") {
-            return Self::named(&behaviour);
+            return behaviour;
         }
 
         let public_name = public_name.trim().to_ascii_lowercase();
-        if public_name.starts_with("wf_") {
-            let kind = Self::named(&public_name);
-            if kind != PLAIN {
-                return kind;
-            }
+        if public_name.starts_with("wf_") && Self::named(&public_name) != PLAIN {
+            return public_name;
         }
 
-        let without_colour = item_name.split('*').next().unwrap_or_default();
-        [item_name.as_str(), without_colour]
+        let with_and_without_colour = |name: &'_ str| {
+            [
+                name.to_owned(),
+                name.split('*').next().unwrap_or_default().to_owned(),
+            ]
+        };
+        [&item_name, &public_name]
             .into_iter()
-            .flat_map(|name| BY_ITEM_NAME.iter().filter(move |(_, is_it)| is_it(name)))
-            .map(|(behaviour, _)| Self::named(behaviour))
+            .flat_map(|name| with_and_without_colour(name))
+            .flat_map(|name| BY_ITEM_NAME.iter().filter(move |(_, is_it)| is_it(&name)))
+            .map(|&(behaviour, _)| behaviour.to_owned())
             .next()
-            .unwrap_or(PLAIN)
+            .unwrap_or(behaviour)
     }
 
     /// Whether its state only says what it is busy with, or who is on it, and is worth nothing once the
@@ -726,7 +962,12 @@ impl Kind {
         if self.shown == Shown::Lamp || matches!(self.tread, Tread::Gate(_)) {
             return "0".to_owned();
         }
-        saved
+        match self.nature {
+            Nature::Banzai(_) | Nature::Freeze(_) => "0".to_owned(),
+            Nature::Football(football) if football.begins_anew() => "0".to_owned(),
+            Nature::Clock(clock) => Dial::begun(clock, &saved).text(),
+            _ => saved,
+        }
     }
 
     /// The kind a behaviour's name stands for. A name nobody knows is plain furniture.
@@ -1154,32 +1395,43 @@ fn is_room_control(behaviour: &str) -> bool {
 /// Balls, goals, scoreboards and the fields they stand on.
 fn games(behaviour: &str) -> Option<Kind> {
     Some(match behaviour {
-        "battlebanzai_puck"
-        | "battlebanzai_random_teleport"
+        "battlebanzai_puck" | "football" | "rebug_football" => Kind {
+            footing: Footing::Always,
+            ..PLAIN
+        },
+        "battlebanzai_random_teleport"
         | "battlebanzai_sphere"
         | "battlebanzai_tile"
-        | "football"
+        | "bunnyrun_field"
         | "freeze_exit"
         | "freeze_tile"
-        | "rebug_football" => hidden(FLAT),
-        "bunnyrun_field" | "icetag_field" | "rollerskate_field" => FLAT,
+        | "icetag_field"
+        | "rollerskate_field" => FLAT,
         "bunnyrun_pole" | "icetag_pole" => SOLID,
-        "freeze_block" | "game_timer" => hidden(SOLID),
-        "game_upcounter" => Kind {
-            shown: Shown::Number,
+        "freeze_block" => Kind {
+            footing: Footing::WhenBroken,
+            ..PLAIN
+        },
+        "game_timer" | "game_upcounter" => Kind {
+            shown: Shown::BeforeTab,
             ..SOLID
         },
-        name if [
-            "battlebanzai_counter_",
-            "battlebanzai_gate_",
-            "football_counter_",
-        ]
-        .iter()
-        .chain(&["freeze_counter_", "freeze_gate_"])
-        .any(|start| name.starts_with(start)) =>
+        name if ["battlebanzai_gate_", "freeze_gate_"]
+            .iter()
+            .any(|start| name.starts_with(start)) =>
         {
-            hidden(SOLID)
+            Kind {
+                footing: Footing::BetweenGames,
+                ..IDLE
+            }
         }
+        name if ["battlebanzai_counter_", "freeze_counter_"]
+            .iter()
+            .any(|start| name.starts_with(start)) =>
+        {
+            SOLID
+        }
+        name if name.starts_with("football_counter_") => SOLID,
         name if name.starts_with("football_goal_") => IDLE,
         _ => return None,
     })
@@ -1207,7 +1459,8 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             nature: Nature::Space,
             ..showing(Details::Tenant, FLAT)
         },
-        "football_gate" | "wf_highscore" => special(FLAT),
+        "football_gate" => showing(Details::Kits, FLAT),
+        "wf_highscore" => special(FLAT),
         "badge_display" => showing(Details::Badge, SOLID),
         "buildarea" => showing(Details::Values(Values::BuildArea), SOLID),
         "clothing" => showing(Details::Clothing, SOLID),
@@ -1239,7 +1492,7 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             showing(Details::Values(Values::Terminal), SOLID),
         ),
         "background_toner" => used_by(Usage::Rights, showing(Details::Toner, IDLE)),
-        "achievement_resolution" => special(IDLE),
+        "achievement_resolution" => showing(Details::Promise, IDLE),
         "plants" => showing(Details::Plant, IDLE),
         "recolorable" => Kind {
             has_heights: true,
@@ -1302,5 +1555,21 @@ mod tests {
         );
         assert_eq!(listed("a_box"), Kind::named("wf_act_move_furni_as_group"));
         assert_ne!(listed("a_box"), listed("wf_act_move_group_step"));
+    }
+
+    #[test]
+    fn what_games_show_is_of_the_moment_and_what_people_wear_for_them_is_kept() {
+        let begins = |name| Kind::named(name).begins_in("7".to_owned());
+        for name in [
+            "football",
+            "rebug_football",
+            "football_counter_red",
+            "freeze_tile",
+        ] {
+            assert_eq!(begins(name), "0", "{name}");
+        }
+        for name in ["football_gate", "football_goal_red", "icetag_pole"] {
+            assert_eq!(begins(name), "7", "{name}");
+        }
     }
 }

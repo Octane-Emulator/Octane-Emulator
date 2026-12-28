@@ -120,6 +120,11 @@ impl Parts {
 
 /// Whether something is the name of a picture, and leads nowhere else.
 fn is_a_picture(name: &str) -> bool {
+    picture_name(name).is_some()
+}
+
+/// The name of a picture without its ending, unless it leads somewhere else.
+pub(crate) fn picture_name(name: &str) -> Option<&str> {
     let name = name.trim();
     let end = name.len().saturating_sub(4);
     let name = match (name.get(..end), name.get(end..)) {
@@ -130,10 +135,8 @@ fn is_a_picture(name: &str) -> bool {
         }
         _ => name,
     };
-    (1..=64).contains(&name.len())
-        && name
-            .chars()
-            .all(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '_' | '-'))
+    let is_plain = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '_' | '-');
+    ((1..=64).contains(&name.len()) && name.chars().all(is_plain)).then_some(name)
 }
 
 /// One part of a badge, as somebody has put it together.

@@ -31,6 +31,8 @@ pub struct Service {
     pub attire: Option<Attire>,
     /// How often it grows, and the state it has once it is dead, if it is a plant of which that is known.
     pub grows: Option<(i32, i32)>,
+    /// The times it can be set to, in seconds and the shortest first, if it is a clock.
+    pub times: Vec<i32>,
 }
 
 /// What it takes to break something, and what is in it.
@@ -42,6 +44,8 @@ pub struct Cracks {
     pub costume: i32,
     /// What may be in it, by its number in the catalogue, and how likely that is next to the others.
     pub prizes: Vec<(i32, i32)>,
+    /// What each blow counts for, and what breaking it does, by the names of achievements. They are empty for nothing.
+    pub counts_for: (String, String),
     /// How many days in which club whoever breaks it gets.
     pub membership: Option<(Membership, i32)>,
 }

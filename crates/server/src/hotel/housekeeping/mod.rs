@@ -343,7 +343,7 @@ impl Hotel {
     }
 
     /// Asks the database something, and goes on with the answer.
-    fn ask_then<T: Send + 'static>(
+    pub(super) fn ask_then<T: Send + 'static>(
         &self,
         key: u64,
         question: impl FnOnce(&dyn Store) -> Result<T, StoreError> + Send + 'static,

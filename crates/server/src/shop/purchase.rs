@@ -95,6 +95,20 @@ pub enum Good {
     },
 }
 
+impl Good {
+    /// A copy of a piece in some state, whatever else the shop would make of it.
+    pub(crate) const fn piece(article: i32, state: String) -> Self {
+        Self::Furniture {
+            article,
+            state,
+            badge: None,
+            is_pair: false,
+            is_hopper: false,
+            guild: None,
+        }
+    }
+}
+
 /// The group that a new copy is of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GuildMark {
