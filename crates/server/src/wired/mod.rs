@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{
-    Bounty, Form, FormLimits, Message, Notice, Setup, Speech, StoredRows,
+    Bounty, Form, FormLimits, Message, Notice, Payout, Setup, Speech, StoredRows,
 };
 use polaris_game::{Arrangement, Held, ItemId, Keeper, LinkRules, Rights, Sway, WiredPass};
 
@@ -110,6 +110,7 @@ impl WiredCare {
         form.message = self.clamp(&censor(&form.text));
         form.farewell = censor(shorten(&form.text, self.farewell_length));
         form.captions = censor(&form.text);
+        form.praise = censor(&Payout::text(&form.text));
         form.notice = censor(&Notice::words_on_form(&form.text));
         let line = Speech::on_form(&form.text).1;
         form.line = censor(shorten(line, self.line_length));

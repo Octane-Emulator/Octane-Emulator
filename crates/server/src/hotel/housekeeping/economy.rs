@@ -31,7 +31,7 @@ impl Hotel {
             "housekeeping.user.give_credits"
         };
         let mut booking = Booking::grant(user, of, amount, reason);
-        booking.by = by.user;
+        booking.by = Some(by.user);
         booking.note.clone_from(&action);
         self.have_done(
             Task::new(by, action, key(user)),

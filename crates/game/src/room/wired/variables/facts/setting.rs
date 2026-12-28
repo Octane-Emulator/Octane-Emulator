@@ -319,10 +319,15 @@ impl<C: Client> Room<C> {
         };
         let definition = &item.definition;
         let is_its_own = matches!(definition.kind.nature, Nature::Wired(_) | Nature::Antenna);
-        if is_its_own || definition.states <= 0 {
+        let states = match &item.chest {
+            Some(chest) if chest.is_steered() => 2,
+            None if !is_its_own => definition.states,
+            _ => return false,
+        };
+        if states <= 0 {
             return false;
         }
-        let is_any = (0..definition.states).contains(&number);
+        let is_any = (0..states).contains(&number);
         let state = if is_any { number } else { 0 }.to_string();
         if item.state.trim() == state {
             return false;

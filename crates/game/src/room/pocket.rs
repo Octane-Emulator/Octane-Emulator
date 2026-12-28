@@ -32,6 +32,25 @@ struct Kept {
     badges: Vec<Pinned>,
     /// The badges they are being given, and those that are being taken from them.
     on_their_way: Vec<(String, Way)>,
+    trading: Trading,
+}
+
+/// Whether somebody may trade.
+#[derive(Debug, Clone, Copy)]
+struct Trading {
+    /// Whether staff let them.
+    is_allowed: bool,
+    /// Whether they have earned it, or do not have to.
+    is_earned: bool,
+}
+
+impl Default for Trading {
+    fn default() -> Self {
+        Self {
+            is_allowed: true,
+            is_earned: true,
+        }
+    }
 }
 
 /// How much somebody has of a currency.
@@ -107,6 +126,22 @@ impl Pocket {
                 furniture.remove(&kind);
             }
         }
+    }
+
+    /// Whether they may trade, or be given anything out of chests.
+    pub fn may_trade(&self) -> bool {
+        let trading = self.kept().trading;
+        trading.is_allowed && trading.is_earned
+    }
+
+    /// Staff let them trade, or do not.
+    pub fn let_trade(&self, is_allowed: bool) {
+        self.kept_mut().trading.is_allowed = is_allowed;
+    }
+
+    /// They have earned the right to trade, or have not and would have to.
+    pub fn earn_trading(&self, is_earned: bool) {
+        self.kept_mut().trading.is_earned = is_earned;
     }
 
     /// They have these badges now, and no others.

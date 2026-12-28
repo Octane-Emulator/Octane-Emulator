@@ -74,7 +74,7 @@ impl<C: Client> Room<C> {
     ) {
         let aspects = was.aspects;
         let state = self.ground.arrangement.item(id).and_then(|item| {
-            let is_restorable = aspects.state && item.definition.kind.yields.to_restoring;
+            let is_restorable = aspects.state && item.is_restorable();
             let state = &looks.state;
             let is_other = state != Looks::NO_STATE && *state != item.state;
             (is_restorable && is_other).then(|| state.clone())

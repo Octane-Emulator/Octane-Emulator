@@ -174,6 +174,7 @@ fn furniture(
             colour: None,
             video: None,
             growth: None,
+            chest: None,
         },
         position,
         rotation: Direction::South,

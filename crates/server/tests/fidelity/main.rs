@@ -15,6 +15,7 @@ mod building;
 mod bundles;
 mod buying;
 mod chat;
+mod chests;
 mod clothing;
 mod club;
 mod commands;

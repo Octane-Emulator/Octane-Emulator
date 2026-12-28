@@ -15,7 +15,7 @@ mod bots;
 mod bundles;
 mod buying;
 mod chat;
-
+mod chests;
 mod clothing;
 mod club;
 mod command;
@@ -84,6 +84,7 @@ use crate::account::{Ban, Ranks};
 use crate::badge::Tally;
 use crate::bot::Visitor as Caller;
 use crate::chat::Editor;
+use crate::chest::counter::Counter;
 use crate::clothing::Clothing;
 use crate::command::Vocabulary;
 use crate::friend::{Accepted, Asker, Person, Prospect};
@@ -434,6 +435,8 @@ pub enum Message {
     Badges(badges::News),
     /// Something has become of what a box gives.
     Prize(prizes::News),
+    /// Something has become of what goes into a chest or comes out of one.
+    Chest(Box<chests::News>),
     /// Something has become of a room that is sold.
     Bundle(Box<bundles::News>),
     /// Something has come of what somebody asked about groups, if anything has.
@@ -467,6 +470,8 @@ pub enum Message {
         /// What it says now.
         lesson: Result<Lesson, StoreError>,
     },
+    /// Everything that was on its way to the database when somebody asked for this is there.
+    Settled,
     /// The hotel is to close.
     Close,
 }
@@ -535,6 +540,8 @@ pub struct Hotel {
     clubs_at: Option<Instant>,
     /// Whether the database is busy with the club's payday.
     is_payday: bool,
+    /// Whether its rooms have stopped for good.
+    is_over: bool,
     /// Who has tried which codes, by their numbers.
     codes_tried: HashMap<i32, Tries>,
     /// The deal that is held out to everybody, or 0.
@@ -618,6 +625,10 @@ pub struct Hotel {
     effects_at: Option<Instant>,
     /// Everybody who trades.
     trades: Vec<Trade>,
+    /// Everybody who puts something in a chest.
+    counters: Vec<Counter>,
+    /// What went into a chest last, or came out of several, by its number.
+    last_batch: i64,
     /// When everybody is next given what for.
     paydays: Vec<Payday>,
     /// When it closes by itself, if somebody has said that it is to.
@@ -671,12 +682,14 @@ impl Hotel {
                     .with_picks_under(house.navigator.staff_picks),
             ),
             census: Arc::default(),
-            catalogue: Arc::new(knowledge.catalogue),
+            catalogue: Arc::new(knowledge.catalogue.with_chests(house.chests)),
             songs: Arc::new(knowledge.songs),
             playlists: Arc::default(),
             clothing: knowledge.clothing,
             lines: Lines::new(house.holds_places_for),
             trades: Vec::new(),
+            counters: Vec::new(),
+            last_batch: 0,
             paydays: paydays(&house.money.payouts, Instant::now()),
             office: Office::new(&house, Instant::now()),
             house,
@@ -714,6 +727,7 @@ impl Hotel {
             raffles: HashMap::new(),
             clubs_at: None,
             is_payday: false,
+            is_over: false,
             codes_tried: HashMap::new(),
         };
         hotel.clubs_at = hotel.looks_at_clubs(Instant::now());
@@ -737,6 +751,7 @@ impl Hotel {
                     self.close_clubs(Moment::now());
                     self.answer_calls(Moment::now());
                     self.keep_time(Moment::now());
+                    self.close_counters(Moment::now());
                 }
                 Next::Close => break,
             }
@@ -749,12 +764,17 @@ impl Hotel {
         self.sessions.clear();
         // The rooms hold on to their clients as well.
         let panicked = self.rooms.shutdown();
+        self.is_over = true;
         if panicked > 0 {
             tracing::error!(panicked, "some rooms' workers had panicked");
         }
-        // What was done in them up to the end counts.
-        for message in messages.try_iter() {
+        // What was done in them up to the end counts, and so does what the clerks are about to say of it.
+        self.desk
+            .ask(ledger::MOVABLES, |_| Ok(()), |_| Message::Settled);
+        while let Ok(message) = messages.recv() {
             match message {
+                Message::Settled => break,
+                Message::Chest(news) => self.chest_moved(*news, Moment::now()),
                 Message::Entered {
                     entry: Entry::Granted(visit, boon),
                     ..
@@ -763,6 +783,14 @@ impl Hotel {
                         let diamonds = self.house.money.diamonds;
                         self.handouts
                             .give_last(&self.desk, visit.user, boon, diamonds);
+                    }
+                }
+                Message::Entered {
+                    room,
+                    entry: Entry::ChestGave(visit, gift),
+                } => {
+                    if let Some(user) = self.visits.get(&visit).map(|visit| visit.user) {
+                        self.chest_gave_last(room, user, *gift, Moment::now());
                     }
                 }
                 Message::Entered { room, entry } => {
@@ -793,6 +821,7 @@ impl Hotel {
             .chain(self.office.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
             .chain(self.paydays.iter().map(|&(at, _)| at))
+            .chain(self.counters.iter().map(|counter| counter.lapses_at))
             .min();
         let message = match wakes_at {
             None => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),
@@ -896,6 +925,7 @@ impl Hotel {
             Message::Voucher(news) => self.voucher_moved(news, now),
             Message::Badges(news) => self.badges_moved(news),
             Message::Prize(news) => self.prize_moved(news, now),
+            Message::Chest(news) => self.chest_moved(*news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
             Message::TraderFound(trader, them) => self.trader_found(&trader, them),
             Message::Traded { trade, verdict } => self.traded(&trade, verdict),
@@ -908,7 +938,7 @@ impl Hotel {
             } => self.learnt(id, subject, lesson, now),
             // Taken before it gets here.
             Message::Asked(enquiry) => self.asked_at_reception(enquiry, now),
-            Message::Close => {}
+            Message::Settled | Message::Close => {}
         }
     }
 
@@ -1065,6 +1095,7 @@ impl Hotel {
             Request::Housekeeping(request) => self.keep_house(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
             Request::Wired(request) => self.see_to_wired(id, request, now),
+            Request::Chest(request) => self.see_to_chests(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),
             Request::Club(request) => self.see_to_club(id, &request, now),

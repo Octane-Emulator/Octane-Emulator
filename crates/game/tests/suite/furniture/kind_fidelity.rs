@@ -67,6 +67,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
         colour: None,
         video: None,
         growth: None,
+        chest: None,
     }
 }
 

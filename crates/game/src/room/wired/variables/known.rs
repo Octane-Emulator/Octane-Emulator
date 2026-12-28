@@ -42,7 +42,7 @@ impl Wired {
 
     /// The variable a box makes for some sort of thing, if there is such a box and it has been named. It may be another
     /// room's.
-    pub(super) fn maker(&self, id: ItemId, holder: Holder) -> Option<&Maker> {
+    pub(in crate::room::wired) fn maker(&self, id: ItemId, holder: Holder) -> Option<&Maker> {
         let made = self.setup_of(id)?.made()?;
         (made.of == holder && made.is_named()).then_some(made)
     }

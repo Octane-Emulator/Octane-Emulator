@@ -63,6 +63,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         colour: None,
         video: None,
         growth: None,
+        chest: None,
     }
 }
 

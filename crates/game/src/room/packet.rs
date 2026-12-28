@@ -84,6 +84,26 @@ pub fn level(tile: ItemId, height: i32) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// A box of the room can use none of its chests, which the client says in a bubble of its own.
+///
+/// # Errors
+///
+/// Never.
+pub fn chests_fail() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(BUBBLE);
+    packet.write_string("wired.error")?;
+    packet.write_i32(2);
+    for text in [
+        "image",
+        "${image.library.url}album1584/WIRD2.png",
+        "message",
+        "${room.error.wired.transaction_failure}",
+    ] {
+        packet.write_string(text)?;
+    }
+    Packet::seal(packet)
+}
+
 /// Sends the client back to the hotel view.
 ///
 /// # Errors

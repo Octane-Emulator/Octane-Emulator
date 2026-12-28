@@ -1691,6 +1691,69 @@ CREATE TABLE `room_wired_array_entries` (
   CONSTRAINT `chk_room_wired_array_entry_index` CHECK (`entry_index` between 0 and 2047)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `wired_chest_items` (
+  `id` int(11) NOT NULL,
+  `chest_id` int(11) NOT NULL,
+  `sequence` bigint(20) NOT NULL DEFAULT 0,
+  `item_id` int(11) NOT NULL DEFAULT 0,
+  `extra_data` varchar(1024) NOT NULL DEFAULT '',
+  `wired_data` varchar(10000) NOT NULL DEFAULT '',
+  `limited_data` varchar(10) NOT NULL DEFAULT '0:0',
+  `guild_id` int(11) NOT NULL DEFAULT 0,
+  `expires` int(11) NOT NULL DEFAULT 0,
+  `allow_underpass` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_wired_chest_items_chest` (`chest_id`,`sequence`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `wired_chest_notifications` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `owner_id` int(11) NOT NULL,
+  `chest_id` int(11) NOT NULL,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `reason` tinyint(4) NOT NULL DEFAULT 0,
+  `chest_name` varchar(64) NOT NULL DEFAULT '',
+  `actor_name` varchar(64) NOT NULL DEFAULT '',
+  `amount` int(11) NOT NULL DEFAULT 0,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_wired_chest_notifications_owner` (`owner_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `wired_chest_transactions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `room_id` int(11) NOT NULL,
+  `chest_id` int(11) NOT NULL,
+  `chest_kind` tinyint(4) NOT NULL DEFAULT 0,
+  `transaction_type` tinyint(4) NOT NULL DEFAULT 0,
+  `source` tinyint(4) NOT NULL DEFAULT 0,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `user_name` varchar(64) NOT NULL DEFAULT '',
+  `currency_type` int(11) NOT NULL DEFAULT -1,
+  `withdrawn` int(11) NOT NULL DEFAULT 0,
+  `deposited` int(11) NOT NULL DEFAULT 0,
+  `details` text DEFAULT NULL,
+  `timestamp` int(11) NOT NULL DEFAULT 0,
+  `transaction_key` bigint(20) NOT NULL DEFAULT 0,
+  `method` tinyint(4) NOT NULL DEFAULT -1,
+  `definition_info` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  KEY `idx_wired_chest_transactions_room` (`room_id`,`id`),
+  KEY `idx_wired_chest_transactions_chest` (`chest_id`),
+  KEY `idx_wired_chest_transactions_prune` (`room_id`,`timestamp`),
+  KEY `idx_wired_chest_transactions_key` (`room_id`,`transaction_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `wired_chests` (
+  `item_id` int(11) NOT NULL,
+  `owner_id` int(11) NOT NULL DEFAULT 0,
+  `kind` tinyint(4) NOT NULL DEFAULT 0,
+  `coins` int(11) NOT NULL DEFAULT 0,
+  `capacity_level` int(11) NOT NULL DEFAULT 0,
+  `settings` text NOT NULL,
+  PRIMARY KEY (`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `wired_link_networks` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `owner_id` int(11) NOT NULL,

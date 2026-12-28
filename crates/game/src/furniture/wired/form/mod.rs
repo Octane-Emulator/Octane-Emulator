@@ -2,6 +2,7 @@
 
 mod alias;
 mod bot;
+mod chest;
 mod gauge;
 mod gift;
 mod link;
@@ -16,6 +17,7 @@ pub use table::{Holdings, TableFault};
 pub use terms::Terms;
 
 use super::bot::CueFault;
+use super::chest::ChestFault;
 use super::flight::{Curve, Shape, Throw};
 use super::gift::{GiftFault, GiftLimits};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
@@ -88,6 +90,8 @@ pub struct Form {
     pub notice: String,
     /// What was typed after a name, as a bot may say it in this hotel.
     pub line: String,
+    /// What was typed, as people may be told it who get something.
+    pub praise: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
     pub bubble: i32,
 }
@@ -196,6 +200,8 @@ pub enum Fault {
     Cue(CueFault),
     /// Something about what a box is to give people.
     Gift(GiftFault),
+    /// Something about chests.
+    Chest(ChestFault),
     /// More was typed for what numbers are called than there is room for.
     TooManyCaptions,
     /// That is about the column of a table, and there is no such number for one.
@@ -292,6 +298,7 @@ impl Fault {
             Self::Link(fault) => fault.text().to_owned(),
             Self::Cue(fault) => fault.text().to_owned(),
             Self::Gift(fault) => fault.text().to_owned(),
+            Self::Chest(fault) => fault.text().to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
@@ -401,7 +408,7 @@ impl Form {
                 Ok(Setup::Effect(Effect { delay, deed }))
             }
             BoxKind::Condition { what, is_negated } => {
-                let check = reading.check(what, terms)?;
+                let check = reading.check(what, terms)?.after(before);
                 Ok(Setup::Condition(Condition { is_negated, check }))
             }
             BoxKind::Extra(kind) => reading.extra(kind, before, terms).map(Setup::Extra),
@@ -768,6 +775,7 @@ impl Reading<'_> {
             EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind, terms)?)),
             EffectKind::Grant(kind) => Deed::Grant(self.gift(kind, terms)?),
             EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle(terms)?)),
+            EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps, terms)?)),
         })
     }
 
@@ -806,7 +814,7 @@ impl Reading<'_> {
         for looks in &mut was.looks {
             looks.wall = None;
             let item = self.arrangement.item(looks.id);
-            if !item.is_some_and(|item| item.definition.kind.yields.to_restoring) {
+            if !item.is_some_and(Item::is_restorable) {
                 Looks::NO_STATE.clone_into(&mut looks.state);
             }
         }
@@ -1037,6 +1045,7 @@ impl Reading<'_> {
             CheckKind::Badge { is_worn } => self.has_badge(is_worn),
             CheckKind::Fund(of) => self.has_fund(of),
             CheckKind::Stock => self.has_stock(),
+            CheckKind::Stored { is_by_sort } => self.stored(is_by_sort, terms)?,
             CheckKind::Frozen => self.people(Being::Frozen(self.being()?)),
             CheckKind::Wearing => self.people(Being::Wearing(self.being()?)),
             CheckKind::Holding => self.people(Being::Holding(self.being()?)),
@@ -1155,6 +1164,7 @@ impl Reading<'_> {
             ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind, before, terms)?)),
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark(terms)?)),
+            ExtraKind::Stocktaking => Extra::Stocktaking(Box::new(self.stocktaking(terms)?)),
             ExtraKind::Captions => Extra::Captions(self.captions(terms)?),
             ExtraKind::Levels => Extra::Levels(self.levels(before)?),
             ExtraKind::Calendar => Extra::Calendar(self.calendar(before)),

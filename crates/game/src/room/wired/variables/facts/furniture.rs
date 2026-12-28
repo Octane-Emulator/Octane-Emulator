@@ -93,6 +93,24 @@ impl<C: Client> Room<C> {
             "~background_color.hue" => toner(item)?.colour()[0],
             "~background_color.saturation" => toner(item)?.colour()[1],
             "~background_color.lightness" => toner(item)?.colour()[2],
+            name if name.starts_with("~chest.") => {
+                let chest = item.chest.as_ref()?;
+                let inside = chest.inside();
+                match name {
+                    "~chest.locked" => inside.care.lock.is_locked.into(),
+                    "~chest.is_auto_lock" => inside.care.lock.locks_itself.into(),
+                    "~chest.is_open" => inside.care.access.everybody_looks.into(),
+                    "~chest.is_donatable" => inside.care.access.everybody_gives.into(),
+                    _ => {
+                        drop(inside);
+                        if name == "~chest.capacity" {
+                            chest.capacity()
+                        } else {
+                            chest.amount()
+                        }
+                    }
+                }
+            }
             "~walk_helper.is_multi_walk" => {
                 let helper = piece.filter(|_| definition.kind.helper == Some(Helper::StackAndWalk));
                 has_many(helper?).into()

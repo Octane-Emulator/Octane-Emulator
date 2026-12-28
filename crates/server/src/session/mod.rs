@@ -3,6 +3,7 @@
 pub mod packet;
 
 mod badges;
+mod chest;
 mod club;
 mod door;
 mod effects;
@@ -40,6 +41,7 @@ use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
 
 pub use badges::BadgeRequest;
+pub use chest::ChestRequest;
 pub use club::ClubRequest;
 pub use door::DoorRequest;
 pub use effects::EffectRequest;
@@ -70,8 +72,8 @@ use crate::badge::{Badge, is_same};
 use crate::chat::Pace;
 use crate::effect::Closet;
 use crate::hotel::Handouts;
+use crate::house::House;
 use crate::inventory::Inventory;
-use crate::purse::MoneyCare;
 use crate::room::{RoomRecord, Standing};
 use crate::store::Caller;
 
@@ -199,12 +201,17 @@ impl Guest {
     }
 
     /// What a room goes by to say what they have, now and as long as they are there.
-    pub(crate) fn pocket(&mut self, care: &MoneyCare, coming: &Handouts) -> Arc<Pocket> {
+    pub(crate) fn pocket(&mut self, house: &House, coming: &Handouts) -> Arc<Pocket> {
         let is_new = self.account.purse.shown_in().is_none();
-        let pocket = self.account.purse.pocket(care.primary, care.diamonds);
+        let pocket = self
+            .account
+            .purse
+            .pocket(house.money.primary, house.money.diamonds);
         if is_new {
             coming.announce(self.account.id, &pocket);
         }
+        pocket.let_trade(self.account.may_trade);
+        pocket.earn_trading(self.account.has_earned_trading || !house.trading_is_earned);
         self.furniture.show_in(&pocket);
         self.pin_badges();
         pocket

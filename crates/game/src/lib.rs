@@ -25,14 +25,15 @@ pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::bot::{Bot, BotId};
 pub use room::pet::{Pet, PetId};
 pub use room::{
-    Adorning, Answer, Arrival, Broken, Census, ChatRules, Client, ColourReach, Command, Delivery,
-    Departure, Dimming, Disc, Ears, Echoes, Emotion, Encounter, End, Endowment, Entry, Errand,
-    ExactSpot, Force, Gear, Handling, Held, IdleChoice, IdleRules, Jukebox, Keeper, Keys, Lead,
-    Lease, Ledger, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, Loan, MusicOrder,
-    MusicRules, Naming, Needs, Objection, Order, Pair, Pinned, Placement, Plant, PlantRules,
-    Playlist, Playlists, Pocket, Presence, Profile, Purpose, Question, Rights, RollerRules, Room,
-    ScreenOrder, Settings, SharedNews, Shipment, Shove, Space, Survey, Sway, TableEntry, Talker,
-    Told, Tool, Understanding, Unpacked, VariableEntry, Video, VisitId, Voice, WiredCommand,
-    WiredPass, WiredRules, Writing, mystery_colour,
+    Adorning, Answer, Arrival, Broken, Census, ChatRules, ChestCall, ChestCommand, ChestDeed,
+    ChestGift, ChestInsight, ChestQuestion, ChestShare, ChestWish, Client, ColourReach, Command,
+    Delivery, Departure, Dimming, Disc, Ears, Echoes, Emotion, Encounter, End, Endowment, Entry,
+    Errand, ExactSpot, Force, Gear, Handling, Held, IdleChoice, IdleRules, Jukebox, Keeper, Keys,
+    Lead, Lease, Ledger, Level, Licence, Line, LinkRules, LinkStanding, LinkWish, Loan, Moved,
+    MusicOrder, MusicRules, Naming, Needs, Objection, Order, Pair, Pinned, Placement, Plant,
+    PlantRules, Playlist, Playlists, Pocket, Presence, Profile, Purpose, Question, Rights,
+    RollerRules, Room, ScreenOrder, Settings, SharedNews, Shipment, Shove, Space, Survey, Sway,
+    TableEntry, Talker, Told, Tool, Understanding, Unpacked, VariableEntry, Video, VisitId, Voice,
+    Wanted, WiredCommand, WiredPass, WiredRules, Writing, mystery_colour,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

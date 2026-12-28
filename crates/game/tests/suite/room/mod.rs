@@ -6,6 +6,7 @@ mod bots;
 mod building;
 mod chat;
 mod chat_fidelity;
+mod chests;
 mod colouring;
 mod cracking;
 mod curios;

@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use polaris_game::furniture::chest::Refusal as ChestRefusal;
 use polaris_game::furniture::wired::Setup;
 use polaris_game::furniture::{Lights, Owner};
 use polaris_game::room::bot::{BotRules, Lodger};
@@ -657,7 +658,7 @@ impl Hotel {
             keys: guest.account.keys(now.seconds()),
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
-            pocket: guest.pocket(&self.house.money, &self.handouts),
+            pocket: guest.pocket(&self.house, &self.handouts),
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
             muted_until: open
@@ -889,6 +890,7 @@ impl Hotel {
     /// Wherever somebody was, they are at the front of the hotel now. Their client is not told.
     pub(super) fn step_out(&mut self, id: ConnectionId) {
         self.stop_trading(id);
+        self.close_counter(id, ChestRefusal::CalledOff);
         let inside = self.whereabouts(id);
         if let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) {
             guest.place = Place::Front;
@@ -910,6 +912,7 @@ impl Hotel {
         let Visit { id, room, .. } = ended;
         if self.whereabouts(id).is_some_and(|(_, now)| now == visit) {
             self.stop_trading(id);
+            self.close_counter(id, ChestRefusal::CalledOff);
         }
         let was_there = self.see_out(id, visit, why);
         if was_there {
@@ -973,6 +976,9 @@ impl Hotel {
     }
 
     pub(super) fn tell_room(&self, room: i32, command: Command<Occupant>) {
+        if self.is_over {
+            return;
+        }
         // Somebody on their way in is dropped with the command, which ends their visit.
         if let Err(error) = self.rooms.send(RoomId::new(room), command) {
             tracing::error!(%error, "a room cannot be reached");

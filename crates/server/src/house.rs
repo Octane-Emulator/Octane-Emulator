@@ -18,6 +18,7 @@ use polaris_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
+use crate::chest::ChestCare;
 use crate::club::ClubCare;
 use crate::club::payday::Payday;
 use crate::date::DateFormat;
@@ -235,6 +236,8 @@ pub struct House {
     pub pets: PetCare,
     /// What holds for wired boxes.
     pub wired: WiredCare,
+    /// What holds for chests.
+    pub chests: ChestCare,
     /// What holds for the navigator.
     pub navigator: NavigatorCare,
     /// How many rooms somebody may have.
@@ -342,6 +345,7 @@ impl House {
             bots: bot_care(settings),
             pets: pet_care(settings),
             wired: wired_care(settings),
+            chests: chest_care(settings),
             drawings: drawings(settings),
             navigator: navigator_care(settings),
             money: money_care(settings),
@@ -551,6 +555,16 @@ fn building(settings: &Settings) -> (i32, i32) {
     let least = settings.number("building.cmd_buildheight.min_height", 0);
     let most = settings.number("building.cmd_buildheight.max_height", HIGHEST);
     (least.clamp(-HIGHEST, 0), most.clamp(0, HIGHEST))
+}
+
+fn chest_care(settings: &Settings) -> ChestCare {
+    let (credits, diamonds) = ChestCare::default().price;
+    let credits = settings.number("wired.chests.upgrade_cost_credits", credits);
+    let diamonds = settings.number("wired.chests.upgrade_cost_diamonds", diamonds);
+    ChestCare {
+        is_for_its_owner: settings.flag("wired.chests.withdraw_owner_only", true),
+        price: (credits.max(0), diamonds.max(0)),
+    }
 }
 
 fn wired_care(settings: &Settings) -> WiredCare {

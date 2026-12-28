@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::chest::write_look;
 use super::details::{self, Details};
 use super::dimmer::{Light, Lights};
 use super::gift::Gift;
@@ -465,6 +466,12 @@ fn abilities(packet: &mut PacketWriter, item: &Item) {
 ///
 /// [`WriteError`] when the state is too long to send.
 pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
+    if let Some(chest) = &item.chest {
+        let limited = item.limited.map_or(0, |_| LIMITED_FLAG);
+        write_look(packet, chest, &item.state, limited)?;
+        edition(packet, item);
+        return Ok(());
+    }
     let without_tabs;
     let shown = match item.definition.kind.shown {
         Shown::AsSaved if item.definition.kind.nature == Nature::Note => {
@@ -529,11 +536,16 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         packet.write_i32(limited);
         packet.write_string(shown)?;
     }
+    edition(packet, item);
+    Ok(())
+}
+
+/// Which copy of a limited edition something is, if it is one.
+fn edition(packet: &mut PacketWriter, item: &Item) {
     if let Some(limited) = item.limited {
         packet.write_i32(limited.number);
         packet.write_i32(limited.of);
     }
-    Ok(())
 }
 
 /// What the card of a gift says, and whether the box bursts open.

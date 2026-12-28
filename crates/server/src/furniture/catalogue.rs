@@ -1,15 +1,21 @@
 //! Every piece of furniture there is, and what is made of a stored copy of one.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
 use std::sync::Arc;
 
+use polaris_game::furniture::chest::{Chest, Inside, Seeds, Stowed};
 use polaris_game::furniture::details::{Details, coloured};
 use polaris_game::furniture::{
-    Crest, FloorItem, Limited, Mount, Owner, Shown, WallItem, WallPlace, rarity, seeded,
+    Crest, FloorItem, Limited, Mount, Nature, Owner, Shown, WallItem, WallPlace, rarity, seeded,
 };
 use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
 use super::{Category, Make};
+use crate::chest::{self, ChestCare, StoredChest, StoredPiece, settings};
+
+/// What the piece is called that every poster is a copy of.
+const POSTER: &str = "poster";
 
 /// A piece of furniture as a hotel has it: what a room has to know of it, and what may be done with
 /// a copy of it outside one.
@@ -35,6 +41,8 @@ pub struct Article {
     pub is_stackable: bool,
     /// Whether it may be given to somebody.
     pub is_giftable: bool,
+    /// Whether it may go into a chest. It has to be tradable as well.
+    pub is_storable: bool,
     /// Whether it is made for a guild.
     pub is_of_a_guild: bool,
     /// What sort of thing it is.
@@ -116,7 +124,11 @@ impl Article {
 
 /// Every piece of furniture there is.
 #[derive(Debug, Clone, Default)]
-pub struct Catalogue(HashMap<i32, Article>);
+pub struct Catalogue {
+    articles: HashMap<i32, Article>,
+    /// What the hotel says about chests.
+    chests: ChestCare,
+}
 
 /// Where a stored copy is.
 #[derive(Debug, Clone, PartialEq)]
@@ -154,6 +166,8 @@ pub struct StoredItem {
     pub leads_to: Option<i32>,
     /// The group it belongs to, if it belongs to one.
     pub crest: Option<Arc<Crest>>,
+    /// What is in it, if it is a chest that has been put to use.
+    pub chest: Option<StoredChest>,
     /// What it is set to, if it is a wired box that somebody has set.
     pub setup: String,
     /// Which copy of a limited edition it is, if it is one.
@@ -166,12 +180,13 @@ pub struct StoredItem {
 
 impl FromIterator<Article> for Catalogue {
     fn from_iter<T: IntoIterator<Item = Article>>(articles: T) -> Self {
-        Self(
-            articles
-                .into_iter()
+        let articles = articles.into_iter();
+        Self {
+            articles: articles
                 .map(|article| (article.definition.id, article))
                 .collect(),
-        )
+            chests: ChestCare::default(),
+        }
     }
 }
 
@@ -183,17 +198,93 @@ fn luck(item: i32) -> u64 {
 }
 
 impl Catalogue {
+    /// The same in a hotel that says this about chests.
+    #[must_use]
+    pub const fn with_chests(mut self, chests: ChestCare) -> Self {
+        self.chests = chests;
+        self
+    }
+
+    /// The chest that a copy is, if it is one.
+    fn chest(&self, id: i32, article: &Article, stored: Option<StoredChest>) -> Option<Chest> {
+        let Nature::Chest(keeps) = article.definition.kind.nature else {
+            return None;
+        };
+        let size = chest::size(keeps, &article.definition.name);
+        let stored = stored.unwrap_or_default();
+        let (care, history) = settings::read(&stored.settings);
+        let lot = RandomState::new();
+        let inside = Inside {
+            level: stored.level.clamp(0, size.most_levels()),
+            care,
+            coins: stored.coins.max(0),
+            furniture: stored
+                .furniture
+                .into_iter()
+                .map(|piece| self.stow(piece))
+                .collect(),
+            history,
+            ..Inside::default()
+        };
+        Some(Chest::new(
+            ItemId::new(id),
+            size,
+            self.chests.is_for_its_owner,
+            Seeds {
+                shown: lot.hash_one(0).cast_signed(),
+                given: lot.hash_one(1).cast_signed(),
+            },
+            inside,
+        ))
+    }
+
+    /// What a chest has to know of a piece of furniture in it. One of a piece that is no longer in the catalogue is
+    /// something plain on the floor.
+    fn stow(&self, piece: StoredPiece) -> Stowed {
+        let article = self.article(piece.article);
+        let is_wall = article.is_some_and(|article| article.definition.mount == Mount::Wall);
+        let is_poster = article.is_some_and(|article| article.definition.name == POSTER);
+        let sprite = article.map_or(0, |article| article.definition.sprite);
+        Stowed {
+            id: piece.id,
+            batch: piece.batch,
+            article: piece.article,
+            sprite: if sprite > 0 { sprite } else { piece.article },
+            is_wall,
+            poster: if is_wall && is_poster {
+                piece.state.clone()
+            } else {
+                String::new()
+            },
+            state: piece.state,
+            limited: piece.limited,
+            category: article.map_or(0, |article| article.category.number()),
+            is_stackable: article.is_none_or(|article| article.is_stackable),
+        }
+    }
+
+    /// Something that is about to go into a chest, with whatever else does.
+    pub(crate) fn stow_item(&self, item: &Item, batch: i64) -> Stowed {
+        self.stow(StoredPiece {
+            id: item.id.get(),
+            batch,
+            article: item.definition.id,
+            state: item.saved_state().into_owned(),
+            limited: item.limited,
+        })
+    }
+
     /// A piece, by its number.
     #[must_use]
     pub fn article(&self, id: i32) -> Option<&Article> {
-        self.0.get(&id)
+        self.articles.get(&id)
     }
 
     /// A piece, by what it is called, in whatever letters. Of several the first counts.
     #[must_use]
     pub fn called(&self, name: &str) -> Option<&Article> {
         let name = name.to_lowercase();
-        let called = self.0.values();
+        let called = self.articles.values();
         called
             .filter(|article| article.definition.name.to_lowercase() == name)
             .min_by_key(|article| article.definition.id)
@@ -201,7 +292,7 @@ impl Catalogue {
 
     /// The number of the first piece whose name begins like this.
     pub(crate) fn first_like(&self, start: &str) -> Option<i32> {
-        let alike = self.0.values().map(|article| &article.definition);
+        let alike = self.articles.values().map(|article| &article.definition);
         let alike = alike.filter(|piece| piece.name.to_lowercase().starts_with(start));
         alike.map(|piece| piece.id).min()
     }
@@ -209,18 +300,19 @@ impl Catalogue {
     /// How many pieces there are.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.articles.len()
     }
 
     /// Whether there are none.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.articles.is_empty()
     }
 
     /// The copies somebody has. Those of pieces that are no longer in the catalogue stay in the
     /// database and are not among them.
-    pub(crate) fn items(&self, stored: Vec<StoredItem>, now: i64) -> Vec<Item> {
+    #[must_use]
+    pub fn items(&self, stored: Vec<StoredItem>, now: i64) -> Vec<Item> {
         let mut names = HashMap::new();
         stored
             .into_iter()
@@ -304,6 +396,7 @@ impl Catalogue {
             colour,
             video: None,
             growth: None,
+            chest: self.chest(stored.id, article, stored.chest).map(Arc::new),
             limited: stored.limited,
             rented_for: stored.rented_until.map_or(-1, |until| {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)

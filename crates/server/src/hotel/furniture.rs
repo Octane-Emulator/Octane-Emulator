@@ -296,6 +296,10 @@ impl Hotel {
             | Entry::Granted(..)
             | Entry::Raffled(..)
             | Entry::PrizesChanged(_)
+            | Entry::Chest(..)
+            | Entry::ChestSet(_)
+            | Entry::ChestGave(..)
+            | Entry::ChestsAsked(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}
             Entry::Unwrapped(gift) => self.unwrap(&gift),

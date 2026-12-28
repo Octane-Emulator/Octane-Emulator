@@ -16,6 +16,7 @@ use polaris_runtime::Room as _;
 
 mod aliases;
 mod bots;
+mod chests;
 mod commons;
 mod facts;
 mod finding;
@@ -77,6 +78,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
             colour: None,
             video: None,
             growth: None,
+            chest: None,
         },
         position,
         rotation: Direction::North,

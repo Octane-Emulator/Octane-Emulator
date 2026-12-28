@@ -8,6 +8,7 @@
 //! stands in the room as it should, can be placed, moved and picked up, and does nothing when it is
 //! used; one with a wire format of its own ([`Shown::Special`]) is shown in its first state.
 
+use super::chest::Keeps;
 use super::details::{Details, Values};
 use super::totem::Totem;
 use super::wired::BoxKind;
@@ -269,6 +270,8 @@ pub enum Nature {
     Antenna,
     /// A Link, which wired sends things through to others in the same room or elsewhere.
     Link,
+    /// A chest that coins or furniture is kept in.
+    Chest(Keeps),
     /// A piece of a totem.
     Totem(Totem),
     /// It opens and shuts by itself as long as nobody is in it.
@@ -423,6 +426,10 @@ impl Nature {
             "room_o_matic" => Self::RoomMaker,
             "antenna" => Self::Antenna,
             "wf_link" => Self::Link,
+            "wf_storage_coins1" | "wf_storage_coins2" => Self::Chest(Keeps::Coins),
+            "wf_storage_furni1" | "wf_storage_furni2" | "wf_storage_furni_starter" => {
+                Self::Chest(Keeps::Furniture)
+            }
             "totem_head" => Self::Totem(Totem::Head),
             "totem_leg" => Self::Totem(Totem::Legs),
             "totem_planet" => Self::Totem(Totem::Planet),
@@ -745,8 +752,9 @@ impl Kind {
             .or_else(|| special_formats(behaviour))
             .or_else(|| idle(behaviour))
             .unwrap_or(PLAIN);
+        let nature = Nature::of(behaviour).unwrap_or(kind.nature);
         Self {
-            nature: Nature::of(behaviour).unwrap_or(kind.nature),
+            nature,
             yields: Yields {
                 to_change: kind.yields.to_change && !resists_wired(behaviour),
                 to_restoring: RESTORABLE.binary_search(&behaviour).is_ok(),
@@ -762,7 +770,7 @@ impl Kind {
                 behaviour,
                 "ads_bg" | "background_toner" | "cannon" | "puzzle_box" | "roller"
             ) || kind.helper.is_some_and(|helper| helper != Helper::Walk)
-                || matches!(kind.nature, Nature::Wired(_)),
+                || matches!(nature, Nature::Wired(_) | Nature::Chest(_)),
             ..kind
         }
     }

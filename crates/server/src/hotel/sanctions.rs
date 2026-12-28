@@ -534,7 +534,7 @@ impl Hotel {
         self.count_up(user, Tally::TradeLocks);
         if let Some(&id) = self.connections.get(&user) {
             if let Some(guest) = self.guest_mut(id) {
-                guest.account.may_trade = false;
+                guest.account.let_trade(false);
             }
             self.tell(id, alert(reason));
         }
@@ -655,7 +655,7 @@ impl Hotel {
         if account.may_trade == is_allowed {
             return;
         }
-        account.may_trade = is_allowed;
+        account.let_trade(is_allowed);
         let user = account.id;
         self.desk
             .note(key(user), "whether they may trade", move |store| {

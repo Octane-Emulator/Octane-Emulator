@@ -252,7 +252,8 @@ impl<C: Client> Room<C> {
             .beside(id, boxes.map(|(&id, placed)| (id, &*placed.setup)))
             .knowing(self.known_variables())
             .stacked_with(stacked.map(|setup| &**setup))
-            .holding(self.holdings_of(id));
+            .holding(self.holdings_of(id))
+            .owned_by(lies.map_or(0, |lies| lies.item.owner.id));
         form.read(before, &self.ground.arrangement, &terms)
             .map(Some)
     }

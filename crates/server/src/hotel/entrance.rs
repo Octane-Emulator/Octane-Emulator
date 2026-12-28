@@ -172,6 +172,7 @@ impl Hotel {
         if let Some(guest) = self.guest(id) {
             self.tell(id, invitation::count(guest.account.invitations));
         }
+        self.find_notices(id, user);
         self.pick_up_where_left(id, now);
     }
 

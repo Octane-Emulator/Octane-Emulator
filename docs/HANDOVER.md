@@ -33,7 +33,8 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-Beside that, boxes that give people things and ask what they have (`room/wired/gifts.rs`, and `prize` and `badge` in
+Beside that, chests and what wired does with them (`furniture/chest/`, `room/chests.rs` and `room/wired/chests.rs` in `game`,
+`chest/` and `hotel/chests.rs` in `server`), boxes that give people things and ask what they have (`room/wired/gifts.rs`, and `prize` and `badge` in
 `server`), bots and pets that do what wired says (`room/wired/bots.rs`), other names for variables and what shows them, and
 variables that are whole tables ("Wired" in ARCHITECTURE.md): the boxes that make them, those that change, ask for and
 mark their rows, and tables in all other boxes for variables. Before that what the rooms of one owner share, Links, messages that have things
@@ -62,7 +63,7 @@ to call that as well.
 
 A room that is open knows all it needs of others by itself. `Entry::Declared` says what it offers and needs, `Entry::Shared` what
 becomes of a shared variable, and `WiredCommand::Borrow`, `NoteOffer` and `HearOf` tell it of others. A box whose form needs what is in
-other rooms is another `asks_around` in `room/wired/setting.rs`; rewards and chests have such boxes.
+other rooms is another `asks_around` in `room/wired/setting.rs`; rewards and contracts have such boxes.
 Rooms share only as long as one owner has both: a room that is handed to somebody else says so if it is open, and
 `Hotel::has_changed_hands` has it looked up again if it is not.
 
@@ -99,6 +100,12 @@ loops over targets there must not hold on to anything of the room.
 `order.rs` has the rules for effects that wait for others beside them, but for those about scores, clocks and
 scenes, whose boxes are not here yet.
 
+Whatever takes something out of a chest does so in memory first, by `Chest::take`, `draw` or `take_coins`, and puts it back if the
+database refuses. Whatever puts something in tells the chest what to `expect`, and does so once the database has it. Both end in
+`Hotel::note_movement`, which writes the line, shows the chest and tells its owner. Contracts will pay into chests and out of
+them at once: that has to be one more question for `ChestRecords`, not two of those there are. `packet::write_terms` writes what
+somebody gives or gets for them already, and `Movement::part_of` ties the chests of one transaction together.
+
 What boxes give people goes through `Hotel::endow_from_box` and the `Handouts`, and prizes through `Store::draw_prize`, which gives and writes down in one
 transaction. Anything new that somebody can have and wired can ask for belongs in the `Pocket`. Furniture gets there by itself, as every
 `Inventory` counts what comes and goes; badges when `Guest::gain_badge` and `Guest::lose_badge` are used.
@@ -113,8 +120,8 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is chests and
-contracts. After them games and scores, and the creator tools.
+Wired, a block at a time and each in a pull request of its own. The next is contracts, which take and give what is in
+chests. After them games and scores, and the creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
@@ -147,7 +154,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 1. The rest of wired, as above.
 2. Games, with the furniture that belongs to them. What else is left of furniture waits for another subject: seeds for monster
-   plants, chests and the key to press for wired, emeralds for collectibles, statues with a promise for achievements, and
+   plants, contracts and the key to press for wired, emeralds for collectibles, statues with a promise for achievements, and
    checking sold clothing for changing one's looks.
 3. What is left: quests, achievements, camera, marketplace, crafting and so on.
 

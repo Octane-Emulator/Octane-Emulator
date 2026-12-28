@@ -479,7 +479,7 @@ fn people_may_share_a_square_where_the_room_lets_them() {
 /// The room where it belongs: owned by a shard and cycled by its clock.
 #[test]
 fn a_room_runs_on_a_shard() {
-    let pool = ShardPool::spawn(ShardConfig {
+    let mut pool = ShardPool::spawn(ShardConfig {
         workers: 1,
         period: Duration::from_millis(10),
         ..ShardConfig::default()

@@ -14,6 +14,7 @@ pub mod sheet;
 
 mod bot;
 mod catching;
+mod chest;
 mod drawing;
 mod flight;
 mod form;
@@ -36,6 +37,7 @@ mod wording;
 pub use bot::{Act, ActKind, Cast, CastSource, Cue, CueFault, Speech};
 pub use catching::Catcher;
 pub(crate) use catching::catch;
+pub use chest::{ChestFault, Earnings, Models, Payment, Payout, Stocktaking, Stored};
 pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
 pub use gauge::{Audience, Bound, Gauge, Looks as GaugeLooks, Showing};

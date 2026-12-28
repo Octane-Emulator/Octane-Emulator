@@ -16,6 +16,7 @@ use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
 use polaris_server::chat::{Bubble, Entry, Word};
+use polaris_server::chest::Emptied;
 use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
@@ -196,6 +197,8 @@ pub(crate) struct Tables {
     pub(crate) pinned: HashMap<i32, i32>,
     /// Who has won what out of boxes: the box, who, which prize, and when.
     pub(crate) won: Vec<(i32, i32, Claim)>,
+    /// What became of chests.
+    pub(crate) chests: crate::chest_memory::Chests,
     /// The respect and the points for what they have achieved that users got.
     pub(crate) praise: Vec<(i32, i32, i32)>,
     /// Everything that was sold.
@@ -1306,7 +1309,11 @@ impl Store for Memory {
         Ok(())
     }
 
-    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError> {
+    fn discard_run_out(
+        &self,
+        item: ItemId,
+        now: i64,
+    ) -> Result<Option<(i32, Emptied)>, StoreError> {
         let mut tables = self.tables()?;
         let until = tables
             .furniture
@@ -1316,7 +1323,7 @@ impl Store for Memory {
             tables.furniture.remove(&item.get());
             tables.forget_link(item);
         }
-        Ok(())
+        Ok(None)
     }
 
     fn extend_rent(&self, extension: &Extension) -> Result<Option<Extended>, StoreError> {

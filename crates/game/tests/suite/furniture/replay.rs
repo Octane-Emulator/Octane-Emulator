@@ -333,6 +333,7 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 colour: None,
                 video: None,
                 growth: None,
+                chest: None,
             };
             let placement = if let [x, y, rotation] = spot
                 && !x.starts_with(':')

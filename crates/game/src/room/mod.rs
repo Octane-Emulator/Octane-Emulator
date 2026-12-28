@@ -38,6 +38,7 @@ mod adorning;
 mod bearing;
 mod building;
 mod chance;
+mod chests;
 mod chore;
 mod clock;
 mod colouring;
@@ -89,6 +90,10 @@ pub use adorning::{Adorning, Objection};
 pub(crate) use building::has_many;
 pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Echoes, Emotion, Line, Presence, Talker, Voice};
+pub use chests::{
+    ChestCall, ChestCommand, ChestDeed, ChestGift, ChestInsight, ChestQuestion, ChestShare,
+    ChestWish, Moved, Wanted,
+};
 pub use chore::Handling;
 pub use colouring::Reach as ColourReach;
 pub use command::{Arrival, Command, Placement, Purpose};
@@ -132,6 +137,7 @@ use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
 use bot::{BotId, BotRules, Resident};
 use chance::Chance;
+use chests::Chests;
 use clock::Countdown;
 use ground::Ground;
 use idle::Idleness;
@@ -280,6 +286,8 @@ pub struct Room<C> {
     empty_cycles: u32,
     ledger: Box<dyn Ledger>,
     chance: Chance,
+    /// Who looks into which chests.
+    chests: Chests,
 }
 
 impl<C> fmt::Debug for Room<C> {
@@ -309,6 +317,7 @@ impl<C: Client> Room<C> {
             ledger: Box::new(ledger),
             ground: Ground::new(layout, arrangement, settings.walking),
             chance: Chance::from_seed(settings.seed),
+            chests: Chests::default(),
             settings,
             visitors: Vec::new(),
             residents: Vec::new(),
@@ -338,6 +347,7 @@ impl<C: Client> Room<C> {
             empty_cycles: 0,
         };
         room.settle_water();
+        room.find_chests();
         room
     }
 
@@ -495,7 +505,8 @@ impl<C: Client> Room<C> {
         }
         let hides_wired = arrangement.rules(Rule::HiddenWired);
         let floor = arrangement.floor_items().filter(|item| {
-            !hides_wired || !matches!(item.item.definition.kind.nature, Nature::Wired(_))
+            let nature = item.item.definition.kind.nature;
+            !hides_wired || !matches!(nature, Nature::Wired(_) | Nature::Chest(_))
         });
         let floor: Vec<&FloorItem> = floor.collect();
         let floor = self.sound(furniture_packet::floor_items(floor.into_iter()));
@@ -691,6 +702,8 @@ impl<C: Client> Room<C> {
                 continue;
             };
             self.dismount(who, false);
+            let user = self.visitor(who).map(|visitor| visitor.profile.id);
+            self.leave_chests(who, user.unwrap_or_default());
             let keeper = self.keeper_of(Who::Visitor(who));
             let visitor = self.visitors.remove(index);
             self.wired.part_with(who);
@@ -817,15 +830,9 @@ impl<C: Client> Room<C> {
     }
 }
 
-impl<C: Client> polaris_runtime::Room for Room<C> {
-    type Command = Command<C>;
-
-    fn id(&self) -> RoomId {
-        self.id
-    }
-
-    fn apply(&mut self, command: Self::Command) {
-        self.wired.interrupt();
+impl<C: Client> Room<C> {
+    /// Does what it is told to.
+    fn obey(&mut self, command: Command<C>) {
         match command {
             Command::Enter(arrival) => self.enter(*arrival),
             Command::Leave(visit) => self.walk_out(visit),
@@ -884,6 +891,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Unlink(items) => self.unlink(&items),
             Command::BelongTo(group) => self.settings.group = group,
             Command::Wired(command) => self.see_to_wired(command),
+            Command::Chests(command) => self.see_to_chests(command),
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnAll => self.return_all(),
@@ -924,6 +932,19 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
         }
+    }
+}
+
+impl<C: Client> polaris_runtime::Room for Room<C> {
+    type Command = Command<C>;
+
+    fn id(&self) -> RoomId {
+        self.id
+    }
+
+    fn apply(&mut self, command: Self::Command) {
+        self.wired.interrupt();
+        self.obey(command);
         self.follow_up();
     }
 

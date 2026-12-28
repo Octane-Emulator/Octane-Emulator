@@ -146,9 +146,9 @@ async fn the_staff_give_money_to_one() {
     assert_eq!(
         books,
         [
-            (2, 1, "credit_grant", "command.cmd_credits", 20),
-            (2, 1, "currency_debit", "command.cmd_duckets", -10),
-            (2, 1, "currency_grant", "command.cmd_points", 3),
+            (2, Some(1), "credit_grant", "command.cmd_credits", 20),
+            (2, Some(1), "currency_debit", "command.cmd_duckets", -10),
+            (2, Some(1), "currency_grant", "command.cmd_points", 3),
         ]
     );
 }

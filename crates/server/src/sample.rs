@@ -163,6 +163,7 @@ pub fn article(id: i32) -> Article {
         is_sellable: true,
         is_stackable: true,
         is_giftable: true,
+        is_storable: true,
         is_of_a_guild: false,
         sort: crate::furniture::Sort::Floor,
         details: String::new(),
@@ -192,6 +193,7 @@ pub fn item(id: i32, owner: i32) -> Item {
         colour: None,
         video: None,
         growth: None,
+        chest: None,
     }
 }
 
@@ -214,6 +216,7 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
         state: "0".to_owned(),
         leads_to: None,
         crest: None,
+        chest: None,
         setup: String::new(),
         limited: None,
         rented_until: None,

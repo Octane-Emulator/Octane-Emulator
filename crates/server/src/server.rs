@@ -59,7 +59,14 @@ pub async fn run(
     let origins = house.origins.clone();
 
     let asked = Arc::clone(&store);
-    let knowledge = tokio::task::spawn_blocking(move || Knowledge::gather(&*asked))
+    let gather = move || {
+        // Nobody is here yet who would have to be told that they have something back.
+        if let Err(error) = asked.clear_lost_chests() {
+            tracing::error!(%error, "what was in chests that are gone stays there");
+        }
+        Knowledge::gather(&*asked)
+    };
+    let knowledge = tokio::task::spawn_blocking(gather)
         .await
         .map_err(|_| StoreError::Panicked)??;
     tracing::info!(

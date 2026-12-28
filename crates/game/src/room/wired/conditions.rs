@@ -61,6 +61,7 @@ impl<C: Client> Room<C> {
                 }
             }
             Check::Stock(stock) => self.is_stocked(stock, scene, wants),
+            Check::Stored(stored) => self.is_stored(stored, scene) == wants,
             Check::Compares {
                 what,
                 order,
