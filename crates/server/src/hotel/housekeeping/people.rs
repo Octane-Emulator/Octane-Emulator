@@ -395,6 +395,7 @@ impl Hotel {
         self.refresh_rights(id, now);
         let care = &self.house.shop;
         self.tell(id, shop::renewed());
+        self.tell_builder(id, now);
         self.tell(id, shop::discount(care));
         self.tell(id, market::packet::settings(&self.house.market));
         self.tell(id, shop::gifts(&self.shop, care));

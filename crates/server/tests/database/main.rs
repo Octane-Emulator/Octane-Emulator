@@ -40,6 +40,7 @@ mod guilds;
 mod habbicons;
 mod housekeeping;
 mod insignia;
+mod lending;
 mod letters;
 mod letting;
 mod looks;
@@ -704,6 +705,7 @@ fn copies_are_found_where_they_are() {
     in_room.sort_by_key(|item| item.id);
 
     let lift = StoredItem {
+        borrower: None,
         id: 10,
         article: 1,
         owner: 7,

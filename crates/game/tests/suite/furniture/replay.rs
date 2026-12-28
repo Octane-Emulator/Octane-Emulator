@@ -327,6 +327,7 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 id: id(item),
                 definition: Arc::clone(&catalogue[definition]),
                 owner: owner(who(w)),
+                borrower: None,
                 state: if *look == "-" { "" } else { look }.to_owned(),
                 limited: None,
                 rented_for: -1,

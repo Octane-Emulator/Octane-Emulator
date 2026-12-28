@@ -71,7 +71,14 @@ impl<C: Client> Room<C> {
                 self.refuse(visit, why);
             }
         } else {
-            self.strive(visit, Goal::PlaceFurniture);
+            self.strive(
+                visit,
+                if item.id.is_on_loan() {
+                    Goal::PlaceBuildersFurniture
+                } else {
+                    Goal::PlaceFurniture
+                },
+            );
         }
     }
 
@@ -130,7 +137,7 @@ impl<C: Client> Room<C> {
         if placed.item.definition.kind.conduct == Conduct::SetPace {
             self.light_dial();
         }
-        if is_box(&placed.item) {
+        if is_box(&placed.item) && !placed.item.id.is_on_loan() {
             self.offer_box(visit, placed.item.id);
         }
         self.count_furniture(&placed.item);
@@ -276,8 +283,9 @@ impl<C: Client> Room<C> {
 
         let is_withered = self.is_withered(id);
         if let Some(item) = self.take_out(id) {
-            self.ledger.enter(if is_withered {
-                Entry::Discarded(id)
+            // What is on loan goes back to nobody.
+            self.ledger.enter(if is_withered || item.id.is_on_loan() {
+                Entry::Discarded(item.id)
             } else {
                 Entry::PickedUp(visit, Box::new(item))
             });
@@ -358,13 +366,19 @@ impl<C: Client> Room<C> {
         self.settle_people(&squares);
     }
 
-    /// Clears the room of everything, if it is theirs, and otherwise of what is.
+    /// Clears the room of everything but what is on loan, if it is theirs, and otherwise of what is.
     pub(super) fn pick_all(&mut self, visit: VisitId) {
         let Some(visitor) = self.visitor(visit) else {
             return;
         };
         let (user, is_theirs) = (visitor.profile.id, visitor.rights == Rights::Owner);
-        self.clear(|item| is_theirs || item.owner.id == user);
+        self.clear(0, |item| {
+            if is_theirs {
+                !item.id.is_on_loan()
+            } else {
+                item.owner.id == user
+            }
+        });
     }
 
     /// Clears the room of what belongs to others, if they may.
@@ -373,23 +387,23 @@ impl<C: Client> Room<C> {
             && visitor.rights >= Rights::GroupAdmin
         {
             let user = visitor.profile.id;
-            self.clear(|item| item.owner.id != user);
+            self.clear(0, |item| item.owner.id != user);
         }
     }
 
     /// Clears the room, whoever owns what is in it.
     pub(super) fn return_all(&mut self) {
-        self.clear(|_| true);
+        self.clear(0, |_| true);
     }
 
     /// Clears the room of what belongs to somebody.
     pub(super) fn return_to(&mut self, user: i32) {
-        self.clear(|item| item.owner.id == user);
+        self.clear(0, |item| item.owner.id == user);
     }
 
     /// Takes everything out that `whether` is true of, but for the notes on the walls and gifts that burst. It goes back
-    /// to its owners, one after the other.
-    pub(super) fn clear(&mut self, whether: impl Fn(&Item) -> bool) {
+    /// to its owners, one after the other. The clients are told that it is this user who took it, or with 0 nobody.
+    pub(super) fn clear(&mut self, picker: i32, whether: impl Fn(&Item) -> bool) {
         let arrangement = &self.ground.arrangement;
         let floor = arrangement.floor_items().map(|item| &item.item);
         let walls = arrangement.wall_items().map(|item| &item.item);
@@ -425,23 +439,29 @@ impl<C: Client> Room<C> {
                     missed.push(item.clone());
                     put_at_rest(&mut item.item);
                     from_floor.push(id);
-                    if is_withered {
+                    if is_withered || id.is_on_loan() {
                         self.ledger.enter(Entry::Discarded(id));
                     } else {
                         taken.push(item.item);
                     }
                 } else if let Some(item) = self.ground.arrangement.unhang(id) {
                     from_walls.push(id);
-                    taken.push(item.item);
+                    if id.is_on_loan() {
+                        self.ledger.enter(Entry::Discarded(id));
+                    } else {
+                        taken.push(item.item);
+                    }
                 }
             }
             if !from_floor.is_empty() {
-                self.tell(packet::floor_items_removed(&from_floor));
+                self.tell(packet::floor_items_removed(&from_floor, picker));
             }
             if !from_walls.is_empty() {
-                self.tell(packet::wall_items_removed(&from_walls));
+                self.tell(packet::wall_items_removed(&from_walls, picker));
             }
-            self.ledger.enter(Entry::Cleared(taken));
+            if !taken.is_empty() {
+                self.ledger.enter(Entry::Cleared(taken));
+            }
         }
 
         squares.sort_unstable();

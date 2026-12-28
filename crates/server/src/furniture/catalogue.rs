@@ -183,6 +183,8 @@ pub struct StoredItem {
     pub owner: i32,
     /// What they are called.
     pub owner_name: String,
+    /// On whose account it is on loan from the builders' club, if it is.
+    pub borrower: Option<i32>,
     /// Where it is.
     pub place: Place,
     /// Its state.
@@ -200,6 +202,9 @@ pub struct StoredItem {
     /// Whether people may walk under it.
     pub allows_underpass: bool,
 }
+
+/// What the builders' club goes by as the owner of what it lends.
+const LENDER: (i32, &str) = (1, "Builders Club");
 
 impl FromIterator<Article> for Catalogue {
     fn from_iter<T: IntoIterator<Item = Article>>(articles: T) -> Self {
@@ -332,10 +337,15 @@ impl Catalogue {
     pub(crate) fn arrange(&self, stored: Vec<StoredItem>, now: i64) -> Arrangement {
         let mut names = HashMap::new();
         let (mut floor, mut walls) = (Vec::new(), Vec::new());
+        let mut loans: u16 = 0;
         for stored in stored {
-            let Some((item, place)) = self.item(stored, &mut names, now) else {
+            let Some((mut item, place)) = self.item(stored, &mut names, now) else {
                 continue;
             };
+            if item.borrower.is_some() {
+                item.id = ItemId::on_loan(item.id.get(), loans);
+                loans = loans.wrapping_add(1);
+            }
             match item.definition.mount {
                 Mount::Wall => walls.push(WallItem {
                     item,
@@ -358,6 +368,13 @@ impl Catalogue {
         Arrangement::new(floor, walls, false)
     }
 
+    /// Something on loan, for the so many-th place among what is on loan in its room.
+    pub(crate) fn lent(&self, stored: StoredItem, place: u16, now: i64) -> Option<Item> {
+        let (mut item, _) = self.item(stored, &mut HashMap::new(), now)?;
+        item.id = ItemId::on_loan(item.id.get(), place);
+        Some(item)
+    }
+
     /// A copy, and where it is. A room's worth of them shares the names of their owners.
     fn item(
         &self,
@@ -373,9 +390,13 @@ impl Catalogue {
             );
             return None;
         };
-        let name = names
-            .entry(stored.owner)
-            .or_insert_with(|| stored.owner_name.into());
+        // What is on loan is nobody's.
+        let (owner, owner_name) = if stored.borrower.is_some() {
+            (LENDER.0, LENDER.1.to_owned())
+        } else {
+            (stored.owner, stored.owner_name)
+        };
+        let name = names.entry(owner).or_insert_with(|| owner_name.into());
         let is_seed = article.definition.kind.shown == Shown::Details(Details::Rarity);
         let state = if is_seed && rarity(&stored.state).is_none() {
             // It is never written down, and so has to be the same whenever anybody asks.
@@ -395,8 +416,9 @@ impl Catalogue {
         let item = Item {
             id: ItemId::new(stored.id),
             definition: Arc::clone(&article.definition),
+            borrower: stored.borrower,
             owner: Owner {
-                id: stored.owner,
+                id: owner,
                 name: Arc::clone(name),
             },
             state,

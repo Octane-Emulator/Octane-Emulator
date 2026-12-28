@@ -53,6 +53,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
             id: owner,
             name: format!("user {owner}").into(),
         },
+        borrower: None,
         state: "0".to_owned(),
         limited: None,
         rented_for: -1,

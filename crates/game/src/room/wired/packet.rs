@@ -76,7 +76,7 @@ pub(super) fn repeats_words() -> Result<Packet, WriteError> {
 /// Never, in practice: it is one number.
 pub(super) fn open_link(link: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(OPEN_LINK, 4);
-    packet.write_i32(link.get());
+    packet.write_i32(link.shown());
     Packet::seal(packet)
 }
 
@@ -107,7 +107,7 @@ pub(super) fn motions(motions: &[Motion]) -> Result<Packet, WriteError> {
             Motion::Slides(slide) => {
                 packet.write_i32(FURNITURE);
                 write_way(&mut packet, slide.from, slide.to)?;
-                packet.write_i32(slide.id.get());
+                packet.write_i32(slide.id.shown());
                 packet.write_i32(slide.rotation.rotation().into());
                 packet.write_i32(slide.pace.into());
                 packet.write_i32(slide.elapsed.into());
@@ -201,7 +201,7 @@ pub(super) fn slid(slide: &Slide) -> Result<Packet, WriteError> {
         packet.write_i32(coordinate.into());
     }
     packet.write_i32(1);
-    packet.write_i32(slide.id.get());
+    packet.write_i32(slide.id.shown());
     packet.write_string(&height::text(from_z))?;
     packet.write_string(&height::text(to_z))?;
     packet.write_i32(-1);

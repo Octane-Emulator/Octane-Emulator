@@ -260,6 +260,7 @@ impl Hotel {
             Verb::Diagonal => return self.toggle_diagonals(by),
             Verb::Multi => self.tell(by.id, polaris_game::room::packet::leave_a_note(None)),
             Verb::PickAll => self.tell_room(by.room, Command::PickAll(by.visit)),
+            Verb::PickAllLent => self.tell_room(by.room, Command::ReturnLoans(by.visit)),
             Verb::EjectAll => self.tell_room(by.room, Command::EjectAll(by.visit)),
             Verb::ReloadRoom => self.reload_room(by, now),
             Verb::UnloadRoom => self.unload_room(by),

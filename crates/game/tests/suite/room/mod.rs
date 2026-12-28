@@ -22,6 +22,7 @@ mod heavy;
 mod honours;
 mod hoppers;
 mod horses;
+mod lending;
 mod letting;
 mod machines;
 mod monsters;

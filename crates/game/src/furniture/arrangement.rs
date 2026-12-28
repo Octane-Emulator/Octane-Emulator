@@ -34,6 +34,8 @@ pub struct Arrangement {
     walls: BTreeMap<ItemId, WallItem>,
     /// What covers each square, in the order of its numbers.
     squares: HashMap<Position, Vec<ItemId>>,
+    /// What is on loan, by the numbers the clients have for it.
+    loans: HashMap<i32, ItemId>,
     /// Whether people may walk under everything in the room that is high enough.
     allows_underpass: bool,
     /// How often something has been put on the floor, or taken from it.
@@ -95,6 +97,38 @@ impl Arrangement {
         self.walls.get(&id)
     }
 
+    /// What is meant by a number: something on loan by what the clients call it, and anything else by what the hotel
+    /// does. It comes with both. A number for something on loan that is not here is nothing's.
+    #[must_use]
+    pub fn known(&self, id: ItemId) -> ItemId {
+        if self.loans.is_empty() && id.get() < ItemId::FIRST_ON_LOAN {
+            id
+        } else if id.get() >= ItemId::FIRST_ON_LOAN {
+            let known = self.loans.get(&id.get());
+            known.copied().unwrap_or(const { ItemId::new(0) })
+        } else {
+            self.item(id).map_or(id, |item| item.id)
+        }
+    }
+
+    /// How much of it is on loan from the builders' club, as the place the next of that has.
+    #[must_use]
+    pub fn loans(&self) -> u16 {
+        u16::try_from(self.loans.len()).unwrap_or(0)
+    }
+
+    fn note_loan(&mut self, id: ItemId) {
+        if id.is_on_loan() {
+            self.loans.insert(id.shown(), id);
+        }
+    }
+
+    fn forget_loan(&mut self, id: ItemId) {
+        if id.is_on_loan() && self.loans.get(&id.shown()) == Some(&id) {
+            self.loans.remove(&id.shown());
+        }
+    }
+
     /// Something in the room, wherever it is.
     #[must_use]
     pub fn item(&self, id: ItemId) -> Option<&Item> {
@@ -116,6 +150,7 @@ impl Arrangement {
             let place = square.partition_point(|&other| other < item.item.id);
             square.insert(place, item.item.id);
         }
+        self.note_loan(item.item.id);
         self.floor.insert(item.item.id, item);
     }
 
@@ -149,6 +184,7 @@ impl Arrangement {
     pub fn take(&mut self, id: ItemId) -> Option<FloorItem> {
         self.changes = self.changes.wrapping_add(1);
         let item = self.floor.remove(&id)?;
+        self.forget_loan(item.item.id);
         for position in item.footprint() {
             if let Some(square) = self.squares.get_mut(&position) {
                 square.retain(|&other| other != id);
@@ -162,12 +198,15 @@ impl Arrangement {
 
     /// Hangs something on a wall, or somewhere else on it.
     pub fn hang(&mut self, item: WallItem) {
+        self.note_loan(item.item.id);
         self.walls.insert(item.item.id, item);
     }
 
     /// Takes something off a wall.
     pub fn unhang(&mut self, id: ItemId) -> Option<WallItem> {
-        self.walls.remove(&id)
+        let item = self.walls.remove(&id)?;
+        self.forget_loan(item.item.id);
+        Some(item)
     }
 
     /// Changes the state of something.

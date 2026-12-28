@@ -10,6 +10,7 @@ use crate::account::packet as account_packet;
 use crate::club::packet::{self, Occasion};
 use crate::club::{Club, Joined, Joining, Limits, Plan, Sort, window};
 use crate::furniture::packet::out_of_date;
+use crate::lending::Allotment;
 use crate::purse::Currency;
 use crate::session::ClubRequest;
 use crate::shop::notice::{self, Setback};
@@ -133,13 +134,14 @@ impl Hotel {
         let Some(plan) = plan.filter(|plan| plan.is_in(window, &self.house.club)) else {
             return self.tell(id, notice::setback(Setback::Failure));
         };
-        if window == window::BUILDERS || window == window::MORE_FURNITURE {
-            // The builders' club is not here yet.
-            tracing::info!(plan = plan.id, "not sold: it is for builders");
-            return self.tell(id, notice::setback(Setback::Failure));
-        }
+        let is_for_builders = window == window::BUILDERS || window == window::MORE_FURNITURE;
+        let club = if is_for_builders {
+            Club::Builders
+        } else {
+            Club::Habbo
+        };
         let plan = plan.clone();
-        self.join(id, &plan, Club::Habbo, amount, now);
+        self.join(id, &plan, club, amount, now);
     }
 
     /// Has the database put somebody in a club for so many times an offer.
@@ -166,6 +168,14 @@ impl Hotel {
         if is_buying {
             return self.tell(id, notice::setback(Setback::Failure));
         }
+        let allotment = match (club, plan.sort) {
+            (Club::Habbo, _) => Allotment::default(),
+            (Club::Builders, Sort::MoreFurniture) => Allotment {
+                longest: 0,
+                bonus: bill.days,
+            },
+            (Club::Builders, _) => Allotment::for_days(plan.days),
+        };
         let joining = Joining {
             user: account.id,
             payer: account.id,
@@ -173,6 +183,7 @@ impl Hotel {
             bill,
             is_spared: super::buying::is_spared(account),
             limits: Some(limits),
+            allotment,
             counts_from,
             now: now.seconds(),
         };
@@ -230,6 +241,17 @@ impl Hotel {
             }
         };
         self.settle_price(id, paid);
+        if joining.club == Club::Builders {
+            if let Some(guest) = self.guest_mut(id) {
+                let allotment = &mut guest.account.allotment;
+                *allotment = allotment.and(joining.allotment);
+            }
+            return if joining.bill.seconds == 0 {
+                self.widened(id, now);
+            } else {
+                self.let_in_builder(id, (membership, is_new), true, now);
+            };
+        }
         self.let_in(id, &joining, (membership, is_new), now);
         self.tell_standing(id, Club::Habbo.name(), Occasion::Purchase, now);
         self.tell(id, notice::done());
@@ -260,6 +282,9 @@ impl Hotel {
         (membership, is_new): (crate::club::Membership, bool),
         now: Moment,
     ) {
+        if joining.club == Club::Builders {
+            return self.let_in_builder(id, (membership, is_new), false, now);
+        }
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
@@ -316,6 +341,7 @@ impl Hotel {
             self.hand_keys(id, now);
             self.tell_changed(id, now);
         }
+        self.close_builders_club(now);
         self.hold_payday(now);
     }
 }

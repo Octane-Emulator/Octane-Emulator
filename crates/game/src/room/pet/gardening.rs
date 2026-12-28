@@ -236,7 +236,7 @@ impl<C: Client> Room<C> {
             Grooming::Ride | Grooming::Unsaddle(_) | Grooming::OpenOrClose => return,
         };
         let is_theirs = |owner: i32| Some(owner) == user;
-        let item = item.filter(|item| is_theirs(item.owner.id) && item.rented_for < 0);
+        let item = item.filter(|item| is_theirs(item.owner.id) && !item.is_borrowed());
         let pet = self.companion(id).map(|companion| &companion.pet);
         let plant = pet
             .filter(|pet| is_theirs(pet.owner.id))

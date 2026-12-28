@@ -532,7 +532,7 @@ pub fn seeds(both: &[Option<SeedShown>; 2]) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(SEEDS);
     for seed in both {
         let seed = seed.as_ref();
-        packet.write_i32(seed.map_or(0, |seed| seed.item.get()));
+        packet.write_i32(seed.map_or(0, |seed| seed.item.shown()));
         packet.write_i32(seed.map_or(0, |seed| seed.sprite));
         packet.write_string(seed.map_or("", |seed| &seed.name))?;
         packet.write_i32(seed.map_or(0, |seed| seed.owner.id));
@@ -584,7 +584,7 @@ pub fn no_nest(why: NoNest) -> Result<Packet, WriteError> {
 /// [`WriteError`] when a name is too long to send.
 pub fn breeding(nest: ItemId, pets: [&Pet; 2], young: &Young) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(PARENTS);
-    packet.write_i32(nest.get());
+    packet.write_i32(nest.shown());
     for pet in pets {
         packet.write_i32(pet.id.get());
         packet.write_string(&pet.name)?;
@@ -632,7 +632,7 @@ pub fn nest_answered(nest: ItemId, answer: NestAnswer) -> Result<Packet, WriteEr
         NestAnswer::NoParents => 2,
         NestAnswer::BadName => 3,
     };
-    numbers(NEST_ANSWERED, &[nest.get(), number])
+    numbers(NEST_ANSWERED, &[nest.shown(), number])
 }
 
 /// Tells somebody which pet has come out of a nest for them, and how rare it is: nought is the rarest.
@@ -719,7 +719,7 @@ pub fn refused(why: PetRefusal) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of a few dozen bytes.
 pub fn parcel(id: ItemId, figure: Option<&Figure>) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(PARCEL);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     if let Some(figure) = figure {
         packet.write_i32(figure.species);
         packet.write_i32(figure.breed);
@@ -742,7 +742,7 @@ pub fn parcel_named(
     detail: &str,
 ) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(PARCEL_NAMED);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     packet.write_i32(verdict.map_or_else(NameFault::number, |()| 0));
     packet.write_string(detail)?;
     Packet::seal(packet)

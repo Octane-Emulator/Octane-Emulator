@@ -234,9 +234,9 @@ pub fn sheet(
     let mut packet = PacketWriter::with_capacity(header, 160 + sheet.text.len());
     let on_the_wire = |id: &ItemId| {
         if traits.takes_walls() && arrangement.wall_item(*id).is_some() {
-            id.get().wrapping_neg()
+            arrangement.known(*id).shown().wrapping_neg()
         } else {
-            id.get()
+            arrangement.known(*id).shown()
         }
     };
     // The usual number is the hotel's to say, and others are not.
@@ -252,7 +252,7 @@ pub fn sheet(
         numbers(&mut packet, &ids);
     }
     packet.write_i32(shown.item.definition.sprite);
-    packet.write_i32(shown.item.id.get());
+    packet.write_i32(shown.item.id.shown());
     packet.write_string(&sheet.text)?;
     numbers(&mut packet, &sheet.numbers);
     packet.write_i32(length(sheet.variables.len()));
@@ -313,7 +313,7 @@ pub fn saved() -> Result<Packet, WriteError> {
 /// Never, in practice: it is one number.
 pub fn open(id: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(OPEN, 4);
-    packet.write_i32(id.get());
+    packet.write_i32(id.shown());
     Packet::seal(packet)
 }
 

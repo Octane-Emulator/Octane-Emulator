@@ -228,7 +228,7 @@ impl<C: Client> Room<C> {
         });
         let theirs: Vec<ItemId> = theirs.map(|item| item.item.id).collect();
         if !theirs.is_empty() {
-            self.clear(|item| theirs.contains(&item.id));
+            self.clear(0, |item| theirs.contains(&item.id));
         }
         self.ledger.enter(Entry::Vacated(space.item.id, tenant));
     }

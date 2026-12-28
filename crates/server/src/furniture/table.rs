@@ -34,8 +34,9 @@ const ITEMS: &str = "\
     SELECT i.id, i.item_id, i.user_id, i.room_id, i.x, i.y, i.z, i.rot, i.wall_pos, i.extra_data, \
         i.wired_data, i.limited_data, i.expires, i.allow_underpass, u.username AS owner_name, \
         i.guild_id, g.badge AS guild_badge, s.firstvalue AS guild_colour, \
-        b.firstvalue AS guild_ground \
+        b.firstvalue AS guild_ground, l.user_id AS borrower \
     FROM items i LEFT JOIN users u ON u.id = i.user_id \
+    LEFT JOIN builders_club_items l ON l.item_id = i.id \
     LEFT JOIN (guilds g INNER JOIN users o ON o.id = g.user_id INNER JOIN rooms r ON r.id = g.room_id) \
         ON g.id = i.guild_id \
     LEFT JOIN guilds_elements s ON s.id = g.color_one AND s.type = 'symbol_color' \
@@ -586,6 +587,7 @@ fn stored(rows: Vec<mysql::Row>, pairs: Vec<(i32, i32)>) -> Result<Vec<StoredIte
                 article: row.get_or("item_id", 0)?,
                 owner: row.get("user_id")?,
                 owner_name: row.get_or("owner_name", String::new())?,
+                borrower: row.get("borrower")?,
                 place: Place {
                     room: row.get("room_id")?,
                     x: row.get("x")?,

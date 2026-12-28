@@ -74,7 +74,7 @@ impl<C: Client> Room<C> {
             Grooming::Ride => self.ride_or_get_off(visit, id),
             Grooming::WithOwn(item) => {
                 let attire = item.definition.service.attire;
-                let attire = attire.filter(|_| is_theirs && item.rented_for < 0);
+                let attire = attire.filter(|_| is_theirs && !item.is_borrowed());
                 if let Some((attire, user)) = attire.zip(user) {
                     self.dress_horse(user, id, attire);
                     // The room has seen it by the time that they are told.
@@ -88,7 +88,7 @@ impl<C: Client> Room<C> {
             _ if !is_theirs => {}
             Grooming::With(item) => {
                 let thing = self.ground.arrangement.item(item).filter(|item| {
-                    Some(item.owner.id) == user && item.rented_for < 0 && !self.is_going(item.id)
+                    Some(item.owner.id) == user && !item.is_borrowed() && !self.is_going(item.id)
                 });
                 let attire = thing.and_then(|thing| thing.definition.service.attire);
                 if let Some((attire, user)) = attire.zip(user) {

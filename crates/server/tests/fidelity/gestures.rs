@@ -72,6 +72,7 @@ impl Ledger for Pages {
 
 fn item(id: i32, name: &str, state: &str, position: Position) -> FloorItem {
     let item = Item {
+        borrower: None,
         id: ItemId::new(id),
         definition: Arc::new(Definition {
             id: 1,

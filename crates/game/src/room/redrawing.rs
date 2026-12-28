@@ -135,7 +135,7 @@ impl<C: Client> Room<C> {
             Ok(taken) => {
                 if !taken.is_empty() {
                     let taken: HashSet<ItemId> = taken.into_iter().collect();
-                    self.clear(|item| taken.contains(&item.id));
+                    self.clear(0, |item| taken.contains(&item.id));
                 }
                 Entry::Redrawn(visit, redrawing)
             }

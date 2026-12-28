@@ -95,7 +95,7 @@ impl Hotel {
                         return;
                     }
                 };
-                let here = hotel.here(case.user).filter(|_| case.club == Club::Habbo);
+                let here = hotel.here(case.user);
                 if let Some((id, joined)) = here.zip(joined) {
                     hotel.let_in(id, &joining, joined, now);
                 }

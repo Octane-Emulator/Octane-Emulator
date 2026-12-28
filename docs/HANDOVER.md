@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-`:perm`, and permissions somebody has of their own (`permission/`, `hotel/permissions.rs`).
+The builders' club (`lending/`, `hotel/lending.rs`, `room/lending.rs` in `game`); see its section in ARCHITECTURE.md.
+
+Before that `:perm`, and permissions somebody has of their own (`permission/`, `hotel/permissions.rs`).
 
 Before that what staff type to look otherwise, lead others and copy rooms (`hotel/command/disguising.rs`, `copying.rs`), and to give badges, ranks and presents (`bestowing.rs`).
 
@@ -191,6 +193,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `contests.txt`: `POLARIS_CONTESTS_GOLDEN`, for `--test database contests -- --ignored`.
 - `composing.txt`: `POLARIS_COMPOSING_GOLDEN`, for `--test database composing -- --ignored`.
 - `talk.txt`: `POLARIS_TALK_GOLDEN`, for `--test fidelity talk -- --ignored`.
+- `lending.txt`: `POLARIS_LENDING_GOLDEN`, for `--test fidelity lending -- --ignored`.
 - `perms.txt`: `POLARIS_PERMS_GOLDEN`, for `--test fidelity permissions -- --ignored`.
 - `raids.txt`: `POLARIS_RAIDS_GOLDEN`, for `--test fidelity raid -- --ignored`.
 - `sundry.txt`: `POLARIS_SUNDRY_GOLDEN`, for `--test fidelity small_things -- --ignored` and, with a database, `--test database small_things -- --ignored`.

@@ -11,6 +11,7 @@ use crate::calendar::records::Opening;
 use crate::calendar::{Campaign, FORCES, Opened, Reward, STAFF};
 use crate::club::{Bill, Club, Joining};
 use crate::command::Typed;
+use crate::lending::Allotment;
 use crate::purse::{Booking, Currency};
 use crate::session::CalendarRequest;
 use crate::shop::{Good, Wing};
@@ -171,9 +172,7 @@ impl Hotel {
                 };
                 hotel.tell(id, packet::door(Some(&reward), hotel.eyes(id, now)));
                 hotel.hand_thanks(id, receipt, now);
-                if let Some((joining, club)) = joining.zip(club)
-                    && joining.club == Club::Habbo
-                {
+                if let Some((joining, club)) = joining.zip(club) {
                     hotel.let_in(id, &joining, club, now);
                 }
                 // Whoever is in the club only now reads of as many duckets as others in it get.
@@ -256,6 +255,7 @@ impl Hotel {
                 },
                 is_spared: (true, true),
                 limits: Some(self.limits_in_club(true)),
+                allotment: Allotment::default(),
                 counts_from: self.house.payday.counts_from(now.seconds()),
                 now: now.seconds(),
             }),

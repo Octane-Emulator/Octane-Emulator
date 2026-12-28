@@ -156,7 +156,7 @@ impl<C: Client> Room<C> {
         let Some(cracks) = service.cracks.as_ref().filter(|_| is_theirs) else {
             return;
         };
-        let is_rented = struck.item.rented_for >= 0;
+        let is_rented = struck.item.is_borrowed();
         if is_rented || (cracks.costume > 0 && wears != cracks.costume) {
             return;
         }
@@ -208,7 +208,7 @@ impl<C: Client> Room<C> {
         let definition = &wrapped.item.definition;
         let opens = matches!(definition.kind.conduct, Conduct::Crack(_))
             && definition.service.cracks.is_some()
-            && wrapped.item.rented_for < 0;
+            && !wrapped.item.is_borrowed();
         if !opens || self.is_going(id) {
             return;
         }

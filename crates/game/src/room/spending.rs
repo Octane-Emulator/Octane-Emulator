@@ -90,7 +90,7 @@ impl<C: Client> Room<C> {
                 .enter(Entry::Objected(visit, Objection::MayNotRedeem));
             return;
         }
-        if item.rented_for >= 0 && end != End::Prize || self.is_going(id) {
+        if item.is_borrowed() && end != End::Prize || self.is_going(id) {
             return;
         }
         self.ledger
@@ -106,7 +106,7 @@ impl<C: Client> Room<C> {
         let item = self.ground.arrangement.item(id);
         // What is only rented is nobody's to give up.
         let is_theirs = item.is_some_and(|item| item.owner.id == user);
-        let is_owned = item.filter(|item| item.rented_for < 0);
+        let is_owned = item.filter(|item| !item.is_borrowed());
         let fault = match (&end, item) {
             (End::Emeralds, None) => return,
             (End::Emeralds, Some(_)) => {
@@ -144,7 +144,7 @@ impl<C: Client> Room<C> {
         let user = self.visitor(visit).map(|visitor| visitor.profile.id);
         let item = self.ground.arrangement.item(id).filter(|item| {
             Some(item.owner.id) == user
-                && item.rented_for < 0
+                && !item.is_borrowed()
                 && item.definition.kind.nature == Nature::Seed
         });
         let Some(item) = item.cloned() else {
@@ -165,7 +165,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let item = self.ground.arrangement.item(id);
-        let is_theirs = |item: &&Item| item.owner.id == user && item.rented_for < 0;
+        let is_theirs = |item: &&Item| item.owner.id == user && !item.is_borrowed();
         let Some(item) = item.filter(is_theirs).cloned() else {
             self.tell_one(visit, pet_packet::parcel_named(id, Ok(()), ""));
             return;

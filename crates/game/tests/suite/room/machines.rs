@@ -43,6 +43,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
                 id: 9,
                 name: "user 9".into(),
             },
+            borrower: None,
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,

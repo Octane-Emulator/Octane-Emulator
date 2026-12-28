@@ -163,7 +163,7 @@ fn nothing_is_left_of_a_dead_plant_that_is_taken_away() {
         let entries = pages.take_all();
         let discarded = entries
             .iter()
-            .any(|entry| matches!(entry, Entry::Discarded(PLANT)));
+            .any(|entry| matches!(entry, Entry::Discarded(item) if *item == PLANT));
         assert!(discarded, "{entries:?}");
         let is_back = |entry: &Entry| match entry {
             Entry::Cleared(items) => !items.is_empty(),

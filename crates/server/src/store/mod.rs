@@ -64,6 +64,7 @@ use crate::habbicon::records::HabbiconRecords;
 use crate::house::House;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::insignia::records::InsigniaRecords;
+use crate::lending::records::LoanRecords;
 use crate::link::{Endpoint, Networks};
 use crate::looks::records::LooksRecords;
 use crate::market::{
@@ -170,6 +171,7 @@ pub trait Store:
     + FrontRecords
     + CalendarRecords
     + SundryRecords
+    + LoanRecords
     + ComposerRecords
     + ContestRecords
     + GuideRecords

@@ -44,6 +44,7 @@ pub(super) fn item(kind: &str, id: ItemId, state: &str) -> Item {
             id: 1,
             name: "user 1".into(),
         },
+        borrower: None,
         state: state.to_owned(),
         limited: None,
         rented_for: -1,

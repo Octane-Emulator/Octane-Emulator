@@ -59,6 +59,7 @@ fn statue(state: &str) -> FloorItem {
     definition.kind = Kind::named("achievement_resolution");
     FloorItem {
         item: Item {
+            borrower: None,
             id: ItemId::new(77),
             definition: definition.into(),
             owner: Owner {

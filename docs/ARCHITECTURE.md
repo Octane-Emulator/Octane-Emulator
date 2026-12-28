@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 903 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 908 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1471 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1484 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -632,8 +632,7 @@ somebody has changes only when it says so. The number of a limited copy is taken
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
 Not here yet: clothes that are worn at once, icons of
-one's own and boxes that belong to somebody's web API, all of which are refused; and how a member of the
-builders' club stands, which follows their index.
+one's own and boxes that belong to somebody's web API, all of which are refused.
 
 ## The club and vouchers
 
@@ -661,8 +660,36 @@ its code, and what it is good for is given in one transaction with the line that
 | A gift of the club | is counted before it is made and given back when it is not | is counted and made in one transaction |
 | Somebody whose club time was written off before it was over | has been in it until it was written off | counts as having been in it to the end |
 
-Not here yet: anything that comes of being in the builders' club, whose offers are shown and not sold; clothes that are
+Not here yet: clothes that are
 only for the club, which stay on when it is over; the badge for being in it.
+
+## The builders' club
+
+[`lending/`](../crates/server/src/lending/mod.rs) and [`hotel/lending.rs`](../crates/server/src/hotel/lending.rs) lend furniture. What somebody has on loan is
+in a room and nowhere else: it never comes into an inventory, and is gone once it is picked up. The table `builders_club_items` says on whose account it is and
+in which room. Whoever owns the room borrows for themselves. Whoever runs the group of a room borrows for the head of that group, when both are in the club.
+
+Anybody may have 50 pieces, somebody in the club 500, or 1000 or 1500 once they have joined for one or three months at once, and what they have bought on top of
+that. Whoever is not in the club can only build while nobody else is there, and their room is hidden for as long as there is anything on loan in it. What it was
+before is kept in the database. That is looked at whenever something is put down or taken away, when the owner comes in, joins or is out of the club.
+
+In a room a loan goes by a number of its own, from 2147418112 on, so that a client can tell it from furniture somebody has. `ItemId` holds both numbers: the
+one of the database to find it by, and the one clients are shown. Loans have those numbers in the order they are read in, and what is put down has the next.
+
+What clients are told, how much anybody may have and what becomes of how open a room is were compared with a recording of the emulator (`lending.txt`). Who may
+borrow where was read from the Java and tested.
+
+| | The emulator | Here |
+|---|---|---|
+| Lending | writes the piece and that it is on loan one after the other, and undoes the first when the second fails | writes both in one transaction |
+| Whoever leaves the room while something is being written for them | cannot, as it all happens at once | does not have it, and it is written off again |
+| A piece on loan that is in no room, after something went wrong | stays in the database, and counts for whoever has it | is written off when the room is opened next |
+| The numbers of loans, once 65536 of them were put down in a room without it closing | begin again and pass over what is taken | begin again |
+| How much somebody has on loan after a room was deleted | is told at once | is told when they ask or build next |
+| How somebody stands after their rank or the index of the shop | comes right behind it | comes once the database has answered |
+
+Not here yet: choosing the colours of a loan by wired, and what wired makes of who has something on loan, for which its owner is the club. Nobody has tried any
+of it in a real client.
 
 ## Gifts
 
@@ -688,7 +715,7 @@ number negated for the client, until it is put down.
 
 Not here yet: gifts from
 the commands and from outside the hotel; what `gifts` cannot hold because it is not in the hotel at all, which is
-furniture of a guild and the builders' club.
+furniture of a guild.
 
 ## Deals
 
@@ -892,7 +919,6 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | `rcon.disabled_commands` with `setrank` | does not stop `set_rank`, which is the same | stops both |
 | `giveeffect` and `giveachievementscore` for somebody who is there | are written down when they leave | are written down at once |
 | `givewheelspins` for somebody who comes in while it is written down | tells their client | they see it when they go to the wheel |
-| `modifysubscription` with `BUILDERS_CLUB` for somebody who is there | tells their client how they stand | is only written down, as the builders' club is not here yet |
 | `givecollectible` when the token can be written down and what it stands for cannot | gives the token, and says `offline, item failed` | gives neither, and says that it failed |
 | What a wired box in a copied room remembers | is written anew | is as it was, but for the numbers that change |
 | `sendgift` when the box that is drawn is a piece that comes in colours | writes the colour over the present, which is lost | keeps the present |
@@ -1265,8 +1291,8 @@ written down in one transaction. A door that stays closed is answered as well, w
 | Time in a club that is neither of the two there are | is written down, and means nothing | is nothing |
 | Doors that were opened | are read when somebody comes in | are looked up when they are to be shown |
 
-In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Not
-here yet: that somebody is in the builders' club is only written down. Nobody has tried it in a real client.
+In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Nobody
+has tried it in a real client.
 
 ### Guides and guardians
 
@@ -2183,7 +2209,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 140 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 141 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -2250,7 +2276,7 @@ with a recording (`perms.txt`), with three differences:
 | reads somebody's values again when they are asked for and more than five minutes old | reads those of everybody in the hotel again every five minutes, and tells them when a website has changed one |
 | sends permissions in the order of its hash table, and those somebody has only themselves last | sends them all by name |
 
-Not here yet, and said aloud until then: `:profileimage`, `:pickallbc`, and what has unwritten parts read anew. `:test` and `:debugload` are for
+Not here yet, and said aloud until then: `:profileimage`, and what has unwritten parts read anew. `:test` and `:debugload` are for
 those who write the emulator and stay out.
 
 ## Bots
@@ -2682,7 +2708,7 @@ and were told the same, but for the order within one packet, and this:
 | Two networks | are called the same if their names are by any rule of upper and lower case | are if they are in small letters |
 | How much goes through the Links of a room in a second | is counted by the clock | is counted in cycles |
 | A text in the row of a frame that sends a number, which only a hand in the database can have put there | is shown on the form | is left out |
-| The number of a Link that is on loan from a builders' club and is not there | is answered as 0 | is as it was asked for, as there are no loans here |
+| The number of a Link that is on loan from a builders' club and is not there | is answered as 0 | is as it was asked for |
 | A room of which others use a variable | goes on by what it had when others write to it, until it is opened again | goes by what they have written |
 | Writing to a variable of a room that is just being opened or closed | is refused | is not |
 | A variable that another room no longer shares | is as the database has it | is what it was last |

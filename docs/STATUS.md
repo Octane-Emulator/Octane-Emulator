@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 621 | 719 | 86% |
-| `:commands` | 140 | 145 | 97% |
+| Requests of a client that are read | 624 | 719 | 87% |
+| `:commands` | 141 | 145 | 97% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2615 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2633 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -33,17 +33,17 @@ There are 2615 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Logging in on a web page | making an account, a forgotten password, changing name, password or address, Turnstile | |
 | 🟡 | Sessions | logging in with a ticket, limits for each visitor | taking up a session after a lost connection |
 | ✅ | Database access | the pool, the migrations, both structures there are | |
-| 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes, events, dancing, waving, signs and respect, the word filter, drawing a floor plan | a builders' club |
+| 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes, events, dancing, waving, signs and respect, the word filter, drawing a floor plan, furniture on loan from the builders' club | testing a room as a guest |
 | ✅ | Navigator | searching, categories, favourites, saved searches, staff picks, the lists older clients ask for | |
 | ✅ | Walking | finding the way, sitting, lying | |
 | 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, chests and keys to press for wired, and seeds |
 | ✅ | Chat | talking, shouting, whispering, the filters, bubbles, naming people | |
-| 🟡 | Commands | 140 of them | those that need what is not here yet |
+| 🟡 | Commands | 141 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
 | 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding, breeding, monster plants, retiring | swimming |
 | 🟡 | Wired | see below | see below |
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
-| 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens | the builders' club's own shop |
+| 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens, the builders' club | changing the shop from within it |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
 | ✅ | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | |
 | 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |

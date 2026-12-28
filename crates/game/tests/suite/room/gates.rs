@@ -71,6 +71,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
                 id: 1,
                 name: "user 1".into(),
             },
+            borrower: None,
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,

@@ -7,6 +7,7 @@ use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
 use crate::club::{Bill, Club, Joined, Joining};
 use crate::furniture::{Make, Remains, StoredItem, packet};
+use crate::lending::Allotment;
 use crate::purse::Currency;
 use crate::store::StoreError;
 
@@ -79,9 +80,7 @@ impl Hotel {
                 Ok(Joined::Done {
                     membership, is_new, ..
                 }) => {
-                    if joining.club == Club::Habbo
-                        && let Some(&id) = self.connections.get(&joining.user)
-                    {
+                    if let Some(&id) = self.connections.get(&joining.user) {
                         self.let_in(id, &joining, (membership, is_new), now);
                     }
                 }
@@ -148,6 +147,7 @@ impl Hotel {
             },
             is_spared: (true, true),
             limits: is_here.then(|| self.limits_in_club(true)),
+            allotment: Allotment::default(),
             counts_from: self.house.payday.counts_from(now.seconds()),
             now: now.seconds(),
         };

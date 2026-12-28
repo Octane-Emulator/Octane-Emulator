@@ -90,7 +90,7 @@ const BOT_SKILLS_WITH_DATA: [i16; 2] = [7, 8];
 /// None that can happen: the packet is a few bytes long.
 pub fn level(tile: ItemId, height: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LEVEL, 8);
-    packet.write_i32(tile.get());
+    packet.write_i32(tile.shown());
     packet.write_i32(height);
     Packet::seal(packet)
 }
@@ -229,7 +229,7 @@ fn user(
 
     // How they came in, and by which teleporter.
     packet.write_string(if by.is_some() { "teleport" } else { "door" })?;
-    packet.write_i32(by.map_or(0, ItemId::get));
+    packet.write_i32(by.map_or(0, ItemId::shown));
     packet.write_i32(profile.backdrop.border);
     Ok(())
 }
@@ -284,7 +284,7 @@ pub fn unseen(room: i32, is_on: bool, items: &[ItemId]) -> Result<Packet, WriteE
     packet.write_bool(is_on);
     packet.write_i32(i32::try_from(items.len()).unwrap_or(i32::MAX));
     for item in items {
-        packet.write_i32(item.get());
+        packet.write_i32(item.shown());
     }
     Packet::seal(packet)
 }
@@ -367,7 +367,7 @@ pub struct HiddenArea {
 /// None that can happen: the packet is a few bytes long.
 pub fn hidden_area(area: &HiddenArea) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(HIDDEN_AREA, 24);
-    packet.write_i32(area.item.get());
+    packet.write_i32(area.item.shown());
     packet.write_bool(area.is_on);
     for number in [area.root.0, area.root.1, area.size.0, area.size.1] {
         packet.write_i32(number);
@@ -385,7 +385,7 @@ pub fn hidden_area(area: &HiddenArea) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is a few bytes long.
 pub fn lock_begins(item: ItemId, is_first: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LOCK_BEGINS, 5);
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     packet.write_bool(is_first);
     Packet::seal(packet)
 }
@@ -397,7 +397,7 @@ pub fn lock_begins(item: ItemId, is_first: bool) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is a few bytes long.
 pub fn lock_is_agreed(item: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LOCK_IS_AGREED, 4);
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     Packet::seal(packet)
 }
 
@@ -408,7 +408,7 @@ pub fn lock_is_agreed(item: ItemId) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is a few bytes long.
 pub fn lock_is_done(item: ItemId) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LOCK_IS_DONE, 4);
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     Packet::seal(packet)
 }
 
@@ -568,7 +568,7 @@ pub fn hopper_is_for_the_club() -> Result<Packet, WriteError> {
 /// None in practice: the text in it is empty.
 pub fn leave_a_note(note: Option<ItemId>) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LEAVE_A_NOTE, 8);
-    packet.write_i32(note.map_or(COMMANDS, ItemId::get));
+    packet.write_i32(note.map_or(COMMANDS, ItemId::shown));
     packet.write_string("")?;
     Packet::seal(packet)
 }
@@ -826,7 +826,7 @@ pub fn leapt(
     }
     // No furniture comes along.
     packet.write_i32(0);
-    packet.write_i32(roller.map_or(0, ItemId::get));
+    packet.write_i32(roller.map_or(0, ItemId::shown));
     packet.write_i32(SLIDES);
     packet.write_i32(unit);
     packet.write_string(&height::text(from_height))?;
@@ -872,10 +872,10 @@ pub fn rolled(
     for number in [from.x, from.y, to.x, to.y, 1] {
         packet.write_i32(number.into());
     }
-    packet.write_i32(item.get());
+    packet.write_i32(item.shown());
     packet.write_string(&height::text(from_height))?;
     packet.write_string(&height::text(to_height))?;
-    packet.write_i32(roller.map_or(-1, ItemId::get));
+    packet.write_i32(roller.map_or(-1, ItemId::shown));
     Packet::seal(packet)
 }
 

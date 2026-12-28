@@ -66,6 +66,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 drawing: Drawing::default(),
             }),
             owner: owner(),
+            borrower: None,
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,

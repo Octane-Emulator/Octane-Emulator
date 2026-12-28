@@ -19,6 +19,7 @@ use crate::finery::order;
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
 use crate::guild::table as guilds;
+use crate::lending::Allotment;
 use crate::moderation::records::Sanction;
 use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
@@ -424,6 +425,10 @@ fn account(
         last_here: row.get("last_online")?,
         club,
         builders,
+        allotment: Allotment {
+            longest: row.get_or("builders_club_furni_limit", 0)?,
+            bonus: row.get_or("builders_club_bonus_furni", 0)?,
+        },
         club_gifts: row.get_or("hc_gifts_claimed", 0)?,
         may_change_name: row.flag("allow_name_change")?,
         may_trade: row.flag("can_trade")?,

@@ -340,6 +340,7 @@ fn signpost(id: ItemId, sign: &Arc<Definition>) -> Item {
             id: -1,
             name: "System".into(),
         },
+        borrower: None,
         state: "1".to_owned(),
         limited: None,
         rented_for: -1,

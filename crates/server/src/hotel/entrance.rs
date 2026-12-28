@@ -16,7 +16,7 @@ use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Stage};
 use crate::store::{Login, StoreError};
-use crate::{habbicon, newcomer};
+use crate::{habbicon, lending, newcomer};
 
 /// A user, as a key at the desk. What is asked for a connection has keys of its own, and the two may
 /// meet: they then only wait for each other.
@@ -153,6 +153,12 @@ impl Hotel {
             packet::customs(&self.house.customs, &self.house.mentions.words),
             account_packet::achievement_score(&account),
             crate::furniture::packet::mystery_colours(self.house.mystery_colours),
+            lending::packet::standing(lending::packet::Standing {
+                left: account.builders.left(now.seconds()),
+                most: account.allotment.most(account.builders.runs(now.seconds())),
+                is_watched: false,
+                may_place: false,
+            }),
             moderation::packet::topics(&self.watch.book),
             estate::favourites(
                 &account.favourites,
@@ -188,6 +194,7 @@ impl Hotel {
         }
         self.hand_out_tools(id, now);
         self.greet_member(id, now);
+        self.greet_builder(id, now);
         self.tell_friends(id);
         self.read_belongings(id, user, now);
         self.hold_out_deal(id, now);

@@ -165,6 +165,7 @@ fn furniture(
                 id: i32::from(OWNER),
                 name: "user 1".into(),
             },
+            borrower: None,
             state: state.to_owned(),
             limited: None,
             rented_for: -1,

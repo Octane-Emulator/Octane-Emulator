@@ -42,6 +42,7 @@ fn dimmer(id: i32, state: &str) -> WallItem {
                 id: 1,
                 name: "user 1".into(),
             },
+            borrower: None,
             state: state.to_owned(),
             limited: None,
             rented_for: -1,

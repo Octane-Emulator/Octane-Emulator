@@ -21,6 +21,7 @@ use crate::finery::records::Adornment;
 use crate::finery::rules::{Refusal, from_shop};
 use crate::habbicon;
 use crate::housekeeping::records::{RankChange, RankTerm};
+use crate::lending::Allotment;
 use crate::purse::Currency;
 use crate::rcon::gift::{Gift, Named};
 use crate::rcon::{Outcome, Reply, Waiting};
@@ -665,7 +666,7 @@ impl Hotel {
                     .ok_or_else(failed))
             },
             move |hotel, (name, membership, is_new), now| {
-                if let Some(id) = hotel.here(user).filter(|_| club == Club::Habbo) {
+                if let Some(id) = hotel.here(user) {
                     hotel.let_in(id, &joining, (membership, is_new), now);
                 }
                 let club = club.name();
@@ -695,6 +696,7 @@ impl Hotel {
             },
             is_spared: (true, true),
             limits: Some(self.limits_in_club(true)),
+            allotment: Allotment::default(),
             counts_from: self.house.payday.counts_from(now.seconds()),
             now: now.seconds(),
         };
@@ -712,9 +714,16 @@ impl Hotel {
         membership: Membership,
         now: Moment,
     ) {
-        let Some(id) = self.here(user).filter(|_| club == Club::Habbo) else {
+        let Some(id) = self.here(user) else {
             return;
         };
+        if club == Club::Builders {
+            // They hear of it when it is next looked who is out of the club.
+            if let Some(guest) = self.guest_mut(id) {
+                guest.account.builders = membership;
+            }
+            return;
+        }
         if let Some(guest) = self.guest_mut(id) {
             guest.account.club = membership;
         }

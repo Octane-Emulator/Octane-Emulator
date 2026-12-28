@@ -200,6 +200,8 @@ pub(super) struct OpenRoom {
     pub(super) amendments: HashMap<i32, Amendment>,
     /// The video that is on, and who is watching.
     pub(super) cinema: Cinema,
+    /// Which place among what is on loan in it the next thing has.
+    pub(super) next_loan: u16,
     /// How it is being closed, if it is. Nobody gets in any more.
     pub(super) closing: Option<Closing>,
 }
@@ -423,6 +425,10 @@ impl Hotel {
             turn_away(session, turned);
             return;
         }
+        if !is_invited && self.is_kept_from_loans(id, &room) {
+            self.tell(id, hotel_view());
+            return;
+        }
         self.wait_no_longer_elsewhere(id, room.id);
         if let Err(turned) = admitted
             && !is_invited
@@ -526,6 +532,7 @@ impl Hotel {
         self.desk.ask(
             MOVABLES,
             move |store| {
+                store.end_loose_loans(room)?;
                 let stored = store.furniture_in(room)?;
                 let texts = wired::texts(&stored);
                 let arrangement = catalogue.arrange(stored, now.seconds());
@@ -715,6 +722,7 @@ impl Hotel {
             client: Occupant::new(visit, outbound, self.inbox.clone()),
         };
         self.tell_room(room.id, Command::Enter(Box::new(arrival)));
+        self.tell_owner_of_visitors(room.id, now);
         self.tell_friends(id);
         self.write_tour_of(id);
         if is_new_to_them {
@@ -739,6 +747,7 @@ impl Hotel {
             }
         };
         interior.arrangement.allow_underpass(room.allows_underpass);
+        let next_loan = interior.arrangement.loans();
         let banned_words = interior.banned_words.clone();
         let running = Room::new(
             RoomId::new(room.id),
@@ -783,6 +792,7 @@ impl Hotel {
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),
                 cinema: Cinema::default(),
+                next_loan,
                 closing: None,
             },
         );
@@ -990,6 +1000,7 @@ impl Hotel {
         open.crowd = open.crowd.saturating_sub(1);
         write_down_crowd(&self.desk, room, open.crowd);
         let is_empty = open.crowd <= 0;
+        self.tell_owner_of_visitors(room, now);
         self.watch_bell(room);
         self.take_turn(room, now);
         if is_empty {

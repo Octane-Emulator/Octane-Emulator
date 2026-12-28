@@ -6,6 +6,7 @@ use super::super::{Hotel, Moment};
 use super::{Act, FAILED, INVALID, NOBODY, Operator, TOO_HIGH, Task};
 use crate::club::{Bill, Club, Joined, Joining};
 use crate::housekeeping::{MOST_GIVEN, Target, seconds};
+use crate::lending::Allotment;
 use crate::purse::{Booking, Currency, Verdict};
 
 const A_DAY: i32 = 24 * 3600;
@@ -117,6 +118,7 @@ impl Hotel {
             },
             is_spared: (true, true),
             limits: is_here.then(|| self.limits_in_club(true)),
+            allotment: Allotment::default(),
             counts_from: self.house.payday.counts_from(now.seconds()),
             now: now.seconds(),
         };

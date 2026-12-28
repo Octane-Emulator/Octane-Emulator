@@ -39,7 +39,7 @@ pub(super) fn discs(discs: &[Disc]) -> Result<Packet, WriteError> {
     packet.write_i32(lengths.fold(0, i32::saturating_add));
     packet.write_i32(i32::try_from(discs.len()).unwrap_or(i32::MAX));
     for disc in discs {
-        packet.write_i32(disc.item.id.get());
+        packet.write_i32(disc.item.id.shown());
         packet.write_i32(disc.song);
     }
     Packet::seal(packet)

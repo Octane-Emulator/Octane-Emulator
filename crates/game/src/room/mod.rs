@@ -61,6 +61,7 @@ mod handing;
 mod intent;
 mod journey;
 mod ledger;
+mod lending;
 mod letting;
 mod music;
 mod mystery;
@@ -906,8 +907,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         clippy::too_many_lines,
         reason = "it is a list of what can be asked, with a line for each"
     )]
-    fn apply(&mut self, command: Self::Command) {
+    fn apply(&mut self, mut command: Self::Command) {
         self.wired.interrupt();
+        self.know_loans(&mut command);
         match command {
             Command::Enter(arrival) => self.enter(*arrival),
             Command::Leave(visit) => self.walk_out(visit),
@@ -977,6 +979,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::BelongTo(group) => self.settings.group = group,
             Command::Wired(command) => self.see_to_wired(command),
             Command::PickAll(visit) => self.pick_all(visit),
+            Command::ReturnLoans(visit) => self.return_loans(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnAll => self.return_all(),
             Command::ReturnTo(user) => self.return_to(user),

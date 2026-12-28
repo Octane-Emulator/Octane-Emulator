@@ -275,6 +275,9 @@ pub enum Command<C> {
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),
+    /// Takes everything out that is on loan from the builders' club, if they are at home here or see to its group. It
+    /// goes back to nobody.
+    ReturnLoans(VisitId),
     /// Somebody clears the room of what is not their own, if it is their room or their group's.
     EjectAll(VisitId),
     /// Everything that is in the room goes back to its owners, but for notes on the wall.

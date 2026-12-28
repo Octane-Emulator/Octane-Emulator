@@ -54,6 +54,7 @@ mod housekeeping;
 mod insignia;
 mod invitations;
 mod ledger;
+mod lending;
 mod letters;
 mod letting;
 mod links;
@@ -1239,6 +1240,7 @@ impl Hotel {
             Window::Guide(request) => self.attend_guide(id, request, now),
             Window::Contest(question) => self.attend_contest(id, question, now),
             Window::Raid(request) => self.attend_raid(id, &request, now),
+            Window::Lending(request) => self.attend_lending(id, request, now),
             Window::Sundry(request) => self.attend_sundry(id, request, now),
         }
     }

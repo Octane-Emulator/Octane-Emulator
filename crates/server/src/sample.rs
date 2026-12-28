@@ -15,6 +15,7 @@ use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
+use crate::lending::Allotment;
 use crate::navigator::Personal;
 use crate::newcomer::Tour;
 use crate::profile::Flourish;
@@ -82,6 +83,7 @@ pub fn account(id: i32) -> Account {
         last_here: 0,
         club: Membership::default(),
         builders: Membership::default(),
+        allotment: Allotment::default(),
         club_gifts: 0,
         may_change_name: false,
         may_trade: true,
@@ -204,6 +206,7 @@ pub fn article(id: i32) -> Article {
 pub fn item(id: i32, owner: i32) -> Item {
     Item {
         id: ItemId::new(id),
+        borrower: None,
         definition: article(1).definition,
         owner: Owner {
             id: owner,
@@ -230,6 +233,7 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
         article: 1,
         owner,
         owner_name: format!("user-{owner}"),
+        borrower: None,
         place: Place {
             room: 0,
             x: 0,

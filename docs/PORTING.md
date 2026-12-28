@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**621 of 719** headers a client may send are read.
+**624 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -17,7 +17,7 @@ for, such as wired, games and what happens by the clock.
 | housekeeping | 34 | 34 |  |
 | guilds | 33 | 33 |  |
 | modtool | 33 | 33 |  |
-| catalog | 26 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount |
+| catalog | 29 | 29 |  |
 | navigator | 29 | 29 |  |
 | rooms/users | 25 | 26 | ClickUser |
 | friends | 25 | 25 |  |

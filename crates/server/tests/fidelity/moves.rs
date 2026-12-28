@@ -484,6 +484,7 @@ fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) 
                 id: 2,
                 name: "Prova".into(),
             },
+            borrower: None,
             state: if state == "-" { "" } else { state }.to_owned(),
             limited: None,
             rented_for: -1,

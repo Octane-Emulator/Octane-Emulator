@@ -115,6 +115,11 @@ impl Hotel {
             Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
             Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
             Entry::DiscOut(_, disc) => self.disc_out(room, *disc),
+            Entry::Placed(_, record) if record.id.is_on_loan() => {
+                self.loan_placed(room, record.owner, now);
+            }
+            Entry::Refused(_, item) if item.is_on_loan() => self.forget_loan(item.get()),
+            Entry::Discarded(item) if item.is_on_loan() => self.loan_over(room, item, now),
             Entry::Placed(visit, record) => {
                 let held = self.guest_called(record.owner);
                 let held = held.and_then(|guest| guest.furniture.get(record.id));

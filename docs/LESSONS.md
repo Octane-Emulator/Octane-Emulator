@@ -103,6 +103,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   hotel goes straight. A test that waits for one and then the other passes alone and fails on a busy machine. Read until both have come.
 - **A setter may do more than set.** `Room.setHideWired` also takes every box away for whoever is in the room. Follow what a command calls to its end,
   also when it is named after a field.
+- **A test that something is refused needs its twin that is allowed.** Every loan was refused in a test because its offer was on no page, so the four that
+  ought to be refused passed as well. Do the allowed one last, with the same setting.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

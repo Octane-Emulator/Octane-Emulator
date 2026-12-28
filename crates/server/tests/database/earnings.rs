@@ -7,6 +7,7 @@ use polaris_protocol::Packet;
 use polaris_server::club::{Bill, Club, Joining};
 use polaris_server::earnings::{Category, Claimed, Earner, EarningsCare, Gain, Window, packet};
 use polaris_server::house::Settings;
+use polaris_server::lending::Allotment;
 use polaris_server::pet::Fauna;
 use polaris_server::purse::Currency;
 
@@ -160,6 +161,7 @@ impl Desk<'_> {
                 },
                 is_spared: (true, true),
                 limits: None,
+                allotment: Allotment::default(),
                 counts_from: now,
                 now,
             },

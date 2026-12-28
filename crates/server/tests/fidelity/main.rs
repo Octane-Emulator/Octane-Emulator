@@ -37,6 +37,7 @@ mod guilds;
 mod housekeeping;
 mod insignia;
 mod inventory;
+mod lending;
 mod looks;
 mod market;
 mod moderation;

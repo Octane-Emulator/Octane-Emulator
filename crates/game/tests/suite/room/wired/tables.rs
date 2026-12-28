@@ -549,9 +549,9 @@ fn told(stage: &Stage) -> Vec<(Keeper, Vec<i64>)> {
     let entries = stage.pages.take_all().into_iter();
     let shared = entries.filter_map(|entry| match entry {
         Entry::Shared(SharedNews {
-            of: BANK,
+            of,
             what: Told::Tabled(keeper, table, _),
-        }) => Some((keeper, rows(&table))),
+        }) if of == BANK => Some((keeper, rows(&table))),
         Entry::Shared(news) => panic!("it is something else: {news:?}"),
         Entry::Variable(entry) => panic!("it is not this room's: {entry:?}"),
         _ => None,

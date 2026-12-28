@@ -16,6 +16,7 @@ use crate::club::Membership;
 use crate::effect::Owned;
 use crate::friend::FriendList;
 use crate::habbicon::Album;
+use crate::lending::Allotment;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
 use crate::newcomer::Tour;
@@ -111,6 +112,8 @@ pub struct Account {
     pub club: Membership,
     /// How they stand with the builders' club.
     pub builders: Membership,
+    /// How much they may have on loan from it more than others.
+    pub allotment: Allotment,
     /// Which space in a room they rent, by its number as a piece of furniture, and until when, in seconds since 1970.
     pub space: (i32, i64),
     /// How many of its gifts they have taken.

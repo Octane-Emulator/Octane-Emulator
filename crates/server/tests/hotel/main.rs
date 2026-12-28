@@ -78,6 +78,8 @@ mod insignia;
 mod insignia_memory;
 mod invitation_memory;
 mod invitations;
+mod lending;
+mod lending_memory;
 mod letters;
 mod letting;
 mod links;

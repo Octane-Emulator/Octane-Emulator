@@ -207,7 +207,7 @@ async fn not_everything_on_offer_is_sold() {
     for (page, plan, told) in [
         (2, 99, FAILED),
         (2, 3, FAILED),
-        (3, 3, FAILED),
+        (3, 1, FAILED),
         (2, 2, UNAVAILABLE),
     ] {
         buy(&mut one, page, plan, 1).await;

@@ -34,6 +34,7 @@ use super::horses::HorseRequest;
 use super::housekeeping::{self, HousekeepingRequest};
 use super::insignia::{self, InsigniaRequest};
 use super::invitations::{self, InvitationRequest};
+use super::lending::LendingRequest;
 use super::letters::{self, LetterRequest};
 use super::looks::{self, LooksRequest};
 use super::market::{self, MarketRequest};
@@ -211,6 +212,8 @@ pub enum Window {
     Guide(GuideRequest),
     /// Something small that has little to do with the rest.
     Sundry(SundryRequest),
+    /// The builders' club.
+    Lending(LendingRequest),
 }
 
 impl Window {
@@ -241,6 +244,9 @@ impl Window {
         }
         if let Some(request) = ComposerRequest::read(header, body)? {
             return Ok(Some(Self::Composer(request)));
+        }
+        if let Some(request) = LendingRequest::read(header, body)? {
+            return Ok(Some(Self::Lending(request)));
         }
         Ok(SundryRequest::read(header, body)?.map(Self::Sundry))
     }

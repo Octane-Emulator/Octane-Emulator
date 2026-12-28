@@ -10,6 +10,7 @@ use super::market::After;
 use super::{Hotel, Moment};
 use crate::club::{Bill, Club, Joining};
 use crate::earnings::{Category, Claimed, Earner, Entry, Gain, Reward, Window, packet};
+use crate::lending::Allotment;
 use crate::purse::Currency;
 use crate::session::EarningsRequest;
 use crate::shop::notice;
@@ -154,6 +155,7 @@ impl Hotel {
             },
             is_spared: (true, true),
             limits: Some(self.limits_in_club(true)),
+            allotment: Allotment::default(),
             counts_from: self.house.payday.counts_from(now.seconds()),
             now: now.seconds(),
         };

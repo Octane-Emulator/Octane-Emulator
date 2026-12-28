@@ -48,6 +48,8 @@ pub enum Verb {
     Pay,
     PetInfo,
     PickAll,
+    /// Everything on loan from the builders' club is out of the room.
+    PickAllLent,
     Ping,
     Points,
     PromoteDeal,
@@ -189,7 +191,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 140] = [
+pub(super) static ALL: [Instruction; 141] = [
     permitted!(
         GivePrefix,
         "cmd_give_prefix",
@@ -407,6 +409,14 @@ pub(super) static ALL: [Instruction; 140] = [
         "pickall;pickupall",
         "PickallCommand"
     ),
+    // The client sends it by itself, so that it is not up to the hotel what it is called.
+    Instruction {
+        verb: Verb::PickAllLent,
+        permission: Some("cmd_pickall"),
+        words_text: None,
+        words: "pickallbc",
+        logged_as: "PickallBuildersClubCommand",
+    },
     permitted!(Multi, "cmd_multi", "multi", "MultiCommand"),
     permitted!(Ping, "cmd_ping", "ping", "PingCommand"),
     permitted!(Duckets, "cmd_duckets", "pixels;duckets", "PixelCommand"),

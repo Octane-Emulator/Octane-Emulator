@@ -55,6 +55,7 @@ pub(super) fn item(kind: &str, is_limited: bool, state: &str) -> FloorItem {
             id: 1,
             name: "Ada".into(),
         },
+        borrower: None,
         state: if state.is_empty() { "0" } else { state }.to_owned(),
         limited: is_limited.then_some(Limited { number: 7, of: 50 }),
         rented_for: -1,

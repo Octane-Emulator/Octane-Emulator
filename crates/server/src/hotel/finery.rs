@@ -31,7 +31,7 @@ pub(super) fn dressed(store: &dyn Store, user: i32) -> Result<Dressed, StoreErro
     Ok((store.finery(user)?, store.finery_offers()?))
 }
 
-fn objection(why: &str) -> Result<Packet, WriteError> {
+pub(super) fn objection(why: &str) -> Result<Packet, WriteError> {
     notice("furni_placement_error", &[("message", why)])
 }
 

@@ -2,6 +2,7 @@
 
 use polaris_server::club::payday::Payday;
 use polaris_server::club::{Bill, Choice, Club, Joined, Joining, Limits, Sort};
+use polaris_server::lending::Allotment;
 use polaris_server::purse::Currency;
 use polaris_server::shop::{Good, Order, Way};
 use polaris_server::store::Store;
@@ -55,6 +56,7 @@ fn joining(user: i32, now: i64) -> Joining {
         },
         is_spared: (false, false),
         limits: Some(IN_CLUB),
+        allotment: Allotment::default(),
         counts_from: 900,
         now,
     }

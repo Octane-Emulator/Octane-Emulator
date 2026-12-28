@@ -22,7 +22,7 @@ use polaris_server::camera::{Exposure, Purchase};
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
-use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
+use polaris_server::club::{Choice, Club, Joined, Joining, Limits, Membership};
 use polaris_server::collectible::{
     Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
 };
@@ -287,6 +287,7 @@ pub(crate) struct Tables {
     pub(crate) calendars: crate::calendar_memory::Calendars,
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
+    pub(crate) loans: crate::lending_memory::Loans,
     pub(crate) raids: crate::raid_memory::Raids,
     /// People who are not in the hotel, to be named.
     pub(crate) absent: Vec<(i32, String)>,
@@ -1115,9 +1116,15 @@ impl Store for Memory {
         let Verdict::Done(lines) = tables.book_money(&bookings) else {
             return Ok(Joined::TooPoor);
         };
-        let membership = tables.memberships.entry(joining.user).or_default();
+        let membership = if joining.club == Club::Builders {
+            let (membership, allotment) = tables.loans.builders.entry(joining.user).or_default();
+            *allotment = allotment.and(joining.allotment);
+            membership
+        } else {
+            tables.memberships.entry(joining.user).or_default()
+        };
         let is_new = !membership.runs(joining.now);
-        if is_new {
+        if is_new && bill.seconds > 0 {
             (membership.since, membership.until) = (joining.now, joining.now);
             membership.is_open = true;
         }
