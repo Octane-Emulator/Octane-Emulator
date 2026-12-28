@@ -693,13 +693,19 @@ mod tests {
             });
             request.unwrap()
         };
-        let understands =
-            |bends, jumps| Request::Wired(WiredRequest::Understand(Understanding { bends, jumps }));
-        assert_eq!(said(1, 7), understands(true, true));
-        assert_eq!(said(1, 2), understands(true, false));
-        assert_eq!(said(2, 5), understands(false, true));
+        let understands = |bends, jumps, veils| {
+            let what = Understanding {
+                bends,
+                jumps,
+                veils,
+            };
+            Request::Wired(WiredRequest::Understand(what))
+        };
+        assert_eq!(said(1, 7), understands(true, true, true));
+        assert_eq!(said(1, 2), understands(true, false, false));
+        assert_eq!(said(2, 5), understands(false, true, true));
         for (version, things) in [(0, 7), (-1, 7), (1, 0), (1, -1)] {
-            assert_eq!(said(version, things), understands(false, false));
+            assert_eq!(said(version, things), understands(false, false, false));
         }
     }
 

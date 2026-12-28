@@ -129,6 +129,8 @@ pub enum Entry {
     Scored(Results),
     /// What is written on a board for the best scores has changed.
     HighScores(ItemId, Marking),
+    /// Wired has set how many cycles the rollers of the room rest between their turns, or that they stand still at -1.
+    RollerSpeed(i32),
     /// This is how far a plant is. `None` when it is no plant in the room any more.
     Grown(ItemId, Option<Plant>),
     /// These were taken out all at once, and are back with their owner: they all have the same.

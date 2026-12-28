@@ -48,6 +48,8 @@ impl<C: Client> Room<C> {
             } => self.are_wealthy(&self.people_for(*users, scene), has, *quantifier, wants),
             Check::Game(GameCheck::HighScore(check)) => self.have_scored(check, scene, wants),
             Check::Game(check) => self.is_so_of_games(check, scene) == wants,
+            Check::Timing(timing) => self.is_time(timing) == wants,
+            Check::Place(check) => self.is_so_of_furniture(check, scene, wants),
             Check::Stock(stock) => self.is_stocked(stock, scene, wants),
             Check::Stored(stored) => self.is_stored(stored, scene) == wants,
             Check::Compares {
@@ -159,13 +161,13 @@ impl<C: Client> Room<C> {
     }
 
     /// Where the people are that a box is about.
-    fn whereabouts(&self, users: UserSource, scene: &Scene) -> Vec<Position> {
+    pub(super) fn whereabouts(&self, users: UserSource, scene: &Scene) -> Vec<Position> {
         let people = self.people_for(users, scene);
         let units = people.into_iter().filter_map(|who| self.unit_of(who));
         units.map(Unit::position).collect()
     }
 
-    fn is_any_at(&self, position: Position, furniture: &[ItemId]) -> bool {
+    pub(super) fn is_any_at(&self, position: Position, furniture: &[ItemId]) -> bool {
         let mut there = self.ground.arrangement.at(position);
         there.any(|item| furniture.contains(&item.item.id))
     }

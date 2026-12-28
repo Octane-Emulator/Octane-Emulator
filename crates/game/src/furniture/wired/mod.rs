@@ -22,10 +22,13 @@ mod form;
 mod game;
 mod gauge;
 mod gift;
+mod hours;
 mod kind;
 mod letters;
 mod link;
+mod look;
 mod path;
+mod place;
 mod push;
 mod selector;
 mod setup;
@@ -33,6 +36,7 @@ mod shared;
 mod signal;
 mod source;
 mod table;
+mod tuning;
 mod variable;
 mod wording;
 
@@ -53,6 +57,7 @@ pub use gift::{
     Boon, BoonKind, Bounty, Fund, Gift, GiftFault, GiftLimits, Prize, Raffle, Spacing, Stock,
     Wealth,
 };
+pub use hours::{DateRange, Days, Extent, Hours, Span, Ticked, Timing, TimingKind, Zone};
 pub use kind::{
     BoxKind, CheckKind, EffectKind, ExtraKind, Family, GaugeKind, SelectorKind, TriggerKind,
 };
@@ -60,7 +65,10 @@ pub(crate) mod packet;
 
 pub(crate) use letters::is_same;
 pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Worth};
+pub use look::{Appearance, Audience as Onlookers, Glow, Look, LookFault, LookKind, Veil};
+pub(crate) use look::{hundredths_of_whole, time_for};
 pub use path::{Detour, Heading, Turn};
+pub use place::{PlaceCheck, PlaceCheckKind, Radius, typed};
 pub use push::{Being, Bidding, Freeze, Push, Resume, Spin};
 pub use selector::{
     Action, Area, Comparison, Filter, Relation, Selector, Sorts, Sought, Surroundings,
@@ -81,6 +89,7 @@ pub use table::{
     StoredRows, Survey, Table, TableLimits, TableRow, TableWatch, Upkeep, Which,
 };
 pub(crate) use table::{Exchange, TableNews, is_marked, mark_and_column};
+pub use tuning::{Tuning, TuningKind};
 pub use variable::{
     Age, Calendar, Captions, Described, Echo, Having, Held, Holder, Hunt, Ladder, Lasting, Levels,
     Listed, Maker, Moments, NameFault, Naming, Occasion, Operand, Operation, Order, Origins,

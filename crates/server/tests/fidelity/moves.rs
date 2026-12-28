@@ -108,6 +108,16 @@
 //! - `* 2233` and `* 1631`: the dance somebody does from now on, and a gesture;
 //! - `* 374`: a bot that looks different now, with its name and what it wears.
 //!
+//! `tests/golden/wired_vistas.txt` is of what conditions ask about the time and about furniture, and of what effects change
+//! about how things look. It has the lines of the one about facts, and besides them, after the number of whoever is told it:
+//!
+//! - `5109`: how much is seen of furniture, each piece with its number, whether it hangs on a wall, how many hundredths of it
+//!   are seen, whether clicks go through it, how it is drawn on its way there, and how long that takes;
+//! - `9468` and `1684`: furniture, or people, and how they shine; and `3664` people, and how little is seen of them;
+//! - `> know`: somebody's client says that it understands the first of these;
+//! - `> arrive`: somebody else comes in, who has the number `2`. `1826` and `1454` is what they are told of all furniture and
+//!   of all people that look otherwise than they are.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -153,6 +163,7 @@ const CASTS: &str = include_str!("../golden/wired_casts.txt");
 const GAUGES: &str = include_str!("../golden/wired_gauges.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
+const VISTAS: &str = include_str!("../golden/wired_vistas.txt");
 
 /// The names of the two who walk about.
 const NAMES: [&str; 2] = ["Prova", "Altra"];
@@ -343,15 +354,7 @@ impl Heard {
                 let what = body.read_i32().unwrap();
                 self.moves.push(format!("1474 {who} {what}"));
             }
-            3207 => {
-                let way = [(); 4].map(|()| body.read_i32().unwrap().to_string());
-                assert_eq!(body.read_i32().unwrap(), 1, "one piece goes somewhere");
-                let id = body.read_i32().unwrap();
-                let heights = [(); 2].map(|()| body.read_string().unwrap().into_owned());
-                assert_eq!(body.read_i32().unwrap(), -1, "there is no roller");
-                let (way, heights) = (way.join(" "), heights.join(" "));
-                self.moves.push(format!("3207 {id} {way} {heights}"));
-            }
+            3207 => self.note_roll(&mut body),
             1453 => self.note_states(&mut body),
             2376 => {
                 let [id, state] = [(); 2].map(|()| body.read_i32().unwrap());
@@ -360,6 +363,12 @@ impl Heard {
                 } else {
                     self.states.insert(id, state.to_string());
                 }
+            }
+            // What somebody is told of this who comes in is only written down of whoever does last.
+            header @ (1454 | 1684 | 1826 | 3664 | 5109 | 9468)
+                if matches!(self.subject, None | Some(Subject::Facts)) =>
+            {
+                self.note_looks(header, &mut body);
             }
             header @ screen::FACES..=screen::READINGS_GONE => {
                 let mut screen = std::mem::take(&mut self.screen);
@@ -407,6 +416,58 @@ impl Heard {
             "there is more of {}",
             packet.header().get()
         );
+    }
+
+    /// A piece that slides as if it was on a roller.
+    fn note_roll(&mut self, body: &mut PacketReader<'_>) {
+        let way = [(); 4].map(|()| body.read_i32().unwrap().to_string());
+        assert_eq!(body.read_i32().unwrap(), 1, "one piece goes somewhere");
+        let id = body.read_i32().unwrap();
+        let heights = [(); 2].map(|()| body.read_string().unwrap().into_owned());
+        assert_eq!(body.read_i32().unwrap(), -1, "there is no roller");
+        let (way, heights) = (way.join(" "), heights.join(" "));
+        self.moves.push(format!("3207 {id} {way} {heights}"));
+    }
+
+    /// How something looks to them.
+    fn note_looks(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        let numbers = |body: &mut PacketReader<'_>, layout: &str| {
+            let numbers = layout.chars().map(|field| match field {
+                'b' => i32::from(body.read_bool().unwrap()).to_string(),
+                _ => body.read_i32().unwrap().to_string(),
+            });
+            numbers.collect::<Vec<_>>().join(",")
+        };
+        let count = |body: &mut PacketReader<'_>| 0..body.read_i32().unwrap();
+        let who = |id: i32| match header {
+            1454 | 1684 | 3664 => self.number(id),
+            _ => id,
+        };
+        let (veil, glow) = ("ibi", "iiiii");
+        let told = match header {
+            5109 => {
+                assert_eq!(numbers(body, "ii"), "1,1", "of this version, and this room");
+                let all = count(body).map(|_| format!(" {}", numbers(body, "ibibii")));
+                all.collect::<String>()
+            }
+            1454 | 1826 => {
+                let mut told = String::new();
+                for (what, layout) in [("veil", veil), ("glow", glow)] {
+                    for _ in count(body) {
+                        let id = who(body.read_i32().unwrap());
+                        write!(told, " {what},{id},{}", numbers(body, layout)).unwrap();
+                    }
+                }
+                told
+            }
+            _ => {
+                let ids = count(body).map(|_| who(body.read_i32().unwrap()).to_string());
+                let ids = ids.collect::<Vec<_>>().join(",");
+                let layout = if header == 3664 { veil } else { glow };
+                format!(" {ids} {}", numbers(body, layout))
+            }
+        };
+        self.messages.push(format!("{header}{told}"));
     }
 
     /// Where somebody is, and what they do there.
@@ -1012,13 +1073,19 @@ impl Stage {
         }
     }
 
-    /// Lets one of the two in. The client of the first understands more than that of the second.
+    /// Lets one of the two in.
     fn enter(&mut self, who: usize, account: &Account, rights: Rights) {
+        let ear = self.ears[who].clone();
+        self.admit(who, NAMES[who], account, rights, ear);
+    }
+
+    /// Lets somebody in. The client of the first understands more than that of anybody else.
+    fn admit(&mut self, who: usize, name: &str, account: &Account, rights: Rights, client: Ear) {
         self.room.apply(Command::Enter(Box::new(Arrival {
             by: None,
             visit: visit(who),
             profile: Profile {
-                name: NAMES[who].to_owned(),
+                name: name.to_owned(),
                 groups: if who == 0 { vec![5] } else { Vec::new() },
                 ..account.profile(GroupRole::None)
             },
@@ -1038,6 +1105,7 @@ impl Stage {
             understands: Understanding {
                 bends: true,
                 jumps: who == 0,
+                veils: true,
             },
             muted_until: 0,
             effect: 0,
@@ -1046,7 +1114,7 @@ impl Stage {
             welcome: Vec::new(),
             afterword: Vec::new(),
             poll: None,
-            client: self.ears[who].clone(),
+            client,
         })));
     }
 
@@ -1199,9 +1267,23 @@ impl Stage {
                 lines.extend(self.heard('+'));
                 lines
             }
+            ["know", who] => {
+                let who = visit(who.parse().unwrap());
+                let understands = Understanding {
+                    veils: true,
+                    ..Understanding::default()
+                };
+                self.apply(Command::Understand(who, understands));
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
+            ["arrive"] => self.arrive(),
             _ => panic!("nothing one can do: {line}"),
         };
-        lines.extend(self.written_down());
+        let written = self.written_down(&lines);
+        lines.extend(written);
         let pet_at = self.ears[0].0.lock().unwrap().pet_at.clone();
         if pet_at != self.pet_was {
             lines.push(format!("^ pet {pet_at}"));
@@ -1214,8 +1296,42 @@ impl Stage {
         lines
     }
 
+    /// Somebody else comes in, and says what they are told of how things look.
+    fn arrive(&mut self) -> Vec<String> {
+        let ear = Ear(Arc::default());
+        ear.0.lock().unwrap().has_bot = self.ears[0].0.lock().unwrap().has_bot;
+        self.admit(2, "Terza", &sample::account(4), Rights::None, ear.clone());
+        self.apply(Command::Understand(
+            visit(2),
+            Understanding {
+                veils: true,
+                ..Understanding::default()
+            },
+        ));
+        let told = std::mem::take(&mut ear.0.lock().unwrap().messages);
+        let told = told.into_iter().filter(|told| !told.starts_with("2704"));
+        told.map(|told| format!("2 {told}")).collect()
+    }
+
+    /// The dice that roll by now, by what was told. Nobody writes that down, but there they have another state.
+    fn rolling(&self, told: &[String]) -> Vec<i32> {
+        let last = |is_it: &dyn Fn(&str) -> bool| told.iter().rposition(|line| is_it(line));
+        let is_rolling = |&(id, _): &&(i32, String)| {
+            let (alone, among) = (format!(" 2376 {id} -1"), format!("{id},-1"));
+            let rolls = last(&|line| {
+                let is_among = line.contains(" 1453 ") && line.split(' ').any(|word| word == among);
+                line.ends_with(&alone) || is_among
+            });
+            let rests = last(&|line| line.ends_with(&format!(" 3776 {id}")));
+            rolls.is_some() && rolls > rests
+        };
+        let rolling = self.things.iter().filter(is_rolling);
+        rolling.map(|&(id, _)| id).collect()
+    }
+
     /// What has been written down since this was last asked and was not so before.
-    fn written_down(&mut self) -> Vec<String> {
+    fn written_down(&mut self, told: &[String]) -> Vec<String> {
+        let rolling = self.rolling(told);
         let mut lines = Vec::new();
         let mut changed = BTreeMap::new();
         let mut held = BTreeMap::new();
@@ -1267,6 +1383,11 @@ impl Stage {
             };
             let words = in_words(position, z, rotation, &record.state);
             changed.insert(record.id.get(), words);
+        }
+        for (id, was) in self.things.iter().filter(|(id, _)| rolling.contains(id)) {
+            let now = changed.entry(*id).or_insert_with(|| was.clone());
+            let (place, _) = now.rsplit_once(' ').unwrap();
+            *now = format!("{place} -1");
         }
         for (id, was) in &mut self.things {
             if let Some(now) = changed.remove(id).filter(|now| now != was) {
@@ -1437,6 +1558,11 @@ fn wired_goes_by_other_names_and_shows_variables_the_same_way() {
 fn wired_goes_by_what_there_is_to_know_the_same_way() {
     let steps = replay(FACTS, Subject::Facts);
     assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_has_things_look_the_same() {
+    assert!(replay(VISTAS, Subject::Facts) > 150);
 }
 
 #[test]

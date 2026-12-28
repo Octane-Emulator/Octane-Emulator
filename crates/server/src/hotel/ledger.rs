@@ -11,6 +11,7 @@ use polaris_game::{End, Entry, Item, Ledger};
 
 use super::chests::keep_chest;
 use super::commons::Written;
+use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::store::Desk;
 use crate::wired::stored;
@@ -64,15 +65,8 @@ impl Hotel {
             }
             Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
             Entry::Kitted(visit, figure, is_own) => self.kitted(visit, figure, is_own),
-            Entry::CameraOff(is_off) => {
-                if let Some(open) = self.open.get_mut(&room) {
-                    open.forbids_photos = is_off;
-                }
-            }
-            Entry::Toned(colour) => {
-                if let Some(open) = self.open.get_mut(&room) {
-                    open.background = colour;
-                }
+            Entry::CameraOff(_) | Entry::Toned(_) | Entry::RollerSpeed(_) => {
+                self.runs_otherwise(room, &entry);
             }
             Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
             Entry::Objected(visit, why) => self.objected(visit, why, now),
@@ -141,6 +135,19 @@ impl Hotel {
             entry => self.furniture_entered(entry),
         }
     }
+
+    /// Something holds for a room from now on that the hotel goes by as well.
+    fn runs_otherwise(&mut self, room: i32, entry: &Entry) {
+        let Some(open) = self.open.get_mut(&room) else {
+            return;
+        };
+        match *entry {
+            Entry::CameraOff(is_off) => open.forbids_photos = is_off,
+            Entry::Toned(colour) => open.background = colour,
+            Entry::RollerSpeed(speed) => open.record.roller_speed = speed,
+            _ => {}
+        }
+    }
 }
 
 /// Has the database take down what a room has written.
@@ -193,6 +200,12 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
             let (board, marking) = (*board, marking.clone());
             desk.note(MOVABLES, "what is on a board", move |store| {
                 store.mark_scores(board, &marking)
+            });
+        }
+        // The command for it writes it down by the same key.
+        &Entry::RollerSpeed(speed) => {
+            desk.note(key(room), "how fast rollers go in a room", move |store| {
+                store.set_roller_speed(room, speed)
             });
         }
         &Entry::Grown(plant, is) => {

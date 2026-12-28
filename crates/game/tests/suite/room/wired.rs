@@ -25,12 +25,15 @@ mod finding;
 mod games;
 mod gauges;
 mod links;
+mod looks;
 mod moves;
 mod people;
+mod places;
 mod riders;
 mod signals;
 mod surroundings;
 mod tables;
+mod tuning;
 mod variables;
 mod wording;
 

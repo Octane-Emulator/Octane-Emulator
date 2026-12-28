@@ -14,6 +14,17 @@ pub fn zone(name: &str) -> TimeZone {
     zone.unwrap_or(TimeZone::UTC)
 }
 
+/// The same for somebody who may be told that there is no such place. Capitals have to be right.
+#[must_use]
+pub fn known_zone(name: &str) -> Option<TimeZone> {
+    if matches!(name, "Z" | "UT") {
+        return Some(TimeZone::UTC);
+    }
+    let zone = TimeZone::get(name).ok();
+    let zone = zone.filter(|zone| !zone.is_unknown() && zone.iana_name() == Some(name));
+    zone.or_else(|| offset(name))
+}
+
 fn offset(name: &str) -> Option<TimeZone> {
     let mut prefixes = ["GMT", "UTC", "UT"].iter();
     let written = prefixes.find_map(|prefix| name.strip_prefix(prefix));
@@ -22,6 +33,10 @@ fn offset(name: &str) -> Option<TimeZone> {
         Some(digits) => (true, digits),
         None => (false, written.strip_prefix('+')?),
     };
+    let has_whole_parts = |digits: &str| digits.split(':').all(|part| part.len() == 2);
+    if digits.contains(':') && !has_whole_parts(digits) {
+        return None;
+    }
     let digits = digits.replace(':', "");
     if !digits.bytes().all(|digit| digit.is_ascii_digit()) || digits.len() > 6 {
         return None;
@@ -129,7 +144,7 @@ impl DateFormat {
 mod tests {
     use jiff::Timestamp;
 
-    use super::{DateFormat, zone};
+    use super::{DateFormat, known_zone, zone};
 
     /// The fifth of July 2026, a quarter past nine and seven seconds in the evening, in London an
     /// hour later.
@@ -184,6 +199,25 @@ mod tests {
             "Middle-earth/Shire",
         ] {
             assert_eq!(away(name), 0, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_zone_is_only_known_by_its_right_name() {
+        for name in ["Europe/Rome", "Z", "UT", "GMT", "+05:30", "UTC-3", "+18"] {
+            assert!(known_zone(name).is_some(), "{name:?}");
+        }
+        for name in [
+            "",
+            "europe/rome",
+            " Europe/Rome",
+            "z",
+            "+0:200",
+            "+1:00",
+            "+19",
+            "Middle-earth/Shire",
+        ] {
+            assert!(known_zone(name).is_none(), "{name:?}");
         }
     }
 

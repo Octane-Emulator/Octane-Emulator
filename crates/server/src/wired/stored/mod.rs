@@ -16,6 +16,8 @@ mod game;
 mod gauge;
 mod gift;
 mod link;
+mod look;
+mod place;
 mod pushing;
 mod shared;
 mod signal;
@@ -28,8 +30,8 @@ use polaris_game::furniture::wired::{
     Aspects, Beat, Bidding, BoxKind, Check, CheckKind, Condition, Course, Curve, Deed, Delay,
     Detour, Effect, EffectKind, Extra, ExtraKind, Flock, FurniSource, Heading, Holder, Keyword,
     Lift, LiftWay, Looks, Matching, Message, Patrol, Physics, Picks, PlayKind, Push, Quantifier,
-    Reach, Rule, SelectorKind, Setup, Shape, Snapshot, Tally, Throw, Trigger, TriggerKind, Turn,
-    UserSource, Variable, Watch,
+    Reach, Rule, SelectorKind, Setup, Shape, Snapshot, Tally, Throw, Trigger, TriggerKind,
+    TuningKind, Turn, UserSource, Variable, Watch,
 };
 use polaris_game::{Direction, ItemId};
 use serde::{Deserialize, Serialize};
@@ -405,6 +407,10 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                     Ok(Text::default())
                 } else if game::has_own_text(kind) {
                     game::fields(kind, text)
+                } else if place::has_own_text(kind) {
+                    place::fields(kind, text)
+                } else if look::has_own_text(kind) {
+                    look::fields(kind, text)
                 } else if link::has_own_text(kind)
                     || bot::has_own_text(kind)
                     || gift::has_own_text(kind)
@@ -462,6 +468,8 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| chest::write(setup));
     let own = own.or_else(|| contract::write(setup));
     let own = own.or_else(|| game::write(setup));
+    let own = own.or_else(|| place::write(setup));
+    let own = own.or_else(|| look::write(setup));
     if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
@@ -728,6 +736,8 @@ impl Source<'_> {
             | EffectKind::Pay(_)
             | EffectKind::Deal
             | EffectKind::Rescind
+            | EffectKind::Look(_)
+            | EffectKind::Tune(_)
             | EffectKind::Frame => ("", 0),
             EffectKind::Cue(kind) => (bot::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Grant(_) | EffectKind::Raffle => {
@@ -773,6 +783,8 @@ impl Source<'_> {
             EffectKind::Message
                 | EffectKind::Frame
                 | EffectKind::Cue(_)
+                | EffectKind::Look(_)
+                | EffectKind::Tune(TuningKind::Height | TuningKind::Rollers | TuningKind::Music)
                 | EffectKind::Play(
                     PlayKind::Discharge { .. }
                         | PlayKind::ShiftClock
@@ -900,6 +912,8 @@ impl Source<'_> {
             EffectKind::Deal => Deed::Deal(Box::new(self.dealing())),
             EffectKind::Rescind => Deed::Rescind(self.rescission()),
             EffectKind::Play(kind) => Deed::Play(self.game_play(kind)),
+            EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind))),
+            EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -968,16 +982,20 @@ impl Source<'_> {
                 picks: self.effect_picks(),
                 users: self.users(),
             },
-            EffectKind::PutOn => Deed::PutOn {
-                picks: self.effect_picks(),
-                users: self.users(),
-                resume: self.resume(),
-            },
+            EffectKind::PutOn => self.put_on(),
             EffectKind::Gather => self.gather(),
         };
         Effect {
             delay: self.delay(kind),
             deed,
+        }
+    }
+
+    fn put_on(&self) -> Deed {
+        Deed::PutOn {
+            picks: self.effect_picks(),
+            users: self.users(),
+            resume: self.resume(),
         }
     }
 
@@ -1126,6 +1144,8 @@ impl Source<'_> {
             CheckKind::Stock => self.has_stock(),
             CheckKind::Stored { is_by_sort } => self.stored(is_by_sort),
             CheckKind::Game(kind) => Check::Game(self.game_check(kind)),
+            CheckKind::Timing(kind) => Check::Timing(self.timing(kind)),
+            CheckKind::Place(kind) => Check::Place(self.place_check(kind)),
             CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
                 self.people(kind)
             }
@@ -1626,14 +1646,21 @@ impl Text {
             | Deed::Pay(_)
             | Deed::Deal(_)
             | Deed::Rescind(_)
-            | Deed::Play(_) => Self::default(),
+            | Deed::Play(_)
+            | Deed::Look(_)
+            | Deed::Tune(_) => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
                 users,
-                is_fast,
+                is_fast: is_at_once,
+            }
+            | Deed::WalkTo {
+                picks,
+                users,
+                is_at_once,
             } => Self {
-                fast_teleport: Some(*is_fast),
+                fast_teleport: Some(*is_at_once),
                 ..Self::with_and_about(picks, *users)
             },
             Deed::Kick { users, message } | Deed::Bid { users, message, .. } => Self {
@@ -1668,14 +1695,6 @@ impl Text {
                 ..Self::with(picks)
             },
             Deed::Raise { picks, lift } => Self::of_lift(picks, *lift),
-            Deed::WalkTo {
-                picks,
-                users,
-                is_at_once,
-            } => Self {
-                fast_teleport: Some(*is_at_once),
-                ..Self::with_and_about(picks, *users)
-            },
             Deed::Push { users, push } => Self::of_push(*users, *push),
             Deed::PushFar {
                 users,
@@ -1786,7 +1805,9 @@ impl Text {
             | Check::Wealth { .. }
             | Check::Stock(_)
             | Check::Stored(_)
-            | Check::Game(_) => Self::default(),
+            | Check::Game(_)
+            | Check::Timing(_)
+            | Check::Place(_) => Self::default(),
             Check::Matches(snapshot) => Self {
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
                 quantifier: any(snapshot.quantifier),

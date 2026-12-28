@@ -77,6 +77,7 @@ impl<C: Client> Room<C> {
             "@altitude" => rounded(piece.map(|piece| piece.z).unwrap_or_default()),
             // Neither is there furniture nobody sees, nor any that is only there for a while.
             "@is_invisible" | "@type" => 0,
+            "@opacity" => self.wired.opacity(None, id).into(),
             "@is_stackable" => definition.allows_stacking.into(),
             "@can_stand_on" => definition.allows_walking.into(),
             "@can_sit_on" => definition.allows_sitting.into(),

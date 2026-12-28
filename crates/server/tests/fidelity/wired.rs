@@ -15,17 +15,21 @@
 //! and a `*` by the answer. `again` is another box of the same kind. `lies` is a box in the room, with its square and its
 //! text, and `look` has the number of one that a client is shown then, and what has the variable it makes. `near` is
 //! another room with its owner and what it is called, and `there` a box in one of those, as the database has it.
-//! `holds` says of the variable a box makes whether anything has a number of it, and how many rows the longest table has.
+//! `wired_games.txt` and `wired_highscores.txt` are for games, `wired_places.txt` for conditions about the time and about
+//! where furniture is and how, and `wired_looks.txt` for effects that change how things look and what a room does by
+//! itself. `holds` says of the variable a box makes whether anything has a number of it, and how many rows the longest table has.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::sync::Arc;
 
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use polaris_game::furniture::chest::{Chest, Inside, Seeds};
 use polaris_game::furniture::wired::sheet::{self, Around};
 use polaris_game::furniture::wired::{
     Bounty, BoxKind, Check, Deed, Described, EffectKind, Fault, FormLimits, Holder, Holdings,
-    Lastings, Maker, Neighbour, Offer, Offers, Setup, Terms, Trigger,
+    Lastings, Maker, Neighbour, Offer, Offers, PlaceCheck, Setup, Terms, Trigger,
 };
 use polaris_game::furniture::{
     Arrangement, FloorItem, Kind, Mount, Nature, Owner, WallItem, WallPlace,
@@ -57,6 +61,9 @@ const CHESTS: &str = include_str!("../golden/wired_chests.txt");
 const CONTRACTS: &str = include_str!("../golden/wired_contracts.txt");
 const GAMES: &str = include_str!("../golden/wired_games.txt");
 const HIGH_SCORES: &str = include_str!("../golden/wired_highscores.txt");
+const PLACES: &str = include_str!("../golden/wired_places.txt");
+const LOOKS: &str = include_str!("../golden/wired_looks.txt");
+const TIMES: &str = include_str!("../golden/wired_times.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -87,7 +94,9 @@ const FLOOR: [Standing; 18] = [
 ];
 
 /// What the furniture that was picked for a box is written down as.
-const PICKS: [&str; 13] = [
+const PICKS: [&str; 15] = [
+    "furniIds",
+    "furni",
     "chestIds",
     "typeItemIds",
     "referencePicks",
@@ -131,6 +140,13 @@ const MAKERS: [(i32, &str, &str); 5] = [
         r#"{"variableName":"visto","hasValue":false,"availability":0}"#,
     ),
 ];
+
+/// The boxes for which the emulator has what was picked in no order.
+const IN_NO_ORDER: [&str; 4] = ["owns_furni", "in_range", "same_height", "adjacent_state"];
+
+fn is_in_no_order(behaviour: &str) -> bool {
+    IN_NO_ORDER.iter().any(|name| behaviour.contains(name))
+}
 
 /// People no box can be about: the whole room, where the client has no such choice. Some boxes keep the
 /// number all the same, and are about whoever set them off.
@@ -393,8 +409,7 @@ impl Bench {
     fn compare_text(&mut self, line: usize, theirs: String) {
         let ours = stored::write(&self.setup);
         let has_it_twice = has_a_piece_twice(&theirs) && !has_a_piece_twice(&ours);
-        // The emulator has what was picked for this one in no order.
-        let is_a_set = self.behaviour.contains("owns_furni");
+        let is_a_set = is_in_no_order(self.behaviour);
         let ours = in_order(&ours, is_a_set);
         let is_stray = keeps_stray_users(self.behaviour) && theirs.contains(STRAY_USERS);
         let theirs = if is_stray {
@@ -402,8 +417,10 @@ impl Bench {
         } else {
             theirs
         };
-        // It remembers what is not there for those about chests, and shows it.
-        let is_about_chests = [
+        // It remembers what is not there for those about chests, and for some others, and shows it.
+        let remembers = [
+            "roll_dice",
+            "opacity_is",
             "chest",
             "give_currency",
             "give_furni",
@@ -411,10 +428,8 @@ impl Bench {
             "act_init_transaction",
             "act_cancel_transaction",
         ];
-        let is_about_chests = is_about_chests
-            .iter()
-            .any(|name| self.behaviour.contains(name));
-        let has_strays = is_about_chests && theirs.contains("999");
+        let remembers = remembers.iter().any(|name| self.behaviour.contains(name));
+        let has_strays = remembers && theirs.contains("999");
         let theirs = if has_strays {
             theirs
                 .replace(",999", "")
@@ -557,6 +572,7 @@ impl Bench {
         let family = self.kind().family();
         let form = form::read(&mut PacketReader::new(&body), family);
         let delay = form.as_ref().map_or(0, |form| form.delay);
+        let sources = form.as_ref().map(|form| form.furni_sources.clone());
         let read = form.ok_or(Fault::Malformed(family)).and_then(|mut form| {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
@@ -579,7 +595,8 @@ impl Bench {
                 let is_kept = is_kept.iter().any(|name| self.behaviour.ends_with(name));
                 self.is_apart = (is_kept && delay < 0)
                     || has_stray_number(&setup, &String::from_utf8_lossy(&body))
-                    || has_stray_options(&setup, &String::from_utf8_lossy(&body));
+                    || has_stray_options(&setup, &String::from_utf8_lossy(&body))
+                    || has_stray_source(&setup, &sources.unwrap_or_default());
                 self.setup = setup;
                 self.is_fresh = false;
                 Some(sheet::saved())
@@ -595,11 +612,11 @@ impl Bench {
     /// Compares what a client is shown. The emulator has the furniture whose looks it has recorded in
     /// no order, and it is put in one.
     fn compare_sheet(&mut self, line: usize, ours: &str, theirs: &str) {
-        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir", "owns_furni"];
-        if has_recorded
+        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir"];
+        let has_recorded = has_recorded
             .iter()
-            .any(|name| self.behaviour.contains(name))
-        {
+            .any(|name| self.behaviour.contains(name));
+        if has_recorded || is_in_no_order(self.behaviour) {
             self.compare(
                 line,
                 &with_picks_in_order(ours),
@@ -712,6 +729,18 @@ fn has_stray_number(setup: &Setup, body: &str) -> bool {
                 .is_ok_and(|number: i64| number.to_string() == typed)
     };
     has_numbers && typed.is_some_and(|(typed, _)| !is_plain(typed))
+}
+
+/// Whether the emulator keeps a source of furniture there is none of, and goes by what set it off then.
+fn has_stray_source(setup: &Setup, sources: &[i32]) -> bool {
+    let is_kept = matches!(
+        setup,
+        Setup::Condition(own) if matches!(own.check, Check::Place(PlaceCheck::Seen { .. }))
+    );
+    is_kept
+        && sources
+            .first()
+            .is_some_and(|source| ![0, 100, 200, 201].contains(source))
 }
 
 /// Whether the emulator remembers, until its next start, what has to become of a table that a trigger is not about, for it
@@ -844,6 +873,41 @@ fn boxes_about_games_are_too() {
 #[test]
 fn boxes_about_boards_for_the_best_scores_are_too() {
     replay(HIGH_SCORES);
+}
+
+#[test]
+fn boxes_about_the_time_and_where_furniture_is_are_too() {
+    replay(PLACES);
+}
+
+#[test]
+fn boxes_about_how_things_look_and_what_a_room_does_by_itself_are_too() {
+    replay(LOOKS);
+}
+
+#[test]
+fn conditions_know_what_time_it_is_just_as_well() {
+    let hotel = TimeZone::get("Europe/Amsterdam").unwrap();
+    let nothing = arrangement(&[]);
+    let lines = TIMES.lines().filter(|line| !line.starts_with('#'));
+    let mut count = 0;
+    for line in lines {
+        let words: Vec<&str> = line.splitn(4, ' ').collect();
+        let [at, is_met, behaviour, text] = *words else {
+            panic!("what is this: {line}");
+        };
+        let at = Timestamp::from_millisecond(at.parse().unwrap()).unwrap();
+        let kind = BoxKind::named(behaviour).unwrap();
+        let Some(Setup::Condition(condition)) = stored::read(kind, text, &nothing) else {
+            panic!("this is no condition: {line}");
+        };
+        let Check::Timing(timing) = &condition.check else {
+            panic!("this is not about the time: {line}");
+        };
+        assert_eq!(timing.holds(at, &hotel), is_met == "1", "{line}");
+        count += 1;
+    }
+    assert!(count > 500, "only {count}");
 }
 
 fn replay(golden: &'static str) {

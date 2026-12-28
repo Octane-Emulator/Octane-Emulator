@@ -289,6 +289,21 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Wired has the jukebox play the disc at a place from its beginning, whatever it plays. Whoever had it play before still
+    /// has.
+    pub(super) fn play_by_wired(&mut self, place: u32) {
+        if self.music.jukebox.is_some() && !self.music.discs.is_empty() {
+            self.play(usize::try_from(place).unwrap_or(usize::MAX), 0);
+        }
+    }
+
+    /// It has it stop.
+    pub(super) fn stop_music_by_wired(&mut self) {
+        if self.music.playing.is_some() {
+            self.stop_music();
+        }
+    }
+
     /// Has the jukebox play the disc at a place, or the first ones again if there are not as many, from so many
     /// milliseconds on.
     fn play(&mut self, place: usize, at: u32) {

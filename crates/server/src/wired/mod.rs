@@ -16,12 +16,15 @@ use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{
-    Bounty, Form, FormLimits, Message, Notice, Payout, Setup, Speech, StoredRows,
+    Bounty, Form, FormLimits, Message, Notice, Payout, Setup, Speech, StoredRows, Zone,
 };
-use polaris_game::{Arrangement, Held, ItemId, Keeper, LinkRules, Rights, Sway, WiredPass};
+use polaris_game::{
+    Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, Rights, Sway, WiredPass,
+};
 
 use crate::account::Account;
 use crate::chat::{Editor, shorten};
+use crate::date;
 use crate::furniture::StoredItem;
 use crate::room::{RoomRecord, Standing};
 
@@ -59,6 +62,8 @@ pub struct WiredCare {
     pub networks: usize,
     /// How many boxes of a room may show what variables are beside whoever has them.
     pub gauges: usize,
+    /// Of how much a room remembers that it looks otherwise than it is.
+    pub looks: LookLimits,
     /// Whether people deal by contracts only with chests of whoever has the box that has them do so.
     pub own_chests_only: bool,
     /// Whether anybody may have boxes give people something, and not only whoever holds a right to.
@@ -117,6 +122,7 @@ impl WiredCare {
         let line = Speech::on_form(&form.text).1;
         form.line = censor(shorten(line, self.line_length));
         form.keyword = shorten(&form.text, keyword_length).to_owned();
+        form.zone = zone(&form.text);
 
         let bubble = form.numbers.get(1).copied();
         form.bubble = bubble
@@ -131,6 +137,14 @@ impl WiredCare {
         let text = lines.join("\n");
         shorten(&text, self.message_length).to_owned()
     }
+}
+
+/// The clocks somebody has named for a box, if there are any by that name.
+fn zone(name: &str) -> Option<Zone> {
+    let name = name.trim_matches(|letter| letter <= ' ');
+    let clocks = date::known_zone(name)?;
+    let name = name.to_owned();
+    Some(Zone { name, clocks })
 }
 
 /// What there is in the database about the boxes among some furniture.

@@ -8,6 +8,8 @@ mod game;
 mod gauge;
 mod gift;
 mod link;
+mod look;
+mod place;
 mod selector;
 mod shared;
 mod table;
@@ -23,9 +25,11 @@ use super::chest::ChestFault;
 use super::flight::{Curve, Shape, Throw};
 use super::game::{GameFault, PlayKind};
 use super::gift::{GiftFault, GiftLimits};
+use super::hours::Zone;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 use super::letters::length;
 use super::link::LinkFault;
+use super::look::LookFault;
 use super::path::{Detour, Heading, Turn};
 use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::setup::{
@@ -97,6 +101,8 @@ pub struct Form {
     pub praise: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
     pub bubble: i32,
+    /// The clocks somebody has typed the name of, if there are any by that.
+    pub zone: Option<Zone>,
 }
 
 /// How far people may go in setting boxes.
@@ -207,6 +213,8 @@ pub enum Fault {
     Chest(ChestFault),
     /// Something about games.
     Game(GameFault),
+    /// Something about how furniture and people are to look.
+    Look(LookFault),
     /// More was typed for what numbers are called than there is room for.
     TooManyCaptions,
     /// That is about the column of a table, and there is no such number for one.
@@ -308,6 +316,7 @@ impl Fault {
             Self::Gift(fault) => fault.text().to_owned(),
             Self::Chest(fault) => fault.text().to_owned(),
             Self::Game(fault) => fault.text()?.to_owned(),
+            Self::Look(fault) => fault.text().to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
@@ -790,6 +799,8 @@ impl Reading<'_> {
             EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps, terms)?)),
             EffectKind::Deal | EffectKind::Rescind => self.deed_of_contract(kind)?,
             EffectKind::Play(kind) => Deed::Play(self.play(kind, terms)?),
+            EffectKind::Look(kind) => Deed::Look(Box::new(self.look(kind)?)),
+            EffectKind::Tune(kind) => Deed::Tune(self.tuning(kind)),
         })
     }
 
@@ -1072,6 +1083,8 @@ impl Reading<'_> {
             CheckKind::Stock => self.has_stock(),
             CheckKind::Stored { is_by_sort } => self.stored(is_by_sort, terms)?,
             CheckKind::Game(kind) => Check::Game(self.game_check(kind)?),
+            CheckKind::Timing(kind) => Check::Timing(self.timing(kind)),
+            CheckKind::Place(kind) => Check::Place(self.place_check(kind)),
             CheckKind::Frozen => self.people(Being::Frozen(self.being()?)),
             CheckKind::Wearing => self.people(Being::Wearing(self.being()?)),
             CheckKind::Holding => self.people(Being::Holding(self.being()?)),

@@ -163,6 +163,8 @@ impl<C: Client> Room<C> {
             Deed::Deal(dealing) => self.deal(scene, id, dealing),
             Deed::Rescind(rescission) => self.rescind(scene, id, rescission),
             Deed::Play(play) => self.play_along(scene, id, play),
+            Deed::Look(look) => self.change_looks(scene, look),
+            Deed::Tune(tuning) => self.tune(scene, id, tuning),
         }
         true
     }
