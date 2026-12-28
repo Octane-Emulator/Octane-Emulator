@@ -412,12 +412,6 @@ impl<C: Client> Room<C> {
         unit.is_some_and(|unit| unit.position() == to || unit.path().next().is_some())
     }
 
-    fn let_walk(&mut self, who: Who) {
-        if let Some(unit) = self.unit_of_mut(who) {
-            unit.allow_walking(true);
-        }
-    }
-
     fn set_tail(&mut self, bot: BotId, round: Option<u64>) {
         if let Some(resident) = self.residents.iter_mut().find(|r| r.bot.id == bot) {
             resident.follows = round;

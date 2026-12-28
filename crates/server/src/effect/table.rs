@@ -17,8 +17,6 @@ pub struct Gift {
     pub effect: i32,
     /// How many seconds it lasts once it is worn, or zero for good.
     pub lasts: i32,
-    /// The piece of furniture it is in, which is gone then.
-    pub from: Option<i32>,
     /// When it is, in seconds since 1970.
     pub now: i64,
 }
@@ -35,18 +33,14 @@ pub enum Given {
         /// How many are left.
         left: i32,
     },
-    /// What it was in is not there, or not theirs.
-    Gone,
 }
 
-/// Somebody has an effect from now on and wears it, unless they had it. One from a piece of furniture they have from
-/// that alone, and what they had stays as it was.
+/// Somebody has an effect from now on and wears it, unless they had it.
 pub(crate) fn give(conn: &mut Conn, gift: &Gift) -> Result<Given, StoreError> {
     let &Gift {
         user,
         effect,
         lasts,
-        from,
         now,
     } = gift;
     let mut work = conn.transaction(TxOpts::default())?;
@@ -61,13 +55,11 @@ pub(crate) fn give(conn: &mut Conn, gift: &Gift) -> Result<Given, StoreError> {
         let total = total.saturating_sub(i32::from(is_over));
         if total > 0 {
             let since = if is_over || since < 0 { now } else { since };
-            if from.is_none() {
-                work.exec_drop(
-                    "UPDATE users_effects SET activation_timestamp = ?, total = ? \
-                     WHERE user_id = ? AND effect = ?",
-                    (since, total, user, effect),
-                )?;
-            }
+            work.exec_drop(
+                "UPDATE users_effects SET activation_timestamp = ?, total = ? \
+                 WHERE user_id = ? AND effect = ?",
+                (since, total, user, effect),
+            )?;
             work.commit()?;
             let left = if lasts > 0 {
                 let left = since.saturating_add(i64::from(lasts)).saturating_sub(now);
@@ -84,18 +76,6 @@ pub(crate) fn give(conn: &mut Conn, gift: &Gift) -> Result<Given, StoreError> {
             "DELETE FROM users_effects WHERE user_id = ? AND effect = ?",
             (user, effect),
         )?;
-    }
-    if let Some(item) = from {
-        let gone = work
-            .exec_iter(
-                "DELETE FROM items WHERE id = ? AND user_id = ?",
-                (item, user),
-            )?
-            .affected_rows();
-        if gone != 1 {
-            work.rollback()?;
-            return Ok(Given::Gone);
-        }
     }
     work.exec_drop(
         "INSERT INTO users_effects (user_id, effect, total, duration, activation_timestamp) \

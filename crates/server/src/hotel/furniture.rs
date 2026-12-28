@@ -127,6 +127,9 @@ impl Hotel {
             FurnitureRequest::Dress(item) => {
                 self.act(id, |visit| Command::Adorn(visit, item, Adorning::Dress));
             }
+            FurnitureRequest::PickKit(item, for_women, figure) => self.act(id, |visit| {
+                Command::Adorn(visit, item, Adorning::Kit { for_women, figure })
+            }),
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
             FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
             FurnitureRequest::Engrave(item, text) => self.engrave(id, item, &text, now),
@@ -146,6 +149,7 @@ impl Hotel {
             FurnitureRequest::Redeem(item) => {
                 self.act(id, |visit| Command::UseUp(visit, item, End::Clothes));
             }
+            FurnitureRequest::Craft(request) => self.craft(id, request),
             FurnitureRequest::PutAway => self.act(id, Command::PutAway),
             FurnitureRequest::HandTo(user) => {
                 self.act(id, |visit| Command::HandTo(visit, user));
@@ -263,7 +267,10 @@ impl Hotel {
             | Entry::DiscIn(..)
             | Entry::DiscOut(..)
             | Entry::Played(_)
+            | Entry::Plays(..)
+            | Entry::Scored(_)
             | Entry::Awake(..)
+            | Entry::Identified(..)
             | Entry::Met(..)
             | Entry::Wired(..)
             | Entry::Variable(_)
@@ -273,16 +280,24 @@ impl Hotel {
             | Entry::Discarded(_)
             | Entry::RanOut(..)
             | Entry::Dressed(..)
+            | Entry::Kitted(..)
             | Entry::Objected(..)
             | Entry::Broken(_)
             | Entry::Endowed(..)
             | Entry::WayOut(..)
             | Entry::Unlocked(..)
+            | Entry::AtAltar(..)
             | Entry::SpaceAsked(..)
             | Entry::SpaceWanted(..)
             | Entry::Vacated(..)
             | Entry::UsedUp(..)
             | Entry::KickWars(_)
+            | Entry::CameraOff(_)
+            | Entry::Toned(_)
+            | Entry::Feat(_)
+            | Entry::Strove(..)
+            | Entry::PromiseAsked(..)
+            | Entry::Skated(..)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)
             | Entry::Departed(_)

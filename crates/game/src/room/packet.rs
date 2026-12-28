@@ -7,6 +7,7 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::bot::{Bot, BotId};
 use super::chat::{Line, Voice};
+use super::pads::Pad;
 use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
 use crate::floor::{Layout, Position, height};
 use crate::furniture::ItemId;
@@ -27,6 +28,8 @@ const SHOUT: Header = Header::new(1036);
 const EFFECT: Header = Header::new(1167);
 const FLOOR_MODEL: Header = Header::new(1301);
 const TALK: Header = Header::new(1446);
+const IS_PLAYING: Header = Header::new(448);
+const LIVES: Header = Header::new(2324);
 const HAND_ITEM: Header = Header::new(1474);
 const HANDED: Header = Header::new(354);
 const BOT_SETTING: Header = Header::new(1618);
@@ -55,6 +58,10 @@ const MYSTERY_WAITS: Header = Header::new(3201);
 const BUBBLE: Header = Header::new(1992);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
+const PAD_PRESSED: Header = Header::new(9406);
+const QUIZ: Header = Header::new(2665);
+const VOTE: Header = Header::new(2589);
+const VOTES: Header = Header::new(1066);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
@@ -549,6 +556,76 @@ pub fn leave_a_note(note: Option<ItemId>) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// Everybody is asked something for so many thousandths of a second.
+///
+/// # Errors
+///
+/// [`WriteError`] when the question is too long.
+pub fn quiz(question: &str, left: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(QUIZ);
+    packet.write_string(question)?;
+    packet.write_i32(0);
+    packet.write_i32(0);
+    packet.write_i32(left);
+    // Its number, which question it is, and that it takes a yes or a no.
+    packet.write_i32(-1);
+    packet.write_i32(0);
+    packet.write_i32(3);
+    packet.write_string(question)?;
+    Packet::seal(packet)
+}
+
+fn write_votes(packet: &mut PacketWriter, no: i32, yes: i32) -> Result<(), WriteError> {
+    packet.write_i32(2);
+    packet.write_string("0")?;
+    packet.write_i32(no);
+    packet.write_string("1")?;
+    packet.write_i32(yes);
+    Ok(())
+}
+
+/// A user says yes or no to it, and how many have by now.
+///
+/// # Errors
+///
+/// None in practice.
+pub fn vote(user: i32, is_yes: bool, no: i32, yes: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(VOTE);
+    packet.write_i32(user);
+    packet.write_string(if is_yes { "1" } else { "0" })?;
+    write_votes(&mut packet, no, yes)?;
+    Packet::seal(packet)
+}
+
+/// How many have said yes and no to it.
+///
+/// # Errors
+///
+/// None in practice.
+pub fn votes(no: i32, yes: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(VOTES);
+    packet.write_i32(-1);
+    write_votes(&mut packet, no, yes)?;
+    Packet::seal(packet)
+}
+
+/// Somebody has pressed a pad of the soundboard: which user, who they are in the room, and what they are called.
+///
+/// # Errors
+///
+/// [`WriteError`] when a text in it is too long.
+pub fn pad_pressed(pad: &Pad, user: i32, unit: i32, name: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(PAD_PRESSED);
+    packet.write_i32(pad.id);
+    packet.write_string(&pad.url)?;
+    packet.write_string(&pad.name)?;
+    packet.write_i32(user);
+    packet.write_i32(unit);
+    packet.write_string(name)?;
+    packet.write_string(&pad.classname)?;
+    Packet::seal(packet)
+}
+
 /// Something the client has words for, by its number for it.
 fn notice(what: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(NOTICE, 4);
@@ -683,6 +760,29 @@ pub fn leapt(
     packet.write_i32(unit);
     packet.write_string(&height::text(from_height))?;
     packet.write_string(&height::text(to_height))?;
+    Packet::seal(packet)
+}
+
+/// Whether somebody is in a team of a game now, for them alone.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one byte.
+pub fn is_playing(is_playing: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(IS_PLAYING, 1);
+    packet.write_bool(is_playing);
+    Packet::seal(packet)
+}
+
+/// How many lives somebody has left in Freeze.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of two numbers.
+pub fn lives(unit: i32, lives: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LIVES, 8);
+    packet.write_i32(unit);
+    packet.write_i32(lives);
     Packet::seal(packet)
 }
 

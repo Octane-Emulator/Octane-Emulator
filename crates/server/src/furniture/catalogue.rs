@@ -11,6 +11,27 @@ use polaris_game::{Arrangement, Definition, Direction, Item, ItemId, Position};
 
 use super::{Category, Make};
 
+/// Furniture that stands for money, which nobody sells for money.
+const MONEY_NAMES: [&str; 4] = ["CF_", "CFC_", "PF_", "DF_"];
+
+/// The behaviours of what is for pets.
+const FOR_PETS: [&str; 9] = [
+    "breeding_nest",
+    "monsterplant_seed",
+    "nest",
+    "obstacle",
+    "pet_drink",
+    "pet_food",
+    "pet_toy",
+    "pet_trampoline",
+    "pet_tree",
+];
+
+/// Whether what behaves like this is for pets.
+pub(super) fn is_for_pets(behaviour: &str) -> bool {
+    FOR_PETS.contains(&behaviour)
+}
+
 /// A piece of furniture as a hotel has it: what a room has to know of it, and what may be done with
 /// a copy of it outside one.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +58,8 @@ pub struct Article {
     pub is_giftable: bool,
     /// Whether it is made for a guild.
     pub is_of_a_guild: bool,
+    /// Whether it is something for pets.
+    pub is_for_pets: bool,
     /// What sort of thing it is.
     pub sort: Sort,
     /// What else there is to know of it, such as which poster it is.
@@ -100,6 +123,14 @@ impl Sort {
 }
 
 impl Article {
+    /// Whether a copy can be put up for sale.
+    #[must_use]
+    pub fn goes_to_market(&self) -> bool {
+        let name = &self.definition.name;
+        let is_money = MONEY_NAMES.iter().any(|start| name.starts_with(start));
+        self.is_sellable && self.is_tradable && !is_money
+    }
+
     /// Whether it is a pet and no furniture.
     #[must_use]
     pub fn is_pet(&self) -> bool {
@@ -116,7 +147,11 @@ impl Article {
 
 /// Every piece of furniture there is.
 #[derive(Debug, Clone, Default)]
-pub struct Catalogue(HashMap<i32, Article>);
+pub struct Catalogue {
+    pieces: HashMap<i32, Article>,
+    /// The number of each by its name in small letters. Of several with the same the first counts.
+    names: HashMap<String, i32>,
+}
 
 /// Where a stored copy is.
 #[derive(Debug, Clone, PartialEq)]
@@ -166,12 +201,15 @@ pub struct StoredItem {
 
 impl FromIterator<Article> for Catalogue {
     fn from_iter<T: IntoIterator<Item = Article>>(articles: T) -> Self {
-        Self(
-            articles
-                .into_iter()
-                .map(|article| (article.definition.id, article))
-                .collect(),
-        )
+        let mut catalogue = Self::default();
+        for article in articles {
+            let id = article.definition.id;
+            let name = article.definition.name.to_lowercase();
+            let first = catalogue.names.entry(name).or_insert(id);
+            *first = id.min(*first);
+            catalogue.pieces.insert(id, article);
+        }
+        catalogue
     }
 }
 
@@ -186,36 +224,49 @@ impl Catalogue {
     /// A piece, by its number.
     #[must_use]
     pub fn article(&self, id: i32) -> Option<&Article> {
-        self.0.get(&id)
+        self.pieces.get(&id)
     }
 
     /// A piece, by what it is called, in whatever letters. Of several the first counts.
     #[must_use]
     pub fn called(&self, name: &str) -> Option<&Article> {
-        let name = name.to_lowercase();
-        let called = self.0.values();
-        called
-            .filter(|article| article.definition.name.to_lowercase() == name)
-            .min_by_key(|article| article.definition.id)
+        self.pieces.get(self.names.get(&name.to_lowercase())?)
     }
 
     /// The number of the first piece whose name begins like this.
     pub(crate) fn first_like(&self, start: &str) -> Option<i32> {
-        let alike = self.0.values().map(|article| &article.definition);
+        let alike = self.pieces.values().map(|article| &article.definition);
         let alike = alike.filter(|piece| piece.name.to_lowercase().starts_with(start));
         alike.map(|piece| piece.id).min()
+    }
+
+    /// The first pieces with this somewhere in their names, however it is written, by those names. For nothing there are none.
+    #[must_use]
+    pub fn with_in_name(&self, part: &str) -> Vec<&Article> {
+        const MOST: usize = 30;
+        let part = part.to_lowercase();
+        if part.is_empty() {
+            return Vec::new();
+        }
+        let named = self.pieces.values();
+        let named = named.filter(|piece| piece.definition.name.to_lowercase().contains(&part));
+        let mut named: Vec<_> = named.collect();
+        named.sort_by_key(|piece| piece.definition.id);
+        named.truncate(MOST);
+        named.sort_by_key(|piece| piece.definition.name.to_lowercase());
+        named
     }
 
     /// How many pieces there are.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.pieces.len()
     }
 
     /// Whether there are none.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.pieces.is_empty()
     }
 
     /// The copies somebody has. Those of pieces that are no longer in the catalogue stay in the

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use polaris_game::furniture::{FloorItem, Kind, Mount, Owner, Stage};
 use polaris_game::{
-    Arrangement, Command, Definition, Direction, Entry, Item, ItemId, Lead, Position, Room,
+    Arrangement, Command, Definition, Direction, Entry, Goal, Item, ItemId, Lead, Position, Room,
     Settings, VisitId,
 };
 use polaris_runtime::Room as _;
@@ -96,8 +96,9 @@ fn stand(room: &mut Room<Ear>, visit: VisitId, ear: &Ear, to: Position) {
 
 #[test]
 fn a_booth_takes_whoever_uses_it_to_the_other_one() {
-    let (mut room, _) = pair("teleport", OTHER);
+    let (mut room, pages) = pair("teleport", OTHER);
     let (visit, ear) = enter(&mut room, 1);
+    pages.take_goals();
     // From the door they walk up to it first.
     use_it(&mut room, visit, ONE);
     assert_eq!(
@@ -117,6 +118,8 @@ fn a_booth_takes_whoever_uses_it_to_the_other_one() {
             "",
         ]
     );
+    let goals = pages.take_goals();
+    assert!(goals.contains(&(1, Goal::UseTeleporter)), "{goals:?}");
 }
 
 #[test]
@@ -143,7 +146,7 @@ fn a_tile_takes_whoever_steps_on_it() {
 
 #[test]
 fn an_arrow_takes_whoever_walks_no_further() {
-    let (mut room, _) = pair("arrow", OTHER);
+    let (mut room, pages) = pair("arrow", OTHER);
     let (visit, ear) = enter(&mut room, 1);
     stand(&mut room, visit, &ear, at(1, 0));
     room.apply(Command::Walk(visit, at(3, 0)));
@@ -160,6 +163,9 @@ fn an_arrow_takes_whoever_walks_no_further() {
             "",
         ]
     );
+    // That is no teleporter to a quest, as long as they stay in the room.
+    let goals = pages.take_goals();
+    assert!(!goals.contains(&(1, Goal::UseTeleporter)), "{goals:?}");
 }
 
 #[test]

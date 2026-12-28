@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
 if [ -z "${POLARIS_TEST_DB_HOST:-}" ]; then
-    container=$(docker run --rm -d -e MARIADB_ROOT_PASSWORD=polaris -p 127.0.0.1::3306 mariadb:11)
+    container=$(docker run --rm -d -e MARIADB_ROOT_PASSWORD=polaris -p 127.0.0.1::3306 mariadb:11 --max-connections=500)
     trap 'docker stop "$container" >/dev/null' EXIT
 
     ready=

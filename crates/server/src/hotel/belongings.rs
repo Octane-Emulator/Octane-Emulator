@@ -8,6 +8,7 @@ use polaris_net::ConnectionId;
 use super::ledger::MOVABLES;
 use super::renting::let_rents_run;
 use super::{Hotel, Message, Moment};
+use crate::market::Offer;
 use crate::session::Session;
 use crate::store::StoreError;
 
@@ -16,6 +17,8 @@ use crate::store::StoreError;
 pub struct Belongings {
     /// Their furniture.
     pub furniture: Vec<Item>,
+    /// What they have put up for sale.
+    pub offers: Vec<Offer>,
     /// Their bots.
     pub bots: Vec<Bot>,
     /// Their pets.
@@ -31,6 +34,7 @@ impl Hotel {
             move |store| {
                 Ok(Belongings {
                     furniture: catalogue.items(store.furniture_of(user)?, now.seconds()),
+                    offers: store.offers_of(user)?,
                     bots: store.bots_of(user)?,
                     pets: store.pets_of(user, &fauna)?,
                 })
@@ -46,6 +50,7 @@ impl Hotel {
         };
         let is_lost = [
             guest.furniture.is_to_be_read_again(),
+            guest.stall.is_to_be_read_again(),
             guest.bots.is_to_be_read_again(),
             guest.pets.is_to_be_read_again(),
         ];
@@ -70,6 +75,7 @@ impl Hotel {
             Err(error) => {
                 tracing::error!(user = guest.account.id, %error, "what they have is not known");
                 guest.furniture.lose();
+                guest.stall.lose();
                 guest.bots.lose();
                 guest.pets.lose();
                 return;
@@ -79,10 +85,14 @@ impl Hotel {
         studio.show(furniture.map(|item| &item.definition));
         let_rents_run(guest, Moment::now());
         let furniture_is_awaited = guest.furniture.fill(belongings.furniture);
+        let offers_are_awaited = guest.stall.fill(belongings.offers);
         let bots_are_awaited = guest.bots.fill(belongings.bots);
         let pets_are_awaited = guest.pets.fill(belongings.pets);
         if furniture_is_awaited {
             self.show_furniture(id);
+        }
+        if offers_are_awaited {
+            self.show_own_offers(id, Moment::now().seconds());
         }
         if bots_are_awaited {
             self.show_bots(id);

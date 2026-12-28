@@ -56,12 +56,30 @@ impl Hotel {
             Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
             Entry::TouchedPole(visit) => self.explain_pole(visit),
             Entry::Dressed(visit, figure) => self.dressed(visit, figure),
+            Entry::Feat(feat) => self.did(&feat),
+            Entry::Strove(user, goal) => self.strive(user, goal, now),
+            Entry::PromiseAsked(visit, item, name, wish) => {
+                self.promise_asked(room, (visit, item, name), wish, now);
+            }
+            Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
+            Entry::Kitted(visit, figure, is_own) => self.kitted(visit, figure, is_own),
+            Entry::CameraOff(is_off) => {
+                if let Some(open) = self.open.get_mut(&room) {
+                    open.forbids_photos = is_off;
+                }
+            }
+            Entry::Toned(colour) => {
+                if let Some(open) = self.open.get_mut(&room) {
+                    open.background = colour;
+                }
+            }
             Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
             Entry::Objected(visit, why) => self.objected(visit, why, now),
             Entry::RanOut(item, owner) => self.ran_out(item, owner, now),
             Entry::RentAsked(visit, item, article, is_for_good) => {
                 self.rent_asked(visit, room, (item, article), is_for_good, now);
             }
+            Entry::AtAltar(visit, altar, craft) => self.at_altar(visit, altar, *craft),
             Entry::SpaceAsked(visit, space) => self.space_asked(visit, space, now),
             Entry::SpaceWanted(visit, space) => self.space_wanted(visit, room, space, now),
             Entry::Vacated(item, tenant) => self.vacated(item, tenant),
@@ -69,11 +87,20 @@ impl Hotel {
             Entry::WayOut(visit, room) => self.way_out(visit, room, now),
             Entry::Endowed(visit, endowment) => self.endow(visit, endowment, now),
             Entry::Broken(broken) => self.broken(room, broken),
+            Entry::UsedUp(_, End::Reward, item) => self.open_reward_box(room, &item),
+            Entry::UsedUp(_, End::Emeralds, item) => self.redeem_emeralds(room, &item),
+            Entry::Identified(visit, unit, user, look) => self.tell_worn(visit, unit, user, look),
+            Entry::UsedUp(_, End::Prize, item) => self.open_box(room, &item, now),
             Entry::UsedUp(visit, End::Clothes, item) => self.redeem_clothing(visit, &item),
             Entry::UsedUp(visit, End::Parcel(naming), item) => {
                 self.open_parcel(visit, *naming, &item, now);
             }
             Entry::Departed(visit) => self.departed(visit, now),
+            Entry::Plays(visit, plays) => {
+                if let Some(visit) = self.visits.get_mut(&visit) {
+                    visit.plays = plays;
+                }
+            }
             Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
             Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
             Entry::DiscOut(_, disc) => self.disc_out(room, *disc),
@@ -104,6 +131,10 @@ impl Hotel {
 }
 
 /// Has the database take down what a room has written.
+#[expect(
+    clippy::too_many_lines,
+    reason = "it is a list of what a room writes down, with what is done for each"
+)]
 pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &Entry) {
     match entry {
         Entry::Placed(_, record) | Entry::Changed(record) => {
@@ -143,6 +174,12 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 });
             }
         }
+        Entry::Scored(results) => {
+            let results = results.clone();
+            desk.note(MOVABLES, "what people have scored", move |store| {
+                store.keep_scores(room, &results)
+            });
+        }
         &Entry::Grown(plant, is) => {
             desk.note(MOVABLES, "how far a plant is", move |store| {
                 store.keep_plant(plant, is)
@@ -178,24 +215,34 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::RentAsked(..)
         | Entry::RanOut(..)
         | Entry::Dressed(..)
+        | Entry::Kitted(..)
         | Entry::Objected(..)
         | Entry::KickWars(_)
+        | Entry::CameraOff(_)
+        | Entry::Toned(_)
+        | Entry::Feat(_)
+        | Entry::Strove(..)
+        | Entry::PromiseAsked(..)
+        | Entry::Skated(..)
         | Entry::Unwrapped(..)
         | Entry::Broken(_)
         | Entry::Endowed(..)
         | Entry::WayOut(..)
         | Entry::Unlocked(..)
+        | Entry::AtAltar(..)
         | Entry::SpaceAsked(..)
         | Entry::SpaceWanted(..)
         | Entry::Vacated(..)
         | Entry::JukeboxIn(_)
         | Entry::UsedUp(..)
         | Entry::Awake(..)
+        | Entry::Identified(..)
         // It is answered once it is written down.
         | Entry::Boarded(..)
         | Entry::Hopped(..)
         | Entry::TouchedPole(_)
         | Entry::Departed(_)
+        | Entry::Plays(..)
         | Entry::Relinked(..)
         | Entry::Met(..) => {}
     }

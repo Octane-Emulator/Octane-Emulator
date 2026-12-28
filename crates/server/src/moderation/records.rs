@@ -307,13 +307,13 @@ pub trait ModerationRecords {
     /// [`StoreError`] when the database cannot say.
     fn calls_of(&self, user: i32) -> Result<Vec<Outcome>, StoreError>;
 
-    /// Notes that somebody does not agree with what became of a call for help of theirs. Says whether
-    /// they still could.
+    /// Notes that somebody does not agree with what became of a call for help of theirs, and gives that back, open
+    /// again. `None` if they cannot any more.
     ///
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn appeal(&self, user: i32, ticket: i32, now: i64) -> Result<bool, StoreError>;
+    fn appeal(&self, user: i32, number: i32, now: i64) -> Result<Option<Ticket>, StoreError>;
 
     /// Puts something in the hotel's own book.
     ///

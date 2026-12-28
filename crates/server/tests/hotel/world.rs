@@ -12,7 +12,7 @@ use polaris_game::{BotId, PetId};
 use polaris_net::{Origins, Proxies};
 use polaris_protocol::{Header, PacketReader, PacketWriter, frame};
 use polaris_server::furniture::StoredItem;
-use polaris_server::{House, RunError, run, sample};
+use polaris_server::{Doors, House, RunError, run, sample};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
@@ -47,6 +47,8 @@ const BREATH: Duration = Duration::from_millis(2100);
 /// A hotel on a port the operating system chose, over a database in memory.
 pub(crate) struct World {
     address: SocketAddr,
+    /// Where its website comes in.
+    site: SocketAddr,
     pub(crate) store: Arc<Memory>,
     shutdown: oneshot::Sender<()>,
     server: JoinHandle<Result<(), RunError>>,
@@ -81,12 +83,19 @@ impl World {
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
+        let rcon = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let site = rcon.local_addr().unwrap();
+        let doors = Doors {
+            web: listener,
+            rcon: Some(rcon),
+        };
         let (shutdown, asked) = oneshot::channel();
-        let server = tokio::spawn(run(listener, house, store.clone(), async {
+        let server = tokio::spawn(run(doors, house, store.clone(), async {
             drop(asked.await);
         }));
         Self {
             address,
+            site,
             store,
             shutdown,
             server,
@@ -120,6 +129,25 @@ impl World {
         client
     }
 
+    /// What comes back when its website sends this. It may be cut off while it is still sending.
+    pub(crate) async fn answer(&self, request: &str) -> String {
+        let mut site = TcpStream::connect(self.site).await.unwrap();
+        site.write_all(request.as_bytes()).await.ok();
+        let mut answer = String::new();
+        site.read_to_string(&mut answer).await.ok();
+        answer
+    }
+
+    /// Has the hotel do something for its website. Gives back the number and the text it is answered with.
+    pub(crate) async fn order(&self, key: &str, data: serde_json::Value) -> (u8, String) {
+        let request = serde_json::json!({"key": key, "data": data});
+        let answer = self.answer(&request.to_string()).await;
+        let answer: serde_json::Value = serde_json::from_str(&answer).unwrap();
+        let status = answer["status"].as_u64().unwrap();
+        let message = answer["message"].as_str().unwrap();
+        (status.try_into().unwrap(), message.to_owned())
+    }
+
     /// Logs somebody in, up to the last thing they are told of that.
     pub(crate) async fn log_in(&self, user: i32) -> Client {
         let mut client = self.let_in(user).await;
@@ -131,10 +159,12 @@ impl World {
     pub(crate) async fn let_in(&self, user: i32) -> Client {
         let ticket = format!("a-ticket-for-{user}");
         self.change(|tables| {
-            tables
+            let account = tables
                 .tickets
                 .entry(ticket.clone())
                 .or_insert_with(|| sample::account(user));
+            let known = (account.id, account.rank.id);
+            tables.come.insert(account.name.clone(), known);
         });
         let mut client = self.connect().await;
         client.offer(&ticket).await;

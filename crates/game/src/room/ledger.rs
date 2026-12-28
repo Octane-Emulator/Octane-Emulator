@@ -3,13 +3,18 @@
 use std::sync::Arc;
 
 use super::adorning::Objection;
+use super::altar::Craft;
 use super::bot::BotEntry;
 use super::cracking::Broken;
 use super::curios::Endowment;
+use super::feat::Feat;
+use super::games::Results;
+use super::goal::Goal;
 use super::letting::Space;
 use super::mystery::Pair;
 use super::pet::PetEntry;
 use super::plants::Plant;
+use super::promising::PromiseWish;
 use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
@@ -55,8 +60,14 @@ pub enum Entry {
     Discarded(ItemId),
     /// Somebody has put on what a mannequin wears, and looks like this from now on.
     Dressed(VisitId, String),
+    /// Somebody looks like this from now on, in the clothes of a team, or, if this is so, in their own again.
+    Kitted(VisitId, String, bool),
     /// Whether everybody may show everybody else out now.
     KickWars(bool),
+    /// Nobody may take photos from now on, or people may again.
+    CameraOff(bool),
+    /// The colour behind the room is another now: red, green and blue.
+    Toned([u8; 3]),
     /// Something was not done, which the hotel has words for.
     Objected(VisitId, Objection),
     /// Its rent has run out, and it is no more. This user had it.
@@ -77,6 +88,8 @@ pub enum Entry {
     Broken(Broken),
     /// Two people have opened a box together, and are to have what is in it.
     Unlocked(Pair),
+    /// Somebody wants something at what is this piece of furniture, by its number in the catalogue. `None` is not there.
+    AtAltar(VisitId, Option<i32>, Box<Craft>),
     /// Somebody wants to know who rents a space, and what it costs.
     SpaceAsked(VisitId, Space),
     /// Somebody wants to rent a space. Once it is paid for it is answered with
@@ -90,6 +103,9 @@ pub enum Entry {
     Endowed(VisitId, Endowment),
     /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.
     Met(Encounter, Option<Encounter>),
+    /// Somebody asked by [`Command::Identify`](super::Command::Identify) who goes by this number: it is this user, who
+    /// looks like this.
+    Identified(VisitId, i32, i32, String),
     /// Everybody who is awake, as was asked for with this number.
     Awake(u32, Vec<i32>),
     /// Somebody has put a disc in this jukebox. It is in the room, and nobody has it.
@@ -103,6 +119,10 @@ pub enum Entry {
     JukeboxOut,
     /// The room closes. This disc plays, and is as many milliseconds along.
     Played(Option<(ItemId, u32)>),
+    /// Somebody has come to be in a team of a game, or is not any more.
+    Plays(VisitId, bool),
+    /// A round of a game is over.
+    Scored(Results),
     /// This is how far a plant is. `None` when it is no plant in the room any more.
     Grown(ItemId, Option<Plant>),
     /// These were taken out all at once, and are back with their owner: they all have the same.
@@ -137,6 +157,15 @@ pub enum Entry {
     /// Somebody opens a box, or sends in a form for one of some family, that has something on it which the other rooms of
     /// the owner offer. The room is to be told with [`WiredCommand::Consult`](super::WiredCommand::Consult) what that is.
     Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
+    /// Somebody has done something that is counted for them.
+    Feat(Feat),
+    /// This user has done something that a quest may ask for. It only counts if they are in the hotel.
+    Strove(i32, Goal),
+    /// This user has skated for so many seconds, of which each minute counts for this.
+    Skated(i32, &'static str, i32),
+    /// Somebody wants something with what they have promised on this, which is of this name. It is answered with
+    /// [`Command::Promise`](super::Command::Promise).
+    PromiseAsked(VisitId, ItemId, String, PromiseWish),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

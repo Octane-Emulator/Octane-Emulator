@@ -2,6 +2,7 @@
 
 use super::Room;
 use super::clock::{Countdown, seconds};
+use super::feat::Step;
 use super::intent::Act;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
@@ -178,7 +179,9 @@ impl<C: Client> Room<C> {
         }
         cracked.blows = cracked.blows.saturating_add(1);
         let blows = cracked.blows;
-        if blows == cracks.blows {
+        let (each, last) = cracks.counts_for.clone();
+        let breaks = blows == cracks.blows;
+        if breaks {
             cracked.breaking = Some(Breaking {
                 by: user,
                 at: struck.position,
@@ -190,6 +193,11 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.set_state(id, blows.to_string());
         self.save(id);
         self.show_anew(id);
+        for name in [Some(each), breaks.then_some(last)].into_iter().flatten() {
+            if !name.is_empty() {
+                self.feat(user, name, Step::By(1));
+            }
+        }
     }
 
     /// Its owner opens something wrapped at once, with this on what is in it.

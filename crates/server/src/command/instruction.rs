@@ -49,6 +49,8 @@ pub enum Verb {
     Push,
     Redeem,
     ReloadRoom,
+    GiveCollectible,
+    TrackPoints,
     RoomAlert,
     RoomCredits,
     RoomDance,
@@ -62,6 +64,7 @@ pub enum Verb {
     Say,
     SellRoom,
     SetMax,
+    SetPoll,
     SetSpeed,
     ShoutAll,
     Shout,
@@ -81,6 +84,7 @@ pub enum Verb {
     Unban,
     UnloadRoom,
     Unmute,
+    UpdateAchievements,
     UpdateBots,
     UpdateBubbles,
     UpdateCatalogue,
@@ -88,11 +92,15 @@ pub enum Verb {
     UpdateNavigator,
     UpdatePermissions,
     UpdatePetData,
+    UpdatePolls,
+    UpdateTracks,
     UpdateTexts,
     UpdateWordFilter,
     UpdatePlaylists,
+    UpdateSoundboard,
     AddPlaylist,
     UserInfo,
+    WordQuiz,
 }
 
 /// Something that can be typed, and who may.
@@ -140,7 +148,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 91] = [
+pub(super) static ALL: [Instruction; 99] = [
     anybody(
         Verb::About,
         None,
@@ -347,6 +355,18 @@ pub(super) static ALL: [Instruction; 91] = [
         "ReloadRoomCommand"
     ),
     permitted!(
+        GiveCollectible,
+        "cmd_give_collectible",
+        "givecollectible;givenft",
+        "GiveCollectibleCommand"
+    ),
+    permitted!(
+        TrackPoints,
+        "cmd_reward_points",
+        "rewardpoints;rtpoints",
+        "RewardTrackPointsCommand"
+    ),
+    permitted!(
         RoomAlert,
         "cmd_roomalert",
         "roomalert;room_alert;ra",
@@ -409,6 +429,12 @@ pub(super) static ALL: [Instruction; 91] = [
     permitted!(SayAll, "cmd_say_all", "sayall;say_all", "SayAllCommand"),
     permitted!(Say, "cmd_say", "say;makesay", "SayCommand"),
     permitted!(SetMax, "cmd_setmax", "setmax;set_max", "SetMaxCommand"),
+    permitted!(
+        SetPoll,
+        "cmd_set_poll",
+        "setpoll;set_poll",
+        "SetPollCommand"
+    ),
     permitted!(
         SetSpeed,
         "cmd_setspeed",
@@ -477,6 +503,12 @@ pub(super) static ALL: [Instruction; 91] = [
     ),
     permitted!(Unmute, "cmd_unmute", "unmute", "UnmuteCommand"),
     permitted!(
+        UpdateAchievements,
+        "cmd_update_achievements",
+        "uach;update_achievements",
+        "UpdateAchievementsCommand"
+    ),
+    permitted!(
         UpdateBots,
         "cmd_update_bots",
         "update_bots;updatebots",
@@ -513,16 +545,40 @@ pub(super) static ALL: [Instruction; 91] = [
         "UpdatePetDataCommand"
     ),
     permitted!(
+        UpdatePolls,
+        "cmd_update_polls",
+        "update_polls;reload_polls",
+        "UpdatePollsCommand"
+    ),
+    permitted!(
+        UpdateTracks,
+        "cmd_update_reward_tracks",
+        "reloadrewards;updaterewards;update_reward_tracks",
+        "UpdateRewardTracksCommand"
+    ),
+    permitted!(
         UpdateTexts,
         "cmd_update_texts",
         "update_texts;reload_texts",
         "UpdateTextsCommand"
     ),
     permitted!(
+        WordQuiz,
+        "cmd_word_quiz",
+        "wordquiz;quiz",
+        "WordQuizCommand"
+    ),
+    permitted!(
         UpdatePlaylists,
         "cmd_update_youtube_playlists",
         "update_youtube;update_youtube_playlists",
         "UpdateYoutubePlaylistsCommand"
+    ),
+    permitted!(
+        UpdateSoundboard,
+        "cmd_update_soundboard",
+        "update_soundboard;reload_soundboard",
+        "UpdateSoundboardCommand"
     ),
     permitted!(
         AddPlaylist,

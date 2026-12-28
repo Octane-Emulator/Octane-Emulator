@@ -6,7 +6,7 @@ use polaris_game::Rights;
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::line::{Aim, Position};
-use super::{Papers, RoomRecord, Standing, estate};
+use super::{Papers, RoomRecord, Standing, Surface, estate};
 
 const BUILD_HEIGHT: Header = Header::new(9350);
 const RIGHTS: Header = Header::new(780);
@@ -161,20 +161,22 @@ pub fn model(room: &RoomRecord) -> Result<Packet, WriteError> {
 
 /// The papers to put up: one packet each, and none for walls or a floor that have none.
 pub fn papers(papers: &Papers) -> impl Iterator<Item = Result<Packet, WriteError>> {
-    const NONE: &str = "0.0";
-    let paper = |kind: &str, number: &str| {
-        let mut packet = PacketWriter::new(PAPER);
-        packet.write_string(kind)?;
-        packet.write_string(number)?;
-        Packet::seal(packet)
-    };
-    [
-        (papers.wall != NONE).then(|| paper("wallpaper", &papers.wall)),
-        (papers.floor != NONE).then(|| paper("floor", &papers.floor)),
-        Some(paper("landscape", &papers.landscape)),
-    ]
-    .into_iter()
-    .flatten()
+    [Surface::Wall, Surface::Floor, Surface::Landscape]
+        .into_iter()
+        .filter(|&surface| surface == Surface::Landscape || papers.on(surface) != Papers::NONE)
+        .map(|surface| paper(surface, papers.on(surface)))
+}
+
+/// A paper to put up.
+///
+/// # Errors
+///
+/// [`WriteError`] when its number is too long to send.
+pub fn paper(surface: Surface, number: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(PAPER);
+    packet.write_string(surface.name())?;
+    packet.write_string(number)?;
+    Packet::seal(packet)
 }
 
 /// Tells an owner that they are one.

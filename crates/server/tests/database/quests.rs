@@ -1,0 +1,95 @@
+//! Quests, and how far people are with them.
+
+use polaris_game::Goal;
+use polaris_server::purse::{Booking, Currency};
+use polaris_server::quest::{Completion, Pursuit};
+use polaris_server::store::Store as _;
+
+use super::fixture::Fixture;
+
+const QUESTS: &str = "
+DELETE FROM quests;
+INSERT INTO users (id, username, password, mail, account_created, ip_register, ip_current, machine_id, credits) VALUES
+    (7, 'ada', '', '', 1, '', '', '', 100);
+INSERT INTO users_settings (user_id) VALUES (7);
+INSERT INTO quests (id, campaign_code, code, sort_order, goal_type, goal_count, reward_type, reward_amount, reward_badge, easy, daily, seasonal_seconds, enabled) VALUES
+    (1, 'chat', 'b', 2, 'chat_with_someone', 0, -1, 5, 'TALKER', 0, 0, 60, 1),
+    (2, 'chat', 'a', 1, ' use_furni ', 3, 0, 0, '', 1, 0, 0, 1),
+    (3, 'chat', 'c', 3, 'fly', 3, 0, 0, '', 1, 0, 0, 1),
+    (4, 'away', 'd', 4, 'WAVE', 3, 0, 0, '', 1, 0, 0, 0),
+    (5, 'a day', 'e', 5, 'WAVE', 3, 0, 0, '', 1, 1, 0, 1);
+";
+
+#[test]
+fn quests_are_read_that_are_on_and_that_somebody_knows() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run(QUESTS);
+    let quests = hotel.store.quests().unwrap();
+    let ids: Vec<i32> = quests.iter().map(|quest| quest.id).collect();
+    assert_eq!(ids, [5, 2, 1]);
+    let [daily, second, first] = &quests[..] else {
+        panic!("there are three")
+    };
+    assert!(daily.is_daily && !second.is_daily);
+    assert_eq!((second.goal, first.goal), (Goal::UseFurniture, Goal::Talk));
+    assert_eq!((second.needed, first.needed), (3, 1));
+    assert_eq!((first.currency, first.reward), (Currency::CREDITS, 5));
+    assert_eq!((first.lasts, first.is_easy), (60, false));
+    assert_eq!((first.starts_at, first.ends_at), (0, 0));
+}
+
+#[test]
+fn it_is_kept_how_far_somebody_is_and_what_they_got() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    hotel.run(QUESTS);
+    let on = Pursuit {
+        progress: 1,
+        is_accepted: true,
+        accepted_at: 50,
+        completed_at: 0,
+    };
+    hotel.store.keep_quest(7, 1, Pursuit::default()).unwrap();
+    hotel.store.keep_quest(7, 1, on).unwrap();
+    let kept = "SELECT GROUP_CONCAT(CONCAT_WS(' ', quest_id, progress, accepted, accepted_at, completed_at)) \
+         FROM users_quests WHERE user_id = 7";
+    assert_eq!(hotel.ask(kept), "1 1 1 50 0");
+
+    let mut done = Completion {
+        user: 7,
+        quest: 1,
+        pursuit: Pursuit {
+            is_accepted: false,
+            completed_at: 90,
+            ..on
+        },
+        pay: Some(Booking::grant(7, Currency::CREDITS, 5, "quests.reward")),
+        badge: "TALKER".to_owned(),
+    };
+    let rewards = hotel.store.complete_quest(&done).unwrap().unwrap();
+    assert_eq!(rewards.paid.unwrap().after, 105);
+    assert_eq!(rewards.badge.unwrap().code, "TALKER");
+    assert_eq!(hotel.ask(kept), "1 1 0 50 90");
+
+    // Whoever has the badge does not get it again.
+    done.quest = 2;
+    done.pay = None;
+    let rewards = hotel.store.complete_quest(&done).unwrap().unwrap();
+    assert_eq!((rewards.paid, rewards.badge), (None, None));
+
+    // Nothing of it is there when they cannot be paid.
+    done.quest = 5;
+    done.pay = Some(Booking::grant(
+        7,
+        Currency::CREDITS,
+        i32::MAX,
+        "quests.reward",
+    ));
+    assert_eq!(hotel.store.complete_quest(&done).unwrap(), None);
+    let count = "SELECT COUNT(*) FROM users_quests WHERE user_id = 7";
+    assert_eq!(hotel.ask(count), "2");
+    assert_eq!(hotel.ask("SELECT credits FROM users WHERE id = 7"), "105");
+}

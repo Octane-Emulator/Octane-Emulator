@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use polaris_game::room::pet::packet as pet_packet;
 use polaris_game::room::pet::packet::NameFault;
+use polaris_game::{Goal, Step};
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
@@ -17,8 +18,8 @@ use crate::account::Account;
 use crate::bot::packet as bot_packet;
 use crate::command::packet::{alert, closing};
 use crate::date::DateFormat;
-use crate::furniture::Article;
 use crate::furniture::packet::{BADGE, BOT, FURNITURE, PET, out_of_date, things_are_new};
+use crate::furniture::{Article, Make, Sort};
 use crate::pet::packet as breeds;
 use crate::purse::Currency;
 use crate::session::Wish;
@@ -594,6 +595,14 @@ impl Hotel {
         let refusal = match outcome {
             Ok(Outcome::Done(receipt)) => {
                 self.hand_over(order, *receipt, now);
+                let sold = self.shop.offer(Wing::Normal, order.offer);
+                let has_furniture = sold.is_some_and(|sold| {
+                    self.articles_of(sold)
+                        .any(|one| matches!(one.sort, Sort::Floor | Sort::Wall))
+                });
+                if has_furniture {
+                    self.strive(order.user, Goal::BuyFurniture, now);
+                }
                 return true;
             }
             Ok(Outcome::Refused(refusal)) => refusal,
@@ -666,6 +675,7 @@ impl Hotel {
             (BADGE, receipt.badges.iter().map(|badge| badge.id).collect()),
             (BOT, receipt.bots.iter().map(|bot| bot.id.get()).collect()),
         ];
+        let pets = i32::try_from(receipt.pets.len()).unwrap_or(i32::MAX);
         let new: Vec<(i32, Vec<i32>)> = new
             .into_iter()
             .filter(|(_, ids): &(i32, Vec<i32>)| !ids.is_empty())
@@ -728,6 +738,11 @@ impl Hotel {
         for packet in packets {
             self.tell(id, packet);
         }
+        let sold = self.shop.offer(Wing::Normal, order.offer);
+        let has_disc =
+            sold.is_some_and(|sold| self.articles_of(sold).any(|one| one.make == Make::Disc));
+        self.achieve(order.user, "PetLover", Step::By(pets));
+        self.achieve(order.user, "MusicCollector", Step::By(has_disc.into()));
     }
 
     /// Tells somebody what they have left, who has paid. Of duckets they are told as of any other

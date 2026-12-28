@@ -1,13 +1,14 @@
 //! Boxes that find the furniture and the people the others with them are about.
 
 use polaris_game::furniture::wired::{
-    Area, Check, Comparison, Deed, Extra, Filter, FurniSource, Message, Picks, Selector, Setup,
-    Sought, Source, UserSource,
+    Area, Check, Comparison, Deed, Extra, Filter, FurniSource, Holder, Message, Order, Picks,
+    Selector, Setup, Sought, Source, UserSource,
 };
 use polaris_game::{ItemId, VisitId};
 
 use super::super::stage::{Ear, at, enter, settle};
-use super::{FURNITURE, LAMP, Stage, effect, news, picked, piece, says, wants};
+use super::facts::{becomes, fact, is};
+use super::{FURNITURE, LAMP, Stage, effect, news, picked, piece, says, tells, wants};
 
 /// Another lamp, two squares behind the first.
 const OTHER: i32 = 3;
@@ -193,4 +194,54 @@ fn a_selector_has_lights_of_its_own() {
     };
     assert_eq!(lights(), "1=1 10=1 11=1 12=4 13=1");
     assert_eq!(lights(), "1=2 10=0 11=2 12=5 13=0");
+}
+
+/// A room with a gate into the red team, in which user 1 is.
+fn with_the_red_team(stacks: &[&[Setup]]) -> (Stage, VisitId, Ear) {
+    let gate = piece(LAMP, "battlebanzai_gate_red", 1, FURNITURE, 0.0);
+    let mut stage = Stage::around(vec![gate], stacks);
+    let (one, ear) = enter(&mut stage.room, 1);
+    settle(&mut stage.room, one, FURNITURE);
+    ear.take();
+    (stage, one, ear)
+}
+
+#[test]
+fn whoever_plays_is_found_by_their_team() {
+    let finds = |team| {
+        let stack = [says("go"), seeks(Sought::Players(team)), tells_found()];
+        let (mut stage, one, ear) = with_the_red_team(&[&stack]);
+        let (_, other) = enter(&mut stage.room, 2);
+        ear.take();
+        stage.say(one, "go");
+        [ear, other].map(|ear| news(&ear).join(", ").contains("whispers you"))
+    };
+    assert_eq!(finds(Some(1)), [true, false]);
+    assert_eq!(finds(None), [true, false]);
+    assert_eq!(finds(Some(3)), [false, false]);
+}
+
+#[test]
+fn a_box_sets_the_score_of_a_team_that_somebody_has_been_in() {
+    let of_room = |name| fact(Holder::Room, name);
+    let sets = [
+        says("go"),
+        becomes(of_room("@team_red_score"), 5),
+        becomes(of_room("@team_blue_score"), 7),
+    ];
+    let checks = [
+        is(of_room("@team_red_score"), Order::Same, 5),
+        is(of_room("@team_blue_score"), Order::Same, 0),
+        is(of_room("@team_red_size"), Order::Same, 1),
+        is(fact(Holder::User, "@team_score"), Order::Same, 5),
+    ];
+    for check in checks {
+        let asks = [says("so?"), check.clone(), effect(tells("yes"))];
+        let (mut stage, one, ear) = with_the_red_team(&[&sets, &asks]);
+        stage.say(one, "go");
+        ear.take();
+        stage.say(one, "so?");
+        let heard = news(&ear).join(", ");
+        assert!(heard.contains("whispers yes"), "{check:?}: {heard}");
+    }
 }

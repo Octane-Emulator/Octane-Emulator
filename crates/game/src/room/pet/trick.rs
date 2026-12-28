@@ -70,7 +70,7 @@ tricks! {
     FollowLeft = 15;
     /// To walk behind whoever says so, to their right.
     FollowRight = 16;
-    /// To play football. There is none yet.
+    /// To play football.
     PlayFootball = 17;
     /// To be in front of whoever says so.
     Teleport = 18;

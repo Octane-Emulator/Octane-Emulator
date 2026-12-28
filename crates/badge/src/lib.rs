@@ -41,5 +41,5 @@ mod place;
 pub use code::{BadgeCode, Family, NotABadge, Part};
 pub use colour::Colour;
 pub use elements::{Element, Elements};
-pub use picture::{Picture, Pixel, SIZE};
+pub use picture::{Picture, Pixel, SIZE, over, over_shares, share};
 pub use place::Place;

@@ -81,7 +81,7 @@ pub enum Stage {
     Bursting,
     /// It has come out of a box, and has not been put down since.
     Unwrapped,
-    /// It is a teleporter whose door is open.
+    /// It is a teleporter whose door is open, or a gate into a game that has not begun.
     Open,
     /// It is a teleporter that flashes, for somebody goes through it.
     Busy,
@@ -175,6 +175,8 @@ impl Item {
             Footing::Always => true,
             Footing::Never => false,
             Footing::WhenOpen => self.state == OPEN,
+            Footing::WhenBroken => !matches!(self.state.as_str(), "" | "0"),
+            Footing::BetweenGames => self.stage == Stage::Open,
         }
     }
 

@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use polaris_protocol::Packet;
+
 use super::packet;
 use super::profile::{Group, GroupRole};
 use super::{Client, Room, VisitId};
@@ -77,6 +79,19 @@ impl<C: Client> Room<C> {
             self.tell(packet::group_badges(&[group]));
         }
         self.tell(packet::favourite_group(unit, group));
+    }
+
+    /// Has everybody see how many points somebody has now for what they have achieved.
+    pub(super) fn honour(&mut self, visit: VisitId, score: i32, wears: Option<Packet>) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        visitor.profile.achievement_score = score;
+        let looks = packet::looks(&visitor.profile, visitor.unit.id());
+        if let Some(wears) = wears {
+            self.broadcast(&wears);
+        }
+        self.tell(looks);
     }
 
     /// Whoever comes in from now on hears what a group is called now.

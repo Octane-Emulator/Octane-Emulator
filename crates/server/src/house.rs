@@ -12,29 +12,42 @@ use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_game::furniture::wired::{FormLimits, Lastings, TableLimits};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
-use polaris_game::{IdleRules, LinkRules, MusicRules, PlantRules, mystery_colour};
+use polaris_game::{
+    BanzaiRules, FeatRules, FreezeRules, IdleRules, LinkRules, MusicRules, PlantRules,
+    mystery_colour,
+};
 use polaris_net::{Origins, Proxies};
+use polaris_photo::{Limits as SceneLimits, Places};
 use polaris_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
+use crate::camera::darkroom::DarkroomCare;
+use crate::camera::fetch::FetchCare;
+use crate::camera::{CameraCare, Mode};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::club::ClubCare;
 use crate::club::payday::Payday;
+use crate::collectible::CollectorCare;
 use crate::date::DateFormat;
 use crate::friend::FriendCare;
 use crate::furniture::drawing::Drawings;
 use crate::guild::GuildCare;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
+use crate::market::{CollectibleCare, MarketCare};
 use crate::moderation::WatchCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
+use crate::rcon::RconCare;
 use crate::reception::ReceptionCare;
 use crate::reception::care::Secret;
+use crate::recycler::RecyclerCare;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
+use crate::soundboard::{FolderCare, LONGEST_PAUSE};
 use crate::trade::TradeCare;
 use crate::video::YouTube;
+use crate::wheel::WheelCare;
 use crate::wired::WiredCare;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
@@ -171,6 +184,10 @@ pub struct House {
     pub starts_in_a_room: bool,
     /// Whether the client shows its little notices.
     pub notices: bool,
+    /// How many seconds people have to keep what they promise on a statue.
+    pub promises_last: i32,
+    /// Whether people become citizens and helpers in it.
+    pub has_talents: bool,
     /// Whether trading has to be earned.
     pub trading_is_earned: bool,
     /// How many respects a day somebody may give.
@@ -187,6 +204,12 @@ pub struct House {
     pub youtube: YouTube,
     /// What is settled about plants.
     pub plants: PlantRules,
+    /// What tiles are worth in Battle Banzai.
+    pub banzai: BanzaiRules,
+    /// What is settled about Freeze.
+    pub freeze: FreezeRules,
+    /// Whether people keep on what the gate of a football team has nothing in place of.
+    pub kits_keep_clothes: bool,
     /// What is settled about jukeboxes.
     pub music: MusicRules,
     /// For how many days somebody rents a space in a room.
@@ -197,6 +220,18 @@ pub struct House {
     pub talkers: BTreeMap<String, TalkManner>,
     /// How many squares away such furniture hears people.
     pub furniture_hears: i32,
+    /// What is settled about what counts for people in rooms.
+    pub feats: FeatRules,
+    /// What is settled about the camera.
+    pub camera: CameraCare,
+    /// What is settled about the marketplace.
+    pub market: MarketCare,
+    /// What is settled about collectibles.
+    pub collectibles: CollectorCare,
+    /// For how many seconds the prizes of a reward track can be taken after its end.
+    pub tracks_grace: i64,
+    /// What it counts for to be in the club.
+    pub club_achievement: String,
     /// The equipment to work out on, by name, on which one faces whichever way one likes.
     pub turns_freely: BTreeSet<String>,
     /// How many cycles somebody may have rollers rest between two turns.
@@ -245,6 +280,12 @@ pub struct House {
     pub money: MoneyCare,
     /// How its shop is run.
     pub shop: ShopCare,
+    /// How the wheel of fortune is run.
+    pub wheel: WheelCare,
+    /// How the recycler is run.
+    pub recycler: RecyclerCare,
+    /// Where sounds for the soundboard are found.
+    pub sounds: FolderCare,
     /// How groups are gone about.
     pub guilds: GuildCare,
     /// How it is looked after.
@@ -257,6 +298,8 @@ pub struct House {
     pub trading: TradeCare,
     /// How web pages are received that somebody logs in on.
     pub reception: ReceptionCare,
+    /// What the hotel's own website may have done.
+    pub rcon: Box<RconCare>,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
 }
@@ -265,8 +308,6 @@ impl House {
     /// The rules these settings make.
     #[must_use]
     pub fn new(settings: &Settings) -> Self {
-        let seconds = |name, default| Duration::from_secs(settings.number(name, default));
-
         let (proxies, unread) = Proxies::parse(
             &settings.text("ws.ip.header", ""),
             &settings.text("ws.ip.header.trusted", ""),
@@ -279,26 +320,26 @@ impl House {
             releases: settings.text("client.release.allowed", release::DEFAULT_ALLOWED),
             origins: Origins::parse(&settings.text("ws.whitelist", "localhost")),
             proxies,
-            limits: Limits {
-                max_connections: settings.number("ws.connections.per_ip", 20),
-                max_failures: settings.number("login.sso.max_failures", 10),
-                failure_window: seconds("login.sso.failure_window_sec", 300),
-                block: seconds("login.sso.block_sec", 600),
-            },
+            limits: limits(settings),
             maintenance: maintenance(settings),
             is_locked_down: settings.text("housekeeping.lockdown", "0") == "1",
             keeps_tickets: settings.flag("debug_sso", false),
             home_room: settings.number("hotel.home.room", 0),
             starts_in_a_room: settings.flag("retro.style.homeroom", false),
             notices: settings.flag("bubblealerts.enabled", false),
-            trading_is_earned: settings.flag("hotel.talenttrack.enabled", false)
-                && settings.flag("hotel.trading.requires.perk", false),
+            promises_last: promises_last(settings),
+            has_talents: settings.flag("hotel.talenttrack.enabled", false),
+            trading_is_earned: trading_is_earned(settings),
             shop: shop(settings),
+            wheel: wheel(settings),
+            recycler: recycler(settings),
+            sounds: sounds(settings),
             guilds: guilds(settings),
             watch: watch(settings),
             club: club(settings),
             payday: payday(settings),
             reception: ReceptionCare::new(settings),
+            rcon: Box::new(RconCare::new(settings)),
             trading: TradeCare {
                 is_open: settings.flag("hotel.trading.enabled", false),
                 is_logged: settings.flag("hotel.log.trades", false),
@@ -312,12 +353,17 @@ impl House {
             mystery_colours: mystery_colours(settings),
             youtube: YouTube::new(Secret(settings.text("youtube.apikey", ""))),
             plants: plants(settings),
+            banzai: banzai(settings),
+            freeze: freeze(settings),
+            kits_keep_clothes: settings.flag("hotel.footballgate.keep.clothes.enabled", false),
             music: music(settings),
             rent_days: settings.number("hotel.rentablespace.days", 7),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
             traps: traps(settings),
             talkers: talkers(settings),
             furniture_hears: settings.number("furniture.talking.range", 0),
+            feats: feats(settings),
+            club_achievement: settings.text("subscriptions.hc.achievement", "VipHC"),
             turns_freely: turns_freely(settings),
             slowest_rollers: settings.number("hotel.rollers.speed.maximum", 100),
             adverts: AdvertCare {
@@ -357,14 +403,215 @@ impl House {
                 rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
                 favourites: settings.number("hotel.rooms.max.favorite", 30),
             },
-            friends: FriendCare {
-                most: settings.number("hotel.users.max.friends", 300),
-                most_in_club: settings.number("hotel.users.max.friends.hc", 1100),
-                results: settings.number("hotel.messenger.search.maxresults", 0),
-                filters: settings.flag("hotel.wordfilter.messenger", false),
-                keeps_log: settings.flag("save.private.chats", false),
-            },
+            friends: friends(settings),
+            tracks_grace: tracks_grace(settings),
+            camera: camera(settings),
+            market: market(settings),
+            collectibles: collectibles(settings),
         }
+    }
+}
+
+fn collectibles(settings: &Settings) -> CollectorCare {
+    let flag = |name, otherwise| settings.flag(name, otherwise);
+    CollectorCare {
+        is_on: flag("hotel.collectibles.enabled", false),
+        emeralds: Currency::new(settings.number("hotel.collectibles.currency.emerald", 1001)),
+        silver: Currency::new(settings.number("hotel.collectibles.currency.silver", 1000)),
+        delivers: flag("hotel.collectibles.deliver_items", true),
+        step: settings.number("hotel.collectibles.level.xp_per_level", 1000),
+        fee: settings
+            .number("hotel.collectibles.transfer.fee_silver", 10)
+            .max(0),
+        mints: flag("hotel.collectibles.minting.enabled", true),
+        redeems_emeralds: flag("hotel.collectibles.emerald_credit.enabled", true),
+        has_outfits: flag("hotel.collectibles.avatars.enabled", true),
+    }
+}
+
+fn market(settings: &Settings) -> MarketCare {
+    let currency = settings.number("hotel.marketplace.currency", 0);
+    MarketCare {
+        is_open: settings.flag("hotel.marketplace.enabled", false),
+        currency: if currency > 0 {
+            Currency::new(currency)
+        } else {
+            Currency::CREDITS
+        },
+        takes_tokens: settings.flag("marketplace.tokens.enabled", false),
+        token_price: settings.number("marketplace.tokens.price", 1).max(0),
+        token_batch: settings.number("marketplace.tokens.amount", 5).max(1),
+        has_private_offers: settings.flag("hotel.marketplace.private.enabled", false),
+        only_to_friends: settings.flag("hotel.marketplace.private.friends_only", true),
+        collectibles: CollectibleCare::new(
+            settings.flag("hotel.marketplace.nft.enabled", false),
+            (
+                settings.number("hotel.marketplace.nft.price.min", 1),
+                settings.number("hotel.marketplace.nft.price.max", 100_000),
+            ),
+            settings.number("hotel.marketplace.nft.offer.minutes", 10_080),
+            settings.number("hotel.marketplace.nft.offers.max", 25),
+            (
+                settings.number("hotel.marketplace.nft.fee.percent", 5),
+                settings.number("hotel.marketplace.nft.halftax.limit", 0),
+            ),
+            Currency::new(settings.number("hotel.collectibles.currency.emerald", 1001)),
+        ),
+    }
+}
+
+fn camera(settings: &Settings) -> CameraCare {
+    // Below nothing, a setting is as good as missing.
+    let or = |value: i32, otherwise: i32| if value < 0 { otherwise } else { value };
+    CameraCare {
+        mode: Mode::parse(&settings.text("camera.render.mode", "server")),
+        credits: or(settings.number("camera.price.credits", 2), 2),
+        points: or(settings.number("camera.price.points", 0), 0),
+        currency: Currency::new(or(settings.number("camera.price.points.type", 5), 5)),
+        publish_points: or(settings.number("camera.price.points.publish", 1), 1),
+        publish_currency: Currency::new(or(
+            settings.number("camera.price.points.publish.type", 5),
+            5,
+        )),
+        publish_pause: i64::from(or(settings.number("camera.publish.delay", 180), 180)),
+        pause: i64::from(or(settings.number("camera.render.delay", 15), 15)),
+        article: settings.number("camera.item_id", 0),
+        data: settings.text("camera.extradata", ""),
+        address: settings.text("camera.url", "http://localhost/camera/"),
+        photos: settings.text("imager.location.output.camera", "/public/camera/"),
+        thumbnails: settings.text(
+            "imager.location.output.thumbnail",
+            "/public/camera/thumbnails/",
+        ),
+        entries: settings.number("camera.competition.daily.limit", 3).max(1),
+        darkroom: darkroom(settings),
+    }
+}
+
+/// How the hotel makes photos itself. Nothing of it is taken further than is good for the hotel.
+fn darkroom(settings: &Settings) -> DarkroomCare {
+    const MEGABYTE: u64 = 1 << 20;
+    let milliseconds = Duration::from_millis;
+    let texture = settings.number("camera.render.limits.plane_texture_pixels", 1_048_576_i64);
+    DarkroomCare {
+        workers: settings
+            .number("camera.render.workers", 2_usize)
+            .clamp(1, 16),
+        queue: settings
+            .number("camera.render.queue", 16_usize)
+            .clamp(1, 1024),
+        patience: milliseconds(
+            settings
+                .number("camera.render.timeout_ms", 5000_u64)
+                .clamp(250, 60_000),
+        ),
+        longest: settings
+            .number("camera.render.limits.compressed_bytes", 65_536_usize)
+            .clamp(1024, 2 << 20),
+        longest_unpacked: settings
+            .number("camera.render.limits.inflated_bytes", MEGABYTE)
+            .clamp(4096, 16 * MEGABYTE),
+        limits: SceneLimits {
+            planes: settings
+                .number("camera.render.limits.planes", 64_usize)
+                .clamp(1, 1024),
+            sprites: settings
+                .number("camera.render.limits.sprites", 1024_usize)
+                .clamp(1, 8192),
+            filters: settings
+                .number("camera.render.limits.filters", 16_usize)
+                .min(64),
+        },
+        largest_texture: texture.clamp(1024, 16_000_000),
+        checks_seal: settings.flag("camera.render.verify_checksum", true),
+        most_skew: settings
+            .number("camera.render.max_clock_skew_seconds", 0_i64)
+            .max(0),
+        places: places(settings),
+        badge_parts: settings.text("imager.location.badgeparts", ""),
+        fetching: settings
+            .flag("camera.render.fetch.enabled", true)
+            .then(|| fetching(settings)),
+    }
+}
+
+/// Where the drawings are that photos are made of.
+fn places(settings: &Settings) -> Places {
+    let place = |place: String| {
+        let place = place.trim();
+        (!place.is_empty()).then(|| PathBuf::from(place))
+    };
+    let kept = settings.number("camera.render.cache_mb", 128_usize);
+    let longest = settings.number("camera.render.assets.max_bundle_mb", 64_u64);
+    Places {
+        sprites: place(settings.text("camera.render.assets.sprites_dir", "")),
+        overlays: place(settings.text("camera.render.assets.effects_dir", "")),
+        furniture: place(settings.text("camera.render.assets.furniture_dir", "")),
+        figures: place(settings.text("camera.render.assets.figure_dir", "")),
+        figure_map: place(settings.text("camera.render.assets.figuremap", "")),
+        effects: place(settings.text("camera.render.assets.effect_dir", "")),
+        effect_map: place(settings.text("camera.render.assets.effectmap", "")),
+        pets: place(settings.text("camera.render.assets.pet_dir", "")),
+        room: place(settings.text("camera.render.assets.room_library", "")),
+        wall_colours: place(settings.text("camera.render.assets.wall_colors", "")),
+        kept: kept.clamp(8, 4096) << 20,
+        longest: longest.clamp(1, 1024) << 20,
+    }
+}
+
+/// How pictures from elsewhere are got for photos.
+fn fetching(settings: &Settings) -> FetchCare {
+    let milliseconds = Duration::from_millis;
+    let connect = settings.number("camera.render.fetch.connect_timeout_ms", 1500_u64);
+    let read = settings.number("camera.render.fetch.read_timeout_ms", 2000_u64);
+    let trusted = settings.text("camera.render.fetch.allowed_hosts", "");
+    let trusted = trusted.split(',').map(|name| name.trim().to_lowercase());
+    FetchCare {
+        most: settings
+            .number("camera.render.fetch.max_per_render", 30_u32)
+            .min(100),
+        patience: milliseconds(
+            settings
+                .number("camera.render.fetch.budget_ms", 3000_u64)
+                .min(60_000),
+        ),
+        patience_to_connect: milliseconds(connect.clamp(100, 30_000)),
+        patience_to_read: milliseconds(read.clamp(100, 30_000)),
+        longest: settings
+            .number("camera.render.fetch.max_bytes", 2_097_152_u64)
+            .clamp(1024, 16 << 20),
+        largest: settings
+            .number("camera.render.fetch.max_pixels", 4_000_000_u64)
+            .clamp(1024, 16_000_000),
+        trusted: trusted.filter(|name| !name.is_empty()).collect(),
+    }
+}
+
+fn tracks_grace(settings: &Settings) -> i64 {
+    let days: i32 = settings.number("hotel.rewardtrack.claim.grace.days", 7);
+    i64::from(days.max(0)).saturating_mul(86_400)
+}
+
+fn friends(settings: &Settings) -> FriendCare {
+    let tells = settings.flag("hotel.friendbar.activity.enabled", true);
+    FriendCare {
+        most: settings.number("hotel.users.max.friends", 300),
+        most_in_club: settings.number("hotel.users.max.friends.hc", 1100),
+        results: settings.number("hotel.messenger.search.maxresults", 0),
+        filters: settings.flag("hotel.wordfilter.messenger", false),
+        keeps_log: settings.flag("save.private.chats", false),
+        tells_achievements: tells && settings.flag("hotel.friendbar.activity.achievements", true),
+        tells_quests: tells && settings.flag("hotel.friendbar.activity.quests", true),
+    }
+}
+
+fn limits(settings: &Settings) -> Limits {
+    let seconds = |name, default| Duration::from_secs(settings.number(name, default));
+    Limits {
+        max_connections: settings.number("ws.connections.per_ip", 20),
+        max_failures: settings.number("login.sso.max_failures", 10),
+        failure_window: seconds("login.sso.failure_window_sec", 300),
+        block: seconds("login.sso.block_sec", 600),
     }
 }
 
@@ -395,6 +642,42 @@ fn talkers(settings: &Settings) -> BTreeMap<String, TalkManner> {
     talkers.collect()
 }
 
+fn sounds(settings: &Settings) -> FolderCare {
+    FolderCare {
+        sounds: trim(&settings.text("soundboard.sync.sounds.path", "")).to_owned(),
+        manifest: trim(&settings.text("soundboard.sync.manifest.path", "")).to_owned(),
+        category: settings.text("soundboard.sync.category", ""),
+        rank: settings.number("soundboard.sync.min_rank", 1).max(1),
+        pause: settings
+            .number("soundboard.sync.cooldown.seconds", 0)
+            .clamp(0, LONGEST_PAUSE),
+    }
+}
+
+fn wheel(settings: &Settings) -> WheelCare {
+    WheelCare {
+        is_on: settings.flag("wheel.enabled", true),
+        free: settings.number("wheel.free_spins_per_day", 1),
+        costs: settings.number("wheel.spin_cost", 50),
+        currency: Currency::new(settings.number("wheel.spin_cost_type", 5)),
+    }
+}
+
+fn recycler(settings: &Settings) -> RecyclerCare {
+    let chances = settings.named("hotel.ecotron.rarity.chance.");
+    let chances = chances.filter_map(|(level, setting)| {
+        let level = level.parse().ok()?;
+        Some((level, settings.number(setting, 0)))
+    });
+    RecyclerCare::new(
+        settings.flag("hotel.catalog.recycler.enabled", false),
+        &settings.text("hotel.ecotron.box", ""),
+        settings.number("recycler.ducket_cost", 0),
+        settings.number("recycler.timeout_seconds", 0),
+        chances.collect(),
+    )
+}
+
 fn traps(settings: &Settings) -> BTreeMap<String, u32> {
     let traps = settings.named("hotel.item.trap.");
     let traps = traps.map(|(name, setting)| (name, settings.number(setting, 3000)));
@@ -412,6 +695,32 @@ fn mystery_colours(settings: &Settings) -> [Option<&'static str>; 2] {
     })
 }
 
+/// What tiles are worth in Battle Banzai.
+fn banzai(settings: &Settings) -> BanzaiRules {
+    BanzaiRules {
+        taking: settings.number("hotel.banzai.points.tile.steal", 0),
+        filling: settings.number("hotel.banzai.points.tile.fill", 0),
+        locking: settings.number("hotel.banzai.points.tile.lock", 1),
+    }
+}
+
+/// What is settled about Freeze.
+fn freeze(settings: &Settings) -> FreezeRules {
+    FreezeRules {
+        for_finding: settings.number("hotel.freeze.points.effect", 3),
+        for_block: settings.number("hotel.freeze.points.block", 1),
+        for_hit: settings.number("hotel.freeze.points.freeze", 10),
+        finds_in: settings.number("hotel.freeze.powerup.chance", 33),
+        shielded_for: settings.number("hotel.freeze.powerup.protection.time", 10),
+        shields_add_up: settings.flag("hotel.freeze.powerup.protection.stack", true),
+        frozen_for: settings.number("hotel.freeze.onfreeze.time.frozen", 5),
+        loses_snowballs: settings.number("hotel.freeze.onfreeze.loose.snowballs", 5),
+        loses_reach: settings.number("hotel.freeze.onfreeze.loose.explosionboost", 3),
+        most_lives: settings.number("hotel.freeze.powerup.max.lives", 3),
+        most_snowballs: settings.number("hotel.freeze.powerup.max.snowballs", 5),
+    }
+}
+
 /// What is settled about plants.
 fn plants(settings: &Settings) -> PlantRules {
     let hours: i64 = settings.number("plant_water_deathtime_hour", 24);
@@ -427,6 +736,16 @@ fn music(settings: &Settings) -> MusicRules {
         holds: settings.number("hotel.jukebox.limit.normal", 10),
         large_holds: settings.number("hotel.jukebox.limit.large", 20),
         is_for_owner: settings.flag("hotel.jukebox.owner.only.enabled", false),
+    }
+}
+
+/// What is settled about what counts for people in rooms.
+fn feats(settings: &Settings) -> FeatRules {
+    let equipment = settings.named("hotel.furni.gym.achievement.");
+    let workouts = equipment.map(|(name, setting)| (name, settings.text(setting, "")));
+    FeatRules {
+        workouts: workouts.collect(),
+        counts_hosting: settings.flag("hotel.rooms.deco_hosting", false),
     }
 }
 
@@ -779,6 +1098,18 @@ fn payday(settings: &Settings) -> Payday {
     }
 }
 
+/// Whether trading has to be earned, which it can only be where people become something.
+fn trading_is_earned(settings: &Settings) -> bool {
+    settings.flag("hotel.talenttrack.enabled", false)
+        && settings.flag("hotel.trading.requires.perk", false)
+}
+
+/// How many seconds people have to keep a promise: at least a day.
+fn promises_last(settings: &Settings) -> i32 {
+    let days = settings.number("hotel.resolution.days", 7);
+    i32::max(days, 1).saturating_mul(86_400)
+}
+
 fn club(settings: &Settings) -> ClubCare {
     ClubCare {
         deals_within: settings
@@ -797,6 +1128,7 @@ fn watch(settings: &Settings) -> WatchCare {
         has_steps: settings.flag("hotel.sanctions.enabled", false),
         reports_forgery: settings.flag("scripter.modtool.tickets", true),
         rules: settings.text("hotel.habboway.url", ""),
+        opens_rules: settings.flag("modtools.caution.opens_habbo_way", false),
         what_people_are: settings.text("hotel.player.name", ""),
     }
 }

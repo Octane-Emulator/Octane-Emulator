@@ -330,6 +330,7 @@ mod tests {
     fn the_example_has_every_setting_there_is_and_no_other() {
         let sources = [
             include_str!("house.rs"),
+            include_str!("rcon/care.rs"),
             include_str!("reception/care.rs"),
             include_str!("reception/mail.rs"),
         ];
@@ -345,6 +346,9 @@ mod tests {
             "text(",
             "numbers(",
             "seconds(",
+            "millis(settings,",
+            "at_least(settings,",
+            "ceiling(settings,",
             "cycles(",
             "list(",
             "settings.read(",

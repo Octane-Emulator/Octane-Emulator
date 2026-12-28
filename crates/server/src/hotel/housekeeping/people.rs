@@ -14,6 +14,7 @@ use crate::housekeeping::records::{RankChange, RankTerm};
 use crate::housekeeping::{
     Citizen, KEYS, LONGEST_NAME, LONGEST_REASON, Target, fits, normal, on_one_line, packet, seconds,
 };
+use crate::market;
 use crate::moderation::records::Reach;
 use crate::purse::Currency;
 use crate::room::regime::UNKICKABLE;
@@ -326,6 +327,7 @@ impl Hotel {
                     Some(until) => Some(RankTerm {
                         until,
                         then: store.rank_to_return_to(user)?.unwrap_or(before),
+                        why: "housekeeping",
                     }),
                     None => None,
                 };
@@ -350,7 +352,13 @@ impl Hotel {
     }
 
     /// Somebody has another rank from now on, and is told if they are here.
-    fn give_rank(&mut self, user: i32, rank: i32, badge: Option<&NewBadge>, now: Moment) {
+    pub(in crate::hotel) fn give_rank(
+        &mut self,
+        user: i32,
+        rank: i32,
+        badge: Option<&NewBadge>,
+        now: Moment,
+    ) {
         let Some(&id) = self.connections.get(&user) else {
             return;
         };
@@ -381,7 +389,9 @@ impl Hotel {
         let care = &self.house.shop;
         self.tell(id, shop::renewed());
         self.tell(id, shop::discount(care));
+        self.tell(id, market::packet::settings(&self.house.market));
         self.tell(id, shop::gifts(&self.shop, care));
+        self.tell(id, self.recycler_prizes());
         let told = self
             .texts
             .say("commands.generic.cmd_give_rank.new_rank", "");

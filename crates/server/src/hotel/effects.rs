@@ -24,7 +24,8 @@ pub struct Endowing {
 
 impl Hotel {
     /// Something in a room lets somebody have an effect.
-    pub(super) fn endow(&self, visit: VisitId, endowment: Endowment, now: Moment) {
+    pub(super) fn endow(&mut self, visit: VisitId, endowment: Endowment, now: Moment) {
+        self.end_effects(now);
         let Some(known) = self.visits.get(&visit) else {
             return;
         };
@@ -35,12 +36,27 @@ impl Hotel {
             }
             return;
         };
+        if let Some(item) = endowment.from {
+            // What is in a box is only worn, and by nobody who has it already.
+            if guest.closet.find(endowment.effect).is_none() {
+                self.tell_room(room, Command::Endow(visit, endowment));
+                return;
+            }
+            self.tell_room(room, Command::Spent(item, false));
+            self.notify(
+                known.id,
+                self.texts.say(
+                    "furniture.effectbox.already_owned",
+                    "You already have this effect, so the box stays closed.",
+                ),
+            );
+            return;
+        }
         let user = guest.account.id;
         let gift = Gift {
             user,
             effect: endowment.effect,
             lasts: endowment.lasts,
-            from: endowment.from.map(polaris_game::ItemId::get),
             now: now.seconds(),
         };
         self.desk.ask(
@@ -67,34 +83,18 @@ impl Hotel {
             endowment,
             given,
         } = endowing;
-        let Endowment {
-            effect,
-            lasts,
-            from,
-        } = endowment;
-        let given = given.unwrap_or_else(|error| {
-            tracing::error!(user, effect, %error, "somebody does not get an effect");
-            Given::Gone
-        });
+        let Endowment { effect, lasts, .. } = endowment;
+        let given = match given {
+            Ok(given) => given,
+            Err(error) => {
+                tracing::error!(user, effect, %error, "somebody does not get an effect");
+                return;
+            }
+        };
         let id = self.connections.get(&user).copied();
         let (lasts, left) = match given {
             Given::New => (lasts, lasts),
-            Given::Known { lasts, left } if from.is_none() => (lasts, left),
-            Given::Known { .. } | Given::Gone => {
-                if let Some(item) = from {
-                    self.tell_room(room, Command::Spent(item, false));
-                }
-                if let (Some(id), Given::Known { .. }) = (id, given) {
-                    self.notify(
-                        id,
-                        self.texts.say(
-                            "furniture.effectbox.already_owned",
-                            "You already have this effect, so the box stays closed.",
-                        ),
-                    );
-                }
-                return;
-            }
+            Given::Known { lasts, left } => (lasts, left),
         };
         if let Some(guest) = self.guest_called(user) {
             // It has been going since what it lasts and what is left of that differ by.
@@ -112,7 +112,7 @@ impl Hotel {
         let worn = Endowment {
             effect,
             lasts: left,
-            from,
+            from: None,
         };
         self.tell_room(room, Command::Endow(visit, worn));
         if let Some(id) = id {
@@ -123,6 +123,14 @@ impl Hotel {
     /// Somebody does something with an effect they have.
     pub(super) fn with_effect(&mut self, id: ConnectionId, request: EffectRequest, now: Moment) {
         self.end_effects(now);
+        // Whoever plays wears the effect of their team.
+        let plays = self
+            .visits
+            .values()
+            .any(|visit| visit.id == id && visit.plays);
+        if plays && !matches!(request, EffectRequest::Begin(_)) {
+            return;
+        }
         let Some(guest) = self.guest_mut(id) else {
             return;
         };

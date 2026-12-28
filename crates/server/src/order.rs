@@ -5,8 +5,12 @@
 //! are.
 
 /// The numbers in the order of a map that they were put in one by one, in the order given.
-pub(super) fn put(mut numbers: Vec<i32>) -> Vec<i32> {
-    let mut places = 16_usize;
+pub(crate) fn put(numbers: Vec<i32>) -> Vec<i32> {
+    put_in(numbers, 16)
+}
+
+/// The same for a map that was made with so many places.
+pub(crate) fn put_in(mut numbers: Vec<i32>, mut places: usize) -> Vec<i32> {
     // It doubles once three quarters of the places are taken.
     while numbers.len().saturating_mul(4) > places.saturating_mul(3) {
         places = places.saturating_mul(2);
@@ -16,7 +20,7 @@ pub(super) fn put(mut numbers: Vec<i32>) -> Vec<i32> {
 }
 
 /// The same for a map that was made at once, of all that is in another.
-pub(super) fn copied(numbers: Vec<i32>) -> Vec<i32> {
+pub(crate) fn copied(numbers: Vec<i32>) -> Vec<i32> {
     let mut numbers = put(numbers);
     let wanted = numbers.len().saturating_mul(4).div_ceil(3).max(1);
     let places = wanted.checked_next_power_of_two().unwrap_or(wanted);
@@ -34,7 +38,7 @@ fn place(number: i32, places: usize) -> usize {
 /// A map of offers as the emulator has one for each page. What is on the same place of a page comes in
 /// the order of this.
 #[derive(Debug, Clone)]
-pub(super) struct Slots {
+pub(crate) struct Slots {
     /// What is in each place, or 0.
     slots: Vec<i32>,
     count: usize,
@@ -51,7 +55,7 @@ impl Default for Slots {
 
 impl Slots {
     /// Puts a number in, which is not 0.
-    pub(super) fn put(&mut self, number: i32) {
+    pub(crate) fn put(&mut self, number: i32) {
         let Some(slot) = self.slot_for(number) else {
             return;
         };
@@ -66,7 +70,7 @@ impl Slots {
     }
 
     /// Puts all of another in, as they come out of it.
-    pub(super) fn put_all(&mut self, others: &[i32]) {
+    pub(crate) fn put_all(&mut self, others: &[i32]) {
         let places = places_for(self.count.saturating_add(others.len()));
         if places > self.slots.len() {
             self.grow(places);
@@ -77,7 +81,7 @@ impl Slots {
     }
 
     /// What is in it, as the emulator goes through it.
-    pub(super) fn all(&self) -> Vec<i32> {
+    pub(crate) fn all(&self) -> Vec<i32> {
         let slots = self.slots.iter().rev().copied();
         slots.filter(|&number| number != 0).collect()
     }

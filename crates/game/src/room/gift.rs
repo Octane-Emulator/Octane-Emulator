@@ -3,6 +3,7 @@
 use super::Room;
 use super::clock::{Countdown, seconds};
 use super::ledger::Entry;
+use super::spending::End;
 use super::visitor::{Client, VisitId};
 use crate::furniture::{Gift, ItemId, Shown, Stage, packet};
 
@@ -27,8 +28,18 @@ impl<C: Client> Room<C> {
         self.gifts.iter().any(|gift| gift.item == id)
     }
 
-    /// Somebody opens a gift of theirs, where they have rights.
+    /// Somebody opens a gift of theirs, or a box of the recycler, where they have rights.
     pub(super) fn unwrap_gift(&mut self, visit: VisitId, id: ItemId) {
+        let item = self.ground.arrangement.item(id);
+        let is_from_recycler = item.is_some_and(|item| {
+            item.definition.is_recycler_box() && item.definition.kind.shown != Shown::Gift
+        });
+        if is_from_recycler {
+            if self.check_rights(visit).is_ok() {
+                self.use_up(visit, id, End::Prize);
+            }
+            return;
+        }
         let user = self.visitor(visit).map(|visitor| visitor.profile.id);
         let gift = self.ground.arrangement.floor_item(id).filter(|gift| {
             gift.item.definition.kind.shown == Shown::Gift

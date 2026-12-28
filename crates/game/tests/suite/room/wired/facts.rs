@@ -13,7 +13,7 @@ use super::super::stage::enter;
 use super::{CARPET, LAMP, Stage, after, effect, news, picked, says, tells, wants};
 
 /// What is so of the lamp, or of whoever set the stack off.
-fn fact(holder: Holder, name: &str) -> Subject {
+pub(super) fn fact(holder: Holder, name: &str) -> Subject {
     Subject {
         cell: None,
         variable: Some(Variable::BuiltIn(name.to_owned())),
@@ -38,7 +38,7 @@ pub(super) fn becomes(what: Subject, by: i32) -> Setup {
     })
 }
 
-fn is(what: Subject, order: Order, with: i32) -> Setup {
+pub(super) fn is(what: Subject, order: Order, with: i32) -> Setup {
     wants(
         false,
         Check::Compares {

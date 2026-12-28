@@ -1,0 +1,546 @@
+//! Where drawings are, and finding the one with a name.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fs;
+use std::hash::Hash;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+
+use polaris_badge::{BadgeCode, Elements};
+use serde_json::Value;
+
+use crate::library::{Bounds, Library, Palette, is_safe, text};
+use crate::picture::Picture;
+
+/// How the name of the badge of a guild begins. Its code comes after that.
+pub(crate) const BADGE: &str = "group_badge:";
+
+/// The endings a bundle can have. The first that is there is read.
+const ENDINGS: [&str; 2] = ["nitro", "hab"];
+
+/// The most parts of a name that are taken for the name of a bundle.
+const MOST_PARTS: usize = 12;
+
+/// The longest list there may be of which bundle has what of a figure, in bytes.
+const LONGEST_MAP: u64 = 32 * 1024 * 1024;
+
+/// The most points a sheet has.
+const LARGEST_SHEET: u64 = 16 * 1024 * 1024;
+
+/// How many bytes of overlays are kept at hand.
+const OVERLAYS: usize = 16 * 1024 * 1024;
+
+/// The folders and files with drawings. None of them has to be there.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Places {
+    /// Drawings one by one, each a PNG. They come before all others.
+    pub sprites: Option<PathBuf>,
+    /// What can be laid over a photo, each a PNG.
+    pub overlays: Option<PathBuf>,
+    /// Bundles of furniture.
+    pub furniture: Option<PathBuf>,
+    /// Bundles of what people wear.
+    pub figures: Option<PathBuf>,
+    /// Which of those has what.
+    pub figure_map: Option<PathBuf>,
+    /// Bundles of effects.
+    pub effects: Option<PathBuf>,
+    /// Which of those has what.
+    pub effect_map: Option<PathBuf>,
+    /// Bundles of pets.
+    pub pets: Option<PathBuf>,
+    /// Walls, floors, doors and what is behind windows: a bundle or a folder.
+    pub room: Option<PathBuf>,
+    /// The colours of wallpapers that are not to be as clients have them.
+    pub wall_colours: Option<PathBuf>,
+    /// About how many bytes of drawings are kept at hand.
+    pub kept: usize,
+    /// The longest bundle that is read, in bytes.
+    pub longest: u64,
+}
+
+/// All drawings a hotel has.
+#[derive(Debug)]
+pub struct Assets {
+    places: Places,
+    /// What badges of guilds are made of.
+    badges: Mutex<Elements>,
+    libraries: Mutex<Shelf<PathBuf, Library>>,
+    pictures: Mutex<Shelf<String, Picture>>,
+    overlays: Mutex<Shelf<String, Picture>>,
+    maps: OnceLock<Maps>,
+    walls: HashMap<String, [u8; 3]>,
+}
+
+impl Assets {
+    /// The drawings that are there. Nothing is read yet but the colours of walls.
+    #[must_use]
+    pub fn new(places: Places) -> Self {
+        let eighth = places.kept.div_euclid(8);
+        Self {
+            libraries: Mutex::new(Shelf::new(eighth.saturating_mul(5))),
+            pictures: Mutex::new(Shelf::new(eighth.saturating_mul(3))),
+            overlays: Mutex::new(Shelf::new(OVERLAYS)),
+            maps: OnceLock::new(),
+            walls: places
+                .wall_colours
+                .as_deref()
+                .map(walls)
+                .unwrap_or_default(),
+            places,
+            badges: Mutex::default(),
+        }
+    }
+
+    /// Whether there is anything to draw a photo with.
+    #[must_use]
+    pub fn is_there(&self) -> bool {
+        let is_there =
+            |place: &Option<PathBuf>, is: fn(&Path) -> bool| place.as_deref().is_some_and(is);
+        let places = &self.places;
+        [
+            &places.sprites,
+            &places.furniture,
+            &places.figures,
+            &places.pets,
+        ]
+        .into_iter()
+        .any(|place| is_there(place, Path::is_dir))
+            || is_there(&places.room, Path::exists)
+    }
+
+    /// Makes the badges of guilds of this from now on.
+    pub fn learn_badges(&self, badges: Elements) {
+        *lock(&self.badges) = badges;
+        lock(&self.pictures).forget(|name| name.starts_with(BADGE));
+    }
+
+    /// The colour of a wallpaper that is not to be as clients have it.
+    pub(crate) fn wall(&self, paper: &str) -> Option<[u8; 3]> {
+        self.walls.get(paper).copied()
+    }
+
+    /// The drawing with this name.
+    pub(crate) fn picture(&self, name: &str) -> Option<Arc<Picture>> {
+        let name = without_colour(name);
+        let badge = name.strip_prefix(BADGE);
+        if badge.is_none() && !is_safe(&name) {
+            return None;
+        }
+        kept(&self.pictures, &name, Picture::weight, || {
+            if let Some(code) = badge {
+                return self.badge(code);
+            }
+            loose(self.places.sprites.as_deref(), &name, self.bounds())
+                .or_else(|| self.library(&name)?.picture(&name))
+        })
+    }
+
+    /// What can be laid over a photo.
+    pub(crate) fn overlay(&self, name: &str) -> Option<Arc<Picture>> {
+        if !is_safe(name) {
+            return None;
+        }
+        kept(&self.overlays, name, Picture::weight, || {
+            loose(self.places.overlays.as_deref(), name, self.bounds())
+        })
+    }
+
+    /// The colours with this name that go with a drawing.
+    pub(crate) fn palette(&self, name: &str, palette: &str) -> Option<Palette> {
+        let name = without_colour(name);
+        if !is_safe(&name) {
+            return None;
+        }
+        self.library(&name)?.palette(palette).cloned()
+    }
+
+    fn bounds(&self) -> Bounds {
+        Bounds {
+            longest: self.places.longest,
+            largest: LARGEST_SHEET,
+        }
+    }
+
+    fn badge(&self, code: &str) -> Option<Picture> {
+        let code: BadgeCode = code.parse().ok()?;
+        let badge = lock(&self.badges).draw(&code)?;
+        Some(Picture {
+            width: u32::try_from(badge.width()).ok()?,
+            height: u32::try_from(badge.height()).ok()?,
+            points: badge.pixels().to_vec(),
+        })
+    }
+
+    /// The set of drawings that one with this name is in: of rooms, of what people wear, or else the one that its own
+    /// name begins with.
+    fn library(&self, name: &str) -> Option<Arc<Library>> {
+        let places = &self.places;
+        let has = |library: &Arc<Library>| library.has(name);
+        let room = places.room.as_deref();
+        if let Some(room) = room.and_then(|room| self.open(room)).filter(has) {
+            return Some(room);
+        }
+        let worn = match worn(name) {
+            Some(Worn::Effect(number)) => Some((&places.effects, self.maps().effects.get(number))),
+            Some(Worn::Part(part)) => Some((&places.figures, self.maps().parts.get(&part))),
+            None => None,
+        };
+        if let Some((Some(folder), Some(names))) = worn {
+            let mut names = names.iter().filter(|name| is_safe(name));
+            let library = names.find_map(|name| self.bundle(folder, name).filter(has));
+            if library.is_some() {
+                return library;
+            }
+        }
+        let folders = [&places.furniture, &places.pets].into_iter().flatten();
+        folders.filter(|folder| folder.is_dir()).find_map(|folder| {
+            let cuts = name.match_indices('_').map(|(at, _)| at).take(MOST_PARTS);
+            let mut cuts: Vec<usize> = cuts.collect();
+            cuts.reverse();
+            // Some have the very name of their bundle.
+            cuts.push(name.len());
+            let mut names = cuts.into_iter().filter_map(|cut| name.get(..cut));
+            names.find_map(|start| self.bundle(folder, start).filter(has))
+        })
+    }
+
+    fn bundle(&self, folder: &Path, name: &str) -> Option<Arc<Library>> {
+        let mut files = ENDINGS
+            .map(|ending| folder.join(format!("{name}.{ending}")))
+            .into_iter();
+        self.open(&files.find(|file| file.is_file())?)
+    }
+
+    fn open(&self, path: &Path) -> Option<Arc<Library>> {
+        kept(&self.libraries, path, Library::weight, || {
+            Library::open(path, self.bounds()).unwrap_or_else(|error| {
+                tracing::warn!(file = %path.display(), %error, "drawings cannot be read");
+                None
+            })
+        })
+    }
+
+    fn maps(&self) -> &Maps {
+        self.maps.get_or_init(|| Maps {
+            parts: figure_map(self.places.figure_map.as_deref()),
+            effects: effect_map(self.places.effect_map.as_deref()),
+        })
+    }
+}
+
+/// Which bundles have what of a figure.
+#[derive(Debug)]
+struct Maps {
+    /// By the kind of a part, a colon and its number.
+    parts: HashMap<String, Vec<String>>,
+    /// By the number of the effect.
+    effects: HashMap<String, Vec<String>>,
+}
+
+/// What a drawing of somebody is of.
+#[derive(Debug, PartialEq, Eq)]
+enum Worn<'a> {
+    /// An effect, by its number.
+    Effect(&'a str),
+    /// A part, as the map of them has it.
+    Part(String),
+}
+
+/// What of somebody a drawing with this name is: `h_std_hd_180_2_0` is part 180 of the head.
+fn worn(name: &str) -> Option<Worn<'_>> {
+    let rest = name
+        .strip_prefix("h_")
+        .or_else(|| name.strip_prefix("sh_"))?;
+    let (gesture, rest) = rest.split_once('_')?;
+    let is_word =
+        |word: &str| !word.is_empty() && word.bytes().all(|sign| sign.is_ascii_lowercase());
+    let is_number = |word: &str| !word.is_empty() && word.bytes().all(|sign| sign.is_ascii_digit());
+    if !is_word(gesture) {
+        return None;
+    }
+    let parts: Vec<&str> = rest.split('_').collect();
+    match parts[..] {
+        [kind, _, ..] if kind.strip_prefix("fx").is_some_and(is_number) => {
+            kind.strip_prefix("fx").map(Worn::Effect)
+        }
+        [kind, number, way, frame]
+            if is_word(kind)
+                && kind.len() <= 5
+                && [number, way, frame].into_iter().all(is_number) =>
+        {
+            Some(Worn::Part(format!("{kind}:{number}")))
+        }
+        _ => None,
+    }
+}
+
+fn figure_map(file: Option<&Path>) -> HashMap<String, Vec<String>> {
+    let mut map = HashMap::new();
+    for library in listed(file, "libraries") {
+        let (Some(name), Some(parts)) = (text(&library, "id"), library.get("parts")) else {
+            continue;
+        };
+        for part in parts.as_array().into_iter().flatten() {
+            if let (Some(kind), Some(number)) = (text(part, "type"), text(part, "id")) {
+                note(&mut map, format!("{kind}:{number}"), &name);
+            }
+        }
+    }
+    map
+}
+
+fn effect_map(file: Option<&Path>) -> HashMap<String, Vec<String>> {
+    let mut map = HashMap::new();
+    for effect in listed(file, "effects") {
+        if let (Some(number), Some(name)) = (text(&effect, "id"), text(&effect, "lib")) {
+            note(&mut map, number, &name);
+        }
+    }
+    map
+}
+
+fn note(map: &mut HashMap<String, Vec<String>>, of: String, name: &str) {
+    let names = map.entry(of).or_default();
+    if !names.iter().any(|other| other == name) {
+        names.push(name.to_owned());
+    }
+}
+
+/// What a file has a list of under this name.
+fn listed(file: Option<&Path>, name: &str) -> Vec<Value> {
+    let Some(file) = file.filter(|file| file.is_file()) else {
+        return Vec::new();
+    };
+    let is_short = fs::metadata(file).is_ok_and(|file| file.len() <= LONGEST_MAP);
+    let map = is_short.then(|| fs::read_to_string(file).ok()).flatten();
+    let map = map.and_then(|map| serde_json::from_str::<Value>(&map).ok());
+    let Some(mut map) = map else {
+        tracing::warn!(file = %file.display(), "it cannot be read what is in which bundle");
+        return Vec::new();
+    };
+    match map.get_mut(name).map(Value::take) {
+        Some(Value::Array(list)) => list,
+        _ => Vec::new(),
+    }
+}
+
+/// The colours of wallpapers, with one in each line: `101=0xFFCC00`.
+fn walls(file: &Path) -> HashMap<String, [u8; 3]> {
+    let Ok(lines) = fs::read(file) else {
+        tracing::warn!(file = %file.display(), "the colours of walls cannot be read");
+        return HashMap::new();
+    };
+    let lines = String::from_utf8_lossy(&lines);
+    let lines = lines
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with(['#', '!']));
+    let walls = lines.filter_map(|line| {
+        let (paper, colour) = line.split_once(['=', ':', ' ', '\t'])?;
+        let colour = colour.trim_start_matches([' ', '\t', '=', ':']).trim();
+        let Some(number) = decoded(colour) else {
+            tracing::warn!(paper, colour, "a wall has a colour that is none");
+            return None;
+        };
+        let [_, red, green, blue] = number.to_be_bytes();
+        Some((paper.trim().to_owned(), [red, green, blue]))
+    });
+    walls.collect()
+}
+
+/// A number as it is written in programs: `0xff`, `#ff`, `0377` or `255`.
+fn decoded(text: &str) -> Option<i32> {
+    let (is_less, number) = match text.strip_prefix('-') {
+        Some(number) => (true, number),
+        None => (false, text.strip_prefix('+').unwrap_or(text)),
+    };
+    let hexadecimal = ["0x", "0X", "#"]
+        .into_iter()
+        .find_map(|start| number.strip_prefix(start));
+    let (digits, base) = match (hexadecimal, number.strip_prefix('0')) {
+        (Some(digits), _) => (digits, 16),
+        (None, Some(digits)) if !digits.is_empty() => (digits, 8),
+        _ => (number, 10),
+    };
+    if digits.starts_with(['+', '-']) {
+        return None;
+    }
+    let number = i64::from_str_radix(digits, base).ok()?;
+    i32::try_from(if is_less { -number } else { number }).ok()
+}
+
+/// The name without the number of a colour, which bundles do not have: `chair*3_64_a_0_0`.
+fn without_colour(name: &str) -> String {
+    match name.split_once('*') {
+        Some((start, rest)) => {
+            let rest = rest.trim_start_matches(|sign: char| sign.is_ascii_digit());
+            format!("{start}{rest}")
+        }
+        None => name.to_owned(),
+    }
+}
+
+fn loose(folder: Option<&Path>, name: &str, bounds: Bounds) -> Option<Picture> {
+    let file = folder?.join(format!("{name}.png"));
+    file.is_file().then(|| bounds.picture(&file)).flatten()
+}
+
+/// Things that are kept at hand up to a weight. Those that nobody has asked for the longest go first.
+#[derive(Debug)]
+struct Shelf<K, V> {
+    /// Each with its weight and when it was last asked for. That there is no such thing is kept as well.
+    things: HashMap<K, (Option<Arc<V>>, usize, u64)>,
+    /// What was asked for when.
+    order: BTreeMap<u64, K>,
+    weight: usize,
+    most: usize,
+    clock: u64,
+}
+
+/// Nobody has asked for something yet.
+#[derive(Debug)]
+struct Unasked;
+
+/// What it weighs that there is no such thing.
+const NOTHING: usize = 64;
+
+impl<K: Hash + Eq + Clone, V> Shelf<K, V> {
+    fn new(most: usize) -> Self {
+        Self {
+            things: HashMap::new(),
+            order: BTreeMap::new(),
+            weight: 0,
+            most,
+            clock: 0,
+        }
+    }
+
+    fn get<Q>(&mut self, key: &Q) -> Result<Option<Arc<V>>, Unasked>
+    where
+        K: std::borrow::Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
+        let (thing, _, asked) = self.things.get_mut(key).ok_or(Unasked)?;
+        self.clock += 1;
+        if let Some(key) = self.order.remove(asked) {
+            self.order.insert(self.clock, key);
+        }
+        *asked = self.clock;
+        Ok(thing.clone())
+    }
+
+    /// Puts away all with such a key.
+    fn forget(&mut self, is_one: impl Fn(&K) -> bool) {
+        let gone = self.things.extract_if(|key, _| is_one(key));
+        for (_, (_, weight, asked)) in gone {
+            self.order.remove(&asked);
+            self.weight -= weight;
+        }
+    }
+
+    fn put(&mut self, key: K, thing: Option<Arc<V>>, weight: usize) {
+        if weight > self.most || self.things.contains_key(&key) {
+            return;
+        }
+        self.clock += 1;
+        self.order.insert(self.clock, key.clone());
+        self.things.insert(key, (thing, weight, self.clock));
+        self.weight += weight;
+        while self.weight > self.most {
+            let Some((_, oldest)) = self.order.pop_first() else {
+                break;
+            };
+            if let Some((_, weight, _)) = self.things.remove(&oldest) {
+                self.weight -= weight;
+            }
+        }
+    }
+}
+
+/// Something from a shelf, or else from where it is made. Nobody waits for that but whoever asks.
+fn kept<K, V, Q>(
+    shelf: &Mutex<Shelf<K, V>>,
+    key: &Q,
+    weight: impl Fn(&V) -> usize,
+    make: impl FnOnce() -> Option<V>,
+) -> Option<Arc<V>>
+where
+    K: Hash + Eq + Clone + std::borrow::Borrow<Q>,
+    Q: Hash + Eq + ToOwned<Owned = K> + ?Sized,
+{
+    if let Ok(thing) = lock(shelf).get(key) {
+        return thing;
+    }
+    let thing = make().map(Arc::new);
+    let weight = thing.as_deref().map_or(NOTHING, weight);
+    lock(shelf).put(key.to_owned(), thing.clone(), weight);
+    thing
+}
+
+/// A shelf is as good as before when somebody has stumbled over it.
+fn lock<T>(shelf: &Mutex<T>) -> MutexGuard<'_, T> {
+    shelf.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "a test may fail that way")]
+mod tests {
+    use std::sync::Arc;
+
+    use super::{Shelf, Worn, decoded, without_colour, worn};
+
+    #[test]
+    fn a_drawing_of_somebody_says_what_it_is_of() {
+        assert_eq!(worn("h_std_hd_180_2_0"), Some(Worn::Part("hd:180".into())));
+        assert_eq!(worn("sh_wlk_ch_3_2_1"), Some(Worn::Part("ch:3".into())));
+        assert_eq!(worn("h_std_fx29_1_2_0"), Some(Worn::Effect("29")));
+        for name in [
+            "chair_64_a_0_0",
+            "h_std",
+            "h_std_hd_180_2",
+            "h_STD_hd_1_2_0",
+            "h_std_fx29",
+        ] {
+            assert_eq!(worn(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_number_of_a_colour_is_left_out() {
+        assert_eq!(without_colour("chair*31_64_a_0_0"), "chair_64_a_0_0");
+        assert_eq!(without_colour("chair*3"), "chair");
+        assert_eq!(without_colour("chair"), "chair");
+    }
+
+    #[test]
+    fn a_number_is_read_as_programs_have_it() {
+        for (text, number) in [
+            ("0xff", 255),
+            ("#Ff", 255),
+            ("017", 15),
+            ("0", 0),
+            ("-12", -12),
+        ] {
+            assert_eq!(decoded(text), Some(number), "{text}");
+        }
+        for text in ["", "0x", "red", "09", "0x-1", "4294967296"] {
+            assert_eq!(decoded(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn what_nobody_asks_for_goes_first() {
+        let mut shelf = Shelf::new(10);
+        for name in ["a", "b"] {
+            shelf.put(name, Some(Arc::new(1)), 4);
+        }
+        assert!(shelf.get("a").unwrap().is_some());
+        shelf.put("c", None, 4);
+        assert!(shelf.get("b").is_err());
+        assert!(shelf.get("a").is_ok());
+        assert!(shelf.get("c").unwrap().is_none());
+        shelf.put("d", Some(Arc::new(1)), 11);
+        assert!(shelf.get("d").is_err(), "it is too heavy for the shelf");
+    }
+}

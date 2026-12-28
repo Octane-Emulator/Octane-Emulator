@@ -1,0 +1,51 @@
+//! Telling people of what they have been given. See [`prize`](crate::prize).
+
+use polaris_game::room::pet::packet as pet_packet;
+use polaris_net::ConnectionId;
+
+use super::{Hotel, Moment};
+use crate::bot;
+use crate::furniture::packet::{BOT, PET, items_are_new, out_of_date, things_are_new};
+use crate::shop::{Receipt, notice};
+
+impl Hotel {
+    /// Somebody has all of this from now on.
+    pub(super) fn hand_present(&mut self, id: ConnectionId, receipt: Receipt, now: Moment) {
+        let items = self.catalogue.items(receipt.furniture, now.seconds());
+        self.studio.show(items.iter().map(|item| &item.definition));
+        let Some(guest) = self.guest_mut(id) else {
+            return;
+        };
+        let user = guest.account.id;
+        for (currency, _, line) in &receipt.paid {
+            guest.account.purse.settle(*currency, line);
+        }
+        let mut packets = Vec::new();
+        packets.extend(receipt.badges.iter().map(notice::badge));
+        for item in &items {
+            packets.push(items_are_new([item.id].into_iter()));
+        }
+        if !items.is_empty() {
+            packets.push(out_of_date());
+        }
+        for item in items {
+            guest.furniture.add(item);
+        }
+        for bot in receipt.bots {
+            packets.push(bot::packet::added(&bot));
+            packets.push(things_are_new(&[(BOT, vec![bot.id.get()])]));
+            guest.bots.add(bot);
+        }
+        for pet in receipt.pets {
+            packets.push(pet_packet::added(&pet));
+            packets.push(things_are_new(&[(PET, vec![pet.id.get()])]));
+            guest.pets.add(pet);
+        }
+        for (currency, amount, _) in receipt.paid {
+            self.tell_balance(user, currency, amount);
+        }
+        for packet in packets {
+            self.tell(id, packet);
+        }
+    }
+}

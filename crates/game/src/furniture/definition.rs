@@ -58,7 +58,36 @@ pub struct Definition {
     pub drawing: Drawing,
 }
 
+/// What the box is called that the recycler gives.
+pub const RECYCLER_BOX: &str = "ecotron_box";
+/// What the newer one is called.
+pub const MYSTERY_BOX: &str = "matic_box";
+
 impl Definition {
+    /// Whether it is a box of the recycler, of which something comes when somebody opens it.
+    #[must_use]
+    pub fn is_recycler_box(&self) -> bool {
+        self.name == RECYCLER_BOX || self.name == MYSTERY_BOX
+    }
+
+    /// How many emeralds it stands for, or 0 when it is no furniture that does: its name says so.
+    #[must_use]
+    pub fn emeralds(&self) -> i32 {
+        let Some(rest) = self.name.strip_prefix("nft_emerald") else {
+            return 0;
+        };
+        match rest {
+            "_emerhand" => 15_000,
+            "_eggmerald" => 2000,
+            _ => {
+                let digits = rest.trim_start_matches(|sign: char| !sign.is_ascii_digit());
+                let digits = digits.rsplit(|sign: char| !sign.is_ascii_digit()).next();
+                let digits = digits.filter(|digits| digits.len() <= 9);
+                digits.and_then(|digits| digits.parse().ok()).unwrap_or(0)
+            }
+        }
+    }
+
     /// What people read for it.
     #[must_use]
     pub fn title(&self) -> &str {

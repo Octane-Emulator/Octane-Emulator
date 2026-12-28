@@ -1,26 +1,34 @@
 //! [`Store`] over the database the Java emulator uses.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use ::mysql::PooledConn;
 use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, Plant, VariableEntry};
+use polaris_game::room::profile::Gender;
+use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
 use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
 
 use super::{Caller, Login, Store, StoreError};
 use crate::account::{Ban, Ranks, table as accounts};
+use crate::achievement::{Achievement, Advance, Due, Step, table as achievements};
 use crate::bot::{Visitor, table as bots};
 use crate::bundle::{ForSale, Sale, Sold, table as bundles};
+use crate::camera::{Exposure, Purchase, table as camera};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::clothing::{Cloth, table as clothing};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
+use crate::collectible::{
+    Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
+    table as collectibles,
+};
 use crate::command::{self, table as commands};
 use crate::commons::{NeighbourRoom, SharedValue, table as commons};
+use crate::craft::{Made, Making, Recipes, table as crafts};
 use crate::effect::{Gift as EffectGift, Given, table as effect};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{
@@ -29,22 +37,38 @@ use crate::friend::{
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
+use crate::games::table as games;
 use crate::link::{Endpoint, Networks, table as link};
+use crate::market::{
+    CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
+    Recall, Search, Stats, Upshot, table as market,
+};
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
-use crate::purse::{Booking, Verdict, table as money};
+use crate::poll::{Earned, Finish, Polls, Reply, table as poll};
+use crate::prize::Present;
+use crate::promise::{Kept, Look, Seen, table as promises};
+use crate::purse::{Booked, Booking, Currency, Verdict, table as money};
+use crate::quest::{self, Completion, Pursuit, Quest, table as quests};
+use crate::recycler::{Exchange, Exchanged, Opened, Prize, table as recycling};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
-use crate::room::{RoomRecord, Standing, table as rooms};
+use crate::room::{RoomRecord, Standing, Surface, table as rooms};
 use crate::shop::{
-    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
+    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
     table as shop, till,
 };
+use crate::soundboard::{PadDraft, PadVerdict, Pressers, Sound, table as soundboard};
+use crate::talent::{Climb, Rewards, StoredLevel, table as talents};
+use crate::task::{Effort, OnDay, Task, table as tasks};
+use crate::track::edit::Edit;
+use crate::track::{Paid, Times, Track, table as tracks};
 use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
+use crate::wheel::{Balance, Slice, Spin, Wheel, Winner, table as wheel};
 use crate::wired::{Remembered, RememberedTable, table as wired};
 
 /// Answers from the hotel's database.
@@ -122,6 +146,27 @@ impl Store for MySqlStore {
         accounts::ban(&mut self.database.conn()?, user, caller, now)
     }
 
+    fn achievements(&self) -> Result<Vec<Achievement>, StoreError> {
+        achievements::all(&mut self.database.conn()?)
+    }
+
+    fn achieve(
+        &self,
+        user: i32,
+        achievement: &Achievement,
+        due: Due,
+    ) -> Result<Option<Advance>, StoreError> {
+        achievements::achieve(&mut self.database.conn()?, user, achievement, due)
+    }
+
+    fn put_by(&self, user: i32, achievement: &Achievement, step: Step) -> Result<(), StoreError> {
+        achievements::put_by(&mut self.database.conn()?, user, achievement, step)
+    }
+
+    fn keep_days(&self, user: i32, days: i32) -> Result<(), StoreError> {
+        achievements::keep_days(&mut self.database.conn()?, user, days)
+    }
+
     fn came_in(&self, user: i32, caller: &Caller, now: i64) -> Result<(), StoreError> {
         // A client says what its machine is around the time it logs in, before or after: what is not
         // known yet leaves what was known before.
@@ -145,8 +190,13 @@ impl Store for MySqlStore {
         )?)
     }
 
-    fn went_out(&self, user: i32, now: i64) -> Result<(), StoreError> {
-        Ok(self.database.conn()?.exec_drop(
+    fn went_out(&self, user: i32, seconds: i64, now: i64) -> Result<(), StoreError> {
+        let mut conn = self.database.conn()?;
+        conn.exec_drop(
+            "UPDATE users_settings SET online_time = online_time + ? WHERE user_id = ?",
+            (seconds.max(0), user),
+        )?;
+        Ok(conn.exec_drop(
             "UPDATE users SET online = '0', last_online = ? WHERE id = ?",
             (now, user),
         )?)
@@ -176,6 +226,130 @@ impl Store for MySqlStore {
 
     fn assortment(&self) -> Result<Assortment, StoreError> {
         shop::assortment(&mut self.database.conn()?)
+    }
+
+    fn talents(&self) -> Result<Vec<StoredLevel>, StoreError> {
+        talents::all(&mut self.database.conn()?)
+    }
+
+    fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError> {
+        talents::climb(&mut self.database.conn()?, climb)
+    }
+
+    fn quests(&self) -> Result<Vec<Quest>, StoreError> {
+        quests::all(&mut self.database.conn()?)
+    }
+
+    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
+        quests::keep(&mut self.database.conn()?, user, quest, how)
+    }
+
+    fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError> {
+        quests::complete(&mut self.database.conn()?, done)
+    }
+
+    fn tasks(&self) -> Result<Vec<Task>, StoreError> {
+        tasks::all(&mut self.database.conn()?)
+    }
+
+    fn keep_task(&self, user: i32, at: OnDay, how: Effort, now: i64) -> Result<(), StoreError> {
+        tasks::keep(&mut self.database.conn()?, user, at, how, now)
+    }
+
+    fn claim_task(
+        &self,
+        present: &Present,
+        effort: (OnDay, Effort),
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        tasks::claim(&mut self.database.conn()?, present, effort, fauna, now)
+    }
+
+    fn tracks(&self) -> Result<Vec<Track>, StoreError> {
+        tracks::all(&mut self.database.conn()?)
+    }
+
+    fn prizes_taken(&self) -> Result<BTreeMap<(String, String), i32>, StoreError> {
+        tracks::taken(&mut self.database.conn()?)
+    }
+
+    fn keep_points(
+        &self,
+        user: i32,
+        track: &str,
+        points: i32,
+        has_paid: bool,
+    ) -> Result<(), StoreError> {
+        tracks::keep_points(&mut self.database.conn()?, user, track, points, has_paid)
+    }
+
+    fn keep_times(&self, user: i32, task: (&str, &str), times: Times) -> Result<(), StoreError> {
+        tracks::keep_times(&mut self.database.conn()?, user, task, times)
+    }
+
+    fn claim_prize(
+        &self,
+        present: &Present,
+        prize: (&str, &str),
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        tracks::claim(&mut self.database.conn()?, present, prize, fauna, now)
+    }
+
+    fn upgrade_track(
+        &self,
+        user: i32,
+        track: &str,
+        price: &[Booking],
+        points: i32,
+    ) -> Result<Paid, StoreError> {
+        tracks::upgrade(&mut self.database.conn()?, user, track, price, points)
+    }
+
+    fn buy_photo(&self, purchase: &Purchase) -> Result<Option<Receipt>, StoreError> {
+        camera::buy(&mut self.database.conn()?, purchase)
+    }
+
+    fn publish_photo(
+        &self,
+        photo: &Exposure,
+        price: &[Booking],
+    ) -> Result<Option<Vec<Booked>>, StoreError> {
+        camera::publish(&mut self.database.conn()?, photo, price)
+    }
+
+    fn enter_photo(&self, photo: &Exposure, most: i32) -> Result<bool, StoreError> {
+        camera::enter(&mut self.database.conn()?, photo, most)
+    }
+
+    fn copy(&self, item: i32) -> Result<Option<StoredItem>, StoreError> {
+        furniture::one(&mut self.database.conn()?, item)
+    }
+
+    fn edit_track(&self, edit: &Edit, now: i64) -> Result<bool, StoreError> {
+        tracks::edit(&mut self.database.conn()?, edit, now)
+    }
+
+    fn see_promise(&self, look: &Look) -> Result<Seen, StoreError> {
+        promises::see(&mut self.database.conn()?, look)
+    }
+
+    fn take_back_promise(&self, item: i32) -> Result<bool, StoreError> {
+        promises::take_back(&mut self.database.conn()?, item)
+    }
+
+    fn keep_promises(&self, reached: (i32, i32, i32), now: i64) -> Result<Vec<Kept>, StoreError> {
+        promises::kept(&mut self.database.conn()?, reached, now)
+    }
+
+    fn engrave(&self, item: i32, state: &str) -> Result<(), StoreError> {
+        promises::engrave(&mut self.database.conn()?, item, state)
+    }
+
+    fn hand_on_promise(&self, item: i32, state: Option<&str>) -> Result<(), StoreError> {
+        promises::hand_on(&mut self.database.conn()?, item, state)
     }
 
     fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError> {
@@ -294,6 +468,10 @@ impl Store for MySqlStore {
         plants::keep(&mut self.database.conn()?, plant, is)
     }
 
+    fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError> {
+        games::keep(&mut self.database.conn()?, room, results)
+    }
+
     fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {
         video::all(&mut self.database.conn()?)
     }
@@ -363,6 +541,69 @@ impl Store for MySqlStore {
         Ok(())
     }
 
+    fn offers_of(&self, user: i32) -> Result<Vec<Offer>, StoreError> {
+        market::offers_of(&mut self.database.conn()?, user)
+    }
+
+    fn search_market(
+        &self,
+        search: &Search,
+        care: &MarketCare,
+        now: i64,
+    ) -> Result<Vec<Lot>, StoreError> {
+        market::search(&mut self.database.conn()?, search, care, now)
+    }
+
+    fn market_stats(&self, sprite: i32, poster: &str, now: i64) -> Result<Stats, StoreError> {
+        market::stats(&mut self.database.conn()?, sprite, poster, now)
+    }
+
+    fn collectible_stats(&self, name: &str, window: i64, now: i64) -> Result<Stats, StoreError> {
+        market::collectible_stats(&mut self.database.conn()?, name, window, now)
+    }
+
+    fn buy_offer(&self, errand: &Errand) -> Result<Upshot, StoreError> {
+        market::buy(&mut self.database.conn()?, errand)
+    }
+
+    fn buy_collectible(&self, errand: &CollectibleErrand) -> Result<CollectibleUpshot, StoreError> {
+        market::buy_collectible(&mut self.database.conn()?, errand)
+    }
+
+    fn post_offers(&self, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError> {
+        Ok(market::post(&mut self.database.conn()?, posting))
+    }
+
+    fn take_back(&self, user: i32, offers: &[i32]) -> Result<Vec<(i32, Recall)>, StoreError> {
+        Ok(market::take_back(&mut self.database.conn()?, user, offers))
+    }
+
+    fn collect_sales(
+        &self,
+        user: i32,
+        offers: &[i32],
+        earned: (Currency, i32),
+    ) -> Result<Option<Booked>, StoreError> {
+        market::collect(&mut self.database.conn()?, user, offers, earned)
+    }
+
+    fn market_tokens(&self, user: i32) -> Result<i32, StoreError> {
+        market::tokens(&mut self.database.conn()?, user)
+    }
+
+    fn buy_market_tokens(
+        &self,
+        user: i32,
+        price: i32,
+        batch: i32,
+    ) -> Result<Option<(i32, Option<Booked>)>, StoreError> {
+        market::buy_tokens(&mut self.database.conn()?, user, price, batch)
+    }
+
+    fn private_offers(&self, user: i32, now: i64) -> Result<Vec<PrivateOffer>, StoreError> {
+        market::private_offers(&mut self.database.conn()?, user, now)
+    }
+
     fn user_called(&self, name: &str) -> Result<Option<(i32, i32)>, StoreError> {
         Ok(self.database.conn()?.exec_first(
             "SELECT id, `rank` FROM users WHERE username = ? LIMIT 1",
@@ -372,6 +613,161 @@ impl Store for MySqlStore {
 
     fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
         clothing::all(&mut self.database.conn()?)
+    }
+
+    fn recipes(&self) -> Result<Recipes, StoreError> {
+        crafts::all(&mut self.database.conn()?)
+    }
+
+    fn recycler_prizes(&self) -> Result<Vec<(i32, Prize)>, StoreError> {
+        recycling::all(&mut self.database.conn()?)
+    }
+
+    fn recycle(&self, exchange: &Exchange) -> Result<Option<Exchanged>, StoreError> {
+        recycling::exchange(&mut self.database.conn()?, exchange)
+    }
+
+    fn open_box(&self, gift: i32, user: i32, now: i64) -> Result<Opened, StoreError> {
+        recycling::open(&mut self.database.conn()?, gift, user, now)
+    }
+
+    fn collectible_products(&self) -> Result<Vec<Product>, StoreError> {
+        collectibles::products(&mut self.database.conn()?)
+    }
+
+    fn collector(&self, user: i32) -> Result<Collector, StoreError> {
+        collectibles::collector(&mut self.database.conn()?, user)
+    }
+
+    fn raise_score(&self, user: i32, score: i32) -> Result<i32, StoreError> {
+        collectibles::raise(&mut self.database.conn()?, user, score)
+    }
+
+    fn collect(
+        &self,
+        user: i32,
+        way: &Way,
+        delivers: bool,
+        now: i64,
+    ) -> Result<Option<Gains>, StoreError> {
+        collectibles::acquire(&mut self.database.conn()?, user, way, delivers, now)
+    }
+
+    fn relics(&self) -> Result<Vec<Relic>, StoreError> {
+        collectibles::relics(&mut self.database.conn()?)
+    }
+
+    fn stamp_offers(&self) -> Result<Vec<StampOffer>, StoreError> {
+        collectibles::stamp_offers(&mut self.database.conn()?)
+    }
+
+    fn buy_stamps(
+        &self,
+        user: i32,
+        amount: i32,
+        booking: Option<&Booking>,
+    ) -> Result<Option<(Option<Booked>, i32)>, StoreError> {
+        collectibles::buy_stamps(&mut self.database.conn()?, user, amount, booking)
+    }
+
+    fn pass_collectibles_on(
+        &self,
+        users: (i32, i32),
+        booking: Option<&Booking>,
+    ) -> Result<Option<Handover>, StoreError> {
+        collectibles::pass_on(&mut self.database.conn()?, users, booking)
+    }
+
+    fn outfits(&self, user: i32) -> Result<Vec<Outfit>, StoreError> {
+        collectibles::outfits(&mut self.database.conn()?, user)
+    }
+
+    fn outfit(&self, user: i32) -> Result<Option<WornOutfit>, StoreError> {
+        collectibles::outfit(&mut self.database.conn()?, user)
+    }
+
+    fn put_on(
+        &self,
+        user: i32,
+        token: i64,
+        look: (&str, Gender),
+        now: i64,
+    ) -> Result<Option<Outfit>, StoreError> {
+        collectibles::wear(&mut self.database.conn()?, user, token, look, now)
+    }
+
+    fn wheel(&self) -> Result<Wheel, StoreError> {
+        wheel::wheel(&mut self.database.conn()?)
+    }
+
+    fn wheel_balance(&self, user: i32, day: i32, free: i32) -> Result<Balance, StoreError> {
+        wheel::balance(&mut self.database.conn()?, user, day, free)
+    }
+
+    fn spin_wheel(&self, spin: &Spin) -> Result<(Balance, Option<Receipt>), StoreError> {
+        wheel::spin(&mut self.database.conn()?, spin)
+    }
+
+    fn note_winner(&self, user: i32, winner: &Winner, now: i64) -> Result<(), StoreError> {
+        wheel::note_winner(&mut self.database.conn()?, user, winner, now)
+    }
+
+    fn buy_spin(
+        &self,
+        booking: &Booking,
+        day: i32,
+        free: i32,
+    ) -> Result<(Balance, Option<Booked>), StoreError> {
+        wheel::buy(&mut self.database.conn()?, booking, day, free)
+    }
+
+    fn put_slices(&self, slices: &[Slice]) -> Result<Vec<Slice>, StoreError> {
+        wheel::put(&mut self.database.conn()?, slices)
+    }
+
+    fn polls(&self) -> Result<Polls, StoreError> {
+        poll::all(&mut self.database.conn()?)
+    }
+
+    fn answer_poll(
+        &self,
+        user: i32,
+        reply: &Reply,
+        finish: Option<&Finish>,
+    ) -> Result<Option<Earned>, StoreError> {
+        poll::answer(&mut self.database.conn()?, user, reply, finish)
+    }
+
+    fn decline_poll(&self, user: i32, poll: i32) -> Result<(), StoreError> {
+        poll::decline(&mut self.database.conn()?, user, poll)
+    }
+
+    fn set_poll(&self, room: i32, poll: i32) -> Result<(), StoreError> {
+        poll::put_in(&mut self.database.conn()?, room, poll)
+    }
+
+    fn sounds(&self) -> Result<Vec<Sound>, StoreError> {
+        soundboard::all(&mut self.database.conn()?)
+    }
+
+    fn put_sound(&self, staff: i32, draft: &PadDraft) -> Result<PadVerdict, StoreError> {
+        soundboard::put(&mut self.database.conn()?, staff, draft)
+    }
+
+    fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError> {
+        soundboard::order(&mut self.database.conn()?, staff, ids)
+    }
+
+    fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {
+        soundboard::open(&mut self.database.conn()?, room, openness)
+    }
+
+    fn set_sound_volume(&self, user: i32, volume: i32) -> Result<(), StoreError> {
+        soundboard::set_volume(&mut self.database.conn()?, user, volume)
+    }
+
+    fn make(&self, making: &Making) -> Result<Made, StoreError> {
+        crafts::make(&mut self.database.conn()?, making)
     }
 
     fn give_effect(&self, gift: &EffectGift) -> Result<Given, StoreError> {
@@ -765,6 +1161,15 @@ impl Store for MySqlStore {
     }
     fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
         rooms::set_roller_speed(&mut self.database.conn()?, room, speed)
+    }
+
+    fn put_paper(
+        &self,
+        room: i32,
+        paper: (Surface, &str),
+        spent: Option<(i32, i32)>,
+    ) -> Result<bool, StoreError> {
+        rooms::put_paper(&mut self.database.conn()?, room, paper, spent)
     }
 
     fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {
