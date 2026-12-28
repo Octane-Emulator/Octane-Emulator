@@ -443,7 +443,7 @@ impl Hotel {
     }
 
     /// Somebody has got a gift. If they are in the hotel they hear of it.
-    fn deliver(&mut self, parcel: &Parcel, gift: Vec<StoredItem>, now: Moment) {
+    pub(super) fn deliver(&mut self, parcel: &Parcel, gift: Vec<StoredItem>, now: Moment) {
         let Some(&id) = self.connections.get(&parcel.to) else {
             return;
         };

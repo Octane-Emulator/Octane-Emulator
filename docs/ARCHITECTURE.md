@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1441 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1451 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1087,7 +1087,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
-Not here yet: what is counted for things that are not here themselves, which are `:happyhour` and
+Not here yet: what is counted for things that are not here themselves, which is
 the quiz of guides; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
@@ -2183,7 +2183,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 111 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 129 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -2224,8 +2224,12 @@ told the same, but for this:
 | `:lay` where there is no room to lie | is said aloud | does nothing |
 | `:about` | speaks of the shop, the memory in use and where to report mistakes too | speaks of who is there and for how long |
 
-Not here yet, and said aloud until then: what gives and takes badges and furniture; `:mimic`, `:transform` and `:control`; what
-has the shop and other unwritten parts read anew.
+The staff give badges, ranks, presents and time in a club (`hotel/command/bestowing.rs`, `enrolling.rs`) and call out to the hotel
+(`calling.rs`). What a website may order as well goes the same way as its orders do. `:plugins` says that there are none, as there can be none here.
+What these say was read from the Java and tested, not compared with a recording.
+
+Not here yet, and said aloud until then: `:mimic`, `:transform`, `:control` and others that change how people look or go; copying rooms by typing;
+and what has the shop and other unwritten parts read anew. `:test` is for those who write the emulator and stays out.
 
 ## Bots
 

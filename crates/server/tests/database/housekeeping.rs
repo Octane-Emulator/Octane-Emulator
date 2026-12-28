@@ -260,6 +260,15 @@ fn words_settings_and_deeds_are_kept() {
     );
     assert!(store.drop_word("polaris-rude").unwrap());
     assert!(!store.drop_word("polaris-rude").unwrap());
+    store.coin_word("polaris-rude", "nice", true).unwrap();
+    assert!(store.coin_word("polaris-rude", "kind", false).is_err());
+    assert_eq!(
+        hotel.ask(
+            "SELECT CONCAT(replacement, prefix_only) FROM wordfilter WHERE `key` = 'polaris-rude'"
+        ),
+        "nice1"
+    );
+    assert!(store.drop_word("polaris-rude").unwrap());
     for value in ["1", "0"] {
         let settings = [("housekeeping.lockdown", value.to_owned())];
         store.keep_settings(&settings).unwrap();

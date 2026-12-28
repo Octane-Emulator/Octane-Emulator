@@ -222,6 +222,18 @@ impl HousekeepingRecords for Memory {
         self.jot(format!("{word} is read as {replacement}"))
     }
 
+    fn coin_word(
+        &self,
+        word: &str,
+        replacement: &str,
+        is_for_prefixes: bool,
+    ) -> Result<(), StoreError> {
+        if word == "known" {
+            return Err(StoreError::Panicked);
+        }
+        self.jot(format!("{word} is {replacement}, {is_for_prefixes}"))
+    }
+
     fn drop_word(&self, word: &str) -> Result<bool, StoreError> {
         self.jot(format!("{word} may be said"))?;
         Ok(word == "known")

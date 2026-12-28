@@ -143,7 +143,7 @@ impl Hotel {
     }
 
     /// Whoever is where somebody is sees what they wear, or they alone do when they are nowhere.
-    fn show_insignia(&self, id: ConnectionId, user: i32, badges: &[Worn]) {
+    pub(super) fn show_insignia(&self, id: ConnectionId, user: i32, badges: &[Worn]) {
         let told = worn(user, badges);
         match self.guest(id).and_then(|guest| guest.stay()) {
             Some(stay) => self.tell_each(self.people_in(stay.room), &told),

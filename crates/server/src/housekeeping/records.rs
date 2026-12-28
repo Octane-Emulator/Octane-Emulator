@@ -226,6 +226,18 @@ pub trait HousekeepingRecords {
     /// [`StoreError`] when the database does not take it.
     fn add_word(&self, word: &str, replacement: &str) -> Result<(), StoreError>;
 
+    /// Has a word be read as another that was read as it is so far, or only in what is before a name.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it, as it does not when it has the word.
+    fn coin_word(
+        &self,
+        word: &str,
+        replacement: &str,
+        is_for_prefixes: bool,
+    ) -> Result<(), StoreError>;
+
     /// Has a word be read as it is. Says whether it was not.
     ///
     /// # Errors

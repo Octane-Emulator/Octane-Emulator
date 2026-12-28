@@ -2,6 +2,7 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+const SPECIAL_EFFECT: Header = Header::new(2163);
 const FORWARD: Header = Header::new(160);
 const ROOM_ALERT: Header = Header::new(934);
 const CLOSING: Header = Header::new(1050);
@@ -99,6 +100,17 @@ pub fn closing(minutes: u16) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of one size.
 pub fn kicked() -> Result<Packet, WriteError> {
     number(ERROR, KICKED)
+}
+
+/// The room turns (0), shakes (1), grows (2) or flickers (3) for a while.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn special_effect(effect: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(SPECIAL_EFFECT);
+    packet.write_i32(effect);
+    Packet::seal(packet)
 }
 
 /// A line for all the staff to read in their messenger, from this user.

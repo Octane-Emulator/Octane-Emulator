@@ -113,6 +113,24 @@ pub enum Verb {
     AddPlaylist,
     UserInfo,
     WordQuiz,
+    EpicPopup,
+    Event,
+    FilterWord,
+    GiveBadge,
+    GiveGift,
+    GiveRank,
+    HappyHour,
+    MassBadge,
+    RoomBadge,
+    MassGift,
+    Plugins,
+    RoomGift,
+    RoomSpecialEffect,
+    TakeBadge,
+    UpdatePlugins,
+    Subscription,
+    PoweredBy,
+    Stats,
 }
 
 /// Something that can be typed, and who may.
@@ -160,7 +178,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 111] = [
+pub(super) static ALL: [Instruction; 129] = [
     permitted!(
         GivePrefix,
         "cmd_give_prefix",
@@ -675,4 +693,83 @@ pub(super) static ALL: [Instruction; 111] = [
         "update_chat_bubbles",
         "UpdateChatBubblesCommand"
     ),
+    permitted!(
+        EpicPopup,
+        "cmd_epic_popup",
+        "epicpopup;epic",
+        "EpicPopupCommand"
+    ),
+    permitted!(Event, "cmd_event", "event;roomevent", "EventCommand"),
+    permitted!(
+        FilterWord,
+        "cmd_filterword",
+        "filter;banword;filterword",
+        "FilterWordCommand"
+    ),
+    permitted!(GiveBadge, "cmd_badge", "badge;givebadge", "BadgeCommand"),
+    permitted!(GiveGift, "cmd_gift", "gift", "GiftCommand"),
+    permitted!(
+        GiveRank,
+        "cmd_give_rank",
+        "giverank;setrank;give_rank;set_rank",
+        "GiveRankCommand"
+    ),
+    permitted!(
+        HappyHour,
+        "cmd_happyhour",
+        "happyhour;happy_hour",
+        "HappyHourCommand"
+    ),
+    permitted!(
+        MassBadge,
+        "cmd_massbadge",
+        "massbadge;hotelbadge",
+        "MassBadgeCommand"
+    ),
+    permitted!(RoomBadge, "cmd_roombadge", "roombadge", "RoomBadgeCommand"),
+    permitted!(MassGift, "cmd_massgift", "massgift", "MassGiftCommand"),
+    permitted!(Plugins, "cmd_plugins", "plugins", "PluginsCommand"),
+    permitted!(
+        RoomGift,
+        "cmd_roomgift",
+        "roomgift;room_gift",
+        "RoomGiftCommand"
+    ),
+    permitted!(
+        RoomSpecialEffect,
+        "cmd_roomfx",
+        "roomfx",
+        "RoomSpecialEffectCommand"
+    ),
+    permitted!(
+        TakeBadge,
+        "cmd_take_badge",
+        "takebadge;take_badge;remove_badge;removebadge",
+        "TakeBadgeCommand"
+    ),
+    permitted!(
+        UpdatePlugins,
+        "cmd_update_plugins",
+        "update_plugins;updateplugins",
+        "UpdatePluginsCommand"
+    ),
+    permitted!(
+        Subscription,
+        "cmd_subscription",
+        "subscription;sub",
+        "SubscriptionCommand"
+    ),
+    anybody(
+        Verb::PoweredBy,
+        None,
+        "arcturus;emulator",
+        "ArcturusCommand",
+    ),
+    Instruction {
+        verb: Verb::Stats,
+        permission: Some("acc_modtool_room_info"),
+        words_text: None,
+        words: "emustats",
+        logged_as: "EmuStatsCommand",
+    },
 ];

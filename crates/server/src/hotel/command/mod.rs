@@ -5,11 +5,14 @@
 //! [pets], and what is [run](running) of the room and the hotel.
 
 pub(in crate::hotel) mod banning;
+mod bestowing;
 mod bots;
 mod bundles;
+mod calling;
 mod deals;
 mod doing;
 mod emptying;
+mod enrolling;
 mod finery;
 mod inquiry;
 mod money;
@@ -20,6 +23,7 @@ mod running;
 mod telling;
 mod trading;
 
+use bestowing::Many;
 use money::{Crowd, Kind};
 use polaris_game::{Command, Order, Rights, VisitId};
 use polaris_net::ConnectionId;
@@ -280,6 +284,25 @@ impl Hotel {
             Verb::UpdateTracks => self.learn(by, Subject::Tracks),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
+            Verb::GiveBadge => self.give_badge(by, typed),
+            Verb::TakeBadge => self.take_badge(by, typed),
+            Verb::MassBadge => self.give_badge_to_many(by, typed, Many::Hotel),
+            Verb::RoomBadge => self.give_badge_to_many(by, typed, Many::Room),
+            Verb::GiveRank => return self.give_rank_to(by, typed),
+            Verb::GiveGift => self.send_gift(by, typed),
+            Verb::MassGift => self.send_gift_to_many(by, typed, Many::Hotel),
+            Verb::RoomGift => self.send_gift_to_many(by, typed, Many::Room),
+            Verb::Subscription => self.change_club_of(by, typed),
+
+            Verb::Event => self.call_event(by, typed, now),
+            Verb::EpicPopup => self.show_large(by, typed),
+            Verb::HappyHour => self.call_happy_hour(),
+            Verb::RoomSpecialEffect => self.shake_room(by, typed),
+            Verb::FilterWord => self.filter_word(by, typed),
+            Verb::PoweredBy => self.tell_powered_by(by),
+            Verb::Stats => self.tell_where_figures_are(by),
+            Verb::Plugins => self.list_plugins(by),
+            Verb::UpdatePlugins => self.reload_plugins(by),
             Verb::Maintenance => self.type_maintenance(by.id, typed, now),
             Verb::Shutdown => self.announce_closing(by, typed, now),
         }

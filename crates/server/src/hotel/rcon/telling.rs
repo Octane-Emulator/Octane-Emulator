@@ -49,7 +49,7 @@ impl Hotel {
     }
 
     /// Those of these who want to hear what the hotel has to say.
-    fn listeners(&self, people: Vec<ConnectionId>) -> Vec<ConnectionId> {
+    pub(in crate::hotel) fn listeners(&self, people: Vec<ConnectionId>) -> Vec<ConnectionId> {
         let mut people = people;
         people.retain(|&id| {
             self.guest(id)
@@ -58,7 +58,7 @@ impl Hotel {
         people
     }
 
-    fn tell_listeners(&self, packet: &Result<Packet, WriteError>) {
+    pub(in crate::hotel) fn tell_listeners(&self, packet: &Result<Packet, WriteError>) {
         self.tell_each(self.listeners(self.everybody()), packet);
     }
 

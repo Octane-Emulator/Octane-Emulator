@@ -1,6 +1,6 @@
 //! Doing what the hotel's own website asks. See [`rcon`](crate::rcon).
 
-mod gifts;
+pub(super) mod gifts;
 mod homes;
 mod people;
 mod reading;

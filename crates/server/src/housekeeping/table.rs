@@ -568,6 +568,19 @@ impl HousekeepingRecords for MySqlStore {
         )?)
     }
 
+    fn coin_word(
+        &self,
+        word: &str,
+        replacement: &str,
+        is_for_prefixes: bool,
+    ) -> Result<(), StoreError> {
+        let is_for_prefixes = if is_for_prefixes { "1" } else { "0" };
+        Ok(self.conn()?.exec_drop(
+            "INSERT INTO wordfilter (`key`, replacement, prefix_only) VALUES (?, ?, ?)",
+            (word, replacement, is_for_prefixes),
+        )?)
+    }
+
     fn drop_word(&self, word: &str) -> Result<bool, StoreError> {
         let mut conn = self.conn()?;
         let dropped = conn.exec_iter("DELETE FROM wordfilter WHERE `key` = ?", (word,))?;
