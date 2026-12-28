@@ -182,6 +182,13 @@ impl Hotel {
                     "A rented or Builders Club effect box cannot be opened.",
                 ),
             ),
+            Objection::EffectNotNow => self.notify(
+                id,
+                self.texts.say(
+                    "furniture.effectbox.not_now",
+                    "You cannot wear this effect here right now, so the box stays closed.",
+                ),
+            ),
             Objection::MayNotRedeem => self.notify(
                 id,
                 self.texts.say(

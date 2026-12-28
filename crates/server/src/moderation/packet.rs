@@ -108,6 +108,9 @@ pub fn topics(book: &Handbook) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// What moderators read before the text of a ticket that has come back.
+const APPEALED: &str = "[Appeal] ";
+
 fn write_ticket(packet: &mut PacketWriter, ticket: &Ticket, now: i64) -> Result<(), WriteError> {
     packet.write_i32(ticket.id);
     packet.write_i32(ticket.condition.number());
@@ -120,7 +123,11 @@ fn write_ticket(packet: &mut PacketWriter, ticket: &Ticket, now: i64) -> Result<
         packet.write_i32(*id);
         packet.write_string(name)?;
     }
-    packet.write_string(&ticket.text)?;
+    if ticket.is_appealed() {
+        packet.write_string(&format!("{APPEALED}{}", ticket.text))?;
+    } else {
+        packet.write_string(&ticket.text)?;
+    }
     packet.write_i32(0);
     packet.write_i32(0);
     Ok(())
@@ -293,9 +300,18 @@ pub fn caution(text: &str, rules: &str) -> Result<Packet, WriteError> {
         packet.write_string(text)?;
         return Packet::seal(packet);
     }
+    caution_with(text, rules)
+}
+
+/// Warns somebody, after which the client shows this page, or its own with the rules if there is none.
+///
+/// # Errors
+///
+/// [`WriteError`] when it is too long to send.
+pub fn caution_with(text: &str, page: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(CAUTION);
     packet.write_string(text)?;
-    packet.write_string(rules)?;
+    packet.write_string(page)?;
     Packet::seal(packet)
 }
 

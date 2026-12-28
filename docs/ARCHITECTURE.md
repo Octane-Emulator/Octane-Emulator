@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 813 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 814 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 954 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 960 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -133,7 +133,8 @@ opening comment says what every field is, which is all it takes to ask the same 
 **The rewrite is at `7dcb420` of `dev`.** Whatever could be asked again was, there and at `3b10d6a`: nothing
 had changed but that there is a kind of furniture more. The composers behind `packets.txt`, the handlers and
 composers behind `navigator.txt`, `estate.txt`, `settings.txt` and `regime.txt`, and the classes behind
-`badges.txt` are the same in both. Deleting a room takes it out of competitions there, and so it does here.
+`badges.txt` are the same in both. What has changed up to `404e846` was read, and is here but for
+the storage chests of wired. Deleting a room takes it out of competitions there, and so it does here.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
@@ -763,8 +764,14 @@ There are two ways to what is due. A topic names a preset: a warning, a mute or 
 comes in has what is still left of it. A call about something that is not for moderators is answered by itself after half a
 minute, unless one of them has taken it.
 
+Whoever does not agree with what came of their call appeals, once and only if nothing was done. The call is back with the
+moderators then, with `[Appeal]` before its text, and how they close it answers the appeal. It does not keep somebody from
+calling for help about something else meanwhile. A ban for ever is for the computer as well, if it is known which one that is, and
+for the user alone if not. A trade lock ends in a hotel without steps too. With `modtools.caution.opens_habbo_way` the client
+shows the rules once somebody has read a warning.
+
 A client that asks for what it has no button for makes a call for help about its own user, by "Scripter". So does a
-word that is to be reported, by "Automatic WordFilter".
+word that is to be reported, by "Automatic WordFilter". Both have topic 28, for what nobody has reported.
 
 What looks odd and is the emulator's: nobody is told that a kick or a warning failed because of the other's rank, but only
 that it was not done; a warning needs somebody who is here, where a mute does not; a step's mute is a second short;
@@ -1115,7 +1122,8 @@ whenever such a piece comes, goes or is moved. A pet that can swim (`pet_actions
 **With a trick of their own** (`room/curios.rs`): fireworks, which go off for whoever is beside them or has rights and are
 loaded again after as many milliseconds as `customparams` says; pyramids, which open and shut as rollers turn; the stone that
 its owner hews at in the helmet of a viking; a whole totem, and boxes with an effect. The last two let their owner *have* an
-effect: `effect/table.rs` writes it down, together with a box being gone, and then they wear it.
+effect: the one of a totem is theirs, which `effect/table.rs` writes down, and the one in a box they only wear. A box stays shut
+for whoever has its effect, or cannot wear it now, as on a horse.
 
 **What does something with whoever steps onto it** (`room/snares.rs`): a trap that is not in state `0` holds people for
 `hotel.item.trap.<name>` milliseconds; on a slope one has a snowboard; equipment to work out on is for one at a time, who faces
@@ -1199,7 +1207,6 @@ Where this differs from the emulator, on purpose:
 | A box with a pet in it, when the database fails halfway | is gone or there twice | is as it was |
 | How rare a seed is that does not say so | is drawn when it is first read, and written down | follows from its number, as often each, and is the same without being written down |
 | Water that a roller moves | has the edges it has had where it was, until something beside it changes | has those of where it is now |
-| A box with an effect, when the database fails halfway | is gone, or there although they have the effect | is as it was |
 | How long somebody has had an effect on | is written down when they leave | is written down when one begins or is over |
 | An effect that is over while its owner is in no room | is noticed when they do something with it, or come into a room | is noticed when it is over |
 | An effect that has run out and is had again from a totem | is taken away, and has to be asked for once more | is there anew at once |

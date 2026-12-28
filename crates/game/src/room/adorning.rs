@@ -76,6 +76,8 @@ pub enum Objection {
     PetsPlayAlready,
     /// The box is not theirs for good, so what is in it is not theirs.
     BoxIsRented,
+    /// They cannot wear the effect in a box now.
+    EffectNotNow,
 }
 
 /// Two people about to lock something together, by their numbers.

@@ -1183,9 +1183,6 @@ impl Store for Memory {
         if tables.effects.contains(&(gift.user, gift.effect)) {
             return Ok(Given::Known { lasts: 0, left: 0 });
         }
-        if let Some(item) = gift.from {
-            tables.furniture.remove(&item);
-        }
         tables.effects.push((gift.user, gift.effect));
         Ok(Given::New)
     }

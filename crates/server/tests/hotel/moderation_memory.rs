@@ -211,18 +211,28 @@ impl ModerationRecords for Memory {
                 text: call.text.clone(),
                 topic: call.topic,
                 reported: call.reported.1.clone(),
-                closed: (call.closed > 0).then_some(call.closed),
+                closed: (call.condition == Condition::Closed).then_some(call.closed),
+                appeal: call.appeal.number(),
                 is_acted_on: call.is_acted_on,
                 ..Outcome::default()
             })
             .collect())
     }
 
-    fn appeal(&self, user: i32, ticket: i32, _: i64) -> Result<bool, StoreError> {
+    fn appeal(&self, user: i32, number: i32, _: i64) -> Result<Option<Ticket>, StoreError> {
         let calls = self.calls_of(user)?;
-        Ok(calls
+        let mut may = calls
             .iter()
-            .any(|call| call.id == ticket && call.may_be_appealed()))
+            .filter(|call| call.id == number && call.may_be_appealed());
+        if may.next().is_none() {
+            return Ok(None);
+        }
+        let mut tables = self.tables()?;
+        let mut calls = tables.calls.iter_mut();
+        Ok(calls.find(|call| call.id == number).map(|call| {
+            call.reopen();
+            call.clone()
+        }))
     }
 
     fn enter(&self, deed: &Deed) -> Result<(), StoreError> {

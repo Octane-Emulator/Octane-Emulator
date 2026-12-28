@@ -86,6 +86,8 @@ pub enum Pick {
     Mute,
     /// To ban them.
     Ban(Term),
+    /// To ban them for ever, and everybody who is at the same computer.
+    BanComputer,
     /// To keep them from trading, for so many seconds.
     TradeLock(i32),
 }
@@ -396,10 +398,13 @@ const fn term(number: i32) -> Option<Term> {
         3 => Term::Seconds(18 * HOUR),
         4 => Term::Seconds(7 * DAY),
         5 | 7 => Term::Seconds(30 * DAY),
-        6 | 106 => Term::ForEver,
+        WITH_COMPUTER | 106 => Term::ForEver,
         _ => return None,
     })
 }
+
+/// The ban that is for ever and for the computer as well.
+const WITH_COMPUTER: i32 = 6;
 
 fn punish(header: Header, body: &mut PacketReader<'_>) -> Result<ModerationRequest, ReadError> {
     let user = body.read_i32()?;
@@ -415,10 +420,14 @@ fn punish(header: Header, body: &mut PacketReader<'_>) -> Result<ModerationReque
         MUTE => Some(Pick::Mute),
         LOCK_TRADING => Some(Pick::TradeLock(lasts)),
         _ => {
-            let term = term(body.read_i32()?);
+            let number = body.read_i32()?;
             // Whether it is only for this one user, which it always is.
             body.read_bool()?;
-            term.map(Pick::Ban)
+            if number == WITH_COMPUTER {
+                Some(Pick::BanComputer)
+            } else {
+                term(number).map(Pick::Ban)
+            }
         }
     };
     let ticket = number_at_end(body)?;
@@ -655,6 +664,7 @@ mod tests {
         };
         assert_eq!(picked(3), Some(Pick::Ban(Term::Seconds(64_800))));
         assert_eq!(picked(106), Some(Pick::Ban(Term::ForEver)));
+        assert_eq!(picked(6), Some(Pick::BanComputer));
         assert_eq!(picked(1), None);
     }
 

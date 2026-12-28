@@ -15,7 +15,7 @@ brought up to date with every piece of work. [PORTING.md](PORTING.md) counts it,
 python3 .claude/skills/port-feature/coverage.py <Polaris-Emulator checkout> > docs/PORTING.md
 ```
 
-The reference is the emulator's `dev` at `7dcb420`. The golden files were made at `3b10d6a3`; "Fidelity
+The reference is the emulator's `dev` at `404e846`. The golden files were made at `3b10d6a3`; "Fidelity
 discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
@@ -104,8 +104,9 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 Nothing of games but what is achieved by them, which waits for achievements. What is played in teams is a `Sport` in
 `room/games/mod.rs`, which says what goes for all of them; the game that wired has of its own would be another.
 
-The emulator has gone on since (`404e846`): how people appeal against a sanction and what staff pick for one, how much a chest of wired
-holds, and three migrations. None of that is here yet.
+What the emulator changed up to `404e846` is here, but for storage chests of wired, which are for whoever does those: what may be taken
+out of them and by whom, what more room costs, and the settings `wired.chests.*`. Its migration for the official topics of
+calls for help only changes rows, so nothing here depends on it.
 
 Wired, a block at a time and each in a pull request of its own. The next is variables that stand for others or are drawn
 beside who has them. After them bots, games and scores, rewards and chests, and the creator

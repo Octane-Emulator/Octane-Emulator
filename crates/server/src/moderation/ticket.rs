@@ -51,6 +51,44 @@ impl Kind {
     pub const PHOTO: Self = Self(14);
 }
 
+/// Where an appeal stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Appeal {
+    /// There is none.
+    #[default]
+    None,
+    /// Nobody has answered it yet.
+    Waiting,
+    /// Something was done after all.
+    Heeded,
+    /// It stays as it was.
+    Dismissed,
+}
+
+impl Appeal {
+    /// The one with this number in the database.
+    #[must_use]
+    pub const fn numbered(number: i32) -> Self {
+        match number {
+            1 => Self::Waiting,
+            2 => Self::Heeded,
+            3 => Self::Dismissed,
+            _ => Self::None,
+        }
+    }
+
+    /// Its number there.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::None => 0,
+            Self::Waiting => 1,
+            Self::Heeded => 2,
+            Self::Dismissed => 3,
+        }
+    }
+}
+
 /// A call for help.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Ticket {
@@ -91,6 +129,10 @@ pub struct Ticket {
     pub closed: i64,
     /// Whether something was done about it.
     pub is_acted_on: bool,
+    /// Whether whoever made it has appealed against what came of it.
+    pub appeal: Appeal,
+    /// When there was an answer to that, or 0.
+    pub appeal_closed: i64,
 }
 
 impl Ticket {
@@ -125,17 +167,54 @@ impl Ticket {
         i32::try_from(age).unwrap_or(i32::MAX)
     }
 
-    /// Closes it.
+    /// Whether it is back with the moderators, as whoever made it has appealed.
+    #[must_use]
+    pub const fn is_appealed(&self) -> bool {
+        matches!(self.appeal, Appeal::Waiting)
+    }
+
+    /// Closes it, which answers an appeal.
     pub const fn close(&mut self, is_acted_on: bool, now: i64) {
         self.condition = Condition::Closed;
         self.closed = now;
         self.is_acted_on = is_acted_on;
+        if self.is_appealed() {
+            self.appeal = if is_acted_on {
+                Appeal::Heeded
+            } else {
+                Appeal::Dismissed
+            };
+            self.appeal_closed = now;
+        }
+    }
+
+    /// Whoever made it appeals: it is open again, and nobody's.
+    pub fn reopen(&mut self) {
+        self.appeal = Appeal::Waiting;
+        self.appeal_closed = 0;
+        self.condition = Condition::Open;
+        self.moderator = (-1, String::new());
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Condition, Kind, Ticket};
+    use super::{Appeal, Condition, Kind, Ticket};
+
+    #[test]
+    fn closing_a_ticket_answers_an_appeal_and_nothing_else() {
+        let mut ticket = Ticket::default();
+        ticket.close(false, 5);
+        assert_eq!((ticket.appeal, ticket.appeal_closed), (Appeal::None, 0));
+        for (is_acted_on, right) in [(true, Appeal::Heeded), (false, Appeal::Dismissed)] {
+            ticket.reopen();
+            assert_eq!(ticket.condition, Condition::Open);
+            assert_eq!(ticket.moderator.0, -1);
+            ticket.close(is_acted_on, 9);
+            assert_eq!((ticket.appeal, ticket.appeal_closed), (right, 9));
+            assert_eq!(Appeal::numbered(right.number()), right);
+        }
+    }
 
     #[test]
     fn a_ticket_is_never_older_than_the_client_can_count() {

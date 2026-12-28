@@ -33,7 +33,7 @@ pub struct Endowment {
     pub effect: i32,
     /// How many seconds it lasts once they wear it, or zero for good.
     pub lasts: i32,
-    /// The box it is in, which is used up. They do not get it if they have it already.
+    /// The box it is in, which is used up. They only wear that one, and it is not among theirs.
     pub from: Option<ItemId>,
 }
 
@@ -205,7 +205,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The hotel has seen to it: somebody has an effect, and wears it for so many seconds or until they do not. The
-    /// box it was in is empty, and gone in a moment.
+    /// box it was in is empty, and gone in a moment. It stays shut if they cannot wear that now, as on a horse.
     pub(super) fn endow(&mut self, visit: VisitId, endowment: Endowment) {
         let Endowment {
             effect,
@@ -214,6 +214,14 @@ impl<C: Client> Room<C> {
         } = endowment;
         self.give(Who::Visitor(visit), Goods::Effect, effect, cycles_of(lasts));
         if let Some(id) = from.filter(|&id| self.is_being_used_up(id)) {
+            let wears = self.visitor(visit).map(|visitor| visitor.bearing.effect());
+            if wears != Some(effect) {
+                self.spent(id, false);
+                self.ledger
+                    .enter(Entry::Objected(visit, Objection::EffectNotNow));
+                return;
+            }
+            self.ledger.enter(Entry::Discarded(id));
             self.ground.arrangement.set_state(id, OPEN.to_owned());
             self.show_state(id);
             self.clear_away_later(id);

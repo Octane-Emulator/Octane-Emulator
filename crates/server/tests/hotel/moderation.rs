@@ -6,7 +6,7 @@ use polaris_protocol::{PacketReader, PacketWriter};
 use polaris_server::house::House;
 use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{
-    Condition, Handling, Heading, Kind, Line, Manual, Preset, Step, Ticket, Topic,
+    Appeal, Condition, Handling, Heading, Kind, Line, Manual, Preset, Step, Ticket, Topic,
 };
 
 use crate::guilds::{ask, enter, house};
@@ -31,6 +31,7 @@ const GONE: u16 = 3192;
 const TICKET: u16 = 3609;
 const CALL_TAKEN: u16 = 3635;
 const ALERT: u16 = 3801;
+const CAUTION: u16 = 1890;
 const DISMISSED: u16 = 4000;
 const BANNED: u16 = 9471;
 
@@ -410,4 +411,124 @@ async fn a_word_that_is_to_be_reported_is() {
     let call = world.change(|tables| tables.calls[0].clone());
     assert_eq!(call.sender.1, "Automatic WordFilter");
     assert_eq!((call.reported.0, &*call.text), (7, "a scam"));
+}
+
+#[tokio::test]
+async fn what_somebody_appeals_against_is_back_with_the_moderators() {
+    let world = World::open(house(), watched).await;
+    let mut caller = world.log_in(7).await;
+    let mut staff = world.log_in(8).await;
+    caller.say(1691, report(2, 1)).await;
+    staff.until(TICKET).await;
+    ask(&mut staff, 15, &[1, 1]).await;
+    // It is of no use, they say.
+    ask(&mut staff, 2067, &[1, 1, 1]).await;
+    assert_eq!(number(&caller.until(CLOSED).await), 1);
+    staff.until(GONE).await;
+
+    ask(&mut caller, 3063, &[1]).await;
+    let back = staff.until(TICKET).await;
+    assert_eq!(number(&back), 1);
+    assert!(String::from_utf8_lossy(&back).contains("[Appeal] Help me"));
+    // It does not keep them from calling for help about something else.
+    tokio::time::sleep(PAUSE).await;
+    caller.say(1691, report(3, 1)).await;
+    assert_eq!(number(&staff.until(TICKET).await), 2);
+
+    ask(&mut staff, 15, &[1, 1]).await;
+    ask(&mut staff, 2067, &[3, 1, 1]).await;
+    staff.until(GONE).await;
+    world
+        .wait_for(|tables| {
+            let call = &tables.calls[0];
+            (call.condition, call.appeal) == (Condition::Closed, Appeal::Heeded)
+        })
+        .await;
+}
+
+/// User 7 is banned for ever by user 8, in this way.
+async fn banned_for_ever(way: i32, machine: &'static str) -> World {
+    let world = World::open(house(), watched).await;
+    let mut guest = world.log_in(7).await;
+    guest
+        .say(2490, |body| body.write_string(machine).unwrap())
+        .await;
+    let mut staff = world.log_in(8).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    staff
+        .say(2766, |body| {
+            body.write_i32(7);
+            body.write_string("Out").unwrap();
+            body.write_i32(1);
+            body.write_i32(way);
+            body.write_bool(false);
+        })
+        .await;
+    assert!(is_done(&staff.until(RESULT).await));
+    guest.until(BANNED).await;
+    world
+}
+
+#[tokio::test]
+async fn a_ban_for_ever_is_for_the_computer_if_it_is_known() {
+    let cases = [
+        (6, "known", "machine"),
+        (6, "", "account"),
+        (106, "known", "account"),
+    ];
+    for (way, machine, right) in cases {
+        let world = banned_for_ever(way, machine).await;
+        let right = format!("7 banned by {right} by 8");
+        world
+            .wait_for(|tables| {
+                tables
+                    .watch_book
+                    .iter()
+                    .any(|note| note.starts_with(&right))
+            })
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn a_warning_can_lead_to_the_rules_of_the_hotel() {
+    let mut house = house();
+    house.watch.opens_rules = true;
+    let world = World::open(house, watched).await;
+    let mut guest = world.log_in(7).await;
+    let mut staff = world.log_in(8).await;
+    staff.say(229, order(7)).await;
+    let told = guest.until(CAUTION).await;
+    let mut told = PacketReader::new(&told);
+    assert_eq!(told.read_string().unwrap(), "Enough");
+    assert_eq!(told.read_string().unwrap(), "");
+}
+
+#[tokio::test]
+async fn a_trade_lock_ends_in_a_hotel_without_steps_too() {
+    let world = World::open(house(), |tables| {
+        watched(tables);
+        let long_ago = Sanction {
+            id: 1,
+            level: 1,
+            counts_until: 100,
+            trade_locked_until: 100,
+            ..Sanction::default()
+        };
+        with(tables, 7, |account| {
+            account.may_trade = false;
+            account.sanctions = vec![long_ago.clone()];
+        });
+        tables.sanctions.push((7, long_ago));
+    })
+    .await;
+    let _free = world.log_in(7).await;
+    world
+        .wait_for(|tables| {
+            let (_, last) = &tables.sanctions[0];
+            // Nobody is on probation there, so that is left as it is.
+            (last.counts_until, last.trade_locked_until) == (100, 0)
+                && tables.traders.get(&7) == Some(&true)
+        })
+        .await;
 }

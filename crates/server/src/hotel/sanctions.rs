@@ -272,7 +272,20 @@ impl Hotel {
                     Term::Seconds(seconds) => seconds,
                     Term::ForEver => i32::try_from(now.seconds()).unwrap_or(i32::MAX),
                 };
-                self.banish(by, whom, &order.text, seconds, order.topic, now);
+                let order = (order.text.as_str(), seconds, order.topic);
+                self.banish(by, whom, order, Reach::Account, now);
+                (true, Penalty::Ban.name())
+            }
+            Pick::BanComputer => {
+                let seconds = i32::try_from(now.seconds()).unwrap_or(i32::MAX);
+                // Where it is not known which one that is, others only share an address with them.
+                let reach = if self.computer_of(&whom).is_empty() {
+                    Reach::Account
+                } else {
+                    Reach::Machine
+                };
+                let order = (order.text.as_str(), seconds, order.topic);
+                self.banish(by, whom, order, reach, now);
                 (true, Penalty::Ban.name())
             }
             Pick::TradeLock(seconds) => {
@@ -298,7 +311,8 @@ impl Hotel {
                 Penalty::Warning => self.warn(by, user, &text, now),
                 Penalty::Mute => self.mute_somebody(by, user, &text, measure.hours, now),
                 Penalty::Ban => {
-                    self.banish(by, whom, &text, measure.seconds(), order.topic, now);
+                    let order = (text.as_str(), measure.seconds(), order.topic);
+                    self.banish(by, whom, order, Reach::Account, now);
                     true
                 }
             };
@@ -313,7 +327,8 @@ impl Hotel {
         });
         match measure.penalty {
             Penalty::Ban => {
-                self.banish(by, whom, &text, measure.seconds(), order.topic, now);
+                let order = (text.as_str(), measure.seconds(), order.topic);
+                self.banish(by, whom, order, Reach::Account, now);
                 return true;
             }
             Penalty::Mute => {
@@ -331,7 +346,11 @@ impl Hotel {
             }
             Penalty::Warning => {}
         }
-        self.tell_user(user, &text);
+        if measure.penalty == Penalty::Warning {
+            self.tell_warning(user, &text);
+        } else {
+            self.tell_user(user, &text);
+        }
         self.write_caution(by, user, measure.penalty, &text, measure.hours, now);
         true
     }
@@ -343,11 +362,20 @@ impl Hotel {
         }
     }
 
+    /// Warns somebody, if they are here. Their client may show them the rules of the hotel once they have read it.
+    fn tell_warning(&self, user: i32, text: &str) {
+        if !self.house.watch.opens_rules {
+            self.tell_user(user, text);
+        } else if let Some(&id) = self.connections.get(&user) {
+            self.tell(id, packet::caution_with(text, ""));
+        }
+    }
+
     fn warn(&self, by: &Staff, user: i32, text: &str, now: Moment) -> bool {
         if !self.connections.contains_key(&user) {
             return false;
         }
-        self.tell_user(user, text);
+        self.tell_warning(user, text);
         self.write_caution(by, user, Penalty::Warning, text, 0, now);
         true
     }
@@ -406,21 +434,30 @@ impl Hotel {
         });
     }
 
+    /// The computer somebody is at, or was last.
+    fn computer_of(&self, whom: &Subject) -> String {
+        let session = self.connections.get(&whom.user);
+        let session = session.and_then(|id| self.sessions.get(id));
+        session.map_or_else(
+            || whom.machine.clone(),
+            |session| session.caller.machine.clone(),
+        )
+    }
+
     /// Bans somebody because of what moderators have picked or what is due, and counts it.
     fn banish(
         &mut self,
         by: &Staff,
         whom: Subject,
-        reason: &str,
-        seconds: i32,
-        topic: i32,
+        (reason, seconds, topic): (&str, i32, i32),
+        reach: Reach,
         now: Moment,
     ) {
         self.count_up(whom.user, Tally::Bans);
         let verdict = Verdict {
             reason: reason.to_owned(),
             seconds,
-            reach: Reach::Account,
+            reach,
             topic,
         };
         self.ban((by.id, by.rank), whom, &verdict, now);
@@ -588,24 +625,25 @@ impl Hotel {
         if width > 0 && account.rank.holds(SUPPORT) {
             self.tell(id, packet::window(place));
         }
-        let Some(last) = sanctions.last().filter(|_| self.house.watch.has_steps) else {
+        let Some(last) = sanctions.last() else {
             return;
         };
+        let has_steps = self.house.watch.has_steps;
         let mut last = last.clone();
         let mut changed: Vec<Sanction> = Vec::new();
         let seconds = now.seconds();
 
-        if last.level > 0 && last.counts_until > seconds {
+        if has_steps && last.level > 0 && last.counts_until > seconds {
             let clock = Clock {
                 now: seconds,
                 timezone: &self.house.timezone,
             };
             self.tell(id, packet::standing(&self.watch.book, &sanctions, clock));
-        } else if last.level > 0 && last.counts_until != 0 {
+        } else if has_steps && last.level > 0 && last.counts_until != 0 {
             last.counts_until = 0;
         }
 
-        // The lock may be from before the last thing that was done to them.
+        // The lock may be from before the last thing that was done to them, and staff lock trading without steps too.
         let locked_until = sanctions
             .iter()
             .map(|sanction| sanction.trade_locked_until)
@@ -627,7 +665,7 @@ impl Hotel {
             self.let_trade(id, true);
         }
 
-        if last.is_mute && last.muted_until > 0 {
+        if has_steps && last.is_mute && last.muted_until > 0 {
             if last.muted_until <= seconds {
                 last.muted_until = 0;
             } else if let Some(session) = self.sessions.get_mut(&id) {

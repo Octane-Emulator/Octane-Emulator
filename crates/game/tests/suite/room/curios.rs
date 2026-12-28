@@ -166,6 +166,7 @@ fn a_box_with_an_effect_is_opened_once_by_its_owner_and_goes() {
     room.apply(Command::PickUp(visit, THING));
     ear.take();
     room.apply(Command::Endow(visit, endowment));
+    assert_eq!(pages.take_all(), [Entry::Discarded(THING)]);
     assert_eq!(shown(&mut room, &ear, 2), ["item 5 is 1", "picked up 5"]);
 
     // One that is there for a while only stays shut.

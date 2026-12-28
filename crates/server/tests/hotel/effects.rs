@@ -50,31 +50,70 @@ async fn open(client: &mut Client) {
 }
 
 #[tokio::test]
-async fn whoever_opens_a_box_has_the_effect_and_wears_it() {
+async fn whoever_opens_a_box_wears_the_effect_and_does_not_have_it() {
     let world = World::with(boxed(|_| {})).await;
     let mut one = world.log_in(1).await;
     open(&mut one).await;
-    let new = one.until(NEW).await;
-    let right = [44_i32, 0, i32::MAX].map(i32::to_be_bytes).concat();
-    assert_eq!(new, [&right[..], &[1]].concat());
-    let worn = one.until(WORN).await;
-    assert_eq!(worn, [0, 0, 0, 44, 0, 0, 0, 0, 1]);
+    let seen = one.until(SEEN).await;
+    assert_eq!(numbers(&seen)[1], 44);
     one.until(GONE).await;
-    world
-        .keeps(|tables| tables.effects.clone(), vec![(1, 44)])
-        .await;
     world.keeps(|tables| tables.furniture.len(), 0).await;
+    world.keeps(|tables| tables.effects.len(), 0).await;
 }
 
 #[tokio::test]
 async fn a_box_stays_shut_for_whoever_has_the_effect() {
-    let world = World::with(boxed(|tables| tables.effects.push((1, 44)))).await;
+    let has = |tables: &mut Tables| {
+        with(tables, 1, |account| {
+            account.effects = vec![owned(44, 0, -1, 1)];
+        });
+    };
+    let world = World::with(boxed(has)).await;
     let mut one = world.log_in(1).await;
     open(&mut one).await;
     let told = one.until(WHISPER).await;
     let told = String::from_utf8_lossy(&told);
     assert!(told.contains("so the box stays closed"), "{told}");
     world.keeps(|tables| tables.furniture.len(), 1).await;
+}
+
+/// User 1 has a whole totem in their room, with an effect for them.
+fn totem(tables: &mut Tables) {
+    let mut room = sample::room(1);
+    room.owner_id = 1;
+    tables.rooms.insert(1, room);
+    let pieces = [
+        (6, "totem_leg", "9"),
+        (7, "totem_head", "12"),
+        (5, "totem_planet", "1"),
+    ];
+    for ((id, kind, state), z) in pieces.into_iter().zip([0.0, 1.0, 2.0]) {
+        let mut article = sample::article(id);
+        let definition = Arc::make_mut(&mut article.definition);
+        definition.id = id;
+        definition.kind = Kind::named(kind);
+        tables.catalogue.push(article);
+        let mut item = sample::stored(id, 1);
+        item.article = id;
+        state.clone_into(&mut item.state);
+        (item.place.room, item.place.x, item.place.y) = (1, 2, 1);
+        item.place.z = z;
+        tables.furniture.insert(id, item);
+    }
+}
+
+#[tokio::test]
+async fn whoever_has_a_totem_has_its_effect_and_wears_it() {
+    let world = World::with(totem).await;
+    let mut one = world.log_in(1).await;
+    open(&mut one).await;
+    let new = one.until(NEW).await;
+    assert_eq!(numbers(&new[..8]), [25, 0]);
+    let worn = one.until(WORN).await;
+    assert_eq!(numbers(&worn[..8]), [25, 86_400]);
+    world
+        .keeps(|tables| tables.effects.clone(), vec![(1, 25)])
+        .await;
 }
 
 /// User 1 has a way out in their room, right in front of the door, which leads to room 2.

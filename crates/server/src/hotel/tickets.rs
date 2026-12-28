@@ -20,6 +20,9 @@ const ANSWERED_AFTER: Duration = Duration::from_secs(30);
 /// Whoever holds this hears what is for all the staff.
 const HEARS_ALERTS: &str = "cmd_staffalert";
 
+/// The topic of a call for help that nobody has made.
+const NOTICED: i32 = 28;
+
 const BULLYING: &str = "Bullying (the user is no longer in the reporter's room)";
 
 /// A call that is answered by itself, unless somebody takes it before.
@@ -174,11 +177,13 @@ impl Hotel {
         self.watch.calling.contains(&user)
     }
 
-    /// What somebody has called for help about that nobody has taken.
+    /// What somebody has called for help about that nobody has taken. What they have appealed against does not keep
+    /// them from calling for help once more.
     fn open_calls(&self, user: i32) -> Vec<&Ticket> {
         let tickets = self.watch.tickets.values();
         let mut open: Vec<&Ticket> = tickets
             .filter(|ticket| ticket.sender.0 == user && ticket.condition == Condition::Open)
+            .filter(|ticket| !ticket.is_appealed())
             .collect();
         open.sort_by_key(|ticket| ticket.id);
         open
@@ -270,6 +275,7 @@ impl Hotel {
         let by = (0, by.to_owned());
         let mut ticket = Ticket::new(Kind::AUTOMATIC, by, whom, now.seconds());
         ticket.text = text;
+        ticket.topic = NOTICED;
         self.desk.ask(
             WATCH,
             move |store| Ok(Some(file(store, ticket))),
@@ -550,8 +556,12 @@ impl Hotel {
         });
     }
 
-    /// Tells the staff that somebody does not agree with what became of a call for help.
-    pub(super) fn announce_appeal(&self, id: ConnectionId, ticket: i32) {
+    /// Somebody does not agree with what became of a call for help. It is back with the moderators, and all the staff
+    /// are told.
+    pub(super) fn appealed(&mut self, id: ConnectionId, ticket: Ticket, now: Moment) {
+        let number = ticket.id;
+        self.tell_watch(&ticket, now);
+        self.watch.tickets.insert(number, ticket);
         let Some(guest) = self.guest(id) else {
             return;
         };
@@ -563,7 +573,7 @@ impl Hotel {
                 "%username% appealed report #%id%.",
             )
             .replace("%username%", &guest.account.name)
-            .replace("%id%", &ticket.to_string());
+            .replace("%id%", &number.to_string());
         self.tell_holders(HEARS_ALERTS, &alert(&format!("{title}\r\n{text}")));
     }
 
