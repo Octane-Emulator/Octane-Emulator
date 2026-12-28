@@ -28,6 +28,7 @@ mod fixture;
 mod friends;
 mod games;
 mod guilds;
+mod handouts;
 mod housekeeping;
 mod letters;
 mod letting;

@@ -14,7 +14,6 @@ use crate::friend::packet as friend_packet;
 use crate::purse::{Booking, Currency};
 use crate::quest::{Completion, Pursuit, Quest, Rewards, packet};
 use crate::session::QuestRequest;
-use crate::shop::notice;
 use crate::store::StoreError;
 
 /// Somebody has completed a quest, and was to be rewarded for it.
@@ -296,7 +295,7 @@ impl Hotel {
             self.tell_balance(user, pay.currency, pay.amount);
         }
         if let Some(badge) = &rewards.badge {
-            self.tell(id, notice::badge(badge));
+            self.badge_here(id, badge, "");
         }
         if let Some(guest) = self.guest(id) {
             let pursuits = &guest.account.quests;

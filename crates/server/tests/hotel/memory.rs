@@ -38,6 +38,7 @@ use polaris_server::guild::badge::Part;
 use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
+use polaris_server::handout::Claim;
 use polaris_server::housekeeping::records::Permission;
 use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::market::{
@@ -257,6 +258,12 @@ pub(crate) struct Tables {
     pub(crate) blocked: Vec<(i32, i32)>,
     /// The badges users have.
     pub(crate) badges: Vec<(i32, String)>,
+    /// Where the badges are worn that are, by their numbers, which count the ones above from 1.
+    pub(crate) pinned: HashMap<i32, i32>,
+    /// Who has won what out of boxes: the box, who, which prize, and when.
+    pub(crate) won: Vec<(i32, i32, Claim)>,
+    /// The respect and the points for what they have achieved that users got.
+    pub(crate) praise: Vec<(i32, i32, i32)>,
     /// Everything that was sold.
     pub(crate) orders: Vec<Order>,
     pub(crate) memberships: HashMap<i32, Membership>,
@@ -415,12 +422,8 @@ impl Tables {
                 }
             }
             Good::Badge(code) => {
-                self.badges.push((order.user, code.clone()));
-                receipt.badges.push(NewBadge {
-                    id: self.badges.len().try_into().unwrap(),
-                    code: code.clone(),
-                    owners: 1,
-                });
+                let badge = self.badge(order.user, code);
+                receipt.badges.push(badge);
             }
             Good::Effect(effect) => receipt.effects.push(*effect),
             Good::Bot { name, .. } => {
@@ -440,6 +443,16 @@ impl Tables {
                 self.shelter(pet.clone(), 0, 0, 0);
                 receipt.pets.push(pet);
             }
+        }
+    }
+
+    /// Somebody has one more badge.
+    pub(crate) fn badge(&mut self, user: i32, code: &str) -> NewBadge {
+        self.badges.push((user, code.to_owned()));
+        NewBadge {
+            id: self.badges.len().try_into().unwrap(),
+            code: code.to_owned(),
+            owners: 1,
         }
     }
 
@@ -600,6 +613,7 @@ impl Store for Memory {
         let Some(mut account) = tables.tickets.remove(ticket.as_str()) else {
             return Ok(Login::UnknownTicket);
         };
+        account.badges = crate::handout_memory::badges(&tables, account.id);
         tables.achieved.look_up(account.id, &mut account.progress);
         drop(tables);
         Ok(match self.ban(account.id, caller, 0)? {

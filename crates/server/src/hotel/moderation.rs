@@ -48,6 +48,18 @@ pub(super) struct Watch {
     pub(super) answers: VecDeque<Answering>,
 }
 
+impl Watch {
+    /// One that goes by this, with these calls to see to.
+    pub(super) fn new(book: Handbook, tickets: Vec<Ticket>) -> Self {
+        let tickets = tickets.into_iter().map(|ticket| (ticket.id, ticket));
+        Self {
+            book,
+            tickets: tickets.collect(),
+            ..Self::default()
+        }
+    }
+}
+
 /// Something that has been looked up for somebody.
 #[derive(Debug)]
 pub enum Sight {

@@ -27,6 +27,7 @@ pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
 use crate::achievement::{Achievement, Advance, Due, Step};
+use crate::badge::records::BadgeRecords;
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
 use crate::camera::{Exposure, Purchase};
@@ -49,6 +50,7 @@ use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
+use crate::handout::records::PrizeRecords;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::link::{Endpoint, Networks};
 use crate::market::{
@@ -137,6 +139,8 @@ pub trait Store:
     + ModerationRecords
     + HousekeepingRecords
     + ReceptionRecords
+    + BadgeRecords
+    + PrizeRecords
     + RconRecords
     + BountyRecords
     + Send

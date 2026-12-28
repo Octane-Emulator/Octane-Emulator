@@ -8,6 +8,7 @@ use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Promise
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::activity;
+use super::badges::{self, BadgeRequest};
 use super::camera::{self, CameraRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
@@ -126,6 +127,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             moderation::pause_after(header),
             regime::pause_after(header),
             wired::pause_after(header),
+            badges::pause_after(header),
             friends::pause_after(header),
             letters::pause_after(header),
             estate::pause_after(header),
@@ -326,6 +328,8 @@ pub enum Request {
     Club(ClubRequest),
     /// Something about money.
     Money(MoneyRequest),
+    /// About badges.
+    Badges(BadgeRequest),
     /// It wants something for its navigator.
     Navigator(NavigatorRequest),
     /// It is going.
@@ -542,6 +546,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = ShopRequest::read(header, body)? {
         return Ok(Some(Request::Shop(request)));
+    }
+    if let Some(request) = BadgeRequest::read(header, body)? {
+        return Ok(Some(Request::Badges(request)));
     }
     if let Some(request) = MoneyRequest::read(header, body)? {
         return Ok(Some(Request::Money(request)));

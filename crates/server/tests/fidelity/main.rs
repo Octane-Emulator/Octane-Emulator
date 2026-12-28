@@ -29,6 +29,7 @@ mod friends;
 mod gates;
 mod gifts;
 mod guilds;
+mod handouts;
 mod housekeeping;
 mod inventory;
 mod market;

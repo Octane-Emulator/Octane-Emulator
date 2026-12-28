@@ -252,7 +252,10 @@ impl Hotel {
                 .err();
                 Ok(cleared)
             },
-            move |cleared| Message::RoomDeleted { room, cleared },
+            move |cleared| Message::RoomDeleted {
+                room,
+                cleared: Box::new(cleared),
+            },
         );
     }
 

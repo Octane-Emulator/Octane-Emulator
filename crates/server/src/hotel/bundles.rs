@@ -192,7 +192,7 @@ impl Hotel {
                 self.settle_price(id, paid);
                 self.tell(id, packet::bought(page, room, &name, &sale.name));
                 self.tell(id, notice::done());
-                self.tell_badges(id, &badges);
+                self.hand_badges(id, &badges);
             }
             Ok(Sold::TooMany(count)) => {
                 self.tell(id, may_create(count, sale.most));
@@ -211,13 +211,13 @@ impl Hotel {
         }
     }
 
-    fn tell_badges(&self, id: ConnectionId, badges: &[NewBadge]) {
+    fn hand_badges(&mut self, id: ConnectionId, badges: &[NewBadge]) {
         let received = self.texts.say(
             "commands.generic.cmd_badge.received",
             "Yahoooo! You've received a badge!",
         );
         for badge in badges {
-            self.tell(id, notice::badge(badge));
+            self.badge_here(id, badge, "");
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }
     }

@@ -207,18 +207,18 @@ fn bots_say_what_somebody_has_in_their_pocket() {
         vec![robbie(at(3, 0))],
     );
     let ear = Ear::default();
-    let pocket = std::sync::Arc::new(Pocket::default());
+    let pocket = std::sync::Arc::new(Pocket::new(5, 5));
     let mut guest = arrival(2, 2, &ear);
     guest.pocket = std::sync::Arc::clone(&pocket);
     stage.room.apply(Command::Enter(Box::new(guest)));
     ear.take();
 
-    pocket.count_credits(70);
-    pocket.count_duckets(80);
-    pocket.count_points(90);
+    pocket.count(-1, 70);
+    pocket.count(0, 80);
+    pocket.count(5, 90);
     stage.say(VisitId::new(2), "go");
     assert_eq!(told(&ear), ["0 says 70/80/90", "1 says go"]);
-    pocket.count_credits(1);
+    pocket.count(-1, 1);
     tick(&mut stage.room);
     stage.say(VisitId::new(2), "go");
     assert_eq!(told(&ear), ["0 says 1/80/90", "1 says go"]);

@@ -69,7 +69,7 @@ fn set_to(message: &'static str) -> impl FnOnce(&mut Tables) {
 }
 
 /// Sends in a form for a box, once it is long enough after the last.
-async fn set(client: &mut Client, header: u16, id: i32, numbers: &[i32], text: &str) {
+pub(crate) async fn set(client: &mut Client, header: u16, id: i32, numbers: &[i32], text: &str) {
     tokio::time::sleep(Duration::from_millis(210)).await;
     client
         .say(header, |body| {

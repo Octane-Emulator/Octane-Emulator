@@ -31,7 +31,7 @@ pub use room::{
     Encounter, End, Endowment, Entry, Errand, ExactSpot, Feat, FeatRules, Force, FreezeRules, Gear,
     Goal, Handling, Held, IdleChoice, IdleRules, Jukebox, Keeper, Keys, Lead, Lease, Ledger, Level,
     Licence, Line, LinkRules, LinkStanding, LinkWish, Loan, MusicOrder, MusicRules, Naming, Needs,
-    Objection, Order, Pad, Pair, Placement, Plant, PlantRules, Playlist, Playlists, Pocket,
+    Objection, Order, Pad, Pair, Pinned, Placement, Plant, PlantRules, Playlist, Playlists, Pocket,
     Presence, Profile, PromiseWish, Purpose, Question, Results, Rights, RollerRules, Room, Score,
     ScreenOrder, Settings, SharedNews, Shipment, Shove, Space, Step, Survey, Sway, TableEntry,
     Talker, Told, Tool, Understanding, Unpacked, VariableEntry, Video, VisitId, Voice,

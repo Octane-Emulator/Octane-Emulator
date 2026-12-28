@@ -10,6 +10,7 @@
 
 mod achievements;
 mod adorning;
+mod badges;
 mod belongings;
 mod bots;
 mod bundles;
@@ -34,6 +35,7 @@ mod friends;
 mod furniture;
 mod gifts;
 mod guilds;
+mod handouts;
 mod horses;
 mod housekeeping;
 mod invitations;
@@ -80,9 +82,10 @@ mod wired;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use commons::Commons;
+pub use links::LinkAsker;
 use links::Switchboard;
 use polaris_game::furniture::wired::Neighbour;
 use polaris_game::room::bot::Serve;
@@ -96,6 +99,7 @@ use polaris_session::{ConnectionLimits, Visitor};
 
 use crate::account::{Ban, Ranks};
 use crate::achievement::Achievements;
+use crate::badge::Tally;
 use crate::bot::Visitor as Caller;
 use crate::camera::Takes;
 use crate::camera::darkroom::Darkroom;
@@ -140,6 +144,7 @@ pub use belongings::Belongings;
 pub use command::Trader;
 pub use estate::Cleared;
 use friends::Searches;
+pub(crate) use handouts::Handouts;
 use housekeeping::Office;
 pub use housekeeping::Rest;
 pub use letters::Answer;
@@ -223,21 +228,10 @@ pub enum Message {
         /// Which connection.
         id: ConnectionId,
         /// What they have.
-        belongings: Result<Belongings, StoreError>,
+        belongings: Result<Box<Belongings>, StoreError>,
     },
     /// What somebody wanted with a Link has been seen to.
-    WishGranted {
-        /// Which connection.
-        id: ConnectionId,
-        /// Who wanted it.
-        user: i32,
-        /// The room they were in.
-        room: i32,
-        /// The Link.
-        link: ItemId,
-        /// What has become of it.
-        granted: Result<Box<Granted>, StoreError>,
-    },
+    WishGranted(LinkAsker, Result<Box<Granted>, StoreError>),
     /// The networks and Links of somebody have been looked up again.
     NetworksRead {
         /// Whose.
@@ -319,7 +313,7 @@ pub enum Message {
         /// Which room it was.
         room: i32,
         /// What came of it.
-        cleared: Result<Cleared, StoreError>,
+        cleared: Box<Result<Cleared, StoreError>>,
     },
     /// A change to a room has been written down, if it could be.
     RoomChanged {
@@ -468,6 +462,10 @@ pub enum Message {
     Member(member::News),
     /// Something has become of a code somebody has handed in.
     Voucher(voucher::News),
+    /// Something has become of somebody's badges.
+    Badges(badges::News),
+    /// Something has become of what a box gives.
+    Handout(Box<handouts::News>),
     /// Something has become of a room that is sold.
     Bundle(Box<bundles::News>),
     /// Something has come of what somebody asked about groups, if anything has.
@@ -544,6 +542,12 @@ impl Moment {
     const fn seconds(self) -> i64 {
         self.millis.div_euclid(1000)
     }
+}
+
+/// When so much time from now has gone by.
+fn after(time: Duration) -> Instant {
+    let now = Instant::now();
+    now.checked_add(time).unwrap_or(now)
 }
 
 /// What the hotel is to do next.
@@ -661,6 +665,10 @@ pub struct Hotel {
     tries: PasswordTries,
     searches: Searches,
     brought_along: BroughtAlong,
+    /// How many people have each badge.
+    badge_tally: Tally,
+    /// What boxes are giving people.
+    handouts: Handouts,
     /// Who waits for a place in which room.
     lines: Lines,
     /// When it is looked in which rooms whether those came for whom a place was held, soonest first.
@@ -712,15 +720,7 @@ impl Hotel {
             studio: Studio::open(house.drawings.clone())?,
             darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
-            watch: Watch {
-                book: Handbook::new(knowledge.manual),
-                tickets: knowledge
-                    .tickets
-                    .into_iter()
-                    .map(|ticket| (ticket.id, ticket))
-                    .collect(),
-                ..Watch::default()
-            },
+            watch: Watch::new(Handbook::new(knowledge.manual), knowledge.tickets),
             editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
             vocabulary: Vocabulary::new(&knowledge.texts),
             texts: knowledge.texts,
@@ -776,19 +776,17 @@ impl Hotel {
             tries: PasswordTries::default(),
             searches: Searches::new(),
             brought_along: BroughtAlong::new(),
+            badge_tally: Tally::default(),
+            handouts: Handouts::default(),
             turns: VecDeque::new(),
             switchboard: Switchboard::default(),
             commons: Commons::default(),
             next_visit: 0,
             next_lookup: 0,
             opened_at: Instant::now(),
-            cleans_at: Instant::now()
-                .checked_add(BETWEEN_CLEANINGS)
-                .unwrap_or_else(Instant::now),
+            cleans_at: after(BETWEEN_CLEANINGS),
             effects_at: None,
-            rents_at: Instant::now()
-                .checked_add(renting::BETWEEN_LOOKS)
-                .unwrap_or_else(Instant::now),
+            rents_at: after(renting::BETWEEN_LOOKS),
             closes_at: None,
             raffles: HashMap::new(),
             clubs_at: None,
@@ -835,6 +833,16 @@ impl Hotel {
         // What was done in them up to the end counts.
         for message in messages.try_iter() {
             match message {
+                Message::Entered {
+                    entry: Entry::Granted(visit, boon),
+                    ..
+                } => {
+                    if let Some(visit) = self.visits.get(&visit) {
+                        let diamonds = self.house.money.diamonds;
+                        self.handouts
+                            .give_last(&self.desk, visit.user, boon, diamonds);
+                    }
+                }
                 Message::Entered { room, entry } => {
                     ledger::write_down(&self.desk, &mut self.commons.written, room, &entry);
                 }
@@ -846,6 +854,7 @@ impl Hotel {
                 _ => {}
             }
         }
+        self.handouts.write_rest(&self.desk);
         // The desk goes last, and only when everything it was given has been written down.
     }
 
@@ -894,13 +903,7 @@ impl Hotel {
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
-            Message::WishGranted {
-                id,
-                user,
-                room,
-                link,
-                granted,
-            } => self.wish_granted(id, user, (room, link), granted),
+            Message::WishGranted(by, granted) => self.wish_granted(by, granted),
             Message::NetworksRead { user, networks } => self.networks_read(user, networks),
             Message::LoanFound { room, asked, loan } => self.loan_found(room, &asked, loan, now),
             Message::NeighboursFound { room, neighbours } => {
@@ -915,7 +918,7 @@ impl Hotel {
             }
             Message::RoomsCounted { id, count, most } => self.rooms_counted(id, count, most),
             Message::RoomFounded { id, founding } => self.room_founded(id, founding, now),
-            Message::RoomDeleted { room, cleared } => self.room_deleted(room, cleared, now),
+            Message::RoomDeleted { room, cleared } => self.room_deleted(room, *cleared, now),
             Message::RoomChanged {
                 id,
                 change,
@@ -971,6 +974,8 @@ impl Hotel {
             Message::Camera(id, news) => self.camera_moved(id, *news, now),
             Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
+            Message::Badges(news) => self.badges_moved(news),
+            Message::Handout(news) => self.prize_moved(*news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
             Message::TraderFound(trader, them) => self.trader_found(&trader, them),
             Message::Traded { trade, verdict } => self.traded(&trade, verdict),
@@ -1157,6 +1162,7 @@ impl Hotel {
             Request::Shop(request) => self.serve_shop(id, request, now),
             Request::Trade(request) => self.see_to_trade(id, request, now),
             Request::Money(request) => self.see_to_money(id, request),
+            Request::Badges(request) => self.see_to_badges(id, request),
             Request::Navigator(request) => self.navigate(id, request, now),
         }
     }

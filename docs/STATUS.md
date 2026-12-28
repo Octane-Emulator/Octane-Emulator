@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 431 | 719 | 60% |
+| Requests of a client that are read | 434 | 719 | 60% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 155 | 327 | 47% |
+| Wired boxes | 176 | 327 | 54% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2421 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2448 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -65,8 +65,8 @@ There are 2421 tests. Those named `fidelity` hold the Rust to what the emulator'
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 20 | 45 |
-| 🟡 | Effects | 48 | 123 |
-| 🟡 | Conditions | 27 | 90 |
+| 🟡 | Effects | 57 | 123 |
+| 🟡 | Conditions | 39 | 90 |
 | 🟡 | Extras | 40 | 49 |
 | ✅ | Selectors | 20 | 20 |
 
@@ -84,11 +84,12 @@ room to another, and their owners put them on networks in a window of its own. T
 and the texts of one another. A variable can be a whole table of numbers, whose rows boxes put in, take out, search and
 mark. It can go by another name, or be whichever one is called for, and bars, numbers and icons beside people and furniture
 show what it is. Bots walk, talk, dance, bring things and go after people as boxes tell them, and pets walk to furniture.
+People get badges, money, respect and prizes out of boxes, and conditions ask what they have.
 
 Still to come, in this order:
 
-1. games and scores
-2. rewards and chests
+1. chests and contracts
+2. games and scores
 3. the creator tools
 
 ## What comes next

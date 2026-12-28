@@ -3,7 +3,7 @@
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::{Achievement, Achievements, Badge, Level, Progress, Worn, plain_name};
-use crate::shop::notice::rarity;
+use crate::badge::packet::rarity;
 
 const ALL: Header = Header::new(305);
 const REACHED: Header = Header::new(806);

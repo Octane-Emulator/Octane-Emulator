@@ -174,7 +174,7 @@ impl Hotel {
             "Yahoooo! You've received a badge!",
         );
         for badge in &receipt.badges {
-            self.tell(id, notice::badge_from(badge, GIVER));
+            self.badge_here(id, badge, GIVER);
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }

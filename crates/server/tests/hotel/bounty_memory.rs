@@ -76,6 +76,7 @@ impl BountyRecords for Memory {
 
     fn add_score(&self, user: i32, points: i32) -> Result<Option<i32>, StoreError> {
         let mut tables = self.tables()?;
+        tables.praise.push((user, 0, points));
         let score = tables.achieved.scores.entry(user).or_insert(0);
         *score += points;
         Ok(Some(*score))

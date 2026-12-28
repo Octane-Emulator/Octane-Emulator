@@ -10,6 +10,8 @@ use crate::account::Allowance;
 pub struct MoneyCare {
     /// The currency meant when nobody says which.
     pub primary: Currency,
+    /// The one that is called diamonds.
+    pub diamonds: Currency,
     /// The currencies clients are told of, as they are written down.
     pub shown: Vec<String>,
     /// What people call currencies, and the number of each.
@@ -64,6 +66,7 @@ impl MoneyCare {
 impl Default for MoneyCare {
     fn default() -> Self {
         Self {
+            diamonds: Currency::DIAMONDS,
             primary: Currency::DUCKETS,
             shown: Vec::new(),
             names: Vec::new(),

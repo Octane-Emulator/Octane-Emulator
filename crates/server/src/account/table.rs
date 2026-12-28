@@ -9,6 +9,7 @@ use polaris_session::Ticket;
 
 use super::{Account, Allowance, Ban, Grant, Preferences, Privacy, Rank, Ranks, Respect, Volumes};
 use crate::achievement::{Progress, table as achievements};
+use crate::badge::{Badge, table as badges};
 use crate::chat::{ChatRecord, table as chat};
 use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
@@ -131,6 +132,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
+    let badges = badges::of(conn, user, rank.id)?;
     let wardrobe = Wardrobe {
         clothing: clothing::of(conn, user)?,
         parts: collectibles::parts(conn, user)?,
@@ -148,6 +150,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         rank,
         favourites,
         wardrobe,
+        badges,
         recipes: crafts::found_by(conn, user)?,
         navigator,
         chat,
@@ -308,6 +311,8 @@ struct Known {
     purse: Purse,
     rank: Rank,
     favourites: Vec<i32>,
+    /// The clothing they have that is sold, and their effects.
+    badges: Vec<Badge>,
     wardrobe: Wardrobe,
     /// The recipes they have found out.
     recipes: Vec<i32>,
@@ -331,6 +336,7 @@ fn account(
         purse,
         rank,
         favourites,
+        badges,
         wardrobe:
             Wardrobe {
                 clothing,
@@ -367,6 +373,7 @@ fn account(
         collected_parts,
         recipes,
         effects,
+        badges,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {
             background: row.get("background_id")?,

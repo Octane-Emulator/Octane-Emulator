@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::furniture::ItemId;
-use crate::furniture::wired::{Family, Form, Neighbour, Offer};
+use crate::furniture::wired::{Family, Form, Neighbour, Offer, Raffle};
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::{Delivery, LinkWish, Loan, SharedNews};
 use crate::room::{Command, Room};
@@ -41,6 +41,8 @@ pub enum WiredCommand {
     ConnectLinks(i32, Vec<ItemId>),
     /// Something comes out of a Link.
     Deliver(Box<Delivery>),
+    /// Somebody has won something out of a box, which was set to this.
+    CountPrize(ItemId, Box<Raffle>),
 }
 
 impl<C> From<WiredCommand> for Command<C> {
@@ -53,6 +55,7 @@ impl<C: Client> Room<C> {
     /// Does what is asked of the wired in the room.
     pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
         match command {
+            WiredCommand::CountPrize(id, raffle) => self.count_prize(id, &raffle),
             WiredCommand::HearCommand(visit, text) => self.say_to_wired(visit, &text),
             WiredCommand::OpenBox(visit, item) => self.open_box(visit, item),
             WiredCommand::SetBox(visit, item, family, form) => {

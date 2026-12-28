@@ -3,6 +3,7 @@
 pub mod packet;
 
 mod activity;
+mod badges;
 mod camera;
 mod club;
 mod collectibles;
@@ -42,14 +43,16 @@ mod wired;
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
+use std::sync::Arc;
 use std::time::Instant;
 
 use polaris_game::room::pet::Words;
-use polaris_game::{Bot, Item, ItemId, Pet, Rights, Understanding, VisitId};
+use polaris_game::{Bot, Item, ItemId, Pet, Pinned, Pocket, Rights, Understanding, VisitId};
 use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
 
+pub use badges::BadgeRequest;
 pub use camera::CameraRequest;
 pub use club::ClubRequest;
 pub use collectibles::CollectibleRequest;
@@ -88,11 +91,14 @@ pub use wheel::WheelRequest;
 pub use wired::WiredRequest;
 
 use crate::account::Account;
+use crate::badge::{Badge, is_same};
 use crate::camera::Album;
 use crate::chat::Pace;
 use crate::effect::Closet;
+use crate::hotel::Handouts;
 use crate::inventory::Inventory;
 use crate::market::Stall;
+use crate::purse::MoneyCare;
 use crate::room::{RoomRecord, Standing, Surface};
 use crate::store::Caller;
 
@@ -229,6 +235,71 @@ impl Guest {
             came_at: 0,
             been_in: HashSet::new(),
         }
+    }
+
+    /// What a room goes by to say what they have, now and as long as they are there.
+    pub(crate) fn pocket(&mut self, care: &MoneyCare, coming: &Handouts) -> Arc<Pocket> {
+        let is_new = self.account.purse.shown_in().is_none();
+        let pocket = self.account.purse.pocket(care.primary, care.diamonds);
+        if is_new {
+            coming.announce(self.account.id, &pocket);
+        }
+        self.furniture.show_in(&pocket);
+        self.pin_badges();
+        pocket
+    }
+
+    /// Has rooms know which badges they have and wear.
+    pub(crate) fn pin_badges(&self) {
+        if let Some(pocket) = self.account.purse.shown_in() {
+            pocket.pin(self.account.badges.iter().map(Pinned::from).collect());
+        }
+    }
+
+    /// These are the badges they have. Something may have become of some while they came in. Where they wear them they know
+    /// better themselves.
+    pub(crate) fn compare_badges(&mut self, mut badges: Vec<Badge>) {
+        for badge in &mut badges {
+            let mut known = self.account.badges.iter();
+            if let Some(known) = known.find(|known| known.id == badge.id) {
+                badge.slot = known.slot;
+            }
+        }
+        self.account.badges = badges;
+        self.pin_badges();
+    }
+
+    /// They have one more badge.
+    pub(crate) fn gain_badge(&mut self, badge: Badge) {
+        let badges = &mut self.account.badges;
+        badges.retain(|other| other.id != badge.id);
+        badges.push(badge);
+        self.pin_badges();
+    }
+
+    /// They have this badge in place of all like it.
+    pub(crate) fn replace_badges(&mut self, badge: Badge, is_like_it: impl Fn(&str) -> bool) {
+        let badges = &mut self.account.badges;
+        badges.retain(|other| other.id != badge.id && !is_like_it(&other.code));
+        badges.push(badge);
+        self.pin_badges();
+    }
+
+    /// They have a badge no longer. Says whether they had it.
+    pub(crate) fn lose_badge(&mut self, code: &str) -> bool {
+        let had = self.account.badges.len();
+        let badges = &mut self.account.badges;
+        badges.retain(|badge| !is_same(&badge.code, code));
+        self.pin_badges();
+        self.account.badges.len() < had
+    }
+
+    /// The badges they wear, by where they do.
+    pub(crate) fn worn_badges(&self) -> Vec<Badge> {
+        let worn = self.account.badges.iter().filter(|badge| badge.slot > 0);
+        let mut worn: Vec<Badge> = worn.cloned().collect();
+        worn.sort_by_key(|badge| badge.slot);
+        worn
     }
 
     /// Where in a room they are, if they are in one.

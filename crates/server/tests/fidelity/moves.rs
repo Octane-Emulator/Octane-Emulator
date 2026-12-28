@@ -1365,10 +1365,10 @@ fn remembered(entry: &VariableEntry) -> (Keeper, ItemId, String) {
 /// What somebody has in their pocket there.
 fn pocket(who: usize) -> Arc<Pocket> {
     let who = i32::try_from(who).unwrap();
-    let pocket = Pocket::default();
-    pocket.count_credits(70 + who);
-    pocket.count_duckets(80 + who);
-    pocket.count_points(90 + who);
+    let pocket = Pocket::new(5, 5);
+    pocket.count(-1, 70 + who);
+    pocket.count(0, 80 + who);
+    pocket.count(5, 90 + who);
     Arc::new(pocket)
 }
 

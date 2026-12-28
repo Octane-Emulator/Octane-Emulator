@@ -484,6 +484,7 @@ impl Hotel {
         self.commons.expect(room);
         let (catalogue, fauna) = (Arc::clone(&self.catalogue), self.fauna.clone());
         let songs = Arc::clone(&self.songs);
+        let limits = self.house.wired.limits;
         self.desk.ask(
             MOVABLES,
             move |store| {
@@ -496,7 +497,10 @@ impl Hotel {
                 let owners = link::owners(&arrangement);
                 let networks = owners.into_iter();
                 let networks = networks.map(|user| Ok((user, store.networks_of(user)?)));
-                let setups = wired::setups(&texts, &arrangement);
+                // What was set where boxes could give more gives no more here either.
+                let setups = wired::setups(&texts, &arrangement).into_iter();
+                let setups = setups.map(|(id, setup)| (id, setup.within(&limits)));
+                let setups: HashMap<_, _> = setups.collect();
                 let needs = Needs::of(room, setups.values());
                 let variables = store.variables_in(room)?.into_iter();
                 let variables = variables.map(|(keeper, id, held)| {
@@ -576,6 +580,8 @@ impl Hotel {
         (mut room, mut standing): (RoomRecord, Standing),
         now: Moment,
     ) {
+        // Boxes may ask what they have.
+        self.read_belongings_again(id, now);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -657,7 +663,7 @@ impl Hotel {
             keys: guest.account.keys(now.seconds()),
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
-            pocket: guest.account.purse.pocket(self.house.money.primary),
+            pocket: guest.pocket(&self.house.money, &self.handouts),
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
             muted_until: open.mutes.get(&user).copied().unwrap_or_default(),

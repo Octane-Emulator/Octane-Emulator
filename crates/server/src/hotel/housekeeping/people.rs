@@ -370,15 +370,19 @@ impl Hotel {
             return;
         };
         guest.closet.give_rank(rank.effect);
-        guest.account.rank = rank;
+        let before = std::mem::replace(&mut guest.account.rank, rank);
+        let has_lost_one = guest.lose_badge(&before.badge);
         if let Some(badge) = badge {
             let received = self.texts.say(
                 "commands.generic.cmd_badge.received",
                 "Yahoooo! You've received a badge!",
             );
-            self.tell(id, notice::badge(badge));
+            self.badge_here(id, badge, "");
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
+        }
+        if has_lost_one {
+            self.show_badges(id);
         }
         if let Some(account) = self.guest(id).map(|guest| &guest.account) {
             self.tell(id, account_packet::permissions(account, now.seconds()));

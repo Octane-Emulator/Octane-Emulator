@@ -13,8 +13,10 @@ use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::renting::let_rents_run;
+use super::voucher::Means;
 use super::{Hotel, Message, Moment};
 use crate::account::Account;
+use crate::badge;
 use crate::bot::packet as bot_packet;
 use crate::command::packet::{alert, closing};
 use crate::date::DateFormat;
@@ -410,7 +412,7 @@ impl Hotel {
         raffle: Option<Lots>,
         now: Moment,
     ) -> Option<Lots> {
-        let Some(mut order) = self.made_out(id, offer, (amount, text), false, now) else {
+        let Some(mut order) = self.made_out(id, offer, (amount, text), Means::Money, now) else {
             return raffle;
         };
         if !self.takes_copy(&mut order) {
@@ -453,7 +455,7 @@ impl Hotel {
         id: ConnectionId,
         offer: i32,
         (amount, text): (i32, &str),
-        is_free: bool,
+        by: Means,
         now: Moment,
     ) -> Option<Order> {
         let guest = self.guest(id)?;
@@ -464,7 +466,9 @@ impl Hotel {
         };
         let offer = self.shop.offer(Wing::Normal, offer)?;
         let record = &offer.record;
-        if guest.is_buying || self.has_too_much(id) {
+        // What is won does not wait for anything, and nothing waits for it.
+        let is_busy = guest.is_buying && by != Means::Luck;
+        if is_busy || self.has_too_much(id) {
             return refuse(Setback::Failure);
         }
         let is_in_club = account.is_in_club(now.seconds());
@@ -493,7 +497,7 @@ impl Hotel {
             credits > account.purse.amount(Currency::CREDITS),
             points > account.purse.amount(currency),
         );
-        if !is_free && (lacks.0 || lacks.1) {
+        if by == Means::Money && (lacks.0 || lacks.1) {
             self.tell(id, notice::too_poor(lacks.0, lacks.1, record.currency));
             return None;
         }
@@ -530,7 +534,7 @@ impl Hotel {
             points,
             currency,
             is_spared: is_spared(account),
-            is_free,
+            is_free: by != Means::Money,
             edition: None,
             daily: self.house.shop.daily.filter(|_| offer.is_limited()),
             rented_until: (rented_for > 0).then(|| now.seconds().saturating_add(rented_for)),
@@ -690,8 +694,14 @@ impl Hotel {
             "Yahoooo! You've received a badge!",
         );
         for badge in &receipt.badges {
-            packets.push(notice::badge(badge));
+            packets.push(badge::packet::new(badge));
             packets.push(notice::badge_notice(&badge.code, &received));
+        }
+        if let Some(guest) = self.guest_mut(id) {
+            receipt
+                .badges
+                .iter()
+                .for_each(|badge| guest.gain_badge(badge.into()));
         }
         for effect in &receipt.effects {
             if let Some(guest) = self.guest_mut(id) {

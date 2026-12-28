@@ -32,6 +32,7 @@
 
 pub mod account;
 pub mod achievement;
+pub mod badge;
 pub mod bot;
 pub mod bundle;
 pub mod camera;
@@ -49,6 +50,7 @@ pub mod friend;
 pub mod furniture;
 pub mod games;
 pub mod guild;
+pub mod handout;
 pub mod hotel;
 pub mod house;
 pub mod housekeeping;

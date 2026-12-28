@@ -160,6 +160,8 @@ impl<C: Client> Room<C> {
             | Deed::PutOn { .. }
             | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
             Deed::Cue(cue) => self.act_out(scene, cue),
+            Deed::Grant(gift) => self.grant(scene, gift),
+            Deed::Raffle(raffle) => self.draw_prizes(scene, id, raffle),
         }
         true
     }

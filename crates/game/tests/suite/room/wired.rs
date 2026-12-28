@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::{
-    Aspects, Beat, BoxKind, Check, Condition, Deed, Delay, Effect, Extra, Family, Form,
+    Aspects, Beat, Bounty, BoxKind, Check, Condition, Deed, Delay, Effect, Extra, Family, Form,
     FurniSource, Holder, Keyword, Lasting, Looks, Maker, Matching, Message, Picks, Quantifier,
     Setup, Snapshot, Tally, Trigger, UserSource, Watch,
 };
@@ -264,6 +264,7 @@ impl Stage {
             may_look: true,
             may_set: Sway::Everything,
             is_unkickable: false,
+            bounty: Bounty::Nothing,
         };
         self.room.apply(Command::Enter(Box::new(arrival)));
         ear.take();

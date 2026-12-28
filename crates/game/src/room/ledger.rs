@@ -19,7 +19,7 @@ use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
 use super::wired::{LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry};
-use crate::furniture::wired::{Family, Form, Offer, Setup};
+use crate::furniture::wired::{Boon, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
 
 /// Where a room reports what happens to the furniture, the bots and the pets in it.
@@ -129,6 +129,13 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// Wired gives somebody something of the hotel's, or takes it from them.
+    Granted(VisitId, Boon),
+    /// Somebody may win one of the prizes of a box. If they do, and there are only so many, the room is to be told with
+    /// [`WiredCommand::CountPrize`](super::WiredCommand::CountPrize).
+    Raffled(VisitId, ItemId, Box<Raffle>),
+    /// The prizes of a box are others now. Whoever has had some may have some again.
+    PrizesChanged(ItemId),
     /// Something got a variable that is for good, lost it, or it is another number now.
     Variable(VariableEntry),
     /// Somebody is in a teleporter, and the room does not know where it leads. It is answered with

@@ -9,7 +9,6 @@ use super::{Hotel, OpenRoom};
 use crate::poll::{Earned, Poll, Polls, Reply, packet};
 use crate::room::{RoomRecord, Standing};
 use crate::session::PollRequest;
-use crate::shop::notice;
 
 /// What somebody who comes in is asked: the poll of the room, unless they have answered it. `room` is how the database had it
 /// when it said whether they had.
@@ -80,7 +79,7 @@ impl Hotel {
                 Ok(None) => {}
                 Ok(Some(Earned::Before)) => hotel.tell(id, packet::earned(false)),
                 Ok(Some(Earned::Badge(badge))) => {
-                    hotel.tell(id, notice::badge(&badge));
+                    hotel.badge_here(id, &badge, "");
                     hotel.tell(id, packet::earned(true));
                 }
                 Err(error) => tracing::error!(user, %error, "an answer to a poll is lost"),

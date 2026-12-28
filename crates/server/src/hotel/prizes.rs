@@ -4,9 +4,10 @@ use polaris_game::room::pet::packet as pet_packet;
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment};
+use crate::badge;
 use crate::bot;
 use crate::furniture::packet::{BOT, PET, items_are_new, out_of_date, things_are_new};
-use crate::shop::{Receipt, notice};
+use crate::shop::Receipt;
 
 impl Hotel {
     /// Somebody has all of this from now on.
@@ -20,8 +21,11 @@ impl Hotel {
         for (currency, _, line) in &receipt.paid {
             guest.account.purse.settle(*currency, line);
         }
+        for badge in &receipt.badges {
+            guest.gain_badge(badge.into());
+        }
         let mut packets = Vec::new();
-        packets.extend(receipt.badges.iter().map(notice::badge));
+        packets.extend(receipt.badges.iter().map(badge::packet::new));
         for item in &items {
             packets.push(items_are_new([item.id].into_iter()));
         }
