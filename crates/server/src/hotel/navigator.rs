@@ -9,10 +9,10 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::account::packet::home_of;
-use crate::command::packet::forward;
+use crate::command::packet::{alert, forward};
 use crate::navigator::older::{self, Around, Listed, Older};
 use crate::navigator::{
-    Browser, MOST_SEARCHES, Results, Saved, Seeker, Shown, Window, browse, is_same, packet,
+    Browser, MOST_SEARCHES, Results, Saved, Seeker, Shelf, Shown, Window, browse, is_same, packet,
 };
 use crate::session::{Guest, NavigatorRequest, Stay};
 use crate::store::StoreError;
@@ -51,6 +51,7 @@ impl Hotel {
             NavigatorRequest::ForgetSearch(search) => self.forget_search(id, search),
             NavigatorRequest::GoTo(text) => self.go_to_named(id, text, now),
             NavigatorRequest::List(what) => self.list_rooms(id, what, now),
+            NavigatorRequest::Hop { heading, home } => self.hop(id, (heading, home), now),
             NavigatorRequest::Suggest(what) => self.suggest_room(id, &what, now),
         }
     }
@@ -231,6 +232,39 @@ impl Hotel {
                 Ok(Some(room)) => hotel.tell(id, forward(room)),
                 Ok(None) => {}
                 Err(error) => tracing::error!(%error, "nobody knows which room is meant"),
+            },
+        );
+    }
+
+    /// Somebody wants to go to any of the hotel's own rooms, or of those under one heading, that is not full.
+    fn hop(&self, id: ConnectionId, (heading, home): (i32, i32), now: Moment) {
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        let seeker = self.seeker(guest, now);
+        let publics = self.directory.publics.iter();
+        let publics = publics.filter(|public| heading <= 0 || public.id == heading);
+        let rooms: Vec<i32> = publics.flat_map(|public| public.rooms.clone()).collect();
+        self.ask_then(
+            key(seeker.user),
+            move |store| store.shelf(&Shelf::These(rooms), &seeker),
+            move |hotel, rooms, _| {
+                let rooms = rooms.unwrap_or_else(|error| {
+                    tracing::error!(%error, "nobody knows which rooms are full");
+                    Vec::new()
+                });
+                let rooms = rooms.iter().filter(|room| room.people < room.max_users);
+                let rooms: Vec<i32> = rooms.map(|room| room.id).collect();
+                let any = i32::try_from(rooms.len()).map(crate::prize::luck());
+                let any = any.ok().and_then(|any| usize::try_from(any).ok());
+                let room = rooms.iter().find(|&&room| room == home);
+                hotel.tell(
+                    id,
+                    match room.or_else(|| rooms.get(any?)) {
+                        Some(&room) => forward(room),
+                        None => alert("${navigator.noroomsfound}"),
+                    },
+                );
             },
         );
     }

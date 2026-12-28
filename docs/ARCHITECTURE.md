@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1414 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1420 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1267,6 +1267,30 @@ written down in one transaction. A door that stays closed is answered as well, w
 
 In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Not
 here yet: that somebody is in the builders' club is only written down. Nobody has tried it in a real client.
+
+### Making songs, and games played elsewhere
+
+People can make songs of their own ([`composer/`](../crates/server/src/composer/mod.rs)). Somebody pays for an empty one and gets a disc of it, all in
+one transaction; they change it as often as they like, and when they do away with it the discs of it they have with them go too. The settings are
+`trax.editor.*`. `golden/composing.txt` holds 2,740 answers of the emulator's own editor over a database, with what was charged and what was
+written on each disc.
+
+What looks odd and is the emulator's: discs of a song that is gone stay where they are if they are in a room, in a jukebox or somebody else's, and
+the text on a disc keeps the name and the length the song began with.
+
+| | The emulator | Here |
+|---|---|---|
+| Two orders for a song at once | can both be let through when there is place for one | the second waits for the first |
+| A disc that cannot be made | has been paid for, and there is a song without a disc | nothing is paid and there is no song |
+| A song changed while it plays | is as long as it now is from the next time the room asks | is as long as it was until its disc is put in again |
+
+The hub of games ([`arcade/`](../crates/server/src/arcade/mod.rs)) is empty: the hotel has no game of its own, and answers so. A client is told at login.
+Somebody can also ask to be taken to any room under the hotel's own headings that is not full.
+
+Four things a client can ask are only ever answered by extensions of the emulator, of which there are none here: talking to a bot (10211, 10212) and
+the channel for extensions (10201) are read and left unanswered, and 1371 is answered with an empty list.
+
+Nobody has tried any of it in a real client.
 
 ### Videos in a room, and translations
 

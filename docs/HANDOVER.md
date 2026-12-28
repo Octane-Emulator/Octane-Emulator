@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Videos in a room (`cinema/`), translations (`translation/`), raids on rooms (`raid/`), the small windows (`sundry/`), the window for earnings (`earnings/`), the calendar (`calendar/`), the lists of older clients (`navigator/older.rs`), the front of the hotel (`front/`) and goals for everybody (`goal/`), naming people in chat (`mention/`), habbicons (`habbicon/`), throwing things away, what there is for people who are new (`newcomer/`), taking another name (`naming/`), the window about somebody, blocking and preferences (`profile/`), texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
+Making songs (`composer/`), the hub of games (`arcade/`), videos in a room (`cinema/`), translations (`translation/`), raids on rooms (`raid/`), the small windows (`sundry/`), the window for earnings (`earnings/`), the calendar (`calendar/`), the lists of older clients (`navigator/older.rs`), the front of the hotel (`front/`) and goals for everybody (`goal/`), naming people in chat (`mention/`), habbicons (`habbicon/`), throwing things away, what there is for people who are new (`newcomer/`), taking another name (`naming/`), the window about somebody, blocking and preferences (`profile/`), texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
 
 Before that the floor plan editor (`room/drawing.rs`, `room/redrawing.rs` in both crates, `hotel/drawing.rs`).
 
@@ -182,6 +182,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
+- `composing.txt`: `POLARIS_COMPOSING_GOLDEN`, for `--test database composing -- --ignored`.
 - `talk.txt`: `POLARIS_TALK_GOLDEN`, for `--test fidelity talk -- --ignored`.
 - `raids.txt`: `POLARIS_RAIDS_GOLDEN`, for `--test fidelity raid -- --ignored`.
 - `sundry.txt`: `POLARIS_SUNDRY_GOLDEN`, for `--test fidelity small_things -- --ignored` and, with a database, `--test database small_things -- --ignored`.

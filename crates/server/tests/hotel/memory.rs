@@ -187,6 +187,8 @@ pub(crate) struct Tables {
     pub(crate) mysteries: Vec<(String, i32, i32)>,
     /// The songs there are.
     pub(crate) songs: Vec<Song>,
+    /// Whose the songs are that people have made.
+    pub(crate) own_songs: Vec<(i32, i32)>,
     /// How far each plant is.
     pub(crate) plants: HashMap<ItemId, Plant>,
     /// The playlists for screens.

@@ -158,6 +158,8 @@ impl Hotel {
                 &account.favourites,
                 self.house.estate.favourites_for(&account.rank),
             ),
+            crate::arcade::packet::games(),
+            crate::arcade::packet::plays_left(3, 100),
         ]) {
             session.send(packet);
         }

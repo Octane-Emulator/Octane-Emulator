@@ -30,6 +30,7 @@ use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::club::ClubCare;
 use crate::club::payday::Payday;
 use crate::collectible::CollectorCare;
+use crate::composer::ComposerCare;
 use crate::date::DateFormat;
 use crate::earnings::EarningsCare;
 use crate::event::EventCare;
@@ -227,6 +228,8 @@ pub struct House {
     pub translation: TranslationCare,
     /// How rooms look out for raids.
     pub raids: RaidCare,
+    /// What is settled about people making songs.
+    pub composer: ComposerCare,
     /// Small things that have little to do with each other.
     pub sundry: SundryCare,
     /// The calendar with doors.
@@ -430,6 +433,7 @@ impl House {
             front: Box::new(FrontCare::read(settings)),
             earnings: Arc::new(EarningsCare::read(settings)),
             raids: RaidCare::read(settings),
+            composer: ComposerCare::read(settings),
             translation: TranslationCare::read(settings),
             sundry: SundryCare::read(settings),
             calendar: CalendarCare::read(settings),

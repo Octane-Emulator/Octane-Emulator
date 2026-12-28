@@ -21,6 +21,7 @@ mod clothing;
 mod club;
 mod collectibles;
 mod collectibles_golden;
+mod composing;
 mod cracking;
 mod crafting;
 mod drawing;

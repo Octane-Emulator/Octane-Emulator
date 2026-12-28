@@ -18,12 +18,14 @@ mod calendar;
 mod camera;
 mod chat;
 
+mod arcade;
 mod cinema;
 mod clothing;
 mod club;
 mod collectibles;
 mod command;
 mod commons;
+mod composer;
 mod cracking;
 mod crafting;
 mod deals;
@@ -1218,6 +1220,8 @@ impl Hotel {
             Window::Earnings(request) => self.attend_earnings(id, request, now),
             Window::Cinema(request) => self.attend_cinema(id, &request),
             Window::Translation(request) => self.attend_translation(id, request),
+            Window::Arcade(request) => self.attend_arcade(id, request),
+            Window::Composer(request) => self.attend_composer(id, request, now),
             Window::Raid(request) => self.attend_raid(id, &request, now),
             Window::Sundry(request) => self.attend_sundry(id, request, now),
         }

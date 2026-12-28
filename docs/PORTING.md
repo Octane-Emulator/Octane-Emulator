@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**573 of 719** headers a client may send are read.
+**590 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -18,7 +18,7 @@ for, such as wired, games and what happens by the clock.
 | guilds | 33 | 33 |  |
 | modtool | 33 | 33 |  |
 | catalog | 26 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount |
-| navigator | 28 | 29 | RoomNetworkOpenConnection |
+| navigator | 29 | 29 |  |
 | rooms/users | 25 | 26 | ClickUser |
 | friends | 25 | 25 |  |
 | rooms | 25 | 25 |  |
@@ -33,14 +33,14 @@ for, such as wired, games and what happens by the clock.
 | inventory | 10 | 10 |  |
 | furnieditor | 0 | 9 | FurniEditorBySprite, FurniEditorDelete, FurniEditorDetail, FurniEditorImportText, FurniEditorInteractions, FurniEditorRevertFurnidata and 3 more |
 | trading | 9 | 9 |  |
-| gamecenter | 0 | 8 | GameCenter, GameCenterCheckDirectoryStatus, GameCenterJoinGame, GameCenterLeaveGame, GameCenterLoadGame, GameCenterRequestAccountStatus and 2 more |
+| gamecenter | 8 | 8 |  |
 | habbicons | 8 | 8 |  |
 | rooms/competition | 0 | 8 | CompetitionRoomsSearch, ForwardToACompetitionRoom, ForwardToASubmittableRoom, ForwardToRandomCompetitionRoom, GetIsUserPartOfCompetition, RoomCompetitionInit and 2 more |
 | catalog/catalogadmin/studio | 0 | 7 | CatalogStudioDocumentApply, CatalogStudioDocumentDryRun, CatalogStudioExport, CatalogStudioLoadHistory, CatalogStudioOpenSession, CatalogStudioUndo and 1 more |
 | communitygoals | 7 | 7 |  |
 | handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |
 | quests/admin | 7 | 7 |  |
-| rooms/bots | 5 | 7 | BotDialogueChoose, BotDialogueOpen |
+| rooms/bots | 7 | 7 |  |
 | soundboard | 7 | 7 |  |
 | camera | 6 | 6 |  |
 | inventory/prefixes | 6 | 6 |  |
@@ -51,7 +51,7 @@ for, such as wired, games and what happens by the clock.
 | helper | 4 | 4 |  |
 | mentions | 4 | 4 |  |
 | rooms/promotions | 4 | 4 |  |
-| traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |
+| traxeditor | 4 | 4 |  |
 | wiredofficial | 0 | 4 | CinematicSpeechCompleted, GetWiredGroups, SkipCameraControl, WiredContextMenuClick |
 | wiredui | 0 | 4 | WiredUIClose, WiredUIGetConfiguration, WiredUIInput, WiredUIUpdateConfiguration |
 | earnings | 3 | 3 |  |
@@ -64,7 +64,7 @@ for, such as wired, games and what happens by the clock.
 | rooms/items/rentablespace | 3 | 3 |  |
 | rooms/items/youtube | 3 | 3 |  |
 | rooms/youtube | 3 | 3 |  |
-| unknown | 2 | 3 | UnknownEvent1 |
+| unknown | 3 | 3 |  |
 | ambassadors | 2 | 2 |  |
 | catalog/specialitems | 2 | 2 |  |
 | discord | 2 | 2 |  |
@@ -77,7 +77,7 @@ for, such as wired, games and what happens by the clock.
 | achievements | 1 | 1 |  |
 | hotlooks | 1 | 1 |  |
 | notifications | 1 | 1 |  |
-| plugins | 0 | 1 | PluginChannelAction |
+| plugins | 1 | 1 |  |
 | rarevalues | 1 | 1 |  |
 | rooms/items/lovelock | 1 | 1 |  |
 | selfdonation | 1 | 1 |  |

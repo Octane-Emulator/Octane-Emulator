@@ -7,11 +7,13 @@ use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Promise
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::activity;
+use super::arcade::ArcadeRequest;
 use super::calendar::{self, CalendarRequest};
 use super::camera::{self, CameraRequest};
 use super::cinema::{self, CinemaRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
+use super::composer::{self, ComposerRequest};
 use super::door::DoorRequest;
 use super::drawing::{self, DrawingRequest};
 use super::earnings::{self, EarningsRequest};
@@ -165,6 +167,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             raid::pause_after(header),
             cinema::pause_after(header),
             translation::pause_after(header),
+            composer::pause_after(header),
             earnings::pause_after(header),
             habbicon::pause_after(header),
             pets::pause_after(header),
@@ -193,6 +196,10 @@ pub enum Window {
     Raid(RaidRequest),
     /// Having something translated.
     Translation(TranslationRequest),
+    /// The games that are played elsewhere.
+    Arcade(ArcadeRequest),
+    /// The songs somebody makes.
+    Composer(ComposerRequest),
     /// Something small that has little to do with the rest.
     Sundry(SundryRequest),
 }
@@ -213,6 +220,12 @@ impl Window {
         }
         if let Some(request) = TranslationRequest::read(header, body)? {
             return Ok(Some(Self::Translation(request)));
+        }
+        if let Some(request) = ArcadeRequest::read(header, body)? {
+            return Ok(Some(Self::Arcade(request)));
+        }
+        if let Some(request) = ComposerRequest::read(header, body)? {
+            return Ok(Some(Self::Composer(request)));
         }
         Ok(SundryRequest::read(header, body)?.map(Self::Sundry))
     }

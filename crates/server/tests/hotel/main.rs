@@ -31,6 +31,8 @@ mod collectibles;
 mod colouring;
 mod commands;
 mod commons;
+mod composing;
+mod composing_memory;
 mod cracking;
 mod crafting;
 mod deals;

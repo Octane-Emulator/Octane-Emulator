@@ -32,6 +32,7 @@
 
 pub mod account;
 pub mod achievement;
+pub mod arcade;
 pub mod bot;
 pub mod bundle;
 pub mod calendar;
@@ -43,6 +44,7 @@ pub mod club;
 pub mod collectible;
 pub mod command;
 pub mod commons;
+pub mod composer;
 pub mod config;
 pub mod craft;
 pub mod date;

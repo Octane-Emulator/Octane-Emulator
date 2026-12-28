@@ -28,6 +28,7 @@ const NAVIGATOR_WINDOW: Header = Header::new(1782);
 const FOLD_BLOCK: Header = Header::new(1834);
 const FORGET_SEARCH: Header = Header::new(1954);
 const OPEN_NAVIGATOR: Header = Header::new(2110);
+const HOP: Header = Header::new(3736);
 const KEEP_SEARCH: Header = Header::new(2226);
 const ROOM_CATEGORIES: Header = Header::new(3027);
 const KEEP_WINDOW: Header = Header::new(3159);
@@ -80,6 +81,13 @@ pub enum NavigatorRequest {
     Suggest(String),
     /// Somebody wants to go to a room of this number or this name.
     GoTo(String),
+    /// Somebody wants to go to any room the hotel has picked that is not full.
+    Hop {
+        /// The heading it is to be under, or 0 for any.
+        heading: i32,
+        /// The one they would rather go to than any other.
+        home: i32,
+    },
     /// It wants one list of rooms, as older clients do.
     List(Older),
 }
@@ -124,6 +132,10 @@ impl NavigatorRequest {
             FORGET_SEARCH => Self::ForgetSearch(body.read_i32()?),
             SUGGEST => Self::Suggest(body.read_string()?.into_owned()),
             GO_TO => Self::GoTo(body.read_string()?.into_owned()),
+            HOP => Self::Hop {
+                heading: body.read_i32()?,
+                home: body.read_i32()?,
+            },
             OF_GROUP => Self::List(Older::OfGroup),
             WITH_RIGHTS => Self::List(Older::WithRights),
             TAGS => Self::List(Older::Tags),

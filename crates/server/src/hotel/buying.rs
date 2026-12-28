@@ -604,7 +604,7 @@ impl Hotel {
     }
 
     /// What is written on a disc of whoever has it made, and when.
-    fn signature(&self, name: &str, now: Moment) -> String {
+    pub(super) fn signature(&self, name: &str, now: Moment) -> String {
         let date = DateFormat::new("d\nM\nyyyy").write(now.seconds(), &self.house.timezone);
         format!("{name}\n{date}")
     }

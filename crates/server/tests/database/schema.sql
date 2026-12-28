@@ -2585,3 +2585,14 @@ CREATE TABLE `room_raid_incidents` (
   PRIMARY KEY (`id`),
   KEY `idx_room_raid_incidents_room` (`room_id`,`started_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_soundtracks` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `soundtrack_id` int(11) NOT NULL,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_users_soundtracks_soundtrack` (`soundtrack_id`),
+  KEY `idx_users_soundtracks_user_id` (`user_id`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;

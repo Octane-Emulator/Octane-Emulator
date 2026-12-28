@@ -241,6 +241,25 @@ impl Catalogue {
         alike.min_by_key(|article| article.definition.id)
     }
 
+    /// Whether a piece is a disc for a song.
+    pub(crate) fn is_disc(&self, id: i32) -> bool {
+        self.article(id)
+            .is_some_and(|article| article.make == Make::Disc)
+    }
+
+    /// The disc that new songs come on: this one if it is one, and else the first that the emulator comes by.
+    #[must_use]
+    pub fn disc(&self, chosen: i32) -> Option<i32> {
+        if self.is_disc(chosen) {
+            return Some(chosen);
+        }
+        // The emulator has read them from the last to the first.
+        let mut all: Vec<i32> = self.pieces.keys().copied().filter(|&id| id != 0).collect();
+        all.sort_unstable_by(|one, other| other.cmp(one));
+        let all = crate::shop::in_open_map_order(all);
+        all.into_iter().find(|&id| self.is_disc(id))
+    }
+
     /// The number of the first piece whose name begins like this.
     pub(crate) fn first_like(&self, start: &str) -> Option<i32> {
         let alike = self.pieces.values().map(|article| &article.definition);

@@ -3,11 +3,13 @@
 pub mod packet;
 
 mod activity;
+mod arcade;
 mod calendar;
 mod camera;
 mod cinema;
 mod club;
 mod collectibles;
+mod composer;
 mod crafting;
 mod door;
 mod drawing;
@@ -70,11 +72,13 @@ use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
 
+pub use arcade::ArcadeRequest;
 pub use calendar::CalendarRequest;
 pub use camera::CameraRequest;
 pub use cinema::CinemaRequest;
 pub use club::ClubRequest;
 pub use collectibles::CollectibleRequest;
+pub use composer::ComposerRequest;
 pub use crafting::CraftRequest;
 pub use door::DoorRequest;
 pub use drawing::DrawingRequest;

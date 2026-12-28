@@ -345,6 +345,7 @@ mod tests {
             include_str!("front/mod.rs"),
             include_str!("calendar/mod.rs"),
             include_str!("sundry/mod.rs"),
+            include_str!("composer/mod.rs"),
             include_str!("raid/mod.rs"),
             include_str!("translation/mod.rs"),
             include_str!("earnings/mod.rs"),
