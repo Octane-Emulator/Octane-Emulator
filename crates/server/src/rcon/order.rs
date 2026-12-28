@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::care::plain;
 use super::data::Data;
+use super::gift::{self, Gift};
 use super::{RconCare, Reply};
 use crate::moderation::records::Reach;
 use crate::navigator::trim;
@@ -69,6 +70,13 @@ pub enum Order {
         bubble: Option<i32>,
         /// What.
         text: String,
+    },
+    /// Give somebody something else.
+    Give {
+        /// Whom.
+        user: i32,
+        /// What.
+        gift: Gift,
     },
     /// Give somebody money, or take it.
     Pay(Booking),
@@ -221,16 +229,16 @@ pub struct Update {
 }
 
 /// Whether there is nothing in a text but letters, digits and these.
-fn is_plain(text: &str, more: &[char]) -> bool {
+pub(super) fn is_plain(text: &str, more: &[char]) -> bool {
     text.chars()
         .all(|sign| sign.is_ascii_alphanumeric() || more.contains(&sign))
 }
 
 /// Whether something can be given that often.
-fn granted(amount: i32, least: i32, what: &str, care: &RconCare) -> Result<(), Reply> {
+pub(super) fn granted(amount: i32, least: i32, what: &str, most: i32) -> Result<(), Reply> {
     if amount < least {
         Err(Reply::refused(format!("invalid {what}")))
-    } else if amount > care.most_given {
+    } else if amount > most {
         Err(Reply::refused(format!("{what} exceeds rcon grant ceiling")))
     } else {
         Ok(())
@@ -263,7 +271,7 @@ fn pay(data: &mut Data<'_>, sort: Sort, is_taken: bool, care: &RconCare) -> Resu
         }
     };
     data.verdict()?;
-    granted(amount, 1, field, care)?;
+    granted(amount, 1, field, care.most_given)?;
 
     let kind = currency.get();
     let (reason, name) = match (sort, is_taken) {
@@ -483,9 +491,9 @@ fn respect(data: &mut Data<'_>, care: &RconCare) -> Result<Order, Reply> {
     if user <= 0 {
         return Err(Reply::refused("invalid user"));
     }
-    granted(by.given, 0, "respect_given", care)?;
-    granted(by.received, 0, "respect_received", care)?;
-    granted(by.left, 0, "daily_respects", care)?;
+    granted(by.given, 0, "respect_given", care.most_given)?;
+    granted(by.received, 0, "respect_received", care.most_given)?;
+    granted(by.left, 0, "daily_respects", care.most_given)?;
     if by == Respects::default() {
         return Err(Reply::refused("no respect grant provided"));
     }
@@ -613,7 +621,7 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
 
 impl Order {
     /// Every name of something the hotel can be asked to do.
-    pub const KEYS: [&'static str; 28] = [
+    pub const KEYS: [&'static str; 41] = [
         "alertuser",
         "banuser",
         "changeroomowner",
@@ -622,17 +630,30 @@ impl Order {
         "epicpopup",
         "forwarduser",
         "friendrequest",
+        "giveachievement",
+        "giveachievementscore",
+        "givebadge",
+        "givechatstyle",
         "givecredits",
+        "giveeffect",
+        "givemarketplacetokens",
         "givepixels",
         "givepoints",
+        "giverecipe",
         "giverespect",
+        "giverewardtrackpoints",
         "giveroomrights",
+        "givetemporaryrank",
+        "giveuserclothing",
+        "givewheelspins",
         "hotelalert",
         "ignoreuser",
         "imagealertuser",
         "imagehotelalert",
+        "modifysubscription",
         "modticket",
         "muteuser",
+        "progressachievement",
         "setmotto",
         "setrank",
         "staffalert",
@@ -683,7 +704,8 @@ impl Order {
             "setrank" => set_rank(data, care),
             "giverespect" => respect(data, care),
             "updateuser" => update(data, care),
-            _ => Err(Reply::refused("unknown command")),
+            key => gift::read(key, data, care)
+                .unwrap_or_else(|| Err(Reply::refused("unknown command"))),
         }
     }
 }

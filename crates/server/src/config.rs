@@ -348,6 +348,7 @@ mod tests {
             "seconds(",
             "millis(settings,",
             "at_least(settings,",
+            "ceiling(settings,",
             "cycles(",
             "list(",
             "settings.read(",

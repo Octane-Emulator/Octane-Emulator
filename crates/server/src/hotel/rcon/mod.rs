@@ -1,5 +1,6 @@
 //! Doing what the hotel's own website asks. See [`rcon`](crate::rcon).
 
+mod gifts;
 mod people;
 mod rooms;
 mod telling;
@@ -39,6 +40,7 @@ impl Hotel {
             Order::Follow { user, other } => self.follow_for_site(user, other),
             Order::Say { .. } => self.have_said(order),
             Order::Forward { user, room } => return self.bring_to(by, user, room),
+            Order::Give { user, gift } => return self.give_for(by, user, gift, now),
             Order::Pay(booking) => return self.pay_for_site(by, &booking),
             Order::SetMotto { user, motto } => return self.set_motto_of(by, user, motto),
             Order::Silence { user, seconds } => match self.silence_guest(user, seconds, now) {
@@ -98,6 +100,16 @@ impl Hotel {
         let (id, name) = OPERATOR;
         let what = (action, Target::User(user), "");
         let deed = deed((id, name.to_owned()), ORIGIN, what, detail, now.seconds());
+        self.desk
+            .note(key(user), "what the website has done", move |store| {
+                store.enter(&deed)
+            });
+    }
+
+    /// The same of a rank, which is written down with another name and without where it comes from.
+    fn note_rank(&self, user: i32, detail: &str, now: Moment) {
+        let what = ("user.set_rank", Target::User(user), "");
+        let deed = deed((0, ORIGIN.to_owned()), "", what, detail, now.seconds());
         self.desk
             .note(key(user), "what the website has done", move |store| {
                 store.enter(&deed)

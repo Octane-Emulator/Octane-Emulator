@@ -157,7 +157,7 @@ impl Hotel {
     }
 
     /// Writes down how many points somebody has on a track.
-    fn keep_points(&self, id: ConnectionId, track: &str) {
+    pub(super) fn keep_points(&self, id: ConnectionId, track: &str) {
         let Some(guest) = self.guest(id) else {
             return;
         };

@@ -6,7 +6,9 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use polaris_server::club::Club;
 use polaris_server::house::Settings;
+use polaris_server::rcon::bounty::BountyRecords as _;
 use polaris_server::rcon::order::{Respects, Update};
 use polaris_server::rcon::records::RconRecords as _;
 use polaris_server::{Doors, House, run};
@@ -123,6 +125,13 @@ async fn compare(hotel: &Fixture, looks: &[String], expected: &BTreeMap<usize, S
     }
 }
 
+/// What the emulator was asked and answered.
+fn golden(variable: &str, name: &str) -> String {
+    let path = std::env::var(variable)
+        .unwrap_or_else(|_| format!("{}/tests/golden/{name}", env!("CARGO_MANIFEST_DIR")));
+    std::fs::read_to_string(path).unwrap()
+}
+
 /// Plays a recording over. Gives back how much was asked.
 async fn play(hotel: &Fixture, golden: &str) -> usize {
     let mut looks: Vec<String> = Vec::new();
@@ -185,10 +194,27 @@ async fn play(hotel: &Fixture, golden: &str) -> usize {
 #[ignore = "waits for the emulator's answers in golden/rcon.txt, which its owner uploads"]
 async fn a_website_is_answered_as_the_emulator_answers_it() {
     let Some(hotel) = Fixture::new() else { return };
-    let path = std::env::var("POLARIS_RCON_GOLDEN")
-        .unwrap_or_else(|_| format!("{}/tests/golden/rcon.txt", env!("CARGO_MANIFEST_DIR")));
-    let golden = std::fs::read_to_string(path).unwrap();
+    let golden = golden("POLARIS_RCON_GOLDEN", "rcon.txt");
     hotel.run("INSERT INTO emulator_texts (`key`, `value`) VALUES ('unbanned', 'Lifted')");
+    let count = play(&hotel, &golden).await;
+    assert!(count > 1800, "{count}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "waits for the emulator's answers in golden/rcon_gifts.txt, which its owner uploads"]
+async fn a_website_gives_people_what_the_emulator_gives_them() {
+    let Some(hotel) = Fixture::new() else { return };
+    let golden = golden("POLARIS_RCON_GIFTS_GOLDEN", "rcon_gifts.txt");
+    for text in [
+        "error.cmd_badge.already_owns",
+        "error.cmd_badge.already_owned",
+        "succes.cmd_badge.given",
+    ] {
+        hotel.run(&format!(
+            "INSERT INTO emulator_texts (`key`, `value`) \
+             VALUES ('commands.{text}', 'commands.{text} %user% %badge%')"
+        ));
+    }
     let count = play(&hotel, &golden).await;
     assert!(count > 1800, "{count}");
 }
@@ -234,4 +260,49 @@ INSERT INTO users_settings (user_id, respects_received, achievement_score) VALUE
         ("Séb", "hd-2")
     );
     assert_eq!(store.ask_to_befriend(7, 9).unwrap(), None);
+}
+
+#[test]
+fn whoever_is_here_keeps_how_long_their_effects_last() {
+    let Some(hotel) = Fixture::new() else { return };
+    let give = |effect, lasts, count, is_here| {
+        let owned = hotel.store.give_effects(7, (effect, lasts), count, is_here);
+        let owned = owned.unwrap();
+        (owned.lasts, owned.total, owned.since)
+    };
+    assert_eq!(give(1, 60, 2, true), (60, 2, -1));
+    hotel.run("UPDATE users_effects SET activation_timestamp = 500");
+    assert_eq!(give(1, 90, 1, true), (60, 3, 500));
+    assert_eq!(give(1, 90, 1, false), (90, 4, 500));
+    assert_eq!(give(1, 60, 100, true), (90, 100, 500));
+    // One that is for good takes the place of the others, and stays.
+    assert_eq!(give(1, 0, 1, true), (0, 100, 500));
+    assert_eq!(give(1, 60, 1, false), (0, 100, 500));
+    assert_eq!(give(2, 0, 3, true), (0, 1, -1));
+}
+
+#[test]
+fn time_in_a_club_is_taken_from_what_is_left() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO users_subscriptions (user_id, subscription_type, timestamp_start, duration, active) \
+         VALUES (7, 'HABBO_CLUB', 1000, 500, 1), (7, 'BUILDERS_CLUB', 1000, 900, 1)",
+    );
+    let shorten = |club, by, now| {
+        let stands = hotel.store.shorten_club(7, club, by, now).unwrap();
+        stands.map(|stands| (stands.since, stands.until, stands.is_open))
+    };
+    assert_eq!(
+        shorten(Club::Habbo, Some(100), 1200),
+        Some((1000, 1400, true))
+    );
+    assert_eq!(
+        shorten(Club::Habbo, Some(900), 1200),
+        Some((1000, 1200, true))
+    );
+    assert_eq!(shorten(Club::Habbo, None, 1200), None);
+    assert_eq!(
+        shorten(Club::Builders, None, 1200),
+        Some((1000, 1200, true))
+    );
 }

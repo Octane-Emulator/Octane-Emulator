@@ -88,7 +88,7 @@ impl Hotel {
     }
 
     /// The same for the club, with what they may do from now on.
-    fn tell_changed(&mut self, id: ConnectionId, now: Moment) {
+    pub(super) fn tell_changed(&mut self, id: ConnectionId, now: Moment) {
         self.tell_standing(id, Club::Habbo.name(), Occasion::Any, now);
         if let Some(guest) = self.guest(id) {
             self.tell(

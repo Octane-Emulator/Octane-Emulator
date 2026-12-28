@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2352 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2365 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -57,7 +57,7 @@ There are 2352 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Soundboard | pads and who may press them, pauses, changing and ordering them, `:update_soundboard` | |
 | ✅ | Polls | asking them in a room, answers, badges, `:setpoll`, and `:wordquiz` for a whole room | |
 | ✅ | Wheel of fortune | spinning, buying spins, prizes, the last winners, changing what is on it | |
-| 🟡 | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help | giving things, reading again, housekeeping, typing commands |
+| 🟡 | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements and the like | giving furniture, pets and rooms, reading again, housekeeping, typing commands |
 | ⬜ | The rest | habbicons | |
 
 ## Wired

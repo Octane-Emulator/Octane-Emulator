@@ -94,6 +94,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   then every test failed with "server disconnected", not only that one. That passes after a minute.
 - **Play a recording against the whole server.** For RCON the emulator got thousands of odd requests at a real database, and the hotel gets the same ones. That found what reading had missed five times over: what Java calls blank, a row
   that is written twice, somebody without settings who got another look all the same.
+- **Looking can change something.** To ask how often somebody can spin the wheel begins their new day. Asking that after giving spins to somebody who is away took their first day from them; the recording showed it. Before calling a
+  function that only seems to read, see what it writes.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

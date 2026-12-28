@@ -13,8 +13,8 @@ use crate::chat::Ignored;
 use crate::chat::packet::silenced;
 use crate::command::packet::alert;
 use crate::friend::packet::asks;
+use crate::housekeeping::on_one_line;
 use crate::housekeeping::records::RankChange;
-use crate::housekeeping::{Target, deed, on_one_line};
 use crate::moderation::records::Reach;
 use crate::rcon::order::{Respects, Update};
 use crate::rcon::{Outcome, Reply, Waiting};
@@ -267,14 +267,7 @@ impl Hotel {
             move |hotel, badge, now| {
                 hotel.give_rank(user, rank, badge.as_ref(), now);
                 let detail = format!("fromRankId={before} rankId={rank} via={ORIGIN}");
-                let what = ("user.set_rank", Target::User(user), "");
-                // This one is written down with another name, and without where it comes from.
-                let deed = deed((0, ORIGIN.to_owned()), "", what, &detail, now.seconds());
-                hotel
-                    .desk
-                    .note(key(user), "what the website has done", move |store| {
-                        store.enter(&deed)
-                    });
+                hotel.note_rank(user, &detail, now);
                 let whom = if is_here { "online" } else { "offline" };
                 Reply::new(Outcome::Done, format!("updated {whom} user"))
             },

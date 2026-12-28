@@ -18,7 +18,7 @@ const SLICES: u64 = u64::MAX - 3;
 const MANAGES: &str = "acc_wheeladmin";
 
 /// How often somebody can spin, or not at all while nobody knows.
-fn known(store: &dyn Store, (user, day, free): (i32, i32, i32)) -> Balance {
+pub(super) fn known(store: &dyn Store, (user, day, free): (i32, i32, i32)) -> Balance {
     let balance = store.wheel_balance(user, day, free);
     balance.unwrap_or_else(|error| {
         tracing::error!(user, %error, "it is not known how often somebody can spin");
@@ -50,7 +50,7 @@ impl Hotel {
         Some((user, day(now.seconds()), self.house.wheel.free))
     }
 
-    fn tell_wheel(&self, id: ConnectionId, balance: Balance) {
+    pub(super) fn tell_wheel(&self, id: ConnectionId, balance: Balance) {
         let (care, slices) = (&self.house.wheel, &self.wheel.slices);
         self.tell(id, packet::wheel(balance, care, slices, &self.catalogue));
     }

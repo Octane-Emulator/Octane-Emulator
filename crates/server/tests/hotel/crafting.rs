@@ -42,7 +42,7 @@ fn recipe(id: i32, name: &str, ingredients: &[(i32, i32)]) -> StoredRecipe {
 
 /// Room 1 has a table, on which a lamp is made of two pieces of wood and a stone, a crown of three stones by whoever finds
 /// out, and one hat of a piece of wood. User 2 has wood, 21 to 23, and stones, 31 to 34.
-fn table(tables: &mut Tables) {
+pub(crate) fn table(tables: &mut Tables) {
     rooms(tables);
     let names = [
         (1, "wood"),

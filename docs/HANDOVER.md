@@ -20,8 +20,11 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The first half of RCON (`rcon/`, `hotel/rcon/`). "RCON" in ARCHITECTURE.md says how it works, which orders there are and which are not. The next ones go into `rcon/order.rs` (reading them, and `Order::KEYS`), `hotel/rcon/` (doing them)
-and the recording of `rcon.txt`. The next group is what gives people things, and after that what has things read again.
+What a website gives people that is only theirs: badges, effects, time in a club and ten more (`rcon/gift.rs`, `rcon/bounty.rs`, `hotel/rcon/gifts.rs`). Next are those that need furniture or a room: `givefurni`, `sendgift`, `givepet`,
+`givebot`, `givebadgedisplay`, `givetrophy`, `givepetitem`, `givecatalogitem`, `givecollectible`, `sendroombundle`, `giveroom`, `givegroupmembership` and `giveroomad`.
+
+Before that the first half of RCON (`rcon/`, `hotel/rcon/`). "RCON" in ARCHITECTURE.md says how it works, which orders there are and which are not. The next ones go into `rcon/order.rs` (reading them, and `Order::KEYS`), `hotel/rcon/` (doing them)
+and the recording of `rcon.txt`.
 
 Before that the wheel of fortune (`wheel/`, `hotel/wheel.rs`). "The wheel of fortune" in ARCHITECTURE.md says how it works.
 
@@ -162,6 +165,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `rcon_gifts.txt`: `POLARIS_RCON_GIFTS_GOLDEN`, for `--test database a_website_gives -- --ignored`.
 - `rcon.txt`: `POLARIS_RCON_GOLDEN`, for `--test database a_website_is -- --ignored`.
 - `wheel.txt`: `POLARIS_WHEEL_GOLDEN`, for `--test database the_wheel_gives -- --ignored`.
 - `polls.txt`: `POLARIS_POLLS_GOLDEN`, for `--test fidelity polls -- --ignored` and `--test database polls_are_asked -- --ignored`.

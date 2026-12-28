@@ -12,6 +12,8 @@ mod achievement_memory;
 mod achievements;
 mod adorning;
 mod bots;
+mod bounty;
+mod bounty_memory;
 mod building;
 mod bundles;
 mod buying;

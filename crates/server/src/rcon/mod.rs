@@ -7,13 +7,17 @@
 //! - [`care`] is what the settings say of it: who may come, with which secret, and how much they may give away.
 //! - `listen` takes the connections, and `frame` finds the end of what is sent on them.
 //! - [`order`] makes an [`Order`] of what was sent, through `data`, which is as easy to please as the emulator is.
-//! - [`records`] is what is asked of the database for it.
+//! - [`gift`] is what a website can have somebody given, money aside.
+//! - [`records`] and [`bounty`] are what is asked of the database for it.
 //!
 //! What comes of an order is the hotel's to say, which answers through [`Waiting`].
 
+pub mod bounty;
+mod bounty_table;
 pub mod care;
 mod data;
 mod frame;
+pub mod gift;
 pub(crate) mod listen;
 pub mod order;
 pub mod packet;
@@ -24,6 +28,7 @@ use serde::Serialize;
 use tokio::sync::oneshot::Sender;
 
 pub use care::RconCare;
+pub use gift::Gift;
 pub use order::Order;
 
 /// What came of what was asked, by the numbers a website knows.

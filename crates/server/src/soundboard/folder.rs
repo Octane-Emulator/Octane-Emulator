@@ -331,13 +331,23 @@ const fn is_separator(sign: char) -> bool {
     matches!(sign, ' ' | '\t'..='\r' | '_' | '-')
 }
 
-/// Whether there is nothing to see of a text. Blanks at which no line may end are something.
-pub(crate) fn is_blank(text: &str) -> bool {
-    text.chars().all(|sign| match sign {
+/// Whether a sign is blank. Blanks at which no line may end are not.
+fn is_a_blank(sign: char) -> bool {
+    match sign {
         '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}' => false,
         '\u{1c}'..='\u{1f}' => true,
         _ => sign.is_whitespace(),
-    })
+    }
+}
+
+/// Whether there is nothing to see of a text.
+pub(crate) fn is_blank(text: &str) -> bool {
+    text.chars().all(is_a_blank)
+}
+
+/// Takes off what is blank at both ends.
+pub(crate) fn strip(text: &str) -> &str {
+    text.trim_matches(is_a_blank)
 }
 
 /// The colour of a pad, which goes by the number Java has for a text.

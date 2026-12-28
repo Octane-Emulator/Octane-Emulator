@@ -104,17 +104,23 @@ pub(crate) fn ban(
     }))
 }
 
+/// Makes settings for somebody who has none.
+pub(crate) fn add_settings(conn: &mut Conn, user: i32) -> Result<(), StoreError> {
+    conn.exec_drop(
+        // In a hotel that is old enough, nothing in the table keeps somebody from having two rows.
+        "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ? \
+         AND NOT EXISTS (SELECT 1 FROM users_settings WHERE user_id = ?)",
+        (user, user),
+    )?;
+    Ok(())
+}
+
 /// Everything about a user that the hotel needs while they are in it.
 pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreError> {
     let mut found = row(conn, user)?;
     if found.is_none() {
         // Websites make an account without its settings, and leave it to the hotel to add them.
-        conn.exec_drop(
-            // In a hotel that is old enough, nothing in the table keeps somebody from having two rows.
-            "INSERT IGNORE INTO users_settings (user_id) SELECT id FROM users WHERE id = ? \
-             AND NOT EXISTS (SELECT 1 FROM users_settings WHERE user_id = ?)",
-            (user, user),
-        )?;
+        add_settings(conn, user)?;
         found = row(conn, user)?;
     }
     let Some(row) = found else {

@@ -9,6 +9,9 @@ use crate::reception::care::Secret;
 /// A secret that is shorter than this is said to be easy to guess.
 const SHORT: usize = 24;
 
+/// The most of anything that is given at once, unless the settings say something else.
+const MOST_GIVEN: i32 = 1_000_000;
+
 /// How often one address may ask something.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pace {
@@ -18,6 +21,25 @@ pub struct Pace {
     pub every: Duration,
     /// How long somebody waits for the next one rather than being refused.
     pub patience: Duration,
+}
+
+/// The most of each thing that is given at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Most {
+    /// Achievement points.
+    pub score: i32,
+    /// Points on a reward track.
+    pub track_points: i32,
+    /// Turns at the wheel of fortune.
+    pub spins: i32,
+    /// Tokens for the marketplace.
+    pub tokens: i32,
+    /// How much is done for an achievement.
+    pub progress: i32,
+    /// The highest rank that is given for a while.
+    pub temporary_rank: i32,
+    /// How many seconds in a club.
+    pub club: i32,
 }
 
 /// What the settings say of it.
@@ -37,6 +59,8 @@ pub struct RconCare {
     pub longest: usize,
     /// How much may be given to somebody at once.
     pub most_given: i32,
+    /// How much of things that are not money.
+    pub most: Most,
     /// For how many seconds somebody can be muted.
     pub longest_mute: i32,
     /// The highest rank it gives.
@@ -60,9 +84,39 @@ fn at_least(settings: &Settings, name: &str, least: i32, otherwise: i32) -> i32 
     number.filter(|&n| n >= least).unwrap_or(otherwise)
 }
 
+/// The most of something that is given at once. What makes no sense is what holds for money if nothing is said of it.
+fn ceiling(settings: &Settings, name: &str, otherwise: i32) -> i32 {
+    let text = settings.text(name, &otherwise.to_string());
+    let number = text.trim().parse().ok();
+    number.filter(|&n| n > 0).unwrap_or(MOST_GIVEN)
+}
+
 /// The same, as a time.
 fn millis(settings: &Settings, name: &str, least: u64, otherwise: u64) -> Duration {
     Duration::from_millis(settings.number(name, otherwise).max(least))
+}
+
+impl Most {
+    fn new(settings: &Settings) -> Self {
+        Self {
+            score: ceiling(settings, "rcon.giveachievementscore.max_amount", 10_000),
+            track_points: ceiling(
+                settings,
+                "rcon.giverewardtrackpoints.max_amount",
+                MOST_GIVEN,
+            ),
+            spins: ceiling(settings, "rcon.givewheelspins.max_amount", 1_000),
+            tokens: ceiling(settings, "rcon.givemarketplacetokens.max_amount", 1_000),
+            progress: at_least(settings, "rcon.achievement.max_progress", 1, 10_000),
+            temporary_rank: at_least(settings, "rcon.givetemporaryrank.max_rank", 1, 2),
+            club: at_least(
+                settings,
+                "rcon.subscription.max_duration_seconds",
+                1,
+                31_536_000,
+            ),
+        }
+    }
 }
 
 impl RconCare {
@@ -97,7 +151,8 @@ impl RconCare {
                 .collect(),
             pace,
             longest: usize::try_from(longest).unwrap_or(usize::MAX),
-            most_given: at_least(settings, "rcon.grant.max_amount", 1, 1_000_000),
+            most_given: at_least(settings, "rcon.grant.max_amount", 1, MOST_GIVEN),
+            most: Most::new(settings),
             longest_mute: at_least(settings, "rcon.mute.max_duration_seconds", 0, 604_800),
             highest_rank: at_least(settings, "rcon.setrank.max_rank", 1, 12),
             most_score: at_least(
@@ -175,6 +230,12 @@ mod tests {
             ("rcon.mute.max_duration_seconds", "-1"),
         ]);
         assert_eq!(odd, usual);
+        let odd = care(&[
+            ("rcon.givewheelspins.max_amount", "0"),
+            ("rcon.givetemporaryrank.max_rank", "0"),
+        ]);
+        let usual = (usual.most_given, usual.most.temporary_rank);
+        assert_eq!((odd.most.spins, odd.most.temporary_rank), usual);
         assert_eq!(
             care(&[("rcon.mute.max_duration_seconds", "0")]).longest_mute,
             0

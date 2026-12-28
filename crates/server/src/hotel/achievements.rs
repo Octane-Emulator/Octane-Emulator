@@ -149,7 +149,7 @@ impl Hotel {
     }
 
     /// Has the database count something for somebody who is here.
-    fn count(&self, user: i32, achievement: Arc<Achievement>, due: Due) {
+    pub(super) fn count(&self, user: i32, achievement: Arc<Achievement>, due: Due) {
         let counted = Arc::clone(&achievement);
         self.desk.ask(
             key(user),

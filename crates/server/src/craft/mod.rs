@@ -182,6 +182,13 @@ impl Workshop {
         ingredients.map(|(_, name)| name.as_str()).collect()
     }
 
+    /// What has this number, on any table.
+    #[must_use]
+    pub fn numbered(&self, id: i32) -> Option<&Recipe> {
+        let mut all = self.altars.keys().flat_map(|&altar| self.on(altar));
+        all.find(|recipe| recipe.id == id)
+    }
+
     /// What is called this, on any table.
     #[must_use]
     pub fn called(&self, name: &str) -> Option<&Recipe> {

@@ -327,6 +327,7 @@ impl Hotel {
                     Some(until) => Some(RankTerm {
                         until,
                         then: store.rank_to_return_to(user)?.unwrap_or(before),
+                        why: "housekeeping",
                     }),
                     None => None,
                 };
