@@ -63,6 +63,11 @@ impl Hotel {
             }
             Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
             Entry::Kitted(visit, figure, is_own) => self.kitted(visit, figure, is_own),
+            Entry::CameraOff(is_off) => {
+                if let Some(open) = self.open.get_mut(&room) {
+                    open.forbids_photos = is_off;
+                }
+            }
             Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
             Entry::Objected(visit, why) => self.objected(visit, why, now),
             Entry::RanOut(item, owner) => self.ran_out(item, owner, now),
@@ -203,6 +208,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Kitted(..)
         | Entry::Objected(..)
         | Entry::KickWars(_)
+        | Entry::CameraOff(_)
         | Entry::Feat(_)
         | Entry::Strove(..)
         | Entry::PromiseAsked(..)

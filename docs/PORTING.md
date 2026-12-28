@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**356 of 719** headers a client may send are read.
+**363 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -16,7 +16,7 @@ for, such as wired, games and what happens by the clock.
 | users | 10 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 29 more |
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
-| modtool | 32 | 33 | ReportPhoto |
+| modtool | 33 | 33 |  |
 | catalog | 24 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer, RequestMarketplaceConfig |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 19 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserGiveRespect, RoomUserSign and 1 more |
@@ -42,7 +42,7 @@ for, such as wired, games and what happens by the clock.
 | quests/admin | 7 | 7 |  |
 | rooms/bots | 5 | 7 | BotDialogueChoose, BotDialogueOpen |
 | soundboard | 0 | 7 | SoundboardCatalogReorder, SoundboardCatalogRequest, SoundboardCatalogUpsert, SoundboardPlay, SoundboardRequestSettings, SoundboardSaveVolume and 1 more |
-| camera | 0 | 6 | CameraPublishToWeb, CameraPurchase, CameraRoomPicture, CameraRoomThumbnail, PhotoCompetition, RequestCameraConfiguration |
+| camera | 6 | 6 |  |
 | inventory/prefixes | 0 | 6 | DeletePrefix, PurchaseCatalogPrefix, PurchasePrefix, RequestUserPrefixes, SetActivePrefix, SetDisplayOrder |
 | crafting | 0 | 5 | CraftingAddRecipe, CraftingCraftItem, CraftingCraftSecret, RequestCraftingRecipes, RequestCraftingRecipesAvailable |
 | rooms/items/jukebox | 5 | 5 |  |

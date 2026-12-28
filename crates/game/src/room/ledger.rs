@@ -63,6 +63,8 @@ pub enum Entry {
     Kitted(VisitId, String, bool),
     /// Whether everybody may show everybody else out now.
     KickWars(bool),
+    /// Nobody may take photos from now on, or people may again.
+    CameraOff(bool),
     /// Something was not done, which the hotel has words for.
     Objected(VisitId, Objection),
     /// Its rent has run out, and it is no more. This user had it.

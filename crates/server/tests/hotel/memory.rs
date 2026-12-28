@@ -16,6 +16,7 @@ use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::achievement::{Achievement, Advance, Due, Step};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
+use polaris_server::camera::{Exposure, Purchase};
 use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
@@ -82,6 +83,9 @@ pub(crate) struct Tables {
     pub(crate) quests: KeptQuests,
     pub(crate) tasks: KeptTasks,
     pub(crate) tracks: KeptTracks,
+    /// The photos everybody can see, and those in the competition.
+    pub(crate) published: Vec<Exposure>,
+    pub(crate) entered: Vec<Exposure>,
     pub(crate) achieved: Achieved,
     /// What web pages ask about.
     pub(crate) reception: crate::reception_memory::Desk,
@@ -686,6 +690,26 @@ impl Store for Memory {
         _points: i32,
     ) -> Result<Paid, StoreError> {
         Ok(self.tables()?.upgrade_track(user, track, price))
+    }
+
+    fn buy_photo(&self, purchase: &Purchase) -> Result<Option<Receipt>, StoreError> {
+        Ok(self.tables()?.buy_photo(purchase))
+    }
+
+    fn publish_photo(
+        &self,
+        photo: &Exposure,
+        price: &[Booking],
+    ) -> Result<Option<Vec<Booked>>, StoreError> {
+        Ok(self.tables()?.publish_photo(photo, price))
+    }
+
+    fn enter_photo(&self, photo: &Exposure, most: i32) -> Result<bool, StoreError> {
+        Ok(self.tables()?.enter_photo(photo, most))
+    }
+
+    fn copy(&self, item: i32) -> Result<Option<StoredItem>, StoreError> {
+        Ok(self.tables()?.furniture.get(&item).cloned())
     }
 
     fn edit_track(&self, edit: &Edit, _now: i64) -> Result<bool, StoreError> {

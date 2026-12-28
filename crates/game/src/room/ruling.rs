@@ -220,7 +220,12 @@ impl<C: Client> Room<C> {
                 ));
                 self.tell_rules();
             }
-            Some(Rule::Chooser | Rule::Camera) => self.tell_rules(),
+            Some(Rule::Chooser) => self.tell_rules(),
+            Some(Rule::Camera) => {
+                self.tell_rules();
+                self.ledger
+                    .enter(Entry::CameraOff(self.rules(Rule::Camera)));
+            }
             Some(Rule::KickWars) => {
                 let is_on = self.rules(Rule::KickWars);
                 self.ledger.enter(Entry::KickWars(is_on));
@@ -281,8 +286,13 @@ impl<C: Client> Room<C> {
             }
         }
         // The hotel does not know until the first is in.
-        if self.visitors.len() == 1 && self.rules(Rule::KickWars) {
-            self.ledger.enter(Entry::KickWars(true));
+        if self.visitors.len() == 1 {
+            if self.rules(Rule::KickWars) {
+                self.ledger.enter(Entry::KickWars(true));
+            }
+            if self.rules(Rule::Camera) {
+                self.ledger.enter(Entry::CameraOff(true));
+            }
         }
     }
 }

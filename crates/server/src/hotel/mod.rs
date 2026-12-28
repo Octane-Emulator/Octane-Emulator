@@ -14,6 +14,7 @@ mod belongings;
 mod bots;
 mod bundles;
 mod buying;
+mod camera;
 mod chat;
 
 mod clothing;
@@ -87,6 +88,7 @@ use polaris_session::{ConnectionLimits, Visitor};
 use crate::account::{Ban, Ranks};
 use crate::achievement::Achievements;
 use crate::bot::Visitor as Caller;
+use crate::camera::Takes;
 use crate::chat::Editor;
 use crate::clothing::Clothing;
 use crate::command::Vocabulary;
@@ -456,6 +458,8 @@ pub enum Message {
     Moderation(ConnectionId, Box<moderation::News>),
     /// The database has answered something that was asked in the staff's own window.
     Housekeeping(Rest),
+    /// Something has become of a photo somebody has taken.
+    Camera(ConnectionId, Box<camera::News>),
     /// Something has become of a deal.
     Deal(Box<deals::News>),
     /// Something has become of the furniture in a room, or of its bots or pets.
@@ -555,6 +559,8 @@ pub struct Hotel {
     tasks: Tasks,
     /// The reward tracks.
     tracks: Tracks,
+    /// How people have used the camera.
+    takes: HashMap<i32, Takes>,
     /// For how many seconds people have skated since that last counted for this.
     skated: HashMap<(i32, &'static str), i32>,
     /// When it is next counted how long everybody has been here.
@@ -708,6 +714,7 @@ impl Hotel {
             playlists: Arc::default(),
             clothing: knowledge.clothing,
             achievements: knowledge.achievements,
+            takes: HashMap::new(),
             skated: HashMap::new(),
             counts_time_at: achievements::next_count(Instant::now()),
             lines: Lines::new(house.holds_places_for),
@@ -920,6 +927,7 @@ impl Hotel {
             Message::Moderation(id, news) => self.moderation_moved(id, *news, now),
             Message::Housekeeping(rest) => self.go_on(rest, now),
             Message::Bundle(news) => self.bundle_moved(*news, now),
+            Message::Camera(id, news) => self.camera_moved(id, *news, now),
             Message::Deal(news) => self.deal_moved(*news, now),
             Message::Voucher(news) => self.voucher_moved(news, now),
             Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
@@ -1088,6 +1096,7 @@ impl Hotel {
             Request::Talent(request) => self.see_to_talents(id, &request, now),
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
+            Request::Camera(request) => self.use_camera(id, request, now),
             Request::Track(request) => self.see_to_tracks(id, request, now),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),
             Request::Moderation(request) => self.look_after(id, request, now),

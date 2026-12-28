@@ -16,6 +16,7 @@ use crate::account::{Ban, Ranks, table as accounts};
 use crate::achievement::{Achievement, Advance, Due, Step, table as achievements};
 use crate::bot::{Visitor, table as bots};
 use crate::bundle::{ForSale, Sale, Sold, table as bundles};
+use crate::camera::{Exposure, Purchase, table as camera};
 use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::clothing::{Cloth, table as clothing};
 use crate::club::payday::{Payday, Payment};
@@ -37,7 +38,7 @@ use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table a
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
 use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen, table as promises};
-use crate::purse::{Booking, Verdict, table as money};
+use crate::purse::{Booked, Booking, Verdict, table as money};
 use crate::quest::{self, Completion, Pursuit, Quest, table as quests};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
@@ -291,6 +292,26 @@ impl Store for MySqlStore {
         points: i32,
     ) -> Result<Paid, StoreError> {
         tracks::upgrade(&mut self.database.conn()?, user, track, price, points)
+    }
+
+    fn buy_photo(&self, purchase: &Purchase) -> Result<Option<Receipt>, StoreError> {
+        camera::buy(&mut self.database.conn()?, purchase)
+    }
+
+    fn publish_photo(
+        &self,
+        photo: &Exposure,
+        price: &[Booking],
+    ) -> Result<Option<Vec<Booked>>, StoreError> {
+        camera::publish(&mut self.database.conn()?, photo, price)
+    }
+
+    fn enter_photo(&self, photo: &Exposure, most: i32) -> Result<bool, StoreError> {
+        camera::enter(&mut self.database.conn()?, photo, most)
+    }
+
+    fn copy(&self, item: i32) -> Result<Option<StoredItem>, StoreError> {
+        furniture::one(&mut self.database.conn()?, item)
     }
 
     fn edit_track(&self, edit: &Edit, now: i64) -> Result<bool, StoreError> {

@@ -149,6 +149,10 @@ pub(super) struct Visit {
 
 /// A room people are in, as far as the hotel has to know of it.
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a thing of its own that somebody turns on or off"
+)]
 pub(super) struct OpenRoom {
     /// How many visits it has.
     pub(super) crowd: i32,
@@ -162,6 +166,8 @@ pub(super) struct OpenRoom {
     pub(super) lets_bots_walk: bool,
     /// Whether only those with rights may say something.
     pub(super) is_muted: bool,
+    /// Whether nobody may take photos in it for now.
+    pub(super) forbids_photos: bool,
     /// Who may show people out for now, whatever the room says.
     pub(super) kicks_by: Option<i32>,
     /// Until when who may say nothing in it, in seconds since 1970.
@@ -726,6 +732,7 @@ impl Hotel {
                 allows_diagonals: room.allows_diagonals,
                 lets_bots_walk: true,
                 is_muted: self.office.mutes.contains_key(&room.id),
+                forbids_photos: false,
                 kicks_by: None,
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),

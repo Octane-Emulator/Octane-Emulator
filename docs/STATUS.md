@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2109 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2127 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -45,12 +45,13 @@ There are 2109 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading | marketplace, the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
-| 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | reporting photos |
+| 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | guardians and helpers |
 | 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |
 | 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |
 | 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | what counts for things that are not here yet |
 | 🟡 | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | habbicons as a reward, the boxes of wired |
-| ⬜ | Camera, crafting, collectibles, soundboard, polls and the rest | | |
+| 🟡 | Camera | photos clients have drawn: taking, buying and publishing them, the competition, reporting them, pictures of rooms for the navigator | drawing them here |
+| ⬜ | Crafting, collectibles, soundboard, polls and the rest | | |
 
 ## Wired
 

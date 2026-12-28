@@ -1,13 +1,17 @@
 //! Calls for help: who makes them, who sees to them, and what comes of them.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use polaris_game::furniture::Nature;
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::moderation::{News, Sight, WATCH, level};
 use super::{Hotel, Message, Moment};
+use crate::camera::photographer;
 use crate::command::packet::alert;
+use crate::furniture::{Catalogue, StoredItem};
 use crate::moderation::packet::{self, SEES_TICKETS, Verdict};
 use crate::moderation::records::Tally;
 use crate::moderation::{Condition, Handling, Kind, Ticket};
@@ -53,6 +57,7 @@ fn complete(
     store: &dyn Store,
     mut ticket: Ticket,
     about: &About,
+    catalogue: &Catalogue,
 ) -> Result<Option<Ticket>, StoreError> {
     match *about {
         About::Room {
@@ -66,6 +71,30 @@ fn complete(
         }
         // Whose room it is, is known where it is known at all.
         About::Room { user: None, .. } => {}
+        About::Photo { room, item } => {
+            let is_photo = |stored: &StoredItem| {
+                let article = catalogue.article(stored.article);
+                let nature = article.map(|article| article.definition.kind.nature);
+                stored.place.room == room && nature == Some(Nature::Photo)
+            };
+            let Some(photo) = store.copy(item)?.filter(is_photo) else {
+                return Ok(None);
+            };
+            // Whoever took it is to blame for it, not whoever has it on the wall.
+            let whom = match photographer(&photo.state) {
+                Some(user) => store.subject(user)?,
+                None => None,
+            };
+            let whom = match whom {
+                Some(whom) => Some(whom),
+                None => store.subject(photo.owner)?,
+            };
+            let Some(whom) = whom else {
+                return Ok(None);
+            };
+            ticket.reported = (whom.user, whom.name);
+            ticket.photo = item;
+        }
         About::Thread {
             guild,
             thread,
@@ -109,7 +138,7 @@ impl Hotel {
         };
         let by = (guest.account.id, guest.account.name.clone());
         let topic = self.watch.book.topic(call.topic);
-        let (reply, handling) = topic.map_or_else(Default::default, |topic| {
+        let (mut reply, handling) = topic.map_or_else(Default::default, |topic| {
             (topic.reply.clone(), topic.handling)
         });
         // Only a friend may write what nobody has a name for.
@@ -140,6 +169,15 @@ impl Hotel {
                 }
                 ticket.kind = Kind::LETTERS;
                 handling = None;
+            }
+            About::Photo { room, .. } => {
+                if !self.open.contains_key(&room) {
+                    return;
+                }
+                ticket.kind = Kind::PHOTO;
+                ticket.room = room;
+                handling = None;
+                reply = String::new();
             }
             About::Thread { .. } => {
                 ticket.kind = Kind::FORUM;
@@ -199,9 +237,12 @@ impl Hotel {
     ) {
         let user = ticket.sender.0;
         self.watch.calling.insert(user);
+        let catalogue = Arc::clone(&self.catalogue);
         self.desk.ask(
             WATCH,
-            move |store| Ok(complete(store, ticket, &about)?.map(|ticket| file(store, ticket))),
+            move |store| {
+                Ok(complete(store, ticket, &about, &catalogue)?.map(|ticket| file(store, ticket)))
+            },
             move |ticket| {
                 let filed = Filed {
                     user: Some(user),

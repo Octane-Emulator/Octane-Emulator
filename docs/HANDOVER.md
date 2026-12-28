@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Tasks of the day (`task/`) and reward tracks with the window to change them (`track/`). "Tasks of the day and reward tracks" in ARCHITECTURE.md says how it works.
+The camera (`camera/`), for photos that clients have drawn themselves. "The camera" in ARCHITECTURE.md says how it works.
+
+Before that tasks of the day (`task/`) and reward tracks with the window to change them (`track/`). "Tasks of the day and reward tracks" in ARCHITECTURE.md says how it works.
 `prize/` gives somebody what they have earned, whatever that is, in the transaction of whoever calls it: the next thing that gives rewards should use it.
 
 Before that quests (`quest/`, `hotel/quests.rs`): campaigns, those of a season and of the day. "Quests" in ARCHITECTURE.md says how it works.
@@ -136,6 +138,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `talents.txt`: the same with `POLARIS_TALENTS_GOLDEN`.
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
+- `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
 - `tasks.txt` and `tracks.txt`: the same with `POLARIS_TASKS_GOLDEN` and `POLARIS_TRACKS_GOLDEN`.
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
@@ -163,7 +166,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, emeralds for collectibles, and
    checking sold clothing for changing one's looks.
-3. What is left: camera, marketplace, crafting and so on.
+3. What is left: marketplace, crafting and so on.
 
 ## Watch out for
 

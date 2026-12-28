@@ -8,6 +8,7 @@ use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Promise
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::activity;
+use super::camera::{self, CameraRequest};
 use super::club::{self, ClubRequest};
 use super::door::DoorRequest;
 use super::effects::EffectRequest;
@@ -134,6 +135,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             talents::pause_after(header),
             promises::pause_after(header),
             tracks::pause_after(header),
+            camera::pause_after(header),
         ]),
     }
 }
@@ -296,6 +298,8 @@ pub enum Request {
     Promise(ItemId, PromiseWish),
     /// Something about quests.
     Quest(QuestRequest),
+    /// Something about the camera.
+    Camera(CameraRequest),
     /// Something about reward tracks.
     Track(TrackRequest),
     /// Something of the clubs.
@@ -440,6 +444,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = TrackRequest::read(header, body)? {
         return Ok(Some(Request::Track(request)));
+    }
+    if let Some(request) = CameraRequest::read(header, body)? {
+        return Ok(Some(Request::Camera(request)));
     }
     if let Some(request) = QuestRequest::read(header, body)? {
         return Ok(Some(Request::Quest(request)));

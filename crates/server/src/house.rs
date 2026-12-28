@@ -20,6 +20,7 @@ use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
+use crate::camera::{CameraCare, Mode};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::club::ClubCare;
 use crate::club::payday::Payday;
@@ -212,6 +213,8 @@ pub struct House {
     pub furniture_hears: i32,
     /// What is settled about what counts for people in rooms.
     pub feats: FeatRules,
+    /// What is settled about the camera.
+    pub camera: CameraCare,
     /// For how many seconds the prizes of a reward track can be taken after its end.
     pub tracks_grace: i64,
     /// What it counts for to be in the club.
@@ -377,7 +380,35 @@ impl House {
             },
             friends: friends(settings),
             tracks_grace: tracks_grace(settings),
+            camera: camera(settings),
         }
+    }
+}
+
+fn camera(settings: &Settings) -> CameraCare {
+    // Below nothing, a setting is as good as missing.
+    let or = |value: i32, otherwise: i32| if value < 0 { otherwise } else { value };
+    CameraCare {
+        mode: Mode::parse(&settings.text("camera.render.mode", "server")),
+        credits: or(settings.number("camera.price.credits", 2), 2),
+        points: or(settings.number("camera.price.points", 0), 0),
+        currency: Currency::new(or(settings.number("camera.price.points.type", 5), 5)),
+        publish_points: or(settings.number("camera.price.points.publish", 1), 1),
+        publish_currency: Currency::new(or(
+            settings.number("camera.price.points.publish.type", 5),
+            5,
+        )),
+        publish_pause: i64::from(or(settings.number("camera.publish.delay", 180), 180)),
+        pause: i64::from(or(settings.number("camera.render.delay", 15), 15)),
+        article: settings.number("camera.item_id", 0),
+        data: settings.text("camera.extradata", ""),
+        address: settings.text("camera.url", "http://localhost/camera/"),
+        photos: settings.text("imager.location.output.camera", "/public/camera/"),
+        thumbnails: settings.text(
+            "imager.location.output.thumbnail",
+            "/public/camera/thumbnails/",
+        ),
+        entries: settings.number("camera.competition.daily.limit", 3).max(1),
     }
 }
 

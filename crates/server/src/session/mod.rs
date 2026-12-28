@@ -3,6 +3,7 @@
 pub mod packet;
 
 mod activity;
+mod camera;
 mod club;
 mod door;
 mod effects;
@@ -42,6 +43,7 @@ use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
 
+pub use camera::CameraRequest;
 pub use club::ClubRequest;
 pub use door::DoorRequest;
 pub use effects::EffectRequest;
@@ -71,6 +73,7 @@ pub use trade::TradeRequest;
 pub use wired::WiredRequest;
 
 use crate::account::Account;
+use crate::camera::Album;
 use crate::chat::Pace;
 use crate::effect::Closet;
 use crate::inventory::Inventory;
@@ -166,6 +169,8 @@ pub(crate) struct Guest {
     pub(crate) is_buying: bool,
     /// When they were last told how they stand with the club, in seconds since 1970.
     pub(crate) club_told_at: i64,
+    /// The photo they have taken.
+    pub(crate) album: Album,
     /// When they came, in seconds since 1970.
     pub(crate) came_at: i64,
     /// The rooms they have been in since.
@@ -177,6 +182,7 @@ impl Guest {
     pub(crate) fn new(account: Account) -> Self {
         Self {
             closet: Closet::default(),
+            album: Album::default(),
             account,
             place: Place::Front,
             furniture: Inventory::default(),

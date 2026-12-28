@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 840 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1045 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1063 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -815,7 +815,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
 Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
-the filter of a room, paper on walls and floors, respect between people, monster plants, crafting, the recycler, the camera, guides and
+the filter of a room, paper on walls and floors, respect between people, monster plants, crafting, the recycler, guides and
 their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
@@ -886,6 +886,31 @@ The packets are held to what the emulator's own managers answer, with each kind 
 Not here yet: rewards that are habbicons, which are shown and cannot be taken; giving points from outside the hotel, which waits for its remote control;
 and the boxes and variables of wired for tasks and tracks.
 
+## The camera
+
+[`camera/`](../crates/server/src/camera/mod.rs) knows what a photo is and how often somebody may take one, `camera/picture.rs` reads and writes pictures, and
+`hotel/camera.rs` says what comes of them. A client that has drawn the picture itself sends it as a PNG; any other sends what there is to see, for the
+hotel to draw. `camera.render.mode` says which of them the hotel wants, and what is sent is known by its first bytes.
+
+**Taking a photo is limited for a user, not for a visit.** There are some seconds between two and fifty in a day, and neither is forgotten when somebody leaves.
+A photo that was no good costs its turn. One that this hotel does not take in at all does not, since the client could not have known.
+
+**The last photo somebody took is theirs for as long as they are here.** They can buy it, as often as they like, publish it and enter it into the competition, but
+only in the room it is of. It is a piece of furniture whose state says when it was taken, where, by whom and where its file is, as `camera.extradata` puts it. The name of
+the file is all that says whose photo it is, so whoever took it is to blame when somebody reports it.
+
+Pictures are read and written by a clerk of the desk, not on the hotel's thread. Their size is looked at before anything is unpacked.
+
+| | The emulator | Here |
+|---|---|---|
+| Buying a photo | takes the money, makes the furniture, writes its number into it, and gives the money back when one fails | all of it is done or nothing |
+| Publishing a photo | takes the money, and gives it back when it cannot be published | the same |
+| A photo with sixteen bits to a colour, or in shades of grey | is written as it came | is written with eight bits and in colour, as it looks |
+| The folder of the pictures for the navigator | is made at the start, and its name has to end with a slash | is made when it is needed, with or without one |
+| A photo in the room of whoever reports it | is looked for in the room | is looked for in the database |
+
+What clients are told, what the furniture says, who took it, what is done with what a client sends, and the small photo are held to the emulator's own classes.
+
 ## Looking after the hotel
 
 Whoever is bothered calls for help, and moderators see to it. [`moderation/`](../crates/server/src/moderation/mod.rs)
@@ -924,7 +949,7 @@ and what was said is marked as evidence only when it really is in the log.
 | Reporting a bully, and topics for guardians | go to guardians | are calls for help like others, since there are none yet |
 | A second call while the first is being written down | makes two | is ignored |
 
-Not here yet: guardians and helpers; calls about photos, which wait for the camera; the quiz about safety; and the calls that the background toner, notes, badge
+Not here yet: guardians and helpers; the quiz about safety; and the calls that the background toner, notes, badge
 displays and furniture put where there is no floor make by themselves.
 
 ## The staff's own window

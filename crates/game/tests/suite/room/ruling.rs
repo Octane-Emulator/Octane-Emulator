@@ -60,6 +60,7 @@ fn states(pages: &Pages) -> Vec<String> {
             format!("back: {:?}", items.iter().map(of).collect::<Vec<_>>())
         }
         Entry::Refused(..) => "refused".to_owned(),
+        Entry::CameraOff(is_off) => format!("camera off: {is_off}"),
         Entry::KickWars(is_on) => format!("kick wars: {is_on}"),
         other => panic!("nothing else happens here: {other:?}"),
     };
@@ -96,7 +97,11 @@ fn a_switch_is_told_to_everybody_and_to_whoever_comes_later() {
 
         ear.take();
         room.apply(Command::Use(one, CONTROL));
-        assert_eq!(states(&pages), ["1"]);
+        let said = states(&pages);
+        // The hotel is who takes photos, so it has to know as well.
+        let is_camera = kind == "wf_conf_camera_disable";
+        assert_eq!(said.first().map(String::as_str), Some("1"));
+        assert_eq!(said.contains(&"camera off: true".to_owned()), is_camera);
         assert!(ear.take().contains(&on.to_owned()), "{kind}");
         assert!(other.take().contains(&on.to_owned()));
 

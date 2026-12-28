@@ -1,13 +1,16 @@
 //! Looking after the hotel.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use polaris_game::furniture::{Kind as Sort, Mount};
 use polaris_protocol::{PacketReader, PacketWriter};
 use polaris_server::house::House;
 use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{
     Appeal, Condition, Handling, Heading, Kind, Line, Manual, Preset, Step, Ticket, Topic,
 };
+use polaris_server::sample;
 
 use crate::guilds::{ask, enter, house};
 use crate::memory::Tables;
@@ -531,4 +534,54 @@ async fn a_trade_lock_ends_in_a_hotel_without_steps_too() {
                 && tables.traders.get(&7) == Some(&true)
         })
         .await;
+}
+
+#[tokio::test]
+async fn whoever_took_a_photo_is_to_blame_for_it() {
+    let world = World::open(house(), |tables| {
+        watched(tables);
+        with(tables, 2, |_| {});
+        let mut article = sample::article(7);
+        let definition = Arc::make_mut(&mut article.definition);
+        (definition.kind, definition.mount) = (Sort::named("external_image"), Mount::Wall);
+        tables.catalogue.push(article);
+        for (id, state) in [(70, r#"{"w":"http://x/2_99.png"}"#), (71, "{}")] {
+            let mut photo = sample::stored(id, 1);
+            (photo.article, photo.place.room) = (7, 1);
+            photo.place.wall = ":w=1,1 l=1,1 r".to_owned();
+            photo.state = state.to_owned();
+            tables.furniture.insert(id, photo);
+        }
+    })
+    .await;
+    let mut two = world.let_in(2).await;
+    let mut three = world.let_in(3).await;
+    two.go_to(1).await;
+    three.go_to(1).await;
+    for (client, item) in [(&mut three, 70), (&mut two, 71)] {
+        client
+            .say(2492, |body| {
+                body.write_string("an-id").unwrap();
+                for number in [1, 0, 1, item] {
+                    body.write_i32(number);
+                }
+                body.write_string(" Bob ").unwrap();
+                body.write_string("b@example.com").unwrap();
+            })
+            .await;
+        let told = client.until(CALL_TAKEN).await;
+        assert_eq!(&told[4..], [0, 0], "there is no more to say to it");
+    }
+    let calls = |tables: &Tables| {
+        let calls = tables.calls.iter();
+        calls
+            .map(|call| (call.kind, call.photo, call.reported.0, call.text.clone()))
+            .collect::<Vec<_>>()
+    };
+    let text = "Reporter: Bob <b@example.com>".to_owned();
+    let right = vec![
+        (Kind::PHOTO, 70, 2, text.clone()),
+        (Kind::PHOTO, 71, 1, text),
+    ];
+    world.keeps(calls, right).await;
 }

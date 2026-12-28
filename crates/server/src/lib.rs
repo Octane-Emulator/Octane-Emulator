@@ -33,6 +33,7 @@ pub mod account;
 pub mod achievement;
 pub mod bot;
 pub mod bundle;
+pub mod camera;
 pub mod chat;
 pub mod clothing;
 pub mod club;

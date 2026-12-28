@@ -1,0 +1,502 @@
+//! Taking photos, and what people do with them.
+
+use polaris_game::furniture::Nature;
+use polaris_game::{Goal, Step};
+use polaris_net::ConnectionId;
+
+use super::entrance::key;
+use super::{Hotel, Message, Moment};
+use crate::camera::packet::{self, Published};
+use crate::camera::picture::{
+    MOST_THUMBNAIL, PHOTO, Picture, PictureError, keep_photo, keep_thumbnail,
+};
+use crate::camera::{Exposure, Payload, Photo, Purchase, Purpose};
+use crate::command::packet::alert;
+use crate::purse::{Booked, Booking, Currency};
+use crate::session::CameraRequest;
+use crate::shop::{Receipt, notice};
+use crate::store::StoreError;
+
+/// Whoever holds this may use the camera.
+const TAKES: &str = "acc_camera";
+
+const TOO_MANY: &str = "too-many-submits";
+const FAILED: &str = "error";
+
+/// Something has become of a photo.
+#[derive(Debug)]
+pub enum News {
+    /// It is where web pages find it, or is not: a photo, with the name of its file, or the picture of a room.
+    Kept {
+        /// What for.
+        purpose: Purpose,
+        /// In which room it was taken.
+        room: i32,
+        /// When, in seconds since 1970.
+        taken: i64,
+        /// The name of its file, which is empty for the picture of a room.
+        file: Result<Result<String, PictureError>, StoreError>,
+    },
+    /// Somebody has theirs, or cannot pay for it.
+    Bought(Result<Option<Receipt>, StoreError>),
+    /// Everybody can see it, or whoever took it cannot pay for that.
+    Published {
+        /// When they published one before, in seconds since 1970.
+        before: i64,
+        /// Which one it is.
+        photo: Exposure,
+        /// What was paid.
+        paid: Result<Option<Vec<Booked>>, StoreError>,
+    },
+    /// It is in the competition, or they have entered as many as they may.
+    Entered(Result<bool, StoreError>),
+}
+
+impl Hotel {
+    /// A client asks something about the camera.
+    pub(super) fn use_camera(&mut self, id: ConnectionId, request: CameraRequest, now: Moment) {
+        match request {
+            CameraRequest::Prices => self.tell(id, packet::prices(&self.house.camera)),
+            CameraRequest::Take(purpose, sent) => self.take(id, purpose, sent, now.seconds()),
+            CameraRequest::Buy => {
+                if self.buy_photo(id).is_none() {
+                    self.tell(id, packet::bought(false));
+                }
+            }
+            CameraRequest::Publish => {
+                if self.publish_photo(id, now.seconds()).is_none() {
+                    self.tell(id, packet::published(Published::Failed));
+                }
+            }
+            CameraRequest::Enter => self.enter_photo(id, now.seconds()),
+        }
+    }
+
+    /// Something has become of a photo.
+    pub(super) fn camera_moved(&mut self, id: ConnectionId, news: News, now: Moment) {
+        match news {
+            News::Kept {
+                purpose,
+                room,
+                taken,
+                file,
+            } => match file.map_err(|error| error.to_string()) {
+                Ok(Ok(file)) => self.photo_kept(id, purpose, (room, taken, &file)),
+                Ok(Err(error)) => self.photo_failed(id, purpose, &error.to_string()),
+                Err(error) => self.photo_failed(id, purpose, &error),
+            },
+            News::Bought(receipt) => self.photo_bought(id, receipt, now),
+            News::Published {
+                before,
+                photo,
+                paid,
+            } => self.photo_published(id, before, &photo, paid, now),
+            News::Entered(is_in) => {
+                let refusal = match is_in {
+                    Ok(true) => None,
+                    Ok(false) => Some(TOO_MANY),
+                    Err(error) => {
+                        tracing::error!(%error, "a photo is not in the competition");
+                        Some(FAILED)
+                    }
+                };
+                self.tell(id, packet::entered(refusal));
+            }
+        }
+    }
+
+    /// Tells somebody why there is no photo, and their client that none comes.
+    fn no_photo(&self, id: ConnectionId, purpose: Purpose, why: &str) {
+        self.tell(id, alert(why));
+        self.tell(
+            id,
+            match purpose {
+                Purpose::Photo => packet::photo(""),
+                Purpose::Thumbnail => packet::thumbnail(false),
+            },
+        );
+    }
+
+    /// What somebody is told when a photo does not come out.
+    fn camera_error(&self) -> String {
+        let text = "Failed to create your picture. *sadpanda*";
+        self.texts.say("camera.error.creation", text)
+    }
+
+    /// Something went wrong with a photo.
+    fn photo_failed(&self, id: ConnectionId, purpose: Purpose, why: &str) {
+        let user = self.user_on(id);
+        tracing::warn!(user, ?purpose, why, "a photo does not come out");
+        self.no_photo(id, purpose, &self.camera_error());
+    }
+
+    /// Somebody takes a photo, or the picture of their room for the navigator.
+    fn take(&mut self, id: ConnectionId, purpose: Purpose, sent: Option<Vec<u8>>, now: i64) {
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        let user = guest.account.id;
+        if !guest.account.rank.holds(TAKES) {
+            let text = "You don't have permission to use the camera!";
+            let text = self.texts.say("camera.permission", text);
+            return self.no_photo(id, purpose, &text);
+        }
+        let stay = guest.stay().map(|stay| (stay.room, stay.standing.is_owner));
+        if purpose == Purpose::Thumbnail && stay.is_none_or(|(_, is_owner)| !is_owner) {
+            return self.tell(id, packet::thumbnail(false));
+        }
+        let takes = self.takes.get(&user).copied().unwrap_or_default();
+        if let Some(wait) = takes.wait(purpose, now, self.house.camera.pause) {
+            let text = "Please wait %seconds% seconds before making another picture.";
+            let text = self.texts.say("camera.wait", text);
+            return self.no_photo(id, purpose, &text.replace("%seconds%", &wait.to_string()));
+        }
+        if purpose == Purpose::Photo && takes.has_enough(now) {
+            let text = "You have reached the daily photo limit. Try again tomorrow.";
+            let text = self.texts.say("camera.daily.limit", text);
+            return self.no_photo(id, purpose, &text);
+        }
+        let Some((room, _)) = stay else {
+            return self.photo_failed(id, purpose, "they are in no room");
+        };
+        let is_off = |room| self.open.get(&room).is_some_and(|open| open.forbids_photos);
+        if purpose == Purpose::Photo && is_off(room) {
+            let text = "The camera is turned off in this room.";
+            let text = self.texts.say("camera.disabled.room", text);
+            return self.no_photo(id, purpose, &text);
+        }
+        self.takes.entry(user).or_default().note(purpose, now);
+        let Some(sent) = sent else {
+            return self.photo_failed(id, purpose, "it has no size it can have");
+        };
+        let mode = self.house.camera.mode;
+        match mode.leaves_drawing(Payload::of(&sent), false) {
+            Ok(_) => self.keep_picture(id, user, (purpose, room, now), sent),
+            Err(refused) => {
+                if purpose == Purpose::Photo {
+                    self.takes.entry(user).or_default().forgive();
+                }
+                self.photo_failed(id, purpose, &refused.to_string());
+            }
+        }
+    }
+
+    /// Puts what a client has drawn where web pages find it.
+    fn keep_picture(
+        &self,
+        id: ConnectionId,
+        user: i32,
+        (purpose, room, taken): (Purpose, i32, i64),
+        sent: Vec<u8>,
+    ) {
+        let folder = match purpose {
+            Purpose::Photo => self.house.camera.photos.clone(),
+            Purpose::Thumbnail => self.house.camera.thumbnails.clone(),
+        };
+        self.desk.ask(
+            key(user),
+            move |_| {
+                Ok(match purpose {
+                    Purpose::Photo => {
+                        let is_right = |width, height| (width, height) == (PHOTO, PHOTO);
+                        Picture::read(&sent, is_right).and_then(|photo| {
+                            let small = photo.halved();
+                            keep_photo((&photo, &small), &folder, &format!("{user}_{taken}"))
+                        })
+                    }
+                    Purpose::Thumbnail => {
+                        let fits = |width, height| {
+                            (1..=MOST_THUMBNAIL).contains(&width)
+                                && (1..=MOST_THUMBNAIL).contains(&height)
+                        };
+                        Picture::read(&sent, fits)
+                            .and_then(|picture| keep_thumbnail(&picture, &folder, room))
+                            .map(|()| String::new())
+                    }
+                })
+            },
+            move |file| {
+                let news = News::Kept {
+                    purpose,
+                    room,
+                    taken,
+                    file,
+                };
+                Message::Camera(id, Box::new(news))
+            },
+        );
+    }
+
+    /// A photo is where web pages find it.
+    fn photo_kept(
+        &mut self,
+        id: ConnectionId,
+        purpose: Purpose,
+        (room, taken, file): (i32, i64, &str),
+    ) {
+        if purpose == Purpose::Thumbnail {
+            return self.tell(id, packet::thumbnail(true));
+        }
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(guest) = session.guest() else {
+            return;
+        };
+        let by = (guest.account.id, &*guest.account.name);
+        let photo = Photo::new(&self.house.camera, by, room, taken, file);
+        self.takes.entry(by.0).or_default().count(taken);
+        // They may have taken another one since.
+        let last = guest.album.photo.as_ref();
+        if last.is_none_or(|last| last.taken <= taken) {
+            guest.album.photo = Some(photo);
+            self.tell(id, packet::photo(file));
+        }
+    }
+
+    /// The photo somebody has taken, if they can do something with it.
+    fn photo_of(&self, id: ConnectionId) -> Option<Photo> {
+        let photo = self.guest(id)?.album.photo.as_ref();
+        photo.filter(|photo| photo.is_sound()).cloned()
+    }
+
+    /// Whether somebody is where they took a photo.
+    fn is_where_taken(&self, id: ConnectionId, photo: &Photo) -> bool {
+        self.whereabouts(id)
+            .is_some_and(|(room, _)| room == photo.room)
+    }
+
+    /// Tells somebody that they cannot pay for something.
+    fn cannot_pay(&self, id: ConnectionId, currency: Currency) {
+        let name = if currency == Currency::CREDITS {
+            "credits".to_owned()
+        } else {
+            let name = format!("seasonal.name.{}", currency.get());
+            self.texts.say(&name, "currency")
+        };
+        self.tell(id, alert(&format!("You don't have enough {name}!")));
+        self.tell(id, short_of(currency));
+    }
+
+    /// Somebody buys the photo they have taken. `None` when they do not.
+    fn buy_photo(&mut self, id: ConnectionId) -> Option<()> {
+        let care = &self.house.camera;
+        let account = &self.guest(id)?.account;
+        let user = account.id;
+        if account.purse.amount(Currency::CREDITS) < care.credits {
+            self.cannot_pay(id, Currency::CREDITS);
+            return None;
+        }
+        if account.purse.amount(care.currency) < care.points {
+            self.cannot_pay(id, care.currency);
+            return None;
+        }
+        let photo = self.photo_of(id)?;
+        self.whereabouts(id)?;
+        if !self.is_where_taken(id, &photo) {
+            let text = "You can only buy a photo in the room where you took it.";
+            self.tell(id, alert(text));
+            return None;
+        }
+        let article = self.catalogue.article(care.article);
+        if article.is_none_or(|article| article.definition.kind.nature != Nature::Photo) {
+            tracing::warn!(article = care.article, "camera.item_id is no photo");
+            self.tell(id, alert(&self.camera_error()));
+            return None;
+        }
+        if self.guest(id)?.album.is_buying {
+            return None;
+        }
+        let price = [
+            (Currency::CREDITS, care.credits, "economy.api.credits"),
+            (care.currency, care.points, "economy.api.currency"),
+        ];
+        let price = price.into_iter().filter(|&(_, amount, _)| amount > 0);
+        let price: Vec<Booking> = price
+            .map(|(currency, amount, reason)| {
+                Booking::grant(user, currency, amount.saturating_neg(), reason)
+            })
+            .collect();
+        if account.is_safety_locked && !price.is_empty() {
+            self.photo_refused(id);
+            return None;
+        }
+        let purchase = Purchase {
+            user,
+            article: care.article,
+            data: photo.data,
+            price,
+        };
+        self.guest_mut(id)?.album.is_buying = true;
+        self.desk.ask(
+            key(user),
+            move |store| store.buy_photo(&purchase),
+            move |receipt| Message::Camera(id, Box::new(News::Bought(receipt))),
+        );
+        Some(())
+    }
+
+    fn photo_refused(&self, id: ConnectionId) {
+        let text = "The purchase was refused. Nothing was charged.";
+        let text = self.texts.say("camera.purchase.refused", text);
+        self.tell(id, alert(&text));
+    }
+
+    /// Somebody has their photo, or has not.
+    fn photo_bought(
+        &mut self,
+        id: ConnectionId,
+        receipt: Result<Option<Receipt>, StoreError>,
+        now: Moment,
+    ) {
+        let Some(guest) = self.guest_mut(id) else {
+            return;
+        };
+        guest.album.is_buying = false;
+        let user = guest.account.id;
+        let mut receipt = match receipt {
+            Ok(Some(receipt)) => receipt,
+            Ok(None) => {
+                self.photo_refused(id);
+                return self.tell(id, packet::bought(false));
+            }
+            Err(error) => {
+                tracing::error!(user, %error, "nobody has the photo they wanted");
+                self.tell(id, alert(&self.camera_error()));
+                return self.tell(id, packet::bought(false));
+            }
+        };
+        let paid = std::mem::take(&mut receipt.paid);
+        for (currency, _, line) in &paid {
+            guest.account.purse.settle(*currency, line);
+        }
+        for (currency, amount, _) in paid {
+            self.tell_price(id, currency, amount);
+        }
+        self.tell(id, packet::bought(true));
+        self.hand_present(id, receipt, now);
+        self.achieve(user, "CameraPhotoCount", Step::By(1));
+    }
+
+    /// Somebody wants everybody to see the photo they have taken. `None` when nobody does.
+    fn publish_photo(&mut self, id: ConnectionId, now: i64) -> Option<()> {
+        let care = &self.house.camera;
+        let (points, currency, pause) = (
+            care.publish_points,
+            care.publish_currency,
+            care.publish_pause,
+        );
+        let guest = self.guest(id)?;
+        let user = guest.account.id;
+        if guest.account.purse.amount(currency) < points {
+            self.cannot_pay(id, currency);
+            return None;
+        }
+        let photo = self.photo_of(id)?;
+        if !self.is_where_taken(id, &photo) {
+            return None;
+        }
+        let before = guest.album.published_at;
+        let since = now.saturating_sub(before);
+        if since < pause {
+            let wait = Published::Wait(pause.saturating_sub(since), &photo.address);
+            self.tell(id, packet::published(wait));
+            return Some(());
+        }
+        if points > 0 && guest.account.is_safety_locked {
+            self.tell(id, short_of(currency));
+            return None;
+        }
+        let reason = "economy.api.currency";
+        let price: Vec<Booking> = (points > 0)
+            .then(|| Booking::grant(user, currency, points.saturating_neg(), reason))
+            .into_iter()
+            .collect();
+        let photo = Exposure {
+            user,
+            room: photo.room,
+            address: photo.address,
+            now,
+        };
+        self.guest_mut(id)?.album.published_at = now;
+        let shown = photo.clone();
+        self.desk.ask(
+            key(user),
+            move |store| store.publish_photo(&shown, &price),
+            move |paid| {
+                let news = News::Published {
+                    before,
+                    photo,
+                    paid,
+                };
+                Message::Camera(id, Box::new(news))
+            },
+        );
+        Some(())
+    }
+
+    /// Everybody can see a photo, or cannot.
+    fn photo_published(
+        &mut self,
+        id: ConnectionId,
+        before: i64,
+        photo: &Exposure,
+        paid: Result<Option<Vec<Booked>>, StoreError>,
+        now: Moment,
+    ) {
+        let care = &self.house.camera;
+        let (points, currency) = (care.publish_points, care.publish_currency);
+        let Some(guest) = self.guest_mut(id) else {
+            return;
+        };
+        if let Ok(Some(lines)) = paid {
+            for line in &lines {
+                guest.account.purse.settle(currency, line);
+            }
+            if !lines.is_empty() {
+                self.tell_price(id, currency, points.saturating_neg());
+            }
+            self.strive(photo.user, Goal::PublishPicture, now);
+            self.tell(id, packet::published(Published::Done(&photo.address)));
+            return;
+        }
+        guest.album.published_at = before;
+        match paid {
+            Err(error) => {
+                tracing::error!(user = photo.user, %error, "nobody can see a photo");
+            }
+            Ok(_) => self.tell(id, short_of(currency)),
+        }
+        self.tell(id, packet::published(Published::Failed));
+    }
+
+    /// Somebody wants to win something with the photo they have taken.
+    fn enter_photo(&self, id: ConnectionId, now: i64) {
+        let photo = self.photo_of(id);
+        let photo = photo.filter(|photo| self.is_where_taken(id, photo));
+        let (Some(photo), Some(user)) = (photo, self.user_on(id)) else {
+            return self.tell(id, packet::entered(Some(FAILED)));
+        };
+        let most = self.house.camera.entries;
+        let photo = Exposure {
+            user,
+            room: photo.room,
+            address: photo.address,
+            now,
+        };
+        self.desk.ask(
+            key(user),
+            move |store| store.enter_photo(&photo, most),
+            move |is_in| Message::Camera(id, Box::new(News::Entered(is_in))),
+        );
+    }
+}
+
+/// Somebody has too little of this.
+fn short_of(currency: Currency) -> Result<polaris_protocol::Packet, polaris_protocol::WriteError> {
+    if currency == Currency::CREDITS {
+        notice::too_poor(true, false, 0)
+    } else {
+        notice::too_poor(false, true, currency.get())
+    }
+}

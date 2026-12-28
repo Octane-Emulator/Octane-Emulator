@@ -28,6 +28,7 @@ use crate::account::{Account, Ban, Ranks};
 use crate::achievement::{Achievement, Advance, Due, Step};
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
+use crate::camera::{Exposure, Purchase};
 use crate::chat::{Bubble, Entry, Word};
 use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
@@ -51,7 +52,7 @@ use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen};
-use crate::purse::{Booking, Verdict};
+use crate::purse::{Booked, Booking, Verdict};
 use crate::quest::{self, Completion, Pursuit, Quest};
 use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
@@ -319,6 +320,39 @@ pub trait Store:
         price: &[Booking],
         points: i32,
     ) -> Result<Paid, StoreError>;
+
+    /// Gives somebody the photo they have taken and takes what it costs. `None` when they cannot pay for it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn buy_photo(&self, purchase: &Purchase) -> Result<Option<Receipt>, StoreError>;
+
+    /// Shows a photo to everybody and takes what that costs. `None` when whoever took it cannot pay for it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn publish_photo(
+        &self,
+        photo: &Exposure,
+        price: &[Booking],
+    ) -> Result<Option<Vec<Booked>>, StoreError>;
+
+    /// Enters a photo into the competition, unless as many of theirs as this have been since yesterday. Says whether it is
+    /// in it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn enter_photo(&self, photo: &Exposure, most: i32) -> Result<bool, StoreError>;
+
+    /// A copy of a piece of furniture, if there is such a one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn copy(&self, item: i32) -> Result<Option<StoredItem>, StoreError>;
 
     /// Changes something about a track, at this time in thousandths of a second. Says whether a task is another one from now
     /// on. What people have done for the one before is forgotten then.

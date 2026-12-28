@@ -15,6 +15,8 @@ mod bots;
 mod building;
 mod bundles;
 mod buying;
+mod camera;
+mod camera_memory;
 mod chat;
 mod clothing;
 mod club;
