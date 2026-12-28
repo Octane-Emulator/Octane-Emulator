@@ -228,6 +228,7 @@ impl Hotel {
             Verb::PetInfo => self.tell_pet(by, typed, now),
             Verb::MutePets => self.mute_pets(by),
             Verb::EmptyPets => return self.empty_pets(by, typed),
+            Verb::Empty => return self.empty_furniture(by, typed),
 
             Verb::Credits => self.give_credits(by, typed),
             Verb::Duckets => self.give_to_one(by, Kind::Duckets, typed),

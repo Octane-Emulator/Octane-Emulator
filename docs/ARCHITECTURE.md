@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 884 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 885 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1341 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1345 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1203,6 +1203,14 @@ the codes the ranks have.
 |---|---|---|
 | The badges somebody has | in the order of a hash set | in the order they came |
 | How many people have a badge | as it was up to a minute ago | as it is |
+| A badge that is thrown away | is gone for a client before it is in the database | is gone for both, or for neither |
+
+### What people throw away
+
+Furniture goes from an inventory by as many pieces as a client shows in one pile, up to a thousand, or not at all: a poster only with others of
+its picture, a group's furniture with that of the same group, a seed with those as rare. A limited or rented piece goes alone. `:empty` does away
+with all of it. Chests stay with whoever has them, since giving back what is in them is not here yet. The emulator has them go
+and gives that back.
 
 ## Quests
 

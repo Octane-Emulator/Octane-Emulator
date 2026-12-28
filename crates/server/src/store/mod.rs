@@ -1441,6 +1441,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn delete_pets(&self, pets: &[PetId]) -> Result<(), StoreError>;
 
+    /// Does away with furniture, but for what is in a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn delete_furniture(&self, items: &[ItemId]) -> Result<(), StoreError>;
+
     /// The animals there are.
     ///
     /// # Errors

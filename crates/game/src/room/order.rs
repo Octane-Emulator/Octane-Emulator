@@ -35,6 +35,8 @@ pub enum Order {
     SitDown,
     /// Get up. On a chair or a bed they are down again at once.
     Stand,
+    /// Stop where they are, and get up there.
+    GetUp,
     /// Lie down on the floor, if there is room in front of them.
     LieDown,
     /// Dance.
@@ -100,6 +102,13 @@ impl<C> Visitor<C> {
                 self.sit_down(ground).into_iter().collect()
             }
             Order::Stand => {
+                self.unit.get_up();
+                Vec::new()
+            }
+            Order::GetUp => {
+                if self.unit.is_walking() {
+                    self.unit.stop();
+                }
                 self.unit.get_up();
                 Vec::new()
             }
@@ -198,6 +207,7 @@ impl<C: Client> Room<C> {
             Order::Sit
                 | Order::SitDown
                 | Order::Stand
+                | Order::GetUp
                 | Order::LieDown
                 | Order::Wear(_)
                 | Order::PutOnOrOff(_)

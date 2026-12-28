@@ -44,6 +44,9 @@ impl Hotel {
                     self.act(id, |visit| Command::Gesture(visit, Gesture::Sign(sign)));
                 }
             }
+            GestureRequest::Settle(sits) => {
+                self.act(id, |visit| Command::Gesture(visit, Gesture::Settle(sits)));
+            }
             GestureRequest::Respect(whom) => {
                 if whom != user && left > 0 {
                     self.act(id, |visit| Command::WantToRespect(visit, whom));

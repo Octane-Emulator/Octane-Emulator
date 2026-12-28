@@ -24,6 +24,7 @@ pub enum Verb {
     Disconnect,
     Duckets,
     EjectAll,
+    Empty,
     EmptyBots,
     EmptyPets,
     Enable,
@@ -153,7 +154,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 104] = [
+pub(super) static ALL: [Instruction; 105] = [
     permitted!(
         GivePrefix,
         "cmd_give_prefix",
@@ -263,6 +264,7 @@ pub(super) static ALL: [Instruction; 104] = [
         "emptybots;empty_bots;deletebots",
         "EmptyBotsInventoryCommand"
     ),
+    permitted!(Empty, "cmd_empty", "empty", "EmptyInventoryCommand"),
     permitted!(
         EmptyPets,
         "cmd_empty_pets",

@@ -7,9 +7,10 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};
+use crate::achievement::Worn;
 use crate::achievement::packet::worn;
 use crate::insignia::records::InsigniaRecords;
-use crate::insignia::{Outcome, packet};
+use crate::insignia::{Insignia, Outcome, packet};
 use crate::session::InsigniaRequest;
 use crate::store::StoreError;
 
@@ -95,8 +96,32 @@ impl Hotel {
                     },
                 );
             }
+            InsigniaRequest::ThrowAway(code) => self.throw_insignia_away(id, user, code),
             InsigniaRequest::Wear(None) | InsigniaRequest::Worn(_) | InsigniaRequest::One(_) => {}
         }
+    }
+
+    /// Does away with a badge of somebody's, if they have it.
+    fn throw_insignia_away(&self, id: ConnectionId, user: i32, code: String) {
+        self.ask_then(
+            key(user),
+            move |store| {
+                let has = |badge: &Insignia| badge.code.eq_ignore_ascii_case(&code);
+                let Some(badge) = store.insignia(user)?.into_iter().find(has) else {
+                    return Ok(None);
+                };
+                store.strip_insignia(user, &[badge.code])?;
+                Ok(Some((store.insignia(user)?, store.insignia_worn(user)?)))
+            },
+            move |hotel, left, _| match left {
+                Ok(Some((all, worn))) => {
+                    hotel.tell(id, packet::all(&all));
+                    hotel.show_insignia(id, user, &worn);
+                }
+                Ok(None) => {}
+                Err(error) => tracing::error!(user, %error, "a badge is not thrown away"),
+            },
+        );
     }
 
     /// Somebody wears other badges now.
@@ -114,7 +139,12 @@ impl Hotel {
         if outcome.is_new {
             self.strive(user, Goal::WearBadge, now);
         }
-        let told = worn(user, &outcome.worn);
+        self.show_insignia(id, user, &outcome.worn);
+    }
+
+    /// Whoever is where somebody is sees what they wear, or they alone do when they are nowhere.
+    fn show_insignia(&self, id: ConnectionId, user: i32, badges: &[Worn]) {
+        let told = worn(user, badges);
         match self.guest(id).and_then(|guest| guest.stay()) {
             Some(stay) => self.tell_each(self.people_in(stay.room), &told),
             None => self.tell(id, told),

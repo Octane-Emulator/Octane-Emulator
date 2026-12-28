@@ -6,6 +6,7 @@ use super::Room;
 use super::adorning::details_of;
 use super::goal::Goal;
 use super::ledger::Entry;
+use super::order::Order;
 use super::packet::{self, Unworthy};
 use super::visitor::{Client, VisitId};
 use crate::furniture::details::{Details, Votes};
@@ -33,6 +34,8 @@ pub enum Gesture {
     Act(i32),
     /// They hold up this sign.
     Sign(u8),
+    /// They stop where they are, and sit down, or get up.
+    Settle(bool),
 }
 
 /// What makes a room one for shows, where only who is on the stage is respected, and only before an audience.
@@ -66,13 +69,17 @@ impl<C: Client> Room<C> {
     /// Somebody does something.
     pub(super) fn gesture(&mut self, visit: VisitId, gesture: Gesture) {
         match gesture {
-            Gesture::Act(DOZE) => {}
+            Gesture::Act(DOZE) | Gesture::Settle(_) => {}
             _ => self.has_stirred(visit),
         }
         match gesture {
             Gesture::Dance(dance) => self.dance(visit, dance),
             Gesture::Act(action) => self.act_out(visit, action),
             Gesture::Sign(sign) => self.hold_up(visit, sign),
+            Gesture::Settle(sits) => {
+                self.order(visit, if sits { Order::SitDown } else { Order::GetUp });
+                self.has_stirred(visit);
+            }
         }
     }
 

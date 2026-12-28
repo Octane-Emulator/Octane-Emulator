@@ -31,6 +31,7 @@ mod commons;
 mod cracking;
 mod crafting;
 mod deals;
+mod discarding;
 mod door;
 mod drawing;
 mod echoes;

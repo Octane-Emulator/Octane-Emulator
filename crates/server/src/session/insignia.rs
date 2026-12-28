@@ -10,11 +10,13 @@ const WEAR: Header = Header::new(644);
 const WORN: Header = Header::new(2091);
 const ALL: Header = Header::new(2769);
 const ONE: Header = Header::new(2895);
+const THROW_AWAY: Header = Header::new(10_031);
 
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         WEAR => Some(Duration::from_millis(250)),
+        THROW_AWAY => Some(Duration::from_millis(500)),
         _ => None,
     }
 }
@@ -30,6 +32,8 @@ pub enum InsigniaRequest {
     Worn(i32),
     /// Somebody wants to know how rare this one is.
     One(String),
+    /// Somebody does away with this one.
+    ThrowAway(String),
 }
 
 impl InsigniaRequest {
@@ -42,6 +46,7 @@ impl InsigniaRequest {
             WEAR => Self::Wear(choice(body)?),
             WORN => Self::Worn(body.read_i32()?),
             ONE => Self::One(body.read_string()?.into_owned()),
+            THROW_AWAY => Self::ThrowAway(body.read_string()?.into_owned()),
             _ => return Ok(None),
         }))
     }

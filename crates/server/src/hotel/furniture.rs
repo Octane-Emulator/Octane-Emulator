@@ -131,6 +131,7 @@ impl Hotel {
                 Command::Adorn(visit, item, Adorning::Kit { for_women, figure })
             }),
             FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
+            FurnitureRequest::ThrowAway(item, count) => self.throw_away(id, item, count),
             FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
             FurnitureRequest::Engrave(item, text) => self.engrave(id, item, &text, now),
             FurnitureRequest::Recolour(item, reach, colour) => {

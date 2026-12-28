@@ -21,6 +21,7 @@ const SWITCH_DIMMER: Header = Header::new(2296);
 const LOOK_AT_DIMMER: Header = Header::new(2813);
 const RELINK: Header = Header::new(10302);
 const PASS_THROUGH: Header = Header::new(2765);
+const THROW_AWAY: Header = Header::new(10_018);
 const SHUFFLE: Header = Header::new(3617);
 const TINT: Header = Header::new(2880);
 const RECOLOUR: Header = Header::new(2852);
@@ -81,7 +82,7 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
         }
         RECOLOUR | UNDERPASS => Some(Duration::from_millis(250)),
         PICK_KIT | CANCEL_MYSTERY | REDEEM | SET_VALUES | SHUFFLE | SWITCH_DIMMER | STICK_NOTE
-        | LEAVE_NOTE => Some(Duration::from_millis(500)),
+        | LEAVE_NOTE | THROW_AWAY => Some(Duration::from_millis(500)),
         ENGRAVE | RELINK => Some(Duration::from_secs(1)),
         _ => None,
     }
@@ -114,6 +115,8 @@ pub enum FurnitureRequest {
     Dress(ItemId),
     /// Somebody opens a box with a pet in it, and calls that this.
     NameParcel(ItemId, String),
+    /// Somebody does away with so many pieces like this one, which they do not have in a room.
+    ThrowAway(ItemId, i32),
     /// Somebody has this written on a trophy.
     Engrave(ItemId, String),
     /// Somebody does not wait any longer for whoever has to open a box with them.
@@ -185,6 +188,10 @@ impl FurnitureRequest {
             ROLL_DICE => Handling::Roll,
             PUT_DICE_BACK => Handling::PutBack,
             SPIN_WHEEL => Handling::Spin,
+            THROW_AWAY => {
+                let item = ItemId::new(body.read_i32()?);
+                return Ok(Some(Self::ThrowAway(item, body.read_i32()?)));
+            }
             NAME_PARCEL => {
                 let item = ItemId::new(body.read_i32()?);
                 return Ok(Some(Self::NameParcel(

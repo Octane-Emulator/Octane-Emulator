@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use polaris_game::Gesture;
 use polaris_game::floor::Tile;
 use polaris_game::room::packet;
 use polaris_game::{
@@ -467,4 +468,25 @@ fn nobody_is_made_to_do_anything_once_they_are_gone() {
     };
     room.apply(Command::Order(visit, Order::Recite(Box::new(line))));
     assert_eq!(ear.take(), [""; 0]);
+}
+
+#[test]
+fn a_button_has_somebody_stop_and_settle() {
+    let (mut room, visit, ear) = with_somebody();
+    let walks = |room: &mut Room<Ear>| {
+        room.apply(Command::Walk(visit, at(0, 0)));
+        tick(room);
+        ear.take();
+    };
+    walks(&mut room);
+    room.apply(Command::Gesture(visit, Gesture::Settle(true)));
+    tick(&mut room);
+    assert!(ear.take().join("; ").contains("/sit"));
+    walks(&mut room);
+    room.apply(Command::Gesture(visit, Gesture::Settle(false)));
+    for _ in 0..4 {
+        tick(&mut room);
+    }
+    let heard = ear.take().join("; ");
+    assert!(!heard.contains("mv") && !heard.contains("sit"), "{heard}");
 }

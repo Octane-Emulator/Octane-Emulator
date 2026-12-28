@@ -961,6 +961,14 @@ impl Store for MySqlStore {
         pets::delete(&mut self.database.conn()?, pets)
     }
 
+    fn delete_furniture(&self, items: &[ItemId]) -> Result<(), StoreError> {
+        let mut conn = self.database.conn()?;
+        Ok(conn.exec_batch(
+            "DELETE FROM items WHERE id = ? AND room_id <= 0",
+            items.iter().map(|item| (item.get(),)),
+        )?)
+    }
+
     fn fauna(&self) -> Result<Fauna, StoreError> {
         pets::fauna(&mut self.database.conn()?)
     }

@@ -2311,6 +2311,14 @@ impl Store for Memory {
         Ok(())
     }
 
+    fn delete_furniture(&self, items: &[ItemId]) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables
+            .furniture
+            .retain(|id, item| item.place.room > 0 || !items.contains(&ItemId::new(*id)));
+        Ok(())
+    }
+
     fn fauna(&self) -> Result<Fauna, StoreError> {
         let tables = self.tables()?;
         let fauna: Fauna = tables.species.iter().cloned().collect();

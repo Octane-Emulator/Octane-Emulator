@@ -10,6 +10,7 @@ const DANCE: Header = Header::new(2080);
 const ACT: Header = Header::new(2456);
 const RESPECT: Header = Header::new(2694);
 const REPLENISH: Header = Header::new(3728);
+const SETTLE: Header = Header::new(2235);
 
 /// How soon a client may ask the same thing again.
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
@@ -28,6 +29,8 @@ pub enum GestureRequest {
     Act(i32),
     /// They hold up a sign.
     Sign(i32),
+    /// They sit down where they are, or get up.
+    Settle(bool),
     /// They respect this user.
     Respect(i32),
     /// They want to have their respects back, for what that costs.
@@ -47,6 +50,7 @@ impl GestureRequest {
             SIGN => Self::Sign(body.read_i32()?),
             RESPECT => Self::Respect(body.read_i32()?),
             REPLENISH => Self::Replenish,
+            SETTLE => Self::Settle(body.read_i32()? != 0),
             TAGS => Self::Tags(body.read_i32()?),
             _ => return Ok(None),
         }))

@@ -2,6 +2,8 @@
 
 use polaris_server::insignia::records::InsigniaRecords as _;
 
+use polaris_server::store::Store as _;
+
 use crate::fixture::Fixture;
 
 #[test]
@@ -39,4 +41,17 @@ fn badges_are_worn_where_somebody_says() {
     assert_eq!(hotel.store.insignia_of(2, "OLD").unwrap(), (0, 1));
     hotel.store.strip_insignia(1, &["ADM".to_owned()]).unwrap();
     assert_eq!(hotel.store.insignia(1).unwrap().len(), 2);
+}
+
+#[test]
+fn only_what_is_in_no_room_is_done_away_with() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(
+        "INSERT INTO items_base (id, sprite_id, item_name, public_name) VALUES (1, 1, 'chair', 'Chair');\n \
+         INSERT INTO items (id, user_id, room_id, item_id) VALUES (5, 1, 0, 1), (6, 1, 3, 1), (7, 1, 0, 1);",
+    );
+    let items = [5, 6].map(polaris_game::ItemId::new);
+    hotel.store.delete_furniture(&items).unwrap();
+    let left = "SELECT GROUP_CONCAT(id ORDER BY id) FROM items";
+    assert_eq!(hotel.ask(left), "6,7");
 }

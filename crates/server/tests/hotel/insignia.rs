@@ -84,3 +84,27 @@ async fn everybody_there_sees_which_badges_somebody_puts_on() {
         "it is not theirs"
     );
 }
+
+#[tokio::test]
+async fn a_badge_that_is_thrown_away_is_gone() {
+    let world = World::with(hotel).await;
+    let [mut one, _two] = together(&world).await;
+    let mut away = async |code: &str| {
+        one.say(10_031, |body| body.write_string(code).unwrap())
+            .await;
+        tokio::time::sleep(std::time::Duration::from_millis(520)).await;
+        one.so_far().await
+    };
+    assert!(!away("none").await.contains(&WORN));
+    let told = away("z64").await;
+    assert!(told.contains(&717) && told.contains(&WORN), "{told:?}");
+    // The badge of a rank that is not theirs was gone at the door.
+    let left = |tables: &Tables| {
+        tables
+            .badges
+            .iter()
+            .map(|(who, _)| *who)
+            .collect::<Vec<_>>()
+    };
+    world.keeps(left, vec![1, 2]).await;
+}
