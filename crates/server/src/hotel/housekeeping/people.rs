@@ -491,7 +491,7 @@ impl Hotel {
             move |hotel, _, (), _| {
                 if let Some(&id) = hotel.connections.get(&user) {
                     if let Some(guest) = hotel.guest_mut(id) {
-                        guest.account.may_trade = false;
+                        guest.account.let_trade(false);
                     }
                     hotel.tell_why(id, &reason);
                 }

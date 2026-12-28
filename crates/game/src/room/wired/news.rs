@@ -350,7 +350,13 @@ impl<C: Client> Room<C> {
         let mut batch = std::mem::take(&mut news.batch);
         for id in std::mem::take(&mut batch.states) {
             if let Some(piece) = self.ground.arrangement.floor_item(id) {
-                self.tell(packet::item_state(id, &piece.item.state));
+                // There is more to a chest than its state.
+                self.tell(if piece.item.chest.is_some() {
+                    packet::floor_item_changed(piece)
+                } else {
+                    packet::item_state(id, &piece.item.state)
+                });
+                self.chest_shown(id);
             }
         }
         match batch.slides.as_slice() {
@@ -369,12 +375,15 @@ impl<C: Client> Room<C> {
         self.tell_states(&lit);
     }
 
-    fn tell_states(&self, of: &[ItemId]) {
+    fn tell_states(&mut self, of: &[ItemId]) {
         let arrangement = &self.ground.arrangement;
         let changed = of.iter().filter_map(|&id| arrangement.floor_item(id));
         let changed: Vec<_> = changed.collect();
         if !changed.is_empty() {
             self.tell(packet::item_states(&changed));
+        }
+        for &id in of {
+            self.chest_shown(id);
         }
     }
 

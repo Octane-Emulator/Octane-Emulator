@@ -45,6 +45,7 @@
 
 mod bidding;
 mod bots;
+mod chests;
 pub(super) mod clock;
 mod command;
 mod conditions;
@@ -333,6 +334,8 @@ pub(super) struct Wired {
     stepped_in: u64,
     /// How much the bots of the room have said for it.
     ration: Ration,
+    /// When the room was last told that a box can use none of its chests.
+    warned_at: Option<u64>,
     census: Arc<Census>,
     values: Values,
     commons: Commons,
@@ -378,6 +381,7 @@ impl Wired {
             followers: Vec::new(),
             stepped_in: 0,
             ration: Ration::default(),
+            warned_at: None,
             census: Arc::default(),
             values: Values::default(),
             commons: Commons::default(),

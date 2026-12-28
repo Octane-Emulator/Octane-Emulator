@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::adorning::Objection;
 use super::altar::Craft;
 use super::bot::BotEntry;
+use super::chests::{ChestCall, ChestGift, ChestInsight, ChestQuestion};
 use super::cracking::Broken;
 use super::curios::Endowment;
 use super::feat::Feat;
@@ -19,6 +20,7 @@ use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
 use super::wired::{LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry};
+use crate::furniture::chest::Chest;
 use crate::furniture::wired::{Boon, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
 
@@ -134,6 +136,14 @@ pub enum Entry {
     /// Somebody may win one of the prizes of a box. If they do, and there are only so many, the room is to be told with
     /// [`WiredCommand::CountPrize`](super::WiredCommand::CountPrize).
     Raffled(VisitId, ItemId, Box<Raffle>),
+    /// Somebody wants something with a chest that the room cannot see to.
+    Chest(VisitId, Box<ChestCall>),
+    /// Wired gives somebody what was in chests.
+    ChestGave(VisitId, Box<ChestGift>),
+    /// A chest is set in another way.
+    ChestSet(Arc<Chest>),
+    /// Somebody wants to know what has become of chests, and may know so much.
+    ChestsAsked(VisitId, ChestQuestion, ChestInsight),
     /// The prizes of a box are others now. Whoever has had some may have some again.
     PrizesChanged(ItemId),
     /// Something got a variable that is for good, lost it, or it is another number now.

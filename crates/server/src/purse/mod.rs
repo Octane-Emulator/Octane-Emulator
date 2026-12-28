@@ -157,8 +157,8 @@ pub struct Booking {
     pub name: Name,
     /// Whose money it is.
     pub user: i32,
-    /// Who does it, or 0 when that is nobody in the hotel.
-    pub by: i32,
+    /// Who does it, if it is anybody.
+    pub by: Option<i32>,
     /// What it is.
     pub what: &'static str,
     /// What for.
@@ -185,7 +185,7 @@ impl Booking {
         Self {
             name: Name::New(name, String::new()),
             user,
-            by: user,
+            by: Some(user),
             what: match (currency == Currency::CREDITS, amount > 0) {
                 (true, true) => "credit_grant",
                 (true, false) => "credit_debit",
@@ -211,7 +211,7 @@ impl Booking {
     ) -> Self {
         Self {
             name: Name::New(format!("{command}:{staff}"), String::new()),
-            by: staff,
+            by: Some(staff),
             ..Self::grant(user, currency, amount, &format!("command.{command}"))
         }
     }
@@ -273,7 +273,7 @@ impl Booking {
     pub fn for_trade(user: i32, from: i32, credits: i32, log: u64) -> Self {
         Self {
             name: Name::New("room-trade".to_owned(), format!(":recipient:{user}")),
-            by: from,
+            by: Some(from),
             what: "trade_credit_conversion",
             note: format!("tradeId={log}"),
             ..Self::grant(user, Currency::CREDITS, credits, "room.trade.credit_furni")
@@ -324,7 +324,7 @@ impl Booking {
     pub fn payment(from: i32, to: i32, currency: Currency, amount: i32) -> [Self; 2] {
         let side = |user, amount: i32, suffix: &str, what, note| Self {
             name: Name::New(format!("cmd_pay:{from}"), suffix.to_owned()),
-            by: from,
+            by: Some(from),
             what,
             note,
             ..Self::grant(user, currency, amount, "command.cmd_pay")

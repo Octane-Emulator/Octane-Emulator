@@ -472,7 +472,7 @@ async fn people_get_money_furniture_and_the_club() {
         let booking = tables.bookings.first().unwrap();
         assert_eq!(
             (booking.by, &*booking.reason),
-            (1, "housekeeping.user.give_credits")
+            (Some(1), "housekeeping.user.give_credits")
         );
     });
     tokio::time::sleep(std::time::Duration::from_millis(1020)).await;

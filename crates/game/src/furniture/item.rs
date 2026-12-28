@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
+use super::chest::Chest;
 use super::crest::Crest;
 use super::definition::Definition;
 use super::kind::{Footing, Usage};
@@ -117,6 +118,8 @@ pub struct Item {
     pub video: Option<String>,
     /// How long it still has, if it is a plant in a room. The room counts that down.
     pub growth: Option<Growth>,
+    /// What is in it, if it is a chest.
+    pub chest: Option<Arc<Chest>>,
 }
 
 /// How long a plant still has, in seconds.
@@ -146,6 +149,13 @@ impl Item {
             Stage::Unwrapped => self.id.get().wrapping_neg(),
             Stage::Untouched | Stage::Bursting | Stage::Open | Stage::Busy => self.id.get(),
         }
+    }
+
+    /// Whether wired puts it back into the state it was in. It does with a chest whose lid it moves.
+    #[must_use]
+    pub fn is_restorable(&self) -> bool {
+        let is_steered = self.chest.as_ref().is_some_and(|chest| chest.is_steered());
+        self.definition.kind.yields.to_restoring || is_steered
     }
 
     /// How high it is in the state it is in.

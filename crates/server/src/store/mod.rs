@@ -32,6 +32,8 @@ use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
 use crate::camera::{Exposure, Purchase};
 use crate::chat::{Bubble, Entry, Word};
+use crate::chest::Emptied;
+use crate::chest::records::ChestRecords;
 use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
@@ -125,6 +127,17 @@ pub enum StoreError {
     Panicked,
 }
 
+/// The code of the error that there is no such table.
+const NO_SUCH_TABLE: u16 = 1146;
+
+/// What a table says, or `None` when there is no such table, as in hotels whose database is older than it.
+pub(crate) fn if_there<T>(said: Result<T, ::mysql::Error>) -> Result<Option<T>, StoreError> {
+    match said {
+        Err(::mysql::Error::MySqlError(error)) if error.code == NO_SUCH_TABLE => Ok(None),
+        said => Ok(Some(said?)),
+    }
+}
+
 impl From<::mysql::Error> for StoreError {
     fn from(error: ::mysql::Error) -> Self {
         Self::Database(error.into())
@@ -141,6 +154,7 @@ pub trait Store:
     + ReceptionRecords
     + BadgeRecords
     + PrizeRecords
+    + ChestRecords
     + RconRecords
     + BountyRecords
     + Send
@@ -1236,7 +1250,8 @@ pub trait Store:
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError>;
+    fn discard_run_out(&self, item: ItemId, now: i64)
+    -> Result<Option<(i32, Emptied)>, StoreError>;
 
     /// Has somebody rent a copy of theirs for longer, or have it for good, and pay for it. `None` when it has run
     /// out already or they cannot pay.

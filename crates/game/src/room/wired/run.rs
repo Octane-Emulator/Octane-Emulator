@@ -63,6 +63,7 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        self.take_stock(&stack, &scene);
         self.mark_rows(&stack, &scene);
         let is_met = self.weigh(&stack, &scene) != scene.is_negated;
         let effects = stack.effects_if(is_met);
@@ -104,6 +105,7 @@ impl<C: Client> Room<C> {
         if stack.acts() && !self.select(&stack, &mut scene).suffices {
             return false;
         }
+        self.take_stock(&stack, &scene);
         self.mark_rows(&stack, &scene);
         self.weigh(&stack, &scene) && self.may_run(&stack)
     }

@@ -402,11 +402,11 @@ impl<C: Client> Room<C> {
         squares
     }
 
-    /// The squares that some boxes lie on, each once.
+    /// The squares that some boxes lie on, each once. A chest goes for a box here.
     fn stacks_of(&self, items: &[ItemId]) -> Vec<Position> {
         let arrangement = &self.ground.arrangement;
         let boxes = items.iter().filter_map(|&id| arrangement.floor_item(id));
-        let boxes = boxes.filter(|item| is_box(&item.item));
+        let boxes = boxes.filter(|item| is_box(&item.item) || item.item.chest.is_some());
         distinct(boxes.map(|item| item.position).collect())
     }
 

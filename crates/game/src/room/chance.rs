@@ -23,6 +23,11 @@ impl Chance {
         usize::try_from(scaled).unwrap_or_default()
     }
 
+    /// Any number at all.
+    pub(super) const fn lot(&mut self) -> i64 {
+        self.next().cast_signed()
+    }
+
     /// One of these, or nothing if there are none.
     pub(super) fn pick<'a, T>(&mut self, from: &'a [T]) -> Option<&'a T> {
         from.get(self.below(from.len()))

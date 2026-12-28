@@ -37,6 +37,7 @@ pub mod bot;
 pub mod bundle;
 pub mod camera;
 pub mod chat;
+pub mod chest;
 pub mod clothing;
 pub mod club;
 pub mod collectible;

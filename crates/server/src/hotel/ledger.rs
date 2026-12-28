@@ -7,8 +7,9 @@ use std::sync::mpsc::Sender;
 
 use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
-use polaris_game::{End, Entry, Ledger};
+use polaris_game::{End, Entry, Item, Ledger};
 
+use super::chests::keep_chest;
 use super::commons::Written;
 use super::{Hotel, Message, Moment};
 use crate::store::Desk;
@@ -127,6 +128,11 @@ impl Hotel {
             Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
             Entry::Granted(visit, boon) => self.endow_from_box(visit, boon),
             Entry::PrizesChanged(item) => self.handouts.void(item),
+            Entry::Chest(visit, call) => self.chest_called(room, visit, *call, now),
+            Entry::ChestGave(visit, gift) => self.chest_gave(room, visit, *gift),
+            Entry::ChestsAsked(visit, question, insight) => {
+                self.chests_asked(room, visit, question, insight, now);
+            }
             Entry::Raffled(visit, item, raffle) => self.raffled(visit, item, *raffle, now),
             entry => self.furniture_entered(entry),
         }
@@ -146,12 +152,8 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 store.put(room, &record)
             });
         }
-        Entry::PickedUp(_, item) => {
-            let item = item.clone();
-            desk.note(MOVABLES, "whose furniture is", move |store| {
-                store.put_away(&item)
-            });
-        }
+        Entry::PickedUp(_, item) => put_away(desk, vec![Item::clone(item)]),
+        Entry::Cleared(items) => put_away(desk, items.clone()),
         &Entry::Discarded(item) => {
             desk.note(MOVABLES, "what is torn off a wall", move |store| {
                 store.discard(item)
@@ -197,17 +199,12 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 store.light(room, &lights)
             });
         }
-        Entry::Cleared(items) => {
-            let items = items.clone();
-            desk.note(MOVABLES, "whose furniture is", move |store| {
-                items.iter().try_for_each(|item| store.put_away(item))
-            });
-        }
         &Entry::PrizesChanged(item) => {
             desk.note(MOVABLES, "who has won what", move |store| {
                 store.forget_prizes(item)
             });
         }
+        Entry::ChestSet(chest) => keep_chest(desk, chest),
         Entry::Bot(entry) => write_down_bot(desk, room, entry),
         Entry::Pet(entry) => write_down_pet(desk, room, entry),
         // Who may do what in a room is for the hotel to see to, and where something goes.
@@ -218,6 +215,9 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Consulted(..)
         | Entry::Granted(..)
         | Entry::Raffled(..)
+        | Entry::Chest(..)
+        | Entry::ChestGave(..)
+        | Entry::ChestsAsked(..)
         // Whoever has given something up is paid for it at the same time as it is taken from them,
         // and what is in a gift goes to somebody when its box goes.
         | Entry::Refused(..)
@@ -256,6 +256,13 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Relinked(..)
         | Entry::Met(..) => {}
     }
+}
+
+/// Has it taken down that things are with whom they belong to.
+fn put_away(desk: &Desk, items: Vec<Item>) {
+    desk.note(MOVABLES, "whose furniture is", move |store| {
+        items.iter().try_for_each(|item| store.put_away(item))
+    });
 }
 
 /// The same for a bot.

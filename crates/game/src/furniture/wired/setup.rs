@@ -5,6 +5,7 @@
 
 use super::bot::{Cast, Cue};
 use super::catching::Catcher;
+use super::chest::{Payout, Stocktaking, Stored};
 use super::flight::{Curve, Throw};
 use super::form::FormLimits;
 use super::gauge::Gauge;
@@ -444,6 +445,8 @@ pub enum Deed {
     Grant(Gift),
     /// They get one of several prizes.
     Raffle(Box<Raffle>),
+    /// They get something out of chests.
+    Pay(Box<Payout>),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -819,6 +822,8 @@ pub enum Check {
     },
     /// Whoever set the trigger off has furniture like some other.
     Stock(Stock),
+    /// There is so much in chests.
+    Stored(Box<Stored>),
 }
 
 /// Whether something has to be so for all or for any.
@@ -941,6 +946,8 @@ pub enum Extra {
     Catch(Catcher),
     /// A row of a table is marked, for the others to go by it.
     Bookmark(Box<Bookmark>),
+    /// A variable is how much of some sorts of furniture there is in chests.
+    Stocktaking(Box<Stocktaking>),
     /// What the numbers of a variable are called.
     Captions(Captions),
     /// How far one gets with them.
@@ -1166,6 +1173,7 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. }
                 | Check::Stock(Stock { picks, .. }) => has(picks),
+                Check::Stored(stored) => stored.picks().any(has),
                 Check::Count { items, .. } => items.contains(&id),
                 Check::Has { what, .. } => has(&what.furni),
                 Check::Compares { what, with, .. } => has(&what.furni) || has(&with.what.furni),
@@ -1183,6 +1191,9 @@ impl Setup {
                 Extra::Rank(ranking) => has(&ranking.amount.what.furni),
                 Extra::Insert(insert) => insert.picks().is_some_and(has),
                 Extra::Bookmark(mark) => mark.items.contains(&id),
+                Extra::Stocktaking(stocktaking) => {
+                    has(&stocktaking.sorts) || has(&stocktaking.chests)
+                }
                 Extra::Throw(throw) => throw.items.contains(&id),
                 Extra::Speaker(speaker) => speaker.links.contains(&id),
                 _ => false,
@@ -1222,6 +1233,7 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. }
                 | Check::Stock(Stock { picks, .. }) => drop_from(picks),
+                Check::Stored(stored) => stored.picks_mut().for_each(drop_from),
                 Check::Count { items, .. } => items.retain(|item| *item != id),
                 Check::Has { what, .. } => drop_from(&mut what.furni),
                 Check::Compares { what, with, .. } => {
@@ -1249,6 +1261,10 @@ impl Setup {
                     }
                 }
                 Extra::Bookmark(mark) => mark.items.retain(|item| *item != id),
+                Extra::Stocktaking(stocktaking) => {
+                    drop_from(&mut stocktaking.sorts);
+                    drop_from(&mut stocktaking.chests);
+                }
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
                 Extra::Speaker(speaker) => speaker.links.retain(|link| *link != id),
                 _ => {}
@@ -1446,6 +1462,7 @@ impl Deed {
             EffectKind::Cue(kind) => Self::Cue(Box::new(Cue::fresh(kind))),
             EffectKind::Grant(kind) => Self::Grant(Gift::fresh(kind)),
             EffectKind::Raffle => Self::Raffle(Box::default()),
+            EffectKind::Pay(keeps) => Self::Pay(Box::new(Payout::fresh(keeps))),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1505,6 +1522,7 @@ impl Deed {
             Self::Cue(cue) => EffectKind::Cue(cue.act.kind()),
             Self::Grant(gift) => EffectKind::Grant(gift.what.kind()),
             Self::Raffle(_) => EffectKind::Raffle,
+            Self::Pay(payout) => EffectKind::Pay(payout.what.keeps()),
         }
     }
 
@@ -1563,6 +1581,7 @@ impl Deed {
             Self::Cue(cue) => cue.needs_somebody(),
             Self::Grant(gift) => matches!(gift.users, UserSource::Trigger),
             Self::Raffle(raffle) => matches!(raffle.users, UserSource::Trigger),
+            Self::Pay(payout) => matches!(payout.users, UserSource::Trigger),
             _ => false,
         }
     }
@@ -1616,6 +1635,9 @@ impl Deed {
                 what.furni.items.contains(&id) || by.what.furni.items.contains(&id)
             }
             Self::Tabulate(upkeep) => upkeep.items.contains(&id),
+            Self::Pay(payout) => {
+                payout.chests.items.contains(&id) || payout.amount.what.furni.items.contains(&id)
+            }
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::Signal { signal, .. } => {
@@ -1683,6 +1705,10 @@ impl Deed {
                     picks.items.retain(|item| *item != id);
                 }
             }
+            Self::Pay(payout) => {
+                payout.chests.items.retain(|item| *item != id);
+                payout.amount.what.furni.items.retain(|item| *item != id);
+            }
             Self::Frame(frame) => {
                 frame.links.items.retain(|link| *link != id);
                 frame.furni.retain(|item| *item != id);
@@ -1703,6 +1729,24 @@ impl Deed {
 }
 
 impl Check {
+    /// The same after the box was set to something else. An article that somebody typed stays as long as nothing is picked in
+    /// its place.
+    pub(super) fn after(mut self, before: &Setup) -> Self {
+        if let Self::Stored(stored) = &mut self
+            && let Some(sorts) = &mut stored.sorts
+            && let Setup::Condition(Condition {
+                check: Self::Stored(before),
+                ..
+            }) = before
+            && let Some(before) = &before.sorts
+            && sorts.picks.source == FurniSource::Picked
+            && sorts.picks.items.is_empty()
+        {
+            sorts.article = before.article;
+        }
+        self
+    }
+
     /// Whether there are so many people: from one number to the other, whichever is the greater, and
     /// neither more than a thousand.
     #[must_use]
@@ -1747,6 +1791,7 @@ impl Check {
                 users: UserSource::Trigger,
                 quantifier: Quantifier::All,
             },
+            CheckKind::Stored { is_by_sort } => Self::Stored(Box::new(Stored::fresh(is_by_sort))),
             CheckKind::Stock => Self::Stock(Stock {
                 quantifier: Quantifier::Any,
                 ..Stock::default()
@@ -1829,6 +1874,9 @@ impl Check {
                 ..
             } => CheckKind::Fund(*of),
             Self::Stock(_) => CheckKind::Stock,
+            Self::Stored(stored) => CheckKind::Stored {
+                is_by_sort: stored.sorts.is_some(),
+            },
             Self::People { are, .. } => match are {
                 Being::Frozen(_) => CheckKind::Frozen,
                 Being::Wearing(_) => CheckKind::Wearing,
@@ -1883,6 +1931,7 @@ impl Extra {
             })),
             ExtraKind::Catch => Self::Catch(Catcher::default()),
             ExtraKind::Bookmark => Self::Bookmark(Box::default()),
+            ExtraKind::Stocktaking => Self::Stocktaking(Box::default()),
             ExtraKind::Captions => Self::Captions(Captions::default()),
             ExtraKind::Levels => Self::Levels(Levels::default()),
             ExtraKind::Calendar => Self::Calendar(Calendar::default()),
@@ -1920,6 +1969,7 @@ impl Extra {
             },
             Self::Catch(_) => ExtraKind::Catch,
             Self::Bookmark(_) => ExtraKind::Bookmark,
+            Self::Stocktaking(_) => ExtraKind::Stocktaking,
             Self::Captions(_) => ExtraKind::Captions,
             Self::Levels(_) => ExtraKind::Levels,
             Self::Calendar(_) => ExtraKind::Calendar,

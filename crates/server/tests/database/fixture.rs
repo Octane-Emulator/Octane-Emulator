@@ -15,6 +15,9 @@ const SCHEMA: &str = include_str!("schema.sql");
 /// than the others is not looked at.
 const OLD_SCHEMA: &str = include_str!("../../../../Old_setup/export.sql");
 
+/// Those of [`SCHEMA`] that the old hotel has not had yet. The server does without them.
+const NOT_THERE_YET: [&str; 1] = ["wired_chest_notifications"];
+
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -161,7 +164,7 @@ fn old_schema() -> String {
         name.split('`').next()
     });
     let mut schema = String::new();
-    for table in tables {
+    for table in tables.filter(|table| !NOT_THERE_YET.contains(table)) {
         let start = format!("CREATE TABLE IF NOT EXISTS `{table}` (");
         let from = old
             .find(&start)

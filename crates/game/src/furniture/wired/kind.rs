@@ -4,6 +4,7 @@ use super::bot::{ActKind, CastSource};
 use super::gift::{BoonKind, Fund};
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
 use super::variable::Holder;
+use crate::furniture::chest::Keeps;
 
 /// What a box does in a stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -189,6 +190,8 @@ pub enum EffectKind {
     Grant(BoonKind),
     /// They get one of several prizes.
     Raffle,
+    /// They get something out of chests for this.
+    Pay(Keeps),
 }
 
 /// What a condition looks at.
@@ -237,6 +240,11 @@ pub enum CheckKind {
     Fund(Fund),
     /// Whether whoever set the trigger off has furniture like some other.
     Stock,
+    /// How much there is in chests.
+    Stored {
+        /// Whether only furniture like some other counts.
+        is_by_sort: bool,
+    },
 }
 
 /// What an extra changes.
@@ -282,6 +290,8 @@ pub enum ExtraKind {
     Catch,
     /// A row of a table is marked for the others.
     Bookmark,
+    /// It counts how much of some sorts of furniture there is in chests.
+    Stocktaking,
     /// The numbers of a variable are called something.
     Captions,
     /// They are points, with which one gets to levels.
@@ -586,6 +596,11 @@ impl Traits {
         }
     }
 
+    /// Of one that gives people something out of chests, and may go by a variable of others.
+    const fn paying(self) -> Self {
+        self.about(PAYING_LOTS).and(OWNERS).and_walls()
+    }
+
     /// Whether things on the wall can be picked. Where the client is offered no sources at all, it
     /// goes by the box itself, and they can.
     pub(super) const fn takes_walls(self) -> bool {
@@ -712,6 +727,53 @@ const FLOCK_LOTS: &[Lot] = &[
     },
 ];
 
+/// The chests something is given out of, and the furniture whose variable says how much.
+const PAYING_LOTS: &[Lot] = &[
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Selector.number(),
+    },
+];
+
+/// The same where it is looked what is in them.
+const CHEST_LOTS: &[Lot] = &[
+    Lot {
+        allowed: ANY_FURNI,
+        usual: FurniSource::Picked.number(),
+    },
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Trigger.number(),
+    },
+];
+
+/// Furniture that stands for whatever is like it, the chests, and the furniture whose variable says how much.
+const SORT_LOTS: &[Lot] = &[
+    MODELS,
+    SCANNED,
+    Lot {
+        allowed: EITHER_FURNI,
+        usual: FurniSource::Trigger.number(),
+    },
+];
+
+const MODELS: Lot = Lot {
+    allowed: EITHER_FURNI,
+    usual: FurniSource::Picked.number(),
+};
+
+const SCANNED: Lot = Lot {
+    allowed: EITHER_FURNI,
+    usual: FurniSource::SecondPicks.number(),
+};
+
+/// The first two of those.
+const SCANNED_LOTS: &[Lot] = &[MODELS, SCANNED];
+
 /// What is gone through, and what stops a piece.
 const WHOLE_LOTS: &[Lot] = &[
     Lot {
@@ -821,6 +883,8 @@ impl EffectKind {
             Self::Grant(BoonKind::Points) => Traits::of(1_090, 0),
             Self::Grant(_) => Traits::of(1_118, 0),
             Self::Raffle => Traits::of(17, 0),
+            Self::Pay(Keeps::Coins) => Traits::of(45, PICKS).paying(),
+            Self::Pay(Keeps::Furniture) => Traits::of(46, PICKS).paying(),
         }
     }
 }
@@ -889,6 +953,8 @@ impl CheckKind {
             (Self::Badge { .. }, true) => 22,
             (Self::Fund(_), _) => 1005,
             (Self::Stock, _) => 1013,
+            (Self::Stored { is_by_sort: false }, _) => 45,
+            (Self::Stored { is_by_sort: true }, _) => 46,
         }
     }
 
@@ -937,6 +1003,17 @@ impl CheckKind {
             Self::Stock => Traits {
                 quantifier: 1,
                 ..Traits::of(code, PICKS)
+            },
+            Self::Stored { is_by_sort: false } => Traits {
+                quantifier: 1,
+                ..Traits::of(code, PICKS).about(CHEST_LOTS).and_people()
+            },
+            Self::Stored { is_by_sort: true } => Traits {
+                quantifier: 1,
+                ..Traits::of(code, PICKS)
+                    .about(SORT_LOTS)
+                    .and_people()
+                    .and_walls()
             },
             Self::Survey => Traits {
                 quantifier: 3,
@@ -1007,6 +1084,7 @@ impl ExtraKind {
             Self::InsertNumber => Traits::of(15, PICKS),
             Self::Catch => Traits::of(16, 0),
             Self::Bookmark => Traits::of(3007, PICKS),
+            Self::Stocktaking => Traits::of(18, PICKS).about(SCANNED_LOTS).and_walls(),
             Self::Captions => Traits::of(1_000, 0),
             Self::Levels => Traits::of(1_001, 0),
             Self::Calendar => Traits::of(1_002, 0),
@@ -1225,6 +1303,8 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "give_respect" => EffectKind::Grant(BoonKind::Respect),
         "give_experience" => EffectKind::Grant(BoonKind::Score),
         "give_reward" => EffectKind::Raffle,
+        "give_currency" => EffectKind::Pay(Keeps::Coins),
+        "give_furni" => EffectKind::Pay(Keeps::Furniture),
         _ => return None,
     })
 }
@@ -1278,6 +1358,8 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "habbo_has_at_least_x_items" => (CheckKind::Fund(Fund::Things), false),
         "habbo_owns_furni" => (CheckKind::Stock, false),
         "habbo_not_owns_furni" => (CheckKind::Stock, true),
+        "chest_has_items" => (CheckKind::Stored { is_by_sort: false }, false),
+        "chest_has_item_type" => (CheckKind::Stored { is_by_sort: true }, false),
         _ => return None,
     })
 }
@@ -1286,6 +1368,7 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
     Some(match name {
         "random" => ExtraKind::Random,
         "unseen" => ExtraKind::Unseen,
+        "scan_chest_furni_by_type" => ExtraKind::Stocktaking,
         "or_eval" | "condition_change" | "one_condition" => ExtraKind::OrEval,
         "exec_in_order" => ExtraKind::InOrder,
         "execution_limit" => ExtraKind::Limit,

@@ -121,6 +121,7 @@ impl<C: Client> Room<C> {
         let placed = there.cloned().unwrap_or(placed);
 
         self.tell_heights(&squares);
+        self.chest_put_down(placed.item.id);
         self.tell(packet::floor_item_added(&placed));
         self.settle_people(&squares);
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
@@ -129,7 +130,7 @@ impl<C: Client> Room<C> {
         if placed.item.definition.kind.conduct == Conduct::SetPace {
             self.light_dial();
         }
-        if is_box(&placed.item) {
+        if is_box(&placed.item) || placed.item.chest.is_some() {
             self.offer_box(visit, placed.item.id);
         }
         self.count_furniture(&placed.item);
@@ -464,6 +465,9 @@ impl<C: Client> Room<C> {
         }
         self.close_area(gone);
         self.clear_space(gone);
+        if let Some(chest) = &gone.item.chest {
+            self.chest_taken(chest);
+        }
     }
 
     /// Somebody uses something, and says which of the things it does.
@@ -505,6 +509,9 @@ impl<C: Client> Room<C> {
         if used.is_some_and(|used| used.item.definition.kind.nature == Nature::Link) {
             self.touch_link(visit, id);
             return;
+        }
+        if used.is_some_and(|used| used.item.chest.is_some()) {
+            return self.touch_chest(visit, id);
         }
         let used = self.ground.arrangement.item(id);
         if used.is_some_and(|used| used.definition.kind.nature == Nature::StickyPole) {

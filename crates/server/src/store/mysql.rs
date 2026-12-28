@@ -19,6 +19,7 @@ use crate::bot::{Visitor, table as bots};
 use crate::bundle::{ForSale, Sale, Sold, table as bundles};
 use crate::camera::{Exposure, Purchase, table as camera};
 use crate::chat::{Bubble, Entry, Word, table as chat};
+use crate::chest::Emptied;
 use crate::clothing::{Cloth, table as clothing};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
@@ -806,7 +807,11 @@ impl Store for MySqlStore {
         furniture::put_away(&mut self.database.conn()?, item)
     }
 
-    fn discard_run_out(&self, item: ItemId, now: i64) -> Result<(), StoreError> {
+    fn discard_run_out(
+        &self,
+        item: ItemId,
+        now: i64,
+    ) -> Result<Option<(i32, Emptied)>, StoreError> {
         furniture::discard_run_out(&mut self.database.conn()?, item.get(), now)
     }
 

@@ -145,7 +145,7 @@ impl Scopes {
 
     /// Gives a stack a variable, and says whether it did. One that had it already only gets it anew if that is
     /// wanted, and what it had is hidden and not changed if it was not its own.
-    pub(super) fn give(
+    pub(in crate::room::wired) fn give(
         &mut self,
         scope: Option<ScopeId>,
         variable: ItemId,

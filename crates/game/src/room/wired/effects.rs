@@ -6,6 +6,7 @@ use super::stack::Scene;
 use super::teleport::GLOW;
 use super::{Job, clock::PULSES};
 use crate::floor::Position;
+use crate::furniture::chest::is_opened;
 use crate::furniture::wired::{Deed, Lift, Message, Picks, UserSource};
 use crate::furniture::{Conduct, Item, ItemId, Nature, packet as furniture_packet};
 use crate::room::adorning::switched;
@@ -162,6 +163,7 @@ impl<C: Client> Room<C> {
             Deed::Cue(cue) => self.act_out(scene, cue),
             Deed::Grant(gift) => self.grant(scene, gift),
             Deed::Raffle(raffle) => self.draw_prizes(scene, id, raffle),
+            Deed::Pay(payout) => self.pay_out_of_chests(scene, id, payout),
         }
         true
     }
@@ -186,6 +188,13 @@ impl<C: Client> Room<C> {
             return;
         };
         let definition = &item.definition;
+        if let Some(chest) = &item.chest {
+            if chest.is_steered() {
+                let state = i32::from(!is_opened(&item.state));
+                self.put_in_state(id, state.to_string(), who, false);
+            }
+            return;
+        }
         if matches!(definition.kind.nature, Nature::Wired(_)) {
             self.flash(id);
             return;
@@ -235,12 +244,21 @@ impl<C: Client> Room<C> {
         let Some(item) = self.ground.arrangement.item(id) else {
             return;
         };
-        let is_touched = is_one_of(item, &ALWAYS_SHUFFLED)
-            || (item.definition.kind.yields.to_change && !is_one_of(item, &NEVER_SHUFFLED));
+        let is_touched = match &item.chest {
+            Some(chest) => chest.is_steered(),
+            None => {
+                is_one_of(item, &ALWAYS_SHUFFLED)
+                    || (item.definition.kind.yields.to_change && !is_one_of(item, &NEVER_SHUFFLED))
+            }
+        };
         if !is_touched {
             return;
         }
-        let states = usize::try_from(item.definition.states).unwrap_or(0).max(1);
+        let states = if item.chest.is_some() {
+            2
+        } else {
+            usize::try_from(item.definition.states).unwrap_or(0).max(1)
+        };
         let state = self.chance.below(states).to_string();
         if state != item.state {
             self.put_in_state(id, state, who, true);
@@ -274,6 +292,7 @@ impl<C: Client> Room<C> {
         if let Some(item) = self.ground.arrangement.floor_item(id).cloned() {
             if is_drawn_anew || item.item.limited.is_some() {
                 self.tell(furniture_packet::floor_item_changed(&item));
+                self.chest_shown(id);
             } else {
                 self.wired.news.state(id);
                 self.tell_at_once(true);

@@ -470,7 +470,7 @@ fn sides(
 ) -> Vec<Booking> {
     let side = |user, amount, end, what, reason, note| Booking {
         name: Name::Only(format!("marketplace:nft:{offer}:{end}")),
-        by: errand.buyer,
+        by: Some(errand.buyer),
         what,
         item: Some(item),
         note,

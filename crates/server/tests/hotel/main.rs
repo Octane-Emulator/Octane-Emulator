@@ -23,6 +23,8 @@ mod cabinet;
 mod camera;
 mod camera_memory;
 mod chat;
+mod chest_memory;
+mod chests;
 mod clothing;
 mod club;
 mod collectibles;

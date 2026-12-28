@@ -9,6 +9,7 @@
 
 mod alias;
 mod bot;
+mod chest;
 mod finding;
 mod gauge;
 mod gift;
@@ -403,6 +404,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
                 } else if link::has_own_text(kind)
                     || bot::has_own_text(kind)
                     || gift::has_own_text(kind)
+                    || chest::has_own_text(kind)
                 {
                     link::common(text)
                 } else {
@@ -452,6 +454,7 @@ pub fn write(setup: &Setup) -> String {
     let own = own.or_else(|| alias::write(setup));
     let own = own.or_else(|| gauge::write(setup));
     let own = own.or_else(|| gift::write(setup));
+    let own = own.or_else(|| chest::write(setup));
     if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
@@ -708,6 +711,7 @@ impl Source<'_> {
             | EffectKind::Change
             | EffectKind::Tabulate
             | EffectKind::Message
+            | EffectKind::Pay(_)
             | EffectKind::Frame => ("", 0),
             EffectKind::Cue(kind) => (bot::old_delay(kind, self.old), LONGEST_DELAY),
             EffectKind::Grant(_) | EffectKind::Raffle => {
@@ -867,6 +871,7 @@ impl Source<'_> {
             EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind))),
             EffectKind::Grant(kind) => Deed::Grant(self.gift(kind)),
             EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle())),
+            EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps))),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -1091,6 +1096,7 @@ impl Source<'_> {
             CheckKind::Badge { is_worn } => self.has_badge(is_worn),
             CheckKind::Fund(of) => self.has_fund(of),
             CheckKind::Stock => self.has_stock(),
+            CheckKind::Stored { is_by_sort } => self.stored(is_by_sort),
             CheckKind::Frozen | CheckKind::Wearing | CheckKind::Holding | CheckKind::Facing => {
                 self.people(kind)
             }
@@ -1279,6 +1285,7 @@ impl Source<'_> {
             }
             ExtraKind::Catch => Extra::Catch(self.catcher()),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark())),
+            ExtraKind::Stocktaking => Extra::Stocktaking(Box::new(self.stocktaking())),
             ExtraKind::Captions => Extra::Captions(self.captions()),
             ExtraKind::Levels => Extra::Levels(self.levels()),
             ExtraKind::Calendar => Extra::Calendar(self.calendar()),
@@ -1580,7 +1587,8 @@ impl Text {
             | Deed::Frame(_)
             | Deed::Cue(_)
             | Deed::Grant(_)
-            | Deed::Raffle(_) => Self::default(),
+            | Deed::Raffle(_)
+            | Deed::Pay(_) => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,
@@ -1738,7 +1746,8 @@ impl Text {
             | Check::Aged(_)
             | Check::Survey(_)
             | Check::Wealth { .. }
-            | Check::Stock(_) => Self::default(),
+            | Check::Stock(_)
+            | Check::Stored(_) => Self::default(),
             Check::Matches(snapshot) => Self {
                 settings: Some(snapshot.looks.iter().map(Was::from).collect()),
                 quantifier: any(snapshot.quantifier),
@@ -1812,6 +1821,7 @@ impl Text {
             | Extra::Insert(_)
             | Extra::Catch(_)
             | Extra::Bookmark(_)
+            | Extra::Stocktaking(_)
             | Extra::Captions(_)
             | Extra::Levels(_)
             | Extra::Calendar(_)

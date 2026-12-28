@@ -19,6 +19,8 @@ pub struct Terms<'a> {
     may_give_rights: bool,
     /// What they may have boxes give people.
     pub(super) bounty: Bounty,
+    /// Whose the box is.
+    pub(super) owner: i32,
     /// The other boxes that make variables, and what those are.
     makers: Vec<&'a Maker>,
     /// What the variables of all other boxes are called, whoever makes them.
@@ -47,6 +49,7 @@ impl<'a> Terms<'a> {
             limits,
             may_give_rights,
             bounty: Bounty::Nothing,
+            owner: 0,
             makers: Vec::new(),
             names: Vec::new(),
             references: Vec::new(),
@@ -63,6 +66,12 @@ impl<'a> Terms<'a> {
     #[must_use]
     pub fn giving(self, bounty: Bounty) -> Self {
         Self { bounty, ..self }
+    }
+
+    /// The same where the box is this user's.
+    #[must_use]
+    pub fn owned_by(self, owner: i32) -> Self {
+        Self { owner, ..self }
     }
 
     /// The same with what the boxes of the room are set to, `own` being the one that is to be set.

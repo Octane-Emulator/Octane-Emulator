@@ -10,6 +10,7 @@ use polaris_protocol::{Header, PacketReader, ReadError};
 use super::activity;
 use super::badges::{self, BadgeRequest};
 use super::camera::{self, CameraRequest};
+use super::chest::{self, ChestRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
 use super::door::DoorRequest;
@@ -138,6 +139,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             invitations::pause_after(header),
             forums::pause_after(header),
             housekeeping::pause_after(header),
+            chest::pause_after(header),
             activity::pause_after(header),
             talents::pause_after(header),
             promises::pause_after(header),
@@ -296,6 +298,8 @@ pub enum Request {
     Wired(WiredRequest),
     /// Something about a trade.
     Trade(TradeRequest),
+    /// Somebody wants something with a chest.
+    Chest(ChestRequest),
     /// Something about the shop.
     Shop(ShopRequest),
     /// Something about groups.
@@ -528,6 +532,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = RegimeRequest::read(header, body)? {
         return Ok(Some(Request::Regime(request)));
+    }
+    if let Some(request) = ChestRequest::read(header, body)? {
+        return Ok(Some(Request::Chest(request)));
     }
     if let Some(request) = WiredRequest::read(header, body)? {
         return Ok(Some(Request::Wired(request)));

@@ -8,13 +8,10 @@ use super::records::{
     Admission, Bar, Barred, Family, Holder, NewPassword, Newcomer, Objection, ReceptionRecords,
     Renaming, Reset, Story, Template, Trait,
 };
-use crate::store::MySqlStore;
-use crate::store::StoreError;
+use crate::store::{MySqlStore, StoreError, if_there};
 
 const HOLDER: &str = "SELECT id, username, password, `rank`, access_token_version, mail, \
      last_username_change FROM users";
-/// What a database says of a table it does not have.
-const NO_SUCH_TABLE: u16 = 1146;
 /// What it says when there can be only one of something.
 const DUPLICATE: u16 = 1062;
 
@@ -406,14 +403,6 @@ impl ReceptionRecords for MySqlStore {
             link_url,
         };
         Ok(rows.into_iter().map(story).collect())
-    }
-}
-
-/// What a table says, or `None` when there is no such table.
-fn if_there<T>(said: Result<T, mysql::Error>) -> Result<Option<T>, StoreError> {
-    match said {
-        Err(mysql::Error::MySqlError(error)) if error.code == NO_SUCH_TABLE => Ok(None),
-        said => Ok(Some(said?)),
     }
 }
 

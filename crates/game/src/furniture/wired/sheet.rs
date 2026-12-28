@@ -4,6 +4,7 @@
 
 mod alias;
 mod bot;
+mod chest;
 mod gauge;
 mod gift;
 mod link;
@@ -547,6 +548,7 @@ impl Sheet {
             Deed::Cue(cue) => Self::of_cue(cue),
             Deed::Grant(gift) => Self::of_gift(gift),
             Deed::Raffle(raffle) => Self::of_raffle(raffle),
+            Deed::Pay(payout) => Self::of_payout(payout),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,
@@ -805,6 +807,7 @@ impl Sheet {
                 quantifier,
             } => Self::of_wealth(has, *users).for_all(*quantifier),
             Check::Stock(stock) => Self::of_stock(stock),
+            Check::Stored(stored) => Self::of_stored(stored),
             Check::Has {
                 what, quantifier, ..
             } => Self::of_subject(what)
@@ -1098,6 +1101,7 @@ impl Sheet {
                 ])
             }
             Extra::Insert(insert) => Self::of_insert(insert),
+            Extra::Stocktaking(stocktaking) => Self::of_stocktaking(stocktaking),
             Extra::Catch(catcher) => Self::of_catcher(catcher),
             Extra::Bookmark(mark) => Self::picking(&mark.items).and(&[
                 mark.table.of.number_on_a_table(),

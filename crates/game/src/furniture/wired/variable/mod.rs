@@ -122,6 +122,17 @@ impl Holder {
         }
     }
 
+    /// The same where something is given away. Any it does not know is for the room there.
+    #[must_use]
+    pub const fn rewarded(number: i32) -> Self {
+        match number {
+            0 => Self::Furni,
+            1 => Self::User,
+            -20 => Self::Context,
+            _ => Self::Room,
+        }
+    }
+
     /// The number the client knows it by.
     #[must_use]
     pub const fn on_the_wire(self) -> i32 {

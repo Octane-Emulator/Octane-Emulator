@@ -25,6 +25,7 @@ use crate::camera::darkroom::DarkroomCare;
 use crate::camera::fetch::FetchCare;
 use crate::camera::{CameraCare, Mode};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
+use crate::chest::ChestCare;
 use crate::club::ClubCare;
 use crate::club::payday::Payday;
 use crate::collectible::CollectorCare;
@@ -270,6 +271,8 @@ pub struct House {
     pub pets: PetCare,
     /// What holds for wired boxes.
     pub wired: WiredCare,
+    /// What holds for chests.
+    pub chests: ChestCare,
     /// What holds for the navigator.
     pub navigator: NavigatorCare,
     /// How many rooms somebody may have.
@@ -340,13 +343,7 @@ impl House {
             payday: payday(settings),
             reception: ReceptionCare::new(settings),
             rcon: Box::new(RconCare::new(settings)),
-            trading: TradeCare {
-                is_open: settings.flag("hotel.trading.enabled", false),
-                is_logged: settings.flag("hotel.log.trades", false),
-                pays_out_credits: settings.flag("redeem.currency.trade", false),
-                minds_blocks: settings.flag("hotel.blocked.users.refuse.contact.enabled", false),
-                ..TradeCare::default()
-            },
+            trading: trading(settings),
             daily_respects: settings.number("hotel.daily.respect", 0),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
@@ -388,6 +385,7 @@ impl House {
             bots: bot_care(settings),
             pets: pet_care(settings),
             wired: wired_care(settings),
+            chests: chest_care(settings),
             drawings: drawings(settings),
             navigator: navigator_care(settings),
             money: money_care(settings),
@@ -409,6 +407,16 @@ impl House {
             market: market(settings),
             collectibles: collectibles(settings),
         }
+    }
+}
+
+fn trading(settings: &Settings) -> TradeCare {
+    TradeCare {
+        is_open: settings.flag("hotel.trading.enabled", false),
+        is_logged: settings.flag("hotel.log.trades", false),
+        pays_out_credits: settings.flag("redeem.currency.trade", false),
+        minds_blocks: settings.flag("hotel.blocked.users.refuse.contact.enabled", false),
+        ..TradeCare::default()
     }
 }
 
@@ -870,6 +878,16 @@ fn building(settings: &Settings) -> (i32, i32) {
     let least = settings.number("building.cmd_buildheight.min_height", 0);
     let most = settings.number("building.cmd_buildheight.max_height", HIGHEST);
     (least.clamp(-HIGHEST, 0), most.clamp(0, HIGHEST))
+}
+
+fn chest_care(settings: &Settings) -> ChestCare {
+    let (credits, diamonds) = ChestCare::default().price;
+    let credits = settings.number("wired.chests.upgrade_cost_credits", credits);
+    let diamonds = settings.number("wired.chests.upgrade_cost_diamonds", diamonds);
+    ChestCare {
+        is_for_its_owner: settings.flag("wired.chests.withdraw_owner_only", true),
+        price: (credits.max(0), diamonds.max(0)),
+    }
 }
 
 fn wired_care(settings: &Settings) -> WiredCare {

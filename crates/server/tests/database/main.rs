@@ -16,6 +16,7 @@ mod bots;
 mod bundles;
 mod buying;
 mod camera;
+mod chests;
 mod clothing;
 mod club;
 mod collectibles;
@@ -696,6 +697,7 @@ fn copies_are_found_where_they_are() {
         state: "1".to_owned(),
         leads_to: None,
         crest: None,
+        chest: None,
         setup: String::new(),
         limited: Some(Limited { number: 3, of: 50 }),
         rented_until: Some(5000),

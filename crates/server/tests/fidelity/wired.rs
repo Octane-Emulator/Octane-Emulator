@@ -9,7 +9,8 @@
 //! with messages and says more about variables, `wired_linked.txt` for what sends something through Links,
 //! `wired_shared.txt` for what is about more than one room, or all of it, `wired_tables.txt` for all that has to do
 //! with variables that are whole tables, `wired_aliases.txt` for variables that go by another name and for what shows
-//! them beside whoever has them, and `wired_bots.txt` for what has bots and pets do something and waits for a bot. A `:` is followed by what a client is shown of
+//! them beside whoever has them, `wired_bots.txt` for what has bots and pets do something and waits for a bot, and
+//! `wired_chests.txt` for what gives something out of chests or goes by what is in them. A `:` is followed by what a client is shown of
 //! a box, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form somebody sends in for it
 //! and a `*` by the answer. `again` is another box of the same kind. `lies` is a box in the room, with its square and its
 //! text, and `look` has the number of one that a client is shown then, and what has the variable it makes. `near` is
@@ -20,16 +21,20 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::sync::Arc;
 
+use polaris_game::furniture::chest::{Chest, Inside, Seeds};
 use polaris_game::furniture::wired::sheet::{self, Around};
 use polaris_game::furniture::wired::{
     Bounty, BoxKind, Check, Deed, Described, EffectKind, Fault, FormLimits, Holder, Holdings,
     Lastings, Maker, Neighbour, Offer, Offers, Setup, Terms, Trigger,
 };
-use polaris_game::furniture::{Arrangement, FloorItem, Kind, Mount, Owner, WallItem, WallPlace};
+use polaris_game::furniture::{
+    Arrangement, FloorItem, Kind, Mount, Nature, Owner, WallItem, WallPlace,
+};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::{Packet, PacketReader, WriteError};
 use polaris_server::account::{Account, Grant, Rank};
 use polaris_server::chat::Editor;
+use polaris_server::chest::size;
 use polaris_server::wired::{form, stored};
 use polaris_server::{House, Settings, sample};
 use serde_json::Value;
@@ -48,6 +53,7 @@ const TABLES: &str = include_str!("../golden/wired_tables.txt");
 const ALIASES: &str = include_str!("../golden/wired_aliases.txt");
 const BOTS: &str = include_str!("../golden/wired_bots.txt");
 const GIFTS: &str = include_str!("../golden/wired_gifts.txt");
+const CHESTS: &str = include_str!("../golden/wired_chests.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -72,7 +78,10 @@ const FLOOR: [Standing; 12] = [
 ];
 
 /// What the furniture that was picked for a box is written down as.
-const PICKS: [&str; 10] = [
+const PICKS: [&str; 13] = [
+    "chestIds",
+    "typeItemIds",
+    "referencePicks",
     "itemIds",
     "items",
     "pickedFurniIds",
@@ -164,6 +173,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
         colour: None,
         video: None,
         growth: None,
+        chest: None,
     }
 }
 
@@ -195,6 +205,34 @@ fn boxes(golden: &'static str) -> Vec<Box> {
     } else {
         lies
     }
+}
+
+/// The chests in the room of a file: the number of each, its behaviour, its square, whose it is and whether wired may do
+/// something with it.
+fn chests(golden: &'static str) -> impl Iterator<Item = FloorItem> {
+    let chests = golden
+        .lines()
+        .filter_map(|line| line.strip_prefix("chest "));
+    chests.map(|line| {
+        let words: Vec<&str> = line.split(' ').collect();
+        let [id, x, y, owner] = [0, 2, 3, 4].map(|index| words[index].parse().unwrap());
+        let mut item = item(id, 9, words[1], "0", Mount::Floor);
+        item.owner.id = owner;
+        let Nature::Chest(keeps) = item.definition.kind.nature else {
+            panic!("this is no chest: {line}");
+        };
+        let mut inside = Inside::default();
+        inside.care.answers_wired = words[5] == "1";
+        item.chest = Some(Arc::new(Chest::new(
+            item.id,
+            size(keeps, words[1]),
+            true,
+            Seeds::default(),
+            inside,
+        )));
+        let square = [x, y].map(|at| u16::try_from(at).unwrap());
+        floor_item(item, square.into(), 0.0, 0)
+    })
 }
 
 /// What the other rooms of the owner offer, by what those are called.
@@ -301,7 +339,10 @@ impl Bench {
         let settings = settings.map(|(name, value)| (name.to_owned(), value.to_owned()));
         let house = House::new(&Settings::new(settings.into()));
         let lies = boxes(golden);
-        let arrangement = arrangement(&lies);
+        let mut arrangement = arrangement(&lies);
+        for chest in chests(golden) {
+            arrangement.put(chest);
+        }
         let boxes = lies.into_iter().map(|(id, behaviour, _, text)| {
             let kind = BoxKind::named(behaviour).unwrap();
             let setup = stored::read(kind, text, &arrangement);
@@ -351,10 +392,24 @@ impl Bench {
         } else {
             theirs
         };
+        // It remembers what is not there for those about chests, and shows it.
+        let is_about_chests = ["chest", "give_currency", "give_furni"];
+        let is_about_chests = is_about_chests
+            .iter()
+            .any(|name| self.behaviour.contains(name));
+        let has_strays = is_about_chests && theirs.contains("999");
+        let theirs = if has_strays {
+            theirs
+                .replace(",999", "")
+                .replace("999,", "")
+                .replace("[999]", "[]")
+        } else {
+            theirs
+        };
         let theirs = in_order(&theirs, is_a_set);
         self.compare(line, &ours, &theirs);
         // The emulator shows such a box with what is not there, or there twice.
-        self.is_apart = is_stray || has_it_twice;
+        self.is_apart = is_stray || has_it_twice || has_strays;
     }
 
     fn kind(&self) -> BoxKind {
@@ -482,6 +537,7 @@ impl Bench {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
             let terms = Terms::new(self.limits, true).giving(self.bounty);
+            let terms = terms.owned_by(self.shown.item.owner.id);
             let own = self.shown.item.id;
             let boxes = self.boxes.iter().map(|(&id, setup)| (id, setup));
             let terms = terms.beside(own, boxes.chain([(own, &self.setup)]));
@@ -746,6 +802,11 @@ fn boxes_that_give_people_something_are_too() {
     replay(GIFTS);
 }
 
+#[test]
+fn boxes_about_chests_are_too() {
+    replay(CHESTS);
+}
+
 fn replay(golden: &'static str) {
     let mut bench = Bench::new(golden);
     let mut looked = None;
@@ -753,7 +814,7 @@ fn replay(golden: &'static str) {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
-            "#" | "lies" | "near" | "there" => {}
+            "#" | "lies" | "near" | "there" | "chest" => {}
             "look" => {
                 let (id, has) = rest.split_once(' ').unwrap();
                 looked = Some(bench.look_at(ItemId::new(id.parse().unwrap()), has));

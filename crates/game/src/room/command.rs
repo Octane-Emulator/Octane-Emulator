@@ -10,6 +10,7 @@ use super::altar::Craft;
 use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
+use super::chests::ChestCommand;
 use super::chore::Handling;
 use super::colouring::Reach;
 use super::curios::Endowment;
@@ -269,6 +270,8 @@ pub enum Command<C> {
     BelongTo(i32),
     /// Something is asked of its wired.
     Wired(WiredCommand),
+    /// Something is asked of its chests.
+    Chests(ChestCommand),
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),

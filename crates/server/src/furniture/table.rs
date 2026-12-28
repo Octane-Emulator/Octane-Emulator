@@ -17,6 +17,7 @@ use super::letting::{Hindrance, Let, Tenancy};
 use super::plants;
 use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
+use crate::chest::{Emptied, StoredChest, table as chest};
 use crate::link::table as link;
 use crate::pet::attire::attire;
 use crate::purse::{Verdict, table::book_within};
@@ -189,14 +190,16 @@ pub(crate) fn share_out(
 
 /// The furniture in a room.
 pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, StoreError> {
-    let rows = conn.exec(format!("{ITEMS} WHERE i.room_id = ?"), (room,))?;
-    stored(rows, pairs(conn, "i.room_id = ?", room)?)
+    const WHICH: &str = "i.room_id = ?";
+    let rows = conn.exec(format!("{ITEMS} WHERE {WHICH}"), (room,))?;
+    let chests = chest::chests(conn, WHICH, (room,).into())?;
+    stored(rows, pairs(conn, WHICH, &[room])?, chests)
 }
 
 /// The boxes in a room that somebody has set.
 pub(crate) fn boxes_in(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, StoreError> {
     let query = format!("{ITEMS} WHERE i.room_id = ? AND i.wired_data <> ''");
-    stored(conn.exec(query, (room,))?, Vec::new())
+    stored(conn.exec(query, (room,))?, Vec::new(), HashMap::new())
 }
 
 /// The boxes in the rooms of somebody, but for one, that others may go by and that somebody has set.
@@ -212,20 +215,22 @@ pub(crate) fn offered_by(
          WHERE home.owner_id = ? AND home.id <> ? AND i.wired_data <> '' \
              AND (base.interaction_type IN {KINDS} OR base.item_name IN {KINDS}) ORDER BY i.id"
     );
-    stored(conn.exec(query, (owner, but))?, Vec::new())
+    stored(conn.exec(query, (owner, but))?, Vec::new(), HashMap::new())
 }
 
 /// The furniture somebody has that is in no room. What they have on loan from a builders' club is
 /// not theirs.
 pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<StoredItem>, StoreError> {
+    const WHICH: &str = "i.user_id = ? AND i.room_id = 0";
     let rows = conn.exec(
         format!(
-            "{ITEMS} WHERE i.user_id = ? AND i.room_id = 0 \
+            "{ITEMS} WHERE {WHICH} \
              AND NOT EXISTS (SELECT 1 FROM builders_club_items b WHERE b.item_id = i.id)"
         ),
         (user,),
     )?;
-    stored(rows, pairs(conn, "i.user_id = ? AND i.room_id = 0", user)?)
+    let chests = chest::chests(conn, WHICH, (user,).into())?;
+    stored(rows, pairs(conn, WHICH, &[user])?, chests)
 }
 
 /// One copy, if there is such a one.
@@ -233,32 +238,52 @@ pub(crate) fn one<C: Queryable>(
     conn: &mut Prepared<C>,
     item: i32,
 ) -> Result<Option<StoredItem>, StoreError> {
-    let rows = conn.exec(format!("{ITEMS} WHERE i.id = ?"), (item,))?;
-    let copies = stored(rows, pairs(conn, "i.id = ?", item)?)?;
+    const WHICH: &str = "i.id = ?";
+    let rows = conn.exec(format!("{ITEMS} WHERE {WHICH}"), (item,))?;
+    let chests = chest::chests(conn, WHICH, (item,).into())?;
+    let copies = stored(rows, pairs(conn, WHICH, &[item])?, chests)?;
     Ok(copies.into_iter().next())
 }
 
-/// Which teleporters lead to which others, of those that are so.
+/// These copies, in this order. None of them is a chest.
+pub(crate) fn several<C: Queryable>(
+    conn: &mut Prepared<C>,
+    items: &[i32],
+) -> Result<Vec<StoredItem>, StoreError> {
+    let mut copies = Vec::with_capacity(items.len());
+    for items in items.chunks(500) {
+        let marks = vec!["?"; items.len()].join(", ");
+        let which = format!("i.id IN ({marks})");
+        let rows = conn.exec(format!("{ITEMS} WHERE {which}"), items.to_vec())?;
+        copies.extend(stored(rows, pairs(conn, &which, items)?, HashMap::new())?);
+    }
+    let place: HashMap<i32, usize> = items.iter().copied().zip(0..).collect();
+    copies.sort_by_key(|copy| place.get(&copy.id).copied());
+    Ok(copies)
+}
+
+/// Which teleporters lead to which others, of those that are so. The other may be in a chest, and come out again.
 fn pairs<C: Queryable>(
     conn: &mut Prepared<C>,
     which: &str,
-    of: i32,
+    of: &[i32],
 ) -> Result<Vec<(i32, i32)>, StoreError> {
     let from = |one, other| {
         format!(
-            "SELECT i.id, o.id FROM items i \
+            "SELECT i.id, t.teleport_{other}_id FROM items i \
              INNER JOIN items_teleports t ON t.teleport_{one}_id = i.id \
-             INNER JOIN items o ON o.id = t.teleport_{other}_id \
-             WHERE {which}"
+             LEFT JOIN items o ON o.id = t.teleport_{other}_id \
+             LEFT JOIN wired_chest_items stowed ON stowed.id = t.teleport_{other}_id \
+             WHERE {which} AND (o.id IS NOT NULL OR stowed.id IS NOT NULL)"
         )
     };
     let (there, back) = (from("one", "two"), from("two", "one"));
-    Ok(conn.exec(format!("{there} UNION ALL {back}"), (of, of))?)
+    Ok(conn.exec(format!("{there} UNION ALL {back}"), of.repeat(2))?)
 }
 
 /// The room and the number of the teleporter another leads to, if that is in a room.
 pub(crate) fn leads_to(conn: &mut Conn, item: i32) -> Result<Option<(i32, i32)>, StoreError> {
-    let Some((_, to)) = pairs(conn, "i.id = ?", item)?.into_iter().next() else {
+    let Some((_, to)) = pairs(conn, "i.id = ?", &[item])?.into_iter().next() else {
         return Ok(None);
     };
     let place: Option<(i32, i32)> =
@@ -443,18 +468,30 @@ pub(crate) fn vacate(conn: &mut Conn, item: i32, tenant: i32) -> Result<(), Stor
 }
 
 /// Deletes a copy whose rent has run out, unless it has been rented for longer meanwhile. If it was a Link it is on no
-/// network any more.
-pub(crate) fn discard_run_out(conn: &mut Conn, item: i32, now: i64) -> Result<(), StoreError> {
+/// network any more, and if it was a chest somebody has what was in it.
+pub(crate) fn discard_run_out(
+    conn: &mut Conn,
+    item: i32,
+    now: i64,
+) -> Result<Option<(i32, Emptied)>, StoreError> {
+    let last = now.saturating_add(rental::SLACK);
+    let runs_until: Option<i64> =
+        conn.exec_first("SELECT expires FROM items WHERE id = ?", (item,))?;
+    let released = if runs_until.is_some_and(|until| until > 0 && until <= last) {
+        chest::release(conn, item)?
+    } else {
+        None
+    };
     let gone = conn.exec_iter(
         "DELETE FROM items WHERE id = ? AND expires > 0 AND expires <= ?",
-        (item, now.saturating_add(rental::SLACK)),
+        (item, last),
     )?;
     let is_gone = gone.affected_rows() > 0;
     drop(gone);
     if is_gone {
         link::forget(conn, ItemId::new(item))?;
     }
-    Ok(())
+    Ok(released)
 }
 
 /// Deletes a copy.
@@ -507,6 +544,7 @@ fn article(
         is_sellable: row.flag("allow_marketplace_sell")?,
         is_stackable: row.flag("allow_inventory_stack")?,
         is_giftable: row.flag("allow_gift")?,
+        is_storable: crate::chest::keeps(&behaviour, &name),
         is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
         is_for_pets: is_for_pets(&Kind::behaviour(&behaviour, &public_name, &name)),
         sort: Sort::of(&mount),
@@ -584,7 +622,11 @@ fn crest(row: &mut Columns) -> Result<Option<Arc<Crest>>, StoreError> {
     Ok((guild > 0).then(|| Arc::new(Crest { guild, look })))
 }
 
-fn stored(rows: Vec<mysql::Row>, pairs: Vec<(i32, i32)>) -> Result<Vec<StoredItem>, StoreError> {
+fn stored(
+    rows: Vec<mysql::Row>,
+    pairs: Vec<(i32, i32)>,
+    mut chests: HashMap<i32, StoredChest>,
+) -> Result<Vec<StoredItem>, StoreError> {
     let mut leads: HashMap<i32, i32> = HashMap::new();
     for (from, to) in pairs {
         // Where one is in more than one pair, the first counts.
@@ -600,6 +642,7 @@ fn stored(rows: Vec<mysql::Row>, pairs: Vec<(i32, i32)>) -> Result<Vec<StoredIte
                 id,
                 leads_to: leads.get(&id).copied(),
                 crest: crest(&mut row)?,
+                chest: chests.remove(&id),
                 article: row.get_or("item_id", 0)?,
                 owner: row.get("user_id")?,
                 owner_name: row.get_or("owner_name", String::new())?,
@@ -634,7 +677,7 @@ fn heights_of(heights: &str) -> Vec<f64> {
 }
 
 /// `50:3` is the third of fifty, and `0:0` is a copy like any other.
-fn limited_of(text: &str) -> Option<Limited> {
+pub(crate) fn limited_of(text: &str) -> Option<Limited> {
     let (of, number) = text.split_once(':')?;
     let (of, number) = (of.parse().ok()?, number.parse().ok()?);
     (of > 0).then_some(Limited { number, of })

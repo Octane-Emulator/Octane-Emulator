@@ -1,6 +1,7 @@
 //! What the tests of a running room have in common: a small room, and clients that write down what
 //! they hear.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use polaris_game::room::bot::BotEntry;
@@ -468,8 +469,10 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
         }
         1453 => (0..body.read_i32().unwrap())
             .map(|_| {
-                let id = body.read_i32().unwrap();
-                body.read_i32().unwrap();
+                let (id, form) = (body.read_i32().unwrap(), body.read_i32().unwrap());
+                if form == 1 {
+                    return of_a_chest(id, body).unwrap();
+                }
                 format!("{id}={}", body.read_string().unwrap())
             })
             .collect::<Vec<_>>()
@@ -541,6 +544,22 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
     }
 }
 
+/// What a chest is like is said name by name, as it is of some other furniture.
+fn of_a_chest(id: i32, body: &mut PacketReader<'_>) -> Option<String> {
+    let all = (0..body.read_i32().unwrap()).map(|_| {
+        let [name, what] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
+        (name, what)
+    });
+    let all: HashMap<String, String> = all.collect();
+    let lock = if all.get("locked")? == "1" {
+        ", locked"
+    } else {
+        ""
+    };
+    let (picture, count) = (&all["state"], &all["contents_count"]);
+    Some(format!("chest {id}: {picture} with {count}{lock}"))
+}
+
 /// Something on the floor looks otherwise, or is somewhere else.
 fn changed(body: &mut PacketReader<'_>) -> String {
     let id = body.read_i32().unwrap();
@@ -548,6 +567,11 @@ fn changed(body: &mut PacketReader<'_>) -> String {
     body.read_bytes(16).unwrap();
     let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
     let [_, form] = std::array::from_fn(|_| body.read_i32().unwrap());
+    if form == 1
+        && let Some(chest) = of_a_chest(id, &mut PacketReader::new(body.peek_rest()))
+    {
+        return chest;
+    }
     // What belongs to a group says more than its state.
     let more = if form == 2 {
         body.read_i32().unwrap() - 1
@@ -597,7 +621,30 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
         2589 => format!("vote of {}", body.read_i32().unwrap()),
         1066 => "votes are counted".to_owned(),
         1924 => format!("horse {} looks otherwise", body.read_i32().unwrap()),
+        9319 | 9322 | 9323 | 9327 | 9335 | 9337 | 9338 | 9346 => of_chest(header, body),
         other => of_gauges(other, body),
+    }
+}
+
+/// Packets about chests.
+fn of_chest(header: u16, body: &mut PacketReader<'_>) -> String {
+    let which = body.read_i32().unwrap();
+    match header {
+        9319 => format!("{} lines about {which}", body.read_i32().unwrap()),
+        9322 => {
+            body.read_bytes(8).unwrap();
+            format!("{} pieces in {which}", body.read_i32().unwrap())
+        }
+        9323 => {
+            let out = (0..body.read_i32().unwrap()).map(|_| body.read_i32().unwrap());
+            let out: Vec<i32> = out.collect();
+            format!("{out:?} out of {which}, {} in", body.read_i32().unwrap())
+        }
+        9327 => format!("{which} opens"),
+        9335 => format!("{which} becomes larger: {}", body.read_i32().unwrap()),
+        9337 => format!("{} coins in {which}", body.read_i32().unwrap()),
+        9338 => format!("{which} is arranged, alerts: {}", body.read_bool().unwrap()),
+        _ => format!("chest refused: {which}"),
     }
 }
 

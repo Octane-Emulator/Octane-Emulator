@@ -75,6 +75,7 @@ fn statue(state: &str) -> FloorItem {
             colour: None,
             leads_to: None,
             allows_underpass: false,
+            chest: None,
         },
         position: Position::new(0, 0),
         rotation: Direction::North,

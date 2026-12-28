@@ -216,6 +216,14 @@ pub struct Privacy {
 }
 
 impl Account {
+    /// They may trade from now on, or not.
+    pub fn let_trade(&mut self, is_allowed: bool) {
+        self.may_trade = is_allowed;
+        if let Some(pocket) = self.purse.shown_in() {
+            pocket.let_trade(is_allowed);
+        }
+    }
+
     /// Whether they are in the club at this moment.
     #[must_use]
     pub const fn is_in_club(&self, now: i64) -> bool {
