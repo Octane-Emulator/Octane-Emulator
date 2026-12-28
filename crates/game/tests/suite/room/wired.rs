@@ -14,9 +14,11 @@ use polaris_game::{
 };
 use polaris_runtime::Room as _;
 
+mod aliases;
 mod commons;
 mod facts;
 mod finding;
+mod gauges;
 mod links;
 mod moves;
 mod people;

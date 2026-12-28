@@ -46,6 +46,8 @@ pub(super) struct Manner {
     /// No extra says anything about it. The effect itself has pieces that turn put down where they go, and
     /// those that do not slide.
     is_usual: bool,
+    /// No effect sees to it, so nothing is put where somebody is, not even back where it was.
+    pub(super) is_by_itself: bool,
     /// Nothing slides.
     pub(super) is_still: bool,
     /// How many thousandths of a second sliding takes.
@@ -126,6 +128,7 @@ impl Manner {
     pub(super) const fn usual() -> Self {
         Self {
             is_usual: true,
+            is_by_itself: false,
             is_still: false,
             pace: Extra::USUAL_PACE,
             carries: None,
@@ -134,6 +137,13 @@ impl Manner {
             throws: Vec::new(),
             firing: 0,
         }
+    }
+
+    /// How it does where no effect sees to it.
+    pub(super) const fn by_itself() -> Self {
+        let mut manner = Self::usual();
+        manner.is_by_itself = true;
+        manner
     }
 
     /// How it does by extras that only say how long it takes, or that nothing slides.
@@ -310,6 +320,7 @@ impl<C: Client> Room<C> {
                 && through.is_none()
                 && !stack.is_curved()
                 && throws.is_empty(),
+            is_by_itself: false,
             is_still,
             pace: pace.unwrap_or(Extra::USUAL_PACE),
             carries,

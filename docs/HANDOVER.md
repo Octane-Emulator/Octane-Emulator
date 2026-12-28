@@ -105,6 +105,10 @@ along.
 What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
 has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
 
+The boxes of a room may make a variable that is another's: `Wired::maker` finds those as well, and `Wired::own_maker` only what is
+kept by its own number. Whatever keeps, forgets or shares variables goes by the second. Effects, conditions and selectors have
+their pointers looked up once, by `pointed` in `variables/aliases.rs`, before they do anything.
+
 Whether a variable is a table is for `Room::layout_of` to say, and every box for variables asks that first. `Wired::layout` says
 less: it is nothing while the table is in another room that has changed it, and whatever reads or writes one goes by that.
 The creator tools will look into tables and change them. `Room::change_table` in `tables/changes.rs`, and `change_number` which goes
@@ -133,9 +137,8 @@ What the emulator changed up to `404e846` is here, but for storage chests of wir
 out of them and by whom, what more room costs, and the settings `wired.chests.*`. Its migration for the official topics of
 calls for help only changes rows, so nothing here depends on it.
 
-Wired, a block at a time and each in a pull request of its own. The next is variables that stand for others or are drawn
-beside who has them. After them bots, games and scores, rewards and chests, and the creator
-tools.
+Wired, a block at a time and each in a pull request of its own. The next is bots, games and scores. After them rewards and
+chests, and the creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with

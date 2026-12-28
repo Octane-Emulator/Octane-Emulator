@@ -18,6 +18,9 @@ const BUILT_IN: i32 = 1;
 const PART: i32 = 2;
 const SPECIAL: i32 = 3;
 
+/// How long an echo lasts, by the client's number, however long what it stands for does.
+const ECHO: i32 = 21;
+
 /// What the numbers of a variable are called.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Texts<'a> {
@@ -37,6 +40,14 @@ impl<'a> Texts<'a> {
             names: Cow::Owned(naming.names()),
             others: naming.name_of_others(),
             are_always_told: false,
+        }
+    }
+
+    /// Those of a variable that is no number of its own, but has names beside it all the same.
+    fn beside(naming: &Naming<'a>) -> Self {
+        Self {
+            are_there: false,
+            ..Self::of(naming)
         }
     }
 
@@ -104,16 +115,20 @@ impl Uses {
     const fn of_made(variable: &Described<'_>) -> Self {
         let is_always_there = matches!(variable.of, Holder::Room);
         let is_lasting = !matches!(variable.of, Holder::Context);
+        let is_pointer = variable.is_pointer();
+        // When whatever a pointer stands for was got is only known of what goes with an occasion.
+        let is_untimed = variable.is_worked_out() || (is_pointer && is_lasting);
         Self {
             is_always_there,
-            is_given: !is_always_there && matches!(variable.origin, Origin::Written),
+            is_given: !is_always_there
+                && matches!(variable.origin, Origin::Written | Origin::Pointed),
             has_number: variable.has_number,
             is_set: variable.is_set,
-            is_awaited: is_lasting,
+            is_awaited: is_lasting && !is_pointer,
             is_hidden: false,
-            is_of_the_moment: false,
-            tells_age: !variable.is_worked_out(),
-            tells_changes: !variable.is_worked_out() && (is_lasting || variable.has_number),
+            is_of_the_moment: is_pointer,
+            tells_age: !is_untimed,
+            tells_changes: !is_untimed && (is_lasting || variable.has_number),
         }
     }
 
@@ -141,14 +156,18 @@ impl<'a> Listed<'a> {
             id: Variable::Made(variable.id).on_the_wire(variable.of),
             sort: if variable.is_worked_out() { PART } else { MADE },
             uses: Uses::of_made(&variable),
-            texts: Texts::of(&variable.naming),
-            is_fixed: match variable.origin {
-                Origin::Written => false,
-                Origin::Read => true,
-                Origin::WorkedOut => !variable.is_set,
+            texts: if variable.is_pointer() {
+                Texts::beside(&variable.naming)
+            } else {
+                Texts::of(&variable.naming)
             },
+            is_fixed: variable.is_fixed(),
             name: variable.name,
-            availability: variable.availability,
+            availability: if variable.is_echo {
+                ECHO
+            } else {
+                variable.availability
+            },
             holder: variable.of,
         }
     }

@@ -222,6 +222,19 @@ struct Progress {
     highest: i32,
 }
 
+/// How far somebody has got, as it is shown beside them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Standing {
+    /// Their level, and the last there is.
+    pub(crate) level: i32,
+    pub(crate) highest: i32,
+    /// The points since they have reached it, and those to the next.
+    pub(crate) since: i32,
+    pub(crate) missing: i32,
+    /// Whether there is no next.
+    pub(crate) is_highest: bool,
+}
+
 /// The variables that are worked out of points, by the number of their bit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Reckoned {
@@ -373,6 +386,18 @@ impl Levels {
             Reckoned::IsHighest => return progress.is_highest.then_some(1),
             Reckoned::Highest => progress.highest,
         })
+    }
+
+    /// How far so many points get somebody.
+    pub(super) fn standing(&self, points: i32) -> Standing {
+        let progress = self.progress(points);
+        Standing {
+            level: progress.level,
+            highest: progress.highest,
+            since: progress.since,
+            missing: progress.missing,
+            is_highest: progress.is_highest,
+        }
     }
 
     /// The points somebody has once they are set to so many: no more than the last level takes.

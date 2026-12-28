@@ -90,6 +90,13 @@
 //! rows it has, or `-` if each has a place of its own, and then every row: its place, and the numbers in it by the columns
 //! as they are laid out.
 //!
+//! `tests/golden/wired_gauges.txt` is the same with rooms where variables go by other names, and are shown beside whoever has
+//! them. What is not as it was before of what somebody's client shows is after `^`, with whose client that is: what `face:`
+//! an extra has, or by the extra, the variable, whether a person or a piece has it and which, its number, what it goes from
+//! and to if that is said of it, and the words that go with it. There is one more thing to do in them:
+//!
+//! - `> pick`: the owner picks up a box. One cycle follows.
+//!
 //! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
 //! put in the order of their numbers in that one before they are compared.
 //!
@@ -121,6 +128,8 @@ use polaris_server::account::Account;
 use polaris_server::sample;
 use polaris_server::wired::stored;
 
+use crate::screen::{self, Screen};
+
 const MOVES: &str = include_str!("../golden/wired_moves.txt");
 const THROWS: &str = include_str!("../golden/wired_throws.txt");
 const FINDS: &str = include_str!("../golden/wired_finds.txt");
@@ -129,6 +138,7 @@ const PHRASES: &str = include_str!("../golden/wired_phrases.txt");
 const POSTS: &str = include_str!("../golden/wired_posts.txt");
 const COMMONS: &str = include_str!("../golden/wired_commons.txt");
 const LISTS: &str = include_str!("../golden/wired_lists.txt");
+const GAUGES: &str = include_str!("../golden/wired_gauges.txt");
 const FACTS: &str = include_str!("../golden/wired_facts.txt");
 const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
 
@@ -168,6 +178,8 @@ struct Heard {
     messages: Vec<String>,
     /// What was told of the variables there are.
     list: Listing,
+    /// What their client shows beside people and furniture.
+    screen: Screen,
     /// Whether there is a bot, which was in the room before anybody and so has the first number.
     has_bot: bool,
     /// Whether each packet with states is written down by itself, and not the last state of each piece.
@@ -261,6 +273,11 @@ impl Heard {
                 } else {
                     self.states.insert(id, state.to_string());
                 }
+            }
+            header @ screen::FACES..=screen::READINGS_GONE => {
+                let mut screen = std::mem::take(&mut self.screen);
+                screen.note(header, &mut body, |unit| self.number(unit));
+                self.screen = screen;
             }
             2704 => {
                 let who = self.number(body.read_i32().unwrap());
@@ -934,9 +951,11 @@ impl Stage {
         let [mut heard, other] = self.ears.each_ref().map(|ear| {
             let mut heard = ear.0.lock().unwrap();
             let (has_bot, keeps_states_apart) = (heard.has_bot, heard.keeps_states_apart);
+            let screen = std::mem::take(&mut heard.screen);
             std::mem::replace(
                 &mut *heard,
                 Heard {
+                    screen,
                     has_bot,
                     keeps_states_apart,
                     ..Heard::default()
@@ -1020,9 +1039,21 @@ impl Stage {
                 lines.extend(self.heard('+'));
                 lines
             }
+            ["pick", id] => {
+                let id = ItemId::new(id.parse().unwrap());
+                self.apply(Command::PickUp(visit(0), id));
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
             _ => panic!("nothing one can do: {line}"),
         };
         lines.extend(self.written_down());
+        for (who, ear) in self.ears.iter().enumerate() {
+            let news = ear.0.lock().unwrap().screen.news();
+            lines.extend(news.iter().map(|news| format!("^ {who} {news}")));
+        }
         lines
     }
 
@@ -1045,6 +1076,13 @@ impl Stage {
                     } else {
                         held.remove(&place);
                     }
+                    continue;
+                }
+                Entry::Variable(VariableEntry::Gone(variable, _)) => {
+                    let places = self.held.keys().chain(held.keys());
+                    let these = places.filter(|(of, _)| *of == variable).copied();
+                    let these: Vec<_> = these.collect();
+                    held.extend(these.into_iter().map(|place| (place, GONE.to_owned())));
                     continue;
                 }
                 Entry::Variable(entry) => {
@@ -1165,7 +1203,7 @@ fn remembered(entry: &VariableEntry) -> (Keeper, ItemId, String) {
             (keeper, variable, GONE.to_owned())
         }
         VariableEntry::Tabled(..) => panic!("a table is written down piece by piece"),
-        VariableEntry::Gone(..) => panic!("no box was taken away"),
+        VariableEntry::Gone(..) => panic!("that is of all who have it"),
     }
 }
 
@@ -1218,6 +1256,11 @@ fn wired_goes_by_what_is_in_another_room_the_same_way() {
 #[test]
 fn wired_keeps_tables_the_same_way() {
     assert!(replay(LISTS, Subject::Values) > 500);
+}
+
+#[test]
+fn wired_goes_by_other_names_and_shows_variables_the_same_way() {
+    assert!(replay(GAUGES, Subject::Values) > 400);
 }
 
 #[test]

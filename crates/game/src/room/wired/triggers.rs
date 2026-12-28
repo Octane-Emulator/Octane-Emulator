@@ -95,10 +95,11 @@ impl<C: Client> Room<C> {
             Trigger::Signalled(listening) => self.is_received(id, listening, event),
             Trigger::Varied(watch) => event.varied.as_ref().is_some_and(|varied| {
                 let (variable, holder) = (&varied.variable, varied.holder);
-                match &varied.table {
-                    Some(news) => watch.awaits_table(variable, holder, news, varied.origin),
-                    None => watch.awaits(variable, holder, varied.became, varied.origin),
+                if let Some(news) = &varied.table {
+                    return watch.awaits_table(variable, holder, news, varied.origin);
                 }
+                let echoed = self.wired.echoed_by(watch);
+                watch.awaits(variable, holder, varied.became, varied.origin, echoed)
             }),
             Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
             // What comes out of a Link goes to those that listen to it and to no others.

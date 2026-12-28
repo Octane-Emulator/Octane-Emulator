@@ -42,6 +42,7 @@ mod promises;
 mod quests;
 mod recycler;
 mod regime;
+mod screen;
 mod settings;
 mod talents;
 mod tasks;

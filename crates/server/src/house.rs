@@ -865,6 +865,7 @@ fn wired_care(settings: &Settings) -> WiredCare {
             .max(1),
         links: link_rules(settings),
         networks: at_most_networks(settings),
+        gauges: at_most_gauges(settings),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
     }
 }
@@ -890,6 +891,12 @@ fn table_limits(settings: &Settings) -> TableLimits {
 fn at_most_networks(settings: &Settings) -> usize {
     let most = settings.number("wired.link.max_networks", 50_i32);
     usize::try_from(most.clamp(1, 1_000)).unwrap_or(1)
+}
+
+/// How many boxes of a room may show what variables are, as far as anybody can say so.
+fn at_most_gauges(settings: &Settings) -> usize {
+    let most = settings.number("wired.variablefx.max.boxes", 25_i32);
+    usize::try_from(most).unwrap_or_default()
 }
 
 /// How much may go through the Links of a room, as far as anybody can say so.
@@ -1208,6 +1215,13 @@ mod tests {
         let banned = |list| house(&[("commands.cmd_chatcolor.banned_numbers", list)]).chat;
         assert_eq!(banned("1; 2;;three;4").banned_bubbles, [1, 2, 4]);
         assert_eq!(banned("").banned_bubbles, [0; 0]);
+    }
+
+    #[test]
+    fn a_hotel_may_have_nothing_shown_of_variables() {
+        let most = |most| house(&[("wired.variablefx.max.boxes", most)]).wired.gauges;
+        assert_eq!([most("3"), most("0"), most("-1")], [3, 0, 0]);
+        assert_eq!(house(&[]).wired.gauges, 25);
     }
 
     #[test]

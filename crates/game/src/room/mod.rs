@@ -838,6 +838,14 @@ impl<C: Client> Room<C> {
     }
 }
 
+impl<C: Client> Room<C> {
+    /// Sees to what may have come of anything that was asked of the room.
+    fn follow_up(&mut self) {
+        self.declare();
+        self.show_gauges_early();
+    }
+}
+
 impl<C: Client> polaris_runtime::Room for Room<C> {
     type Command = Command<C>;
 
@@ -963,7 +971,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
         }
-        self.declare();
+        self.follow_up();
     }
 
     fn tick(&mut self, tick: Tick) -> Next {

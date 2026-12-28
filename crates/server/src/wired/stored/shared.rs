@@ -56,7 +56,11 @@ pub(super) const fn has_own_text(kind: BoxKind) -> bool {
     matches!(
         kind,
         BoxKind::Reference
-            | BoxKind::Extra(ExtraKind::Notice | ExtraKind::Share | ExtraKind::Import)
+            | BoxKind::Echo
+            | BoxKind::Pointer
+            | BoxKind::Extra(
+                ExtraKind::Notice | ExtraKind::Share | ExtraKind::Import | ExtraKind::Gauge(_)
+            )
     )
 }
 

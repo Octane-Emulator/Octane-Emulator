@@ -7,9 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use super::Layout;
+use super::gauge::Gauge;
 use super::letters::{cut, on_one_line};
 use super::setup::{Extra, Setup};
-use super::variable::{Calendar, Captions, Holder, Lasting, Levels, Maker, Trimmings};
+use super::variable::{
+    Calendar, Captions, Echo, Holder, Lasting, Levels, Maker, Pointer, Trimmings,
+};
 use crate::furniture::{Arrangement, ItemId};
 
 /// The longest name a text can have that holds in all of a room, in the client's units, and the longest such text.
@@ -92,7 +95,7 @@ pub struct Ticks {
     pub names: bool,
     /// What is worked out of it.
     pub parts: bool,
-    /// What is drawn beside whoever has it. Nothing is, here.
+    /// What is drawn beside whoever has it.
     pub drawings: bool,
 }
 
@@ -225,6 +228,8 @@ pub struct Lent {
     pub(super) levels: Option<Levels>,
     /// What they say as times.
     pub(super) calendar: Option<Calendar>,
+    /// What shows them beside people, each with the box that does.
+    pub(super) gauges: Vec<(ItemId, Gauge)>,
 }
 
 impl Offer {
@@ -288,7 +293,10 @@ impl Setup {
     #[must_use]
     pub const fn made(&self) -> Option<&Maker> {
         match self {
-            Self::Maker(made) | Self::Reference(Reference { made, .. }) => Some(made),
+            Self::Maker(made)
+            | Self::Reference(Reference { made, .. })
+            | Self::Echo(Echo { made, .. })
+            | Self::Pointer(Pointer { made, .. }) => Some(made),
             _ => None,
         }
     }

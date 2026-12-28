@@ -231,7 +231,7 @@ impl<C: Client> Room<C> {
             };
         };
         let form = form.ok_or(Fault::Malformed(family))?;
-        let others = self.wired.boxes.iter().filter(|(other, _)| **other != id);
+        let boxes = self.wired.boxes.iter();
         let arrangement = &self.ground.arrangement;
         let lies = arrangement.floor_item(id);
         let stacked = lies
@@ -242,7 +242,7 @@ impl<C: Client> Room<C> {
             .filter(|&other| other != id);
         let stacked = stacked.filter_map(|other| self.wired.setup(other));
         let terms = terms
-            .beside(others.map(|(_, placed)| &*placed.setup))
+            .beside(id, boxes.map(|(&id, placed)| (id, &*placed.setup)))
             .knowing(self.known_variables())
             .stacked_with(stacked.map(|setup| &**setup))
             .holding(self.holdings_of(id));

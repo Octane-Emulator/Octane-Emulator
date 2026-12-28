@@ -2,6 +2,8 @@
 //!
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
+mod alias;
+mod gauge;
 mod link;
 mod shared;
 mod table;
@@ -267,7 +269,12 @@ pub fn sheet(
             packet.write_bool(selector.narrows);
             packet.write_bool(selector.inverts);
         }
-        Setup::Trigger(_) | Setup::Extra(_) | Setup::Maker(_) | Setup::Reference(_) => {}
+        Setup::Trigger(_)
+        | Setup::Extra(_)
+        | Setup::Maker(_)
+        | Setup::Reference(_)
+        | Setup::Echo(_)
+        | Setup::Pointer(_) => {}
     }
     // Whether the form shows everything there is from the start.
     packet.write_bool(false);
@@ -424,6 +431,8 @@ impl Sheet {
             Setup::Extra(extra) => Self::of_extra(extra),
             Setup::Selector(selector) => Self::of_selector(selector),
             Setup::Reference(reference) => Self::of_reference(reference),
+            Setup::Echo(echo) => Self::of_echo(echo),
+            Setup::Pointer(pointer) => Self::of_pointer(pointer),
             Setup::Maker(maker) => {
                 let has_value = i32::from(maker.is_in_numbers());
                 let lasts = maker.availability();
@@ -1077,6 +1086,7 @@ impl Sheet {
             // What there is to choose from is not the box's to say.
             Extra::Notice(notice) => Self::of_notice(notice, &[]),
             Extra::Share(ticks) | Extra::Import(ticks) => Self::of_ticks(*ticks),
+            Extra::Gauge(gauge) => Self::of_gauge(gauge),
             Extra::Captions(captions) => Self::of_captions(captions),
             Extra::Levels(levels) => Self::of_levels(levels),
             Extra::Calendar(calendar) => Self::of_calendar(*calendar),

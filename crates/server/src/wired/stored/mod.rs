@@ -7,7 +7,9 @@
 //! Whatever is wrong in one text is wrong with that box alone: what cannot be made out is as it is on
 //! a box that nobody has set.
 
+mod alias;
 mod finding;
+mod gauge;
 mod link;
 mod pushing;
 mod shared;
@@ -424,6 +426,8 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
         BoxKind::Selector(kind) => Setup::Selector(source.selector(kind)),
         BoxKind::Maker(holder) => Setup::Maker(source.maker(holder)?),
         BoxKind::Reference => Setup::Reference(source.reference()),
+        BoxKind::Echo => Setup::Echo(source.echo()),
+        BoxKind::Pointer => Setup::Pointer(source.pointer()),
     })
 }
 
@@ -439,7 +443,9 @@ pub fn write(setup: &Setup) -> String {
     if let Some(text) = table::write(setup) {
         return text;
     }
-    if let Some(text) = link::write(setup).or_else(|| shared::write(setup)) {
+    let own = link::write(setup).or_else(|| shared::write(setup));
+    let own = own.or_else(|| alias::write(setup));
+    if let Some(text) = own.or_else(|| gauge::write(setup)) {
         return text.unwrap_or_default();
     }
     let text = match setup {
@@ -451,7 +457,9 @@ pub fn write(setup: &Setup) -> String {
         Setup::Condition(condition) => Text::of_check(&condition.check),
         Setup::Extra(extra) => Text::of_extra(extra),
         Setup::Selector(selector) => Text::of_selector(selector),
-        Setup::Maker(_) | Setup::Reference(_) => return String::new(),
+        Setup::Maker(_) | Setup::Reference(_) | Setup::Echo(_) | Setup::Pointer(_) => {
+            return String::new();
+        }
     };
     serde_json::to_string(&text).unwrap_or_default()
 }
@@ -1252,6 +1260,7 @@ impl Source<'_> {
             ExtraKind::Notice => Extra::Notice(self.notice()),
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
+            ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind))),
         }
     }
 
@@ -1771,7 +1780,8 @@ impl Text {
             | Extra::Speaker(_)
             | Extra::Notice(_)
             | Extra::Share(_)
-            | Extra::Import(_) => Self::default(),
+            | Extra::Import(_)
+            | Extra::Gauge(_) => Self::default(),
             Extra::Pace(time) => Self {
                 duration_ms: Some((*time).into()),
                 ..Self::default()

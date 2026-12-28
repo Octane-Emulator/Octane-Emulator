@@ -14,12 +14,12 @@ a hotel to try things out in, and not one to open.
 |---|---:|---:|---:|
 | Requests of a client that are read | 328 | 719 | 46% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 136 | 317 | 43% |
+| Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2241 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2276 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -63,7 +63,7 @@ There are 2241 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Triggers | 18 | 45 |
 | 🟡 | Effects | 39 | 123 |
 | 🟡 | Conditions | 27 | 90 |
-| 🟡 | Extras | 32 | 39 |
+| 🟡 | Extras | 40 | 49 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
@@ -78,14 +78,14 @@ Points get people to levels, times come apart into days and hours, and numbers h
 that written into them, and what people say is taken apart into variables. Links take messages and rows of numbers from one
 room to another, and their owners put them on networks in a window of its own. The rooms of one owner go by the variables
 and the texts of one another. A variable can be a whole table of numbers, whose rows boxes put in, take out, search and
-mark.
+mark. It can go by another name, or be whichever one is called for, and bars, numbers and icons beside people and furniture
+show what it is.
 
 Still to come, in this order:
 
-1. variables that stand for others, and those that are drawn beside who has them
-2. bots, games and scores
-3. rewards and chests
-4. the creator tools
+1. bots, games and scores
+2. rewards and chests
+3. the creator tools
 
 ## What comes next
 

@@ -16,7 +16,7 @@ type Had = Option<Option<i32>>;
 ///
 /// Whatever an effect gives something counts as new to it, even if it had it, unless it is what it was
 /// anyway.
-fn became(before: Had, after: Had, is_giving: bool) -> Option<Moments> {
+pub(super) fn became(before: Had, after: Had, is_giving: bool) -> Option<Moments> {
     let (before, after) = match (before, after) {
         (None, None) => return None,
         (None, Some(_)) => return Some(Moments::GOT),
@@ -74,11 +74,11 @@ impl<C: Client> Room<C> {
     }
 
     /// Whether something is just being given a variable. The room has always had its own.
-    fn is_giving(&self, keeper: Keeper) -> bool {
+    pub(super) fn is_giving(&self, keeper: Keeper) -> bool {
         self.wired.values.is_giving && keeper != Keeper::Room
     }
 
-    fn tell_of(
+    pub(super) fn tell_of(
         &mut self,
         (keeper, variable): Place,
         became: Moments,

@@ -40,6 +40,7 @@ impl<C: Client> Room<C> {
         scene: &Scene,
         keeper: impl Fn(T) -> Option<Keeper>,
     ) -> Vec<T> {
+        let having = &*self.pointed_having(having, scene);
         let Some(variable) = &having.variable else {
             return Vec::new();
         };
@@ -101,6 +102,10 @@ impl<C: Client> Room<C> {
         let Some(variable) = &ranking.variable else {
             return of.collect();
         };
+        let variable = self.pointed_name(variable, scene);
+        let Some(variable) = variable.as_deref() else {
+            return Vec::new();
+        };
         let amount = &ranking.amount;
         let most = if amount.is_variable {
             Ranking::amount(self.first_with_a_number(ranking, scene).unwrap_or_default())
@@ -127,14 +132,11 @@ impl<C: Client> Room<C> {
 
     /// How many an extra leaves, by the first there is a number for.
     fn first_with_a_number(&self, ranking: &Ranking, scene: &Scene) -> Option<i32> {
-        let what = &ranking.amount.what;
+        let what = &*self.pointed(&ranking.amount.what, scene);
         let variable = what.variable.as_ref()?;
         let mut targets = self.targets(what, scene).into_iter();
         let number = targets.find_map(|target| self.number_of(target, variable, scene))?;
-        match variable {
-            Variable::BuiltIn(name) => small(name, number),
-            Variable::Made(_) => i32::try_from(number).ok(),
-        }
+        small(variable, number)
     }
 
     /// What something is put in order by. There is nothing to go by if it does not have the variable, or if
