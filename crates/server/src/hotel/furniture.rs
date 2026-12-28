@@ -270,6 +270,7 @@ impl Hotel {
             | Entry::Plays(..)
             | Entry::Scored(_)
             | Entry::Awake(..)
+            | Entry::Identified(..)
             | Entry::Met(..)
             | Entry::Wired(..)
             | Entry::Variable(_)

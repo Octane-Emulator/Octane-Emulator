@@ -10,6 +10,7 @@ use super::furniture::OWNS_ANY_ROOM;
 use super::{Hotel, Moment};
 use crate::account::packet::{looks_like, user_data};
 use crate::chat::shorten;
+use crate::collectible::packet as collectible_packet;
 use crate::command::packet::alert;
 use crate::date::DateFormat;
 use crate::navigator::trim;
@@ -196,6 +197,10 @@ impl Hotel {
                     "You can only redeem clothing in a room where you have rights.",
                 ),
             ),
+            Objection::GivesNothing => self.tell(id, collectible_packet::box_answer(false)),
+            Objection::NoEmeralds(item, is_worth_any) => {
+                self.tell(id, collectible_packet::not_redeemed(item, is_worth_any));
+            }
             Objection::IsNoAdvert => self.notify(
                 id,
                 self.texts.say(

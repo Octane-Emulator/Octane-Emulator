@@ -19,6 +19,7 @@ mod chat;
 
 mod clothing;
 mod club;
+mod collectibles;
 mod command;
 mod commons;
 mod cracking;
@@ -1112,6 +1113,7 @@ impl Hotel {
             Request::Talent(request) => self.see_to_talents(id, &request, now),
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
+            Request::Collectible(request) => self.see_to_collectibles(id, request, now),
             Request::Market(request) => self.use_market(id, request, now),
             Request::Camera(request) => self.use_camera(id, request, now),
             Request::Track(request) => self.see_to_tracks(id, request, now),

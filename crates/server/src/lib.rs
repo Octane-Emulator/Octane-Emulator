@@ -37,6 +37,7 @@ pub mod camera;
 pub mod chat;
 pub mod clothing;
 pub mod club;
+pub mod collectible;
 pub mod command;
 pub mod commons;
 pub mod config;

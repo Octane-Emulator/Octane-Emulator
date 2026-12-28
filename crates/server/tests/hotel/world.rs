@@ -131,10 +131,12 @@ impl World {
     pub(crate) async fn let_in(&self, user: i32) -> Client {
         let ticket = format!("a-ticket-for-{user}");
         self.change(|tables| {
-            tables
+            let account = tables
                 .tickets
                 .entry(ticket.clone())
                 .or_insert_with(|| sample::account(user));
+            let known = (account.id, account.rank.id);
+            tables.come.insert(account.name.clone(), known);
         });
         let mut client = self.connect().await;
         client.offer(&ticket).await;

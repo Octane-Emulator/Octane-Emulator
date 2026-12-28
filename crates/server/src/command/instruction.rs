@@ -49,6 +49,7 @@ pub enum Verb {
     Push,
     Redeem,
     ReloadRoom,
+    GiveCollectible,
     TrackPoints,
     RoomAlert,
     RoomCredits,
@@ -143,7 +144,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 94] = [
+pub(super) static ALL: [Instruction; 95] = [
     anybody(
         Verb::About,
         None,
@@ -348,6 +349,12 @@ pub(super) static ALL: [Instruction; 94] = [
         "cmd_reload_room",
         "reload_room;reload;reloadroom",
         "ReloadRoomCommand"
+    ),
+    permitted!(
+        GiveCollectible,
+        "cmd_give_collectible",
+        "givecollectible;givenft",
+        "GiveCollectibleCommand"
     ),
     permitted!(
         TrackPoints,

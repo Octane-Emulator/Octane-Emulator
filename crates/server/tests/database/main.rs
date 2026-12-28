@@ -18,6 +18,8 @@ mod buying;
 mod camera;
 mod clothing;
 mod club;
+mod collectibles;
+mod collectibles_golden;
 mod cracking;
 mod crafting;
 mod effects;

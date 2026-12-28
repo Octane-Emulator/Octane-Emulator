@@ -1,5 +1,7 @@
 //! Things that are gone once somebody has used them, and have become something the hotel writes down.
 
+use polaris_protocol::Packet;
+
 use super::Room;
 use super::adorning::Objection;
 use super::command::Placement;
@@ -9,7 +11,7 @@ use super::pet::{Pet, PetEntry};
 use super::rights::{Licence, Rights};
 use super::visitor::{Client, VisitId};
 use crate::floor::Direction;
-use crate::furniture::{FloorItem, Item, ItemId, packet};
+use crate::furniture::{FloorItem, Item, ItemId, Nature, packet};
 
 /// What somebody uses something up for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +22,10 @@ pub enum End {
     Parcel(Box<Naming>),
     /// To have what the recycler has put in it.
     Prize,
+    /// To have a collectible that may be in it.
+    Reward,
+    /// To have the emeralds it stands for.
+    Emeralds,
 }
 
 /// What somebody calls the pet that is in a box.
@@ -62,6 +68,10 @@ impl<C: Client> Room<C> {
             self.open_parcel(visit, id, naming);
             return;
         }
+        if matches!(end, End::Reward | End::Emeralds) {
+            self.cash_in(visit, id, end);
+            return;
+        }
         let Some(user) = self.visitor(visit).map(|visitor| visitor.profile.id) else {
             return;
         };
@@ -80,6 +90,47 @@ impl<C: Client> Room<C> {
         self.ledger
             .enter(Entry::UsedUp(visit, end, Box::new(item.clone())));
         self.spending.push(id);
+    }
+
+    /// Somebody gives something up for what the hotel has for it. They hear of it when that cannot be.
+    fn cash_in(&mut self, visit: VisitId, id: ItemId, end: End) {
+        let Some(user) = self.visitor(visit).map(|visitor| visitor.profile.id) else {
+            return;
+        };
+        let item = self.ground.arrangement.item(id);
+        // What is only rented is nobody's to give up.
+        let is_theirs = item.is_some_and(|item| item.owner.id == user);
+        let is_owned = item.filter(|item| item.rented_for < 0);
+        let fault = match (&end, item) {
+            (End::Emeralds, None) => return,
+            (End::Emeralds, Some(_)) => {
+                let holds = |item: &Item| matches!(item.definition.kind.nature, Nature::Wired(_));
+                let is_worth_any =
+                    is_owned.is_some_and(|item| item.definition.emeralds() > 0 && !holds(item));
+                (!is_worth_any || !is_theirs).then_some(Objection::NoEmeralds(id, is_worth_any))
+            }
+            _ => (is_owned.is_none() || !is_theirs).then_some(Objection::GivesNothing),
+        };
+        if let Some(fault) = fault {
+            self.ledger.enter(Entry::Objected(visit, fault));
+        } else if let Some(item) = item.filter(|_| !self.is_going(id)) {
+            self.ledger
+                .enter(Entry::UsedUp(visit, end, Box::new(item.clone())));
+            self.spending.push(id);
+        }
+    }
+
+    /// Something that was given up is gone, and everybody sees this.
+    pub(super) fn reveal(&mut self, id: ItemId, seen: &[Packet]) {
+        let known = self.spending.len();
+        self.spending.retain(|&other| other != id);
+        if self.spending.len() < known {
+            // Clients are told whose it was, unlike of anything else that is used up.
+            self.remove(id, packet::floor_item_removed);
+        }
+        for packet in seen {
+            self.broadcast(packet);
+        }
     }
 
     /// Somebody opens a box of theirs with a pet in it, which is called this from now on.

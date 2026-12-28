@@ -36,7 +36,7 @@ fn clothing_is_listed_and_told_of_as_in_the_emulator() {
             "wardrobe" => {
                 let (has, all) = of.split_once(' ').unwrap();
                 let all: Clothing = all.split_terminator(';').map(cloth).collect();
-                let packet = packet::wardrobe(&all, &[has.parse().unwrap()]).unwrap();
+                let packet = packet::wardrobe(&all, &[has.parse().unwrap()], &[]).unwrap();
                 super::hex(&packet)
             }
             "sets" => sets_in(&of.replace("\\t", "\t")).unwrap_or_else(|| "null".to_owned()),

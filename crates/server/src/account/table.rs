@@ -12,6 +12,7 @@ use crate::achievement::{Progress, table as achievements};
 use crate::chat::{ChatRecord, table as chat};
 use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
+use crate::collectible::table as collectibles;
 use crate::craft::table as crafts;
 use crate::effect::{Owned, table as effects};
 use crate::friend::{FriendList, table as friends};
@@ -123,7 +124,11 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
-    let wardrobe = (clothing::of(conn, user)?, effects::of(conn, user)?);
+    let wardrobe = Wardrobe {
+        clothing: clothing::of(conn, user)?,
+        parts: collectibles::parts(conn, user)?,
+        effects: effects::of(conn, user)?,
+    };
     let friends = friends::list(conn, user, row.get_or("max_friends", 0)?, &rank)?;
     let clubs = [
         club::membership(conn, user, Club::Habbo)?,
@@ -281,13 +286,21 @@ pub(crate) fn keep_pet_respects(conn: &mut Conn, user: i32, left: i32) -> Result
     )?)
 }
 
+/// What somebody can put on.
+struct Wardrobe {
+    /// The clothing they have that is sold.
+    clothing: Vec<i32>,
+    /// The parts of a figure they have as collectibles.
+    parts: Vec<i32>,
+    effects: Vec<Owned>,
+}
+
 /// What is known of somebody from other tables than their own.
 struct Known {
     purse: Purse,
     rank: Rank,
     favourites: Vec<i32>,
-    /// The clothing they have that is sold, and their effects.
-    wardrobe: (Vec<i32>, Vec<Owned>),
+    wardrobe: Wardrobe,
     /// The recipes they have found out.
     recipes: Vec<i32>,
     navigator: Personal,
@@ -310,7 +323,12 @@ fn account(
         purse,
         rank,
         favourites,
-        wardrobe: (clothing, effects),
+        wardrobe:
+            Wardrobe {
+                clothing,
+                parts: collected_parts,
+                effects,
+            },
         recipes,
         navigator,
         chat,
@@ -338,6 +356,7 @@ fn account(
         home_room: row.get("home_room")?,
         favourites,
         clothing,
+        collected_parts,
         recipes,
         effects,
         has_seen_the_tour: row.flag("nux")?,

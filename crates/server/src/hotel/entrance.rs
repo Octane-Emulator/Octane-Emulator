@@ -6,7 +6,6 @@ use polaris_session::{LoginAttempt, Policy, admit};
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
 use crate::achievement;
-use crate::clothing::packet::wardrobe;
 use crate::club::Club;
 use crate::club::packet::Occasion;
 use crate::effect::{Closet, packet as effect};
@@ -120,6 +119,7 @@ impl Hotel {
             }
         }
 
+        let wardrobe = self.wardrobe_of(&account);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -129,7 +129,7 @@ impl Hotel {
             packet::logged_in(),
             account_packet::home_room(&account, &self.house),
             effect::all(&closet, now.seconds()),
-            wardrobe(&self.clothing, &account.clothing),
+            wardrobe,
             effect::wears(closet.wears()),
             account_packet::permissions(&account, now.seconds()),
             packet::availability(),

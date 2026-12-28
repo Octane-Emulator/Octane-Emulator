@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 842 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 844 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1131 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1156 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -774,6 +774,34 @@ What looks odd and is the emulator's: a level that has no prizes makes the excha
 What is drawn and all packets are held to the emulator's own classes. The rest was read from the Java and tested over a real connection and in both structures of the database.
 
 Not here yet: a chest of wired that is given gives back what it holds. Nobody has tried it in a real client.
+
+## Collectibles
+
+Somebody has tokens, each the so-manieth of a product, of which there may be only so many. [`collectible/`](../crates/server/src/collectible/mod.rs) has the rules, among them what somebody is worth with
+what they have (`Collector`), and [`hotel/collectibles.rs`](../crates/server/src/hotel/collectibles.rs) is what is done with it. Tokens are bought for emeralds, given for a whole set or a level, made of furniture for
+stamps, found in boxes, given by the staff with `:givecollectible`, and passed on all at once for a fee in silver. All of these but the last are a `Way`, and go through `Store::collect`.
+
+A product can stand for furniture, a badge, an effect or clothing, and whoever comes by it gets that as well (`hotel.collectibles.deliver_items`). Clothing can be worn as long as one has the token, and some
+products are whole looks. What somebody looked like before is kept with the look they put on, and what they wear of it is told only while they still look like that.
+
+The same token earns a set or a level once, whoever has it: passing it on does not earn that again (`collectible_claim_assets`). Everything is off unless `hotel.collectibles.enabled` says otherwise, and is then not
+answered at all.
+
+What looks odd and is the emulator's: whoever may not trade hears that passing on failed, also while everything is off; whoever asks about somebody else's wallet is told it is empty, or nothing at all; and
+somebody who claims the reward of one level gets those of all.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying, the token and what it stands for | one after the other: who paid for what has just run out gets it back, and the ledger has two lines | one transaction, so nothing is written down |
+| Furniture that is given up for something | is deleted afterwards | goes in the same transaction, and has to be theirs and where they say |
+| A claim that comes to nothing | leaves a row that says 0 | leaves none |
+| A token of a product that is gone | can make a packet fail | is left out |
+| A token given by a name with other capitals | is written down as it was typed | is written down as the product is called |
+
+What is found in the database, what comes of doing hundreds of these things after one another and all packets are held to the emulator's own classes, in both structures of the database. The rest was read from the Java and
+tested over a real connection.
+
+Not here yet: giving collectibles over RCON. Nobody has tried it in a real client.
 
 ## Rooms for sale
 

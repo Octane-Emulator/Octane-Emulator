@@ -103,6 +103,9 @@ pub enum Entry {
     Endowed(VisitId, Endowment),
     /// Somebody looked for somebody by [`Command::Meet`](super::Command::Meet), who may not be there.
     Met(Encounter, Option<Encounter>),
+    /// Somebody asked by [`Command::Identify`](super::Command::Identify) who goes by this number: it is this user, who
+    /// looks like this.
+    Identified(VisitId, i32, i32, String),
     /// Everybody who is awake, as was asked for with this number.
     Awake(u32, Vec<i32>),
     /// Somebody has put a disc in this jukebox. It is in the room, and nobody has it.

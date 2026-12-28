@@ -7,11 +7,11 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**392 of 719** headers a client may send are read.
+**416 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
-| rooms/items | 35 | 55 | ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions, ChestSaveSettings and 14 more |
+| rooms/items | 36 | 55 | ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions, ChestSaveSettings and 13 more |
 | wired | 16 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredApplySetConditions, WiredArrayInspectionRequest, WiredArrayInspectionUpdate and 27 more |
 | users | 10 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 29 more |
 | housekeeping | 34 | 34 |  |
@@ -22,7 +22,7 @@ for, such as wired, games and what happens by the clock.
 | rooms/users | 19 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserGiveRespect, RoomUserSign and 1 more |
 | friends | 24 | 25 | RequestFriends |
 | rooms | 22 | 25 | RequestRoomWordFilter, RoomStaffPick, RoomWordFilterModify |
-| collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
+| collectibles | 23 | 23 |  |
 | rooms/pets | 14 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, PetSupplement, PetSupplement, StopBreeding and 1 more |
 | catalog/marketplace | 17 | 17 |  |
 | catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |

@@ -3,7 +3,6 @@
 //! What somebody gives leaves their inventory when they ask for it, and is back in it when nothing comes of it.
 
 use std::collections::HashSet;
-use std::hash::{BuildHasher, RandomState};
 
 use polaris_game::{Command, Item, ItemId, Step};
 use polaris_net::ConnectionId;
@@ -12,6 +11,7 @@ use super::ledger::MOVABLES;
 use super::{Hotel, Moment};
 use crate::command::packet::closing;
 use crate::furniture::packet::{items_are_new, out_of_date, unwrapped};
+use crate::prize::luck;
 use crate::purse::{Booking, Currency, Name};
 use crate::recycler::{Exchange, Exchanged, Opened, Prize, counts_for, day_on, packet};
 use crate::session::{Guest, RecyclerRequest};
@@ -23,18 +23,6 @@ const EACH: &str = "RecycledItems";
 const EACH_TIME: &str = "FurnimaticQuest";
 /// The bubble in which somebody is told that nothing was in a box.
 const EMPTY_BUBBLE: i32 = 2;
-
-/// Numbers nobody can tell before, each below what is asked.
-fn luck() -> impl FnMut(i32) -> i32 {
-    let luck = RandomState::new();
-    let mut drawn = 0_i32;
-    move |limit| {
-        drawn = drawn.saturating_add(1);
-        let any = luck.hash_one(drawn);
-        let any = any.checked_rem(u64::try_from(limit).unwrap_or(0));
-        any.and_then(|any| i32::try_from(any).ok()).unwrap_or(0)
-    }
-}
 
 impl Hotel {
     /// A client asks something of the recycler.

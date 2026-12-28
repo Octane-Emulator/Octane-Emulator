@@ -2019,3 +2019,124 @@ CREATE TABLE `recycler_prizes` (
   `item_id` int(11) NOT NULL,
   `chat_style_id` int(11) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `collectible_avatar_outfits` (
+  `product_code` varchar(64) NOT NULL,
+  `figure` varchar(255) NOT NULL,
+  `gender` char(1) NOT NULL DEFAULT 'M',
+  `contract_key` varchar(32) NOT NULL DEFAULT 'habbo:avatar',
+  PRIMARY KEY (`product_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_claim_assets` (
+  `claim_key` varchar(96) NOT NULL,
+  `asset_id` bigint(20) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `claimed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`claim_key`,`asset_id`),
+  KEY `idx_collectible_claim_assets_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_collections` (
+  `collection_id` varchar(64) NOT NULL,
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `completion_xp` int(11) NOT NULL DEFAULT 0,
+  `reward_product_code` varchar(64) DEFAULT NULL,
+  `bonus_product_code` varchar(64) DEFAULT NULL,
+  `bonus_start` int(11) NOT NULL DEFAULT 0,
+  `bonus_end` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`collection_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_level_rewards` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `min_level` int(11) NOT NULL DEFAULT 1,
+  `product_code` varchar(64) NOT NULL,
+  `claim_limit` int(11) NOT NULL DEFAULT 1,
+  `valid_from` int(11) NOT NULL DEFAULT 0,
+  `valid_to` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_mint_token_offers` (
+  `offer_id` int(11) NOT NULL AUTO_INCREMENT,
+  `product_code` varchar(64) NOT NULL DEFAULT '',
+  `silver_price` int(11) NOT NULL DEFAULT 0,
+  `amount` int(11) NOT NULL DEFAULT 1,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`offer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_mintables` (
+  `item_id` int(11) NOT NULL,
+  `product_code` varchar(64) NOT NULL,
+  `price` int(11) NOT NULL DEFAULT 1,
+  `start_time` int(11) NOT NULL DEFAULT 0,
+  `end_time` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_products` (
+  `product_code` varchar(64) NOT NULL,
+  `product_type` smallint(6) NOT NULL DEFAULT 1,
+  `item_type_id` varchar(64) NOT NULL DEFAULT '',
+  `score` int(11) NOT NULL DEFAULT 0,
+  `rarity` varchar(16) NOT NULL DEFAULT 'common',
+  `pet_figure` varchar(64) NOT NULL DEFAULT '',
+  `figure_set_ids` varchar(255) NOT NULL DEFAULT '',
+  `collection_id` varchar(64) DEFAULT NULL,
+  `emerald_price` int(11) NOT NULL DEFAULT 0,
+  `shop_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `mint_limit` int(11) NOT NULL DEFAULT -1,
+  `minted_count` int(11) NOT NULL DEFAULT 0,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`product_code`),
+  KEY `idx_collectible_products_collection` (`collection_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_reward_boxes` (
+  `item_id` int(11) NOT NULL,
+  `product_code` varchar(64) NOT NULL,
+  `weight` int(11) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`item_id`,`product_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_collectible_claims` (
+  `user_id` int(11) NOT NULL,
+  `claim_key` varchar(96) NOT NULL,
+  `claimed_amount` int(11) NOT NULL DEFAULT 0,
+  `claimed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`claim_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_collectible_outfits` (
+  `user_id` int(11) NOT NULL,
+  `asset_id` bigint(20) NOT NULL,
+  `fallback_figure` varchar(255) NOT NULL DEFAULT '',
+  `fallback_gender` char(1) NOT NULL DEFAULT 'M',
+  `worn_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_collectibles` (
+  `asset_id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `product_code` varchar(64) NOT NULL,
+  `serial` int(11) NOT NULL DEFAULT 0,
+  `source` varchar(16) NOT NULL DEFAULT 'admin',
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`asset_id`),
+  KEY `idx_users_collectibles_user` (`user_id`),
+  KEY `idx_users_collectibles_product` (`product_code`,`serial`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_collector_stats` (
+  `user_id` int(11) NOT NULL,
+  `highest_score` int(11) NOT NULL DEFAULT 0,
+  `mint_tokens` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

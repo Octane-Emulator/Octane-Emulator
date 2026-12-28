@@ -8,6 +8,7 @@ use polaris_game::furniture::wired::{Rows, SharedId, StoredRows};
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
+use polaris_game::room::profile::Gender;
 use polaris_game::{
     Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position, Results,
     TableEntry, VariableEntry,
@@ -21,6 +22,9 @@ use polaris_server::chat::{Bubble, Entry, Word};
 use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
+use polaris_server::collectible::{
+    Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
+};
 use polaris_server::command;
 use polaris_server::commons::{NeighbourRoom, SharedValue};
 use polaris_server::craft::{Made, Making, Recipes};
@@ -71,6 +75,7 @@ use polaris_server::wired::{Remembered, RememberedTable};
 use polaris_session::Ticket;
 
 use crate::achievement_memory::Achieved;
+use crate::cabinet::Cabinet;
 use crate::market_memory::Market;
 use crate::promise_memory::Promises;
 use crate::quest_memory::Kept as KeptQuests;
@@ -188,6 +193,10 @@ pub(crate) struct Tables {
     /// What there is to win from the recycler, and what is in which box of it.
     pub(crate) prizes: Vec<(i32, Prize)>,
     pub(crate) boxed: HashMap<i32, i32>,
+    /// Who has come to the hotel, by name, and their rank.
+    pub(crate) come: HashMap<String, (i32, i32)>,
+    /// Everything about collectibles.
+    pub(crate) cabinet: Cabinet,
     /// Which recipes people have found out, each with whom.
     pub(crate) found: Vec<(i32, i32)>,
     /// Who has had which of it put in their wardrobe.
@@ -1509,7 +1518,8 @@ impl Store for Memory {
         let tables = self.tables.lock().unwrap();
         let mut accounts = tables.tickets.values();
         let found = accounts.find(|account| account.name == name);
-        Ok(found.map(|account| (account.id, account.rank.id)))
+        let found = found.map(|account| (account.id, account.rank.id));
+        Ok(found.or_else(|| tables.come.get(name).copied()))
     }
 
     fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
@@ -1595,6 +1605,71 @@ impl Store for Memory {
                 Opened::Furniture(vec![item])
             }
         })
+    }
+
+    fn collectible_products(&self) -> Result<Vec<Product>, StoreError> {
+        Ok(self.tables()?.cabinet.products.clone())
+    }
+
+    fn collector(&self, user: i32) -> Result<Collector, StoreError> {
+        Ok(self.tables()?.cabinet.collector(user))
+    }
+
+    fn raise_score(&self, user: i32, score: i32) -> Result<i32, StoreError> {
+        Ok(self.tables()?.cabinet.raise(user, score))
+    }
+
+    fn collect(
+        &self,
+        user: i32,
+        way: &Way,
+        delivers: bool,
+        now: i64,
+    ) -> Result<Option<Gains>, StoreError> {
+        Ok(self.tables()?.collect(user, way, delivers, now))
+    }
+
+    fn relics(&self) -> Result<Vec<Relic>, StoreError> {
+        Ok(self.tables()?.cabinet.relics.clone())
+    }
+
+    fn stamp_offers(&self) -> Result<Vec<StampOffer>, StoreError> {
+        Ok(self.tables()?.cabinet.offers.clone())
+    }
+
+    fn buy_stamps(
+        &self,
+        user: i32,
+        amount: i32,
+        booking: Option<&Booking>,
+    ) -> Result<Option<(Option<Booked>, i32)>, StoreError> {
+        Ok(self.tables()?.sell_stamps(user, amount, booking))
+    }
+
+    fn pass_collectibles_on(
+        &self,
+        users: (i32, i32),
+        booking: Option<&Booking>,
+    ) -> Result<Option<Handover>, StoreError> {
+        Ok(self.tables()?.hand_on(users, booking))
+    }
+
+    fn outfits(&self, user: i32) -> Result<Vec<Outfit>, StoreError> {
+        Ok(self.tables()?.cabinet.outfits(user))
+    }
+
+    fn outfit(&self, user: i32) -> Result<Option<WornOutfit>, StoreError> {
+        Ok(self.tables()?.cabinet.worn.get(&user).cloned())
+    }
+
+    fn put_on(
+        &self,
+        user: i32,
+        token: i64,
+        look: (&str, Gender),
+        _now: i64,
+    ) -> Result<Option<Outfit>, StoreError> {
+        Ok(self.tables()?.dress_up(user, token, look))
     }
 
     fn make(&self, making: &Making) -> Result<Made, StoreError> {

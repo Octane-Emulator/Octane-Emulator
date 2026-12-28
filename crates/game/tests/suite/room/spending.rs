@@ -106,3 +106,63 @@ fn a_box_of_the_recycler_is_opened_like_a_gift() {
         assert_eq!(ear.take().is_empty(), !is_box, "{name}");
     }
 }
+
+#[test]
+fn what_stands_for_emeralds_or_a_collectible_is_given_up_by_its_owner() {
+    let emeralds = || called("nft_emerald_50", -1);
+    let refused = |is_worth_any| Some(Objection::NoEmeralds(COAT, is_worth_any));
+    let gives_nothing = || Some(Objection::GivesNothing);
+    for (thing, user, end, right) in [
+        (emeralds(), 1, End::Emeralds, None),
+        (emeralds(), 2, End::Emeralds, refused(true)),
+        (coat(-1), 1, End::Emeralds, refused(false)),
+        // Nobody hears whose it is when it is worth nothing.
+        (coat(-1), 2, End::Emeralds, refused(false)),
+        (
+            called("nft_emerald_50", 60),
+            1,
+            End::Emeralds,
+            refused(false),
+        ),
+        (coat(-1), 1, End::Reward, None),
+        (coat(-1), 2, End::Reward, gives_nothing()),
+        (coat(60), 1, End::Reward, gives_nothing()),
+    ] {
+        let (mut room, pages) = furnished(Settings::default(), thing);
+        let (visit, ear) = enter(&mut room, user, Rights::None);
+        pages.take_all();
+        room.apply(Command::UseUp(visit, COAT, end.clone()));
+        let entries = pages.take_all();
+        match (&entries[..], right) {
+            ([Entry::UsedUp(_, given, item)], None) => {
+                assert_eq!((given, item.id), (&end, COAT));
+                ear.take();
+                room.apply(Command::Reveal(COAT, Vec::new()));
+                assert!(ear.take().iter().any(|told| told.contains('5')));
+                room.apply(Command::PickUp(visit, COAT));
+                assert!(pages.take_all().is_empty(), "it is gone");
+            }
+            ([Entry::Objected(_, fault)], Some(right)) => assert_eq!(*fault, right),
+            other => panic!("{user} {end:?}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn what_is_not_there_is_no_box_and_nothing_is_said_of_emeralds() {
+    let (mut room, pages) = furnished(Settings::default(), coat(-1));
+    let (visit, _) = enter(&mut room, 1, Rights::Owner);
+    pages.take_all();
+    room.apply(Command::UseUp(visit, ItemId::new(77), End::Emeralds));
+    assert_eq!(entries(&pages), [""; 0]);
+    room.apply(Command::UseUp(visit, ItemId::new(77), End::Reward));
+    let entries = pages.take_all();
+    assert!(
+        matches!(&entries[..], [Entry::Objected(_, Objection::GivesNothing)]),
+        "{entries:?}"
+    );
+    // The room does not hear of what nobody has given up.
+    room.apply(Command::Reveal(COAT, Vec::new()));
+    room.apply(Command::UseUp(visit, COAT, End::Reward));
+    assert_eq!(pages.take_all().len(), 1);
+}

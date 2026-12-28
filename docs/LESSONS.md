@@ -77,6 +77,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Let the emulator answer from the same rows.** Its own SQL ran over `market.sql`, and ours over the same file, for hundreds of searches. That compares what is
   found, in which order and how it is sent at once, where reading two long queries side by side compares nothing. Count days from today in such rows, or the answers are good for one day.
 
+- **Let both do the same things in the same order.** `collect.txt` holds a hotel's rows, what people then did, and what each was told in between. One file
+  tries the SQL, the rules and the packets at once, and where it goes wrong first says after what.
+
 - **Rebuild a library's arithmetic from its source, one operation at a time.** Java2D rounds edges, slants and shares each in a way of its own. A few hundred random
   cases of a single operation say at once which one is wrong. With whole pictures alone one would still be guessing.
 - **Compare whole things after that, in hundreds, and look at one.** The last mistake in drawing photos was six points in one of 200. And a picture has to be

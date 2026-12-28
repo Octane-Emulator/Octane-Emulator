@@ -87,6 +87,9 @@ impl Hotel {
             Entry::WayOut(visit, room) => self.way_out(visit, room, now),
             Entry::Endowed(visit, endowment) => self.endow(visit, endowment, now),
             Entry::Broken(broken) => self.broken(room, broken),
+            Entry::UsedUp(_, End::Reward, item) => self.open_reward_box(room, &item),
+            Entry::UsedUp(_, End::Emeralds, item) => self.redeem_emeralds(room, &item),
+            Entry::Identified(visit, unit, user, look) => self.tell_worn(visit, unit, user, look),
             Entry::UsedUp(_, End::Prize, item) => self.open_box(room, &item, now),
             Entry::UsedUp(visit, End::Clothes, item) => self.redeem_clothing(visit, &item),
             Entry::UsedUp(visit, End::Parcel(naming), item) => {
@@ -233,6 +236,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::JukeboxIn(_)
         | Entry::UsedUp(..)
         | Entry::Awake(..)
+        | Entry::Identified(..)
         // It is answered once it is written down.
         | Entry::Boarded(..)
         | Entry::Hopped(..)

@@ -5,6 +5,8 @@
 
 pub(crate) mod table;
 
+use std::hash::{BuildHasher, RandomState};
+
 use polaris_game::furniture::Parcel;
 
 use crate::chat::shorten;
@@ -18,6 +20,18 @@ const MOST_COPIES: i32 = 10;
 
 /// How long a bot or a pet may be called.
 const LONGEST_NAME: usize = 25;
+
+/// Numbers nobody can tell before, each below what is asked.
+pub(crate) fn luck() -> impl FnMut(i32) -> i32 {
+    let luck = RandomState::new();
+    let mut drawn = 0_i32;
+    move |limit| {
+        drawn = drawn.saturating_add(1);
+        let any = luck.hash_one(drawn);
+        let any = any.checked_rem(u64::try_from(limit).unwrap_or(0));
+        any.and_then(|any| i32::try_from(any).ok()).unwrap_or(0)
+    }
+}
 
 /// What a prize is written down as.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

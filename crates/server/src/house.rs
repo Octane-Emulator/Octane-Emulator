@@ -27,6 +27,7 @@ use crate::camera::{CameraCare, Mode};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::club::ClubCare;
 use crate::club::payday::Payday;
+use crate::collectible::CollectorCare;
 use crate::date::DateFormat;
 use crate::friend::FriendCare;
 use crate::furniture::drawing::Drawings;
@@ -222,6 +223,8 @@ pub struct House {
     pub camera: CameraCare,
     /// What is settled about the marketplace.
     pub market: MarketCare,
+    /// What is settled about collectibles.
+    pub collectibles: CollectorCare,
     /// For how many seconds the prizes of a reward track can be taken after its end.
     pub tracks_grace: i64,
     /// What it counts for to be in the club.
@@ -392,7 +395,25 @@ impl House {
             tracks_grace: tracks_grace(settings),
             camera: camera(settings),
             market: market(settings),
+            collectibles: collectibles(settings),
         }
+    }
+}
+
+fn collectibles(settings: &Settings) -> CollectorCare {
+    let flag = |name, otherwise| settings.flag(name, otherwise);
+    CollectorCare {
+        is_on: flag("hotel.collectibles.enabled", false),
+        emeralds: Currency::new(settings.number("hotel.collectibles.currency.emerald", 1001)),
+        silver: Currency::new(settings.number("hotel.collectibles.currency.silver", 1000)),
+        delivers: flag("hotel.collectibles.deliver_items", true),
+        step: settings.number("hotel.collectibles.level.xp_per_level", 1000),
+        fee: settings
+            .number("hotel.collectibles.transfer.fee_silver", 10)
+            .max(0),
+        mints: flag("hotel.collectibles.minting.enabled", true),
+        redeems_emeralds: flag("hotel.collectibles.emerald_credit.enabled", true),
+        has_outfits: flag("hotel.collectibles.avatars.enabled", true),
     }
 }
 

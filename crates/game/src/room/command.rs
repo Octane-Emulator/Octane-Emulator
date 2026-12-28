@@ -21,7 +21,7 @@ use super::music::{Disc, MusicOrder};
 use super::mystery::Pair;
 use super::order::{Order, Shove};
 use super::pet::{Grooming, Pet, PetId, Species, Words};
-use super::profile::{Group, GroupRole, Profile};
+use super::profile::{Gender, Group, GroupRole, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::screens::ScreenOrder;
@@ -229,6 +229,14 @@ pub enum Command<C> {
     /// The hotel has seen to something that was [used up](super::Entry::UsedUp). If this is so it is gone, and otherwise it
     /// stays what it was.
     Spent(ItemId, bool),
+    /// The hotel has seen to something that was given up [for something else](super::End). It is gone, and everybody
+    /// sees this.
+    Reveal(ItemId, Vec<Packet>),
+    /// Somebody looks like this from now on.
+    Appear(VisitId, String, Gender),
+    /// Somebody wants to know something about whoever goes by a number in the room, who may be themselves. If there is
+    /// such a person the room answers with [`Entry::Identified`](super::Entry::Identified).
+    Identify(VisitId, i32),
     /// Somebody has an effect from now on, and wears it.
     Endow(VisitId, Endowment),
     /// A box that was [opened](super::Entry::UsedUp) is empty: this was in it.

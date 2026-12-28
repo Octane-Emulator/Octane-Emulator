@@ -18,6 +18,7 @@ use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
+use polaris_game::room::profile::Gender;
 use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
 use polaris_session::Ticket;
 
@@ -33,6 +34,9 @@ use crate::chat::{Bubble, Entry, Word};
 use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
+use crate::collectible::{
+    Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
+};
 use crate::command;
 use crate::commons::{NeighbourRoom, SharedValue};
 use crate::craft::{Made, Making, Recipes};
@@ -895,6 +899,105 @@ pub trait Store:
     ///
     /// [`StoreError`] when it is not done.
     fn open_box(&self, gift: i32, user: i32, now: i64) -> Result<Opened, StoreError>;
+
+    /// Every collectible product there is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn collectible_products(&self) -> Result<Vec<Product>, StoreError>;
+
+    /// Everything there is to know to see what somebody has collected.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn collector(&self, user: i32) -> Result<Collector, StoreError>;
+
+    /// Somebody has this score for their collectibles now. Says which is the highest they ever had.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn raise_score(&self, user: i32, score: i32) -> Result<i32, StoreError>;
+
+    /// Somebody comes by collectibles, and, if this is so, by what they stand for as well, or by nothing of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn collect(
+        &self,
+        user: i32,
+        way: &Way,
+        delivers: bool,
+        now: i64,
+    ) -> Result<Option<Gains>, StoreError>;
+
+    /// Which furniture can be made into collectibles.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn relics(&self) -> Result<Vec<Relic>, StoreError>;
+
+    /// Which stamps can be bought.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn stamp_offers(&self) -> Result<Vec<StampOffer>, StoreError>;
+
+    /// Somebody buys so many stamps. `None` when they do not have what those cost, and otherwise what the books say of that
+    /// and how many stamps they have.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn buy_stamps(
+        &self,
+        user: i32,
+        amount: i32,
+        booking: Option<&Booking>,
+    ) -> Result<Option<(Option<Booked>, i32)>, StoreError>;
+
+    /// The first passes all their collectibles on to the second. `None` when they do not have what that costs.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn pass_collectibles_on(
+        &self,
+        users: (i32, i32),
+        booking: Option<&Booking>,
+    ) -> Result<Option<Handover>, StoreError>;
+
+    /// Which looks somebody has as collectibles.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn outfits(&self, user: i32) -> Result<Vec<Outfit>, StoreError>;
+
+    /// The last of them that somebody has put on, though they may look like something else by now.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn outfit(&self, user: i32) -> Result<Option<WornOutfit>, StoreError>;
+
+    /// Somebody who looks like this puts one of them on. `None` when they do not have it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn put_on(
+        &self,
+        user: i32,
+        token: i64,
+        look: (&str, Gender),
+        now: i64,
+    ) -> Result<Option<Outfit>, StoreError>;
 
     /// Uses up what something is made of and gives somebody what comes of it, or nothing of it.
     ///

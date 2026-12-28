@@ -10,6 +10,7 @@ use polaris_protocol::{Header, PacketReader, ReadError};
 use super::activity;
 use super::camera::{self, CameraRequest};
 use super::club::{self, ClubRequest};
+use super::collectibles::{self, CollectibleRequest};
 use super::door::DoorRequest;
 use super::effects::EffectRequest;
 use super::estate::{self, EstateRequest};
@@ -138,6 +139,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             tracks::pause_after(header),
             camera::pause_after(header),
             market::pause_after(header),
+            collectibles::pause_after(header),
         ]),
     }
 }
@@ -302,6 +304,8 @@ pub enum Request {
     Quest(QuestRequest),
     /// Something about the camera.
     Camera(CameraRequest),
+    /// Something about collectibles.
+    Collectible(CollectibleRequest),
     /// Something about the marketplace.
     Market(MarketRequest),
     /// Something about reward tracks.
@@ -451,6 +455,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = CameraRequest::read(header, body)? {
         return Ok(Some(Request::Camera(request)));
+    }
+    if let Some(request) = CollectibleRequest::read(header, body)? {
+        return Ok(Some(Request::Collectible(request)));
     }
     if let Some(request) = MarketRequest::read(header, body)? {
         return Ok(Some(Request::Market(request)));

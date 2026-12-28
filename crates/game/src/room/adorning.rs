@@ -7,6 +7,7 @@ use super::Room;
 use super::goal::Goal;
 use super::ledger::Entry;
 use super::packet as room_packet;
+use super::profile::Gender;
 use super::promising::PromiseWish;
 use super::visitor::{Client, VisitId};
 use crate::furniture::details::{
@@ -76,6 +77,10 @@ pub enum Objection {
     IsNoAdvert,
     /// They have no rights in the room, which they need to have what is theirs in their wardrobe.
     MayNotRedeem,
+    /// It gives no collectible, or is not theirs.
+    GivesNothing,
+    /// It stands for no emeralds, or, if this is so, does and is somebody else's.
+    NoEmeralds(ItemId, bool),
     /// As many pets as may play football do so already.
     PetsPlayAlready,
     /// The box is not theirs for good, so what is in it is not theirs.
@@ -316,6 +321,17 @@ impl<C: Client> Room<C> {
             self.tell(room_packet::looks(&visitor.profile, visitor.unit.id()));
         }
         self.ledger.enter(Entry::Dressed(visit, figure));
+    }
+
+    /// Somebody looks like something else from now on, and everybody sees it.
+    pub(super) fn appear(&mut self, visit: VisitId, figure: String, gender: Gender) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        visitor.profile.figure = figure;
+        visitor.profile.gender = gender;
+        let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
+        self.tell(looks);
     }
 
     /// The visit of whoever has this number in the hotel, if they are here.

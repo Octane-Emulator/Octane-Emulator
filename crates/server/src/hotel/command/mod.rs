@@ -211,6 +211,7 @@ impl Hotel {
             Verb::MassCredits => self.give_to_all(by, Kind::Credits, Crowd::Hotel, typed),
             Verb::MassDuckets => self.give_to_all(by, Kind::Duckets, Crowd::Hotel, typed),
             Verb::MassPoints => self.give_to_all(by, Kind::Points, Crowd::Hotel, typed),
+            Verb::GiveCollectible => self.give_collectible(by, typed),
             Verb::TrackPoints => self.give_track_points(by, typed, now),
             Verb::Pay => self.pay_somebody(by, typed),
             Verb::Redeem => self.exchange_all(by.id),

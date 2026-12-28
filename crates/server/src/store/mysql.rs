@@ -7,6 +7,7 @@ use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
+use polaris_game::room::profile::Gender;
 use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
 use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
@@ -21,6 +22,10 @@ use crate::chat::{Bubble, Entry, Word, table as chat};
 use crate::clothing::{Cloth, table as clothing};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
+use crate::collectible::{
+    Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
+    table as collectibles,
+};
 use crate::command::{self, table as commands};
 use crate::commons::{NeighbourRoom, SharedValue, table as commons};
 use crate::craft::{Made, Making, Recipes, table as crafts};
@@ -621,6 +626,71 @@ impl Store for MySqlStore {
 
     fn open_box(&self, gift: i32, user: i32, now: i64) -> Result<Opened, StoreError> {
         recycling::open(&mut self.database.conn()?, gift, user, now)
+    }
+
+    fn collectible_products(&self) -> Result<Vec<Product>, StoreError> {
+        collectibles::products(&mut self.database.conn()?)
+    }
+
+    fn collector(&self, user: i32) -> Result<Collector, StoreError> {
+        collectibles::collector(&mut self.database.conn()?, user)
+    }
+
+    fn raise_score(&self, user: i32, score: i32) -> Result<i32, StoreError> {
+        collectibles::raise(&mut self.database.conn()?, user, score)
+    }
+
+    fn collect(
+        &self,
+        user: i32,
+        way: &Way,
+        delivers: bool,
+        now: i64,
+    ) -> Result<Option<Gains>, StoreError> {
+        collectibles::acquire(&mut self.database.conn()?, user, way, delivers, now)
+    }
+
+    fn relics(&self) -> Result<Vec<Relic>, StoreError> {
+        collectibles::relics(&mut self.database.conn()?)
+    }
+
+    fn stamp_offers(&self) -> Result<Vec<StampOffer>, StoreError> {
+        collectibles::stamp_offers(&mut self.database.conn()?)
+    }
+
+    fn buy_stamps(
+        &self,
+        user: i32,
+        amount: i32,
+        booking: Option<&Booking>,
+    ) -> Result<Option<(Option<Booked>, i32)>, StoreError> {
+        collectibles::buy_stamps(&mut self.database.conn()?, user, amount, booking)
+    }
+
+    fn pass_collectibles_on(
+        &self,
+        users: (i32, i32),
+        booking: Option<&Booking>,
+    ) -> Result<Option<Handover>, StoreError> {
+        collectibles::pass_on(&mut self.database.conn()?, users, booking)
+    }
+
+    fn outfits(&self, user: i32) -> Result<Vec<Outfit>, StoreError> {
+        collectibles::outfits(&mut self.database.conn()?, user)
+    }
+
+    fn outfit(&self, user: i32) -> Result<Option<WornOutfit>, StoreError> {
+        collectibles::outfit(&mut self.database.conn()?, user)
+    }
+
+    fn put_on(
+        &self,
+        user: i32,
+        token: i64,
+        look: (&str, Gender),
+        now: i64,
+    ) -> Result<Option<Outfit>, StoreError> {
+        collectibles::wear(&mut self.database.conn()?, user, token, look, now)
     }
 
     fn make(&self, making: &Making) -> Result<Made, StoreError> {

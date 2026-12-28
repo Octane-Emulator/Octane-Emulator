@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The recycler (`recycler/`, `hotel/recycler.rs`). "The recycler" in ARCHITECTURE.md says how it works.
+Collectibles (`collectible/`, `hotel/collectibles.rs`). "Collectibles" in ARCHITECTURE.md says how it works.
+
+Before that the recycler (`recycler/`, `hotel/recycler.rs`). "The recycler" in ARCHITECTURE.md says how it works.
 
 Before that crafting (`craft/`, `hotel/crafting.rs`). "Crafting" in ARCHITECTURE.md says how it works.
 
@@ -147,6 +149,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `collect.txt`: `POLARIS_COLLECT_GOLDEN`, and it is a database test: `--test database collectibles_come -- --ignored`.
 - `recycler.txt`: the same with `POLARIS_RECYCLER_GOLDEN`.
 - `craft.txt`: the same with `POLARIS_CRAFT_GOLDEN`.
 - `market.txt`: the same with `POLARIS_MARKET_GOLDEN`. What it found in a database is a database test as well: `--test database what_is_found -- --ignored`,
@@ -177,9 +180,9 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 1. The rest of wired, as above.
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
-   plants, chests and the key to press for wired, emeralds for collectibles, and
+   plants, chests and the key to press for wired, and
    checking sold clothing for changing one's looks.
-3. What is left: collectibles, the soundboard, polls and so on.
+3. What is left: the soundboard, polls and so on.
 
 ## Watch out for
 

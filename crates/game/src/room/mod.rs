@@ -763,6 +763,16 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Says who goes by a number, for whoever asks.
+    fn identify(&self, visit: VisitId, unit: i32) {
+        let mut visitors = self.visitors.iter();
+        if let Some(them) = visitors.find(|visitor| visitor.unit.id() == unit) {
+            let (user, figure) = (them.profile.id, them.profile.figure.clone());
+            self.ledger
+                .enter(Entry::Identified(visit, unit, user, figure));
+        }
+    }
+
     /// Has the clients see that somebody is trading, or not any more. Whoever walks is seen to begin
     /// it at their next step.
     fn show_trading(&mut self, visit: VisitId, is_trading: bool) {
@@ -900,6 +910,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::CancelMystery(visit) => self.cancel_mystery(visit),
             Command::Unlocked(pair, is_done) => self.unlocked(pair, is_done),
             Command::Spent(item, is_gone) => self.spent(item, is_gone),
+            Command::Reveal(item, seen) => self.reveal(item, &seen),
+            Command::Appear(visit, figure, gender) => self.appear(visit, figure, gender),
+            Command::Identify(visit, unit) => self.identify(visit, unit),
             Command::Lead(visit, lead) => self.lead(visit, lead),
             Command::Relink(visit, one, other) => self.relink(visit, one, other),
             Command::Stick(visit, note, place) => self.stick(visit, &note, place),
