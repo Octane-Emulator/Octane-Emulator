@@ -589,6 +589,7 @@ fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) 
             video: None,
             growth: None,
             chest: None,
+            scores: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::from_rotation(rotation.parse().unwrap()),

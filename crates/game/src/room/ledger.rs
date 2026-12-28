@@ -21,6 +21,7 @@ use super::spending::End;
 use super::visitor::VisitId;
 use super::wired::{LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry};
 use crate::furniture::chest::Chest;
+use crate::furniture::highscore::Marking;
 use crate::furniture::wired::contract::Withdrawal;
 use crate::furniture::wired::{Boon, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
@@ -126,6 +127,8 @@ pub enum Entry {
     Plays(VisitId, bool),
     /// A round of a game is over.
     Scored(Results),
+    /// What is written on a board for the best scores has changed.
+    HighScores(ItemId, Marking),
     /// This is how far a plant is. `None` when it is no plant in the room any more.
     Grown(ItemId, Option<Plant>),
     /// These were taken out all at once, and are back with their owner: they all have the same.

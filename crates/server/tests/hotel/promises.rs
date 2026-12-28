@@ -1,5 +1,6 @@
 //! What people promise to achieve on statues of theirs, over a connection.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,6 +14,8 @@ use crate::memory::Tables;
 use crate::people::{now, rooms};
 use crate::world::{Client, World};
 
+/// The last that somebody is told of a room they come into.
+const ROOM: u16 = 687;
 const PICK: u16 = 66;
 const KEPT: u16 = 740;
 const STANDING: u16 = 3370;
@@ -107,8 +110,11 @@ async fn choices(client: &mut Client) -> Vec<(i32, i32, String, i32, i32)> {
 }
 
 async fn told_of_keeping(client: &mut Client) -> [String; 2] {
-    let body = client.until(KEPT).await;
-    let mut body = PacketReader::new(&body);
+    both_words(&client.until(KEPT).await)
+}
+
+fn both_words(body: &[u8]) -> [String; 2] {
+    let mut body = PacketReader::new(body);
     [(); 2].map(|()| body.read_string().unwrap().into_owned())
 }
 
@@ -190,11 +196,16 @@ async fn a_promise_is_kept_at_the_level_and_its_statues_show_it() {
     .await;
     // One statue is in a room that is not open, and the other with them, which is the one they are told of.
     let mut one = world.log_in(1).await;
-    one.go_to(2).await;
-    assert_eq!(
-        told_of_keeping(&mut one).await,
-        ["ny_resolution", "ACH_On7"]
-    );
+    one.ask_for_room(2, "").await;
+    one.until(1840).await;
+    one.say(2300, |_| {}).await;
+    // Whether they are told of it before they are of the room or after is nobody's to say.
+    let mut told = BTreeMap::new();
+    while !(told.contains_key(&ROOM) && told.contains_key(&KEPT)) {
+        let (header, body) = one.next().await.unwrap();
+        told.insert(header, body);
+    }
+    assert_eq!(both_words(&told[&KEPT]), ["ny_resolution", "ACH_On7"]);
     outcome(&world, STATUE, Engraving::KEPT).await;
     outcome(&world, 7, Engraving::KEPT).await;
 

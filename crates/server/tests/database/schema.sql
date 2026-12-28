@@ -561,6 +561,18 @@ CREATE TABLE `items_crackable` (
   KEY `data` (`count`,`prizes`,`achievement_tick`,`achievement_cracked`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `items_highscore_data` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `item_id` int(11) NOT NULL,
+  `user_ids` varchar(500) NOT NULL,
+  `score` int(11) NOT NULL,
+  `is_win` tinyint(1) DEFAULT 0,
+  `timestamp` int(11) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `data` (`item_id`,`user_ids`) USING BTREE,
+  KEY `status` (`is_win`,`score`,`timestamp`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `items_hoppers` (
   `item_id` int(11) NOT NULL,
   `base_item` int(11) NOT NULL,

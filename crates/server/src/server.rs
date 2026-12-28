@@ -82,6 +82,9 @@ pub async fn run(
         if let Err(error) = asked.clear_lost_chests() {
             tracing::error!(%error, "what was in chests that are gone stays there");
         }
+        if let Err(error) = asked.clear_lost_scores() {
+            tracing::error!(%error, "what was on boards that are gone stays there");
+        }
         Knowledge::gather(&*asked)
     };
     let knowledge = tokio::task::spawn_blocking(gather)

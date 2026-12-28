@@ -4,8 +4,8 @@ use super::event::Who;
 use super::memory::Receiver;
 use super::stack::Scene;
 use crate::furniture::wired::{
-    Choice, ClockCheck, Contest, Enlisting, GameCheck, Play, Reward, Side, Sport, Standing,
-    UserSource,
+    Choice, ClockCheck, Contest, Enlisting, GameCheck, HighScoreCheck, Play, Reward, Side, Sport,
+    Standing, UserSource,
 };
 use crate::furniture::{ItemId, TeamColour};
 use crate::room::Room;
@@ -51,6 +51,11 @@ impl<C: Client> Room<C> {
                     self.shift_clock(clock, *shift, by.in_halves());
                 }
             }
+            Play::RaiseHighScores { points, users } => {
+                let people = self.visitors_for(*users, scene);
+                self.raise_high_scores(&people, *points);
+            }
+            Play::WipeHighScores => self.wipe_high_scores(),
         }
     }
 
@@ -112,7 +117,25 @@ impl<C: Client> Room<C> {
             GameCheck::Contest(contest) => self.does_as_well(contest, scene),
             GameCheck::BanzaiRuns => self.is_banzai_on(),
             GameCheck::Clocks(check) => self.shows_time(check, scene),
+            GameCheck::HighScore(check) => self.have_scored(check, scene, true),
         }
+    }
+
+    /// Whether the best that people have scored on some boards is as a condition wants it, or is not, for each of them, if
+    /// it wants that. Neither is so without a board, nor of a bot or a pet.
+    pub(super) fn have_scored(&self, check: &HighScoreCheck, scene: &Scene, wants: bool) -> bool {
+        let people = self.people_for(check.users, scene);
+        !check.boards.is_empty()
+            && check.quantifier.holds(people, |who| {
+                let Who::Visitor(visit) = who else {
+                    return false;
+                };
+                let user = self.visitor(visit).map(|visitor| visitor.profile.id);
+                user.is_some_and(|user| {
+                    let best = self.best_score_on(&check.boards, user);
+                    check.order.holds(best.into(), check.points.into()) == wants
+                })
+            })
     }
 
     /// Whether somebody is in a team, or in any if none is said.

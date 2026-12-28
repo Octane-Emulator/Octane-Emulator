@@ -1,6 +1,7 @@
 //! Putting furniture in a room, moving it about, using it and taking it out again.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use polaris_protocol::{Packet, WriteError};
 use tracing::error;
@@ -42,6 +43,9 @@ fn put_at_rest(item: &mut Item) {
     }
     if kind.nature == Nature::Space {
         VACANT.clone_into(&mut item.state);
+    }
+    if let Some(board) = &mut item.scores {
+        Arc::make_mut(board).go_blank();
     }
 }
 
@@ -545,6 +549,12 @@ impl<C: Client> Room<C> {
                 return self.crack(visit, id);
             }
             Some(Conduct::Press) => return self.press_switch(visit, id),
+            Some(Conduct::Show) => {
+                if self.check_rights(visit).is_ok() {
+                    self.use_high_scores(visit, id);
+                }
+                return;
+            }
             Some(Conduct::Explode) => return self.launch(visit, id),
             Some(Conduct::SwitchForTheClub) if !self.is_in_club(visit) => {
                 return self.tell_one(visit, room_packet::gate_is_for_the_club());
@@ -668,6 +678,7 @@ impl<C: Client> Room<C> {
             | Conduct::Vend(..)
             | Conduct::Serve(_)
             | Conduct::Crack(_)
+            | Conduct::Show
             | Conduct::LetThrough => return,
             Conduct::SetPace => {
                 self.turn_dial(used.item.id, false, false);

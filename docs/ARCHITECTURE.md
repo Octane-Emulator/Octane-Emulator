@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1004 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1017 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1347 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1355 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1675,6 +1675,12 @@ that nobody hears of (`scores.rs`). Blobs give points to whoever runs over them 
 (`blobs.rs`). Clocks are started, stopped, set back and halted by boxes, and those that count up can have any time put on
 them, to the half second. When wired starts one, its first second is over with the second cycle after that.
 
+**Boards show who was best** (`furniture/highscore.rs`, `games/boards.rs`). When a round is over, every such board in the room gets a
+`Mark` for each team with anybody left in it: what it has scored, or how long the round was. The name of a board says which
+marks it shows, by what measure, and whether it begins anew every day, week or month where the hotel is. Whatever it will never
+show again is dropped, but for the best and the worst of each team, as conditions ask for the best there ever was. The marks go with
+the board into an inventory, a chest or another room (`items_highscore_data`), and with the names of those who are on it.
+
 **What wired does about a game is done in the middle of it.** That a round begins or ends, that somebody wins, loses or scores
 and that a clock comes to a time is told to wired at once (`happen_at_once`), as the emulator does it. So whoever has won is
 still in their team when boxes hear of it, and a box can start the clock again that is just being stopped.
@@ -1699,6 +1705,12 @@ still in their team when boxes hear of it, and a box can start the clock again t
 | How Battle Banzai and Freeze do, for boxes that ask while rounds of both go on | is that of whichever comes out of a map first | is that of Battle Banzai |
 | A blob whose points have wired take its finder out of their team | stays where it is, and can be had again | is gone |
 | Who scored what in a round, if another begins at once | is written down by another thread, which may take it for that one | is written down as it was when the round was over |
+| Boards for the best scores | are sent again to everybody after every minute and a half, and thousands of times a second right before midnight, as a pause is meant in seconds and taken for thousandths | are once, when a day begins |
+| A week, on such a board | begins on the day it does in the country of the machine | begins on Sunday, as it does if the machine says nothing |
+| How long a round of the game of wired was, on such a board | is counted from 1970 | is counted from when it began |
+| A team that had not won and is given points by wired | is taken to have won until the hotel starts again | is for good |
+| More people given points as one team than fit in `user_ids`, which is about seventy | stay on the board until the hotel stops | stay until the room closes |
+| Putting down such a board | warns in the monitor for wired that there is no clock in the room, be there one or not | does not |
 | The rounds that go on in a room with a clock that counts up, when the hotel stops | are written down if that is quicker than people leaving their teams | are not, as people leave first; they are if only the room is closed |
 | What a clock that counts up remembers when it is picked up: half a second, and whether it has gone or was set | is kept until it is loaded again | is forgotten |
 | The time a clock is set to, if it is moved in a room that was opened since | is forgotten, and there is nothing on it when the room opens again | is kept |
@@ -1709,8 +1721,8 @@ the emulator's own classes. Clocks, teams, scores and the field of Battle Banzai
 under "Wired". Nobody has played any of it in a client.
 
 Not here yet: whether somebody may wear the clothes of a kit (`hotel.users.clothingvalidation.onfballgate`).
-Once people can change what they look like, that has to drop the look the room keeps for them (`games.kits`). Of wired there is
-still to come what has to do with the boards for the best scores.
+Once people can change what they look like, that has to drop the look the room keeps for them (`games.kits`). A panel that ranks
+whoever has a variable (`wf_xtra_var_leaderboard`) has nothing to do with boards, and comes with what is left of wired.
 
 ## Talking
 
@@ -2154,7 +2166,9 @@ given somebody, or taken from them, counts there at once, so the next box goes b
 **Boxes play along in games** (`room/wired/games.rs`): what they do there is a `Play`, and what they ask a `GameCheck`. Triggers wait for
 a round to begin or end, for somebody to win, lose or score so much, and for a clock to come to a time. Points can be had so
 many times in a round, which a box remembers for each person and game. What a team has, how many are in it, who is in which and
-what time it is on a clock are variables as well. Only scores and the time can be set, and those hold at once, be there a round or not. "Games" says how that works.
+what time it is on a clock are variables as well. Only scores and the time can be set, and those hold at once, be there a round or not. On the
+boards for the best scores a box adds points to the first mark that those people have as one team, whenever that is from, and
+another wipes them all. "Games" says how that works.
 
 **What is for good is written down at once.** The room enters it in its ledger whenever it changes, and gets it
 back when it opens again. Everything of a room is read together then, also what people have who are not there.
@@ -2197,11 +2211,11 @@ and frames. In those a Link hears itself, and what comes out of it does so once 
 rooms that go by the variables and texts of another, in which things happen as well. `wired_tables.txt` holds the boxes that
 make tables and those that have to do with them, and `wired_lists.txt` 43 rooms that keep some, with what is in each after
 every click. Nothing is shuffled there, and no box with levels or times lies beside one that makes a table. `wired_aliases.txt`
-holds the boxes that have variables go by other names or show them, and those that go by such a name, `wired_games.txt` those about games, and `wired_gauges.txt` 38
+holds the boxes that have variables go by other names or show them, and those that go by such a name, `wired_games.txt` those about games, `wired_highscores.txt` those about boards for the best scores, and `wired_gauges.txt` 38
 rooms with them, in which some of those boxes are picked up as well: what is on either client's screen after every click,
 whichever packets that took. `wired_rounds.txt` is 40 rooms in which two people walk through gates and over a field of Battle Banzai, use
-clocks and set off boxes for games: who is in which team, every state and time that is shown, what variables say of it, and
-what is written down of each round. In it no team is drawn by lot, and no clock is ordered twice by one box. `wired_bots.txt` holds the boxes that have bots and pets do something and those that wait for
+clocks and set off boxes for games: who is in which team, every state and time that is shown, what variables say of it, what is
+written down of each round, and all that boards for the best scores show. In it no team is drawn by lot, and no clock is ordered twice by one box. `wired_bots.txt` holds the boxes that have bots and pets do something and those that wait for
 bots, `wired_gifts.txt` those that give people something or ask what they have, `wired_chests.txt` those about chests, `wired_contracts.txt` contracts and those that go by them, `contracts.txt` 60 contracts that somebody changes in the window for them, and 120 deals with whether each piece that is offered will do, how many times there is enough and what the client is shown, `chests.txt` how 40 chests at random look, are written down and give away what is in them, with all other packets about them, `chest_log.txt` what is read of 60 things that were done with some, `prizes.txt` what 500 boxes with prizes have come to for somebody, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
 drawn lots, so whoever is followed there is so at the end of a corridor, with one square beside them. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
 were put in the order of their numbers there as well. Beyond that, two clients did the same 59 things in both hotels
@@ -2328,8 +2342,7 @@ The box that switches the dimmer came later, and was compared with what the emul
 Not here yet: what variables say of a throw on its way; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
 but are not read for them yet; and how much one can see through something, which wired can set. Looking into variables and tables in the creator tools, and having them copied with a room. The button that has
 other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
-which comes with the creator tools; finding whoever has just made some gesture; what the boards for the best scores do, and what they
-ask; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; hiding the boxes of a room; telling the owners of a room in a list of its own why nothing has come of a deal; and the menu for who may look into
+which comes with the creator tools; finding whoever has just made some gesture; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; hiding the boxes of a room; telling the owners of a room in a list of its own why nothing has come of a deal; and the menu for who may look into
 them, which goes by what the database says.
 
 ## Guild badges

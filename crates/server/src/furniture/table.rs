@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Transaction, TxOpts, params};
+use polaris_game::furniture::highscore::Marks;
 use polaris_game::furniture::{
     Cracks, Crest, CrestLook, Dial, Drawing, Kind, Lights, Limited, Membership, Mount, Nature,
     Parcel, Record, Service, Shuffle, Spot, Worth,
@@ -18,6 +19,7 @@ use super::plants;
 use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
 use crate::chest::{Emptied, StoredChest, table as chest};
+use crate::games::boards;
 use crate::link::table as link;
 use crate::pet::attire::attire;
 use crate::purse::{Verdict, table::book_within};
@@ -193,13 +195,19 @@ pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, Sto
     const WHICH: &str = "i.room_id = ?";
     let rows = conn.exec(format!("{ITEMS} WHERE {WHICH}"), (room,))?;
     let chests = chest::chests(conn, WHICH, (room,).into())?;
-    stored(rows, pairs(conn, WHICH, &[room])?, chests)
+    let boards = boards::marks(conn, WHICH, (room,).into())?;
+    stored(rows, pairs(conn, WHICH, &[room])?, chests, boards)
 }
 
 /// The boxes in a room that somebody has set.
 pub(crate) fn boxes_in(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, StoreError> {
     let query = format!("{ITEMS} WHERE i.room_id = ? AND i.wired_data <> ''");
-    stored(conn.exec(query, (room,))?, Vec::new(), HashMap::new())
+    stored(
+        conn.exec(query, (room,))?,
+        Vec::new(),
+        HashMap::new(),
+        HashMap::new(),
+    )
 }
 
 /// The boxes in the rooms of somebody, but for one, that others may go by and that somebody has set.
@@ -215,7 +223,12 @@ pub(crate) fn offered_by(
          WHERE home.owner_id = ? AND home.id <> ? AND i.wired_data <> '' \
              AND (base.interaction_type IN {KINDS} OR base.item_name IN {KINDS}) ORDER BY i.id"
     );
-    stored(conn.exec(query, (owner, but))?, Vec::new(), HashMap::new())
+    stored(
+        conn.exec(query, (owner, but))?,
+        Vec::new(),
+        HashMap::new(),
+        HashMap::new(),
+    )
 }
 
 /// The furniture somebody has that is in no room. What they have on loan from a builders' club is
@@ -230,7 +243,8 @@ pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<StoredItem>, Sto
         (user,),
     )?;
     let chests = chest::chests(conn, WHICH, (user,).into())?;
-    stored(rows, pairs(conn, WHICH, &[user])?, chests)
+    let boards = boards::marks(conn, WHICH, (user,).into())?;
+    stored(rows, pairs(conn, WHICH, &[user])?, chests, boards)
 }
 
 /// One copy, if there is such a one.
@@ -241,7 +255,8 @@ pub(crate) fn one<C: Queryable>(
     const WHICH: &str = "i.id = ?";
     let rows = conn.exec(format!("{ITEMS} WHERE {WHICH}"), (item,))?;
     let chests = chest::chests(conn, WHICH, (item,).into())?;
-    let copies = stored(rows, pairs(conn, WHICH, &[item])?, chests)?;
+    let boards = boards::marks(conn, WHICH, (item,).into())?;
+    let copies = stored(rows, pairs(conn, WHICH, &[item])?, chests, boards)?;
     Ok(copies.into_iter().next())
 }
 
@@ -255,7 +270,9 @@ pub(crate) fn several<C: Queryable>(
         let marks = vec!["?"; items.len()].join(", ");
         let which = format!("i.id IN ({marks})");
         let rows = conn.exec(format!("{ITEMS} WHERE {which}"), items.to_vec())?;
-        copies.extend(stored(rows, pairs(conn, &which, items)?, HashMap::new())?);
+        let boards = boards::marks(conn, &which, items.to_vec().into())?;
+        let pairs = pairs(conn, &which, items)?;
+        copies.extend(stored(rows, pairs, HashMap::new(), boards)?);
     }
     let place: HashMap<i32, usize> = items.iter().copied().zip(0..).collect();
     copies.sort_by_key(|copy| place.get(&copy.id).copied());
@@ -629,6 +646,7 @@ fn stored(
     rows: Vec<mysql::Row>,
     pairs: Vec<(i32, i32)>,
     mut chests: HashMap<i32, StoredChest>,
+    mut boards: HashMap<i32, Marks>,
 ) -> Result<Vec<StoredItem>, StoreError> {
     let mut leads: HashMap<i32, i32> = HashMap::new();
     for (from, to) in pairs {
@@ -646,6 +664,7 @@ fn stored(
                 leads_to: leads.get(&id).copied(),
                 crest: crest(&mut row)?,
                 chest: chests.remove(&id),
+                scores: boards.remove(&id).map(Box::new),
                 article: row.get_or("item_id", 0)?,
                 owner: row.get("user_id")?,
                 owner_name: row.get_or("owner_name", String::new())?,

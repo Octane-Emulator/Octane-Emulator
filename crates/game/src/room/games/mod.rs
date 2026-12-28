@@ -7,6 +7,7 @@
 mod ball;
 mod banzai;
 mod blobs;
+mod boards;
 mod clock;
 mod dribble;
 mod field;
@@ -95,6 +96,8 @@ pub(super) struct Games {
     /// What those looked like before who wear the clothes of a team.
     kits: BTreeMap<VisitId, String>,
     tag: TagGames,
+    /// Until when boards for the best scores show what counts, in seconds since 1970.
+    boards_hold_until: i64,
     /// Counts up, to tell what has been planned for a clock or a ball from what was before.
     serial: u64,
 }
@@ -227,7 +230,7 @@ impl<C: Client> Room<C> {
         }
         self.begin_banzai();
         self.begin_freeze();
-        let now = self.wired.seconds();
+        let now = self.time_of_play();
         self.games.wired.begin(now);
     }
 
@@ -259,6 +262,7 @@ impl<C: Client> Room<C> {
             }
             Nature::Clock(clock) => clock::set_up(item, clock),
             Nature::Blob => blobs::TAKEN.clone_into(&mut item.state),
+            Nature::HighScores => self.draw_board(item),
             nature => {
                 let is_open =
                     |sport: &Sport| sport.gate(nature).is_some() && !self.games.of(*sport).is_on();

@@ -20,6 +20,7 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::bot::ActKind;
 use super::form::Fault;
+use super::game::Play;
 use super::kind::{BoxKind, EffectKind, Family, PICKS};
 use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
@@ -435,9 +436,9 @@ impl Sheet {
                 let sheet = Self::of_deed(&effect.deed);
                 Self {
                     delay,
-                    // This one says it twice.
+                    // These say it twice.
                     numbers: match effect.deed {
-                        Deed::Dim => vec![delay],
+                        Deed::Dim | Deed::Play(Play::WipeHighScores) => vec![delay],
                         _ => sheet.numbers,
                     },
                     ..sheet

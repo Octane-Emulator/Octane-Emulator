@@ -1,10 +1,12 @@
 //! The forms of boxes about games: teams, points and clocks.
 
-use super::{Fault, Reading};
+use super::{Fault, Reading, Terms};
 use crate::furniture::wired::game::{
     Choice, ClockCheck, ClockOrder, ClockShift, Contest, Enlisting, GameCheck, GameCheckKind,
-    GameFault, Play, PlayKind, Reading as ClockReading, Reward, Side, Sport, Standing,
+    GameFault, HighScoreCheck, Play, PlayKind, Reading as ClockReading, Reward, Side, Sport,
+    Standing,
 };
+use crate::furniture::wired::gift::Wealth;
 use crate::furniture::wired::kind::EffectKind;
 use crate::furniture::wired::selector::Comparison;
 use crate::furniture::wired::setup::Trigger;
@@ -60,7 +62,7 @@ impl Reading<'_> {
         Fault::TooFewNumbers(EffectKind::Play(kind))
     }
 
-    pub(super) fn play(&self, kind: PlayKind) -> Result<Play, Fault> {
+    pub(super) fn play(&self, kind: PlayKind, terms: &Terms<'_>) -> Result<Play, Fault> {
         match kind {
             PlayKind::Enlist => self.enlisting().map(Play::Enlist),
             PlayKind::Discharge { is_for_all } => Ok(Play::Discharge {
@@ -69,6 +71,14 @@ impl Reading<'_> {
             }),
             PlayKind::Reward { .. } | PlayKind::RewardTeam => self.reward(kind),
             PlayKind::OrderClock | PlayKind::ShiftClock => self.play_with_clocks(kind),
+            PlayKind::RaiseHighScores => {
+                let points = self.typed_amount().ok_or_else(|| self.incomplete())?;
+                Ok(Play::RaiseHighScores {
+                    points: points.min(terms.limits.gifts.amount),
+                    users: self.users(),
+                })
+            }
+            PlayKind::WipeHighScores => Ok(Play::WipeHighScores),
         }
     }
 
@@ -79,6 +89,13 @@ impl Reading<'_> {
             GameCheckKind::Place => GameCheck::Contest(self.place()),
             GameCheckKind::BanzaiRuns => GameCheck::BanzaiRuns,
             GameCheckKind::Clocks => GameCheck::Clocks(self.clocks()?),
+            GameCheckKind::HighScore => GameCheck::HighScore(HighScoreCheck {
+                boards: self.picks.clone(),
+                order: Wealth::order(self.number(1).unwrap_or(5)),
+                points: self.number(0).unwrap_or_default().max(0),
+                users: self.users(),
+                quantifier: self.quantifier(),
+            }),
         })
     }
 

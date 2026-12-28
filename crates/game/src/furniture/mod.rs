@@ -7,11 +7,13 @@
 //!   whether somebody can walk, sit or lie there.
 //! - [`placing`] holds the rules on what may be put where.
 //! - [`details`] is what some furniture shows instead of a number.
+//! - [`highscore`] is about the boards that show who was best.
 //! - [`wired`] is about the boxes that have a room do things by itself.
 //! - [`packet`] is how all of it is written down for the clients.
 
 pub mod chest;
 pub mod details;
+pub mod highscore;
 pub mod note;
 pub mod packet;
 pub mod placing;

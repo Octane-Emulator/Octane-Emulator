@@ -6,6 +6,7 @@ use polaris_game::{Command, ItemId, Understanding, WiredCommand, WiredRules};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment};
+use crate::date;
 use crate::room::RoomRecord;
 use crate::session::WiredRequest;
 
@@ -82,9 +83,8 @@ impl Hotel {
     /// What holds for wired in a room. Boxes that ask what time it is go by the clocks its owner has chosen, or
     /// else by the hotel's.
     pub(super) fn wired_rules(&self, room: &RoomRecord) -> WiredRules {
-        let zone = |name: &str| TimeZone::get(name.trim()).ok();
         let own = Some(room.timezone.as_str()).filter(|name| !name.trim().is_empty());
-        let zone = own.and_then(zone).or_else(|| zone(&self.house.timezone));
+        let zone = own.and_then(|name| TimeZone::get(name.trim()).ok());
         let otherwise = WiredRules::default();
         let say = |name, otherwise: &str| self.texts.say(name, otherwise);
         WiredRules {
@@ -97,7 +97,7 @@ impl Hotel {
                 "hotel.wired.kickexception.owner",
                 &otherwise.owner_unkickable,
             ),
-            zone: zone.unwrap_or(TimeZone::UTC),
+            zone: zone.unwrap_or_else(|| date::zone(&self.house.timezone)),
             links: self.house.wired.links,
             gauges: self.house.wired.gauges,
             own_chests_only: self.house.wired.own_chests_only,

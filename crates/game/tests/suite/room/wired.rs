@@ -15,6 +15,7 @@ use polaris_game::{
 use polaris_runtime::Room as _;
 
 mod aliases;
+mod boards;
 mod bots;
 mod chests;
 mod commons;
@@ -81,6 +82,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
             video: None,
             growth: None,
             chest: None,
+            scores: None,
         },
         position,
         rotation: Direction::North,

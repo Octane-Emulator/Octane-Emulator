@@ -175,7 +175,7 @@ impl<C: Client> Room<C> {
     /// scored in it, and whoever has won by that. Wired hears of everybody who has won, and then of everybody who has
     /// not, unless nobody has scored.
     pub(super) fn count_round(&mut self, sport: Sport) {
-        let now = self.wired.seconds();
+        let now = self.time_of_play();
         self.games.of_mut(sport).finish(now);
         let game = self.games.of(sport);
         self.feat_if_here(
@@ -187,6 +187,8 @@ impl<C: Client> Room<C> {
         if !winners.is_empty() {
             self.tell_of_results(sport, &winners);
         }
+        self.file_round(sport);
+        self.show_boards();
         self.put_away_blobs();
     }
 
@@ -214,6 +216,12 @@ impl<C: Client> Room<C> {
 }
 
 impl<C> Room<C> {
+    /// What time it is for a round that begins or ends, in seconds since 1970. It goes by when clocks were due and not by
+    /// how much of a cycle is over, so that a round is as long as its clock says, whatever has started it.
+    pub(super) fn time_of_play(&self) -> i32 {
+        self.wired.seconds_after(self.timetable.moment())
+    }
+
     /// Has it be written down what came of a round.
     pub(super) fn enter_results(&self, sport: Sport) {
         let results = self.games.of(sport).results(sport.recorded_as());
@@ -227,6 +235,9 @@ impl<C> Room<C> {
         for sport in Sport::ALL {
             if self.games.of(sport).is_on() {
                 self.enter_results(sport);
+                let now = self.time_of_play();
+                self.games.of_mut(sport).finish(now);
+                self.file_round(sport);
                 self.games.of_mut(sport).end();
             }
         }

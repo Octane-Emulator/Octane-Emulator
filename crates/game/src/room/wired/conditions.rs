@@ -4,8 +4,8 @@ use super::event::Who;
 use super::stack::Scene;
 use crate::floor::Position;
 use crate::furniture::wired::{
-    Aspects, Being, Check, Condition, FurniSource, Looks, Picks, Quantifier, Snapshot, Source,
-    UserSource, Wealth,
+    Aspects, Being, Check, Condition, FurniSource, GameCheck, Looks, Picks, Quantifier, Snapshot,
+    Source, UserSource, Wealth,
 };
 use crate::furniture::{Item, ItemId};
 use crate::room::Room;
@@ -46,6 +46,7 @@ impl<C: Client> Room<C> {
                 users,
                 quantifier,
             } => self.are_wealthy(&self.people_for(*users, scene), has, *quantifier, wants),
+            Check::Game(GameCheck::HighScore(check)) => self.have_scored(check, scene, wants),
             Check::Game(check) => self.is_so_of_games(check, scene) == wants,
             Check::Stock(stock) => self.is_stocked(stock, scene, wants),
             Check::Stored(stored) => self.is_stored(stored, scene) == wants,

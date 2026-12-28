@@ -81,6 +81,7 @@ pub(super) fn chest(
                 Seeds::default(),
                 inside,
             ))),
+            scores: None,
         },
         position,
         rotation: Direction::North,

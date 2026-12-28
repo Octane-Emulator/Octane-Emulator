@@ -964,6 +964,8 @@ impl PlayKind {
             Self::RewardTeam => Traits::of(14, IDLE_PICKS),
             Self::OrderClock => Traits::of(28, PICKS).about(ONE_LOT),
             Self::ShiftClock => Traits::of(38, PICKS).about(ONE_LOT),
+            Self::RaiseHighScores => Traits::of(1_118, 0),
+            Self::WipeHighScores => Traits::of(1, IDLE_PICKS),
         }
     }
 }
@@ -992,6 +994,10 @@ impl GameCheckKind {
             Self::Clocks => Traits {
                 quantifier: 1,
                 ..Traits::of(35, PICKS).about(ONE_LOT).starting_with(&[0; 4])
+            },
+            Self::HighScore => Traits {
+                quantifier: 2,
+                ..Traits::of(1_020, PICKS)
             },
         }
     }
@@ -1024,7 +1030,10 @@ impl ActKind {
 impl CheckKind {
     /// Whether the form of the opposite says that it is one. Some go by the same as what they are the opposite of.
     pub(super) const fn says_opposite(self) -> bool {
-        !matches!(self, Self::Fund(_) | Self::Stock)
+        !matches!(
+            self,
+            Self::Fund(_) | Self::Stock | Self::Game(GameCheckKind::HighScore)
+        )
     }
 
     /// The number clients know its form by.
@@ -1444,6 +1453,8 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "give_score_tm" => EffectKind::Play(PlayKind::RewardTeam),
         "control_clock" => EffectKind::Play(PlayKind::OrderClock),
         "adjust_clock" => EffectKind::Play(PlayKind::ShiftClock),
+        "give_points_highscore" => EffectKind::Play(PlayKind::RaiseHighScores),
+        "reset_highscores" => EffectKind::Play(PlayKind::WipeHighScores),
         _ => return None,
     })
 }
@@ -1516,6 +1527,8 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "battlebanzai" => (CheckKind::Game(GameCheckKind::BanzaiRuns), false),
         "not_battlebanzai" | "not_battlebz" => (CheckKind::Game(GameCheckKind::BanzaiRuns), true),
         "counter_time_matches" => (CheckKind::Game(GameCheckKind::Clocks), false),
+        "x_points_leaderboard" => (CheckKind::Game(GameCheckKind::HighScore), false),
+        "not_x_points_leaderboard" => (CheckKind::Game(GameCheckKind::HighScore), true),
         _ => return None,
     })
 }

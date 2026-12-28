@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use ::mysql::PooledConn;
+use polaris_game::furniture::highscore::Marking;
 use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
@@ -38,7 +39,7 @@ use crate::friend::{
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
-use crate::games::table as games;
+use crate::games::{boards, table as games};
 use crate::link::{Endpoint, Networks, table as link};
 use crate::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
@@ -471,6 +472,14 @@ impl Store for MySqlStore {
 
     fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError> {
         games::keep(&mut self.database.conn()?, room, results)
+    }
+
+    fn mark_scores(&self, board: ItemId, marking: &Marking) -> Result<(), StoreError> {
+        boards::write(&mut self.database.conn()?, board, marking)
+    }
+
+    fn clear_lost_scores(&self) -> Result<(), StoreError> {
+        boards::clear_lost(&mut self.database.conn()?)
     }
 
     fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {

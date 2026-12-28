@@ -56,6 +56,7 @@ const GIFTS: &str = include_str!("../golden/wired_gifts.txt");
 const CHESTS: &str = include_str!("../golden/wired_chests.txt");
 const CONTRACTS: &str = include_str!("../golden/wired_contracts.txt");
 const GAMES: &str = include_str!("../golden/wired_games.txt");
+const HIGH_SCORES: &str = include_str!("../golden/wired_highscores.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -64,7 +65,7 @@ const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
 type Standing = (i32, i32, &'static str, &'static str, (u16, u16), f64, i32);
 
 /// The furniture in the room the boxes are in.
-const FLOOR: [Standing; 15] = [
+const FLOOR: [Standing; 18] = [
     (101, 1, "default", "1", (1, 1), 0.0, 2),
     (102, 1, "default", "0", (2, 1), 0.5, 4),
     (103, 2, "default", "0", (3, 1), 0.0, 0),
@@ -80,6 +81,9 @@ const FLOOR: [Standing; 15] = [
     (160, 15, "game_timer", "0", (1, 2), 0.0, 0),
     (161, 15, "game_upcounter", "0", (2, 2), 0.0, 0),
     (162, 15, "game_upcounter", "0", (3, 2), 0.0, 0),
+    (163, 15, "wf_highscore", "0", (1, 4), 0.0, 0),
+    (164, 15, "wf_highscore", "0", (2, 4), 0.0, 0),
+    (165, 15, "wf_highscore", "0", (3, 4), 0.0, 0),
 ];
 
 /// What the furniture that was picked for a box is written down as.
@@ -179,6 +183,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
         video: None,
         growth: None,
         chest: None,
+        scores: None,
     }
 }
 
@@ -834,6 +839,11 @@ fn contracts_and_boxes_about_them_are_too() {
 #[test]
 fn boxes_about_games_are_too() {
     replay(GAMES);
+}
+
+#[test]
+fn boxes_about_boards_for_the_best_scores_are_too() {
+    replay(HIGH_SCORES);
 }
 
 fn replay(golden: &'static str) {

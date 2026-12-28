@@ -59,6 +59,7 @@ fn teleporter(
             video: None,
             growth: None,
             chest: None,
+            scores: None,
         },
         position,
         z: 0.0,

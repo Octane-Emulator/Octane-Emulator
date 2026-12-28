@@ -109,6 +109,7 @@ use crate::chest::counter::Counter;
 use crate::clothing::Clothing;
 use crate::command::Vocabulary;
 use crate::craft::Workshop;
+use crate::date::zone;
 use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
 use crate::furniture::drawing::Studio;
@@ -763,7 +764,12 @@ impl Hotel {
             polls: knowledge.polls,
             soundboard: Soundboard::new(knowledge.sounds),
             recycles_at: HashMap::new(),
-            catalogue: Arc::new(knowledge.catalogue.with_chests(house.chests)),
+            catalogue: Arc::new(
+                knowledge
+                    .catalogue
+                    .with_chests(house.chests)
+                    .with_zone(zone(&house.timezone)),
+            ),
             songs: Arc::new(knowledge.songs),
             playlists: Arc::default(),
             clothing: knowledge.clothing,

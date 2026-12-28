@@ -8,6 +8,7 @@ use super::chest::Chest;
 use super::crest::Crest;
 use super::definition::Definition;
 use super::dial::Dial;
+use super::highscore::HighScores;
 use super::kind::{Clock, Footing, Nature, Usage};
 use crate::floor::{Direction, Position};
 
@@ -121,6 +122,8 @@ pub struct Item {
     pub growth: Option<Growth>,
     /// What is in it, if it is a chest.
     pub chest: Option<Arc<Chest>>,
+    /// What is on it, if it is a board for the best scores.
+    pub scores: Option<Arc<HighScores>>,
 }
 
 /// How long a plant still has, in seconds.

@@ -194,6 +194,16 @@ impl Match {
         self.began
     }
 
+    /// When it was over.
+    pub(super) const fn ended(&self) -> i32 {
+        self.ended
+    }
+
+    /// How many seconds it was long, with all that it stood still.
+    pub(super) fn lasted(&self) -> i32 {
+        self.ended.saturating_sub(self.began).max(0)
+    }
+
     /// A round begins at this time, and everybody has scored nothing yet.
     pub(super) fn begin(&mut self, now: i32) {
         self.phase = Phase::Running;

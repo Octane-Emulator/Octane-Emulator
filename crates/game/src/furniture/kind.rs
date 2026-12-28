@@ -88,6 +88,8 @@ pub enum Conduct {
     Switch,
     /// It goes on or off, however many states it has.
     Flip,
+    /// A board for the best scores. It shows them, or does not.
+    Show,
     /// It goes on to its next speed, at which the rollers of the room go from then on.
     SetPace,
     /// It opens or closes, unless somebody stands in it.
@@ -311,6 +313,8 @@ pub enum Nature {
     Clock(Clock),
     /// It gives points to whoever plays a game and walks over it.
     Blob,
+    /// It shows the best scores of what is played in the room.
+    HighScores,
     /// Battle Banzai is played with it or on it.
     Banzai(Banzai),
     /// Freeze is played with it or on it.
@@ -1480,7 +1484,11 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             ..showing(Details::Tenant, FLAT)
         },
         "football_gate" => showing(Details::Kits, FLAT),
-        "wf_highscore" => special(FLAT),
+        "wf_highscore" => Kind {
+            nature: Nature::HighScores,
+            conduct: Conduct::Show,
+            ..special(FLAT)
+        },
         "badge_display" => showing(Details::Badge, SOLID),
         "buildarea" => showing(Details::Values(Values::BuildArea), SOLID),
         "clothing" => showing(Details::Clothing, SOLID),

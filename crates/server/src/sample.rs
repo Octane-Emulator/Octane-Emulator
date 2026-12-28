@@ -211,6 +211,7 @@ pub fn item(id: i32, owner: i32) -> Item {
         video: None,
         growth: None,
         chest: None,
+        scores: None,
     }
 }
 
@@ -234,6 +235,7 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
         leads_to: None,
         crest: None,
         chest: None,
+        scores: None,
         setup: String::new(),
         limited: None,
         rented_until: None,

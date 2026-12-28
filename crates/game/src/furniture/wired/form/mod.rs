@@ -789,7 +789,7 @@ impl Reading<'_> {
             EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle(terms)?)),
             EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps, terms)?)),
             EffectKind::Deal | EffectKind::Rescind => self.deed_of_contract(kind)?,
-            EffectKind::Play(kind) => Deed::Play(self.play(kind)?),
+            EffectKind::Play(kind) => Deed::Play(self.play(kind, terms)?),
         })
     }
 

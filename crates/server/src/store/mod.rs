@@ -14,6 +14,7 @@ mod mysql;
 use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 
+use polaris_game::furniture::highscore::Marking;
 use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
@@ -649,6 +650,20 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError>;
+
+    /// Writes down how what is on a board for the best scores has changed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn mark_scores(&self, board: ItemId, marking: &Marking) -> Result<(), StoreError>;
+
+    /// Drops what is written on boards that are gone.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn clear_lost_scores(&self) -> Result<(), StoreError>;
 
     /// Which playlists there are, each with the number of the sort of screen, or of the one screen, it is for.
     ///
