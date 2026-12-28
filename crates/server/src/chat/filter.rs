@@ -97,6 +97,16 @@ impl WordFilter {
         Judgement::Shown(if found { filtered } else { text.to_owned() })
     }
 
+    /// Whether there is any word in a text, whatever is to be done about it, as it is written or as it reads after this.
+    #[must_use]
+    pub fn finds(&self, text: &str, read: impl Fn(&str) -> String) -> bool {
+        let folded = read(text);
+        let mut words = self.words.iter();
+        words.any(|word| {
+            replace_ignoring_case(text, word).is_some() || folded.contains(&read(&word.text))
+        })
+    }
+
     /// What is left of a text once every word has its replacement, whatever else is to be done about
     /// it. The rest keeps its capitals.
     #[must_use]

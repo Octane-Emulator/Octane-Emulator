@@ -43,6 +43,7 @@ use crate::commons::{NeighbourRoom, SharedValue};
 use crate::craft::{Made, Making, Recipes};
 use crate::effect::{Gift as EffectGift, Given};
 use crate::event::records::EventRecords;
+use crate::finery::records::FineryRecords;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::letting::{Let, Tenancy};
@@ -150,6 +151,7 @@ pub trait Store:
     + WordRecords
     + RespectRecords
     + InsigniaRecords
+    + FineryRecords
     + LooksRecords
     + PlanRecords
     + Send

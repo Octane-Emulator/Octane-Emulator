@@ -26,6 +26,7 @@ mod drawing;
 mod effects;
 mod estate;
 mod events;
+mod finery;
 mod fixture;
 mod friends;
 mod games;

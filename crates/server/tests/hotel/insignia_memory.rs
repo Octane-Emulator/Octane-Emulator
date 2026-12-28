@@ -1,5 +1,8 @@
 //! Badges as they are kept without a database.
 
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
+
 use polaris_server::achievement::Worn;
 use polaris_server::insignia::records::InsigniaRecords;
 use polaris_server::insignia::{Insignia, Outcome, wear};
@@ -56,6 +59,21 @@ impl InsigniaRecords for Memory {
         let own = of(&tables, user);
         let own = own.iter().find(|badge| badge.code == code);
         Ok((own.map_or(0, |badge| badge.id), owners(&tables, code)))
+    }
+
+    fn most_decorated(&self) -> Result<Vec<i32>, StoreError> {
+        let tables = self.tables()?;
+        let mut people: Vec<(usize, i32)> = Vec::new();
+        for user in tables.ranks_of.keys() {
+            let codes: BTreeSet<_> = of(&tables, *user)
+                .into_iter()
+                .map(|badge| badge.code)
+                .collect();
+            people.push((codes.len(), *user));
+        }
+        people.retain(|(count, _)| *count > 0);
+        people.sort_by_key(|(count, user)| (Reverse(*count), *user));
+        Ok(people.into_iter().map(|(_, user)| user).collect())
     }
 
     fn strip_insignia(&self, user: i32, codes: &[String]) -> Result<(), StoreError> {

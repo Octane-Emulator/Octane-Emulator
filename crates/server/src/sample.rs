@@ -59,6 +59,7 @@ pub fn account(id: i32) -> Account {
         backdrop: Backdrop::default(),
         pose: Pose::default(),
         name_style: NameStyle::default(),
+        badge_rank: None,
         favourite_group: None,
         guilds: Vec::new(),
         invitations: 0,

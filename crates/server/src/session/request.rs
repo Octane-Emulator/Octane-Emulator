@@ -15,6 +15,7 @@ use super::drawing::{self, DrawingRequest};
 use super::effects::EffectRequest;
 use super::estate::{self, EstateRequest};
 use super::events::{self, EventRequest};
+use super::finery::{self, FineryRequest};
 use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
 use super::furniture::{self, FurnitureRequest};
@@ -142,6 +143,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             drawing::pause_after(header),
             insignia::pause_after(header),
             looks::pause_after(header),
+            finery::pause_after(header),
             pets::pause_after(header),
         ]),
     }
@@ -223,6 +225,8 @@ pub enum Request {
     TeachBot(BotId, i32, String),
     /// Something about what somebody is like.
     Looks(LooksRequest),
+    /// Something about what names are dressed up with.
+    Finery(FineryRequest),
     /// Something about badges.
     Insignia(InsigniaRequest),
     /// Something about the floor plan of a room.
@@ -480,6 +484,9 @@ fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = LooksRequest::read(header, body)? {
         return Ok(Some(Request::Looks(request)));
+    }
+    if let Some(request) = FineryRequest::read(header, body)? {
+        return Ok(Some(Request::Finery(request)));
     }
     if let Some(request) = InsigniaRequest::read(header, body)? {
         return Ok(Some(Request::Insignia(request)));

@@ -269,6 +269,10 @@ pub(crate) struct Tables {
     pub(crate) looks: BTreeMap<(i32, i32), polaris_server::looks::Look>,
     /// Where they wear those, by the numbers they have.
     pub(crate) pinned: HashMap<i32, i32>,
+    /// What people have for beside their names.
+    pub(crate) finery: HashMap<i32, polaris_server::finery::Finery>,
+    /// What there is of that.
+    pub(crate) finery_offers: polaris_server::finery::Offers,
     /// Everything that was sold.
     pub(crate) orders: Vec<Order>,
     pub(crate) memberships: HashMap<i32, Membership>,

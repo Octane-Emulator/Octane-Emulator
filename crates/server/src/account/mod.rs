@@ -67,6 +67,8 @@ pub struct Account {
     pub pose: Pose,
     /// How their name is written.
     pub name_style: NameStyle,
+    /// Their place among everybody by how many badges they have, as it was when they last went into a room.
+    pub badge_rank: Option<i32>,
     /// The group they show.
     pub favourite_group: Option<Group>,
     /// The groups they are in, by their numbers.
@@ -267,8 +269,7 @@ impl Account {
             group_role,
             groups: self.guilds.clone(),
             achievement_score: self.achievement_score,
-            // Comes with badges.
-            badge_rank: None,
+            badge_rank: self.badge_rank,
         }
     }
 }

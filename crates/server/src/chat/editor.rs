@@ -55,6 +55,12 @@ impl Editor {
         self.bubbles.banned.clone_from(&etiquette.banned_bubbles);
     }
 
+    /// The words it knows.
+    #[must_use]
+    pub const fn words(&self) -> &WordFilter {
+        &self.filter
+    }
+
     /// Goes by these words from now on.
     pub fn learn_words(&mut self, words: Vec<Word>) {
         self.filter = self.filter.with_words(words);

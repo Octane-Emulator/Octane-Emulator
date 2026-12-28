@@ -1,16 +1,56 @@
 //! Which badges people have, and which they wear.
 
+use std::collections::HashMap;
+
 use polaris_game::Goal;
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Moment};
 use crate::achievement::packet::worn;
+use crate::insignia::records::InsigniaRecords;
 use crate::insignia::{Outcome, packet};
 use crate::session::InsigniaRequest;
 use crate::store::StoreError;
 
+/// What asks who has how many badges, at the desk.
+const DECORATED: u64 = u64::MAX - 4;
+/// For how many seconds that is known.
+const KNOWN_FOR: i64 = 60;
+
+/// How everybody stands by the badges they have, as it was a while ago.
+#[derive(Debug, Default)]
+pub(super) struct Decorated {
+    places: HashMap<i32, i32>,
+    known_until: i64,
+}
+
+impl Decorated {
+    /// At which place somebody is, from 1, if they have a badge and that is known.
+    pub(super) fn place(&self, user: i32) -> Option<i32> {
+        self.places.get(&user).copied()
+    }
+}
+
 impl Hotel {
+    /// Asks how everybody stands by their badges, unless that is known. Nobody waits for it.
+    pub(super) fn look_up_decorated(&mut self, now: Moment) {
+        if self.decorated.known_until > now.seconds() {
+            return;
+        }
+        self.decorated.known_until = now.seconds().saturating_add(KNOWN_FOR);
+        self.ask_then(
+            DECORATED,
+            InsigniaRecords::most_decorated,
+            move |hotel, people, _| match people {
+                Ok(people) => hotel.decorated.places = people.into_iter().zip(1..).collect(),
+                Err(error) => {
+                    tracing::error!(%error, "nobody can say who has the most badges");
+                }
+            },
+        );
+    }
+
     /// Somebody wants something with badges.
     pub(super) fn see_to_insignia(&self, id: ConnectionId, request: InsigniaRequest) {
         let Some(user) = self.guest(id).map(|guest| guest.account.id) else {

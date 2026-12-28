@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1317 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1322 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -924,7 +924,7 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 
 `giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
 
-Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; `stress*`, which is for measuring; and the
+Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; `stress*`, which is for measuring; and the
 same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale
@@ -1111,6 +1111,28 @@ Not here yet: `items.figuredata.path` and `items.furnidata.path` as an address o
 (`furni.editor.renderer.config.path`); without the file sold clothing has to be somebody's own, which the hotel says as it starts. The
 settings `hotel.users.clothingvalidation.on…`, which have the hotel repair what people wear by the client's `figuredata.xml` and
 which the emulator leaves off.
+
+### What names are dressed up with
+
+[`finery/`](../crates/server/src/finery/mod.rs) has the texts before a name, the icons beside it and the order these stand in. The database is
+what is true: whatever somebody asks is answered from what it has then, in the turn of that person, so nobody buys twice at once.
+[`rules.rs`](../crates/server/src/finery/rules.rs) says who can have what, and what it costs.
+
+A text is made up by whoever pays for it, bought from the shop, or given by the staff (`:giveprefix`, `:listprefixes`, `:removeprefix`) or by a
+website (`giveprefix`, `givenickicon`). It has at most as many letters as the hotel says, a colour for all of it or for each letter, and no word
+of the filter in it, however it is written: accents and signs that nobody sees are taken out before it is looked at. Words that are kept for
+the staff only they can give. What is bought is worn at once, but for an icon, and everybody in the room sees it.
+
+The place somebody has among everybody by how many different badges they have goes with them into a room. It is asked for once a minute at most,
+and nobody waits for it: the first who comes in has none.
+
+`golden/finery.txt` holds 6,912 answers of the emulator's own classes: what is refused and why, what is paid, and what clients are told of it all. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| What is not paid after all | is stored, and taken out again | is not stored: paying and having are one change |
+| An icon that the database has and the hotel does not | is bought, and refused by the database | is theirs already |
+| The settings a client is told | each is asked of the database by itself | all are of one moment |
 
 ### Badges that people wear
 

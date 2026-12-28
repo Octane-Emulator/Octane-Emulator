@@ -6,6 +6,7 @@ use polaris_game::Command;
 use polaris_game::room::profile::Introduction;
 
 use super::super::entrance::key;
+use super::super::finery::dressed;
 use super::super::ledger::MOVABLES;
 use super::super::wheel::known;
 use super::super::{Hotel, Moment};
@@ -14,6 +15,9 @@ use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Due, Step};
 use crate::clothing::packet::redeemed;
 use crate::club::{Bill, Club, Joined, Joining};
+use crate::finery::packet;
+use crate::finery::records::Adornment;
+use crate::finery::rules::{Refusal, from_shop};
 use crate::housekeeping::records::{RankChange, RankTerm};
 use crate::purse::Currency;
 use crate::rcon::gift::{Gift, Named};
@@ -108,6 +112,8 @@ impl Hotel {
                 self.bring_to_level(by, user, &achievement, level);
             }
             Gift::Clothing(cloth) => self.hang_clothing(by, user, cloth),
+            Gift::Prefix(offer) => self.send_prefix(by, user, offer),
+            Gift::NickIcon(icon) => self.send_nick_icon(by, user, icon),
             Gift::Club {
                 club,
                 is_less: false,
@@ -501,6 +507,62 @@ impl Hotel {
             move |hotel, (), _| {
                 if hotel.here(user).is_some() {
                     hotel.count(user, achievement, Due::Waiting);
+                }
+            },
+        );
+    }
+
+    fn send_prefix(&self, by: Waiting, user: i32, offer: i32) {
+        self.hand_from_site(
+            Parcel::new(by, user, "failed to give prefix"),
+            move |store| {
+                let (finery, offers) = dressed(store, user)?;
+                let mut prefix = match from_shop(offer, (&finery, &offers), None) {
+                    Ok((prefix, _)) => prefix,
+                    Err(why) => {
+                        return Ok(Err(Reply::refused(match why {
+                            Refusal::Theirs => "prefix already owned",
+                            Refusal::Unavailable => "prefix not available",
+                            Refusal::Said(_) => "prefix limit reached",
+                        })));
+                    }
+                };
+                let made = store.buy_finery(user, &Adornment::Prefix(prefix.clone()), &[])?;
+                prefix.id = made.map_or(0, |(id, _)| id);
+                Ok(Ok((prefix, store.finery(user)?.prefixes)))
+            },
+            move |hotel, (prefix, all), _| {
+                if let Some(id) = hotel.here(user) {
+                    hotel.tell(id, packet::received(&prefix));
+                    hotel.tell(id, packet::prefixes(&all));
+                }
+            },
+        );
+    }
+
+    fn send_nick_icon(&self, by: Waiting, user: i32, icon: String) {
+        self.hand_from_site(
+            Parcel::new(by, user, "failed to give nick icon"),
+            move |store| {
+                let finery = store.finery(user)?;
+                let refusal = match store.icon_for_sale(&icon)? {
+                    None => Some("unknown nick icon"),
+                    Some(false) => Some("nick icon is disabled"),
+                    Some(true) => {
+                        let mut icons = finery.icons.iter();
+                        let is_theirs = icons.any(|own| own.key.to_lowercase() == icon);
+                        is_theirs.then_some("nick icon already owned")
+                    }
+                };
+                if let Some(why) = refusal {
+                    return Ok(Err(Reply::refused(why)));
+                }
+                store.buy_finery(user, &Adornment::Icon(icon), &[])?;
+                Ok(Ok(dressed(store, user)?))
+            },
+            move |hotel, (finery, offers), _| {
+                if let Some(id) = hotel.here(user) {
+                    hotel.tell(id, packet::everything(&finery, &offers));
                 }
             },
         );

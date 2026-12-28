@@ -99,6 +99,8 @@ pub struct Introduction {
     pub figure: Option<String>,
     /// As which of the two they are drawn.
     pub gender: Option<Gender>,
+    /// What their name is dressed up with.
+    pub name_style: Option<NameStyle>,
     /// How many points they have for what they have achieved. By itself nobody is told of that.
     pub achievement_score: Option<i32>,
 }

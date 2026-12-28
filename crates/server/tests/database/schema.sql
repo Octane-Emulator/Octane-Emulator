@@ -2235,3 +2235,43 @@ CREATE TABLE `users_wardrobe` (
   PRIMARY KEY (`id`) USING BTREE,
   KEY `idx_users_wardrobe_user_slot` (`user_id`,`slot_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `custom_nick_icons_catalog` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `icon_key` varchar(50) NOT NULL,
+  `display_name` varchar(100) NOT NULL DEFAULT '',
+  `points` int(11) NOT NULL DEFAULT 0,
+  `points_type` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_icon_key` (`icon_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `custom_prefixes_catalog` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `display_name` varchar(100) NOT NULL DEFAULT '',
+  `text` varchar(50) NOT NULL,
+  `color` varchar(255) NOT NULL DEFAULT '#FFFFFF',
+  `icon` varchar(50) NOT NULL DEFAULT '',
+  `effect` varchar(50) NOT NULL DEFAULT '',
+  `font` varchar(50) NOT NULL DEFAULT '',
+  `points` int(11) NOT NULL DEFAULT 0,
+  `points_type` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `custom_prefix_blacklist` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `word` varchar(100) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_word` (`word`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `custom_prefix_settings` (
+  `key_name` varchar(100) NOT NULL,
+  `value` varchar(255) NOT NULL,
+  PRIMARY KEY (`key_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

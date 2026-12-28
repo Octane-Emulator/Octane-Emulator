@@ -34,6 +34,13 @@ pub trait InsigniaRecords {
     /// [`StoreError`] when the database cannot say.
     fn insignia_of(&self, user: i32, code: &str) -> Result<(i32, i32), StoreError>;
 
+    /// Everybody who has a badge, those with the most different ones first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn most_decorated(&self) -> Result<Vec<i32>, StoreError>;
+
     /// Takes these badges from somebody, who has a rank that they do not belong to.
     ///
     /// # Errors

@@ -31,6 +31,7 @@ mod effects;
 mod entrance;
 mod estate;
 mod events;
+mod finery;
 mod forums;
 mod friends;
 mod furniture;
@@ -653,6 +654,8 @@ pub struct Hotel {
     guild_parts: Parts,
     /// The clothing that is sold as furniture.
     clothing: Clothing,
+    /// How everybody stands by the badges they have.
+    decorated: insignia::Decorated,
     /// Which parts of figures are free, and which are for the club.
     figures: Arc<Figures>,
     /// What can be made out of furniture.
@@ -728,6 +731,7 @@ impl Hotel {
             restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
+            decorated: insignia::Decorated::default(),
             figures: Arc::new(Figures::open(&house.looks)),
             studio: Studio::open(house.drawings.clone())?,
             darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
@@ -1148,6 +1152,7 @@ impl Hotel {
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
             Request::Looks(request) => self.change_looks(id, request, now),
+            Request::Finery(request) => self.dress_name(id, request),
             Request::Insignia(request) => self.see_to_insignia(id, request),
             Request::Drawing(request) => self.draw(id, request, now),
             Request::Words(request) => self.filter_words(id, request, now),

@@ -27,6 +27,7 @@ mod drawing;
 mod estate;
 mod events;
 mod facings;
+mod finery;
 mod friends;
 mod gates;
 mod gestures;

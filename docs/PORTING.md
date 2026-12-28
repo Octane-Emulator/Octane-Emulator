@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**458 of 719** headers a client may send are read.
+**467 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -43,7 +43,7 @@ for, such as wired, games and what happens by the clock.
 | rooms/bots | 5 | 7 | BotDialogueChoose, BotDialogueOpen |
 | soundboard | 7 | 7 |  |
 | camera | 6 | 6 |  |
-| inventory/prefixes | 0 | 6 | DeletePrefix, PurchaseCatalogPrefix, PurchasePrefix, RequestUserPrefixes, SetActivePrefix, SetDisplayOrder |
+| inventory/prefixes | 6 | 6 |  |
 | crafting | 5 | 5 |  |
 | rooms/items/jukebox | 5 | 5 |  |
 | wheel | 5 | 5 |  |
@@ -57,7 +57,7 @@ for, such as wired, games and what happens by the clock.
 | earnings | 0 | 3 | ClaimAllEarningsRewards, ClaimEarningsReward, RequestEarningsCenter |
 | floorplaneditor | 3 | 3 |  |
 | guardians | 0 | 3 | GuardianAcceptRequest, GuardianNoUpdatesWanted, GuardianVote |
-| inventory/nickicons | 0 | 3 | PurchaseNickIcon, RequestUserNickIcons, SetActiveNickIcon |
+| inventory/nickicons | 3 | 3 |  |
 | inventory/pets | 1 | 3 | GetPetRetirementPrice, RetirePet |
 | polls | 3 | 3 |  |
 | rooms/items/rentable | 3 | 3 |  |

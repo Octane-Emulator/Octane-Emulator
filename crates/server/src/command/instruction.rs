@@ -4,6 +4,9 @@
 pub enum Verb {
     AllowTrading,
     About,
+    GivePrefix,
+    ListPrefixes,
+    RemovePrefix,
     Afk,
     Alert,
     Ban,
@@ -150,7 +153,25 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 101] = [
+pub(super) static ALL: [Instruction; 104] = [
+    permitted!(
+        GivePrefix,
+        "cmd_give_prefix",
+        "giveprefix",
+        "GivePrefixCommand"
+    ),
+    permitted!(
+        ListPrefixes,
+        "cmd_list_prefixes",
+        "listprefixes",
+        "ListPrefixesCommand"
+    ),
+    permitted!(
+        RemovePrefix,
+        "cmd_remove_prefix",
+        "removeprefix",
+        "RemovePrefixCommand"
+    ),
     anybody(
         Verb::About,
         None,

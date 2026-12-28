@@ -46,6 +46,7 @@ pub mod craft;
 pub mod date;
 pub mod effect;
 pub mod event;
+pub mod finery;
 pub mod friend;
 pub mod furniture;
 pub mod games;

@@ -40,6 +40,8 @@ mod errands;
 mod estate;
 mod event_memory;
 mod events;
+mod finery;
+mod finery_memory;
 mod forum_memory;
 mod forums;
 mod friends;

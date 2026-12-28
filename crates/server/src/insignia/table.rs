@@ -71,6 +71,14 @@ impl InsigniaRecords for MySqlStore {
         Ok((own.unwrap_or(0), owners.unwrap_or(0)))
     }
 
+    fn most_decorated(&self) -> Result<Vec<i32>, StoreError> {
+        Ok(self.conn()?.exec(
+            "SELECT b.user_id FROM users_badges b INNER JOIN users u ON u.id = b.user_id \
+             GROUP BY b.user_id ORDER BY COUNT(DISTINCT b.badge_code) DESC, b.user_id",
+            (),
+        )?)
+    }
+
     fn strip_insignia(&self, user: i32, codes: &[String]) -> Result<(), StoreError> {
         let codes = codes.iter().map(|code| (user, code));
         Ok(self.conn()?.exec_batch(

@@ -15,6 +15,7 @@ use crate::club::{Club, Membership, table as club};
 use crate::collectible::table as collectibles;
 use crate::craft::table as crafts;
 use crate::effect::{Owned, table as effects};
+use crate::finery::order;
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
 use crate::guild::table as guilds;
@@ -381,6 +382,7 @@ fn account(
             offset_y: row.get("profile_avatar_offset_y")?,
         },
         name_style: name_style(row)?,
+        badge_rank: None,
         favourite_group: group(row)?,
         guilds,
         invitations,
@@ -438,7 +440,7 @@ fn group(row: &mut Columns) -> Result<Option<Group>, StoreError> {
 }
 
 fn name_style(row: &mut Columns) -> Result<NameStyle, StoreError> {
-    let order: String = row.get_or("display_order", String::new())?;
+    let asked: String = row.get_or("display_order", String::new())?;
     Ok(NameStyle {
         icon: row.get_or("icon_key", String::new())?,
         prefix: row.get_or("prefix_text", String::new())?,
@@ -446,16 +448,8 @@ fn name_style(row: &mut Columns) -> Result<NameStyle, StoreError> {
         prefix_icon: row.get_or("prefix_icon", String::new())?,
         prefix_effect: row.get_or("prefix_effect", String::new())?,
         prefix_font: row.get_or("prefix_font", String::new())?,
-        order: name_order(&order).unwrap_or_else(|| NameStyle::default().order),
+        order: order(&asked),
     })
-}
-
-/// The icon, the prefix and the name, each once, in whichever order.
-fn name_order(order: &str) -> Option<String> {
-    let order = order.trim().to_ascii_lowercase();
-    let mut parts: Vec<&str> = order.split('-').collect();
-    parts.sort_unstable();
-    (parts == ["icon", "name", "prefix"]).then_some(order)
 }
 
 fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
@@ -494,26 +488,4 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
 /// Writes down what somebody looks like.
 pub(crate) fn dress(conn: &mut Conn, user: i32, figure: &str) -> Result<(), StoreError> {
     Ok(conn.exec_drop("UPDATE users SET look = ? WHERE id = ?", (figure, user))?)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::name_order;
-
-    #[test]
-    fn a_name_is_written_in_an_order_that_has_every_part_once() {
-        assert_eq!(
-            name_order(" Name-ICON-prefix ").as_deref(),
-            Some("name-icon-prefix")
-        );
-        for wrong in [
-            "",
-            "name",
-            "name-name-icon",
-            "name-icon-prefix-name",
-            "a-b-c",
-        ] {
-            assert_eq!(name_order(wrong), None, "{wrong:?}");
-        }
-    }
 }

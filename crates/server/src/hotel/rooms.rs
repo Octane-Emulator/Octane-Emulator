@@ -463,6 +463,7 @@ impl Hotel {
 
     /// The client has the walls up. Somebody goes in, once the room is open.
     pub(super) fn enter_room(&mut self, id: ConnectionId, now: Moment) {
+        self.look_up_decorated(now);
         let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) else {
             return;
         };
@@ -647,7 +648,8 @@ impl Hotel {
             is_frozen: false,
             leaps: false,
         });
-        let (user, came_at) = (guest.account.id, now.seconds());
+        let (place, user, came_at) = (room.id, guest.account.id, now.seconds());
+        guest.account.badge_rank = self.decorated.place(user);
         self.visits.insert(
             visit,
             Visit {
@@ -658,7 +660,6 @@ impl Hotel {
                 plays: false,
             },
         );
-        let place = room.id;
         self.desk
             .note(key(place), "who came to a room", move |store| {
                 store.entered(place, user, came_at)

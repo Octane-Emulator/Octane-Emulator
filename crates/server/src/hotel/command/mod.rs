@@ -10,6 +10,7 @@ mod bundles;
 mod deals;
 mod doing;
 mod emptying;
+mod finery;
 mod inquiry;
 mod money;
 mod order;
@@ -265,6 +266,9 @@ impl Hotel {
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),
+            Verb::GivePrefix | Verb::ListPrefixes | Verb::RemovePrefix => {
+                self.run_prefixes(by, verb, typed);
+            }
             Verb::SetPoll | Verb::UpdatePolls | Verb::WordQuiz => self.run_polls(by, verb, typed),
             Verb::UpdateTracks => self.learn(by, Subject::Tracks),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
