@@ -187,6 +187,16 @@ impl Hotel {
         if self.is_waiting_for_help(id, user) {
             return;
         }
+        if let About::Room {
+            user: Some(whom),
+            room,
+        } = call.about
+            && let Some(whom) = self.user_in(room, whom)
+            && self.is_for_guardians(id, room, handling.unwrap_or_default())
+        {
+            self.put_on_trial(id, whom, room);
+            return;
+        }
         ticket.topic = call.topic;
         ticket.text = call.text;
         ticket.picked = call.picked;
@@ -255,7 +265,8 @@ impl Hotel {
         );
     }
 
-    /// Somebody says that they are bullied. Nobody judges that but moderators.
+    /// Somebody says that they are bullied. Guardians look at that as long as both are in the room, and moderators
+    /// otherwise.
     pub(super) fn report_bully(&mut self, id: ConnectionId, whom: i32, room: i32, now: Moment) {
         if self.is_unheard(id, now) {
             return;
@@ -264,7 +275,16 @@ impl Hotel {
             return;
         };
         let by = (account.id, account.name.clone());
-        if whom <= 0 || room <= 0 || whom == by.0 || self.is_waiting_for_help(id, by.0) {
+        if whom <= 0 || room <= 0 || whom == by.0 {
+            return;
+        }
+        if self.whereabouts(id).is_some_and(|(own, _)| own == room)
+            && let Some(whom) = self.user_in(room, whom)
+        {
+            self.put_on_trial(id, whom, room);
+            return;
+        }
+        if self.is_waiting_for_help(id, by.0) {
             return;
         }
         let mut ticket = Ticket::new(Kind::NORMAL, by, (whom, String::new()), now.seconds());

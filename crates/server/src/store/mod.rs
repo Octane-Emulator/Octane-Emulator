@@ -56,6 +56,7 @@ use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::goal::records::GoalRecords;
+use crate::guide::records::GuideRecords;
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
@@ -169,6 +170,7 @@ pub trait Store:
     + SundryRecords
     + ComposerRecords
     + ContestRecords
+    + GuideRecords
     + RaidRecords
     + CinemaRecords
     + EarningsRecords

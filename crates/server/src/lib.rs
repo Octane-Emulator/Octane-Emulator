@@ -58,6 +58,7 @@ pub mod front;
 pub mod furniture;
 pub mod games;
 pub mod goal;
+pub mod guide;
 pub mod guild;
 pub mod habbicon;
 pub mod hotel;

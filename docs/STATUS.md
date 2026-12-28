@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 598 | 719 | 83% |
+| Requests of a client that are read | 612 | 719 | 85% |
 | `:commands` | 111 | 145 | 77% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2549 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2554 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -45,7 +45,7 @@ There are 2549 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens | the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
-| 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | guardians and helpers |
+| ✅ | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | |
 | 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |
 | ✅ | Names | texts and icons beside a name, bought, made up or given, and their order | |
 | ✅ | Another name | looking whether it can be had, taking it, and paying to be allowed to | |
@@ -64,6 +64,7 @@ There are 2549 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Wheel of fortune | spinning, buying spins, prizes, the last winners, changing what is on it | |
 | ✅ | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements, furniture, presents, pets, bots, copied rooms, places in guilds and the like, reading things again, housekeeping, typing commands, events, texts and icons for names, habbicons | |
 | ✅ | Habbicons | collecting, buying, claiming and liking them, holding them up, sending them to friends, and as prizes | what wired makes of them |
+| ✅ | Guides and guardians | going on duty, helping newcomers, talking to them, judging bullies | |
 | ✅ | Competitions between rooms | entering a room, voting for one you visit, the list of those taking part | |
 | ✅ | Making songs, the hub of games | buying, changing and removing songs of your own with their discs; hopping to any of the hotel's rooms | |
 | ✅ | Videos in a room, translations | putting a video on for the room, who watches; a line of chat translated by Google | |

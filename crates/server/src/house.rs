@@ -37,6 +37,7 @@ use crate::event::EventCare;
 use crate::friend::FriendCare;
 use crate::front::FrontCare;
 use crate::furniture::drawing::Drawings;
+use crate::guide::GuideCare;
 use crate::guild::GuildCare;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
 use crate::looks::LooksCare;
@@ -230,6 +231,8 @@ pub struct House {
     pub raids: RaidCare,
     /// What is settled about people making songs.
     pub composer: ComposerCare,
+    /// What is settled about guardians.
+    pub guides: GuideCare,
     /// Small things that have little to do with each other.
     pub sundry: SundryCare,
     /// The calendar with doors.
@@ -434,6 +437,7 @@ impl House {
             earnings: Arc::new(EarningsCare::read(settings)),
             raids: RaidCare::read(settings),
             composer: ComposerCare::read(settings),
+            guides: GuideCare::read(settings),
             translation: TranslationCare::read(settings),
             sundry: SundryCare::read(settings),
             calendar: CalendarCare::read(settings),

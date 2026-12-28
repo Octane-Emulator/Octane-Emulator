@@ -27,6 +27,7 @@ use super::friends::{self, FriendRequest};
 use super::front::{self, FrontRequest};
 use super::furniture::{self, FurnitureRequest};
 use super::gestures::{self, GestureRequest};
+use super::guide::{self, GuideRequest};
 use super::guilds::{self, GuildRequest};
 use super::habbicon::{self, HabbiconRequest};
 use super::horses::HorseRequest;
@@ -171,6 +172,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             translation::pause_after(header),
             composer::pause_after(header),
             contest::pause_after(header),
+            guide::pause_after(header),
             earnings::pause_after(header),
             habbicon::pause_after(header),
             pets::pause_after(header),
@@ -205,6 +207,8 @@ pub enum Window {
     Composer(ComposerRequest),
     /// The competition between rooms.
     Contest(Question),
+    /// Guides, guardians, and those who need them.
+    Guide(GuideRequest),
     /// Something small that has little to do with the rest.
     Sundry(SundryRequest),
 }
@@ -228,6 +232,9 @@ impl Window {
         }
         if let Some(request) = ArcadeRequest::read(header, body)? {
             return Ok(Some(Self::Arcade(request)));
+        }
+        if let Some(request) = GuideRequest::read(header, body)? {
+            return Ok(Some(Self::Guide(request)));
         }
         if let Some(question) = contest::read(header, body)? {
             return Ok(Some(Self::Contest(question)));

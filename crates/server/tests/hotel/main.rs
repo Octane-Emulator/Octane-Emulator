@@ -62,6 +62,8 @@ mod games;
 mod gates;
 mod gestures;
 mod gifts;
+mod guide_memory;
+mod guides;
 mod guild_memory;
 mod guilds;
 mod habbicon_memory;

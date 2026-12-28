@@ -46,6 +46,7 @@ mod furniture;
 mod gestures;
 mod gifts;
 mod goals;
+mod guide;
 mod guilds;
 mod habbicons;
 mod horses;
@@ -635,6 +636,8 @@ pub struct Hotel {
     menu: Arc<[Serve]>,
     /// The animals there are.
     fauna: Fauna,
+    /// The guides and guardians on duty.
+    duty: guide::Duty,
     /// The songs that may be on a disc.
     songs: Arc<Songs>,
     /// The playlists for screens, as far as they are known.
@@ -795,6 +798,7 @@ impl Hotel {
             recycles_at: HashMap::new(),
             catalogue: Arc::new(knowledge.catalogue),
             songs: Arc::new(knowledge.songs),
+            duty: guide::Duty::new(crate::guide::Guides::new(house.guides), Moment::now()),
             playlists: Arc::default(),
             clothing: knowledge.clothing,
             achievements: knowledge.achievements,
@@ -866,6 +870,7 @@ impl Hotel {
                     self.close_events(Moment::now());
                     self.begin_day(Moment::now());
                     self.answer_calls(Moment::now());
+                    self.tend_guides(Moment::now());
                     self.tend_front(Moment::now());
                     self.keep_time(Moment::now());
                     self.count_time(Moment::now());
@@ -915,6 +920,7 @@ impl Hotel {
             .chain(self.events_at)
             .chain(self.day_ends_at)
             .chain(self.office.wakes_at(Moment::now()))
+            .chain(self.duty.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
             .chain(self.paydays.iter().map(|&(at, _)| at))
             .min();
@@ -1223,6 +1229,7 @@ impl Hotel {
             Window::Translation(request) => self.attend_translation(id, request),
             Window::Arcade(request) => self.attend_arcade(id, request),
             Window::Composer(request) => self.attend_composer(id, request, now),
+            Window::Guide(request) => self.attend_guide(id, request, now),
             Window::Contest(question) => self.attend_contest(id, question, now),
             Window::Raid(request) => self.attend_raid(id, &request, now),
             Window::Sundry(request) => self.attend_sundry(id, request, now),

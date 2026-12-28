@@ -32,6 +32,7 @@ mod friends;
 mod gates;
 mod gestures;
 mod gifts;
+mod guides;
 mod guilds;
 mod housekeeping;
 mod insignia;

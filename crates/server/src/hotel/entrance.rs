@@ -206,6 +206,7 @@ impl Hotel {
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.
     pub(super) fn check_out(&mut self, id: ConnectionId, now: Moment) {
         self.step_out(id);
+        self.leave_duty(id, now);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };

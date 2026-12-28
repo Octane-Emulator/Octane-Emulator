@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**598 of 719** headers a client may send are read.
+**612 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -29,7 +29,7 @@ for, such as wired, games and what happens by the clock.
 | hotelview | 14 | 14 |  |
 | quests | 14 | 14 |  |
 | guilds/forums | 12 | 12 |  |
-| guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
+| guides | 11 | 11 |  |
 | inventory | 10 | 10 |  |
 | furnieditor | 0 | 9 | FurniEditorBySprite, FurniEditorDelete, FurniEditorDetail, FurniEditorImportText, FurniEditorInteractions, FurniEditorRevertFurnidata and 3 more |
 | trading | 9 | 9 |  |
@@ -56,7 +56,7 @@ for, such as wired, games and what happens by the clock.
 | wiredui | 0 | 4 | WiredUIClose, WiredUIGetConfiguration, WiredUIInput, WiredUIUpdateConfiguration |
 | earnings | 3 | 3 |  |
 | floorplaneditor | 3 | 3 |  |
-| guardians | 0 | 3 | GuardianAcceptRequest, GuardianNoUpdatesWanted, GuardianVote |
+| guardians | 3 | 3 |  |
 | inventory/nickicons | 3 | 3 |  |
 | inventory/pets | 1 | 3 | GetPetRetirementPrice, RetirePet |
 | polls | 3 | 3 |  |

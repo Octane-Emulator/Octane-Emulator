@@ -185,6 +185,8 @@ pub(crate) struct Tables {
     pub(crate) effects_over: Vec<(i32, i32)>,
     /// What may be in the boxes that two people open: the colour, what the shop sells, and how likely it is.
     pub(crate) mysteries: Vec<(String, i32, i32)>,
+    /// The sessions of guides that are over.
+    pub(crate) guided: Vec<polaris_server::guide::Past>,
     /// The songs there are.
     pub(crate) songs: Vec<Song>,
     /// The competition between rooms.

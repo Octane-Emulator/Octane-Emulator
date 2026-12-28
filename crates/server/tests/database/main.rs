@@ -35,6 +35,7 @@ mod fixture;
 mod friends;
 mod front;
 mod games;
+mod guides;
 mod guilds;
 mod habbicons;
 mod housekeeping;

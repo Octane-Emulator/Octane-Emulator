@@ -206,7 +206,7 @@ impl Hotel {
         match request {
             Request::Call(call) => self.call(id, *call, now),
             Request::ReportBully(user, room) => self.report_bully(id, user, room, now),
-            Request::MayReport => self.tell(id, packet::may_report()),
+            Request::MayReport => self.ask_to_report(id, now),
             Request::OpenCalls => self.list_open_calls(id),
             Request::Withdraw => self.withdraw_calls(id, now),
             Request::Calls | Request::Appeal(_) | Request::Standing => {

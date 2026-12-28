@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1423 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1428 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1087,8 +1087,8 @@ hotel has no such achievement, or has it switched off, nothing happens.
 
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
-Not here yet: what is counted for things that are not here themselves, which are `:happyhour`, monster plants, guides and
-their quiz; the boxes of wired that
+Not here yet: what is counted for things that are not here themselves, which are `:happyhour`, monster plants and
+the quiz of guides; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
 ### What people look like and say of themselves
@@ -1267,6 +1267,29 @@ written down in one transaction. A door that stays closed is answered as well, w
 
 In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Not
 here yet: that somebody is in the builders' club is only written down. Nobody has tried it in a real client.
+
+### Guides and guardians
+
+Whoever has the tool goes on duty with it ([`guide/`](../crates/server/src/guide/mod.rs)). A guide is offered those who ask for help, for a minute each,
+until one takes them; the two talk until either has had enough, and the newcomer says whether they would recommend the guide. What became of it goes into
+`guide_tours`, which the staff's window lists. A report of a bully goes to up to five guardians, who read what was said in the room and vote; without
+enough votes more are looked for, and in the end moderators get it.
+
+`Guides` decides all of it without knowing the hotel: it is told who does what and what time it is, and answers with effects. Alarms (an offer or a call
+runs out, a round ends, more guardians are looked for) wake the hotel's thread. `golden/guides.txt` holds more than 5,000 answers of the emulator's own
+manager and handlers to it.
+
+What looks odd and is the emulator's: guardians who are busy count towards the five; whoever goes on duty again in the middle of a case can no longer vote
+in it; a guardian who lets a call run out after that case was decided loses whichever one they have been called for since; somebody who logs in again can
+report again at once.
+
+| | The emulator | Here |
+|---|---|---|
+| Which guide is asked first | whichever its table has first | whoever has been on duty longest |
+| Guardians for a case that is decided | are still looked for every three seconds, and called for nothing | are not |
+| A hotel without the settings `guardians.*` | takes 0 for each, so that a case is over at the first vote | takes what its migrations write there |
+
+Not here yet: nothing. Nobody has tried it in a real client.
 
 ### Competitions between rooms
 
@@ -1558,10 +1581,9 @@ and what was said is marked as evidence only when it really is in the log.
 | The text of a call that is longer than its column | the call is lost when the hotel restarts | is cut to what fits |
 | Whoever is at the highest step | is told nothing, since the next is not there | is told that the next is the same |
 | How somebody stands in a hotel without steps | an empty packet | nothing is sent |
-| Reporting a bully, and topics for guardians | go to guardians | are calls for help like others, since there are none yet |
 | A second call while the first is being written down | makes two | is ignored |
 
-Not here yet: guardians and helpers; the quiz about safety; and the calls that the background toner, notes, badge
+Not here yet: the quiz about safety; and the calls that the background toner, notes, badge
 displays and furniture put where there is no floor make by themselves.
 
 ## The staff's own window
