@@ -7,7 +7,7 @@ use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, Plant, VariableEntry};
+use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
 use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
 
@@ -29,6 +29,7 @@ use crate::friend::{
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
+use crate::games::table as games;
 use crate::link::{Endpoint, Networks, table as link};
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
@@ -292,6 +293,10 @@ impl Store for MySqlStore {
 
     fn keep_plant(&self, plant: ItemId, is: Option<Plant>) -> Result<(), StoreError> {
         plants::keep(&mut self.database.conn()?, plant, is)
+    }
+
+    fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError> {
+        games::keep(&mut self.database.conn()?, room, results)
     }
 
     fn playlists(&self) -> Result<Vec<(i32, String)>, StoreError> {

@@ -12,7 +12,7 @@ use polaris_game::furniture::placing::Limits as FurnitureLimits;
 use polaris_game::furniture::wired::{FormLimits, Lastings, TableLimits};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
-use polaris_game::{IdleRules, LinkRules, MusicRules, PlantRules, mystery_colour};
+use polaris_game::{BanzaiRules, IdleRules, LinkRules, MusicRules, PlantRules, mystery_colour};
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
@@ -187,6 +187,8 @@ pub struct House {
     pub youtube: YouTube,
     /// What is settled about plants.
     pub plants: PlantRules,
+    /// What tiles are worth in Battle Banzai.
+    pub banzai: BanzaiRules,
     /// What is settled about jukeboxes.
     pub music: MusicRules,
     /// For how many days somebody rents a space in a room.
@@ -312,6 +314,7 @@ impl House {
             mystery_colours: mystery_colours(settings),
             youtube: YouTube::new(Secret(settings.text("youtube.apikey", ""))),
             plants: plants(settings),
+            banzai: banzai(settings),
             music: music(settings),
             rent_days: settings.number("hotel.rentablespace.days", 7),
             pyramids_wait: settings.number("pyramids.max.delay", 18),
@@ -410,6 +413,15 @@ fn mystery_colours(settings: &Settings) -> [Option<&'static str>; 2] {
         // A name that ends with a colour is none.
         mystery_colour(colour.trim()).filter(|_| !colour.contains('_'))
     })
+}
+
+/// What tiles are worth in Battle Banzai.
+fn banzai(settings: &Settings) -> BanzaiRules {
+    BanzaiRules {
+        taking: settings.number("hotel.banzai.points.tile.steal", 0),
+        filling: settings.number("hotel.banzai.points.tile.fill", 0),
+        locking: settings.number("hotel.banzai.points.tile.lock", 1),
+    }
 }
 
 /// What is settled about plants.

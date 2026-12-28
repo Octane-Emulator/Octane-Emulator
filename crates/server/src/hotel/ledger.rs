@@ -74,6 +74,11 @@ impl Hotel {
                 self.open_parcel(visit, *naming, &item, now);
             }
             Entry::Departed(visit) => self.departed(visit, now),
+            Entry::Plays(visit, plays) => {
+                if let Some(visit) = self.visits.get_mut(&visit) {
+                    visit.plays = plays;
+                }
+            }
             Entry::JukeboxIn(jukebox) => self.find_discs(room, jukebox, now),
             Entry::DiscIn(visit, _, disc) => self.disc_in(room, visit, disc),
             Entry::DiscOut(_, disc) => self.disc_out(room, *disc),
@@ -143,6 +148,12 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 });
             }
         }
+        Entry::Scored(results) => {
+            let results = results.clone();
+            desk.note(MOVABLES, "what people have scored", move |store| {
+                store.keep_scores(room, &results)
+            });
+        }
         &Entry::Grown(plant, is) => {
             desk.note(MOVABLES, "how far a plant is", move |store| {
                 store.keep_plant(plant, is)
@@ -196,6 +207,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Hopped(..)
         | Entry::TouchedPole(_)
         | Entry::Departed(_)
+        | Entry::Plays(..)
         | Entry::Relinked(..)
         | Entry::Met(..) => {}
     }

@@ -57,7 +57,7 @@ impl<C: Client> Room<C> {
 
     /// Somebody is about to be somewhere else, which may set them free. Clients are not told what they wear
     /// then: they glow already, and are told when that is over.
-    pub(super) fn thaw_elsewhere(&mut self, who: Who) {
+    pub(in crate::room) fn thaw_elsewhere(&mut self, who: Who) {
         if let Who::Visitor(visit) = who
             && let Some(how) = self.wired.frozen.get(&visit)
             && how.ends_elsewhere
@@ -67,7 +67,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Has somebody be free to walk who has been put somewhere, unless they are held.
-    pub(super) fn free_to_walk(&mut self, who: Who) {
+    pub(in crate::room) fn free_to_walk(&mut self, who: Who) {
         let is_held = matches!(who, Who::Visitor(visit) if self.is_frozen(visit));
         if let Some(unit) = self.unit_of_mut(who) {
             unit.allow_walking(!is_held);

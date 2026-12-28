@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 762 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 785 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 950 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 953 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1005,7 +1005,7 @@ answer the same.
 **Some six hundred behaviours come down to a few questions.** The catalogue names one for every piece.
 `Kind` answers, for each, whether it can be walked on, who is offered to use it, what of its state is
 shown and what using it does; the answers are held to the emulator's for every name it knows. Most of the
-names stand for games and other machinery that is not here yet. Such a piece stands where it
+names stand for wired, for games and for other machinery that is not here yet. Such a piece stands where it
 should and can be moved, and does nothing when it is used.
 
 **What works by itself is a chore.** Dice, colour wheels, machines that hand something out and one-way
@@ -1224,6 +1224,37 @@ not. What comes with a rank (`room_effect`) is there for as long as the rank is,
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
 Not here yet: what is achieved by jumping over fences; `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; what is achieved by fireworks, by the stone, by building slopes, by working out, and by playing and buying music; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; what is achieved by striking things and breaking them; what is achieved by using a hopper for a costume and by leaving notes and getting them; games; and what is not said to be here already, of which each piece stands where it should and does nothing.
+
+## Games
+
+`room/games/` of `game` has the games people play in teams. What they have in common is in `mod.rs` and `side.rs`: who is in which
+team, what they have scored, and whether a round is going on. Clocks (`clock.rs`) begin and end the rounds of every game a room
+has. Battle Banzai is in `banzai.rs`, what a team closes in on the field in `field.rs`, the puck in `ball.rs` and its teleporters
+in `hop.rs`.
+
+**A room can be woken between its cycles.** A puck takes a step every 150 ms, and a cycle is 500 ms. `room/timetable.rs` holds
+what a room is to do at which thousandth of a second. A worker asks a room when the next thing is due (`Room::due`), and wakes it
+then (`Room::reach`) if that is before the next cycle. A room without anything on its timetable costs nothing by it. What
+is due does not wait for the cycle nor hold it up, and it is done in the order of its time even if the worker was late.
+
+**Whoever plays is known to be playing.** The room says so to the hotel (`Entry::Plays`), which lets nobody change their effect
+meanwhile: that is the colour of their team. They speak in the bubble of their team as well. What everybody has scored is
+written into `room_game_scores` once a round is over.
+
+| | Emulator | Here |
+|---|---|---|
+| A puck with nowhere to go | is asked where it goes until the thread gives up | lies still where it is |
+| The tiles of Battle Banzai | are gone through by a pool of threads, whose size and queue are settings | are gone through at once; those settings are not read |
+| What is planned for a clock, a round or a puck | is a task each in the hotel's scheduler | is on the timetable of the room, and gone with it |
+
+All of this was read from the Java and tested, not compared with the emulator's own classes, and nobody has played it in a client.
+
+Not here yet: Freeze, football, and the fields for tag, ice and roller skates; what is achieved by playing (`GamePlayed`,
+`GameAuthorExperience`, `GamePlayerExperience`, `BattleBallPlayer`, `BattleBallWinner`, `BattleBallTilesLocked`). The boxes of wired for
+games are for whoever does the next part of wired: those that put people in teams, give them points and set clocks, those
+that go off when a round begins or ends, somebody scores or a clock comes to a time, the game that wired has of its own,
+and the boards with the best scores. A clock begins a round in `begin_games`, ends it in `end_games`, and wired reads and
+sets scores through `standing` and `set_team_total`.
 
 ## Talking
 
@@ -1518,7 +1549,7 @@ people there are and what time it is where the room is: boxes read all of it as 
 Nobody keeps these. `variables/facts/` works out what is so when it is asked, and changing one does what it says, so
 that a piece goes to the column it is given, or somebody has rights in the room. What they are called, and which can be
 given, asked for or changed, is in `built_in.rs` in `furniture/wired/variable/`. Those for things this hotel does not
-have yet, such as games, chests or trades, are on the client's list, and nothing has them.
+have yet, such as chests or trades, are on the client's list, and nothing has them.
 
 **More is worked out of a variable by the boxes beside it.** One says at how many points somebody gets to which level, one
 takes a time apart into years, hours and the rest, and one says what numbers are called. Levels and parts of a time are
@@ -1718,12 +1749,11 @@ and were told the same, but for the order within one packet, and this:
 
 The box that switches the dimmer came later, and was compared with what the emulator's class writes for it.
 
-Not here yet: what variables say of games, teams, chests, clocks, and of a throw on its way, for none of these are
-here; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
+Not here yet: what variables say of chests, clocks, and of a throw on its way; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
 but are not read for them yet; and how much one can see through something, which wired can set. Variables that stand for others, and those
 that are drawn beside who has them; looking into variables and tables in the creator tools, and having them copied with a room. The button that has
 other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
-which comes with the creator tools; finding whoever is in a team, or by a gesture they have just made; what bots, games,
+which comes with the creator tools; finding whoever has just made some gesture; what bots, games,
 scores, rewards and chests do; names in messages for lists; hiding the boxes of a room; and the menu for who may look into
 them, which goes by what the database says.
 

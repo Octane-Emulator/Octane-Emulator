@@ -19,6 +19,7 @@ pub mod wired;
 mod arrangement;
 mod crest;
 mod definition;
+mod dial;
 mod dimmer;
 mod facing;
 mod furnished;
@@ -32,6 +33,7 @@ mod totem;
 pub use arrangement::Arrangement;
 pub use crest::{Crest, CrestLook};
 pub use definition::{Definition, Mount};
+pub use dial::Dial;
 pub use dimmer::{Light, Lights};
 pub use facing::{Drawing, Facings};
 pub use furnished::FurnishedFloor;
@@ -40,8 +42,8 @@ pub use item::{
     FloorItem, Growth, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace,
 };
 pub use kind::{
-    Conduct, Crackable, Footing, Gate, Goods, Helper, Kind, Nature, Noticed, PetFixture, Reach,
-    Rule, Shown, Teleporter, Tread, Usage, Yields,
+    Banzai, Clock, Conduct, Crackable, Footing, Gate, Goods, Helper, Kind, Nature, Noticed,
+    PetFixture, Reach, Rule, Shown, TeamColour, Teleporter, Tread, Usage, Yields,
 };
 pub use parcel::{Figure, Parcel, rarity, seeded};
 pub use service::{Cracks, Membership, Service, Shuffle};

@@ -9,7 +9,7 @@ use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
 use polaris_game::{
-    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
+    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position, Results,
     TableEntry, VariableEntry,
 };
 use polaris_server::account::{Account, Ban, Ranks};
@@ -143,6 +143,8 @@ pub(crate) struct Tables {
     pub(crate) plants: HashMap<ItemId, Plant>,
     /// The playlists for screens.
     pub(crate) playlists: Vec<(i32, String)>,
+    /// What people have scored in games, by room.
+    pub(crate) scores: Vec<(i32, Results)>,
     /// The jukebox of each room.
     pub(crate) music: HashMap<i32, Pause>,
     /// Which discs are in which jukebox.
@@ -838,6 +840,11 @@ impl Store for Memory {
             Some(is) => tables.plants.insert(plant, is),
             None => tables.plants.remove(&plant),
         };
+        Ok(())
+    }
+
+    fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError> {
+        self.tables()?.scores.push((room, results.clone()));
         Ok(())
     }
 

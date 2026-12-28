@@ -11,6 +11,7 @@ mod cracking;
 mod curios;
 mod dimmers;
 mod echoes;
+mod games;
 mod gates;
 mod heavy;
 mod hoppers;

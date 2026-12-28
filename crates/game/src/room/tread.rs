@@ -139,6 +139,7 @@ impl<C: Client> Room<C> {
             Tread::Serve => self.offer_later(who, id),
             Tread::Gate(_) => self.open_gate(who, id),
         }
+        self.play_on(who, id);
     }
 
     /// Somebody wears the effect of something for as long as they are on it, and it is down.

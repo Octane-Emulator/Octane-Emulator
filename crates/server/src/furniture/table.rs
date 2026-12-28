@@ -6,8 +6,8 @@ use std::sync::Arc;
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, TxOpts, params};
 use polaris_game::furniture::{
-    Cracks, Crest, CrestLook, Drawing, Kind, Lights, Limited, Membership, Mount, Nature, Parcel,
-    Record, Service, Shuffle, Spot,
+    Cracks, Crest, CrestLook, Dial, Drawing, Kind, Lights, Limited, Membership, Mount, Nature,
+    Parcel, Record, Service, Shuffle, Spot,
 };
 use polaris_game::{Definition, Item, ItemId, Lease};
 use polaris_persistence::Prepared;
@@ -523,6 +523,11 @@ fn article(
                 attire: attire(id, &name, &details),
                 grows: plants.get(&name.to_lowercase()).copied(),
                 parcel: Parcel::of(&name, &details),
+                times: if behaviour.eq_ignore_ascii_case("game_timer") {
+                    Dial::times(&details)
+                } else {
+                    Vec::new()
+                },
                 burns_for: if behaviour.eq_ignore_ascii_case("fireworks") {
                     details.parse().unwrap_or(BURNS_FOR)
                 } else {

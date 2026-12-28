@@ -869,6 +869,16 @@ CREATE TABLE `room_furni_wired_variables` (
   KEY `idx_room_furni_wired_variables_furni` (`furni_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `room_game_scores` (
+  `room_id` int(11) NOT NULL,
+  `game_start_timestamp` int(11) NOT NULL,
+  `game_name` varchar(64) NOT NULL DEFAULT '',
+  `user_id` int(11) NOT NULL,
+  `team_id` int(11) NOT NULL,
+  `score` int(11) NOT NULL,
+  `team_score` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_models` (
   `name` varchar(100) NOT NULL,
   `door_x` int(11) NOT NULL,

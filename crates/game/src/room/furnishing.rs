@@ -98,6 +98,7 @@ impl<C: Client> Room<C> {
         if item.definition.kind.conduct == Conduct::Explode {
             LOADED.clone_into(&mut item.state);
         }
+        self.set_up(&mut item);
         let placed = FloorItem {
             item,
             position,
@@ -309,6 +310,7 @@ impl<C: Client> Room<C> {
         self.spending.retain(|&other| other != id);
         self.stop_work(id);
         self.take_fence_down(id);
+        self.take_out_of_play(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.stir(&taken.item);
             if floats(&taken.item) {
@@ -393,6 +395,7 @@ impl<C: Client> Room<C> {
                 self.rollers.forget(id);
                 self.cracked.retain(|cracked| cracked.item != id);
                 self.stop_work(id);
+                self.take_out_of_play(id);
                 if let Some(mut item) = self.ground.arrangement.take(id) {
                     squares.extend(item.footprint());
                     self.taken_from_under(&item);
@@ -444,10 +447,10 @@ impl<C: Client> Room<C> {
     /// Somebody uses something, and says which of the things it does.
     pub(super) fn use_at(&mut self, visit: VisitId, id: ItemId, place: i32) {
         let item = self.ground.arrangement.item(id);
-        if item.is_some_and(|item| item.definition.kind.nature == Nature::Jukebox) {
-            self.use_jukebox(visit, id, place);
-        } else {
-            self.use_item(visit, id);
+        match item.map(|item| item.definition.kind.nature) {
+            Some(Nature::Jukebox) => self.use_jukebox(visit, id, place),
+            Some(Nature::Clock(_)) => self.use_clock(visit, id, place),
+            _ => self.use_item(visit, id),
         }
     }
 
@@ -515,6 +518,7 @@ impl<C: Client> Room<C> {
         if has_rights && let Some(used) = self.ground.arrangement.floor_item(id).cloned() {
             self.use_floor_item(visit, used);
         }
+        self.hit(visit, id);
         if conduct == Some(Conduct::PressFromAfar) {
             self.press_from_afar(visit, id);
         }

@@ -44,6 +44,11 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Odd behaviour is often what the emulator does.** Whoever stops at the bar of a fence is only sent on if the square beyond is
   no part of the fence. Read the Java twice before tidying it.
 
+- **Plan by the time a thing was due, not by when it is done.** A puck whose next step was counted from when the last one was
+  taken falls behind with every late cycle. The timetable sets its clock to each thing's own time while that is done.
+- **A test of what happens between cycles has to ask the room as a worker does.** Calling `tick` alone runs all of it at the
+  end of the cycle, and hides the order. `cycle` in `tests/suite/room/games.rs` asks `due` and calls `reach` first.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

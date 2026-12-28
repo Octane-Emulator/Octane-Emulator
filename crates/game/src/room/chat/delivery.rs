@@ -82,6 +82,10 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        if let Some(bubble) = self.team_bubble(visit) {
+            line.bubble = bubble;
+        }
+
         // Bots are asked for things in words the room may not like.
         let said = line.text.clone();
         let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;

@@ -30,6 +30,7 @@ mod forum_memory;
 mod forums;
 mod friends;
 mod furniture;
+mod games;
 mod gates;
 mod gifts;
 mod guild_memory;

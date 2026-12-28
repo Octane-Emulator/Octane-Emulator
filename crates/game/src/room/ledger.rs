@@ -6,6 +6,7 @@ use super::adorning::Objection;
 use super::bot::BotEntry;
 use super::cracking::Broken;
 use super::curios::Endowment;
+use super::games::Results;
 use super::letting::Space;
 use super::mystery::Pair;
 use super::pet::PetEntry;
@@ -103,6 +104,10 @@ pub enum Entry {
     JukeboxOut,
     /// The room closes. This disc plays, and is as many milliseconds along.
     Played(Option<(ItemId, u32)>),
+    /// Somebody has come to be in a team of a game, or is not any more.
+    Plays(VisitId, bool),
+    /// A round of a game is over.
+    Scored(Results),
     /// This is how far a plant is. `None` when it is no plant in the room any more.
     Grown(ItemId, Option<Plant>),
     /// These were taken out all at once, and are back with their owner: they all have the same.

@@ -123,6 +123,14 @@ impl Hotel {
     /// Somebody does something with an effect they have.
     pub(super) fn with_effect(&mut self, id: ConnectionId, request: EffectRequest, now: Moment) {
         self.end_effects(now);
+        // Whoever plays wears the effect of their team.
+        let plays = self
+            .visits
+            .values()
+            .any(|visit| visit.id == id && visit.plays);
+        if plays && !matches!(request, EffectRequest::Begin(_)) {
+            return;
+        }
         let Some(guest) = self.guest_mut(id) else {
             return;
         };

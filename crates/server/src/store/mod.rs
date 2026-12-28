@@ -18,7 +18,7 @@ use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, Plant, VariableEntry};
+use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
@@ -262,6 +262,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn keep_plant(&self, plant: ItemId, is: Option<Plant>) -> Result<(), StoreError>;
+
+    /// Writes down what everybody has scored in a round of a game.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError>;
 
     /// Which playlists there are, each with the number of the sort of screen, or of the one screen, it is for.
     ///

@@ -47,6 +47,7 @@ mod curios;
 mod dimming;
 mod fence;
 mod furnishing;
+mod games;
 mod gate;
 mod gift;
 mod ground;
@@ -72,6 +73,7 @@ mod snares;
 mod spending;
 mod sticking;
 mod survey;
+mod timetable;
 mod tread;
 mod visitor;
 mod wired;
@@ -79,6 +81,7 @@ mod wired;
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
@@ -94,6 +97,7 @@ pub use command::{Arrival, Command, Placement, Purpose};
 pub use cracking::Broken;
 pub use curios::Endowment;
 pub use dimming::Dimming;
+pub use games::{BanzaiRules, Results, Score};
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
@@ -177,6 +181,8 @@ pub struct Settings {
     pub music: MusicRules,
     /// What is settled about plants.
     pub plants: PlantRules,
+    /// What tiles are worth in Battle Banzai.
+    pub banzai: BanzaiRules,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -212,6 +218,7 @@ impl Default for Settings {
             gear: Arc::default(),
             music: MusicRules::default(),
             plants: PlantRules::default(),
+            banzai: BanzaiRules::default(),
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -268,6 +275,9 @@ pub struct Room<C> {
     /// Who is on their way through a teleporter.
     journeys: Vec<journey::Journey>,
     fences: fence::Fences,
+    games: games::Games,
+    /// What is to be done at some moment that need not be the beginning of a cycle.
+    timetable: timetable::Timetable,
     /// What is told of people at the end of the cycle, after where everybody is, each by itself.
     afterwards: Vec<StatusRecord>,
     /// How long until the pets are written down again.
@@ -330,12 +340,15 @@ impl<C: Client> Room<C> {
             passages: Vec::new(),
             journeys: Vec::new(),
             fences: fence::Fences::default(),
+            games: games::Games::default(),
+            timetable: timetable::Timetable::default(),
             afterwards: Vec::new(),
             pets_due: Countdown::of(WRITE_DOWN_EVERY),
             next_unit: 0,
             empty_cycles: 0,
         };
         room.settle_water();
+        room.open_banzai_gates();
         room
     }
 
@@ -687,6 +700,7 @@ impl<C: Client> Room<C> {
             if let Some(packet) = self.sound(packet::user_removed(visitor.unit.id())) {
                 self.broadcast(&packet);
             }
+            self.leave_the_team(&visitor);
             if why.shows_hotel_view()
                 && let Some(packet) = self.sound(packet::hotel_view())
             {
@@ -793,6 +807,14 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
 
     fn id(&self) -> RoomId {
         self.id
+    }
+
+    fn reach(&mut self, into_cycle: Duration) {
+        self.catch_up_with(into_cycle);
+    }
+
+    fn due(&self) -> Option<Duration> {
+        self.due_in_cycle()
     }
 
     fn apply(&mut self, command: Self::Command) {
@@ -909,6 +931,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.burst_gifts(cycles);
         self.run_cracks(cycles);
         self.run_chores(cycles);
+        self.keep_time(cycles);
         self.run_snares(cycles);
         self.run_shots(cycles);
         self.run_mysteries(cycles);
@@ -945,6 +968,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         if self.empty_cycles > EMPTY_CYCLES {
             self.write_down_pets();
             self.write_down_music();
+            self.put_games_away();
             Next::Close
         } else {
             Next::Run

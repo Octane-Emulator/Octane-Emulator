@@ -231,6 +231,25 @@ fn of_music(header: u16, body: &mut PacketReader<'_>) -> String {
     }
 }
 
+/// Somebody says something.
+fn said(header: u16, body: &mut PacketReader<'_>) -> String {
+    let manner = match header {
+        1036 => "shouts",
+        1446 => "says",
+        _ => "whispers",
+    };
+    let unit = body.read_i32().unwrap();
+    let said = body.read_string().unwrap().into_owned();
+    let [_, bubble] = std::array::from_fn(|_| body.read_i32().unwrap());
+    // Teams speak in bubbles of their own.
+    let of_team = if bubble < 130 {
+        String::new()
+    } else {
+        format!(" in bubble {bubble}")
+    };
+    format!("{unit} {manner} {said}{of_team}")
+}
+
 /// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
@@ -308,15 +327,7 @@ fn in_words(packet: &Packet) -> String {
             body.read_bytes(8).unwrap();
             format!("named {}", body.read_string().unwrap())
         }
-        header @ (1036 | 1446 | 2704) => {
-            let manner = match header {
-                1036 => "shouts",
-                1446 => "says",
-                _ => "whispers",
-            };
-            let unit = body.read_i32().unwrap();
-            format!("{unit} {manner} {}", body.read_string().unwrap())
-        }
+        header @ (1036 | 1446 | 2704) => said(header, &mut body),
         header @ (1167 | 1474 | 1631 | 2233) => {
             let what = match header {
                 1167 => "wears",
@@ -480,6 +491,15 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             .collect::<Vec<_>>()
             .join(", "),
         9493 => format!("opens link {}", body.read_i32().unwrap()),
+        448 => {
+            let plays = body.read_bool().unwrap();
+            format!("you {}", if plays { "play" } else { "play no more" })
+        }
+        2547 => {
+            let id = body.read_string().unwrap().into_owned();
+            body.read_i32().unwrap();
+            format!("item {id} says {}", body.read_string().unwrap())
+        }
         1451 => format!("{} are picked up at once", body.read_i32().unwrap()),
         _ => of_boxes(header, body),
     }

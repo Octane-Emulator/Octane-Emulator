@@ -21,6 +21,7 @@ mod effects;
 mod estate;
 mod fixture;
 mod friends;
+mod games;
 mod guilds;
 mod housekeeping;
 mod letters;

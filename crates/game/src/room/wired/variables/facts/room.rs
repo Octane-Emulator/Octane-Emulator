@@ -3,6 +3,7 @@
 use jiff::civil::Date;
 use jiff::{Timestamp, ZonedDateTime};
 
+use crate::furniture::TeamColour;
 use crate::room::Room;
 use crate::room::visitor::Client;
 
@@ -10,6 +11,22 @@ use crate::room::visitor::Client;
 /// which is in that year.
 fn week_of(date: Date) -> i32 {
     date.iso_week_date().week().into()
+}
+
+/// The team a name begins with.
+fn team(name: &str) -> Option<TeamColour> {
+    Some(match name.strip_prefix("@team_")? {
+        "red" => TeamColour::Red,
+        "green" => TeamColour::Green,
+        "blue" => TeamColour::Blue,
+        "yellow" => TeamColour::Yellow,
+        _ => return None,
+    })
+}
+
+/// The team whose score this is the name of.
+pub(super) fn scored_by(name: &str) -> Option<TeamColour> {
+    team(name.strip_suffix("_score")?)
 }
 
 impl<C: Client> Room<C> {
@@ -24,18 +41,29 @@ impl<C: Client> Room<C> {
         let count = |many: usize| i32::try_from(many).unwrap_or(i32::MAX);
         let arrangement = &self.ground.arrangement;
         Some(match name {
-            "@furni_count" => count(arrangement.floor_items().count() + arrangement.wall_items().count()),
+            "@furni_count" => {
+                count(arrangement.floor_items().count() + arrangement.wall_items().count())
+            }
             "@user_count" => count(self.visitors.len()),
             "@wired_timer" => i32::try_from(self.wired.elapsed()).unwrap_or(i32::MAX),
-            // Nobody plays anything here yet.
-            "@team_red_score" | "@team_green_score" | "@team_blue_score" | "@team_yellow_score"
-            | "@team_red_size" | "@team_green_size" | "@team_blue_size" | "@team_yellow_size"
             // The client sees to what time it is where it is.
-            | "@timezone_client" => 0,
+            "@timezone_client" => 0,
             "@room_id" => self.id.get(),
             "@group_id" => self.settings.group,
-            name => return self.fact_of_time(name),
+            name => {
+                let team = self.fact_of_team(name);
+                return team.or_else(|| self.fact_of_time(name));
+            }
         })
+    }
+
+    /// The score of a team of the game the room has, or how many are in it.
+    fn fact_of_team(&self, name: &str) -> Option<i32> {
+        if let Some(colour) = scored_by(name) {
+            return Some(self.standing(colour).0);
+        }
+        let colour = team(name.strip_suffix("_size")?)?;
+        i32::try_from(self.standing(colour).1).ok()
     }
 
     fn fact_of_time(&self, name: &str) -> Option<i32> {

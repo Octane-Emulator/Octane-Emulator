@@ -100,6 +100,7 @@ impl<C: Client> Room<C> {
             "@effect_id" | "@dance" | "@handitem_id" | "@favourite_group_id" => {
                 number().is_some_and(|number| number > 0)
             }
+            "@team_score" => team(self.bearing_of(who).effect()).is_some(),
             "@sign" => {
                 let unit = self.unit_of(who);
                 unit.is_some_and(|unit| unit.status(Status::Sign).is_some())
@@ -143,6 +144,10 @@ impl<C: Client> Room<C> {
             "@is_frozen" => Some(visitor.is_some_and(|v| self.is_frozen(v.visit)).into()),
             "@is_idle" => is_so(&|visitor| visitor.idleness.is_asleep()),
             "@effect_id" => Some(bearing.effect()),
+            "@team_score" => {
+                let team = visitor.and_then(|visitor| self.team_of(visitor.visit))?;
+                Some(self.standing(team).0)
+            }
             "@team_color" => team(bearing.effect()).map(|(colour, _)| colour),
             "@team_type" => team(bearing.effect()).map(|(_, game)| game),
             "@sign" => Some(

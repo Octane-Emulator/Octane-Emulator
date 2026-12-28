@@ -42,6 +42,7 @@ pub mod date;
 pub mod effect;
 pub mod friend;
 pub mod furniture;
+pub mod games;
 pub mod guild;
 pub mod hotel;
 pub mod house;

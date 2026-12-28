@@ -1,6 +1,7 @@
 //! Changing what is so of somebody, or of some furniture, by changing the number of it.
 
 use super::furniture::ways;
+use super::room::scored_by;
 use crate::floor::{Direction, Position};
 use crate::furniture::wired::{Holder, Moments, Origins, Variable};
 use crate::furniture::{ItemId, Nature};
@@ -111,8 +112,14 @@ impl<C: Client> Room<C> {
                     self.tell_of_fact(Some(who), None, name, before, after);
                 }
             }
-            // No game is played here yet whose scores these could be.
-            Target::Lasting(Keeper::Room) | Target::Occasion => {}
+            Target::Lasting(Keeper::Room) => {
+                let before = self.fact_of_room(name);
+                if scored_by(name).is_some_and(|team| self.set_team_total(team, number)) {
+                    let after = self.fact_of_room(name);
+                    self.tell_of_fact(None, None, name, before, after);
+                }
+            }
+            Target::Occasion => {}
         }
     }
 
@@ -138,10 +145,10 @@ impl<C: Client> Room<C> {
             table: None,
             origin: Origins::WIRED,
             variable: Variable::BuiltIn(name.to_owned()),
-            holder: if item.is_some() {
-                Holder::Furni
-            } else {
-                Holder::User
+            holder: match (who, item) {
+                (_, Some(_)) => Holder::Furni,
+                (Some(_), None) => Holder::User,
+                (None, None) => Holder::Room,
             },
             became,
             numbers: (before, after),
@@ -221,6 +228,13 @@ impl<C: Client> Room<C> {
             COLUMN => go(square(number, at.y.into())),
             ROW => go(square(at.x.into(), number)),
             "@position" => go(unpacked(number)),
+            "@team_score" => match who {
+                Who::Visitor(visit) => {
+                    let team = self.team_of(visit);
+                    team.is_some_and(|team| self.set_team_total(team, number))
+                }
+                Who::Bot(_) | Who::Pet(_) => false,
+            },
             "@direction" => {
                 let way = Direction::from_rotation(if number < 0 { 0 } else { number });
                 self.turn_at_once(who, way);

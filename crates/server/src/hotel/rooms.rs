@@ -143,6 +143,8 @@ pub(super) struct Visit {
     pub(super) room: i32,
     /// When they came, in seconds since 1970.
     since: i64,
+    /// Whether they are in a team of a game there.
+    pub(super) plays: bool,
 }
 
 /// A room people are in, as far as the hotel has to know of it.
@@ -625,6 +627,7 @@ impl Hotel {
                 user,
                 room: room.id,
                 since: came_at,
+                plays: false,
             },
         );
         let place = room.id;
@@ -1036,6 +1039,7 @@ fn settings(
         pyramids_wait: house.pyramids_wait,
         music: house.music,
         plants: house.plants,
+        banzai: house.banzai,
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {

@@ -31,6 +31,8 @@ pub struct Service {
     pub attire: Option<Attire>,
     /// How often it grows, and the state it has once it is dead, if it is a plant of which that is known.
     pub grows: Option<(i32, i32)>,
+    /// The times it can be set to, in seconds and the shortest first, if it is a clock.
+    pub times: Vec<i32>,
 }
 
 /// What it takes to break something, and what is in it.

@@ -263,6 +263,8 @@ impl Hotel {
             | Entry::DiscIn(..)
             | Entry::DiscOut(..)
             | Entry::Played(_)
+            | Entry::Plays(..)
+            | Entry::Scored(_)
             | Entry::Awake(..)
             | Entry::Met(..)
             | Entry::Wired(..)

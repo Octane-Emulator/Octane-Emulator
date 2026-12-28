@@ -27,6 +27,7 @@ const SHOUT: Header = Header::new(1036);
 const EFFECT: Header = Header::new(1167);
 const FLOOR_MODEL: Header = Header::new(1301);
 const TALK: Header = Header::new(1446);
+const IS_PLAYING: Header = Header::new(448);
 const HAND_ITEM: Header = Header::new(1474);
 const HANDED: Header = Header::new(354);
 const BOT_SETTING: Header = Header::new(1618);
@@ -683,6 +684,17 @@ pub fn leapt(
     packet.write_i32(unit);
     packet.write_string(&height::text(from_height))?;
     packet.write_string(&height::text(to_height))?;
+    Packet::seal(packet)
+}
+
+/// Whether somebody is in a team of a game now, for them alone.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one byte.
+pub fn is_playing(is_playing: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(IS_PLAYING, 1);
+    packet.write_bool(is_playing);
     Packet::seal(packet)
 }
 
