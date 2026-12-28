@@ -50,6 +50,7 @@ mod polls;
 mod profile;
 mod promises;
 mod quests;
+mod raids;
 mod recycler;
 mod regime;
 mod screen;

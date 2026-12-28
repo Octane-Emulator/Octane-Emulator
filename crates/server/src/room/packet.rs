@@ -37,6 +37,8 @@ pub enum Refusal {
     Banned,
     /// The owner has blocked them.
     Blocked,
+    /// There is a raid, and they may be part of it.
+    Raided,
 }
 
 /// Tells somebody why they cannot come in.
@@ -48,6 +50,7 @@ pub fn refused(why: Refusal) -> Result<Packet, WriteError> {
     let (number, detail) = match why {
         Refusal::Full => (1, ""),
         Refusal::FriendsOnly => (2, "friends_only"),
+        Refusal::Raided => (2, ""),
         Refusal::Banned => (4, ""),
         Refusal::Blocked => (5, ""),
     };

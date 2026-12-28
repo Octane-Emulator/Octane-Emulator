@@ -48,6 +48,7 @@ use crate::newcomer::NewcomerCare;
 use crate::pet::PetCare;
 use crate::profile::ProfileCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
+use crate::raid::RaidCare;
 use crate::rcon::RconCare;
 use crate::reception::ReceptionCare;
 use crate::reception::care::Secret;
@@ -221,6 +222,8 @@ pub struct House {
     pub front: Box<FrontCare>,
     /// The window in which people collect what they have earned.
     pub earnings: Arc<EarningsCare>,
+    /// How rooms look out for raids.
+    pub raids: RaidCare,
     /// Small things that have little to do with each other.
     pub sundry: SundryCare,
     /// The calendar with doors.
@@ -423,6 +426,7 @@ impl House {
             mentions: MentionCare::read(settings),
             front: Box::new(FrontCare::read(settings)),
             earnings: Arc::new(EarningsCare::read(settings)),
+            raids: RaidCare::read(settings),
             sundry: SundryCare::read(settings),
             calendar: CalendarCare::read(settings),
             customs: Customs::read(settings),

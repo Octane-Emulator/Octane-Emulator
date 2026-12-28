@@ -43,6 +43,7 @@ mod polls;
 mod profile;
 mod promises;
 mod quests;
+mod raid;
 mod recycler;
 mod regime;
 mod request;
@@ -106,10 +107,11 @@ pub use pets::PetRequest;
 pub use polls::PollRequest;
 pub use profile::{Preference, ProfileRequest};
 pub use quests::QuestRequest;
+pub use raid::RaidRequest;
 pub use recycler::RecyclerRequest;
 pub use regime::RegimeRequest;
 use request::pause_after;
-pub use request::{ENTRY_BURST, PONG, Request};
+pub use request::{ENTRY_BURST, PONG, Request, Window};
 pub use screens::ScreenRequest;
 pub use shop::{ShopRequest, Wish, Wrap};
 pub use soundboard::SoundRequest;
@@ -231,6 +233,8 @@ pub(crate) struct Guest {
     pub(crate) came_at: i64,
     /// The rooms they have been in since.
     pub(crate) been_in: HashSet<i32>,
+    /// Whether they were new to the room they are going to, or are in.
+    pub(crate) is_first_visit: bool,
 }
 
 impl Guest {
@@ -268,6 +272,7 @@ impl Guest {
             club_told_at: 0,
             came_at: 0,
             been_in: HashSet::new(),
+            is_first_visit: false,
         }
     }
 

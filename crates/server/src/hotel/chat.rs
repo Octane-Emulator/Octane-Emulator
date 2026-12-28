@@ -84,6 +84,11 @@ impl Hotel {
         if self.open.get(&room).is_some_and(|open| open.crowd > 1) {
             self.strive(entry.from, Goal::Talk, now);
         }
+        // What somebody says counts even if they are muted, as in the emulator.
+        if !wording.text.is_empty() && self.raids_with_words(id, now) {
+            self.write_down_said(entry);
+            return;
+        }
         if self.is_hushed(id) {
             self.write_down_said(entry);
             self.act(id, Command::SayNothing);

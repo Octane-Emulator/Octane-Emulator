@@ -37,6 +37,8 @@ use crate::house::House;
 use crate::knowledge::Texts;
 use crate::link::{self, Networks};
 use crate::newcomer::pointer;
+use crate::raid::Guard;
+use crate::raid::packet::may_protect;
 use crate::room::door::{self, Turned};
 use crate::room::occupant::Occupant;
 use crate::room::packet::{self, Occasion, Refusal};
@@ -109,6 +111,8 @@ pub struct Finding {
     pub standing: Standing,
     /// Who has rights in it, for an owner who is going there.
     pub right_holders: Option<Vec<Named>>,
+    /// How it is protected and when it was last raided, for somebody who is going there.
+    pub guard: Option<(Guard, i32)>,
 }
 
 /// What came of looking a room up. `None` is none.
@@ -245,6 +249,7 @@ impl Hotel {
         let user = guest.account.id;
         let is_visit = matches!(lookup, Lookup::Visit { .. });
         let owns_any = guest.account.rank.holds(OWNS_ANY_ROOM);
+        let looks_out = is_visit && self.house.raids.is_on;
         self.desk.ask(
             key(user),
             move |store| {
@@ -258,6 +263,7 @@ impl Hotel {
                     right_holders: is_owners_visit
                         .then(|| store.right_holders(room))
                         .transpose()?,
+                    guard: looks_out.then(|| store.guard_of(room)).transpose()?,
                 })))
             },
             move |found| Message::RoomFound { id, lookup, found },
@@ -390,6 +396,7 @@ impl Hotel {
             room,
             standing,
             right_holders,
+            guard,
         } = *found;
         let is_invited = invitation.is_some_and(|to| to.room == room.id && now.instant < to.until);
 
@@ -430,6 +437,9 @@ impl Hotel {
         }
         self.wait_no_longer(id, room.id, now);
         self.tell(id, packet::doorbell_done(room.id, ""));
+        if !self.is_no_raider(id, (&room, standing), guard, now) {
+            return;
+        }
         if !self.finds_place(id, &room, squeezes_in, now) {
             // The emulator forgets for what they wait, so that they can only do so to the end.
             if is_by_bell && let Some(guest) = self.guest_mut(id) {
@@ -665,7 +675,7 @@ impl Hotel {
         // Where they may not hurry they stop doing so, for good.
         guest.walks_fast &= command::may(&guest.account.rank, "cmd_fastwalk", rights);
 
-        let is_new_to_them = guest.been_in.insert(room.id) && room.owner_id != user;
+        let is_new_to_them = guest.is_first_visit && room.owner_id != user;
 
         let by = guest.comes_by.take().filter(|(to, _)| *to == room.id);
         // What they have on by a command goes before what they have.
@@ -695,7 +705,7 @@ impl Hotel {
                 &self.soundboard,
                 &self.texts,
                 &mut guest.account,
-                open,
+                (open, self.house.raids.is_on),
                 rights,
             ),
             client: Occupant::new(visit, outbound, self.inbox.clone()),
@@ -813,6 +823,7 @@ impl Hotel {
             return;
         };
         self.census.count_rooms(self.open.len());
+        self.watch_no_longer(room, now);
         self.commons.empty(room, now);
         self.commons
             .forget_tables(|room| self.open.contains_key(&room));
@@ -1139,7 +1150,7 @@ fn afterword(
     soundboard: &Soundboard,
     texts: &Texts,
     account: &mut Account,
-    open: &OpenRoom,
+    (open, looks_out): (&OpenRoom, bool),
     rights: Rights,
 ) -> Vec<Packet> {
     let pads = soundboard.settings_for(&account.rank, open.record.soundboard);
@@ -1150,7 +1161,10 @@ fn afterword(
         let words = texts.say(&format!("nux.step.{step}"), "");
         follow(&pointer(sight, &words)).ok()
     });
-    pads.into_iter().chain(sight).collect()
+    let room = open.record.id;
+    let button = looks_out.then(|| may_protect(room, rights == Rights::Owner));
+    let button = button.and_then(Result::ok);
+    pads.into_iter().chain(button).chain(sight).collect()
 }
 
 /// What somebody is told once the room has been described to them.

@@ -44,6 +44,7 @@ use super::polls::{self, PollRequest};
 use super::profile::{self, ProfileRequest};
 use super::promises;
 use super::quests::QuestRequest;
+use super::raid::{self, RaidRequest};
 use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
@@ -159,6 +160,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             front::pause_after(header),
             calendar::pause_after(header),
             sundry::pause_after(header),
+            raid::pause_after(header),
             earnings::pause_after(header),
             habbicon::pause_after(header),
             pets::pause_after(header),
@@ -173,6 +175,34 @@ fn first<const COUNT: usize>(pauses: [Option<Duration>; COUNT]) -> Option<Durati
 
 /// A square that is on no floor.
 pub(super) const NOWHERE: Position = Position::new(u16::MAX, u16::MAX);
+
+/// Something about one of the windows that stand by themselves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Window {
+    /// The calendar with doors.
+    Calendar(CalendarRequest),
+    /// What somebody has earned.
+    Earnings(EarningsRequest),
+    /// The protection of a room.
+    Raid(RaidRequest),
+    /// Something small that has little to do with the rest.
+    Sundry(SundryRequest),
+}
+
+impl Window {
+    fn read(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Self>, ReadError> {
+        if let Some(request) = CalendarRequest::read(header, body)? {
+            return Ok(Some(Self::Calendar(request)));
+        }
+        if let Some(request) = EarningsRequest::read(header, body)? {
+            return Ok(Some(Self::Earnings(request)));
+        }
+        if let Some(request) = RaidRequest::read(header, body)? {
+            return Ok(Some(Self::Raid(request)));
+        }
+        Ok(SundryRequest::read(header, body)?.map(Self::Sundry))
+    }
+}
 
 /// Something a client asks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -254,12 +284,8 @@ pub enum Request {
     Mention(MentionRequest),
     /// Something about what people see who are in no room.
     Front(FrontRequest),
-    /// Something about a calendar with doors.
-    Calendar(CalendarRequest),
-    /// Something small that has little to do with the rest.
-    Sundry(SundryRequest),
-    /// Something about what somebody has earned.
-    Earnings(EarningsRequest),
+    /// Something about a window of its own.
+    Window(Window),
     /// Something about people.
     Profile(ProfileRequest),
     /// Something about badges.
@@ -526,17 +552,11 @@ fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some(request) = MentionRequest::read(header, body)? {
         return Ok(Some(Request::Mention(request)));
     }
+    if let Some(request) = Window::read(header, body)? {
+        return Ok(Some(Request::Window(request)));
+    }
     if let Some(request) = FrontRequest::read(header, body)? {
         return Ok(Some(Request::Front(request)));
-    }
-    if let Some(request) = EarningsRequest::read(header, body)? {
-        return Ok(Some(Request::Earnings(request)));
-    }
-    if let Some(request) = SundryRequest::read(header, body)? {
-        return Ok(Some(Request::Sundry(request)));
-    }
-    if let Some(request) = CalendarRequest::read(header, body)? {
-        return Ok(Some(Request::Calendar(request)));
     }
     if let Some(request) = HabbiconRequest::read(header, body)? {
         return Ok(Some(Request::Habbicon(request)));

@@ -281,6 +281,7 @@ pub(crate) struct Tables {
     pub(crate) calendars: crate::calendar_memory::Calendars,
     pub(crate) earnings: crate::earnings_memory::Earnings,
     pub(crate) sundry: crate::sundry_memory::Sundry,
+    pub(crate) raids: crate::raid_memory::Raids,
     /// People who are not in the hotel, to be named.
     pub(crate) absent: Vec<(i32, String)>,
     /// The habbicons there are, and who has which.

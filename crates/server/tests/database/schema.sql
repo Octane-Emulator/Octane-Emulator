@@ -2555,3 +2555,33 @@ CREATE TABLE `users_special_item_claims` (
   `claimed_at` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`user_id`,`claim_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `room_raid_protection` (
+  `room_id` int(11) NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `sensitivity` tinyint(4) NOT NULL DEFAULT 1,
+  `action_type` tinyint(4) NOT NULL DEFAULT 0,
+  `ban_duration` int(11) NOT NULL DEFAULT 3600,
+  `guard_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `guard_duration` int(11) NOT NULL DEFAULT 900,
+  `guard_sensitivity` tinyint(4) NOT NULL DEFAULT 1,
+  `last_raid_at` int(11) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`room_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `room_raid_incidents` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `room_id` int(11) NOT NULL,
+  `protection_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `sensitivity` tinyint(4) NOT NULL DEFAULT 1,
+  `action_type` tinyint(4) NOT NULL DEFAULT 0,
+  `trigger_type` varchar(16) NOT NULL DEFAULT 'entry',
+  `started_at` int(11) NOT NULL,
+  `ended_at` int(11) NOT NULL DEFAULT 0,
+  `participants` int(11) NOT NULL DEFAULT 0,
+  `actioned_users` int(11) NOT NULL DEFAULT 0,
+  `blocked_entries` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_room_raid_incidents_room` (`room_id`,`started_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

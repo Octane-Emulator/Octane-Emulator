@@ -72,6 +72,7 @@ mod prizes;
 mod profile;
 mod promises;
 mod quests;
+mod raid;
 mod rcon;
 mod reception;
 mod recycler;
@@ -145,7 +146,7 @@ use crate::room::estate::Founding;
 use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
-use crate::session::{Guest, Latency, Request, Session, packet};
+use crate::session::{Guest, Latency, Request, Session, Window, packet};
 use crate::shop::Shop;
 use crate::soundboard::Soundboard;
 use crate::store::{Desk, Login, Store, StoreError};
@@ -653,6 +654,7 @@ pub struct Hotel {
     /// What people see who are in no room.
     lobby: front::Lobby,
     sundry: sundry::Sundry,
+    raids: raid::Raids,
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, Visit>,
@@ -809,6 +811,7 @@ impl Hotel {
             names: HashMap::new(),
             callers: mentions::Callers::default(),
             sundry: sundry::Sundry::default(),
+            raids: raid::Raids::default(),
             lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
             visits: HashMap::new(),
             open: HashMap::new(),
@@ -1179,9 +1182,7 @@ impl Hotel {
             Request::Habbicon(request) => self.use_habbicons(id, request, now),
             Request::Mention(request) => self.look_up_mentions(id, request, now),
             Request::Front(request) => self.attend_front(id, request, now),
-            Request::Earnings(request) => self.attend_earnings(id, request, now),
-            Request::Sundry(request) => self.attend_sundry(id, request, now),
-            Request::Calendar(request) => self.attend_calendar(id, request, now),
+            Request::Window(request) => self.attend_window(id, request, now),
             Request::Newcomer(request) => self.help_newcomer(id, request, now),
             Request::Profile(request) => self.look_at(id, request),
             Request::Finery(request) => self.dress_name(id, request),
@@ -1208,6 +1209,15 @@ impl Hotel {
             Request::Trade(request) => self.see_to_trade(id, request, now),
             Request::Money(request) => self.see_to_money(id, request),
             Request::Navigator(request) => self.navigate(id, request, now),
+        }
+    }
+
+    fn attend_window(&mut self, id: ConnectionId, asked: Window, now: Moment) {
+        match asked {
+            Window::Calendar(request) => self.attend_calendar(id, request, now),
+            Window::Earnings(request) => self.attend_earnings(id, request, now),
+            Window::Raid(request) => self.attend_raid(id, &request, now),
+            Window::Sundry(request) => self.attend_sundry(id, request, now),
         }
     }
 }

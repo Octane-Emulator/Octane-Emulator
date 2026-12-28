@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 566 | 719 | 79% |
+| Requests of a client that are read | 568 | 719 | 79% |
 | `:commands` | 111 | 145 | 77% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2523 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2533 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -64,6 +64,7 @@ There are 2523 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Wheel of fortune | spinning, buying spins, prizes, the last winners, changing what is on it | |
 | ✅ | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements, furniture, presents, pets, bots, copied rooms, places in guilds and the like, reading things again, housekeeping, typing commands, events, texts and icons for names, habbicons | |
 | ✅ | Habbicons | collecting, buying, claiming and liking them, holding them up, sending them to friends, and as prizes | what wired makes of them |
+| ✅ | Raids | a room notices them, shows raiders out or bans them, keeps others out, tells the owner | |
 | ✅ | Small windows | looks to begin with, worth of rarities, the two quizzes, Discord, things for nothing, furniture by room, ambassadors | |
 | ✅ | The window for earnings | daily gifts, sales, paydays, steps of the score, levels of talents, the notice | wired putting credits into it |
 | ✅ | The calendar | doors, rewards, closing again, `:calendar`, `:update_calendar`, the offer of the day | |

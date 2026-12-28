@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1397 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1407 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1268,6 +1268,27 @@ written down in one transaction. A door that stays closed is answered as well, w
 In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Not
 here yet: that somebody is in the builders' club is only written down. Nobody has tried it in a real client.
 
+### Raids
+
+A room looks out for raids ([`raid/`](../crates/server/src/raid/mod.rs)): many people it does not know who come within a minute, or a crowd of newcomers
+who say a lot within ten seconds. With its protection on, whoever takes part is shown out or banned for a while, and people like them can be kept
+out for as long. With it off the owner is told, with a link to where they can turn it on. Those with rights, friends of the owner and staff who
+cannot be shown out are never taken for raiders. `raid::Watch` decides all of it and knows no clock and no connections; the hotel
+([`hotel/raid.rs`](../crates/server/src/hotel/raid.rs)) asks it at the door and for every line, and does what it says.
+
+`golden/raids.txt` holds more than 4,000 answers of the emulator's own manager in 60 rooms, with a clock that is set.
+
+What looks odd and is the emulator's: what somebody says counts even if they are muted; what those who are trusted say counts towards a raid if they
+came as strangers, though nothing comes of it for them; somebody who is shown out at the door counts as a stranger afterwards, however often they have been there; a room counts as
+visited once somebody was at its door, even if it was full.
+
+| | The emulator | Here |
+|---|---|---|
+| How a room is protected | is looked up when somebody first comes to it, while they wait | is looked up with the rest about the room |
+| The end of a raid that is not written down yet | can be lost | comes after its beginning, always |
+
+Nobody has tried it in a real client.
+
 ### Small windows
 
 What has little to do with anything else is in [`sundry/`](../crates/server/src/sundry/mod.rs): the looks somebody can begin with, what rarities
@@ -1287,7 +1308,6 @@ whoever has to wait, and says no more; notes on a wall are counted among what co
 | Something for nothing | the furniture is made first, then the pet and the badge, each by itself | all of it is given in one transaction, or none |
 | Taking furniture back from a room nobody is in | opens the room for it | is done in the database |
 | Taking it back from a room somebody is in | says how much it was once it is back | says so at once, and it follows |
-| A monster plant for nothing | is a pet that looks like one | is what the database makes of it, a plant |
 | The tool for giving oneself furniture | can stop halfway | gives all of it, or none |
 
 Nobody has tried any of it in a real client.

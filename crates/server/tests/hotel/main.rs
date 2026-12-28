@@ -102,6 +102,8 @@ mod promise_memory;
 mod promises;
 mod quest_memory;
 mod quests;
+mod raid_memory;
+mod raids;
 mod rcon;
 mod rcon_memory;
 mod reception;

@@ -69,7 +69,7 @@ pub enum Decree {
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Amendment {
     has_rights: Option<bool>,
-    banned_until: Option<i64>,
+    pub(super) banned_until: Option<i64>,
     /// What they are in the group of the room, if that is something else.
     enlisted: Option<Enlisted>,
 }
@@ -159,7 +159,7 @@ impl Hotel {
     }
 
     /// The connection of a user who is in a room.
-    fn user_in(&self, room: i32, user: i32) -> Option<ConnectionId> {
+    pub(super) fn user_in(&self, room: i32, user: i32) -> Option<ConnectionId> {
         let id = *self.connections.get(&user)?;
         self.whereabouts(id)
             .is_some_and(|(there, _)| there == room)
@@ -369,7 +369,7 @@ impl Hotel {
     }
 
     /// Notes what has become of somebody, for as long as the room is open.
-    fn amendment(&mut self, room: i32, user: i32, change: impl FnOnce(&mut Amendment)) {
+    pub(super) fn amendment(&mut self, room: i32, user: i32, change: impl FnOnce(&mut Amendment)) {
         if let Some(open) = self.open.get_mut(&room) {
             change(open.amendments.entry(user).or_default());
         }
@@ -576,7 +576,7 @@ impl Hotel {
     }
 
     /// Somebody is banned from a room, and gone from it at once.
-    fn banned_from_room(&mut self, room: i32, user: i32, until: i64) {
+    pub(super) fn banned_from_room(&mut self, room: i32, user: i32, until: i64) {
         self.amendment(room, user, |of| of.banned_until = Some(until));
         if let Some(id) = self.user_in(room, user) {
             self.step_out(id);

@@ -80,6 +80,7 @@ pub mod profile;
 pub mod promise;
 pub mod purse;
 pub mod quest;
+pub mod raid;
 pub mod rcon;
 pub mod reception;
 pub mod recycler;

@@ -79,6 +79,7 @@ use crate::profile::records::ProfileRecords;
 use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::quest::{self, Completion, Pursuit, Quest};
+use crate::raid::records::RaidRecords;
 use crate::rcon::bounty::BountyRecords;
 use crate::rcon::records::RconRecords;
 use crate::reception::records::ReceptionRecords;
@@ -163,6 +164,7 @@ pub trait Store:
     + FrontRecords
     + CalendarRecords
     + SundryRecords
+    + RaidRecords
     + EarningsRecords
     + GoalRecords
     + RespectRecords

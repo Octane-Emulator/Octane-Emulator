@@ -57,6 +57,7 @@ mod polls;
 mod profile;
 mod promises;
 mod quests;
+mod raids;
 mod rcon;
 mod reception;
 mod recycler;
