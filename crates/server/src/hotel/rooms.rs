@@ -168,6 +168,8 @@ pub(super) struct OpenRoom {
     pub(super) is_muted: bool,
     /// Whether nobody may take photos in it for now.
     pub(super) forbids_photos: bool,
+    /// The colour behind it on photos.
+    pub(super) background: [u8; 3],
     /// Who may show people out for now, whatever the room says.
     pub(super) kicks_by: Option<i32>,
     /// Until when who may say nothing in it, in seconds since 1970.
@@ -733,6 +735,7 @@ impl Hotel {
                 lets_bots_walk: true,
                 is_muted: self.office.mutes.contains_key(&room.id),
                 forbids_photos: false,
+                background: [0; 3],
                 kicks_by: None,
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),

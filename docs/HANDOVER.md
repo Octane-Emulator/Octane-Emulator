@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The camera (`camera/`), for photos that clients have drawn themselves. "The camera" in ARCHITECTURE.md says how it works.
+The camera (`camera/`), and drawing photos (`crates/photo`, `camera/darkroom.rs`). "The camera" in ARCHITECTURE.md says how it works.
 
 Before that tasks of the day (`task/`) and reward tracks with the window to change them (`track/`). "Tasks of the day and reward tracks" in ARCHITECTURE.md says how it works.
 `prize/` gives somebody what they have earned, whatever that is, in the transaction of whoever calls it: the next thing that gives rewards should use it.
@@ -139,6 +139,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `scenes.txt`, in `crates/photo/tests/golden/`: `POLARIS_SCENES_GOLDEN=<file> cargo test --release -p polaris-photo --test scenes -- --ignored`
 - `tasks.txt` and `tracks.txt`: the same with `POLARIS_TASKS_GOLDEN` and `POLARIS_TRACKS_GOLDEN`.
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.

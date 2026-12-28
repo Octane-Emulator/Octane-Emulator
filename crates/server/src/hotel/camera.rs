@@ -6,6 +6,7 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::{Hotel, Message, Moment};
+use crate::camera::darkroom::{Negative, NotDeveloped};
 use crate::camera::packet::{self, Published};
 use crate::camera::picture::{
     MOST_THUMBNAIL, PHOTO, Picture, PictureError, keep_photo, keep_thumbnail,
@@ -23,20 +24,40 @@ const TAKES: &str = "acc_camera";
 const TOO_MANY: &str = "too-many-submits";
 const FAILED: &str = "error";
 
+/// A photo somebody takes.
+#[derive(Debug, Clone, Copy)]
+pub struct Shot {
+    /// What for.
+    pub purpose: Purpose,
+    /// Who.
+    pub user: i32,
+    /// In which room.
+    pub room: i32,
+    /// When, in seconds since 1970.
+    pub taken: i64,
+    /// Whether the hotel makes it.
+    pub is_drawn: bool,
+}
+
+/// Why nothing has become of a photo.
+#[derive(Debug, thiserror::Error)]
+pub enum NotKept {
+    /// What was sent is no picture, or cannot be put where it belongs.
+    #[error(transparent)]
+    Picture(#[from] PictureError),
+    /// It cannot be made.
+    #[error(transparent)]
+    Drawing(#[from] NotDeveloped),
+    /// Whoever puts it there has failed.
+    #[error(transparent)]
+    Clerk(#[from] StoreError),
+}
+
 /// Something has become of a photo.
 #[derive(Debug)]
 pub enum News {
-    /// It is where web pages find it, or is not: a photo, with the name of its file, or the picture of a room.
-    Kept {
-        /// What for.
-        purpose: Purpose,
-        /// In which room it was taken.
-        room: i32,
-        /// When, in seconds since 1970.
-        taken: i64,
-        /// The name of its file, which is empty for the picture of a room.
-        file: Result<Result<String, PictureError>, StoreError>,
-    },
+    /// It is where web pages find it, or is not. The name of its file is empty for the picture of a room.
+    Kept(Shot, Result<String, NotKept>),
     /// Somebody has theirs, or cannot pay for it.
     Bought(Result<Option<Receipt>, StoreError>),
     /// Everybody can see it, or whoever took it cannot pay for that.
@@ -50,6 +71,29 @@ pub enum News {
     },
     /// It is in the competition, or they have entered as many as they may.
     Entered(Result<bool, StoreError>),
+}
+
+impl Shot {
+    /// What the file of it is called, but for its ending.
+    fn name(self) -> String {
+        format!("{}_{}", self.user, self.taken)
+    }
+
+    /// Puts a picture that a client has made where web pages find it.
+    fn keep(self, sent: &[u8], folder: &str) -> Result<String, PictureError> {
+        match self.purpose {
+            Purpose::Photo => {
+                let photo = Picture::read(sent, |width, height| (width, height) == (PHOTO, PHOTO))?;
+                keep_photo((&photo, &photo.halved()), folder, &self.name())
+            }
+            Purpose::Thumbnail => {
+                let fits = |side: u32| (1..=MOST_THUMBNAIL).contains(&side);
+                let picture = Picture::read(sent, |width, height| fits(width) && fits(height))?;
+                keep_thumbnail(&picture, folder, self.room)?;
+                Ok(String::new())
+            }
+        }
+    }
 }
 
 impl Hotel {
@@ -75,16 +119,15 @@ impl Hotel {
     /// Something has become of a photo.
     pub(super) fn camera_moved(&mut self, id: ConnectionId, news: News, now: Moment) {
         match news {
-            News::Kept {
-                purpose,
-                room,
-                taken,
-                file,
-            } => match file.map_err(|error| error.to_string()) {
-                Ok(Ok(file)) => self.photo_kept(id, purpose, (room, taken, &file)),
-                Ok(Err(error)) => self.photo_failed(id, purpose, &error.to_string()),
-                Err(error) => self.photo_failed(id, purpose, &error),
-            },
+            News::Kept(shot, file) => {
+                if shot.is_drawn {
+                    self.takes.entry(shot.user).or_default().is_drawing = false;
+                }
+                match file {
+                    Ok(file) => self.photo_kept(id, shot, &file),
+                    Err(error) => self.photo_failed(id, shot.purpose, &error.to_string()),
+                }
+            }
             News::Bought(receipt) => self.photo_bought(id, receipt, now),
             News::Published {
                 before,
@@ -170,72 +213,99 @@ impl Hotel {
             return self.photo_failed(id, purpose, "it has no size it can have");
         };
         let mode = self.house.camera.mode;
-        match mode.leaves_drawing(Payload::of(&sent), false) {
-            Ok(_) => self.keep_picture(id, user, (purpose, room, now), sent),
-            Err(refused) => {
-                if purpose == Purpose::Photo {
-                    self.takes.entry(user).or_default().forgive();
+        let mut shot = Shot {
+            purpose,
+            user,
+            room,
+            taken: now,
+            is_drawn: false,
+        };
+        let nothing = match mode.leaves_drawing(Payload::of(&sent), self.darkroom.is_open()) {
+            Ok(false) => return self.keep_picture(id, shot, sent),
+            Ok(true) => {
+                shot.is_drawn = true;
+                match self.make_picture(id, shot, sent) {
+                    Ok(()) => return,
+                    Err(nothing) => nothing,
                 }
-                self.photo_failed(id, purpose, &refused.to_string());
             }
+            Err(refused) => Some(refused.to_string()),
+        };
+        if purpose == Purpose::Photo {
+            self.takes.entry(user).or_default().forgive();
         }
+        if let Some(why) = nothing {
+            return self.photo_failed(id, purpose, &why);
+        }
+        let text = "The camera is busy right now. Please try again in a moment.";
+        let text = self.texts.say("camera.render.busy", text);
+        self.no_photo(id, purpose, &text);
+    }
+
+    /// Has the hotel draw what a client says there is to see. Nothing comes of it for the reason that is given, or because
+    /// there is too much to do.
+    fn make_picture(
+        &mut self,
+        id: ConnectionId,
+        shot: Shot,
+        sent: Vec<u8>,
+    ) -> Result<(), Option<String>> {
+        let care = &self.house.camera;
+        if sent.len() > care.darkroom.longest {
+            return Err(Some(NotDeveloped::TooLong(sent.len()).to_string()));
+        }
+        let takes = self.takes.entry(shot.user).or_default();
+        if takes.is_drawing {
+            return Err(None);
+        }
+        let open = self.open.get(&shot.room);
+        let negative = Negative {
+            purpose: shot.purpose,
+            sent,
+            room: shot.room,
+            background: open.map(|open| open.background).unwrap_or_default(),
+            wallpaper: open.map_or_else(String::new, |open| open.record.papers.wall.clone()),
+            folder: care.folder(shot.purpose).to_owned(),
+            name: shot.name(),
+        };
+        let inbox = self.inbox.clone();
+        let is_in = self.darkroom.hand_in(negative, move |file| {
+            let news = News::Kept(shot, file.map_err(NotKept::from));
+            // Nobody is left to hear it when the hotel has closed.
+            drop(inbox.send(Message::Camera(id, Box::new(news))));
+        });
+        if !is_in {
+            return Err(None);
+        }
+        takes.is_drawing = true;
+        if shot.purpose == Purpose::Photo {
+            takes.count(shot.taken);
+        }
+        Ok(())
     }
 
     /// Puts what a client has drawn where web pages find it.
-    fn keep_picture(
-        &self,
-        id: ConnectionId,
-        user: i32,
-        (purpose, room, taken): (Purpose, i32, i64),
-        sent: Vec<u8>,
-    ) {
-        let folder = match purpose {
-            Purpose::Photo => self.house.camera.photos.clone(),
-            Purpose::Thumbnail => self.house.camera.thumbnails.clone(),
-        };
+    fn keep_picture(&self, id: ConnectionId, shot: Shot, sent: Vec<u8>) {
+        let folder = self.house.camera.folder(shot.purpose).to_owned();
         self.desk.ask(
-            key(user),
-            move |_| {
-                Ok(match purpose {
-                    Purpose::Photo => {
-                        let is_right = |width, height| (width, height) == (PHOTO, PHOTO);
-                        Picture::read(&sent, is_right).and_then(|photo| {
-                            let small = photo.halved();
-                            keep_photo((&photo, &small), &folder, &format!("{user}_{taken}"))
-                        })
-                    }
-                    Purpose::Thumbnail => {
-                        let fits = |width, height| {
-                            (1..=MOST_THUMBNAIL).contains(&width)
-                                && (1..=MOST_THUMBNAIL).contains(&height)
-                        };
-                        Picture::read(&sent, fits)
-                            .and_then(|picture| keep_thumbnail(&picture, &folder, room))
-                            .map(|()| String::new())
-                    }
-                })
-            },
+            key(shot.user),
+            move |_| Ok(shot.keep(&sent, &folder)),
             move |file| {
-                let news = News::Kept {
-                    purpose,
-                    room,
-                    taken,
-                    file,
-                };
+                let file = file.map_err(NotKept::from);
+                let news = News::Kept(shot, file.and_then(|file| Ok(file?)));
                 Message::Camera(id, Box::new(news))
             },
         );
     }
 
     /// A photo is where web pages find it.
-    fn photo_kept(
-        &mut self,
-        id: ConnectionId,
-        purpose: Purpose,
-        (room, taken, file): (i32, i64, &str),
-    ) {
-        if purpose == Purpose::Thumbnail {
+    fn photo_kept(&mut self, id: ConnectionId, shot: Shot, file: &str) {
+        let (room, taken) = (shot.room, shot.taken);
+        if shot.purpose == Purpose::Thumbnail {
             return self.tell(id, packet::thumbnail(true));
+        }
+        if !shot.is_drawn {
+            self.takes.entry(shot.user).or_default().count(taken);
         }
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
@@ -245,7 +315,6 @@ impl Hotel {
         };
         let by = (guest.account.id, &*guest.account.name);
         let photo = Photo::new(&self.house.camera, by, room, taken, file);
-        self.takes.entry(by.0).or_default().count(taken);
         // They may have taken another one since.
         let last = guest.album.photo.as_ref();
         if last.is_none_or(|last| last.taken <= taken) {

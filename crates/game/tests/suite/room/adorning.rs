@@ -43,6 +43,7 @@ fn kept(pages: &Pages) -> Vec<String> {
         Entry::Changed(record) => record.state,
         Entry::Objected(visit, why) => format!("{visit:?} {why:?}"),
         Entry::Dressed(_, figure) => format!("wears {figure}"),
+        Entry::Toned(colour) => format!("photos: {colour:?}"),
         other => panic!("nothing else happens here: {other:?}"),
     };
     pages.take_all().into_iter().map(words).collect()
@@ -81,10 +82,21 @@ fn the_colour_behind_a_room_is_for_those_with_rights() {
     ear.take();
     room.apply(Command::Use(one, THING));
     room.apply(Command::Adorn(one, THING, Adorning::Tint([1, 2, 259])));
-    assert_eq!(kept(&pages), ["1:126:126:126", "1:1:2:3"]);
+    // The hotel is who takes photos, so it has to know as well.
+    let said = [
+        "1:126:126:126",
+        "photos: [247, 183, 135]",
+        "1:1:2:3",
+        "photos: [255, 253, 4]",
+    ];
+    assert_eq!(kept(&pages), said);
+    room.apply(Command::Use(one, THING));
+    assert_eq!(kept(&pages), ["0:1:2:3", "photos: [0, 0, 0]"]);
     assert_eq!(
         ear.take(),
         [
+            "moved 5",
+            "heights have changed",
             "moved 5",
             "heights have changed",
             "moved 5",

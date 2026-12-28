@@ -311,6 +311,7 @@ impl Hotel {
                     .replace("%count%", &count.to_string())
             }
             Lesson::GuildParts(parts) => {
+                self.darkroom.learn(parts.clone());
                 self.guild_parts = parts;
                 // Whoever has typed it is told nothing.
                 return;

@@ -72,10 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 840 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 841 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
-| `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1063 tests |
+| `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
+| `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1068 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -128,7 +129,7 @@ What the hotel tells its clients, in `crates/server/tests/golden/packets.txt`, c
 `dev` at `3b10d6a`: the composers were the emulator's own and only what they ask was made up. Its
 opening comment says what every field is, which is all it takes to ask the same again. So did
 `inventory.txt`, `chat.txt`, `commands.txt`, `bots.txt` and `pets.txt` beside it, `furnished_rooms.txt`,
-`furniture_kinds.txt`, `chat.txt`, `orders.txt`, `bots.txt` and `pets.txt` in `game`, and `badges.txt` in `badge`.
+`furniture_kinds.txt`, `chat.txt`, `orders.txt`, `bots.txt` and `pets.txt` in `game`, `badges.txt` in `badge`, and `scenes.txt` in `photo`.
 
 **The rewrite is at `7dcb420` of `dev`.** Whatever could be asked again was, there and at `3b10d6a`: nothing
 had changed but that there is a kind of furniture more. The composers behind `packets.txt`, the handlers and
@@ -899,7 +900,30 @@ A photo that was no good costs its turn. One that this hotel does not take in at
 only in the room it is of. It is a piece of furniture whose state says when it was taken, where, by whom and where its file is, as `camera.extradata` puts it. The name of
 the file is all that says whose photo it is, so whoever took it is to blame when somebody reports it.
 
-Pictures are read and written by a clerk of the desk, not on the hotel's thread. Their size is looked at before anything is unpacked.
+Pictures that clients have drawn are read and written by a clerk of the desk, not on the hotel's thread. Their size is looked at before anything is unpacked.
+
+### Photos the hotel draws
+
+The official client sends every wall, floor and drawing in sight by its name, with where it is, and [`photo`](../crates/photo/src/lib.rs) makes the picture. It is drawn with the
+files that clients fetch themselves (`camera.render.assets.*`), and without any of those the hotel draws nothing. `photo` knows neither the hotel nor the network.
+
+[`camera/darkroom.rs`](../crates/server/src/camera/darkroom.rs) has threads of its own for it. Only so many photos wait for them, only one of each user, and whoever comes with one more is told
+that the camera is busy, which costs no turn. What a room looks like behind its walls and what its wallpaper is goes along, so no thread ever asks a room. Before anything is
+drawn it is looked at whether the client may be believed: how long it is, packed and unpacked, how much there is of everything, that it is of the room they are in, and that it is
+sealed as the client does that. How to seal one is no secret, so it only keeps out who sends just anything.
+
+**What is slanted is where the photo is hard.** Walls and floors are drawings that are turned, and the emulator has a library do that whose rounding shows in every point. So
+`area.rs` finds edges as that library does, `turn.rs` steps through a slanted drawing with its fractions, and `ink.rs` mixes with its shares of 255. Thousands of made-up shapes were
+compared, and then a thousand whole photos: all points of all of them are the same. `scenes.txt` has a hundred of those.
+
+**Whoever stands in a doorway is wider than the door.** Things are drawn from the back to the front, which does not do for them. So a wall with holes is drawn once more after everything else,
+then what is behind it within its holes, then who stands in one, and then what is before the wall (`doorway.rs`). Who that is has to be guessed from the names and places of drawings, as the emulator does.
+
+**A picture from elsewhere is an address that a client has said**, and anybody can write a client. [`camera/fetch.rs`](../crates/server/src/camera/fetch.rs) looks a name up once, asks nobody in the hotel's own
+network unless `camera.render.fetch.allowed_hosts` names them, goes nowhere it is sent on to, and gives up in time. A picture that is not to be had is a block in the colour the client says it has on the whole.
+
+What looks odd and is the emulator's: a background toner is taken for another colour than clients show, since its numbers are given to something that wants them between nought and one; a column on a
+wall that ends has only its first drawing; and `overlay` adds up.
 
 | | The emulator | Here |
 |---|---|---|
@@ -907,9 +931,13 @@ Pictures are read and written by a clerk of the desk, not on the hotel's thread.
 | Publishing a photo | takes the money, and gives it back when it cannot be published | the same |
 | A photo with sixteen bits to a colour, or in shades of grey | is written as it came | is written with eight bits and in colour, as it looks |
 | The folder of the pictures for the navigator | is made at the start, and its name has to end with a slash | is made when it is needed, with or without one |
+| Pictures from elsewhere on photos | anything Java reads | PNG, GIF and JPEG; a JPEG may differ by a shade, and grey ones are as they look |
+| How long pictures from elsewhere may take | one that is begun in time may take all of `camera.render.fetch.budget_ms` once more | all of them together take no longer than that |
 | A photo in the room of whoever reports it | is looked for in the room | is looked for in the database |
 
-What clients are told, what the furniture says, who took it, what is done with what a client sends, and the small photo are held to the emulator's own classes.
+What clients are told, what the furniture says, who took it, what is done with what a client sends, and the small photo are held to the emulator's own classes. So are photos the hotel draws.
+
+Not here yet: changing wallpapers, so a photo has the one that was there when the room opened. Nobody has looked at a photo in a real client yet.
 
 ## Looking after the hotel
 
@@ -1956,7 +1984,7 @@ Three things are kept because every badge in the hotel depends on them: the colo
 up among those of bases, a colour that cannot be read is white, and a layer that is tinted can no longer
 be seen through anywhere, not even where it was half transparent.
 
-Not here yet: reading the pictures from the hotel's folder, and writing the badges out for the client.
+The camera reads the pictures from the hotel's folder (`imager.location.badgeparts`) and draws badges on photos with them. Not here yet: writing the badges out for the client.
 
 ## One decision that needs a second opinion
 

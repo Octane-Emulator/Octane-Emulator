@@ -3,11 +3,14 @@
 //! A client either draws the picture itself and sends that, or sends what there is to see and leaves the drawing to the
 //! hotel. Whoever has taken a photo can buy it, for on a wall, publish it, or enter it into the competition of the day.
 
+pub mod darkroom;
+pub mod fetch;
 pub mod packet;
 pub mod picture;
 pub(crate) mod table;
 
 use crate::purse::{Booking, Currency};
+use darkroom::DarkroomCare;
 
 /// How many photos somebody may take in a day.
 const MOST_A_DAY: i32 = 50;
@@ -136,6 +139,19 @@ pub struct CameraCare {
     pub thumbnails: String,
     /// How many photos somebody may enter into the competition in a day.
     pub entries: i32,
+    /// How the hotel makes photos itself.
+    pub darkroom: DarkroomCare,
+}
+
+impl CameraCare {
+    /// The folder that pictures for this are in.
+    #[must_use]
+    pub fn folder(&self, purpose: Purpose) -> &str {
+        match purpose {
+            Purpose::Photo => &self.photos,
+            Purpose::Thumbnail => &self.thumbnails,
+        }
+    }
 }
 
 /// A photo somebody has taken last.
@@ -265,6 +281,8 @@ pub(crate) struct Takes {
     tried_thumbnail: Option<i64>,
     /// When their day began, and how many photos they have taken since.
     day: (i64, i32),
+    /// Whether the hotel is making something for them.
+    pub(crate) is_drawing: bool,
 }
 
 /// What somebody uses the camera for.

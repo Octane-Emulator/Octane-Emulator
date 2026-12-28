@@ -65,6 +65,8 @@ pub enum Entry {
     KickWars(bool),
     /// Nobody may take photos from now on, or people may again.
     CameraOff(bool),
+    /// The colour behind the room is another now: red, green and blue.
+    Toned([u8; 3]),
     /// Something was not done, which the hotel has words for.
     Objected(VisitId, Objection),
     /// Its rent has run out, and it is no more. This user had it.

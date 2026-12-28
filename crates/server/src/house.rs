@@ -17,9 +17,12 @@ use polaris_game::{
     mystery_colour,
 };
 use polaris_net::{Origins, Proxies};
+use polaris_photo::{Limits as SceneLimits, Places};
 use polaris_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
+use crate::camera::darkroom::DarkroomCare;
+use crate::camera::fetch::FetchCare;
 use crate::camera::{CameraCare, Mode};
 use crate::chat::{Etiquette, FloodRules, OnFlood};
 use crate::club::ClubCare;
@@ -409,6 +412,106 @@ fn camera(settings: &Settings) -> CameraCare {
             "/public/camera/thumbnails/",
         ),
         entries: settings.number("camera.competition.daily.limit", 3).max(1),
+        darkroom: darkroom(settings),
+    }
+}
+
+/// How the hotel makes photos itself. Nothing of it is taken further than is good for the hotel.
+fn darkroom(settings: &Settings) -> DarkroomCare {
+    const MEGABYTE: u64 = 1 << 20;
+    let milliseconds = Duration::from_millis;
+    let texture = settings.number("camera.render.limits.plane_texture_pixels", 1_048_576_i64);
+    DarkroomCare {
+        workers: settings
+            .number("camera.render.workers", 2_usize)
+            .clamp(1, 16),
+        queue: settings
+            .number("camera.render.queue", 16_usize)
+            .clamp(1, 1024),
+        patience: milliseconds(
+            settings
+                .number("camera.render.timeout_ms", 5000_u64)
+                .clamp(250, 60_000),
+        ),
+        longest: settings
+            .number("camera.render.limits.compressed_bytes", 65_536_usize)
+            .clamp(1024, 2 << 20),
+        longest_unpacked: settings
+            .number("camera.render.limits.inflated_bytes", MEGABYTE)
+            .clamp(4096, 16 * MEGABYTE),
+        limits: SceneLimits {
+            planes: settings
+                .number("camera.render.limits.planes", 64_usize)
+                .clamp(1, 1024),
+            sprites: settings
+                .number("camera.render.limits.sprites", 1024_usize)
+                .clamp(1, 8192),
+            filters: settings
+                .number("camera.render.limits.filters", 16_usize)
+                .min(64),
+        },
+        largest_texture: texture.clamp(1024, 16_000_000),
+        checks_seal: settings.flag("camera.render.verify_checksum", true),
+        most_skew: settings
+            .number("camera.render.max_clock_skew_seconds", 0_i64)
+            .max(0),
+        places: places(settings),
+        badge_parts: settings.text("imager.location.badgeparts", ""),
+        fetching: settings
+            .flag("camera.render.fetch.enabled", true)
+            .then(|| fetching(settings)),
+    }
+}
+
+/// Where the drawings are that photos are made of.
+fn places(settings: &Settings) -> Places {
+    let place = |place: String| {
+        let place = place.trim();
+        (!place.is_empty()).then(|| PathBuf::from(place))
+    };
+    let kept = settings.number("camera.render.cache_mb", 128_usize);
+    let longest = settings.number("camera.render.assets.max_bundle_mb", 64_u64);
+    Places {
+        sprites: place(settings.text("camera.render.assets.sprites_dir", "")),
+        overlays: place(settings.text("camera.render.assets.effects_dir", "")),
+        furniture: place(settings.text("camera.render.assets.furniture_dir", "")),
+        figures: place(settings.text("camera.render.assets.figure_dir", "")),
+        figure_map: place(settings.text("camera.render.assets.figuremap", "")),
+        effects: place(settings.text("camera.render.assets.effect_dir", "")),
+        effect_map: place(settings.text("camera.render.assets.effectmap", "")),
+        pets: place(settings.text("camera.render.assets.pet_dir", "")),
+        room: place(settings.text("camera.render.assets.room_library", "")),
+        wall_colours: place(settings.text("camera.render.assets.wall_colors", "")),
+        kept: kept.clamp(8, 4096) << 20,
+        longest: longest.clamp(1, 1024) << 20,
+    }
+}
+
+/// How pictures from elsewhere are got for photos.
+fn fetching(settings: &Settings) -> FetchCare {
+    let milliseconds = Duration::from_millis;
+    let connect = settings.number("camera.render.fetch.connect_timeout_ms", 1500_u64);
+    let read = settings.number("camera.render.fetch.read_timeout_ms", 2000_u64);
+    let trusted = settings.text("camera.render.fetch.allowed_hosts", "");
+    let trusted = trusted.split(',').map(|name| name.trim().to_lowercase());
+    FetchCare {
+        most: settings
+            .number("camera.render.fetch.max_per_render", 30_u32)
+            .min(100),
+        patience: milliseconds(
+            settings
+                .number("camera.render.fetch.budget_ms", 3000_u64)
+                .min(60_000),
+        ),
+        patience_to_connect: milliseconds(connect.clamp(100, 30_000)),
+        patience_to_read: milliseconds(read.clamp(100, 30_000)),
+        longest: settings
+            .number("camera.render.fetch.max_bytes", 2_097_152_u64)
+            .clamp(1024, 16 << 20),
+        largest: settings
+            .number("camera.render.fetch.max_pixels", 4_000_000_u64)
+            .clamp(1024, 16_000_000),
+        trusted: trusted.filter(|name| !name.is_empty()).collect(),
     }
 }
 

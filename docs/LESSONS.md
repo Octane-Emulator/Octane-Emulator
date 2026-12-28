@@ -68,6 +68,11 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Give the emulator what cannot be read as well.** A habbicon without a number is sent without a picture and not with the one it was given,
   which nobody saw until its own class was asked about each kind of reward, the broken ones too.
 
+- **Rebuild a library's arithmetic from its source, one operation at a time.** Java2D rounds edges, slants and shares each in a way of its own. A few hundred random
+  cases of a single operation say at once which one is wrong. With whole pictures alone one would still be guessing.
+- **Compare whole things after that, in hundreds, and look at one.** The last mistake in drawing photos was six points in one of 200. And a picture has to be
+  looked at once, as two empty ones are the same as well.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

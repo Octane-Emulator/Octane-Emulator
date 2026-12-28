@@ -1,11 +1,19 @@
 //! Taking photos over a connection, and what people do with them.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
 use polaris_game::furniture::{Kind, Mount};
+use polaris_photo::{Limits, Places, seal};
 use polaris_protocol::PacketReader;
 use polaris_server::camera::Mode;
+use polaris_server::camera::darkroom::DarkroomCare;
+use polaris_server::camera::fetch::FetchCare;
+use polaris_server::camera::picture::Picture;
 use polaris_server::house::House;
 use polaris_server::purse::{Currency, Purse};
 use polaris_server::sample;
@@ -170,7 +178,7 @@ async fn a_photo_is_only_for_where_it_was_taken() {
 
     snap(&mut one).await;
     one.go_to(2).await;
-    tokio::time::sleep(std::time::Duration::from_millis(260)).await;
+    tokio::time::sleep(Duration::from_millis(260)).await;
     buy(&mut one).await;
     let why = text(&one.until(ALERT).await);
     assert_eq!(
@@ -227,7 +235,7 @@ async fn a_photo_is_entered_only_so_often() {
     snap(&mut one).await;
     one.say(3959, |_| {}).await;
     assert_eq!(one.until(ENTERED).await, [1, 0, 0]);
-    tokio::time::sleep(std::time::Duration::from_millis(2020)).await;
+    tokio::time::sleep(Duration::from_millis(2020)).await;
     one.say(3959, |_| {}).await;
     assert_eq!(one.until(ENTERED).await, b"\0\0\x10too-many-submits");
     world.keeps(|tables| tables.entered.len(), 1).await;
@@ -297,4 +305,170 @@ async fn nobody_takes_photos_where_a_switch_is_on() {
     one.go_to(1).await;
     let why = fail(&mut one, &picture(320, 320)).await;
     assert_eq!(why, "The camera is turned off in this room.");
+}
+
+/// A hotel that draws photos itself, with a white drawing of two by one points that is called `flag`.
+fn darkroom(folder: &Folder) -> House {
+    let mut house = studio(folder);
+    let drawings = folder.0.join("drawings");
+    std::fs::create_dir_all(&drawings).unwrap();
+    std::fs::write(drawings.join("flag.png"), picture(2, 1)).unwrap();
+    house.camera.mode = Mode::Server;
+    house.camera.darkroom = DarkroomCare {
+        workers: 1,
+        queue: 1,
+        patience: Duration::from_secs(20),
+        longest: 1000,
+        longest_unpacked: 2000,
+        limits: Limits {
+            planes: 9,
+            sprites: 9,
+            filters: 9,
+        },
+        largest_texture: 1000,
+        checks_seal: true,
+        places: Places {
+            sprites: Some(drawings),
+            kept: 1 << 20,
+            longest: 1 << 20,
+            ..Places::default()
+        },
+        ..DarkroomCare::default()
+    };
+    house
+}
+
+fn packed(text: &str) -> Vec<u8> {
+    let mut packed = ZlibEncoder::new(Vec::new(), Compression::fast());
+    packed.write_all(text.as_bytes()).unwrap();
+    packed.finish().unwrap()
+}
+
+/// What a client says of a drawing with this name in the corner of a room.
+fn scene(name: &str, room: i32) -> Vec<u8> {
+    let sprite = format!(r#"{{"name":"{name}","x":0,"y":0,"width":2,"height":1}}"#);
+    let scene = format!(r#"{{ "sprites" : [{sprite}],"roomid" : {room}"#);
+    packed(&seal(&scene, room, 1_700_000_000_000, 0))
+}
+
+fn toner(tables: &mut Tables) {
+    let mut toner = sample::article(8);
+    Arc::make_mut(&mut toner.definition).kind = Kind::named("background_toner");
+    tables.catalogue.push(toner);
+    let mut stored = sample::stored(80, 1);
+    stored.article = 8;
+    (stored.place.room, stored.place.x, stored.place.y) = (1, 2, 1);
+    "1:9:126:126".clone_into(&mut stored.state);
+    tables.furniture.insert(80, stored);
+}
+
+#[tokio::test]
+async fn the_hotel_draws_what_a_client_says_there_is_to_see() {
+    let folder = Folder::new("drawn");
+    let house = darkroom(&folder);
+    let world = World::open(house, |tables| {
+        photographer(tables);
+        toner(tables);
+    })
+    .await;
+    let mut one = world.let_in(1).await;
+    one.go_to(1).await;
+    send(&mut one, 3226, &scene("flag", 1)).await;
+    let file = text(&one.until(PHOTO).await);
+    let read = |name: &str| {
+        let file = std::fs::read(folder.0.join(name)).unwrap();
+        Picture::read(&file, |_, _| true).unwrap()
+    };
+    let photo = read(&file);
+    assert_eq!((photo.width, photo.height), (320, 320));
+    let behind = [0xf7, 0xb7, 0x87, 255];
+    let corner = [[255; 4], [255; 4], behind];
+    assert_eq!(photo.points[..3], corner, "the toner says what is behind");
+    assert_eq!(photo.points[320], behind);
+    let small = read(&file.replace(".png", "_small.png"));
+    assert_eq!((small.width, small.height), (110, 110));
+
+    // It is a photo like any other.
+    buy(&mut one).await;
+    one.until(BOUGHT).await;
+
+    send(&mut one, 1982, &scene("flag", 1)).await;
+    assert_eq!(one.until(SAVED).await, [1, 0]);
+    let room = read("1.png");
+    assert_eq!((room.width, room.points[0]), (110, [255; 4]));
+}
+
+#[tokio::test]
+async fn what_a_client_makes_up_is_not_drawn() {
+    let folder = Folder::new("unsealed");
+    let world = World::open(darkroom(&folder), photographer).await;
+    let mut one = world.let_in(1).await;
+    one.go_to(1).await;
+    let error = "Failed to create your picture. *sadpanda*";
+    for sent in [
+        scene("flag", 2),
+        packed(r#"{"roomid":1}"#),
+        packed("nothing"),
+        packed(&" ".repeat(2001)),
+        scene("flag", 1)[..20].to_vec(),
+        [&scene("flag", 1)[..2], &[0; 1000]].concat(),
+        picture(320, 320),
+    ] {
+        assert_eq!(fail(&mut one, &sent).await, error);
+    }
+    assert_eq!(folder.files(), ["drawings"]);
+    send(&mut one, 3226, &scene("flag", 1)).await;
+    assert_ne!(text(&one.until(PHOTO).await), "", "the next is drawn");
+}
+
+#[tokio::test]
+async fn one_photo_is_drawn_at_a_time_for_everybody() {
+    let folder = Folder::new("busy");
+    let mut house = darkroom(&folder);
+    // Whoever is asked for a picture does not answer until the test lets them.
+    let slow = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let patience = Duration::from_secs(20);
+    house.camera.pause = 15;
+    house.camera.darkroom.fetching = Some(FetchCare {
+        most: 1,
+        patience,
+        patience_to_connect: patience,
+        patience_to_read: patience,
+        longest: 1000,
+        largest: 1000,
+        trusted: vec!["127.0.0.1".to_owned()],
+    });
+    let world = World::open(house, |tables| {
+        photographer(tables);
+        with(tables, 2, |account| grant(account, "acc_camera"));
+        with(tables, 3, |account| grant(account, "acc_camera"));
+    })
+    .await;
+    let mut one = world.let_in(1).await;
+    one.go_to(1).await;
+    let far = format!("http://{}/a.png", slow.local_addr().unwrap());
+    send(&mut one, 3226, &scene(&far, 1)).await;
+    let (caller, _) = tokio::task::spawn_blocking(move || slow.accept())
+        .await
+        .unwrap()
+        .unwrap();
+    let busy = "The camera is busy right now. Please try again in a moment.";
+    send(&mut one, 1982, &scene("flag", 1)).await;
+    assert_eq!(text(&one.until(ALERT).await), busy);
+    assert_eq!(one.until(SAVED).await, [0, 0]);
+
+    // One more waits, and then there is no room.
+    let mut two = world.let_in(2).await;
+    two.go_to(1).await;
+    send(&mut two, 3226, &scene("flag", 1)).await;
+    let mut three = world.let_in(3).await;
+    three.go_to(1).await;
+    assert_eq!(fail(&mut three, &scene("flag", 1)).await, busy);
+
+    drop(caller);
+    assert_ne!(text(&one.until(PHOTO).await), "", "it is left out");
+    assert_ne!(text(&two.until(PHOTO).await), "");
+    // It has cost no turn.
+    send(&mut three, 3226, &scene("flag", 1)).await;
+    assert_ne!(text(&three.until(PHOTO).await), "");
 }

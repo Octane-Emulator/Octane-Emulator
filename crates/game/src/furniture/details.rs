@@ -454,6 +454,28 @@ impl Toner {
         self.colour
     }
 
+    /// What the emulator takes it for on photos while it is on: red, green and blue.
+    ///
+    /// It has a library work that out which wants parts from nought to one and gets them from nought to 255. So the hue
+    /// is always that of red, and what is too much of one colour runs over into the next.
+    pub(crate) fn on_photos(self) -> Option<[u8; 3]> {
+        if self.is_on != 1 {
+            return None;
+        }
+        let [_, fullness, brightness] = self.colour;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "it is cut off at the largest number there is"
+        )]
+        let part = |of: f32| (of * 255.0 + 0.5) as i32;
+        #[expect(clippy::cast_precision_loss, reason = "the emulator loses it as well")]
+        let (fullness, brightness) = (fullness as f32, brightness as f32);
+        let (red, rest) = (part(brightness), part(brightness * (1.0 - fullness)));
+        let [_, red, green, blue] =
+            (red.wrapping_shl(16) | rest.wrapping_shl(8) | rest).to_be_bytes();
+        Some([red, green, blue])
+    }
+
     /// The same, but on if it was off and the other way round.
     pub(crate) fn switched(self) -> Self {
         Self {
@@ -842,6 +864,24 @@ mod tests {
     use super::{
         Kits, Mannequin, Toner, Values, Votes, clothes_of, dressed, host_of, kitted, kitted_over,
     };
+
+    /// The colours are those of the emulator's own library.
+    #[test]
+    fn the_colour_behind_a_photo_runs_over() {
+        for (fullness, brightness, colour) in [
+            (126, 126, [0xf7, 0xb7, 0x87]),
+            (1, 0, [0; 3]),
+            (0, 1, [0xff; 3]),
+            (200, 1, [0xff, 0xf9, 0xc8]),
+            (255, 255, [0xfb, 0xfb, 0x02]),
+            (7, 200, [0xff, 0xf5, 0xb1]),
+        ] {
+            let toner = Toner::read(&format!("1:9:{fullness}:{brightness}"));
+            assert_eq!(toner.on_photos(), Some(colour), "{fullness} {brightness}");
+        }
+        assert_eq!(Toner::read("0:1:1:1").on_photos(), None);
+        assert_eq!(Toner::read("").on_photos(), None);
+    }
 
     #[test]
     fn a_kit_takes_the_place_of_all_that_somebody_wears_or_of_what_it_has() {

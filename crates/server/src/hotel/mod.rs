@@ -89,6 +89,7 @@ use crate::account::{Ban, Ranks};
 use crate::achievement::Achievements;
 use crate::bot::Visitor as Caller;
 use crate::camera::Takes;
+use crate::camera::darkroom::Darkroom;
 use crate::chat::Editor;
 use crate::clothing::Clothing;
 use crate::command::Vocabulary;
@@ -598,6 +599,8 @@ pub struct Hotel {
     census: Arc<Census>,
     desk: Desk,
     studio: Studio,
+    /// Where photos are made.
+    darkroom: Darkroom,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
     limits: ConnectionLimits,
@@ -679,6 +682,7 @@ impl Hotel {
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
             studio: Studio::open(house.drawings.clone())?,
+            darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
             watch: Watch {
                 book: Handbook::new(knowledge.manual),
