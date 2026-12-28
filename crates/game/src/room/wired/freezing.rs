@@ -74,16 +74,18 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Lets somebody go. The effect they had on them for it comes off, but not one they have put on since.
+    /// Lets somebody go. The effect they had on them for it comes off, but not one they have put on since. Whoever is in a
+    /// team wears its colours again.
     /// Says who they are in the room and what they wear now, if that has changed.
     fn set_free(&mut self, visit: VisitId) -> Option<(i32, i32)> {
         let how = self.wired.frozen.remove(&visit)?;
+        let colours = self.team_effect(visit);
         let visitor = self.visitors.iter_mut().find(|v| v.visit == visit)?;
         visitor.unit.stop();
         visitor.unit.allow_walking(true);
         (visitor.bearing.effect() == i32::from(how.glow)).then(|| {
-            visitor.bearing.set_effect(0);
-            (visitor.unit.id(), 0)
+            visitor.bearing.set_effect(colours);
+            (visitor.unit.id(), colours)
         })
     }
 }

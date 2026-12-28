@@ -78,7 +78,11 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-Beside that, chests and what wired does with them (`furniture/chest/`, `room/chests.rs` and `room/wired/chests.rs` in `game`,
+Beside that, the boxes of wired for games (`room/wired/games.rs`), and with them the game that wired has of its own, teams that boxes
+put people in, points they give, and clocks they order and set (`teams.rs`, `scores.rs`, `blobs.rs` and `clock.rs` in `room/games/`).
+"Games" in ARCHITECTURE.md says how it works.
+
+Before that chests and what wired does with them (`furniture/chest/`, `room/chests.rs` and `room/wired/chests.rs` in `game`,
 `chest/` and `hotel/chests.rs` in `server`), contracts by which people deal with them (`furniture/wired/contract/` and
 `room/wired/contracts.rs` in `game`, `chest/exchange.rs` and `hotel/contracts.rs` in `server`), boxes that give people things and ask what they have (`room/wired/gifts.rs`, and `handout` and `badge` in
 `server`), bots and pets that do what wired says (`room/wired/bots.rs`), other names for variables and what shows them, and
@@ -143,8 +147,8 @@ A variable that a box makes is changed only through `room/wired/variables/change
 triggers go off and lets the box show it. A trigger for variables goes off in the middle of the effect, so whatever
 loops over targets there must not hold on to anything of the room.
 
-`order.rs` has the rules for effects that wait for others beside them, but for those about scores, clocks and
-scenes, whose boxes are not here yet.
+`order.rs` has the rules for effects that wait for others beside them, but for those about scenes, whose boxes
+are not here yet.
 
 Whatever takes something out of a chest does so in memory first, by `Chest::take`, `draw` or `take_coins`, and puts it back if the
 database refuses. Whatever puts something in tells the chest what to `expect`, and does so once the database has it. Both end in
@@ -166,15 +170,21 @@ or when the bot has been taken out.
 A selector for gestures finds whoever sits, stands, lies, sleeps, dances or shows a sign. Waving, kissing and
 laughing have to be remembered in `Visitor::lately` once the hotel reads the requests for them.
 
+What happens in a game goes to wired by `happen_at_once`, in the middle of what the game is doing. So whatever a game does after that
+has to look again at what it goes by: a clock may have been started or stopped, and somebody may be in no team any more.
+Wired sees to the pulses of a cycle ahead of time, but what a room does otherwise in a cycle comes at the beginning of it: `Clock::end_with`
+is what has `after` count from there.
+
 ## In progress
 
-Nothing of games. What is played in teams is a `Sport` in
-`room/games/mod.rs`, which says what goes for all of them; the game that wired has of its own would be another.
+Of games the boards for the best scores (`wf_highscore`), with the boxes that give points on them, wipe them and ask for them. A
+round that is over is written into `room_game_scores` already, by when it began. What is played in teams is a `Sport`
+in `room/games/mod.rs`, which says what goes for all of them.
 
 What the emulator changed up to `404e846` is here. Its migration for the official topics of
 calls for help only changes rows, so nothing here depends on it.
 
-Wired, a block at a time and each in a pull request of its own. The next are games and scores, and then the
+Wired, a block at a time and each in a pull request of its own. The next are the boards for the best scores, and then the
 creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in

@@ -242,6 +242,10 @@ impl<C: Client> Room<C> {
                 }
                 Who::Bot(_) | Who::Pet(_) => false,
             },
+            "@player_score" => match who {
+                Who::Visitor(visit) => self.set_score(visit, number),
+                Who::Bot(_) | Who::Pet(_) => false,
+            },
             "@direction" => {
                 let way = Direction::from_rotation(if number < 0 { 0 } else { number });
                 self.turn_at_once(who, way);
@@ -306,6 +310,10 @@ impl<C: Client> Room<C> {
             },
             "@altitude" => (Some(at), facing, f64::from(number) / 100.0),
             "@gravity" => return self.set_gravity(id, number != 0),
+            "~clock.pulse_count" => {
+                self.set_halves(id, number);
+                return true;
+            }
             _ => return false,
         };
         let is_floor = |to: &Position| self.is_floor(*to);
@@ -334,7 +342,11 @@ impl<C: Client> Room<C> {
             return false;
         };
         let definition = &item.definition;
-        let is_its_own = matches!(definition.kind.nature, Nature::Wired(_) | Nature::Antenna);
+        // The time on a clock is not among its states.
+        let is_its_own = matches!(
+            definition.kind.nature,
+            Nature::Wired(_) | Nature::Antenna | Nature::Clock(_)
+        );
         let states = match &item.chest {
             Some(chest) if chest.is_steered() => 2,
             None if !is_its_own => definition.states,

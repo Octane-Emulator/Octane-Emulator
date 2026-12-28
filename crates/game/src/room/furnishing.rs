@@ -335,6 +335,7 @@ impl<C: Client> Room<C> {
         self.take_fence_down(id);
         self.take_out_of_play(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
+            self.end_games_without(&taken.item);
             self.stir(&taken.item);
             if floats(&taken.item) {
                 DRY.clone_into(&mut taken.item.state);
@@ -420,6 +421,7 @@ impl<C: Client> Room<C> {
                 self.stop_work(id);
                 self.take_out_of_play(id);
                 if let Some(mut item) = self.ground.arrangement.take(id) {
+                    self.end_games_without(&item.item);
                     squares.extend(item.footprint());
                     self.taken_from_under(&item);
                     missed.push(item.clone());

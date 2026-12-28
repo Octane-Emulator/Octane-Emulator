@@ -14,12 +14,12 @@ a hotel to try things out in, and not one to open.
 |---|---:|---:|---:|
 | Requests of a client that are read | 453 | 719 | 63% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 189 | 327 | 58% |
+| Wired boxes | 209 | 327 | 64% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2568 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2592 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -46,7 +46,7 @@ There are 2568 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens | the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
 | 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | guardians and helpers |
-| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |
+| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates, the game of wired | the boards for the best scores |
 | 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |
 | 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | what counts for things that are not here yet |
 | 🟡 | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | habbicons as a reward, the boxes of wired |
@@ -64,9 +64,9 @@ There are 2568 tests. Those named `fidelity` hold the Rust to what the emulator'
 
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
-| 🟡 | Triggers | 22 | 45 |
-| 🟡 | Effects | 61 | 123 |
-| 🟡 | Conditions | 41 | 90 |
+| 🟡 | Triggers | 28 | 45 |
+| 🟡 | Effects | 68 | 123 |
+| 🟡 | Conditions | 48 | 90 |
 | 🟡 | Extras | 45 | 49 |
 | ✅ | Selectors | 20 | 20 |
 
@@ -85,11 +85,12 @@ and the texts of one another. A variable can be a whole table of numbers, whose 
 mark. It can go by another name, or be whichever one is called for, and bars, numbers and icons beside people and furniture
 show what it is. Bots walk, talk, dance, bring things and go after people as boxes tell them, and pets walk to furniture.
 People get badges, money, respect and prizes out of boxes, and conditions ask what they have. Chests keep coins and
-furniture, which boxes give away and count, and people deal with them by contracts.
+furniture, which boxes give away and count, and people deal with them by contracts. Boxes put people in teams, give them
+points, start and set clocks, and hear of rounds that begin and end, of who wins and of what is scored.
 
 Still to come, in this order:
 
-1. games and scores
+1. the boards for the best scores
 2. the creator tools
 
 ## What comes next

@@ -301,10 +301,13 @@ impl<C: Client> Room<C> {
                     continue;
                 }
                 let of = everybody.iter().filter_map(|somebody| {
-                    let to = viewers.clone().unwrap_or(Viewers::Only(match somebody.who {
-                        Who::Visitor(visit) => Some(visit),
-                        Who::Bot(_) | Who::Pet(_) => None,
-                    }));
+                    let to = viewers.clone().unwrap_or_else(|| match somebody.who {
+                        Who::Visitor(visit) if drawn.gauge.seen_by() == Audience::Team => {
+                            self.team_mates(visit)
+                        }
+                        Who::Visitor(visit) => Viewers::Only(Some(visit)),
+                        Who::Bot(_) | Who::Pet(_) => Viewers::Only(None),
+                    });
                     let of = (somebody.keeper, somebody.unit);
                     self.entry(drawn, (variable, trimmings), of, to)
                 });
@@ -330,6 +333,10 @@ impl<C: Client> Room<C> {
         let points = held.number.unwrap_or_default();
         let number = i64::from(points);
         let standing = trimmings.and_then(|trimmings| trimmings.standing(points));
+        let team = match self.who_is(keeper) {
+            Some(Who::Visitor(visit)) => self.side_of(visit),
+            _ => None,
+        };
         let bounds = if gauge.has_bounds() {
             let bound = |bound: &Bound| {
                 let id = bound.variable.filter(|_| bound.is_variable)?;
@@ -367,7 +374,7 @@ impl<C: Client> Room<C> {
             reading: Arc::new(Reading {
                 number,
                 bounds,
-                notes: gauge.notes(standing),
+                notes: gauge.notes(standing, team),
             }),
             to,
         })
@@ -381,8 +388,18 @@ impl<C: Client> Room<C> {
         self.wired.commons.reference_to(room, id).unwrap_or(id)
     }
 
-    /// Who is shown all that an extra shows. There is nobody of whom that is so if whoever has the variable is shown it
-    /// themselves and nobody else, or if only their team is, for nobody is on one here.
+    /// Everybody who is in a team of the same colour as somebody, whatever they play, and they themselves.
+    fn team_mates(&self, visit: VisitId) -> Viewers {
+        let Some(side) = self.side_of(visit) else {
+            return Viewers::Only(Some(visit));
+        };
+        let visits = self.visitors.iter().map(|visitor| visitor.visit);
+        let mates = visits.filter(|&other| self.side_of(other) == Some(side));
+        Viewers::These(Arc::new(mates.collect()))
+    }
+
+    /// Who is shown all that an extra shows. There is nobody of whom that is so if that is up to whoever has the variable:
+    /// if they are shown it themselves and nobody else, or if their team is.
     fn viewers_of(&self, drawn: &Drawn<'_>) -> Option<Viewers> {
         let gauge = drawn.gauge;
         let audience = gauge.seen_by();
@@ -464,7 +481,7 @@ mod tests {
             reading: Arc::new(Reading {
                 number,
                 bounds: None,
-                notes: Gauge::unset(GaugeKind::Health).notes(None),
+                notes: Gauge::unset(GaugeKind::Health).notes(None, None),
             }),
             to: Viewers::Everybody,
         }

@@ -175,7 +175,7 @@ impl<C: Client> Room<C> {
             }
             Sought::Alike { picks, same_state } => {
                 let sort = |item: &Item| {
-                    let state = same_state.then(|| item.state.clone());
+                    let state = same_state.then(|| item.settled_state().into_owned());
                     (item.definition.id, state)
                 };
                 let models = match picks.source {
@@ -260,7 +260,7 @@ impl<C: Client> Room<C> {
                 let Who::Visitor(visit) = person.who else {
                     return false;
                 };
-                let plays_in = self.team_of(visit).map(TeamColour::number);
+                let plays_in = self.side_of(visit).map(TeamColour::number);
                 plays_in.is_some_and(|number| team.is_none_or(|team| i32::from(team) == number))
             }),
             Sought::Doing(action) => whoever(&|person| person.does(*action)),

@@ -2,6 +2,7 @@
 
 use super::bot::{ActKind, CastSource};
 use super::contract::ContractKind;
+use super::game::{GameCheckKind, PlayKind};
 use super::gift::{BoonKind, Fund};
 use super::source::{FurniSource, UserSource, WHOLE_ROOM};
 use super::variable::Holder;
@@ -106,6 +107,18 @@ pub enum TriggerKind {
     Dealt,
     /// Nothing has come of one.
     Undealt,
+    /// A clock begins a round of the games.
+    Began,
+    /// One ends it.
+    Over,
+    /// Somebody has won.
+    Won,
+    /// Somebody else has.
+    Lost,
+    /// A team has scored enough.
+    Scored,
+    /// A clock comes to some time.
+    Ticked,
 }
 
 /// What an effect does.
@@ -201,6 +214,8 @@ pub enum EffectKind {
     Deal,
     /// Whoever set it off is not to deal any more.
     Rescind,
+    /// Something is done in the games of the room.
+    Play(PlayKind),
 }
 
 /// What a condition looks at.
@@ -254,6 +269,8 @@ pub enum CheckKind {
         /// Whether only furniture like some other counts.
         is_by_sort: bool,
     },
+    /// How the games of the room go.
+    Game(GameCheckKind),
 }
 
 /// What an extra changes.
@@ -845,6 +862,11 @@ impl TriggerKind {
             Self::Frame => Traits::of(30, PICKS).about(LINK_LOT),
             Self::Dealt => Traits::of(25, PICKS).about(LINK_LOT),
             Self::Undealt => Traits::of(26, PICKS).about(LINK_LOT),
+            Self::Began => Traits::of(8, IDLE_PICKS),
+            Self::Over => Traits::of(9, IDLE_PICKS),
+            Self::Won | Self::Lost => Traits::of(1_003, IDLE_PICKS),
+            Self::Scored => Traits::of(10, IDLE_PICKS),
+            Self::Ticked => Traits::of(15, PICKS),
         }
     }
 }
@@ -926,6 +948,51 @@ impl EffectKind {
                 .and(OWNERS)
                 .starting_with(&[0, 1, 0, -10, 0, 300]),
             Self::Rescind => Traits::of(48, PICKS).about(ONE_LOT).starting_with(&[0]),
+            Self::Play(play) => play.traits(),
+        }
+    }
+}
+
+impl PlayKind {
+    const fn traits(self) -> Traits {
+        match self {
+            Self::Enlist => Traits::of(9, IDLE_PICKS).and_people(),
+            Self::Discharge { is_for_all: false } => Traits::of(10, IDLE_PICKS).and_people(),
+            Self::Discharge { is_for_all: true } => Traits::of(1_124, IDLE_PICKS),
+            Self::Reward { says_who: true } => Traits::of(6, IDLE_PICKS).and_people(),
+            Self::Reward { says_who: false } => Traits::of(6, IDLE_PICKS),
+            Self::RewardTeam => Traits::of(14, IDLE_PICKS),
+            Self::OrderClock => Traits::of(28, PICKS).about(ONE_LOT),
+            Self::ShiftClock => Traits::of(38, PICKS).about(ONE_LOT),
+        }
+    }
+}
+
+impl GameCheckKind {
+    const fn traits(self, is_negated: bool) -> Traits {
+        match self {
+            Self::Plays { says_who: true } => Traits {
+                quantifier: 2,
+                ..Traits::of(if is_negated { 17 } else { 6 }, IDLE_PICKS).and_people()
+            },
+            Self::Plays { says_who: false } => Traits::of(6, IDLE_PICKS),
+            Self::Score => Traits {
+                quantifier: 2,
+                ..Traits::of(34, IDLE_PICKS)
+                    .and_people()
+                    .starting_with(&[0; 3])
+            },
+            Self::Place => Traits {
+                quantifier: 2,
+                ..Traits::of(31, IDLE_PICKS)
+                    .and_people()
+                    .starting_with(&[0; 2])
+            },
+            Self::BanzaiRuns => Traits::of(1_000, IDLE_PICKS),
+            Self::Clocks => Traits {
+                quantifier: 1,
+                ..Traits::of(35, PICKS).about(ONE_LOT).starting_with(&[0; 4])
+            },
         }
     }
 }
@@ -996,6 +1063,7 @@ impl CheckKind {
             (Self::Stock, _) => 1013,
             (Self::Stored { is_by_sort: false }, _) => 45,
             (Self::Stored { is_by_sort: true }, _) => 46,
+            (Self::Game(kind), is_negated) => kind.traits(is_negated).code,
         }
     }
 
@@ -1056,6 +1124,7 @@ impl CheckKind {
                     .and_people()
                     .and_walls()
             },
+            Self::Game(kind) => kind.traits(is_negated),
             Self::Survey => Traits {
                 quantifier: 3,
                 ..Traits::of(code, PICKS)
@@ -1284,6 +1353,12 @@ fn trigger_named(name: &str) -> Option<TriggerKind> {
         "receive_dataframe" => TriggerKind::Frame,
         "transaction_complete" => TriggerKind::Dealt,
         "transaction_fail" => TriggerKind::Undealt,
+        "game_starts" => TriggerKind::Began,
+        "game_ends" => TriggerKind::Over,
+        "game_team_win" => TriggerKind::Won,
+        "game_team_lose" => TriggerKind::Lost,
+        "score_achieved" => TriggerKind::Scored,
+        "clock_counter" => TriggerKind::Ticked,
         _ => return None,
     })
 }
@@ -1359,6 +1434,16 @@ fn effect_named(name: &str) -> Option<EffectKind> {
         "give_furni" => EffectKind::Pay(Keeps::Furniture),
         "init_transaction" => EffectKind::Deal,
         "cancel_transaction" => EffectKind::Rescind,
+        "join_team" => EffectKind::Play(PlayKind::Enlist),
+        "leave_team" => EffectKind::Play(PlayKind::Discharge { is_for_all: false }),
+        "all_users_leave_team" => EffectKind::Play(PlayKind::Discharge { is_for_all: true }),
+        "give_score" => EffectKind::Play(PlayKind::Reward { says_who: true }),
+        "give_score_room" | "give_score_pp" | "give_score_custom" => {
+            EffectKind::Play(PlayKind::Reward { says_who: false })
+        }
+        "give_score_tm" => EffectKind::Play(PlayKind::RewardTeam),
+        "control_clock" => EffectKind::Play(PlayKind::OrderClock),
+        "adjust_clock" => EffectKind::Play(PlayKind::ShiftClock),
         _ => return None,
     })
 }
@@ -1414,6 +1499,23 @@ fn check_named(name: &str) -> Option<(CheckKind, bool)> {
         "habbo_not_owns_furni" => (CheckKind::Stock, true),
         "chest_has_items" => (CheckKind::Stored { is_by_sort: false }, false),
         "chest_has_item_type" => (CheckKind::Stored { is_by_sort: true }, false),
+        "actor_in_team" => (
+            CheckKind::Game(GameCheckKind::Plays { says_who: true }),
+            false,
+        ),
+        "atleast_one_user_in_team" => (
+            CheckKind::Game(GameCheckKind::Plays { says_who: false }),
+            false,
+        ),
+        "not_in_team" => (
+            CheckKind::Game(GameCheckKind::Plays { says_who: true }),
+            true,
+        ),
+        "team_has_score" => (CheckKind::Game(GameCheckKind::Score), false),
+        "team_has_rank" => (CheckKind::Game(GameCheckKind::Place), false),
+        "battlebanzai" => (CheckKind::Game(GameCheckKind::BanzaiRuns), false),
+        "not_battlebanzai" | "not_battlebz" => (CheckKind::Game(GameCheckKind::BanzaiRuns), true),
+        "counter_time_matches" => (CheckKind::Game(GameCheckKind::Clocks), false),
         _ => return None,
     })
 }

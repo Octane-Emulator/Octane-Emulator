@@ -11,6 +11,7 @@ use crate::furniture::ItemId;
 use crate::furniture::wired::contract::Outcome;
 use crate::room::bot::BotId;
 use crate::room::chat::Voice;
+use crate::room::games::Points;
 use crate::room::pet::PetId;
 use crate::room::visitor::VisitId;
 
@@ -53,6 +54,18 @@ pub(in crate::room) enum Cause {
     Dealt,
     /// Nothing has.
     Undealt,
+    /// A clock has begun a round of the games.
+    Began,
+    /// One has ended it.
+    Over,
+    /// Somebody is in a team that has won.
+    Won,
+    /// They are in one that has not, where another has.
+    Lost,
+    /// Somebody has scored.
+    Scored,
+    /// A clock that counts up has come to another time.
+    Ticked,
 }
 
 /// Somebody in the room.
@@ -88,6 +101,8 @@ pub(in crate::room) struct Event {
     pub(super) varied: Option<Varied>,
     /// What has come of a deal, if that is what happened.
     pub(super) outcome: Option<Outcome>,
+    /// What has become of the score of their team, if somebody has scored.
+    pub(super) points: Option<Points>,
     /// The variables of the stack that did it, if those it sets off have them too.
     pub(super) scope: Option<ScopeId>,
     /// What stands for some names in the messages of those it sets off, if a stack did it.
@@ -110,6 +125,7 @@ impl Event {
             arrival: None,
             varied: None,
             outcome: None,
+            points: None,
             scope: None,
             glossary: Glossary::default(),
             is_by_wired: false,
@@ -146,6 +162,14 @@ impl Event {
         }
     }
 
+    /// Somebody has scored, and that has become of the score of their team.
+    pub(in crate::room) fn scored(who: Who, points: Points) -> Self {
+        Self {
+            points: Some(points),
+            ..Self::new(Cause::Scored, Some(who))
+        }
+    }
+
     /// A signal about somebody, or about nobody, has come to an antenna.
     pub(super) fn signal(antenna: ItemId, who: Option<Who>, carried: Arc<Carried>) -> Self {
         Self {
@@ -162,7 +186,7 @@ impl Event {
     }
 
     /// The same, as something that wired did.
-    pub(super) fn by_wired(self) -> Self {
+    pub(in crate::room) fn by_wired(self) -> Self {
         Self {
             is_by_wired: true,
             ..self

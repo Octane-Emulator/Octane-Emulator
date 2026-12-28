@@ -1039,6 +1039,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         // Dropped cycles took no steps, but the time they stood for went by.
         let cycles = tick.skipped.saturating_add(1);
 
+        // Whatever wired makes of somebody's leaving counts from the cycle that begins now.
+        self.wired.begin_cycle(tick.skipped);
+        self.timetable.look_ahead(cycles);
         self.show_out(Departure::Door, |visitor| visitor.is_leaving);
 
         self.run_wired(cycles);
@@ -1085,7 +1088,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         if self.empty_cycles > EMPTY_CYCLES {
             self.write_down_pets();
             self.write_down_music();
-            self.put_games_away();
+            self.put_clocks_back();
             Next::Close
         } else {
             Next::Run

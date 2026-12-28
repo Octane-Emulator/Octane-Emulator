@@ -4,6 +4,7 @@ mod alias;
 mod bot;
 mod chest;
 mod contract;
+mod game;
 mod gauge;
 mod gift;
 mod link;
@@ -20,6 +21,7 @@ pub use terms::Terms;
 use super::bot::CueFault;
 use super::chest::ChestFault;
 use super::flight::{Curve, Shape, Throw};
+use super::game::{GameFault, PlayKind};
 use super::gift::{GiftFault, GiftLimits};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 use super::letters::length;
@@ -203,6 +205,8 @@ pub enum Fault {
     Gift(GiftFault),
     /// Something about chests.
     Chest(ChestFault),
+    /// Something about games.
+    Game(GameFault),
     /// More was typed for what numbers are called than there is room for.
     TooManyCaptions,
     /// That is about the column of a table, and there is no such number for one.
@@ -282,9 +286,12 @@ impl Fault {
             Self::Incomplete(family) => {
                 format!("There was an error while saving that {}", named(*family))
             }
-            Self::TooFewNumbers(EffectKind::Move | EffectKind::Join | EffectKind::StepTogether) => {
-                "invalid data".to_owned()
-            }
+            Self::TooFewNumbers(
+                EffectKind::Move
+                | EffectKind::Join
+                | EffectKind::StepTogether
+                | EffectKind::Play(PlayKind::Enlist),
+            ) => "invalid data".to_owned(),
             Self::TooFewNumbers(_) => "Invalid data".to_owned(),
             Self::StartDirection => "Start direction is invalid".to_owned(),
             Self::Detour => "Blocked action is invalid".to_owned(),
@@ -300,6 +307,7 @@ impl Fault {
             Self::Cue(fault) => fault.text().to_owned(),
             Self::Gift(fault) => fault.text().to_owned(),
             Self::Chest(fault) => fault.text().to_owned(),
+            Self::Game(fault) => fault.text()?.to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
@@ -648,6 +656,14 @@ impl Reading<'_> {
             TriggerKind::Dealt | TriggerKind::Undealt => {
                 self.dealt(kind == TriggerKind::Undealt)?
             }
+            TriggerKind::Began | TriggerKind::Over => Trigger::Round {
+                is_over: kind == TriggerKind::Over,
+            },
+            TriggerKind::Won | TriggerKind::Lost => Trigger::Result {
+                has_won: kind == TriggerKind::Won,
+            },
+            TriggerKind::Scored => self.scored()?,
+            TriggerKind::Ticked => self.ticked()?,
         })
     }
 
@@ -721,15 +737,7 @@ impl Reading<'_> {
             EffectKind::Chase => Deed::Chase(self.furni_present()?),
             EffectKind::Flee => Deed::Flee(self.furni_present()?),
             EffectKind::Patrol => Deed::Patrol(self.patrol()?),
-            EffectKind::Join => {
-                let [side, gap] = self.demand_numbers(kind, 2)?;
-                self.demand_all()?;
-                Deed::Join {
-                    picks: self.furni_from(self.furni_source(0)),
-                    side,
-                    gap: Deed::gap(gap),
-                }
-            }
+            EffectKind::Join => self.join()?,
             EffectKind::Shift => self.shift()?,
             EffectKind::Raise => self.raise()?,
             EffectKind::MoveTogether => Deed::MoveTogether(self.flock()),
@@ -781,6 +789,7 @@ impl Reading<'_> {
             EffectKind::Raffle => Deed::Raffle(Box::new(self.raffle(terms)?)),
             EffectKind::Pay(keeps) => Deed::Pay(Box::new(self.payout(keeps, terms)?)),
             EffectKind::Deal | EffectKind::Rescind => self.deed_of_contract(kind)?,
+            EffectKind::Play(kind) => Deed::Play(self.play(kind)?),
         })
     }
 
@@ -854,6 +863,17 @@ impl Reading<'_> {
             users: self.users(),
             message: self.form.farewell.clone(),
         }
+    }
+
+    /// Moving the furniture that set the trigger off next to other furniture.
+    fn join(&self) -> Result<Deed, Fault> {
+        let [side, gap] = self.demand_numbers(EffectKind::Join, 2)?;
+        self.demand_all()?;
+        Ok(Deed::Join {
+            picks: self.furni_from(self.furni_source(0)),
+            side,
+            gap: Deed::gap(gap),
+        })
     }
 
     /// Moving furniture to other furniture, which is the second lot.
@@ -1051,6 +1071,7 @@ impl Reading<'_> {
             CheckKind::Fund(of) => self.has_fund(of),
             CheckKind::Stock => self.has_stock(),
             CheckKind::Stored { is_by_sort } => self.stored(is_by_sort, terms)?,
+            CheckKind::Game(kind) => Check::Game(self.game_check(kind)?),
             CheckKind::Frozen => self.people(Being::Frozen(self.being()?)),
             CheckKind::Wearing => self.people(Being::Wearing(self.being()?)),
             CheckKind::Holding => self.people(Being::Holding(self.being()?)),

@@ -6,6 +6,7 @@
 
 mod ball;
 mod banzai;
+mod blobs;
 mod clock;
 mod dribble;
 mod field;
@@ -14,25 +15,28 @@ mod football;
 mod freeze;
 mod hop;
 mod kit;
+mod scores;
 mod side;
 mod tag;
+mod teams;
 
 pub use banzai::BanzaiRules;
+pub(super) use clock::Pace;
 pub use freeze::FreezeRules;
+pub(super) use scores::Rating;
+pub(super) use side::Points;
 pub use side::{Results, Score};
+pub(super) use teams::Joining;
+
+pub(super) use crate::furniture::wired::Sport;
 
 use std::collections::BTreeMap;
 
 use super::Room;
-use super::feat::Step;
-use super::ledger::Entry;
-use super::packet;
-use super::visitor::{Client, VisitId, Visitor};
+use super::visitor::{Client, VisitId};
 use super::wired::Who;
 use crate::floor::Position;
-use crate::furniture::{
-    Banzai, Football, Freeze, Goods, Item, ItemId, Nature, Stage, Tag, TeamColour,
-};
+use crate::furniture::{Banzai, Football, Freeze, Item, ItemId, Nature, Stage, Tag, TeamColour};
 use ball::Roll;
 use banzai::BanzaiGame;
 use clock::Running;
@@ -42,36 +46,27 @@ use hop::Hop;
 use side::Match;
 use tag::TagGames;
 
-/// The bubbles people talk in who are in a team.
-const fn bubble(colour: TeamColour) -> i32 {
-    match colour {
-        TeamColour::Red => 130,
-        TeamColour::Blue => 131,
-        TeamColour::Yellow => 132,
-        TeamColour::Green => 133,
-    }
-}
-
-/// The most that a gate shows to be in a team.
-const SHOWN_AT_MOST: usize = 5;
-
-/// A game that is played in teams.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Sport {
-    /// Battle Banzai.
-    Banzai,
-    /// Freeze.
-    Freeze,
-}
-
 impl Sport {
-    const ALL: [Self; 2] = [Self::Banzai, Self::Freeze];
+    const ALL: [Self; 3] = [Self::Banzai, Self::Freeze, Self::Wired];
 
-    /// The effect of a team is this and its number.
-    const fn effect(self) -> i32 {
+    /// The effect of a team.
+    const fn effect(self, colour: TeamColour) -> i32 {
+        match (self, colour) {
+            (Self::Banzai, colour) => 32 + colour.number(),
+            (Self::Freeze, colour) => 39 + colour.number(),
+            (Self::Wired, TeamColour::Red) => 223,
+            (Self::Wired, TeamColour::Blue) => 224,
+            (Self::Wired, TeamColour::Yellow) => 225,
+            (Self::Wired, TeamColour::Green) => 226,
+        }
+    }
+
+    /// What the emulator writes down its rounds as.
+    const fn recorded_as(self) -> &'static str {
         match self {
-            Self::Banzai => 32,
-            Self::Freeze => 39,
+            Self::Banzai => "polaris.hotel.games.battlebanzai.BattleBanzaiGame",
+            Self::Freeze => "polaris.hotel.games.freeze.FreezeGame",
+            Self::Wired => "polaris.hotel.games.wired.WiredGame",
         }
     }
 
@@ -90,7 +85,8 @@ impl Sport {
 pub(super) struct Games {
     banzai: BanzaiGame,
     freeze: FreezeGame,
-    /// The clocks that somebody has started.
+    wired: Match,
+    /// The clocks that have been started since they were put down.
     clocks: BTreeMap<ItemId, Running>,
     /// What rolls.
     balls: BTreeMap<ItemId, Roll>,
@@ -108,6 +104,7 @@ impl Games {
         match sport {
             Sport::Banzai => &self.banzai.game,
             Sport::Freeze => &self.freeze.game,
+            Sport::Wired => &self.wired,
         }
     }
 
@@ -115,6 +112,7 @@ impl Games {
         match sport {
             Sport::Banzai => &mut self.banzai.game,
             Sport::Freeze => &mut self.freeze.game,
+            Sport::Wired => &mut self.wired,
         }
     }
 
@@ -191,53 +189,15 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// The furniture on the floor that is one of these, in the order of its numbers.
-    fn pieces(&self, is_one: impl Fn(Nature) -> bool) -> Vec<ItemId> {
-        let floor = self.ground.arrangement.floor_items();
-        let pieces = floor.filter(|piece| is_one(piece.item.definition.kind.nature));
-        pieces.map(|piece| piece.item.id).collect()
-    }
-
-    /// Puts something in a state and shows it, without anything coming of it.
+    /// Puts something in a state and shows it, without anything coming of it. If wired has that happen it is told along
+    /// with all else that it does.
     fn put_in(&mut self, id: ItemId, state: impl Into<String>) {
         self.ground.arrangement.set_state(id, state.into());
-        self.show_state(id);
-    }
-
-    /// The team somebody is in.
-    pub(super) fn team_of(&self, visit: VisitId) -> Option<TeamColour> {
-        self.games.played_by(visit).map(|(_, colour)| colour)
-    }
-
-    /// The bubble somebody talks in, if it is not up to them because they are in a team.
-    pub(super) fn team_bubble(&self, visit: VisitId) -> Option<i32> {
-        self.team_of(visit).map(bubble)
-    }
-
-    /// The score of a team, and how many are in it: in the game somebody plays, or else in the one the room has.
-    pub(super) fn standing(&self, of: Option<VisitId>, colour: TeamColour) -> (i32, usize) {
-        let sport = self.games.asked_of(of);
-        sport.map_or((0, 0), |sport| self.standing_in(sport, colour))
-    }
-
-    fn standing_in(&self, sport: Sport, colour: TeamColour) -> (i32, usize) {
-        let team = self.games.of(sport).team(colour);
-        team.map_or((0, 0), |team| (team.total(), team.members.len()))
-    }
-
-    /// Has a team have this score, whatever its members have scored. Says whether it could be done: not for a team
-    /// nobody has been in, nor for less than nothing.
-    pub(super) fn set_team_total(
-        &mut self,
-        of: Option<VisitId>,
-        colour: TeamColour,
-        total: i32,
-    ) -> bool {
-        let Some(sport) = self.games.asked_of(of) else {
-            return false;
-        };
-        let team = self.games.of_mut(sport).team_mut(colour);
-        team.is_some_and(|team| team.set_total(total))
+        if self.wired.is_at_work() {
+            self.show_by_wired(id);
+        } else {
+            self.show_state(id);
+        }
     }
 
     /// Opens the gates of a game, or bars them, by whether a round goes on.
@@ -253,87 +213,6 @@ impl<C: Client> Room<C> {
         self.tell_heights(&squares);
     }
 
-    /// Somebody has stepped onto a gate. They are in its team from then on, or in none if they were in one.
-    fn pass_gate(&mut self, who: Who, gate: ItemId, sport: Sport, colour: TeamColour) {
-        self.games.of_mut(sport).is_known = true;
-        if let Who::Visitor(visit) = who {
-            self.leave_the_field(visit);
-            let plays = self.games.played_by(visit).map(|(sport, _)| sport);
-            if let Some(other) = plays {
-                self.discharge(visit, other);
-            }
-            if plays != Some(sport) {
-                self.enlist(visit, sport, colour);
-            }
-        }
-        self.count_at_gate(gate, sport, colour);
-    }
-
-    /// Has a gate show how many are in its team.
-    fn count_at_gate(&mut self, gate: ItemId, sport: Sport, colour: TeamColour) {
-        let (_, members) = self.standing_in(sport, colour);
-        let state = members.min(SHOWN_AT_MOST).to_string();
-        self.ground.arrangement.set_state(gate, state);
-        self.show_anew(gate);
-    }
-
-    /// Has all gates into a game show how many are in their teams.
-    fn count_players(&mut self, sport: Sport) {
-        for gate in self.pieces(|nature| sport.gate(nature).is_some()) {
-            let item = self.ground.arrangement.item(gate);
-            if let Some(colour) = item.and_then(|item| sport.gate(item.definition.kind.nature)) {
-                self.count_at_gate(gate, sport, colour);
-            }
-        }
-    }
-
-    /// Somebody comes to be in a team.
-    fn enlist(&mut self, visit: VisitId, sport: Sport, colour: TeamColour) {
-        let Some(user) = self.visitor(visit).map(|visitor| visitor.profile.id) else {
-            return;
-        };
-        self.games.of_mut(sport).join(visit, user, colour);
-        if !self.is_frozen(visit) {
-            let effect = sport.effect() + colour.number();
-            self.give(Who::Visitor(visit), Goods::Effect, effect, None);
-        }
-        self.ledger.enter(Entry::Plays(visit, true));
-        self.tell_one(visit, packet::is_playing(true));
-    }
-
-    /// Somebody is in no team any more. What they have scored stays with it while a round goes on.
-    fn discharge(&mut self, visit: VisitId, sport: Sport) {
-        if !self.is_frozen(visit) {
-            self.give(Who::Visitor(visit), Goods::Effect, 0, None);
-        }
-        self.let_walk(Who::Visitor(visit));
-        if let Some(user) = self.games.of_mut(sport).leave(visit) {
-            self.feat(user, "GamePlayed", Step::By(1));
-        }
-        self.games.freeze.fighters.remove(&visit);
-        self.count_players(sport);
-        self.ledger.enter(Entry::Plays(visit, false));
-        self.tell_one(visit, packet::is_playing(false));
-    }
-
-    /// Somebody who is gone from the room is out of their team as well.
-    pub(super) fn leave_the_team(&mut self, gone: &Visitor<C>) {
-        self.hand_in_kit(gone);
-        self.forget_feats(gone.visit);
-        let mut played = self.games.tag.drop_out(gone.visit);
-        if let Some((sport, _)) = self.games.played_by(gone.visit) {
-            if let Some(user) = self.games.of_mut(sport).leave(gone.visit) {
-                self.feat(user, "GamePlayed", Step::By(1));
-            }
-            self.games.freeze.fighters.remove(&gone.visit);
-            self.count_players(sport);
-            played = true;
-        }
-        if played && let Some(packet) = self.sound(packet::is_playing(false)) {
-            gone.client.send(&packet);
-        }
-    }
-
     /// Somebody who was kept where they are can walk again.
     pub(in crate::room) fn let_walk(&mut self, who: Who) {
         if let Some(unit) = self.unit_of_mut(who) {
@@ -341,39 +220,28 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// A round of every game begins that is not going on already.
+    /// A round of every game begins that is not going on already. That of wired begins in any case.
     fn begin_games(&mut self) {
         for sport in Sport::ALL {
             self.games.of_mut(sport).is_known = true;
         }
         self.begin_banzai();
         self.begin_freeze();
+        let now = self.wired.seconds();
+        self.games.wired.begin(now);
     }
 
-    /// A round has come to its end. The owner of the room gets further by what was scored in it, and whoever has won
-    /// by that.
-    fn count_round(&self, sport: Sport) {
-        let game = self.games.of(sport);
-        self.feat_if_here(
-            self.settings.owner.id,
-            "GameAuthorExperience",
-            game.played_points(),
-        );
-        for colour in game.winners() {
-            for player in game.team(colour).map_or(&[][..], |team| &team.members) {
-                self.feat(player.user, "GamePlayerExperience", Step::By(1));
-            }
-        }
-    }
-
-    /// Every game that goes on is over.
-    fn end_games(&mut self) {
+    /// Every game that goes on is over, but for that of wired if it is spared.
+    fn end_games(&mut self, spares_wired: bool) {
         if self.games.banzai.game.is_on() {
             self.end_banzai();
             self.stop_banzai();
         }
         if self.games.freeze.game.is_on() {
             self.end_freeze();
+        }
+        if self.games.wired.is_on() && !spares_wired {
+            self.end_wired_game();
         }
     }
 
@@ -390,6 +258,7 @@ impl<C: Client> Room<C> {
                 "1".clone_into(&mut item.state);
             }
             Nature::Clock(clock) => clock::set_up(item, clock),
+            Nature::Blob => blobs::TAKEN.clone_into(&mut item.state),
             nature => {
                 let is_open =
                     |sport: &Sport| sport.gate(nature).is_some() && !self.games.of(*sport).is_on();
@@ -456,6 +325,7 @@ impl<C: Client> Room<C> {
             Nature::Banzai(Banzai::Teleporter) => self.hop(who, id),
             Nature::Banzai(Banzai::Puck) => self.kick(who, id),
             Nature::Freeze(Freeze::Block) => self.take_what_is_in(who, id),
+            Nature::Blob => self.take_blob(who, id),
             Nature::Football(Football::Ball) => self.run_into(who, id),
             Nature::Football(Football::Dribbled) => self.dribble(who, id),
             Nature::Football(Football::Gate) => self.change_clothes(who, id),
@@ -467,8 +337,19 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// The room is about to be closed.
-    pub(super) fn put_games_away(&mut self) {
-        self.put_clocks_back();
+    /// A clock is off the floor, and that ends the games. Wired does not find it any more when it hears of that.
+    pub(super) fn end_games_without(&mut self, taken: &Item) {
+        if matches!(taken.definition.kind.nature, Nature::Clock(_)) {
+            self.end_games(false);
+        }
+    }
+}
+
+impl<C> Room<C> {
+    /// The furniture on the floor that is one of these, in the order of its numbers.
+    fn pieces(&self, is_one: impl Fn(Nature) -> bool) -> Vec<ItemId> {
+        let floor = self.ground.arrangement.floor_items();
+        let pieces = floor.filter(|piece| is_one(piece.item.definition.kind.nature));
+        pieces.map(|piece| piece.item.id).collect()
     }
 }

@@ -9,6 +9,7 @@ use super::chest::{Payout, Stocktaking, Stored};
 use super::contract::{Contract, Dealing, Rescission};
 use super::flight::{Curve, Throw};
 use super::form::FormLimits;
+use super::game::{GameCheck, Play, Reading as ClockReading, Side};
 use super::gauge::Gauge;
 use super::gift::{Gift, Raffle, Stock, Wealth};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
@@ -101,6 +102,30 @@ pub enum Trigger {
         by: Vec<ItemId>,
         /// Whether nothing has to have come of it.
         has_failed: bool,
+    },
+    /// A clock begins a round of the games, or ends it.
+    Round {
+        /// Whether it ends it.
+        is_over: bool,
+    },
+    /// Somebody is in a team that has won, or in one that has not where another has.
+    Result {
+        /// Whether theirs has.
+        has_won: bool,
+    },
+    /// Somebody has scored, and their team has as much as this by that.
+    Scored {
+        /// How much.
+        score: i32,
+        /// Which team, or any if it is none.
+        side: Side,
+    },
+    /// A clock that counts up comes to some time.
+    Ticked {
+        /// The clocks.
+        picks: Picks,
+        /// The time.
+        time: ClockReading,
     },
 }
 
@@ -460,6 +485,8 @@ pub enum Deed {
     Deal(Box<Dealing>),
     /// Whoever set it off is not to deal any more.
     Rescind(Rescission),
+    /// Something is done in the games of the room.
+    Play(Play),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -837,6 +864,8 @@ pub enum Check {
     Stock(Stock),
     /// There is so much in chests.
     Stored(Box<Stored>),
+    /// Something is so of the games of the room.
+    Game(GameCheck),
 }
 
 /// Whether something has to be so for all or for any.
@@ -1167,7 +1196,8 @@ impl Setup {
                 Trigger::WalksOn(picks)
                 | Trigger::WalksOff(picks)
                 | Trigger::Clicks(picks)
-                | Trigger::BotArrives { picks, .. } => has(picks),
+                | Trigger::BotArrives { picks, .. }
+                | Trigger::Ticked { picks, .. } => has(picks),
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.iter().any(|(item, _)| *item == id)
                 }
@@ -1188,6 +1218,7 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. }
                 | Check::Stock(Stock { picks, .. }) => has(picks),
+                Check::Game(check) => check.picks().is_some_and(has),
                 Check::Stored(stored) => stored.picks().any(has),
                 Check::Count { items, .. } => items.contains(&id),
                 Check::Has { what, .. } => has(&what.furni),
@@ -1227,7 +1258,8 @@ impl Setup {
                 Trigger::WalksOn(picks)
                 | Trigger::WalksOff(picks)
                 | Trigger::Clicks(picks)
-                | Trigger::BotArrives { picks, .. } => drop_from(picks),
+                | Trigger::BotArrives { picks, .. }
+                | Trigger::Ticked { picks, .. } => drop_from(picks),
                 Trigger::Toggled(watch) | Trigger::Changed(watch) => {
                     watch.states.retain(|(item, _)| *item != id);
                 }
@@ -1249,6 +1281,11 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. }
                 | Check::Stock(Stock { picks, .. }) => drop_from(picks),
+                Check::Game(check) => {
+                    if let Some(picks) = check.picks_mut() {
+                        drop_from(picks);
+                    }
+                }
                 Check::Stored(stored) => stored.picks_mut().for_each(drop_from),
                 Check::Count { items, .. } => items.retain(|item| *item != id),
                 Check::Has { what, .. } => drop_from(&mut what.furni),
@@ -1326,6 +1363,20 @@ impl Trigger {
                 by: Vec::new(),
                 has_failed: matches!(kind, TriggerKind::Undealt),
             },
+            TriggerKind::Began | TriggerKind::Over => Self::Round {
+                is_over: matches!(kind, TriggerKind::Over),
+            },
+            TriggerKind::Won | TriggerKind::Lost => Self::Result {
+                has_won: matches!(kind, TriggerKind::Won),
+            },
+            TriggerKind::Scored => Self::Scored {
+                score: 0,
+                side: Side::NONE,
+            },
+            TriggerKind::Ticked => Self::Ticked {
+                picks: Picks::default(),
+                time: ClockReading::default(),
+            },
         }
     }
 
@@ -1355,6 +1406,12 @@ impl Trigger {
                 has_failed: false, ..
             } => TriggerKind::Dealt,
             Self::Dealt { .. } => TriggerKind::Undealt,
+            Self::Round { is_over: false } => TriggerKind::Began,
+            Self::Round { .. } => TriggerKind::Over,
+            Self::Result { has_won: true } => TriggerKind::Won,
+            Self::Result { .. } => TriggerKind::Lost,
+            Self::Scored { .. } => TriggerKind::Scored,
+            Self::Ticked { .. } => TriggerKind::Ticked,
         }
     }
 }
@@ -1494,6 +1551,7 @@ impl Deed {
             EffectKind::Pay(keeps) => Self::Pay(Box::new(Payout::fresh(keeps))),
             EffectKind::Deal => Self::Deal(Box::default()),
             EffectKind::Rescind => Self::Rescind(Rescission::default()),
+            EffectKind::Play(kind) => Self::Play(Play::fresh(kind)),
             EffectKind::Gather => Self::Gather {
                 picks,
                 onto: Picks::default(),
@@ -1556,6 +1614,7 @@ impl Deed {
             Self::Pay(payout) => EffectKind::Pay(payout.what.keeps()),
             Self::Deal(_) => EffectKind::Deal,
             Self::Rescind(_) => EffectKind::Rescind,
+            Self::Play(play) => EffectKind::Play(play.kind()),
         }
     }
 
@@ -1615,6 +1674,7 @@ impl Deed {
             Self::Grant(gift) => matches!(gift.users, UserSource::Trigger),
             Self::Raffle(raffle) => matches!(raffle.users, UserSource::Trigger),
             Self::Pay(payout) => matches!(payout.users, UserSource::Trigger),
+            Self::Play(play) => play.needs_somebody(),
             _ => false,
         }
     }
@@ -1673,6 +1733,10 @@ impl Deed {
             }
             Self::Deal(dealing) => dealing.picks().any(|picks| picks.items.contains(&id)),
             Self::Rescind(rescission) => rescission.contracts.items.contains(&id),
+            Self::Play(play) => {
+                let picks = play.picks();
+                picks.is_some_and(|picks| picks.items.contains(&id))
+            }
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::Signal { signal, .. } => {
@@ -1751,6 +1815,11 @@ impl Deed {
             }
             Self::Rescind(rescission) => {
                 rescission.contracts.items.retain(|item| *item != id);
+            }
+            Self::Play(play) => {
+                if let Some(picks) = play.picks_mut() {
+                    picks.items.retain(|item| *item != id);
+                }
             }
             Self::Frame(frame) => {
                 frame.links.items.retain(|link| *link != id);
@@ -1844,6 +1913,7 @@ impl Check {
                 ..Age::default()
             }),
             CheckKind::Matches => Self::Matches(Snapshot::default()),
+            CheckKind::Game(kind) => Self::Game(GameCheck::fresh(kind)),
             CheckKind::Stands => Self::Stands {
                 picks,
                 users: UserSource::Trigger,
@@ -1896,6 +1966,7 @@ impl Check {
     const fn kind(&self) -> CheckKind {
         match self {
             Self::Matches(_) => CheckKind::Matches,
+            Self::Game(check) => CheckKind::Game(check.kind()),
             Self::Stands { .. } => CheckKind::Stands,
             Self::Occupied { .. } => CheckKind::Occupied,
             Self::Covered { .. } => CheckKind::Covered,

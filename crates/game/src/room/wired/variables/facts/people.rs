@@ -156,6 +156,7 @@ impl<C: Client> Room<C> {
                 let team = visitor.and_then(|visitor| self.team_of(visitor.visit))?;
                 Some(self.standing(visitor.map(|visitor| visitor.visit), team).0)
             }
+            "@player_score" => self.score_of(visitor?.visit),
             "@team_color" => team(bearing.effect()).map(|(colour, _)| colour),
             "@team_type" => team(bearing.effect()).map(|(_, game)| game),
             "@sign" => Some(

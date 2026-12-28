@@ -46,6 +46,7 @@ mod promises;
 mod quests;
 mod recycler;
 mod regime;
+mod rounds;
 mod screen;
 mod settings;
 mod soundboard;

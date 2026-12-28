@@ -1,10 +1,11 @@
 //! Whether what has happened is what a trigger has been waiting for.
 
 use super::event::{Cause, Event, Who};
+use super::stack;
 use super::wording::Caught;
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
-    Cast, CastSource, FurniSource, Keyword, Matching, Picks, Trigger, Watch,
+    Cast, CastSource, FurniSource, Keyword, Matching, Picks, Side, Trigger, Watch,
 };
 use crate::room::Room;
 use crate::room::visitor::Client;
@@ -33,6 +34,12 @@ impl Trigger {
                 has_failed: false, ..
             } => Cause::Dealt,
             Self::Dealt { .. } => Cause::Undealt,
+            Self::Round { is_over: false } => Cause::Began,
+            Self::Round { .. } => Cause::Over,
+            Self::Result { has_won: true } => Cause::Won,
+            Self::Result { .. } => Cause::Lost,
+            Self::Scored { .. } => Cause::Scored,
+            Self::Ticked { .. } => Cause::Ticked,
         }
     }
 
@@ -47,6 +54,9 @@ impl Trigger {
                 | Self::Message(_)
                 | Self::Frame(_)
                 | Self::Dealt { .. }
+                | Self::Round { .. }
+                | Self::Result { .. }
+                | Self::Ticked { .. }
         )
     }
 
@@ -114,7 +124,16 @@ impl<C: Client> Room<C> {
                 let echoed = self.wired.echoed_by(watch);
                 watch.awaits(variable, holder, varied.became, varied.origin, echoed)
             }),
-            Trigger::Every(..) | Trigger::At(..) | Trigger::Collides => true,
+            Trigger::Every(..)
+            | Trigger::At(..)
+            | Trigger::Collides
+            | Trigger::Round { .. }
+            | Trigger::Result { .. } => true,
+            Trigger::Scored { score, side } => self.has_scored(id, *score, *side, event),
+            Trigger::Ticked { picks, time } => {
+                let shown = event.item.and_then(|clock| self.halves_counted(clock));
+                shown == Some(time.in_halves()) && self.is_one_of_these(id, picks, event)
+            }
             // What comes out of a Link goes to those that listen to it and to no others.
             Trigger::Message(_) | Trigger::Frame(_) => false,
             Trigger::Dealt { by, .. } => {
@@ -133,6 +152,49 @@ impl<C: Client> Room<C> {
                 })
             }
         }
+    }
+
+    /// Whether any trigger waits for something that has happened.
+    pub(in crate::room) fn is_anybody_waiting_for(&mut self, event: &Event) -> bool {
+        let triggers = self.triggers_for(event.cause);
+        triggers.into_iter().any(|(id, setup)| {
+            let trigger = stack::trigger(&setup);
+            trigger.is_some_and(|trigger| self.is_awaited(id, trigger, event))
+        })
+    }
+
+    /// Whether it happened to one of these, or to anything if none are looked for.
+    fn is_one_of_these(&mut self, id: ItemId, picks: &Picks, event: &Event) -> bool {
+        let Some(item) = event.item else {
+            return false;
+        };
+        match picks.source {
+            FurniSource::Trigger | FurniSource::SecondPicks => true,
+            FurniSource::Picked => picks.items.contains(&item),
+            FurniSource::Selector => self.found_beside(id, event).contains(&item),
+            FurniSource::Signal => false,
+        }
+    }
+
+    /// Whether the team of somebody who has scored has as much as a trigger waits for by that. It only hears of that once
+    /// in a round, whatever its conditions say then.
+    fn has_scored(&mut self, id: ItemId, score: i32, side: Side, event: &Event) -> bool {
+        let (Some(Who::Visitor(visit)), Some(points)) = (event.who, event.points) else {
+            return false;
+        };
+        let before = points.total.saturating_sub(points.gained);
+        if before >= score || points.total < score {
+            return false;
+        }
+        if side != Side::NONE && self.side_of(visit) != side.colour() {
+            return false;
+        }
+        let Some(round) = self.last_round_of(visit) else {
+            return true;
+        };
+        self.wired
+            .memory(id)
+            .is_some_and(|memory| memory.spend(round))
     }
 
     /// Whether it is somebody whose words count who has said something. Those of a bot do unless they have to be the
@@ -196,7 +258,7 @@ impl<C: Client> Room<C> {
         };
         let is_as_saved = || {
             let now = self.ground.arrangement.item(item);
-            saved.is_some_and(|(_, state)| now.is_some_and(|now| now.state == *state))
+            saved.is_some_and(|(_, state)| now.is_some_and(|now| now.is_in_state(state)))
         };
         is_watched && (!watch.only_saved || is_as_saved())
     }

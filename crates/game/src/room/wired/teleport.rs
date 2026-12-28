@@ -51,6 +51,8 @@ pub(super) struct Traveller {
     is_bound: bool,
     /// The pulse they glow until.
     glows_until: u64,
+    /// The gate they have gone through ahead of getting to it, and where that is.
+    gate: Option<(ItemId, Position)>,
 }
 
 impl<C: Client> Room<C> {
@@ -141,6 +143,10 @@ impl<C: Client> Room<C> {
         if let Some(item) = number(to).filter(|_| from != to)
             && Some(item) != number(from)
         {
+            if self.is_team_gate(item) {
+                self.change_footing(who, from, None, Some(item));
+                self.wired.travellers.entry(who).or_default().gate = Some((item, to));
+            }
             self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
             self.notice_entry(who, item);
         }
@@ -149,9 +155,12 @@ impl<C: Client> Room<C> {
     /// Puts somebody where they have been taken. If they walk onto what is there only now, they do so even
     /// if they were on it before.
     pub(super) fn land(&mut self, who: Who, to: Position, walks_on: bool) {
-        if let Some(traveller) = self.wired.travellers.get_mut(&who) {
+        let traveller = self.wired.travellers.get_mut(&who);
+        let passed = traveller.and_then(|traveller| {
             traveller.is_bound = false;
-        }
+            let gate = &mut traveller.gate;
+            gate.take_if(|(_, at)| !walks_on && *at == to)
+        });
         if self.is_stepping_out(who) {
             return;
         }
@@ -181,12 +190,33 @@ impl<C: Client> Room<C> {
         let is_there = self.unit_of(who).map(Unit::position) == Some(to);
         let there = self.ground.arrangement.top(to, None);
         let there = there.filter(|_| is_there);
-        if let Some(item) = there.map(|item| item.item.id).filter(|_| walks_on) {
+        let there = there.map(|item| item.item.id);
+        let is_gate = there.is_some_and(|item| self.is_team_gate(item));
+        if is_gate {
+            let passed = passed.map(|(gate, _)| gate);
+            self.pass_or_have_passed(who, (from, to), passed);
+        }
+        if let Some(item) = there.filter(|_| walks_on) {
             self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
             self.notice_entry(who, item);
         }
-        self.tread(who, from, to);
+        if !is_gate {
+            self.tread(who, from, to);
+        }
         self.bring_horses_at_once();
+    }
+
+    /// Somebody lands on a gate. They go through it, even if they were on it before, unless they did ahead of that.
+    fn pass_or_have_passed(
+        &mut self,
+        who: Who,
+        (from, to): (Position, Position),
+        passed: Option<ItemId>,
+    ) {
+        let number = |at| Some(self.ground.arrangement.top(at, None)?.item.id);
+        let (left, entered) = (number(from), number(to));
+        let left = left.filter(|_| left != entered);
+        self.change_footing(who, from, left, entered.filter(|_| passed != entered));
     }
 
     /// The square somebody gets to who is taken to another: that, or one beside it if there is no standing
