@@ -190,7 +190,10 @@ async fn a_promise_is_kept_at_the_level_and_its_statues_show_it() {
     .await;
     // One statue is in a room that is not open, and the other with them, which is the one they are told of.
     let mut one = world.log_in(1).await;
-    one.go_to(2).await;
+    // It may be told of before they have seen all of the room, which `go_to` would pass over.
+    one.ask_for_room(2, "").await;
+    one.until(1840).await;
+    one.say(2300, |_| {}).await;
     assert_eq!(
         told_of_keeping(&mut one).await,
         ["ny_resolution", "ACH_On7"]

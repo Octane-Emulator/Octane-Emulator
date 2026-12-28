@@ -9,6 +9,7 @@ use crate::account::Ban;
 const ECHO: Header = Header::new(10);
 const AVAILABILITY: Header = Header::new(2033);
 const LOGGED_IN: Header = Header::new(2491);
+const FIRST_OF_THE_DAY: Header = Header::new(793);
 const NOTICES: Header = Header::new(3284);
 const CUSTOMS: Header = Header::new(9477);
 const PING: Header = Header::new(3928);
@@ -64,6 +65,18 @@ pub fn availability() -> Result<Packet, WriteError> {
     // It is not closing, and this is a real user.
     packet.write_bool(false);
     packet.write_bool(true);
+    Packet::seal(packet)
+}
+
+/// Whether it is the first time today that somebody comes in, which quests of the day go by.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn first_of_the_day(last_here: i64, now: i64) -> Result<Packet, WriteError> {
+    let day = |at: i64| at.div_euclid(86_400);
+    let mut packet = PacketWriter::new(FIRST_OF_THE_DAY);
+    packet.write_bool(last_here <= 0 || day(now) > day(last_here));
     Packet::seal(packet)
 }
 

@@ -14,6 +14,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **A test that fails now and then has a cause.** So far it was one of these:
   - It looked into the store before a clerk had written the thing down. Use `world.keeps(…)`, which waits.
   - It waited for packets in another order than they come in. `client.until(header)` drops all that came before.
+  - It went into a room with `go_to` and then waited for something that comes of going in. `go_to` reads until the furniture is there and passes
+    over what comes before. Ask for the room by hand then.
   - It asked for the same thing over and over until the answer was right. What comes more than eleven times in two seconds is
     dropped, and on a slow machine it came to that. Wait `BETWEEN_QUESTIONS` in between.
   - It asked for something out of the inventory before that was loaded. Ask with 3150 and wait for 994 first.

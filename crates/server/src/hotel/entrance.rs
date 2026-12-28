@@ -1,6 +1,7 @@
 //! Coming in and going out.
 
 use polaris_net::ConnectionId;
+use polaris_protocol::{Packet, WriteError};
 use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
@@ -22,6 +23,17 @@ use crate::{habbicon, lending, newcomer};
 /// meet: they then only wait for each other.
 pub(super) fn key(user: i32) -> u64 {
     u64::from(user.unsigned_abs())
+}
+
+/// How somebody who is in no room yet stands with the builders' club.
+fn standing_of_builder(account: &Account, now: Moment) -> Result<Packet, WriteError> {
+    let club = &account.builders;
+    lending::packet::standing(lending::packet::Standing {
+        left: club.left(now.seconds()),
+        most: account.allotment.most(club.runs(now.seconds())),
+        is_watched: false,
+        may_place: false,
+    })
 }
 
 impl Hotel {
@@ -121,6 +133,7 @@ impl Hotel {
         }
 
         let wardrobe = self.wardrobe_of(&account);
+        let offered = crate::command::packet::offered(&self.offered_commands(account.rank.id));
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
@@ -147,18 +160,15 @@ impl Hotel {
                 account.tour.is_through(),
             )),
             account_packet::permissions(&account, now.seconds()),
+            offered,
             packet::availability(),
             packet::ping(),
             packet::notices(self.house.notices),
             packet::customs(&self.house.customs, &self.house.mentions.words),
             account_packet::achievement_score(&account),
+            packet::first_of_the_day(account.last_here, now.seconds()),
             crate::furniture::packet::mystery_colours(self.house.mystery_colours),
-            lending::packet::standing(lending::packet::Standing {
-                left: account.builders.left(now.seconds()),
-                most: account.allotment.most(account.builders.runs(now.seconds())),
-                is_watched: false,
-                may_place: false,
-            }),
+            standing_of_builder(&account, now),
             moderation::packet::topics(&self.watch.book),
             estate::favourites(
                 &account.favourites,
@@ -200,6 +210,7 @@ impl Hotel {
         self.hold_out_deal(id, now);
         self.tell(id, achievement::packet::levels(&self.achievements));
         self.tell_talents(id);
+        self.tell_safety(id);
         self.tell_tracks(id, false, now);
         self.tell_tasks_at_the_door(id, now);
         self.tell_tracked_quest(id, now);

@@ -1,5 +1,7 @@
 //! What people are told, by the hotel or by those who run it.
 
+use std::collections::HashSet;
+
 use polaris_game::floor::Position;
 use polaris_game::{Command, Question};
 
@@ -24,9 +26,33 @@ impl Hotel {
         self.tell_each([by.id], &packet::alert(&about(statistics.as_ref())));
     }
 
+    /// What the client offers whoever types a colon: the first word for each command of a rank, and what it does.
+    pub(in crate::hotel) fn offered_commands(&self, rank: i32) -> Vec<(&str, String)> {
+        let Some(rank) = self.ranks.find(rank) else {
+            return Vec::new();
+        };
+        let mut commands: Vec<(&str, &str)> = self
+            .vocabulary
+            .listed()
+            .filter_map(|(instruction, word)| Some((instruction.permission?, word)))
+            .filter(|(permission, _)| rank.holds_in_room(permission, true))
+            .collect();
+        commands.sort_by_key(|&(permission, _)| permission);
+        let mut words = HashSet::new();
+        commands.retain(|&(_, word)| words.insert(word));
+        commands
+            .into_iter()
+            .map(|(permission, word)| {
+                let text = format!("commands.description.{permission}");
+                (word, self.texts.say(&text, permission))
+            })
+            .collect()
+    }
+
     /// Everything they may type, wherever that would be.
     pub(super) fn tell_commands(&self, by: &Typist) {
-        let Some(rank) = self.guest(by.id).map(|guest| &guest.account.rank) else {
+        // Not what they have of their own, as the emulator goes by the rank here.
+        let Some(rank) = self.ranks.find(by.rank) else {
             return;
         };
         let mut commands: Vec<(&str, String)> = self

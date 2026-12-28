@@ -8,6 +8,7 @@ use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, achievements};
+use crate::account::packet as account_packet;
 use crate::club::{Bill, Club, Joining};
 use crate::earnings::Category;
 use crate::furniture::packet::{items_are_new, out_of_date};
@@ -47,6 +48,14 @@ impl Hotel {
                     self.tell_talent(id, track);
                 }
             }
+        }
+    }
+
+    /// Tells somebody whether their account is locked for safety.
+    pub(super) fn tell_safety(&self, id: ConnectionId) {
+        if let Some(guest) = self.guest(id) {
+            let is_locked = guest.account.is_safety_locked;
+            self.tell(id, account_packet::safety(is_locked));
         }
     }
 

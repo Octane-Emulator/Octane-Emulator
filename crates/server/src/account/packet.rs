@@ -9,10 +9,22 @@ use crate::house::House;
 const PERMISSIONS: Header = Header::new(411);
 const PREFERENCES: Header = Header::new(513);
 const ACHIEVEMENT_SCORE: Header = Header::new(1968);
+const SAFETY: Header = Header::new(1243);
 const PERKS: Header = Header::new(2586);
 const LOOKS_LIKE: Header = Header::new(2429);
 const USER_DATA: Header = Header::new(2725);
 const HOME_ROOM: Header = Header::new(2875);
+
+/// Whether an account is locked for safety, which a client keeps showing for as long as it is.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn safety(is_locked: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(SAFETY);
+    packet.write_i32(i32::from(!is_locked));
+    Packet::seal(packet)
+}
 
 /// Something the client offers those who may have it.
 struct Perk {

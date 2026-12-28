@@ -20,7 +20,10 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The builders' club (`lending/`, `hotel/lending.rs`, `room/lending.rs` in `game`); see its section in ARCHITECTURE.md.
+Three packets at the login that were missing: the commands a client offers whoever types a colon (4050), whether it is the first time that day (793), and
+whether the account is locked for safety (1243). They were read from the Java and tested, not recorded.
+
+Before that the builders' club (`lending/`, `hotel/lending.rs`, `room/lending.rs` in `game`); see its section in ARCHITECTURE.md.
 
 Before that `:perm`, and permissions somebody has of their own (`permission/`, `hotel/permissions.rs`).
 

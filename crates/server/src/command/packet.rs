@@ -10,6 +10,7 @@ const STAFF_CHAT: Header = Header::new(1587);
 const ERROR: Header = Header::new(1600);
 const HOTEL_ALERT: Header = Header::new(2030);
 const NOTES: Header = Header::new(2035);
+const OFFERED: Header = Header::new(4050);
 const ALERT: Header = Header::new(3801);
 
 /// The error that says somebody has been shown out of a room.
@@ -131,5 +132,20 @@ pub fn staff_chat(text: &str, user: i32, name: &str, figure: &str) -> Result<Pac
 fn number(header: Header, number: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(header, 4);
     packet.write_i32(number);
+    Packet::seal(packet)
+}
+
+/// The commands a client offers whoever begins to type one, each with what it does.
+///
+/// # Errors
+///
+/// [`WriteError`] when that is more than goes into a packet.
+pub fn offered(commands: &[(&str, String)]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(OFFERED);
+    packet.write_i32(i32::try_from(commands.len()).unwrap_or(i32::MAX));
+    for (word, text) in commands {
+        packet.write_string(word)?;
+        packet.write_string(text)?;
+    }
     Packet::seal(packet)
 }

@@ -22,6 +22,7 @@ const PERMISSIONS: u16 = 411;
 const FAILED: u16 = 1404;
 const NEW_THINGS: u16 = 2103;
 const CHANGED: u16 = 2275;
+const SAFETY: u16 = 1243;
 const PLANS: u16 = 2405;
 const OUT_OF_DATE: u16 = 3151;
 const TAKEN: u16 = 3336;
@@ -439,8 +440,8 @@ async fn people_are_paid_on_payday() {
     })
     .await;
     let mut one = world.let_in(1).await;
-    let heard = [GIFTS_WAIT, LEVELS, TRACK_TEXTS, TRACKS, INVITATIONS];
-    assert_eq!(one.hear(5).await, heard);
+    let heard = [GIFTS_WAIT, LEVELS, SAFETY, TRACK_TEXTS, TRACKS, INVITATIONS];
+    assert_eq!(one.hear(6).await, heard);
     one.say(869, |_| {}).await;
     let centre = one.until(CENTRE).await;
     assert_eq!(
