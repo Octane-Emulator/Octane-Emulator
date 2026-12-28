@@ -34,7 +34,7 @@ impl Hotel {
                 motto: Some(motto.clone()),
                 ..Introduction::default()
             };
-            self.act(id, |visit| Command::Introduce(visit, news));
+            self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
         }
         self.ask_for_site(
             by,
@@ -370,7 +370,7 @@ impl Hotel {
             achievement_score: Some(guest.account.achievement_score),
             ..Introduction::default()
         };
-        self.act(id, |visit| Command::Introduce(visit, news));
+        self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
         self.tell(id, account::preferences(&guest.account));
     }
 }

@@ -149,7 +149,7 @@ pub enum Command<C> {
     /// The same, in a bubble that looks like this.
     NotifyIn(VisitId, String, i32),
     /// This is different about somebody from now on.
-    Introduce(VisitId, Introduction),
+    Introduce(VisitId, Box<Introduction>),
     /// Somebody puts something of theirs in the room. The [`Ledger`](super::Ledger) says what became
     /// of it, unless the room is gone before it could be put there.
     Place(VisitId, Box<Item>, Placement),

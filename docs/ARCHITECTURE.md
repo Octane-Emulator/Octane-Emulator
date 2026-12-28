@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1329 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1334 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1136,6 +1136,22 @@ preference is taken. All agree.
 
 Not here yet: uploading pictures, which is done over HTTP; one that is there already is shown. The switch in the wired menu to try a room as a
 visitor is kept, and does nothing.
+
+### Taking another name
+
+[`naming/`](../crates/server/src/naming/mod.rs) has what a name can be, and paying to be allowed another one. A name is looked at first and taken after
+that, and only the one that was looked at can be taken. Whoever says their own again has used what they were allowed as well. The rooms
+somebody owns, their place in the list of who is there, their friends and everybody in the room hear of it at once; what they had said before
+keeps the name it was said under.
+
+`golden/namings.txt` holds 674 answers of the emulator's own classes: names that can be had and that cannot, how many days are left, and what comes
+of paying. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying | is given back when the permission cannot be written down | is one change with the permission |
+| Taking a name, with rooms and the log of it | are changes by themselves | is one change |
+| Somebody who says their own name again in a room | hears it alone | everybody there does, and nothing is different for them |
 
 ### What names are dressed up with
 

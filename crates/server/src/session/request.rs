@@ -31,6 +31,7 @@ use super::market::{self, MarketRequest};
 use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
 use super::music::MusicRequest;
+use super::naming::{self, NamingRequest};
 use super::navigator::{self, NavigatorRequest};
 use super::pets::{self, PetRequest};
 use super::polls::{self, PollRequest};
@@ -146,6 +147,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             looks::pause_after(header),
             finery::pause_after(header),
             profile::pause_after(header),
+            naming::pause_after(header),
             pets::pause_after(header),
         ]),
     }
@@ -229,6 +231,8 @@ pub enum Request {
     Looks(LooksRequest),
     /// Something about what names are dressed up with.
     Finery(FineryRequest),
+    /// Something about another name.
+    Naming(NamingRequest),
     /// Something about people.
     Profile(ProfileRequest),
     /// Something about badges.
@@ -488,6 +492,9 @@ fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = LooksRequest::read(header, body)? {
         return Ok(Some(Request::Looks(request)));
+    }
+    if let Some(request) = NamingRequest::read(header, body)? {
+        return Ok(Some(Request::Naming(request)));
     }
     if let Some(request) = ProfileRequest::read(header, body)? {
         return Ok(Some(Request::Profile(request)));

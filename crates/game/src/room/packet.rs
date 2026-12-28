@@ -47,6 +47,7 @@ const LEVEL: Header = Header::new(2816);
 const LOCK_BEGINS: Header = Header::new(3753);
 const LOCK_IS_AGREED: Header = Header::new(382);
 const LOCK_IS_DONE: Header = Header::new(770);
+const RENAMED: Header = Header::new(2182);
 const LOOKS: Header = Header::new(3920);
 const ROOM_MAKER: Header = Header::new(2064);
 const UNSEEN: Header = Header::new(5104);
@@ -230,6 +231,19 @@ fn user(
     packet.write_i32(by.map_or(0, ItemId::get));
     packet.write_i32(profile.backdrop.border);
     Ok(())
+}
+
+/// Somebody in the room is called something else from now on.
+///
+/// # Errors
+///
+/// [`WriteError`] when the name is too long to send.
+pub fn renamed(user: i32, unit: i32, name: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(RENAMED);
+    packet.write_i32(user);
+    packet.write_i32(unit);
+    packet.write_string(name)?;
+    Packet::seal(packet)
 }
 
 /// What somebody in the room has come to look like.

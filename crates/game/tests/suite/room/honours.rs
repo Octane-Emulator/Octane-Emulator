@@ -41,13 +41,13 @@ fn what_somebody_says_about_themselves_is_seen_and_their_points_by_themselves_ar
         achievement_score: Some(9),
         ..Introduction::default()
     };
-    room.apply(Command::Introduce(one, points));
+    room.apply(Command::Introduce(one, Box::new(points)));
     assert_eq!(other.take(), Vec::<String>::new());
     let motto = Introduction {
         motto: Some("Hi".to_owned()),
         ..Introduction::default()
     };
-    room.apply(Command::Introduce(one, motto));
+    room.apply(Command::Introduce(one, Box::new(motto)));
     assert_eq!(other.take().len(), 1);
 }
 

@@ -70,7 +70,7 @@ impl Hotel {
     /// Whoever is where somebody is sees that they are otherwise now, or they themselves do when they are nowhere.
     pub(super) fn shows_otherwise(&self, id: ConnectionId, news: Introduction) {
         if self.whereabouts(id).is_some() {
-            self.act(id, |visit| Command::Introduce(visit, news));
+            self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
         } else if let Some(guest) = self.guest(id) {
             // To the client they are nobody in particular then.
             self.tell(id, looks(&guest.account.profile(GroupRole::default()), -1));
@@ -168,7 +168,7 @@ impl Hotel {
             gender: Some(gender),
             ..Introduction::default()
         };
-        self.act(id, |visit| Command::Introduce(visit, news));
+        self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
         self.tell_friends(id);
         if is_new {
             self.achieve(user, "AvatarLooks", Step::By(1));

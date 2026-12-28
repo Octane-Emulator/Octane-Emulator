@@ -37,6 +37,7 @@ use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
 use crate::looks::LooksCare;
 use crate::market::{CollectibleCare, MarketCare};
 use crate::moderation::WatchCare;
+use crate::naming::NamingCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::profile::ProfileCare;
@@ -203,6 +204,8 @@ pub struct House {
     pub looks: LooksCare,
     /// Which parts the window about somebody has.
     pub profiles: ProfileCare,
+    /// What another name costs.
+    pub naming: NamingCare,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
     /// How many people a roller takes along at a time.
@@ -362,17 +365,12 @@ impl House {
             payday: payday(settings),
             reception: ReceptionCare::new(settings),
             rcon: Box::new(RconCare::new(settings)),
-            trading: TradeCare {
-                is_open: settings.flag("hotel.trading.enabled", false),
-                is_logged: settings.flag("hotel.log.trades", false),
-                pays_out_credits: settings.flag("redeem.currency.trade", false),
-                minds_blocks: settings.flag("hotel.blocked.users.refuse.contact.enabled", false),
-                ..TradeCare::default()
-            },
+            trading: trading(settings),
             respect: RespectCare::read(settings),
             drawing: Bounds::read(settings),
             looks: LooksCare::read(settings),
             profiles: ProfileCare::read(settings),
+            naming: NamingCare::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),
@@ -430,6 +428,16 @@ impl House {
             market: market(settings),
             collectibles: collectibles(settings),
         }
+    }
+}
+
+fn trading(settings: &Settings) -> TradeCare {
+    TradeCare {
+        is_open: settings.flag("hotel.trading.enabled", false),
+        is_logged: settings.flag("hotel.log.trades", false),
+        pays_out_credits: settings.flag("redeem.currency.trade", false),
+        minds_blocks: settings.flag("hotel.blocked.users.refuse.contact.enabled", false),
+        ..TradeCare::default()
     }
 }
 

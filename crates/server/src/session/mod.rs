@@ -30,6 +30,7 @@ mod market;
 mod moderation;
 mod money;
 mod music;
+mod naming;
 mod navigator;
 mod pets;
 mod polls;
@@ -86,6 +87,7 @@ pub use market::MarketRequest;
 pub use moderation::{About, Call, ModerationRequest, Order, Pick, Term};
 pub use money::MoneyRequest;
 pub use music::MusicRequest;
+pub use naming::NamingRequest;
 pub use navigator::NavigatorRequest;
 pub use pets::PetRequest;
 pub use polls::PollRequest;
@@ -193,6 +195,8 @@ pub(crate) struct Guest {
     pub(crate) comes_by: Option<(i32, ItemId)>,
     /// What they looked like before they put on the clothes of a team, for as long as they wear those.
     pub(crate) own_figure: Option<String>,
+    /// The name they have been told they can have.
+    pub(crate) wanted_name: Option<String>,
     /// When they last looked for people.
     pub(crate) searched_at: Option<Instant>,
     /// When they last began a trade, or else came in.
@@ -246,6 +250,7 @@ impl Guest {
             bought_at: 0,
             gave_at: 0,
             is_buying: false,
+            wanted_name: None,
             club_told_at: 0,
             came_at: 0,
             been_in: HashSet::new(),

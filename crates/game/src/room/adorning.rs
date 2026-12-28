@@ -341,6 +341,11 @@ impl<C: Client> Room<C> {
             return;
         };
         let profile = &mut visitor.profile;
+        let mut renamed = None;
+        if let Some(name) = news.name {
+            renamed = Some(room_packet::renamed(profile.id, visitor.unit.id(), &name));
+            profile.name = name;
+        }
         profile.achievement_score = news.achievement_score.unwrap_or(profile.achievement_score);
         profile.gender = news.gender.unwrap_or(profile.gender);
         let is_seen = news.motto.is_some()
@@ -361,11 +366,10 @@ impl<C: Client> Room<C> {
                 *known = new;
             }
         }
-        if !is_seen {
-            return;
+        let looks = is_seen.then(|| room_packet::looks(&visitor.profile, visitor.unit.id()));
+        for packet in [renamed, looks].into_iter().flatten() {
+            self.tell(packet);
         }
-        let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
-        self.tell(looks);
     }
 
     /// The visit of whoever has this number in the hotel, if they are here.

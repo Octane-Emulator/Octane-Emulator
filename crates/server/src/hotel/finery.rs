@@ -282,7 +282,7 @@ impl Hotel {
                 name_style: Some(style),
                 ..Introduction::default()
             };
-            self.act(id, |visit| Command::Introduce(visit, news));
+            self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
         }
     }
 

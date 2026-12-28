@@ -41,6 +41,7 @@ mod market;
 mod moderation;
 mod money;
 mod moves;
+mod naming;
 mod navigator;
 mod notes;
 mod pets;

@@ -231,7 +231,7 @@ impl Hotel {
             achievement_score: Some(score),
             ..Introduction::default()
         };
-        self.act(id, |visit| Command::Introduce(visit, news));
+        self.act(id, |visit| Command::Introduce(visit, Box::new(news)));
     }
 
     fn send_along_track(

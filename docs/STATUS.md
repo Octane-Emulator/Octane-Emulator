@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2454 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2459 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -48,6 +48,7 @@ There are 2454 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | guardians and helpers |
 | 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |
 | ✅ | Names | texts and icons beside a name, bought, made up or given, and their order | |
+| ✅ | Another name | looking whether it can be had, taking it, and paying to be allowed to | |
 | 🟡 | Profiles | the window about somebody, what is behind them, blocking people, and how they like their client | uploading pictures |
 | 🟡 | Looks | what people look like, their motto, the looks they keep, clothing that is sold or for the club | repairing looks by `figuredata.xml` |
 | 🟡 | Achievements and badges | seeing one's badges and wearing them; the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |

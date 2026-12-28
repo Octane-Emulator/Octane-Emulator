@@ -273,6 +273,10 @@ pub(crate) struct Tables {
     pub(crate) finery: HashMap<i32, polaris_server::finery::Finery>,
     /// What there is of that.
     pub(crate) finery_offers: polaris_server::finery::Offers,
+    /// What people are called.
+    pub(crate) called: Vec<(i32, String)>,
+    /// When they last took another name.
+    pub(crate) namings: HashMap<i32, i64>,
     /// What is said of people.
     pub(crate) portraits: Vec<polaris_server::profile::Portrait>,
     /// Whether they hide it, and whom they have a feeling for.

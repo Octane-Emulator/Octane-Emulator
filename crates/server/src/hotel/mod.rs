@@ -53,6 +53,7 @@ mod moderation;
 mod money;
 mod music;
 mod mystery;
+mod naming;
 mod navigator;
 mod notes;
 mod papers;
@@ -1153,6 +1154,7 @@ impl Hotel {
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
             Request::Looks(request) => self.change_looks(id, request, now),
+            Request::Naming(request) => self.name_anew(id, request, now),
             Request::Profile(request) => self.look_at(id, request),
             Request::Finery(request) => self.dress_name(id, request),
             Request::Insignia(request) => self.see_to_insignia(id, request),

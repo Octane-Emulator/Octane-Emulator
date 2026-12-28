@@ -62,6 +62,7 @@ pub mod looks;
 pub mod market;
 pub mod moderation;
 pub mod music;
+pub mod naming;
 pub mod navigator;
 mod order;
 pub mod pet;

@@ -93,6 +93,8 @@ impl Default for Pose {
 /// What is different about somebody. The rest stays as it is.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Introduction {
+    /// What they are called.
+    pub name: Option<String>,
     /// What they say about themselves.
     pub motto: Option<String>,
     /// What they look like.
