@@ -13,13 +13,9 @@ use super::side::{Match, Phase};
 use super::{Sport, Task};
 use crate::furniture::{Banzai, ItemId, Nature, TeamColour, packet};
 use crate::room::feat::Step;
-use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::Who;
 use crate::room::{Room, packet as room_packet};
-
-/// The name the emulator writes scores down under.
-const NAME: &str = "polaris.hotel.games.battlebanzai.BattleBanzaiGame";
 
 /// How often the tiles of whoever has won go off or on again, and how long it takes until they do.
 const FLICKERS: u32 = 10;
@@ -118,6 +114,7 @@ impl<C: Client> Room<C> {
         banzai.game.begin(now);
         let round = banzai.round;
         self.show_on_spheres(1);
+        self.bring_back_blobs();
         self.open_gates(Sport::Banzai);
         self.timetable.plan(0, Task::Banzai(round));
     }
@@ -163,7 +160,7 @@ impl<C: Client> Room<C> {
             self.show_on_spheres(leader.number() + 2);
         }
         if is_full && self.stop_clocks() {
-            self.end_games();
+            self.end_games(false);
         }
     }
 
@@ -174,13 +171,13 @@ impl<C: Client> Room<C> {
         let is_contest = teams.filter(|team| !team.members.is_empty()).count() != 1;
         let winners = banzai.game.winners();
         let players = banzai.game.teams.values().flat_map(|team| &team.members);
-        for player in players.filter(|player| is_contest && player.score > 0) {
+        for player in players.filter(|player| is_contest && player.earned() > 0) {
             self.feat(player.user, "BattleBallPlayer", Step::By(1));
         }
         for &colour in &winners {
             let members = self.games.banzai.game.team(colour);
             let members = members.map_or(Vec::new(), |team| team.members.clone());
-            for player in members.iter().filter(|p| is_contest && p.score > 0) {
+            for player in members.iter().filter(|p| is_contest && p.earned() > 0) {
                 if let Some(unit) = self.visitor(player.visit).map(|v| v.unit.id()) {
                     self.tell(room_packet::action(unit, WAVE));
                     self.feat(player.user, "BattleBallWinner", Step::By(1));
@@ -200,16 +197,12 @@ impl<C: Client> Room<C> {
                 self.timetable.plan(0, Task::Flicker(flicker));
             }
         }
-        let results = self.games.banzai.game.results(NAME);
-        if !results.scores.is_empty() {
-            self.ledger.enter(Entry::Scored(results));
-        }
+        self.enter_results(Sport::Banzai);
         self.count_round(Sport::Banzai);
     }
 
     pub(super) fn stop_banzai(&mut self) {
-        let now = self.wired.seconds();
-        self.games.banzai.game.end(now);
+        self.games.banzai.game.end();
         self.open_gates(Sport::Banzai);
         for tile in self.games.banzai.tiles.clone() {
             let item = self.ground.arrangement.item(tile);
@@ -265,14 +258,16 @@ impl<C: Client> Room<C> {
         };
         let is_locked = next == locked_by(colour);
         let rules = self.settings.banzai;
-        self.score_in_banzai(
-            visit,
-            match next {
-                _ if is_locked => rules.locking,
-                _ if next == first => rules.taking,
-                _ => rules.filling,
-            },
-        );
+        let points = match next {
+            _ if is_locked => rules.locking,
+            _ if next == first => rules.taking,
+            _ => rules.filling,
+        };
+        self.score(visit, Sport::Banzai, points, false);
+        // If wired has put them in another team for it, that is whose the tile is. If they are in none, it is nobody's.
+        let Some(colour) = self.side_of(visit) else {
+            return;
+        };
         self.count_score(colour);
         self.ground.arrangement.set_state(tile, next.to_string());
         self.show_anew(tile);
@@ -280,10 +275,6 @@ impl<C: Client> Room<C> {
             self.lock_tile(visit, colour, tile);
             self.close_in(visit, colour, tile);
         }
-    }
-
-    fn score_in_banzai(&mut self, visit: VisitId, points: i32) {
-        self.games.banzai.game.score(visit, points);
     }
 
     fn lock_tile(&mut self, visit: VisitId, colour: TeamColour, tile: ItemId) {
@@ -330,12 +321,14 @@ impl<C: Client> Room<C> {
             self.count_score(colour);
             let each = self.settings.banzai.locking;
             let tiles = i32::try_from(within.len()).unwrap_or(i32::MAX);
-            self.score_in_banzai(visit, each.saturating_mul(tiles));
+            let plays = self.games.played_by(visit);
+            let sport = plays.map_or(Sport::Banzai, |(sport, _)| sport);
+            self.score(visit, sport, each.saturating_mul(tiles), false);
         }
     }
 
     /// Has the counters of a team show what it has scored.
-    fn count_score(&mut self, colour: TeamColour) {
+    pub(super) fn count_score(&mut self, colour: TeamColour) {
         let (score, _) = self.standing_in(Sport::Banzai, colour);
         for counter in self.pieces(|n| n == Nature::Banzai(Banzai::Counter(colour))) {
             let shown = self.ground.arrangement.item(counter);

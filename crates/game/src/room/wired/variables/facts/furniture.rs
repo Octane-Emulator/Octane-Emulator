@@ -6,6 +6,7 @@ use crate::furniture::details::{Details, Toner};
 use crate::furniture::{FloorItem, Helper, Item, ItemId, Shown};
 use crate::room::Room;
 use crate::room::building::has_many;
+use crate::room::games::Pace;
 use crate::room::visitor::Client;
 
 /// How many ways furniture can be turned that is not known to be drawn facing only some.
@@ -93,6 +94,13 @@ impl<C: Client> Room<C> {
             "~background_color.hue" => toner(item)?.colour()[0],
             "~background_color.saturation" => toner(item)?.colour()[1],
             "~background_color.lightness" => toner(item)?.colour()[2],
+            "~clock.state" => match self.pace(id)? {
+                Pace::Stopped => 0,
+                Pace::Going => 1,
+                Pace::Paused => 2,
+            },
+            "~clock.pulse_count" => self.halves_on(id)?,
+            "~clock.is_game_aware" => self.pace(id).map(|_| 1)?,
             name if name.starts_with("~chest.") => {
                 let chest = item.chest.as_ref()?;
                 let inside = chest.inside();

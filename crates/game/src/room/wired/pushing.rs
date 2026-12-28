@@ -491,10 +491,11 @@ impl<C: Client> Room<C> {
             return false;
         }
         for (item, is_new) in on {
-            self.notice_footing(who, None, Some(item));
-            if is_new {
-                self.change_footing(who, from, None, Some(item));
-            }
+            self.come_onto(who, None, Some(item), |room| {
+                if is_new {
+                    room.change_footing(who, from, None, Some(item));
+                }
+            });
         }
         true
     }

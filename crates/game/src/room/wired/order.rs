@@ -5,7 +5,7 @@
 //! order, and none at all in a stack that is to go off as it lies.
 
 use super::stack::{self, Laid};
-use crate::furniture::wired::{Deed, Delay};
+use crate::furniture::wired::{ClockShift, Deed, Delay, Play};
 
 /// Effects that go off after others.
 struct Rule {
@@ -15,7 +15,7 @@ struct Rule {
 
 /// What goes off after what. What one of these puts in order another may put out of it, so they are gone
 /// through until all of them hold.
-const RULES: [Rule; 5] = [
+const RULES: [Rule; 8] = [
     Rule {
         waits: |deed| matches!(deed, Deed::Restore(_)),
         waits_for: |deed| matches!(deed, Deed::Toggle { .. } | Deed::Shift { .. }),
@@ -23,6 +23,23 @@ const RULES: [Rule; 5] = [
     Rule {
         waits: |deed| matches!(deed, Deed::Say { .. }),
         waits_for: |deed| writes(deed) || matches!(deed, Deed::Take(_) | Deed::Toggle { .. }),
+    },
+    Rule {
+        waits: |deed| {
+            matches!(
+                deed,
+                Deed::Play(Play::Reward { .. } | Play::RewardTeam { .. })
+            )
+        },
+        waits_for: |deed| matches!(deed, Deed::Play(Play::OrderClock { .. })),
+    },
+    Rule {
+        waits: |deed| shifts(deed) == Some(ClockShift::To),
+        waits_for: |deed| matches!(shifts(deed), Some(ClockShift::More | ClockShift::Less)),
+    },
+    Rule {
+        waits: |deed| shifts(deed) == Some(ClockShift::Less),
+        waits_for: |deed| shifts(deed) == Some(ClockShift::More),
     },
     Rule {
         waits: |deed| matches!(deed, Deed::Take(_)),
@@ -37,6 +54,13 @@ const RULES: [Rule; 5] = [
         waits_for: moves,
     },
 ];
+
+const fn shifts(deed: &Deed) -> Option<ClockShift> {
+    match deed {
+        Deed::Play(Play::ShiftClock { shift, .. }) => Some(*shift),
+        _ => None,
+    }
+}
 
 const fn writes(deed: &Deed) -> bool {
     matches!(deed, Deed::Give { .. } | Deed::Change { .. })

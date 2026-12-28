@@ -10,6 +10,7 @@ use polaris_server::sample;
 use polaris_server::shop::{Assortment, StoredOffer, StoredPage};
 use polaris_server::wired::Masks;
 
+use crate::achievements::count;
 use crate::memory::Tables;
 use crate::people::*;
 use crate::wired::set;
@@ -344,4 +345,20 @@ async fn whatever_boxes_give_is_written_down_before_the_hotel_closes() {
     let tables = memory.tables.lock().unwrap();
     let respect: i32 = tables.praise.iter().map(|(_, respect, _)| respect).sum();
     assert_eq!(respect, 4);
+}
+
+#[tokio::test]
+async fn respect_that_boxes_give_counts_as_if_people_had_given_it() {
+    let gives = ("wf_act_give_respect", r#"{"amount":3}"#.to_owned());
+    let world = World::with(|tables| {
+        boxes(gives, None)(tables);
+        count(tables, &["RespectEarned"]);
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.go_to(1).await;
+    talk(&mut one, "hi").await;
+    world
+        .wait_for(|tables| tables.achieved.of(1, "RespectEarned") == 3)
+        .await;
 }

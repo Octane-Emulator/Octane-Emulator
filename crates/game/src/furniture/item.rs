@@ -7,7 +7,8 @@ use std::sync::Arc;
 use super::chest::Chest;
 use super::crest::Crest;
 use super::definition::Definition;
-use super::kind::{Footing, Usage};
+use super::dial::Dial;
+use super::kind::{Clock, Footing, Nature, Usage};
 use crate::floor::{Direction, Position};
 
 /// The state of a piece that is open, or on.
@@ -155,7 +156,34 @@ impl Item {
     #[must_use]
     pub fn is_restorable(&self) -> bool {
         let is_steered = self.chest.as_ref().is_some_and(|chest| chest.is_steered());
-        self.definition.kind.yields.to_restoring || is_steered
+        let is_clock = matches!(self.definition.kind.nature, Nature::Clock(_));
+        (self.definition.kind.yields.to_restoring && !is_clock) || is_steered
+    }
+
+    /// Its state, as wired compares it with that of others. That of a clock is what it is set to, whatever is on it.
+    #[must_use]
+    pub fn settled_state(&self) -> Cow<'_, str> {
+        self.settled(&self.state)
+    }
+
+    /// Whether it is in a state that was recorded, as wired sees it.
+    #[must_use]
+    pub fn is_in_state(&self, recorded: &str) -> bool {
+        if self.definition.kind.nature == Nature::Clock(Clock::Down) {
+            // The emulator forgets what a clock was set to when the room opens, and records what was on it.
+            let (own, then) = (Dial::read(&self.state), Dial::read(recorded));
+            if then.set_to == 0 {
+                return own.set_to == 0 || own.set_to == then.now;
+            }
+        }
+        self.settled_state() == self.settled(recorded)
+    }
+
+    fn settled<'a>(&self, state: &'a str) -> Cow<'a, str> {
+        match self.definition.kind.nature {
+            Nature::Clock(clock) => Cow::Owned(Dial::read(state).reset(clock).text()),
+            _ => Cow::Borrowed(state),
+        }
     }
 
     /// How high it is in the state it is in.

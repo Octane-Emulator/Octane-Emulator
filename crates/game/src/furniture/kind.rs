@@ -309,6 +309,8 @@ pub enum Nature {
     Roller,
     /// It counts the seconds of a game, and starts it.
     Clock(Clock),
+    /// It gives points to whoever plays a game and walks over it.
+    Blob,
     /// Battle Banzai is played with it or on it.
     Banzai(Banzai),
     /// Freeze is played with it or on it.
@@ -608,6 +610,16 @@ impl PetFixture {
 }
 
 impl Nature {
+    /// Whether it puts whoever walks onto it in a team, or in the clothes of one.
+    pub(crate) const fn is_team_gate(self) -> bool {
+        matches!(
+            self,
+            Self::Banzai(Banzai::Gate(_))
+                | Self::Freeze(Freeze::Gate(_))
+                | Self::Football(Football::Gate)
+        )
+    }
+
     /// What the furniture of some behaviour is, if the behaviour says any more than its kind does.
     fn of(behaviour: &str) -> Option<Self> {
         if let Some(name) = behaviour.strip_prefix("battlebanzai_") {
@@ -1544,7 +1556,11 @@ fn idle(behaviour: &str) -> Option<Kind> {
         "fireworks" => doing(Conduct::Explode, IDLE),
         "totem_leg" | "totem_planet" => doing(Conduct::Switch, IDLE),
         "fx_box" | "mystery_box" | "mystery_key" | "nest" | "room_o_matic" | "sticky_pole"
-        | "tent" | "totem_head" | "viking_cotie" | "water_can" | "wf_blob" => IDLE,
+        | "tent" | "totem_head" | "viking_cotie" | "water_can" => IDLE,
+        "wf_blob" => Kind {
+            nature: Nature::Blob,
+            ..IDLE
+        },
         name if name.starts_with("wf_ui_") => SOLID,
         _ => return None,
     })

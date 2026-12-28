@@ -98,6 +98,10 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   function that only seems to read, see what it writes.
 - **What a new thing begins as is decided in one place.** In the emulator every new copy of a piece goes through `ItemManager.insertItem`, which also gives a piece that comes in colours its first one. Reading only what calls it does not show that.
 - **The same thing done another way finds what the first test did not ask.** Rooms from the shop had been copied for months when a website was to give them too. The new recording looked at what the bots in them say, and each line has an end behind it.
+- **What the recorder left behind can be read back.** Rooms of an older recording had the same numbers in the test database, and the emulator loads somebody's
+  rooms when they log in. It walked by the settings of those. Give each recording numbers of its own.
+- **Record the same room twice, and with several seeds.** The first eighty rooms with games agreed, and the next eighty showed three more differences. Go on until a
+  fresh seed shows none.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

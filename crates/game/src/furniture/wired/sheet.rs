@@ -6,6 +6,7 @@ mod alias;
 mod bot;
 mod chest;
 mod contract;
+mod game;
 mod gauge;
 mod gift;
 mod link;
@@ -527,7 +528,7 @@ impl Sheet {
                 Self::default().and(&[steps(*beat, *time)])
             }
             Trigger::Enters(name) | Trigger::Leaves(name) => Self::written(name),
-            Trigger::Collides => Self::default(),
+            Trigger::Collides | Trigger::Round { .. } | Trigger::Result { .. } => Self::default(),
             Trigger::BotArrives { bots, picks } => Self::of_awaited_bots(bots, Some(picks)),
             Trigger::BotMeets(bots) => Self::of_awaited_bots(bots, None),
             // How many send to it is not for the box to say.
@@ -541,6 +542,8 @@ impl Sheet {
                 furni_sources: vec![FurniSource::Picked.number()],
                 ..Self::picking(by)
             },
+            Trigger::Scored { score, side } => Self::default().and(&[*score, side.number()]),
+            Trigger::Ticked { picks, time } => Self::with(picks).and(&time.numbers()),
         }
     }
 
@@ -562,6 +565,7 @@ impl Sheet {
             Deed::Rescind(rescission) => {
                 Self::with(&rescission.contracts).and(&[rescission.is_any.into()])
             }
+            Deed::Play(play) => Self::of_play(play),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,
@@ -820,6 +824,7 @@ impl Sheet {
                 quantifier,
             } => Self::of_wealth(has, *users).for_all(*quantifier),
             Check::Stock(stock) => Self::of_stock(stock),
+            Check::Game(check) => Self::of_game_check(check),
             Check::Stored(stored) => Self::of_stored(stored),
             Check::Has {
                 what, quantifier, ..

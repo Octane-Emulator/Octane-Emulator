@@ -135,11 +135,7 @@ impl<C: Client> Room<C> {
                 picks,
                 columns,
                 rows,
-            } => {
-                let furniture = self.furniture_for(picks, scene);
-                let manner = self.manner_of(id, scene);
-                self.shift(&manner, furniture, *columns, *rows);
-            }
+            } => self.shift_from(scene, id, picks, (*columns, *rows)),
             Deed::Raise { picks, lift } => self.raise_from(scene, id, picks, *lift),
             Deed::MoveTogether(flock) => self.move_together(id, flock, scene),
             Deed::StepTogether { picks, way } => {
@@ -166,6 +162,7 @@ impl<C: Client> Room<C> {
             Deed::Pay(payout) => self.pay_out_of_chests(scene, id, payout),
             Deed::Deal(dealing) => self.deal(scene, id, dealing),
             Deed::Rescind(rescission) => self.rescind(scene, id, rescission),
+            Deed::Play(play) => self.play_along(scene, id, play),
         }
         true
     }
@@ -176,6 +173,12 @@ impl<C: Client> Room<C> {
             let manner = self.manner_of(id, scene);
             self.join(id, &manner, item, &beside, side, gap);
         }
+    }
+
+    fn shift_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, (columns, rows): (i8, i8)) {
+        let furniture = self.furniture_for(picks, scene);
+        let manner = self.manner_of(id, scene);
+        self.shift(&manner, furniture, columns, rows);
     }
 
     fn raise_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, lift: Lift) {
@@ -202,7 +205,7 @@ impl<C: Client> Room<C> {
             return;
         }
         if matches!(definition.kind.nature, Nature::Clock(_)) {
-            self.start_clock_by_wired(id);
+            self.toggle_clock(id, backwards);
             return;
         }
         if definition.kind.conduct == Conduct::SetPace {

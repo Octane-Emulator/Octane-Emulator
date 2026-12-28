@@ -54,6 +54,7 @@ mod effects;
 mod event;
 mod following;
 mod freezing;
+mod games;
 mod gauges;
 mod gifts;
 mod gravity;
@@ -430,6 +431,21 @@ impl Wired {
         self.clock.interrupt();
     }
 
+    /// The room begins a cycle, after so many that have been left out, and does something before wired does anything.
+    pub(super) const fn begin_cycle(&mut self, left_out: u32) {
+        self.clock.begin_late(left_out);
+    }
+
+    /// Whether a stack is going off.
+    pub(super) const fn is_at_work(&self) -> bool {
+        self.is_busy
+    }
+
+    /// Something else is about to happen than what has just been.
+    pub(super) const fn begin(&mut self) {
+        self.clock.begin();
+    }
+
     /// Everybody has had their turn to take a step.
     pub(super) const fn have_stepped(&mut self) {
         self.stepped_in = self.clock.cycle();
@@ -500,6 +516,9 @@ impl Wired {
         });
         placed.memory.wind(&setup, &self.clock);
         placed.memory.set_out_anew();
+        if *placed.setup != setup {
+            placed.memory.await_anew();
+        }
         placed.setup = Arc::new(setup);
         placed.is_fresh = is_fresh;
     }
@@ -608,6 +627,15 @@ impl<C: Client> Room<C> {
             return;
         }
         self.see_to(|room| room.set_off(&event));
+    }
+
+    /// Something has happened that wired sees to before whatever had it happen goes on, even if that is an effect.
+    pub(super) fn happen_at_once(&mut self, event: Event) {
+        if !self.wired.is_busy {
+            self.happen(event);
+        } else if !self.rules(Rule::WiredStop) {
+            self.interject(&event);
+        }
     }
 
     /// Somebody has said something. Says whether nobody else is to hear it, which is settled before anything comes
@@ -797,10 +825,11 @@ impl<C: Client> Room<C> {
         let is_anybody_there = !self.visitors.is_empty() || !self.residents.is_empty();
         let runs_on_time = !is_stopped && is_anybody_there && self.wired.waits_for(Cause::Time);
         if !runs_on_time && self.wired.planned.is_empty() {
-            self.wired.clock.come_to(pulses.end - 1);
+            self.wired.clock.end_with(pulses.end - 1);
             return;
         }
         self.wired.meter.come_to(self.wired.clock.cycle());
+        let last = pulses.end - 1;
         for pulse in pulses {
             self.wired.clock.come_to(pulse);
             while let Some(job) = self.wired.next_due() {
@@ -810,6 +839,7 @@ impl<C: Client> Room<C> {
                 self.run_timers();
             }
         }
+        self.wired.clock.end_with(last);
     }
 
     fn run_timers(&mut self) {
@@ -825,7 +855,9 @@ impl<C: Client> Room<C> {
             if is_due && self.wired.meter.admits(Cause::Time, false) {
                 self.see_to(|room| {
                     room.wired.is_prompt = true;
+                    room.wired.news.open();
                     room.start(id, Event::new(Cause::Time, None), &Caught::default());
+                    room.publish();
                 });
             }
         }
@@ -910,9 +942,32 @@ impl<C: Client> Room<C> {
                 self.notice_footing(who, None, entered.filter(|_| is_new));
                 continue;
             }
-            self.notice_footing(who, left, entered);
-            self.tread(who, from, to);
+            self.come_onto(who, left, entered, |room| room.tread(who, from, to));
         }
+    }
+
+    /// Somebody comes off something, and onto something else, and wired hears of either before `tread` does what that does
+    /// otherwise. But whoever comes through a gate is in its team by the time wired hears of that.
+    pub(super) fn come_onto(
+        &mut self,
+        who: Who,
+        left: Option<ItemId>,
+        entered: Option<ItemId>,
+        tread: impl FnOnce(&mut Self),
+    ) {
+        if entered.is_some_and(|item| self.is_team_gate(item)) {
+            self.notice_footing(who, left, None);
+            tread(self);
+            self.notice_footing(who, None, entered);
+        } else {
+            self.notice_footing(who, left, entered);
+            tread(self);
+        }
+    }
+
+    pub(super) fn is_team_gate(&self, id: ItemId) -> bool {
+        let item = self.ground.arrangement.item(id);
+        item.is_some_and(|item| item.definition.kind.nature.is_team_gate())
     }
 
     /// Lets wired know that somebody is off something, or on something else, or both.
@@ -1016,8 +1071,9 @@ impl<C: Client> Room<C> {
         entered: Option<ItemId>,
     ) {
         self.wired.clock.begin();
-        self.notice_footing(who, left, entered);
-        self.change_footing(who, from, left, entered);
+        self.come_onto(who, left, entered, |room| {
+            room.change_footing(who, from, left, entered);
+        });
     }
 
     /// Whoever it is, as they walk about the room.

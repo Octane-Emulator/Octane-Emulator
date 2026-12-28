@@ -283,7 +283,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Whoever keeps theirs under this, if they are in the room.
-    fn who_is(&self, keeper: Keeper) -> Option<Who> {
+    pub(super) fn who_is(&self, keeper: Keeper) -> Option<Who> {
         let people = self.visitors.iter().map(|v| Who::Visitor(v.visit));
         let bots = self.residents.iter().map(|r| Who::Bot(r.bot.id));
         let pets = self.companions.iter().map(|c| Who::Pet(c.pet.id));

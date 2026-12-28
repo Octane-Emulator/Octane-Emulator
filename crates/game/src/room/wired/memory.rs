@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use super::clock::{Clock, MOMENTS, pulses};
 use super::links::Errand;
 use crate::floor::Direction;
-use crate::furniture::ItemId;
-use crate::furniture::wired::{Beat, Course, Setup, Trigger};
+use crate::furniture::wired::{Beat, Course, Setup, Sport, Trigger};
+use crate::furniture::{ItemId, TeamColour};
 use crate::room::chance::Chance;
 
 /// How many effects an extra remembers to have had their turn.
@@ -36,6 +36,19 @@ pub(super) struct Memory {
     gaps: BTreeMap<ItemId, u32>,
     /// The occasion on which it last had somebody turn to where they throw something.
     aimed_on: Option<u64>,
+    /// How often it has given points to whom, and in which round of which game.
+    given: BTreeMap<(Sport, Receiver), (i32, u8)>,
+    /// The round in which it has last seen that somebody has scored enough.
+    spent_on: Option<(Sport, i32)>,
+}
+
+/// Who gets points.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Receiver {
+    /// Somebody, by their number.
+    User(i32),
+    /// A team.
+    Team(TeamColour),
 }
 
 /// When a trigger that waits for a time is due.
@@ -122,6 +135,36 @@ impl Memory {
     /// Whether somebody may turn to where they throw something. They do once for each time a stack goes off.
     pub(super) fn may_aim(&mut self, firing: u64) -> bool {
         self.aimed_on.replace(firing) != Some(firing)
+    }
+
+    /// Whether it gives somebody points once more in a round, which it does so many times, or for ever if that is 0. It
+    /// counts that it does.
+    pub(super) fn may_give(
+        &mut self,
+        to: Receiver,
+        (sport, began): (Sport, i32),
+        times: u8,
+    ) -> bool {
+        if times == 0 {
+            return true;
+        }
+        let (round, count) = self.given.entry((sport, to)).or_insert((began, 0));
+        if *round != began {
+            (*round, *count) = (began, 0);
+        }
+        let may = *count < times;
+        *count += u8::from(may);
+        may
+    }
+
+    /// Whether it sees for the first time in a round that somebody has scored enough. It has from then on.
+    pub(super) fn spend(&mut self, round: (Sport, i32)) -> bool {
+        self.spent_on.replace(round) != Some(round)
+    }
+
+    /// It waits for another score.
+    pub(super) const fn await_anew(&mut self) {
+        self.spent_on = None;
     }
 
     /// Something has left the room.

@@ -11,6 +11,24 @@ pub(super) struct Player {
     pub(super) visit: VisitId,
     pub(super) user: i32,
     pub(super) score: i32,
+    /// How much of that wired has given them.
+    gifted: i32,
+}
+
+impl Player {
+    /// What they have scored by playing. It is below zero for whoever has lost more of it than they had.
+    pub(super) const fn earned(&self) -> i32 {
+        self.score.saturating_sub(self.gifted)
+    }
+}
+
+/// What has become of the score of a team because somebody in it has scored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::room) struct Points {
+    /// What the team has scored in all.
+    pub(in crate::room) total: i32,
+    /// How much of that is new. It is below zero if they have lost some.
+    pub(in crate::room) gained: i32,
 }
 
 /// A team. It stays when everybody has left it.
@@ -41,10 +59,21 @@ impl Team {
         }
     }
 
+    /// Gives it points that are nobody's in it, or takes them. It cannot lose more than it has of such.
+    pub(super) fn add(&mut self, points: i32) {
+        let points = if points < 0 {
+            points.max(self.own.saturating_neg())
+        } else {
+            points
+        };
+        self.own = self.own.saturating_add(points);
+    }
+
     fn reset(&mut self) {
         self.own = 0;
         for player in &mut self.members {
             player.score = 0;
+            player.gifted = 0;
         }
     }
 }
@@ -103,6 +132,7 @@ impl Match {
             visit,
             user,
             score: 0,
+            gifted: 0,
         });
     }
 
@@ -124,18 +154,44 @@ impl Match {
         None
     }
 
-    /// What everybody has scored in all.
+    /// What everybody has scored in all by playing.
     pub(super) fn played_points(&self) -> i32 {
         let players = self.teams.values().flat_map(|team| &team.members);
-        players.fold(0, |points, player| points.saturating_add(player.score))
+        players.fold(0, |points, player| {
+            points.saturating_add(player.earned().max(0))
+        })
     }
 
-    /// Somebody has scored, or lost some of it. Nobody has less than nothing.
-    pub(super) fn score(&mut self, visit: VisitId, points: i32) {
-        let players = self.teams.values_mut().flat_map(|team| &mut team.members);
-        for player in players.filter(|player| player.visit == visit) {
-            player.score = player.score.saturating_add(points).max(0);
+    /// Somebody has scored, or lost some of it, by playing or because wired says so. Nobody has less than nothing. Says
+    /// what has become of the score of their team, if they are in one.
+    pub(super) fn score(&mut self, visit: VisitId, points: i32, is_gift: bool) -> Option<Points> {
+        let is_theirs = |player: &&mut Player| player.visit == visit;
+        for team in self.teams.values_mut() {
+            let Some(player) = team.members.iter_mut().find(is_theirs) else {
+                continue;
+            };
+            let before = player.score;
+            player.score = before.saturating_add(points).max(0);
+            if is_gift {
+                player.gifted = player.gifted.saturating_add(points).clamp(0, player.score);
+            }
+            let gained = player.score.saturating_sub(before);
+            let total = team.total();
+            return Some(Points { total, gained });
         }
+        None
+    }
+
+    /// What somebody has scored who is in a team.
+    pub(super) fn score_of(&self, visit: VisitId) -> Option<i32> {
+        let mut players = self.teams.values().flat_map(|team| &team.members);
+        let player = players.find(|player| player.visit == visit);
+        player.map(|player| player.score)
+    }
+
+    /// When the round began that is going on, or the last one if none is.
+    pub(super) const fn began(&self) -> i32 {
+        self.began
     }
 
     /// A round begins at this time, and everybody has scored nothing yet.
@@ -147,10 +203,14 @@ impl Match {
         self.reset();
     }
 
-    /// The round is over at this time.
-    pub(super) const fn end(&mut self, now: i32) {
-        self.phase = Phase::Idle;
+    /// The round has come to its end at this time, though it still counts as going on.
+    pub(super) const fn finish(&mut self, now: i32) {
         self.ended = now;
+    }
+
+    /// No round goes on any more.
+    pub(super) const fn end(&mut self) {
+        self.phase = Phase::Idle;
     }
 
     /// Everybody has scored nothing.

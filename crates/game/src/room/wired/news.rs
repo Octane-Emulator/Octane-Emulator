@@ -10,7 +10,7 @@ use super::{Wired, packet as wired_packet, selection};
 use crate::floor::{Direction, Position};
 use crate::furniture::placing::Refusal;
 use crate::furniture::wired::{Bend, Extra};
-use crate::furniture::{FloorItem, ItemId, packet};
+use crate::furniture::{FloorItem, ItemId, Nature, packet};
 use crate::room::Room;
 use crate::room::bot::BotId;
 use crate::room::building::Tools;
@@ -328,6 +328,12 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Has everybody see the state something is in by now, along with all else that is being done.
+    pub(in crate::room) fn show_by_wired(&mut self, id: ItemId) {
+        self.wired.news.state(id);
+        self.tell_at_once(true);
+    }
+
     /// Tells everybody what there is to tell.
     pub(super) fn tell_news(&mut self) {
         let mut batch = std::mem::take(&mut self.wired.news.batch);
@@ -353,6 +359,9 @@ impl<C: Client> Room<C> {
                 // There is more to a chest than its state.
                 self.tell(if piece.item.chest.is_some() {
                     packet::floor_item_changed(piece)
+                } else if matches!(piece.item.definition.kind.nature, Nature::Clock(_)) {
+                    // What a clock shows is only part of its state.
+                    packet::item_data(&piece.item)
                 } else {
                     packet::item_state(id, &piece.item.state)
                 });

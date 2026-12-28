@@ -21,6 +21,8 @@ pub(super) struct Timetable {
     began: u64,
     /// What time it is.
     now: u64,
+    /// How much later it is than that for what a cycle does before anything on the timetable is.
+    ahead: u64,
     /// How much has been put on the timetable. Of two things at the same moment the first put on it is done first.
     count: u64,
     tasks: BTreeMap<(u64, u64), Task>,
@@ -30,7 +32,28 @@ impl Timetable {
     /// Has something be done after so many thousandths of a second.
     pub(super) fn plan(&mut self, after: u64, task: Task) {
         self.count += 1;
-        self.tasks.insert((self.now + after, self.count), task);
+        let at = self.moment() + after;
+        self.tasks.insert((at, self.count), task);
+    }
+
+    /// What time it is for whoever plans something. In a cycle that comes late, things are done one after the other as if
+    /// it did not.
+    fn moment(&self) -> u64 {
+        if self.ahead == 0 {
+            self.now
+        } else {
+            self.now.max(self.began + self.ahead)
+        }
+    }
+
+    /// How long it is from now until the second cycle after this one begins. What is done late counts from when it was due.
+    pub(super) fn until_second_cycle(&self) -> u64 {
+        2 * CYCLE - self.moment().rem_euclid(CYCLE)
+    }
+
+    /// Some cycles have begun, and other things come before what is on the timetable.
+    pub(super) fn look_ahead(&mut self, cycles: u32) {
+        self.ahead = u64::from(cycles) * CYCLE;
     }
 
     /// The next thing whose moment has come by then. It is that moment from now on.
@@ -49,6 +72,7 @@ impl<C: Client> Room<C> {
     /// Some cycles have begun. Whatever was to be done by now is.
     pub(super) fn keep_time(&mut self, cycles: u32) {
         self.timetable.began += u64::from(cycles) * CYCLE;
+        self.timetable.ahead = 0;
         self.do_what_is_due(self.timetable.began, false);
     }
 
@@ -62,6 +86,8 @@ impl<C: Client> Room<C> {
         while let Some(task) = self.timetable.next_by(limit) {
             if is_between {
                 self.wired.interrupt();
+            } else {
+                self.wired.begin();
             }
             self.do_task(task);
             if is_between {

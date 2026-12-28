@@ -19,6 +19,7 @@ mod chest;
 mod drawing;
 mod flight;
 mod form;
+mod game;
 mod gauge;
 mod gift;
 mod kind;
@@ -41,6 +42,10 @@ pub(crate) use catching::catch;
 pub use chest::{ChestFault, Earnings, Models, Payment, Payout, Stocktaking, Stored};
 pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
+pub use game::{
+    Choice, ClockCheck, ClockOrder, ClockShift, Contest, Enlisting, GameCheck, GameCheckKind,
+    GameFault, Play, PlayKind, Reading as ClockReading, Reward, Side, Sport, Standing,
+};
 pub use gauge::{Audience, Bound, Gauge, Looks as GaugeLooks, Showing};
 pub(crate) use gauge::{Face, Reading, Shown, packet as gauge_packet};
 pub use gift::{

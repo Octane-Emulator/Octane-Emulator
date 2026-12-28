@@ -42,6 +42,11 @@ pub(super) struct Clock {
     occasion: u64,
     /// Whether it is some time after the last pulse of a cycle, and before the first of the next.
     is_between: bool,
+    /// Whether all pulses of the cycle have been seen to ahead of time, and the room does what else belongs to it. It has
+    /// only just begun for that.
+    is_ahead: bool,
+    /// How many pulses have been left out since the last, if a cycle that comes late has begun.
+    left_out: u64,
 }
 
 impl Clock {
@@ -53,6 +58,8 @@ impl Clock {
             restart: None,
             occasion: 0,
             is_between: true,
+            is_ahead: false,
+            left_out: 0,
         }
     }
 
@@ -82,7 +89,9 @@ impl Clock {
     /// The first pulse by which so many have gone by.
     pub(super) const fn after(&self, pulses: u64) -> u64 {
         if self.is_between {
-            self.now + pulses + 1
+            self.now + self.left_out + pulses + 1
+        } else if self.is_ahead {
+            self.cycle_began() + pulses
         } else {
             self.now + pulses
         }
@@ -110,7 +119,7 @@ impl Clock {
 
     /// The first pulse of the next cycle.
     pub(super) const fn next_cycle(&self) -> u64 {
-        (self.cycle() + 1) * PULSES
+        (self.cycle() + 1) * PULSES + self.left_out
     }
 
     /// The pulses of the cycle that comes so many after this one, which it is now.
@@ -127,13 +136,27 @@ impl Clock {
     pub(super) const fn come_to(&mut self, pulse: u64) {
         self.now = pulse;
         self.is_between = false;
+        self.is_ahead = false;
+        self.left_out = 0;
         self.begin();
+    }
+
+    /// The pulses of the cycle have been seen to, and the last of them is this.
+    pub(super) const fn end_with(&mut self, pulse: u64) {
+        self.come_to(pulse);
+        self.is_ahead = true;
     }
 
     /// Somebody is about to do something, for which they have not waited for a cycle.
     pub(super) const fn interrupt(&mut self) {
         self.is_between = true;
         self.begin();
+    }
+
+    /// A cycle begins, and something is about to happen before the first pulse of it. So many cycles have been left out.
+    pub(super) const fn begin_late(&mut self, cycles: u32) {
+        self.interrupt();
+        self.left_out = cycles as u64 * PULSES;
     }
 
     /// Something else is about to happen. All that comes of one thing counts as happening at once, and a box

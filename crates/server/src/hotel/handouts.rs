@@ -5,7 +5,7 @@ use std::collections::hash_map::Entry as Slot;
 use std::hash::{BuildHasher, RandomState};
 
 use polaris_game::furniture::wired::{Boon, Raffle};
-use polaris_game::{Command, ItemId, Pocket, VisitId, WiredCommand};
+use polaris_game::{Command, ItemId, Pocket, Step, VisitId, WiredCommand};
 
 use super::badges::ask_for_badge;
 use super::entrance::key;
@@ -290,7 +290,10 @@ impl Hotel {
         match boon {
             Boon::Badge(code) => self.handouts.turn_badge(&self.desk, user, code, true),
             Boon::BadgeLost(code) => self.handouts.turn_badge(&self.desk, user, code, false),
-            Boon::Respect(amount) => self.respect(user, amount),
+            Boon::Respect(amount) => {
+                self.respect(user, amount);
+                self.achieve(user, "RespectEarned", Step::By(amount));
+            }
             Boon::Score(amount) => {
                 if let Some(guest) = self.guest_called(user) {
                     let score = &mut guest.account.achievement_score;

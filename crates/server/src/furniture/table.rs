@@ -7,7 +7,7 @@ use mysql::prelude::Queryable;
 use mysql::{PooledConn, Transaction, TxOpts, params};
 use polaris_game::furniture::{
     Cracks, Crest, CrestLook, Dial, Drawing, Kind, Lights, Limited, Membership, Mount, Nature,
-    Parcel, Record, Service, Shuffle, Spot,
+    Parcel, Record, Service, Shuffle, Spot, Worth,
 };
 use polaris_game::{Definition, Item, ItemId, Lease};
 use polaris_persistence::Prepared;
@@ -596,6 +596,9 @@ fn article(
                 } else {
                     Vec::new()
                 },
+                worth: behaviour
+                    .eq_ignore_ascii_case("wf_blob")
+                    .then(|| Worth::read(&details)),
                 burns_for: if behaviour.eq_ignore_ascii_case("fireworks") {
                     details.parse().unwrap_or(BURNS_FOR)
                 } else {

@@ -45,21 +45,8 @@ impl<C: Client> Room<C> {
                 has,
                 users,
                 quantifier,
-            } => {
-                let people = self.people_for(*users, scene);
-                match has {
-                    // Of nobody it is not so that they have it, be it any or all of them.
-                    Wealth::Badge { is_worn: false, .. } if !wants && people.is_empty() => true,
-                    // Nobody of them has it, or not all, where it is the opposite of any or of all.
-                    Wealth::Badge { .. } => {
-                        quantifier.holds(people, |who| self.is_wealthy(who, has, true)) == wants
-                    }
-                    // And here any or all of them have another amount.
-                    Wealth::Fund { .. } => {
-                        quantifier.holds(people, |who| self.is_wealthy(who, has, wants))
-                    }
-                }
-            }
+            } => self.are_wealthy(&self.people_for(*users, scene), has, *quantifier, wants),
+            Check::Game(check) => self.is_so_of_games(check, scene) == wants,
             Check::Stock(stock) => self.is_stocked(stock, scene, wants),
             Check::Stored(stored) => self.is_stored(stored, scene) == wants,
             Check::Compares {
@@ -137,6 +124,18 @@ impl<C: Client> Room<C> {
                 let people = self.people_for(*users, scene);
                 quantifier.holds(people, |who| self.is_so_of(who, *are)) == wants
             }
+        }
+    }
+
+    /// Whether people have something of the hotel's, or have not if that is wanted.
+    fn are_wealthy(&self, who: &[Who], has: &Wealth, of: Quantifier, wants: bool) -> bool {
+        match has {
+            // Of nobody it is not so that they have it, be it any or all of them.
+            Wealth::Badge { is_worn: false, .. } if !wants && who.is_empty() => true,
+            // Nobody of them has it, or not all, where it is the opposite of any or of all.
+            Wealth::Badge { .. } => of.holds(who, |&who| self.is_wealthy(who, has, true)) == wants,
+            // And here any or all of them have another amount.
+            Wealth::Fund { .. } => of.holds(who, |&who| self.is_wealthy(who, has, wants)),
         }
     }
 
@@ -234,7 +233,9 @@ impl<C: Client> Room<C> {
             };
             let mut models = snapshot.looks.iter().filter(of_its_sort);
             let first = models.clone().next();
-            models.find(|looks| looks.state == item.state).or(first)
+            models
+                .find(|looks| item.is_in_state(&looks.state))
+                .or(first)
         };
         let picks = Picks {
             source: snapshot.source,
@@ -251,7 +252,7 @@ impl<C: Client> Room<C> {
     /// how high it is do.
     fn is_like(&self, id: ItemId, looks: &Looks, aspects: Aspects) -> bool {
         let arrangement = &self.ground.arrangement;
-        let has_state = |item: &Item| !aspects.state || item.state == looks.state;
+        let has_state = |item: &Item| !aspects.state || item.is_in_state(&looks.state);
         if let Some(item) = arrangement.floor_item(id) {
             let square = (item.position.x, item.position.y);
             return has_state(&item.item)

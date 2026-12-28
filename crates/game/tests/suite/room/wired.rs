@@ -21,6 +21,7 @@ mod commons;
 mod contracts;
 mod facts;
 mod finding;
+mod games;
 mod gauges;
 mod links;
 mod moves;
