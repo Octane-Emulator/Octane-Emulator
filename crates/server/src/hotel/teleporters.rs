@@ -178,6 +178,7 @@ impl Hotel {
             reserved: self.ranks.reserved_effects(),
             echoes: self.echoes(),
             feats: self.house.feats.clone(),
+            stage: self.house.respect.stage.clone(),
         })
     }
 

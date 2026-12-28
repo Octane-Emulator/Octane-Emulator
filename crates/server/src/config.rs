@@ -333,6 +333,7 @@ mod tests {
             include_str!("rcon/care.rs"),
             include_str!("reception/care.rs"),
             include_str!("reception/mail.rs"),
+            include_str!("respect/mod.rs"),
         ];
         let source: String = sources
             .iter()

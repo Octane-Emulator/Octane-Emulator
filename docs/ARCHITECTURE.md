@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 881 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 884 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1290 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1299 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1086,7 +1086,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
 Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
-the filter of a room, respect between people, monster plants, guides and
+the filter of a room, monster plants, guides and
 their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
@@ -1120,7 +1120,7 @@ and a hopper never; a drink from furniture that gives one to whoever is beside i
 The packets are held to what the emulator's own manager answers, for people who are at different points. What counts was read from the Java and tested.
 
 Not here yet: what counts for things that are not
-here themselves, which are dancing, waving, respect between people, changing one's motto, looks and badges, habbicons, pictures, and what
+here themselves, which are changing one's motto, looks and badges, habbicons, pictures, and what
 is put down from the builders' club; and the boxes and variables of wired for quests.
 
 ## Tasks of the day and reward tracks
@@ -1452,9 +1452,33 @@ Where this differs from the emulator, on purpose:
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
-An empty room asks its shard to close it after half a minute. Not here yet: signs, the place people have among those with
+An empty room asks its shard to close it after half a minute. Not here yet: the place people have among those with
 most badges, which their client is told is none, and the reading of the client's own packets, which
 comes with joining this to `net` and `session`.
+
+### Dancing, waving, signs and respect
+
+What somebody does for the others to see is a [`Gesture`](../crates/game/src/room/gesture.rs). Whether they may is settled before it gets to the room: dances 2 to 4, and
+blowing a kiss, laughing and three more, are for the club. A wave ends a dance, and going to sleep does as well. A sign is told with the next cycle and is
+gone after it, without that being told: the client takes it down by itself. Up to 10 it is also a vote for every `vote_counter`
+that is open, once for everybody until somebody opens it again.
+
+Respect takes three steps, as the room knows who is there and the hotel who may: `Command::WantToRespect`, `Entry::Respects`,
+and `Command::Respected` once it counts ([`gestures.rs`](../crates/server/src/hotel/gestures.rs)). With `hotel.talent.show.enabled` only who is on a
+stage is respected in a room that has one, and only while enough people are there. Somebody can buy their respects of the day back with
+duckets. Everybody has them again every `hotel.refill.daily` seconds, by what `hotel.refill.daily.last` says in `emulator_settings`, where the emulator keeps it too.
+
+`golden/gestures.txt` holds 4,200 things people do in 60 rooms and what everybody is told of each, from the emulator's own handlers, and 389 smaller answers. All agree.
+Which of several statuses of a person comes first is by chance there; here a sign comes after what they may do. Buying respects
+back and the end of the day were read from the Java and are tested, not compared.
+
+| | The emulator | Here |
+|---|---|---|
+| Respects that are given and received | are written with everything else that is known of both | are added to what the database has |
+| Paying for respects and having them | are two steps, and the money goes back when the second fails | are one transaction |
+| The end of a day | is looked for every ten seconds | is looked for when it is due |
+
+Not here yet: doing it for somebody else by `:control`, and the trigger of wired for what people do, which belongs to wired.
 
 ## Furniture
 
@@ -1688,7 +1712,7 @@ room, and take it off again. One that lasts for a while begins when it is first 
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 

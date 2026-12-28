@@ -106,6 +106,11 @@ pub enum Entry {
     /// Somebody asked by [`Command::Identify`](super::Command::Identify) who goes by this number: it is this user, who
     /// looks like this.
     Identified(VisitId, i32, i32, String),
+    /// Somebody wants to respect somebody who is here too. It is answered with
+    /// [`Command::Respected`](super::Command::Respected) if they may.
+    Respects(VisitId, VisitId),
+    /// Somebody wants to know what whoever goes by this number says of themselves: it is this user.
+    TagsAsked(VisitId, i32, i32),
     /// Everybody who is awake, as was asked for with this number.
     Awake(u32, Vec<i32>),
     /// Somebody has put a disc in this jukebox. It is in the room, and nobody has it.

@@ -89,6 +89,8 @@ impl Hotel {
             Entry::Broken(broken) => self.broken(room, broken),
             Entry::UsedUp(_, End::Reward, item) => self.open_reward_box(room, &item),
             Entry::UsedUp(_, End::Emeralds, item) => self.redeem_emeralds(room, &item),
+            Entry::Respects(by, whom) => self.respects(room, by, whom, now),
+            Entry::TagsAsked(visit, unit, user) => self.tell_tags(visit, unit, user),
             Entry::Identified(visit, unit, user, look) => self.tell_worn(visit, unit, user, look),
             Entry::UsedUp(_, End::Prize, item) => self.open_box(room, &item, now),
             Entry::UsedUp(visit, End::Clothes, item) => self.redeem_clothing(visit, &item),
@@ -237,6 +239,8 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::UsedUp(..)
         | Entry::Awake(..)
         | Entry::Identified(..)
+        | Entry::Respects(..)
+        | Entry::TagsAsked(..)
         // It is answered once it is written down.
         | Entry::Boarded(..)
         | Entry::Hopped(..)

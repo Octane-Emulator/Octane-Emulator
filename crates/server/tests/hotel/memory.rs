@@ -117,6 +117,8 @@ pub(crate) struct Tables {
     /// The events that somebody has bought or been given, and the rooms whose event is noted to be over.
     pub(crate) hosted: Vec<polaris_server::event::Hosting>,
     pub(crate) events_over: Vec<i32>,
+    /// When everybody last had their day's worth of respects again. `None` leaves it as it is.
+    pub(crate) refilled: Option<i64>,
     /// Whose tickets there are.
     pub(crate) tickets: HashMap<String, Account>,
     pub(crate) bans: HashMap<i32, Ban>,

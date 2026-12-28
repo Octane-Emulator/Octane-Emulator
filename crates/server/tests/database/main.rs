@@ -49,6 +49,7 @@ mod reception;
 mod recycler;
 mod regime;
 mod renting;
+mod respect;
 mod settings;
 mod shop;
 mod soundboard;

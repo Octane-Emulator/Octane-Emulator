@@ -14,6 +14,7 @@ use crate::command::packet::alert;
 use crate::furniture::packet::out_of_date;
 use crate::pet::{Whereabouts, packet::whereabouts};
 use crate::room::RoomRecord;
+use crate::session::PetRequest;
 use crate::store::StoreError;
 
 /// Whoever holds this may do in rooms of others what their owners may.
@@ -32,6 +33,28 @@ pub(super) fn placing_licence(rank: &Rank) -> Licence {
 }
 
 impl Hotel {
+    /// Somebody wants something with pets.
+    pub(super) fn with_pets(&mut self, id: ConnectionId, request: PetRequest, now: Moment) {
+        match request {
+            PetRequest::List => self.list_pets(id, now),
+            PetRequest::Place(pet, at) => self.place_pet(id, pet, at),
+            PetRequest::Move(pet, to, facing) => {
+                self.act(id, |visit| Command::MovePet(visit, pet, to, facing));
+            }
+            PetRequest::PickUp(pet) => self.pick_up_pet(id, pet),
+            PetRequest::Scratch(pet) => self.scratch_pet(id, pet, now),
+            PetRequest::Give(pet) => self.act(id, |visit| Command::GivePet(visit, pet)),
+            PetRequest::Inspect(pet) => {
+                self.act(id, |visit| Command::InspectPet(visit, pet, now.seconds()));
+            }
+            PetRequest::Ask(pet) => self.act(id, |visit| Command::AskPet(visit, pet)),
+            PetRequest::NameTricks(words) => self.name_tricks(id, words),
+            PetRequest::Rename(pet, name) => self.rename_pet(id, pet, &name),
+            PetRequest::LetGo(pet) => self.let_pet_go(id, pet),
+            PetRequest::Find => self.find_pets(id),
+        }
+    }
+
     /// A client wants to know what pets somebody has.
     pub(super) fn list_pets(&mut self, id: ConnectionId, now: Moment) {
         self.read_belongings_again(id, now);

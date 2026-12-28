@@ -62,6 +62,7 @@ const PAD_PRESSED: Header = Header::new(9406);
 const QUIZ: Header = Header::new(2665);
 const VOTE: Header = Header::new(2589);
 const VOTES: Header = Header::new(1066);
+const RESPECTED: Header = Header::new(2815);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
@@ -624,6 +625,36 @@ pub fn pad_pressed(pad: &Pad, user: i32, unit: i32, name: &str) -> Result<Packet
     packet.write_string(name)?;
     packet.write_string(&pad.classname)?;
     Packet::seal(packet)
+}
+
+/// Somebody is respected, for the so manieth time.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn respected(user: i32, received: i32) -> Result<Packet, WriteError> {
+    numbers(RESPECTED, &[user, received])
+}
+
+/// Why somebody cannot be respected in a room for shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unworthy {
+    /// They are not on the stage.
+    NotOnStage,
+    /// There are too few people to see them.
+    NoAudience,
+}
+
+/// Tells somebody why nobody is respected.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn unworthy(why: Unworthy) -> Result<Packet, WriteError> {
+    notice(match why {
+        Unworthy::NotOnStage => 4,
+        Unworthy::NoAudience => 5,
+    })
 }
 
 /// Something the client has words for, by its number for it.

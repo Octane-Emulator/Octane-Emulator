@@ -111,7 +111,7 @@ impl Hotel {
     }
 
     /// Tells somebody's client who its user is, of which something has changed.
-    fn show_themselves(&self, user: i32) {
+    pub(in crate::hotel) fn show_themselves(&self, user: i32) {
         if let Some(id) = self.here(user)
             && let Some(guest) = self.guest(id)
         {

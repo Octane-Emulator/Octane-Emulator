@@ -57,7 +57,7 @@ pub(crate) struct World {
 impl World {
     /// A hotel with this in its database.
     pub(crate) async fn with(fill: impl FnOnce(&mut Tables)) -> Self {
-        Self::open(Self::house(), fill).await
+        Box::pin(Self::open(Self::house(), fill)).await
     }
 
     /// How a hotel is set that clients of tests can get into.
@@ -71,7 +71,8 @@ impl World {
     pub(crate) async fn open(mut house: House, fill: impl FnOnce(&mut Tables)) -> Self {
         // These clients are no browsers, and name no page they come from.
         house.origins = Origins::parse("*");
-        Self::open_to_its_own(house, fill).await
+        // On the heap, as what a hotel goes by is large and would be in every test several times.
+        Box::pin(Self::open_to_its_own(house, fill)).await
     }
 
     /// A hotel only for the pages it says itself.

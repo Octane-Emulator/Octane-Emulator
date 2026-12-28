@@ -43,6 +43,7 @@ use crate::rcon::RconCare;
 use crate::reception::ReceptionCare;
 use crate::reception::care::Secret;
 use crate::recycler::RecyclerCare;
+use crate::respect::RespectCare;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
 use crate::soundboard::{FolderCare, LONGEST_PAUSE};
@@ -191,8 +192,8 @@ pub struct House {
     pub has_talents: bool,
     /// Whether trading has to be earned.
     pub trading_is_earned: bool,
-    /// How many respects a day somebody may give.
-    pub daily_respects: i32,
+    /// What is settled about respect.
+    pub respect: RespectCare,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
     /// How many people a roller takes along at a time.
@@ -359,7 +360,7 @@ impl House {
                 minds_blocks: settings.flag("hotel.blocked.users.refuse.contact.enabled", false),
                 ..TradeCare::default()
             },
-            daily_respects: settings.number("hotel.daily.respect", 0),
+            respect: RespectCare::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),

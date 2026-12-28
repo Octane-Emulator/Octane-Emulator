@@ -220,7 +220,7 @@ pub fn user_data(account: &Account, house: &House) -> Result<Packet, WriteError>
     // The colour of their name.
     packet.write_string("")?;
     packet.write_i32(account.respect.replenishes_left);
-    packet.write_i32(house.daily_respects);
+    packet.write_i32(house.respect.daily.for_people);
     Packet::seal(packet)
 }
 

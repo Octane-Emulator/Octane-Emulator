@@ -15,6 +15,7 @@ use super::chore::Handling;
 use super::colouring::Reach;
 use super::curios::Endowment;
 use super::dimming::Dimming;
+use super::gesture::Gesture;
 use super::group::Keys;
 use super::journey::Lead;
 use super::letting::Lease;
@@ -340,6 +341,15 @@ pub enum Command<C> {
     GivePet(VisitId, PetId),
     /// Somebody puts away what they hold.
     PutAway(VisitId),
+    /// Somebody does something for the others to see.
+    Gesture(VisitId, Gesture),
+    /// Somebody wants to respect this user. The [`Ledger`](super::Ledger) hears of it if they are here and can be.
+    WantToRespect(VisitId, i32),
+    /// Somebody has respected this user, whom people have respected so often now.
+    Respected(VisitId, i32, i32),
+    /// Somebody wants to know what whoever goes by this number says of themselves. The [`Ledger`](super::Ledger) says
+    /// who that is.
+    AskTags(VisitId, i32),
     /// Somebody goes up to somebody, to give them what they hold.
     HandTo(VisitId, i32),
     /// Somebody wants to know how a pet is, at some time in seconds since 1970.

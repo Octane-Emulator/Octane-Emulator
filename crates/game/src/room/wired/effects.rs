@@ -202,6 +202,7 @@ impl<C: Client> Room<C> {
             return;
         }
         if let Some(state) = switched(item) {
+            self.voted.remove(&id);
             self.put_in_state(id, state, who, true);
             return;
         }

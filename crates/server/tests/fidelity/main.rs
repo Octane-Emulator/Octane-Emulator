@@ -28,6 +28,7 @@ mod events;
 mod facings;
 mod friends;
 mod gates;
+mod gestures;
 mod gifts;
 mod guilds;
 mod housekeeping;
@@ -223,11 +224,11 @@ fn account(line: &mut Fields) -> (Account, House) {
         },
         ..sample::account(id)
     };
-    let house = House {
-        daily_respects: line.read(),
+    let mut house = House {
         trading_is_earned: false,
         ..House::default()
     };
+    house.respect.daily.for_people = line.read();
     let rank = Rank {
         id: line.read(),
         level: line.read(),

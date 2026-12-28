@@ -271,6 +271,8 @@ impl Hotel {
             | Entry::Scored(_)
             | Entry::Awake(..)
             | Entry::Identified(..)
+            | Entry::Respects(..)
+            | Entry::TagsAsked(..)
             | Entry::Met(..)
             | Entry::Wired(..)
             | Entry::Variable(_)

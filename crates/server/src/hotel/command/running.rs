@@ -451,6 +451,9 @@ impl Hotel {
         if before.club.looks_every != self.house.club.looks_every {
             self.clubs_at = self.looks_at_clubs(now.instant);
         }
+        if before.respect.every != self.house.respect.every && self.day_ends_at.is_some() {
+            self.day_ends_at = Some(now.instant);
+        }
         self.equip_rooms();
     }
 

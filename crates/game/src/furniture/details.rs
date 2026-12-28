@@ -559,6 +559,18 @@ impl Votes {
         }
     }
 
+    pub(crate) const fn is_over(self) -> bool {
+        self.is_over
+    }
+
+    /// The same with the number on somebody's sign.
+    pub(crate) fn with(self, sign: u8) -> Self {
+        Self {
+            count: self.count.saturating_add(sign.into()),
+            ..self
+        }
+    }
+
     /// The same once it is closed, or a new one.
     pub(crate) const fn switched(self) -> Self {
         Self {

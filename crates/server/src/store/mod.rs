@@ -70,6 +70,7 @@ use crate::rcon::bounty::BountyRecords;
 use crate::rcon::records::RconRecords;
 use crate::reception::records::ReceptionRecords;
 use crate::recycler::{Exchange, Exchanged, Opened, Prize};
+use crate::respect::records::RespectRecords;
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing, Surface};
@@ -142,6 +143,7 @@ pub trait Store:
     + RconRecords
     + BountyRecords
     + EventRecords
+    + RespectRecords
     + Send
     + Sync
     + 'static

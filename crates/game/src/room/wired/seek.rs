@@ -24,6 +24,16 @@ const MOST_ASKED: u32 = 1_000;
 /// How many pulses somebody is still found for something they have done.
 const REMEMBERED_FOR: u64 = 100;
 
+/// The same for a thumb that went up.
+const THUMB_REMEMBERED_FOR: u64 = 50;
+
+const fn remembered_for(action: Action) -> u64 {
+    match action {
+        Action::Respect => THUMB_REMEMBERED_FOR,
+        _ => REMEMBERED_FOR,
+    }
+}
+
 /// How far apart the top of one thing and the bottom of another may be if the one stands on the other.
 const GAP: f64 = 0.000_1;
 
@@ -129,7 +139,7 @@ impl<C: Client> Room<C> {
             is_asleep: visitor.idleness.is_asleep(),
             lately: visitor
                 .lately
-                .filter(|&(_, at)| now <= at + REMEMBERED_FOR)
+                .filter(|&(action, at)| now <= at + remembered_for(action))
                 .map(|(action, _)| action),
         });
         let bots = self.residents.iter().map(|resident| Person {

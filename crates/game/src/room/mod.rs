@@ -51,6 +51,7 @@ mod fence;
 mod furnishing;
 mod games;
 mod gate;
+mod gesture;
 mod gift;
 mod goal;
 mod ground;
@@ -84,7 +85,7 @@ mod tread;
 mod visitor;
 mod wired;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -106,6 +107,7 @@ pub use curios::Endowment;
 pub use dimming::Dimming;
 pub use feat::{Feat, FeatRules, Step};
 pub use games::{BanzaiRules, FreezeRules, Results, Score};
+pub use gesture::{Gesture, Stage};
 pub use goal::Goal;
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
@@ -268,6 +270,8 @@ pub struct Room<C> {
     chores: Vec<chore::Chore>,
     /// What two people are about to lock together.
     locks: adorning::Locks,
+    /// Who has held up a sign for what counts them, since it was last opened.
+    voted: HashMap<ItemId, HashSet<i32>>,
     /// Signs that people see for a moment.
     signs: Vec<ruling::Signs>,
     rollers: rolling::Rollers,
@@ -347,6 +351,7 @@ impl<C: Client> Room<C> {
             spending: Vec::new(),
             chores: Vec::new(),
             locks: adorning::Locks::new(),
+            voted: HashMap::new(),
             signs: Vec::new(),
             rollers: rolling::Rollers::new(),
             tides: Vec::new(),
@@ -637,6 +642,8 @@ impl<C: Client> Room<C> {
                 news.extend(leap.map(|leap| packet::leapt(unit, None, leap.from, leap.to)));
             }
 
+            let sign = visitor.unit.show_sign();
+            news.extend(sign.map(|record| packet::user_status(&[record])));
             visitor.hurry(cycles);
             visitor.pass_glance(cycles);
 
@@ -982,6 +989,10 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::PetScratched(pet, by) => self.scratch_pet(pet, by),
             Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
             Command::PutAway(visit) => self.put_away(visit),
+            Command::Gesture(visit, gesture) => self.gesture(visit, gesture),
+            Command::WantToRespect(visit, user) => self.want_to_respect(visit, user),
+            Command::Respected(visit, user, received) => self.respected(visit, user, received),
+            Command::AskTags(visit, unit) => self.ask_tags(visit, unit),
             Command::HandTo(visit, user) => self.go_to_give(visit, user),
             Command::InspectPet(visit, pet, now) => self.inspect_pet(visit, pet, now),
             Command::AskPet(visit, pet) => self.show_tricks(visit, pet),

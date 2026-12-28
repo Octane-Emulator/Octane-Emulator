@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Events in rooms, which the emulator calls promotions (`event/`, `hotel/events.rs`), and `giveroomad`. "Events in rooms" in ARCHITECTURE.md says how they work.
+Dancing, waving, signs, votes and respect (`room/gesture.rs`, `respect/`, `hotel/gestures.rs`). "Dancing, waving, signs and respect" in ARCHITECTURE.md says how they work. Requests about pets moved to `session/pets.rs`.
+
+Before that events in rooms, which the emulator calls promotions (`event/`, `hotel/events.rs`), and `giveroomad`. "Events in rooms" in ARCHITECTURE.md says how they work.
 
 Before that the rest of RCON that needs nothing new: reading things again (`rcon/reading.rs`, `hotel/rcon/reading.rs`), housekeeping (`rcon/errand.rs`, `hotel/housekeeping/site.rs`) and typing commands (`hotel/rcon/telling.rs`). 
 Before that rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`).
@@ -173,6 +175,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
 - `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
+- `gestures.txt`: `POLARIS_GESTURES_GOLDEN`, for `--test fidelity gestures -- --ignored`.
 - `rcon_desk.txt`: `POLARIS_RCON_DESK_GOLDEN`, for `--test database a_website_does_what -- --ignored`.
 - `rcon_homes.txt`: `POLARIS_RCON_HOMES_GOLDEN`, for `--test database a_website_gives_people_rooms -- --ignored`.
 - `rcon_things.txt`: `POLARIS_RCON_THINGS_GOLDEN`, for `--test database a_website_gives_people_things -- --ignored`.

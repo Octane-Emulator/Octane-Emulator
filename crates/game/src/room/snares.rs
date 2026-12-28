@@ -7,6 +7,7 @@ use super::Room;
 use super::chat::Echoes;
 use super::clock::Countdown;
 use super::feat::FeatRules;
+use super::gesture::Stage;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
 use super::wired::Who;
@@ -36,6 +37,8 @@ pub struct Gear {
     pub echoes: Echoes,
     /// What it counts for to use some.
     pub feats: FeatRules,
+    /// What makes a room one for shows, if any does.
+    pub stage: Option<Stage>,
 }
 
 /// Somebody is in a trap.

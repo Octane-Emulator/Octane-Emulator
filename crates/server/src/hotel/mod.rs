@@ -33,6 +33,7 @@ mod events;
 mod forums;
 mod friends;
 mod furniture;
+mod gestures;
 mod gifts;
 mod guilds;
 mod horses;
@@ -587,6 +588,8 @@ pub struct Hotel {
     clubs_at: Option<Instant>,
     /// When the next event in a room is over.
     events_at: Option<Instant>,
+    /// When it is next looked whether everybody has their day's worth of respects again. `None` while it is asked.
+    day_ends_at: Option<Instant>,
     /// Whether the database is busy with the club's payday.
     is_payday: bool,
     /// Who has tried which codes, by their numbers.
@@ -798,6 +801,7 @@ impl Hotel {
             raffles: HashMap::new(),
             clubs_at: None,
             events_at: None,
+            day_ends_at: Some(Instant::now()),
             is_payday: false,
             codes_tried: HashMap::new(),
         };
@@ -821,6 +825,7 @@ impl Hotel {
                     self.draw_lots(Moment::now());
                     self.close_clubs(Moment::now());
                     self.close_events(Moment::now());
+                    self.begin_day(Moment::now());
                     self.answer_calls(Moment::now());
                     self.keep_time(Moment::now());
                     self.count_time(Moment::now());
@@ -867,6 +872,7 @@ impl Hotel {
             .chain(self.effects_at)
             .chain(self.clubs_at)
             .chain(self.events_at)
+            .chain(self.day_ends_at)
             .chain(self.office.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
             .chain(self.paydays.iter().map(|&(at, _)| at))
@@ -1117,22 +1123,7 @@ impl Hotel {
                 self.act(id, |visit| Command::AskBot(visit, bot, skill));
             }
             Request::TeachBot(bot, skill, text) => self.teach_bot(id, bot, skill, &text),
-            Request::Pets => self.list_pets(id, now),
-            Request::PlacePet(pet, at) => self.place_pet(id, pet, at),
-            Request::MovePet(pet, to, facing) => {
-                self.act(id, |visit| Command::MovePet(visit, pet, to, facing));
-            }
-            Request::PickUpPet(pet) => self.pick_up_pet(id, pet),
-            Request::ScratchPet(pet) => self.scratch_pet(id, pet, now),
-            Request::GivePet(pet) => self.act(id, |visit| Command::GivePet(visit, pet)),
-            Request::InspectPet(pet) => {
-                self.act(id, |visit| Command::InspectPet(visit, pet, now.seconds()));
-            }
-            Request::AskPet(pet) => self.act(id, |visit| Command::AskPet(visit, pet)),
-            Request::NameTricks(words) => self.name_tricks(id, words),
-            Request::RenamePet(pet, name) => self.rename_pet(id, pet, &name),
-            Request::LetPetGo(pet) => self.let_pet_go(id, pet),
-            Request::FindPets => self.find_pets(id),
+            Request::Pet(request) => self.with_pets(id, request, now),
             Request::Say(said) => self.say(id, said, now),
             Request::Type(is_typing) => self.act(id, |visit| Command::Type(visit, is_typing)),
             Request::IgnoredUsers => self.list_ignored(id),
@@ -1148,6 +1139,7 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Gesture(request) => self.gesture(id, request, now),
             Request::Event(request) => self.see_to_events(id, request, now),
             Request::Wheel(request) => self.use_wheel(id, request, now),
             Request::Poll(request) => self.use_polls(id, request),

@@ -377,6 +377,21 @@ impl Unit {
         self.announcement_due = true;
     }
 
+    /// Has the unit hold up a sign, which the clients are [shown](Self::show_sign) once.
+    pub(crate) fn hold_up(&mut self, sign: u8) {
+        self.statuses.insert(Status::Sign, sign.to_string());
+    }
+
+    /// What to tell the clients of a unit that holds up a sign. It does not any more, which is no news to them.
+    pub(crate) fn show_sign(&mut self) -> Option<StatusRecord> {
+        self.status(Status::Sign)?;
+        let is_due = self.announcement_due;
+        let record = self.announce();
+        self.announcement_due = is_due;
+        self.statuses.remove(&Status::Sign);
+        Some(record)
+    }
+
     /// Takes a status away, for the clients to hear of at the next cycle.
     pub fn clear_status(&mut self, status: Status) {
         if self.statuses.remove(&status).is_some() {
