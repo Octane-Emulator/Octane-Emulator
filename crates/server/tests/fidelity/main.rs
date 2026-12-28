@@ -23,6 +23,7 @@ mod commands;
 mod craft;
 mod deals;
 mod door;
+mod drawing;
 mod estate;
 mod events;
 mod facings;
@@ -137,8 +138,13 @@ fn lines_of(golden: &'static str, kind: &str) -> impl Iterator<Item = Fields> {
 }
 
 fn hex(packet: &Packet) -> String {
+    hex_of(packet.frame())
+}
+
+/// Bytes as the golden files write them.
+fn hex_of(bytes: &[u8]) -> String {
     use std::fmt::Write;
-    packet.frame().iter().fold(String::new(), |mut hex, byte| {
+    bytes.iter().fold(String::new(), |mut hex, byte| {
         write!(hex, "{byte:02x}").unwrap();
         hex
     })

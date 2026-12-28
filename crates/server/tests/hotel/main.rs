@@ -32,6 +32,7 @@ mod cracking;
 mod crafting;
 mod deals;
 mod door;
+mod drawing;
 mod echoes;
 mod effects;
 mod entrance;

@@ -15,6 +15,7 @@ use super::mystery::Pair;
 use super::pet::PetEntry;
 use super::plants::Plant;
 use super::promising::PromiseWish;
+use super::redrawing::{Hindrance, Redrawing};
 use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
@@ -47,6 +48,10 @@ pub struct Encounter {
 pub enum Entry {
     /// It was put in the room by [`Command::Place`](super::Command::Place).
     Placed(VisitId, Record),
+    /// The room is to have this floor plan, by whom, and what was in its way is out.
+    Redrawn(VisitId, Box<Redrawing>),
+    /// It is not to have the plan somebody has drawn, for this.
+    Hindered(VisitId, Hindrance),
     /// It could not be put in the room by whom, and stays where it was.
     Refused(VisitId, ItemId),
     /// Something about it has changed: where it is, or its state.

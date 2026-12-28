@@ -8,6 +8,7 @@ mod club;
 mod collectibles;
 mod crafting;
 mod door;
+mod drawing;
 mod effects;
 mod estate;
 mod events;
@@ -59,6 +60,7 @@ pub use club::ClubRequest;
 pub use collectibles::CollectibleRequest;
 pub use crafting::CraftRequest;
 pub use door::DoorRequest;
+pub use drawing::DrawingRequest;
 pub use effects::EffectRequest;
 pub use estate::EstateRequest;
 pub use events::EventRequest;
@@ -163,6 +165,8 @@ pub(crate) struct Guest {
     pub(crate) understands: Understanding,
     /// The room they last asked for, and when.
     pub(crate) last_asked: Option<(i32, Instant)>,
+    /// When they last drew a floor plan for a room, in seconds since 1970.
+    pub(crate) drew_at: Option<i64>,
     /// How much they have been saying.
     pub(crate) pace: Pace,
     /// The effects they have, and the one of those that they wear from room to room.
@@ -219,6 +223,7 @@ impl Guest {
             words: Words::default(),
             understands: Understanding::default(),
             last_asked: None,
+            drew_at: None,
             pace: Pace::default(),
             effect: 0,
             walks_fast: false,

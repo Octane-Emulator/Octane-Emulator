@@ -273,6 +273,8 @@ impl Hotel {
             | Entry::Identified(..)
             | Entry::Respects(..)
             | Entry::TagsAsked(..)
+            | Entry::Redrawn(..)
+            | Entry::Hindered(..)
             | Entry::Met(..)
             | Entry::Wired(..)
             | Entry::Variable(_)

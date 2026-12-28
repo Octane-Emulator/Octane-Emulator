@@ -70,6 +70,7 @@ mod passage;
 mod plants;
 mod promising;
 mod quizzing;
+mod redrawing;
 mod renting;
 mod revision;
 mod rights;
@@ -121,6 +122,7 @@ pub use pads::Pad;
 pub use plants::{Plant, PlantRules};
 pub use profile::Profile;
 pub use promising::PromiseWish;
+pub use redrawing::{Hindrance, Redrawing, squares_taken};
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use rolling::RollerRules;
@@ -988,6 +990,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::ScratchPet(visit, pet) => self.approach_pet(visit, pet, Act::Scratch(pet)),
             Command::PetScratched(pet, by) => self.scratch_pet(pet, by),
             Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
+            Command::Redraw(visit, redrawing) => self.redraw(visit, redrawing),
+            Command::ShowSquaresTaken(visit) => self.show_squares_taken(visit),
             Command::BanWords(words) => self.settings.chat.banned_words = words,
             Command::PutAway(visit) => self.put_away(visit),
             Command::Gesture(visit, gesture) => self.gesture(visit, gesture),

@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1305 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1309 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1478,6 +1478,22 @@ back and the end of the day were read from the Java and are tested, not compared
 | The end of a day | is looked for every ten seconds | is looked for when it is due |
 
 Not here yet: doing it for somebody else by `:control`, and the trigger of wired for what people do, which belongs to wired.
+
+### Floor plans that people draw
+
+Whoever holds `acc_floorplan_editor` draws a plan of its own for a room of theirs. What is wrong with it is found in
+[`drawing.rs`](../crates/server/src/room/drawing.rs) before the room hears of it; what is in its way is for the room to say
+([`redrawing.rs`](../crates/game/src/room/redrawing.rs)), which takes the furniture out first if it is to. Then it is written down,
+and the room is closed and opened again for everybody in it, as by `:reload`.
+
+`golden/plans.txt` holds 3,000 plans for 120 rooms with furniture in them, right and wrong ones, sent to the emulator's own handler: what is said, what is taken out and
+what is kept. All agree but for which square is named first when several are left out of a plan, which is by chance there.
+
+| | The emulator | Here |
+|---|---|---|
+| Squares with furniture on them, for the one who draws | misses some of a piece that begins on a square another piece covers | are all of them |
+| A new plan for a room that has one of its own already | is written while the room is being opened again, which may still find the old one | is written first |
+| Furniture that is in the way | goes piece by piece | goes at once, as with `:ejectall`; notes stay on the walls and gifts that are being opened stay as well |
 
 ## Furniture
 

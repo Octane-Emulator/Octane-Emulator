@@ -11,6 +11,7 @@ use super::camera::{self, CameraRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
 use super::door::DoorRequest;
+use super::drawing::{self, DrawingRequest};
 use super::effects::EffectRequest;
 use super::estate::{self, EstateRequest};
 use super::events::{self, EventRequest};
@@ -136,6 +137,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             wheel::pause_after(header),
             events::pause_after(header),
             gestures::pause_after(header),
+            drawing::pause_after(header),
             pets::pause_after(header),
         ]),
     }
@@ -215,6 +217,8 @@ pub enum Request {
     BotSetting(BotId, i32),
     /// Somebody changes something about a bot, by the client's number for it, to this.
     TeachBot(BotId, i32, String),
+    /// Something about the floor plan of a room.
+    Drawing(DrawingRequest),
     /// Something about words that are filtered.
     Words(WordRequest),
     /// Something about pets.
@@ -465,6 +469,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
 fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = PetRequest::read(header, body)? {
         return Ok(Some(Request::Pet(request)));
+    }
+    if let Some(request) = DrawingRequest::read(header, body)? {
+        return Ok(Some(Request::Drawing(request)));
     }
     if let Some(request) = WordRequest::read(header, body)? {
         return Ok(Some(Request::Words(request)));

@@ -73,6 +73,7 @@ use crate::reception::records::ReceptionRecords;
 use crate::recycler::{Exchange, Exchanged, Opened, Prize};
 use crate::respect::records::RespectRecords;
 use crate::room::estate::NewRoom;
+use crate::room::redrawing::PlanRecords;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing, Surface};
 use crate::shop::{
@@ -146,6 +147,7 @@ pub trait Store:
     + EventRecords
     + WordRecords
     + RespectRecords
+    + PlanRecords
     + Send
     + Sync
     + 'static

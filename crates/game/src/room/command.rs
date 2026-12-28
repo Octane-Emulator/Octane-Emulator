@@ -25,6 +25,7 @@ use super::order::{Order, Shove};
 use super::pads::Pad;
 use super::pet::{Grooming, Pet, PetId, Species, Words};
 use super::profile::{Gender, Group, GroupRole, Introduction, Profile};
+use super::redrawing::Redrawing;
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::screens::ScreenOrder;
@@ -339,6 +340,10 @@ pub enum Command<C> {
     PetScratched(PetId, i32),
     /// Somebody goes to give a pet what they hold.
     GivePet(VisitId, PetId),
+    /// Somebody draws a new floor plan for the room. The [`Ledger`](super::Ledger) says whether anything is in the way.
+    Redraw(VisitId, Box<Redrawing>),
+    /// Somebody who draws a floor plan wants to know where there is furniture.
+    ShowSquaresTaken(VisitId),
     /// Nobody says these words in the room from now on, and people may say all others.
     BanWords(Vec<String>),
     /// Somebody puts away what they hold.

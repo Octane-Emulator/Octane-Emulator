@@ -183,7 +183,9 @@ async fn an_event_that_is_bought_is_seen_by_whoever_is_there() {
     buy(&mut one, ORDER, "darn").await;
     assert!(!one.before(EVENT).await.contains(&WORDED));
     let longer = event(&mut two).await;
-    assert_eq!((longer.1.as_str(), longer.3), ("A bobba party", 239));
+    assert_eq!(longer.1, "A bobba party");
+    // A minute counts for as long as all of it is left.
+    assert!((239..=240).contains(&longer.3), "{}", longer.3);
 }
 
 #[tokio::test]

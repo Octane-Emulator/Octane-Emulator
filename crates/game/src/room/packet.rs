@@ -62,6 +62,7 @@ const PAD_PRESSED: Header = Header::new(9406);
 const QUIZ: Header = Header::new(2665);
 const VOTE: Header = Header::new(2589);
 const VOTES: Header = Header::new(1066);
+const SQUARES_TAKEN: Header = Header::new(3990);
 const RESPECTED: Header = Header::new(2815);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
@@ -624,6 +625,21 @@ pub fn pad_pressed(pad: &Pad, user: i32, unit: i32, name: &str) -> Result<Packet
     packet.write_i32(unit);
     packet.write_string(name)?;
     packet.write_string(&pad.classname)?;
+    Packet::seal(packet)
+}
+
+/// On which squares there is furniture, for whoever draws a floor plan.
+///
+/// # Errors
+///
+/// None that can happen: there are not that many squares.
+pub fn squares_taken(squares: &[Position]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(SQUARES_TAKEN);
+    packet.write_i32(i32::try_from(squares.len()).unwrap_or(i32::MAX));
+    for square in squares {
+        packet.write_i32(square.x.into());
+        packet.write_i32(square.y.into());
+    }
     Packet::seal(packet)
 }
 

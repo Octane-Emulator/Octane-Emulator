@@ -22,6 +22,7 @@ mod collectibles;
 mod collectibles_golden;
 mod cracking;
 mod crafting;
+mod drawing;
 mod effects;
 mod estate;
 mod events;

@@ -26,6 +26,7 @@ mod cracking;
 mod crafting;
 mod deals;
 mod door;
+mod drawing;
 mod effects;
 mod entrance;
 mod estate;
@@ -1140,6 +1141,7 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Drawing(request) => self.draw(id, request, now),
             Request::Words(request) => self.filter_words(id, request, now),
             Request::Gesture(request) => self.gesture(id, request, now),
             Request::Event(request) => self.see_to_events(id, request, now),
