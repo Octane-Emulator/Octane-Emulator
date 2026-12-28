@@ -364,3 +364,90 @@ fn reports_the_configuration_it_runs() {
     assert_eq!(pool.config().period, Duration::from_millis(15));
     assert_eq!(pool.shutdown(), 0);
 }
+
+/// A room that has something to do between its cycles once it has been told to.
+struct Prompt {
+    log: Log,
+    /// How long after the cycle began it has something to do.
+    due: Option<Duration>,
+    panics: bool,
+}
+
+impl Room for Prompt {
+    type Command = Duration;
+
+    fn id(&self) -> RoomId {
+        RoomId::new(1)
+    }
+
+    fn reach(&mut self, into_cycle: Duration) {
+        if self.due.is_some_and(|due| due <= into_cycle) {
+            self.due = None;
+            let done = Event::Applied(1, "done".to_owned());
+            self.log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(done);
+            assert!(!self.panics, "this room panics on purpose");
+        }
+    }
+
+    fn due(&self) -> Option<Duration> {
+        self.due
+    }
+
+    fn apply(&mut self, due: Self::Command) {
+        self.due = Some(due);
+    }
+
+    fn tick(&mut self, tick: Tick) -> Next {
+        let mut log = self
+            .log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        log.push(Event::Ticked(1, tick.count));
+        Next::Run
+    }
+}
+
+/// A worker with one such room, whose cycles are so far apart that a test sees none but the first.
+fn prompt(panics: bool) -> (ShardPool<Prompt>, Log) {
+    let log = log();
+    let pool = ShardPool::spawn(ShardConfig {
+        period: Duration::from_secs(30),
+        ..brisk(1)
+    })
+    .unwrap();
+    pool.insert(Prompt {
+        log: Arc::clone(&log),
+        due: None,
+        panics,
+    })
+    .unwrap();
+    (pool, log)
+}
+
+#[test]
+fn a_room_is_woken_between_its_cycles_for_what_is_due_then() {
+    let (mut pool, log) = prompt(false);
+    let asked = Instant::now();
+    pool.send(RoomId::new(1), Duration::from_millis(60))
+        .unwrap();
+    let done = Event::Applied(1, "done".to_owned());
+    let seen = wait_until(&log, "what was due", |seen| seen.contains(&done));
+    assert_eq!(seen, [done], "and no cycle has begun for it");
+    assert!(asked.elapsed() < Duration::from_secs(1));
+    assert_eq!(pool.shutdown(), 0);
+}
+
+#[test]
+fn a_room_that_panics_when_it_is_woken_is_removed() {
+    let (mut pool, log) = prompt(true);
+    pool.send(RoomId::new(1), Duration::ZERO).unwrap();
+    wait_until(&log, "what was due", |seen| !seen.is_empty());
+    // It is gone, so nobody does this any more.
+    pool.send(RoomId::new(1), Duration::ZERO).unwrap();
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(events(&log).len(), 1);
+    assert_eq!(pool.shutdown(), 0);
+}

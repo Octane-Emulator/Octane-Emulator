@@ -12,7 +12,7 @@ type Conn = Prepared<PooledConn>;
 type Work<'a> = Prepared<Transaction<'a>>;
 
 /// Furniture that is not copied with a room, because it is somebody's way into it from outside.
-const NOT_COPIED: &str = "SELECT id FROM items_base \
+pub(crate) const NOT_COPIED: &str = "SELECT id FROM items_base \
      WHERE interaction_type = 'wf_xtra_var_web_api' OR item_name = 'wf_xtra_var_web_api'";
 
 /// How many there are of each kind of furniture in a room, or `None` when there is no such room.
@@ -145,11 +145,15 @@ fn copy(work: &mut Work<'_>, sale: &Sale) -> Result<Option<(i32, String)>, Store
         params! { "room" => room, "like" => sale.room },
     )?;
     if sale.has_bots {
+        // As the emulator writes them: each line with an end behind it, and none for a bot that had none.
         work.exec_drop(
             "INSERT INTO bots (user_id, room_id, name, motto, figure, gender, x, y, z, \
                  chat_lines, chat_auto, chat_random, chat_delay, dance, type) \
-             SELECT :user, :room, name, motto, figure, gender, x, y, z, chat_lines, chat_auto, \
-                 chat_random, chat_delay, dance, type \
+             SELECT :user, :room, name, motto, figure, gender, x, y, z, \
+                 CASE WHEN chat_lines = '' THEN '\r' \
+                     WHEN TRIM(TRAILING '\r' FROM chat_lines) = '' THEN '' \
+                     ELSE CONCAT(TRIM(TRAILING '\r' FROM chat_lines), '\r') END, \
+                 chat_auto, chat_random, chat_delay, dance, type \
              FROM bots WHERE room_id = :like ORDER BY id",
             params! { "user" => sale.user, "room" => room, "like" => sale.room },
         )?;

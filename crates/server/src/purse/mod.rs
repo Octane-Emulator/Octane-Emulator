@@ -216,6 +216,22 @@ impl Booking {
         }
     }
 
+    /// What somebody is paid for getting to a level of an achievement, by what that is written down as.
+    #[must_use]
+    pub fn for_level(
+        user: i32,
+        name: String,
+        (currency, reward): (Currency, i32),
+        achievement: &str,
+    ) -> Self {
+        Self {
+            name: Name::Only(name),
+            what: "achievement_reward",
+            note: achievement.to_owned(),
+            ..Self::grant(user, currency, reward, "achievement.level")
+        }
+    }
+
     /// What a piece of furniture is worth, for whoever gives it up.
     #[must_use]
     pub fn for_furniture(user: i32, item: i32, worth: Worth, furniture: &str) -> Self {

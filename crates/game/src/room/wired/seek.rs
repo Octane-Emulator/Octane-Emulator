@@ -11,7 +11,7 @@ use crate::furniture::wired::{
     Action, FurniSource, Holder, Relation, Selector, Sought, Source, Surroundings, UserSource,
     hundredths,
 };
-use crate::furniture::{FloorItem, Item, ItemId};
+use crate::furniture::{FloorItem, Item, ItemId, TeamColour};
 use crate::room::Room;
 use crate::room::bearing::Bearing;
 use crate::room::profile::GroupRole;
@@ -256,8 +256,13 @@ impl<C: Client> Room<C> {
                 Who::Bot(_) => sorts.has_bots(),
                 Who::Pet(_) => sorts.has_pets(),
             }),
-            // Nobody plays anything here yet.
-            Sought::Players(_) => Some(Vec::new()),
+            Sought::Players(team) => whoever(&|person| {
+                let Who::Visitor(visit) = person.who else {
+                    return false;
+                };
+                let plays_in = self.team_of(visit).map(TeamColour::number);
+                plays_in.is_some_and(|number| team.is_none_or(|team| i32::from(team) == number))
+            }),
             Sought::Doing(action) => whoever(&|person| person.does(*action)),
             Sought::Named(names) => {
                 let names: BTreeSet<&str> = names.split('\t').filter(|n| !n.is_empty()).collect();

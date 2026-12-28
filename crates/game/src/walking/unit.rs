@@ -658,6 +658,11 @@ impl Unit {
         self.announcement_due = true;
     }
 
+    /// Whether it may be turned.
+    pub(crate) const fn may_turn(&self) -> bool {
+        self.may_turn
+    }
+
     /// Turns the unit towards a square: the body unless it is sitting, and the head as far as it
     /// goes, which is an eighth turn from the body. One lying down does not turn.
     pub fn look_at(&mut self, position: Position) {

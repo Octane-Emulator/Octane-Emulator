@@ -1,12 +1,14 @@
 //! Rooms, and what somebody is to one.
 
-use mysql::{PooledConn, params};
+use mysql::{PooledConn, TxOpts, params};
 use polaris_persistence::Prepared;
 
 use super::{
     Access, Chat, GroupRank, Idling, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing,
+    Surface,
 };
 use crate::bot::Visitor;
+use crate::soundboard::Pressers;
 use crate::store::{Columns, StoreError};
 use crate::wired::Masks;
 
@@ -70,6 +72,37 @@ pub(crate) fn allow_diagonals(
 }
 
 /// Writes down how fast rollers go in a room.
+/// Puts a paper on something in a room. If a piece of furniture is used up by that, whose it is goes with it, and nothing
+/// is done unless it is there and theirs. Says whether it is done.
+pub(crate) fn put_paper(
+    conn: &mut Conn,
+    room: i32,
+    (surface, paper): (Surface, &str),
+    spent: Option<(i32, i32)>,
+) -> Result<bool, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    if let Some((item, owner)) = spent {
+        let gone = work
+            .exec_iter(
+                "DELETE FROM items WHERE id = ? AND user_id = ?",
+                (item, owner),
+            )?
+            .affected_rows();
+        if gone != 1 {
+            work.rollback()?;
+            return Ok(false);
+        }
+    }
+    let sql = match surface {
+        Surface::Wall => "UPDATE rooms SET paper_wall = ? WHERE id = ?",
+        Surface::Floor => "UPDATE rooms SET paper_floor = ? WHERE id = ?",
+        Surface::Landscape => "UPDATE rooms SET paper_landscape = ? WHERE id = ?",
+    };
+    work.exec_drop(sql, (paper, room))?;
+    work.commit()?;
+    Ok(true)
+}
+
 pub(crate) fn set_roller_speed(conn: &mut Conn, room: i32, speed: i32) -> Result<(), StoreError> {
     Ok(conn.exec_drop(
         "UPDATE rooms SET roller_speed = ? WHERE id = ?",
@@ -99,6 +132,8 @@ pub(crate) fn standing(
                     OR (user_one_id = :user AND user_two_id = :owner)) AS is_friend, \
              EXISTS(SELECT 1 FROM room_votes WHERE room_id = :room AND user_id = :user) \
                  AS has_voted, \
+             EXISTS(SELECT 1 FROM polls_answers WHERE poll_id = :poll AND user_id = :user) \
+                 AS has_answered, \
              (SELECT level_id FROM guilds_members \
                  WHERE guild_id = :group AND user_id = :user LIMIT 1) AS group_rank",
         params! {
@@ -106,6 +141,7 @@ pub(crate) fn standing(
             "user" => user,
             "owner" => owner,
             "group" => group,
+            "poll" => room.poll,
             "now" => now,
         },
     )?;
@@ -127,6 +163,7 @@ pub(crate) fn standing(
         is_blocked: row.flag("is_blocked")?,
         is_friend: row.flag("is_friend")?,
         has_voted: row.flag("has_voted")?,
+        has_answered: row.flag("has_answered")?,
     })
 }
 
@@ -209,6 +246,8 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
             floor: row.get_or("paper_floor", NO_PAPER.to_owned())?,
             landscape: row.get_or("paper_landscape", NO_PAPER.to_owned())?,
         },
+        poll: row.get("poll_id")?,
+        soundboard: Pressers::of(row.get_or("soundboard_enabled", 0)?),
         hides_walls: row.flag("allow_hidewall")?,
         wall_thickness: row.get("thickness_wall")?,
         floor_thickness: row.get("thickness_floor")?,

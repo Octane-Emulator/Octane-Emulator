@@ -1,0 +1,42 @@
+//! Quests, without a database.
+
+use std::collections::BTreeMap;
+
+use polaris_server::purse::Verdict;
+use polaris_server::quest::{Completion, Pursuit, Quest, Rewards};
+use polaris_server::shop::NewBadge;
+
+use crate::memory::Tables;
+
+/// The quests there are, and how far people are with them.
+#[derive(Debug, Default)]
+pub(crate) struct Kept {
+    pub(crate) all: Vec<Quest>,
+    /// By the numbers of the users and of the quests. It is only what was written down since they came.
+    pub(crate) pursuits: BTreeMap<(i32, i32), Pursuit>,
+}
+
+impl Tables {
+    pub(crate) fn complete_quest(&mut self, done: &Completion) -> Option<Rewards> {
+        let mut rewards = Rewards::default();
+        if let Some(pay) = &done.pay {
+            let verdict = self.book_money(std::slice::from_ref(pay));
+            if matches!(verdict, Verdict::Refused(_)) {
+                return None;
+            }
+            rewards.paid = verdict.first();
+        }
+        let at = (done.user, done.quest);
+        self.quests.pursuits.insert(at, done.pursuit);
+        let badge = (done.user, done.badge.clone());
+        if !done.badge.is_empty() && !self.badges.contains(&badge) {
+            self.badges.push(badge);
+            rewards.badge = Some(NewBadge {
+                id: 80,
+                code: done.badge.clone(),
+                owners: 1,
+            });
+        }
+        Some(rewards)
+    }
+}

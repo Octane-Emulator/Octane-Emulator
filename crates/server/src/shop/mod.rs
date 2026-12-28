@@ -12,7 +12,6 @@ pub mod deal;
 mod discount;
 pub mod notice;
 mod offer;
-mod order;
 pub mod packet;
 mod page;
 mod parcel;
@@ -24,7 +23,6 @@ use contents::Contents;
 pub use deal::{Bargain, Deal, Dealings, Struck};
 pub use discount::Discount;
 pub use offer::{Offer, StoredOffer};
-use order::Slots;
 use page::Trait;
 pub use page::{Layout, Mode, Page, StoredPage, Wing};
 pub use parcel::{Addressee, Parcel, Unwrapped};
@@ -39,6 +37,7 @@ use polaris_game::furniture::Limited;
 
 use crate::club::{Plan, Plans};
 use crate::furniture::Catalogue;
+use crate::order::{self, Slots};
 
 /// The page of all pages.
 pub const ROOT: i32 = -1;

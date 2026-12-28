@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use polaris_game::furniture::{FloorItem, Kind, Mount, Owner, Service, Shuffle};
 use polaris_game::{
-    Arrangement, Command, Definition, Direction, Entry, Handling, Item, ItemId, Position, Rights,
-    Room, Settings, VisitId, WiredPass,
+    Arrangement, Command, Definition, Direction, Entry, Goal, Handling, Item, ItemId, Position,
+    Rights, Room, Settings, VisitId, WiredPass,
 };
 use polaris_runtime::Room as _;
 
@@ -200,6 +200,7 @@ fn a_machine_is_walked_up_to_and_hands_something_out() {
         ["", "", "item 1: 1", "", "", "0 holds 7, moved 1", ""]
     );
     assert!(saved(&pages).is_empty(), "it was only busy");
+    assert_eq!(pages.take_goals(), [(1, Goal::VisitRoom)], "it is no find");
 }
 
 #[test]
@@ -226,7 +227,7 @@ fn an_effect_from_a_machine_wears_off() {
 
 #[test]
 fn what_hands_things_out_is_busy_for_a_moment() {
-    let (mut room, _, visit, ear) = room_with([thing("handitem", 2, hands_out(7))]);
+    let (mut room, pages, visit, ear) = room_with([thing("handitem", 2, hands_out(7))]);
     room.apply(Command::Use(visit, THING));
     assert!(ear.take().is_empty(), "it is out of reach");
     walk_to(&mut room, visit, &ear, at(2, 1));
@@ -236,6 +237,7 @@ fn what_hands_things_out_is_busy_for_a_moment() {
     let heard = ear.take();
     assert_eq!(heard, ["0 holds 7", "item 1: 1", "heights have changed"]);
     assert_eq!(hear(&mut room, &ear, 2), ["moved 1", ""]);
+    assert!(pages.take_goals().contains(&(1, Goal::GrabHandItem)));
 }
 
 #[test]
@@ -323,14 +325,16 @@ fn a_pool_has_people_swim_until_they_are_out_of_it() {
     let mut more = pool.clone();
     more.item.id = ItemId::new(2);
     more.position = at(4, 1);
-    let (mut room, _, visit, ear) = room_with([pool, more]);
+    let (mut room, pages, visit, ear) = room_with([pool, more]);
     walk_to(&mut room, visit, &ear, at(2, 1));
+    pages.take_goals();
     room.apply(Command::Walk(visit, PLACE));
     assert_eq!(hear(&mut room, &ear, 2), ["0 wears 29", ""]);
     room.apply(Command::Walk(visit, at(4, 1)));
     assert_eq!(hear(&mut room, &ear, 2), ["0 wears 0, 0 wears 29", ""]);
     room.apply(Command::Walk(visit, at(4, 0)));
     assert_eq!(hear(&mut room, &ear, 2), ["0 wears 0", ""]);
+    assert_eq!(pages.take_goals(), [(1, Goal::Swim); 2]);
 
     walk_to(&mut room, visit, &ear, PLACE);
     room.apply(Command::Entitle(visit, Rights::Owner, WiredPass::default()));

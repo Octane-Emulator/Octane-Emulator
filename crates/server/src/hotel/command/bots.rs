@@ -1,6 +1,6 @@
 //! What becomes of bots.
 
-use polaris_game::{Answer, Command, Question, Rights};
+use polaris_game::{Answer, BotRule, Command, Question, Rights};
 
 use super::emptying::Emptying;
 use super::{Hotel, Outcome, Typist, key};
@@ -55,7 +55,7 @@ impl Hotel {
         };
         open.lets_bots_walk = !open.lets_bots_walk;
         let may_walk = open.lets_bots_walk;
-        self.tell_room(by.room, Command::AllowBotsToWalk(may_walk));
+        self.tell_room(by.room, Command::RuleBots(BotRule::MayWalk(may_walk)));
         if may_walk {
             self.answer(
                 by,

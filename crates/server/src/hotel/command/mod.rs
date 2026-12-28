@@ -14,6 +14,7 @@ mod inquiry;
 mod money;
 mod order;
 mod pets;
+mod polls;
 mod running;
 mod telling;
 mod trading;
@@ -211,6 +212,8 @@ impl Hotel {
             Verb::MassCredits => self.give_to_all(by, Kind::Credits, Crowd::Hotel, typed),
             Verb::MassDuckets => self.give_to_all(by, Kind::Duckets, Crowd::Hotel, typed),
             Verb::MassPoints => self.give_to_all(by, Kind::Points, Crowd::Hotel, typed),
+            Verb::GiveCollectible => self.give_collectible(by, typed),
+            Verb::TrackPoints => self.give_track_points(by, typed, now),
             Verb::Pay => self.pay_somebody(by, typed),
             Verb::Redeem => self.exchange_all(by.id),
 
@@ -225,7 +228,9 @@ impl Hotel {
             Verb::ReloadRoom => self.reload_room(by, now),
             Verb::UnloadRoom => self.unload_room(by),
             Verb::UpdatePlaylists => self.update_playlists(by),
+            Verb::UpdateSoundboard => self.gather_sounds(by),
             Verb::AddPlaylist => self.want_playlist(by, typed),
+            Verb::UpdateAchievements => self.learn(by, Subject::Achievements),
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
             Verb::UpdateCatalogue => self.restock(by, now),
@@ -233,6 +238,8 @@ impl Hotel {
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),
+            Verb::SetPoll | Verb::UpdatePolls | Verb::WordQuiz => self.run_polls(by, verb, typed),
+            Verb::UpdateTracks => self.learn(by, Subject::Tracks),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
             Verb::Maintenance => self.type_maintenance(by.id, typed, now),
@@ -293,7 +300,7 @@ impl Hotel {
     }
 
     /// Tells whoever has typed something a text of the hotel, in a bubble only they see.
-    fn answer(&self, by: &Typist, text: &str, otherwise: &str) {
+    pub(in crate::hotel) fn answer(&self, by: &Typist, text: &str, otherwise: &str) {
         self.notify(by.id, self.texts.say(text, otherwise));
     }
 
@@ -331,7 +338,7 @@ impl Hotel {
     }
 
     /// Sends the same to each of these.
-    pub(super) fn tell_each(
+    pub(in crate::hotel) fn tell_each(
         &self,
         people: impl IntoIterator<Item = ConnectionId>,
         packet: &Result<Packet, WriteError>,

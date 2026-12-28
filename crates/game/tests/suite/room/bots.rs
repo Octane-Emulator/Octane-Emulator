@@ -7,7 +7,7 @@ use polaris_game::room::bot::{
 };
 use polaris_game::room::profile::Gender;
 use polaris_game::{
-    Answer, Bot, BotId, Command, Direction, Ears, Order, Position, Question, Rights, Room,
+    Answer, Bot, BotId, BotRule, Command, Direction, Ears, Order, Position, Question, Rights, Room,
     Settings, VisitId, Voice,
 };
 use polaris_runtime::Room as _;
@@ -484,12 +484,12 @@ fn bots_stop_where_they_are_when_they_may_not_walk_any_more() {
     while !ear.take().iter().any(|h| h.contains("/mv")) {
         tick(&mut room);
     }
-    room.apply(Command::AllowBotsToWalk(false));
+    room.apply(Command::RuleBots(BotRule::MayWalk(false)));
     ticks(&mut room, 2);
     ear.take();
     ticks(&mut room, 200);
     assert_eq!(ear.take(), [""; 0]);
-    room.apply(Command::AllowBotsToWalk(true));
+    room.apply(Command::RuleBots(BotRule::MayWalk(true)));
     ticks(&mut room, 200);
     assert_ne!(ear.take(), [""; 0]);
 }

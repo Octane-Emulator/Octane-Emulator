@@ -1,10 +1,12 @@
 //! Beginning a trade, what is put on the table, and seeing it through.
 
+use polaris_game::furniture::Nature;
 use polaris_game::{Command, Encounter, ItemId, Rights};
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
 
 use super::ledger::MOVABLES;
+use super::promises::handed_on;
 use super::{Hotel, Message, Moment};
 use crate::account::packet::may_trade;
 use crate::furniture::packet::{items_are_new, out_of_date};
@@ -381,10 +383,24 @@ impl Hotel {
             id: guest.account.id,
             name: guest.account.name.as_str().into(),
         };
+        let mut statues = Vec::new();
         for offer in from.offers.iter().filter(|offer| offer.credits == 0) {
             let mut item = offer.item.clone();
             item.owner = owner.clone();
+            if item.definition.kind.nature == Nature::Promise {
+                let anew = handed_on(&item);
+                if let Some(state) = &anew {
+                    item.state.clone_from(state);
+                }
+                statues.push((item.id.get(), anew));
+            }
             guest.furniture.add(item);
+        }
+        for (id, anew) in statues {
+            self.desk
+                .note(MOVABLES, "that a promise is over", move |store| {
+                    store.hand_on_promise(id, anew.as_deref())
+                });
         }
     }
 

@@ -95,7 +95,10 @@ fn gifts_are_told_of_as_by_the_emulator() {
     for (letter, mount) in [("S", Mount::Floor), ("I", Mount::Wall)] {
         let (mut item, article) = copy(9, "Chair", "default", mount);
         "1".clone_into(&mut item.state);
-        told.insert(format!("unwrapped {letter}"), packet::unwrapped(&item));
+        told.insert(
+            format!("unwrapped {letter}"),
+            packet::unwrapped(&item, None),
+        );
         item.stage = Stage::Unwrapped;
         let changed = packet::item_changed(&item, &article);
         told.insert(format!("mine {letter}"), changed);

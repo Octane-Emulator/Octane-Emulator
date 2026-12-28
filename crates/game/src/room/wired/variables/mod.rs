@@ -229,7 +229,7 @@ impl Wired {
     }
 
     /// The same in seconds.
-    pub(super) fn seconds(&self) -> i32 {
+    pub(in crate::room) fn seconds(&self) -> i32 {
         i32::try_from(self.time().div_euclid(1_000)).unwrap_or(i32::MAX)
     }
 }

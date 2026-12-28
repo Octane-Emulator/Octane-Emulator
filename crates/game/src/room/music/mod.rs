@@ -6,6 +6,7 @@
 mod packet;
 
 use super::Room;
+use super::feat::Step;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
 use super::wired::clock::PULSE;
@@ -92,6 +93,8 @@ pub(super) struct Music {
     jukebox: Option<ItemId>,
     discs: Vec<Disc>,
     playing: Option<Playing>,
+    /// Who had it play, and when, in seconds.
+    begun: Option<(i32, i32)>,
     /// It is not known yet which discs are in it.
     is_loading: bool,
     /// It has taken over from another, so that everybody is told what is in it.
@@ -282,6 +285,7 @@ impl<C: Client> Room<C> {
             self.stop_music();
         } else if place < self.music.discs.len() {
             self.play(place, 0);
+            self.music.begun = Some((user, self.wired.seconds()));
         }
     }
 
@@ -306,6 +310,10 @@ impl<C: Client> Room<C> {
 
     fn stop_music(&mut self) {
         self.music.playing = None;
+        if let Some((user, since)) = self.music.begun.take() {
+            let minutes = self.wired.seconds().saturating_sub(since).div_euclid(60);
+            self.feat(user, "MusicPlayer", Step::By(minutes));
+        }
         self.light_jukebox(SILENT);
         self.tell(packet::now_playing(None));
     }

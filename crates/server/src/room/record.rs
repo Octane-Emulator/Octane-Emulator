@@ -2,6 +2,7 @@
 
 use polaris_game::IdleChoice;
 
+use crate::soundboard::Pressers;
 use crate::wired::Masks;
 
 /// Who a room is open to.
@@ -95,6 +96,76 @@ pub struct Papers {
     pub floor: String,
     /// Outside the window.
     pub landscape: String,
+}
+
+impl RoomRecord {
+    /// Sets the room as this one is, but for what has its own way of changing and may have done so since: how many like it,
+    /// its papers, its poll, and who may press pads in it.
+    pub(crate) fn revise(&mut self, revised: &Self) {
+        let (score, papers) = (self.score, self.papers.clone());
+        let (poll, soundboard) = (self.poll, self.soundboard);
+        self.clone_from(revised);
+        (self.score, self.papers) = (score, papers);
+        (self.poll, self.soundboard) = (poll, soundboard);
+    }
+}
+
+impl Papers {
+    /// The one where there is none.
+    pub const NONE: &'static str = "0.0";
+
+    /// What is on this.
+    #[must_use]
+    pub fn on(&self, surface: Surface) -> &str {
+        match surface {
+            Surface::Wall => &self.wall,
+            Surface::Floor => &self.floor,
+            Surface::Landscape => &self.landscape,
+        }
+    }
+
+    /// Puts something else on it.
+    pub fn put(&mut self, surface: Surface, paper: String) {
+        *match surface {
+            Surface::Wall => &mut self.wall,
+            Surface::Floor => &mut self.floor,
+            Surface::Landscape => &mut self.landscape,
+        } = paper;
+    }
+}
+
+/// What a paper goes on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Surface {
+    /// The walls.
+    Wall,
+    /// The floor.
+    Floor,
+    /// Outside the window.
+    Landscape,
+}
+
+impl Surface {
+    /// What the paper of this name goes on, if it is a paper. Furniture and clients have the same names for them.
+    #[must_use]
+    pub fn of(name: &str) -> Option<Self> {
+        Some(match name {
+            "wallpaper" => Self::Wall,
+            "floor" => Self::Floor,
+            "landscape" => Self::Landscape,
+            _ => return None,
+        })
+    }
+
+    /// What its paper is called.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Wall => "wallpaper",
+            Self::Floor => "floor",
+            Self::Landscape => "landscape",
+        }
+    }
 }
 
 /// How chat works in a room; the numbers are the client's.
@@ -214,6 +285,10 @@ pub struct RoomRecord {
     pub model: Model,
     /// Its papers.
     pub papers: Papers,
+    /// The poll that whoever comes in is asked, or 0.
+    pub poll: i32,
+    /// Who may press pads of the soundboard in it.
+    pub soundboard: Pressers,
     /// Whether the walls are not drawn.
     pub hides_walls: bool,
     /// How thick the walls are, from -2 to 1.
@@ -244,4 +319,22 @@ pub struct RoomRecord {
     pub timezone: String,
     /// Whom its owner lets at its wired boxes, if they have said so.
     pub wired: Option<Masks>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Surface;
+    use crate::sample;
+
+    #[test]
+    fn a_room_that_is_set_keeps_the_papers_put_up_meanwhile() {
+        let mut room = sample::room(1);
+        let mut revised = room.clone();
+        revised.name = "another".to_owned();
+        room.papers.put(Surface::Wall, "101".to_owned());
+        room.score = 3;
+        room.revise(&revised);
+        assert_eq!((room.name.as_str(), room.score), ("another", 3));
+        assert_eq!(room.papers.on(Surface::Wall), "101");
+    }
 }

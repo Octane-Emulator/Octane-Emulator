@@ -141,6 +141,17 @@ impl Closet {
         }
     }
 
+    /// They have this of an effect now. What has been going goes on.
+    pub fn put(&mut self, owned: Owned) {
+        let mut all = self.owned.iter_mut();
+        if let Some(known) = all.find(|known| known.effect == owned.effect) {
+            (known.lasts, known.total) = (owned.lasts, owned.total);
+        } else {
+            self.owned.push(owned);
+            self.owned.sort_by_key(|owned| owned.effect);
+        }
+    }
+
     /// Ends what is over, one of each. Gives back what that was, as it was before.
     pub fn end(&mut self, now: i64) -> Vec<Owned> {
         let is_over = |owned: &Owned| owned.ends_at().is_some_and(|end| end <= now);

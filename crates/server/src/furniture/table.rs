@@ -6,12 +6,13 @@ use std::sync::Arc;
 use mysql::prelude::Queryable;
 use mysql::{PooledConn, Transaction, TxOpts, params};
 use polaris_game::furniture::{
-    Cracks, Crest, CrestLook, Drawing, Kind, Lights, Limited, Membership, Mount, Nature, Parcel,
-    Record, Service, Shuffle, Spot,
+    Cracks, Crest, CrestLook, Dial, Drawing, Kind, Lights, Limited, Membership, Mount, Nature,
+    Parcel, Record, Service, Shuffle, Spot,
 };
 use polaris_game::{Definition, Item, ItemId, Lease};
 use polaris_persistence::Prepared;
 
+use super::catalogue::is_for_pets;
 use super::letting::{Hindrance, Let, Tenancy};
 use super::plants;
 use super::rental::{self, Extended, Extension};
@@ -66,13 +67,22 @@ pub(crate) fn catalogue(conn: &mut Conn) -> Result<Vec<Article>, StoreError> {
 /// What it takes to break some pieces, and what is in them. What the table gives last of a piece counts, as an
 /// old hotel may have several rows of one.
 fn cracks(conn: &mut Conn) -> Result<HashMap<i32, Cracks>, StoreError> {
-    type Row = (i32, i32, String, i32, Option<i32>, Option<String>);
+    type Row = (
+        i32,
+        i32,
+        String,
+        i32,
+        Option<i32>,
+        Option<String>,
+        String,
+        String,
+    );
     let rows: Vec<Row> = conn.exec(
-        "SELECT item_id, count, prizes, required_effect, subscription_duration, subscription_type \
-         FROM items_crackable",
+        "SELECT item_id, count, prizes, required_effect, subscription_duration, subscription_type, \
+         achievement_tick, achievement_cracked FROM items_crackable",
         (),
     )?;
-    let cracks = |(item, blows, prizes, costume, days, club): Row| {
+    let cracks = |(item, blows, prizes, costume, days, club, each, last): Row| {
         let club = match club.as_deref() {
             Some("hc") => Some(Membership::Club),
             Some("bc") => Some(Membership::Builders),
@@ -83,6 +93,7 @@ fn cracks(conn: &mut Conn) -> Result<HashMap<i32, Cracks>, StoreError> {
             costume,
             prizes: Cracks::prizes(&prizes),
             membership: club.zip(days),
+            counts_for: (each, last),
         };
         (item, cracks)
     };
@@ -535,6 +546,7 @@ fn article(
         is_giftable: row.flag("allow_gift")?,
         is_storable: crate::chest::keeps(&behaviour, &name),
         is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
+        is_for_pets: is_for_pets(&Kind::behaviour(&behaviour, &public_name, &name)),
         sort: Sort::of(&mount),
         effect: effect_on_men,
         effect_on_women,
@@ -579,6 +591,11 @@ fn article(
                 attire: attire(id, &name, &details),
                 grows: plants.get(&name.to_lowercase()).copied(),
                 parcel: Parcel::of(&name, &details),
+                times: if behaviour.eq_ignore_ascii_case("game_timer") {
+                    Dial::times(&details)
+                } else {
+                    Vec::new()
+                },
                 burns_for: if behaviour.eq_ignore_ascii_case("fireworks") {
                     details.parse().unwrap_or(BURNS_FOR)
                 } else {

@@ -93,7 +93,7 @@ fn a_call_for_help_is_written_down_taken_closed_and_appealed() {
     assert_eq!(open[0].moderator, (3, "Bo".to_owned()));
     assert_eq!(open[0].condition, Condition::Picked);
     assert!(
-        !store.appeal(1, ticket.id, NOW).unwrap(),
+        store.appeal(1, ticket.id, NOW).unwrap().is_none(),
         "it is not closed"
     );
 
@@ -101,18 +101,43 @@ fn a_call_for_help_is_written_down_taken_closed_and_appealed() {
     store.set_ticket(&ticket).unwrap();
     assert_eq!(store.open_tickets().unwrap().len(), 0);
     assert!(
-        !store.appeal(2, ticket.id, NOW).unwrap(),
+        store.appeal(2, ticket.id, NOW).unwrap().is_none(),
         "it is not theirs"
     );
-    assert!(store.appeal(1, ticket.id, NOW + 90).unwrap());
-    assert!(!store.appeal(1, ticket.id, NOW + 91).unwrap(), "only once");
+    let mut back = store.appeal(1, ticket.id, NOW + 90).unwrap().unwrap();
+    assert_eq!((back.condition, back.moderator.0), (Condition::Open, -1));
+    assert!(back.is_appealed());
+    assert_eq!(back.reported.1, "Zoe");
+    assert_eq!(store.open_tickets().unwrap(), [back.clone()]);
+    assert!(
+        store.appeal(1, ticket.id, NOW + 91).unwrap().is_none(),
+        "only once"
+    );
     let calls = store.calls_of(1).unwrap();
     let [outcome] = calls.as_slice() else {
         panic!("{calls:?}");
     };
-    assert_eq!(outcome.closed, Some(NOW + 60));
+    assert_eq!(outcome.closed, None);
     assert_eq!((outcome.appeal, outcome.appealed), (1, NOW + 90));
     assert_eq!(outcome.reported, "Zoe");
+
+    // One that was closed when it was appealed against is open as well.
+    hotel.run("UPDATE support_tickets SET state = 0, mod_id = 3");
+    let open = store.open_tickets().unwrap();
+    assert_eq!(
+        (open[0].condition, open[0].moderator.0),
+        (Condition::Open, -1)
+    );
+
+    back.close(true, NOW + 120);
+    store.set_ticket(&back).unwrap();
+    assert_eq!(store.open_tickets().unwrap(), []);
+    let outcome = store.calls_of(1).unwrap().remove(0);
+    assert_eq!(outcome.closed, Some(NOW + 120));
+    assert_eq!(
+        (outcome.appeal, outcome.appeal_closed),
+        (2, Some(NOW + 120))
+    );
 }
 
 #[test]

@@ -5,8 +5,8 @@ use polaris_persistence::Prepared;
 
 use super::records::{Caution, Deed, Log, ModerationRecords, NewBan, Sanction, Tally};
 use super::{
-    Banishment, Condition, Dossier, Double, Drawer, Handling, Heading, Kind, Line, Manual, Outcome,
-    Portrait, Preset, Record, Step, Subject, Ticket, Topic, Visit, until,
+    Appeal, Banishment, Condition, Dossier, Double, Drawer, Handling, Heading, Kind, Line, Manual,
+    Outcome, Portrait, Preset, Record, Step, Subject, Ticket, Topic, Visit, until,
 };
 use crate::shop::till::id_of;
 use crate::store::{Columns, MySqlStore, StoreError};
@@ -174,7 +174,13 @@ fn ticket(row: &mut Columns) -> Result<Ticket, StoreError> {
         photo: row.get("photo_item_id")?,
         closed: row.get("closed_timestamp")?,
         is_acted_on: row.flag("sanctioned")?,
+        appeal: Appeal::numbered(row.get("appeal_state")?),
+        appeal_closed: row.get("appeal_resolved_timestamp")?,
     };
+    // An appeal from before the emulator opened a ticket again for it.
+    if ticket.is_appealed() && ticket.condition == Condition::Closed {
+        ticket.reopen();
+    }
     // Nobody has it.
     if ticket.moderator.0 <= 0 {
         ticket.moderator.1.clear();
@@ -182,6 +188,13 @@ fn ticket(row: &mut Columns) -> Result<Ticket, StoreError> {
     }
     Ok(ticket)
 }
+
+const TICKETS: &str = "SELECT t.*, sender.username AS sender_name, \
+         reported.username AS reported_name, staff.username AS mod_name \
+     FROM support_tickets t \
+     LEFT JOIN users sender ON sender.id = t.sender_id \
+     LEFT JOIN users reported ON reported.id = t.reported_id \
+     LEFT JOIN users staff ON staff.id = t.mod_id ";
 
 const BANS: &str = "SELECT bans.timestamp, COALESCE(target.username, ''), \
          COALESCE(staff.username, ''), CONVERT(bans.type USING utf8mb4), bans.ban_reason, \
@@ -379,16 +392,8 @@ impl ModerationRecords for MySqlStore {
     }
 
     fn open_tickets(&self) -> Result<Vec<Ticket>, StoreError> {
-        let rows: Vec<mysql::Row> = self.conn()?.exec(
-            "SELECT t.*, sender.username AS sender_name, reported.username AS reported_name, \
-                 staff.username AS mod_name \
-             FROM support_tickets t \
-             LEFT JOIN users sender ON sender.id = t.sender_id \
-             LEFT JOIN users reported ON reported.id = t.reported_id \
-             LEFT JOIN users staff ON staff.id = t.mod_id \
-             WHERE t.state <> 0 ORDER BY t.id",
-            (),
-        )?;
+        let which = "WHERE t.state <> 0 OR t.appeal_state = 1 ORDER BY t.id";
+        let rows: Vec<mysql::Row> = self.conn()?.exec(format!("{TICKETS}{which}"), ())?;
         rows.into_iter()
             .map(|row| ticket(&mut Columns(row)))
             .collect()
@@ -430,13 +435,16 @@ impl ModerationRecords for MySqlStore {
     fn set_ticket(&self, ticket: &Ticket) -> Result<(), StoreError> {
         Ok(self.conn()?.exec_drop(
             "UPDATE support_tickets SET state = ?, mod_id = ?, category = ?, \
-                 closed_timestamp = ?, sanctioned = ? WHERE id = ?",
+                 closed_timestamp = ?, sanctioned = ?, appeal_state = ?, \
+                 appeal_resolved_timestamp = ? WHERE id = ?",
             (
                 ticket.condition.number(),
                 ticket.moderator.0,
                 ticket.topic,
                 ticket.closed,
                 ticket.is_acted_on,
+                ticket.appeal.number(),
+                ticket.appeal_closed,
                 ticket.id,
             ),
         )?)
@@ -803,15 +811,21 @@ impl ModerationRecords for MySqlStore {
             .collect()
     }
 
-    fn appeal(&self, user: i32, ticket: i32, now: i64) -> Result<bool, StoreError> {
+    fn appeal(&self, user: i32, number: i32, now: i64) -> Result<Option<Ticket>, StoreError> {
         let mut conn = self.conn()?;
-        let appealed = conn.exec_iter(
+        let written = conn.exec_iter(
             "UPDATE support_tickets SET appeal_state = 1, appeal_timestamp = ?, \
-                 appeal_resolved_timestamp = 0 \
+                 appeal_resolved_timestamp = 0, state = 1, mod_id = -1 \
              WHERE id = ? AND sender_id = ? AND appeal_state = 0 AND state = 0 AND sanctioned = 0",
-            (now, ticket, user),
+            (now, number, user),
         )?;
-        Ok(appealed.affected_rows() > 0)
+        let is_back = written.affected_rows() > 0;
+        drop(written);
+        if !is_back {
+            return Ok(None);
+        }
+        let row = conn.exec_first(format!("{TICKETS}WHERE t.id = ?"), (number,))?;
+        row.map(|row| ticket(&mut Columns(row))).transpose()
     }
 
     fn enter(&self, deed: &Deed) -> Result<(), StoreError> {

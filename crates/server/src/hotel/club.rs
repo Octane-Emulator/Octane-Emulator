@@ -88,7 +88,7 @@ impl Hotel {
     }
 
     /// The same for the club, with what they may do from now on.
-    fn tell_changed(&mut self, id: ConnectionId, now: Moment) {
+    pub(super) fn tell_changed(&mut self, id: ConnectionId, now: Moment) {
         self.tell_standing(id, Club::Habbo.name(), Occasion::Any, now);
         if let Some(guest) = self.guest(id) {
             self.tell(
@@ -272,6 +272,9 @@ impl Hotel {
         }
         self.hand_keys(id, now);
         self.tell_changed(id, now);
+        if is_new {
+            self.count_months(id, now);
+        }
     }
 
     /// When it is next looked who is out of the club.

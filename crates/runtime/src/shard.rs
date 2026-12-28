@@ -265,50 +265,109 @@ fn run_worker<R: Room>(index: usize, inbox: &Receiver<Message<R>>, config: Shard
     // implementation keeps the same bookkeeping in a `ConcurrentHashMap` because its workers share
     // one service; here the map cannot be reached from another thread.
     let mut rooms: HashMap<RoomId, Hosted<R>> = HashMap::new();
-    let mut due = Instant::now() + config.period;
+    // The rooms that have something to do before the next cycle, and how long after this one began.
+    let mut early: HashMap<RoomId, Duration> = HashMap::new();
+    let mut began = Instant::now();
+    let mut due = began + config.period;
 
     loop {
-        let wait = due.saturating_duration_since(Instant::now());
+        let first = early.values().min().map(|&after| began + after);
+        let until = first.map_or(due, |first| first.min(due));
+        let wait = until.saturating_duration_since(Instant::now());
         match inbox.recv_timeout(wait) {
             Ok(Message::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
-            Ok(message) => apply_message(&mut rooms, message),
+            Ok(message) => {
+                let touched = apply_message(&mut rooms, message, began);
+                note_due(&rooms, &mut early, touched);
+            }
             Err(RecvTimeoutError::Timeout) => {}
         }
+        wake_early(&mut rooms, &mut early, began);
 
         // A steady stream of commands must not starve the cycle, so the deadline is checked after
         // every message as well as when the wait times out.
         if Instant::now() >= due {
             due = run_due_cycles(index, &mut rooms, due, config);
+            began = due.checked_sub(config.period).unwrap_or(began);
+            early.clear();
+            for (id, hosted) in &rooms {
+                early.extend(hosted.room.due().map(|after| (*id, after)));
+            }
         }
     }
 
     info!(worker = index, rooms = rooms.len(), "room shard stopped");
 }
 
-fn apply_message<R: Room>(rooms: &mut HashMap<RoomId, Hosted<R>>, message: Message<R>) {
+/// Notes when a room has something to do next, if that is before the next cycle.
+fn note_due<R: Room>(
+    rooms: &HashMap<RoomId, Hosted<R>>,
+    early: &mut HashMap<RoomId, Duration>,
+    id: Option<RoomId>,
+) {
+    let Some(id) = id else { return };
+    match rooms.get(&id).and_then(|hosted| hosted.room.due()) {
+        Some(after) => early.insert(id, after),
+        None => early.remove(&id),
+    };
+}
+
+/// Lets each room that has something to do by now do it.
+fn wake_early<R: Room>(
+    rooms: &mut HashMap<RoomId, Hosted<R>>,
+    early: &mut HashMap<RoomId, Duration>,
+    began: Instant,
+) {
+    let into_cycle = began.elapsed();
+    let ready = early.iter().filter(|&(_, &after)| after <= into_cycle);
+    let ready: Vec<RoomId> = ready.map(|(&id, _)| id).collect();
+    for id in ready {
+        if let Some(hosted) = rooms.get_mut(&id)
+            && guard(id, "wake", || hosted.room.reach(into_cycle)).is_err()
+        {
+            rooms.remove(&id);
+        }
+        note_due(rooms, early, Some(id));
+    }
+}
+
+/// Does what a worker is told to. Gives back which room it was about.
+fn apply_message<R: Room>(
+    rooms: &mut HashMap<RoomId, Hosted<R>>,
+    message: Message<R>,
+    began: Instant,
+) -> Option<RoomId> {
     match message {
         Message::Insert(room) => {
+            let id = room.id();
             rooms.insert(
-                room.id(),
+                id,
                 Hosted {
                     room: *room,
                     cycles: 0,
                     last_slow_report: None,
                 },
             );
+            Some(id)
         }
         Message::Remove(id) => {
             rooms.remove(&id);
+            Some(id)
         }
         Message::Command(id, command) => {
             if let Some(hosted) = rooms.get_mut(&id)
-                && guard(id, "command", || hosted.room.apply(command)).is_err()
+                && guard(id, "command", || {
+                    hosted.room.reach(began.elapsed());
+                    hosted.room.apply(command);
+                })
+                .is_err()
             {
                 rooms.remove(&id);
             }
+            Some(id)
         }
         // Handled by the loop, which stops rather than calling this.
-        Message::Shutdown => {}
+        Message::Shutdown => None,
     }
 }
 

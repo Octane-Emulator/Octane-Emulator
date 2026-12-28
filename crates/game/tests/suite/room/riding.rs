@@ -42,12 +42,16 @@ fn stable(horse: Pet, things: Vec<FloorItem>) -> Room<Ear> {
 
 fn stable_with(settings: Settings, horse: Pet, things: Vec<FloorItem>) -> Room<Ear> {
     let (room, _) = furnished(settings, Arrangement::new(things, [], false));
-    room.with_pets([Lodging {
+    room.with_pets([above_the_door(horse)])
+}
+
+fn above_the_door(horse: Pet) -> Lodging {
+    Lodging {
         pet: horse,
         position: at(0, 0),
         height: 0.0,
         facing: Direction::East,
-    }])
+    }
 }
 
 fn ride(room: &mut Room<Ear>, visit: VisitId) {
@@ -186,6 +190,34 @@ fn riders_neither_sit_nor_wear_anything_else() {
 }
 
 #[test]
+fn a_rider_opens_no_box_with_an_effect() {
+    let mut boxed = thing("fx_box", (1, 1), at(4, 0));
+    let definition = Arc::make_mut(&mut boxed.item.definition);
+    definition.service.effect_on_women = 7;
+    let id = boxed.item.id;
+    let mut room = stable(horse(false, true), vec![boxed]);
+    let (one, ear) = enter(&mut room, 1, Rights::Owner);
+    let endowment = polaris_game::Endowment {
+        effect: 7,
+        lasts: 0,
+        from: Some(id),
+    };
+    let open = |room: &mut Room<Ear>| {
+        room.apply(Command::Use(one, id));
+        room.apply(Command::Endow(one, endowment));
+        ear.take()
+    };
+    ride(&mut room, one);
+    cycles(&mut room, &ear, 1);
+    assert_eq!(open(&mut room), [""; 0]);
+    // It is still there once they are on foot.
+    ride(&mut room, one);
+    cycles(&mut room, &ear, 2);
+    let opened = ["1 wears 7", "item 5 is 1", "heights have changed"];
+    assert_eq!(open(&mut room), opened);
+}
+
+#[test]
 fn a_horse_that_goes_leaves_its_rider_and_one_whose_rider_goes_is_free() {
     let mut room = stable(horse(true, true), vec![]);
     let (one, ear) = enter(&mut room, 1, Rights::Owner);
@@ -297,6 +329,20 @@ fn a_horse_jumps_over_a_fence_that_it_comes_straight_at() {
             vec![],
         ]
     );
+}
+
+#[test]
+fn a_jump_counts_for_the_rider_unless_the_bar_is_knocked() {
+    let things = Arrangement::new(vec![fence()], [], false);
+    let (room, pages) = furnished(Settings::default(), things);
+    let mut room = room.with_pets([above_the_door(horse(false, true))]);
+    let (one, ear) = rider(&mut room);
+    for (to, jumps) in [(at(4, 0), 1), (at(0, 0), 1)] {
+        room.apply(Command::Walk(one, to));
+        cycles(&mut room, &ear, 10);
+        let right = ["1 HorseConsecutiveJumpsCount +1", "1 HorseJumping +1"].repeat(jumps);
+        assert_eq!(pages.take_feats(), right);
+    }
 }
 
 #[test]

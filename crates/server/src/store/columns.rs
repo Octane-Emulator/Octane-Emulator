@@ -27,6 +27,14 @@ impl Columns {
         Ok(self.get::<Option<T>>(column)?.unwrap_or(nothing))
     }
 
+    /// Whether there is such a column at all.
+    pub(crate) fn has(&self, column: &str) -> bool {
+        self.0
+            .columns_ref()
+            .iter()
+            .any(|known| known.name_str() == column)
+    }
+
     /// Whether a switch is on. The schema has them as numbers and as the texts `0` and `1`.
     pub(crate) fn flag(&mut self, column: &'static str) -> Result<bool, StoreError> {
         Ok(match self.get::<Value>(column)? {

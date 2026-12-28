@@ -3,16 +3,20 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::{Command, Rights};
+use polaris_game::{BotRule, Command, Rights};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment, Outcome, Typist, key, number};
 use crate::account::packet::permissions;
 use crate::command::{Closing, Typed, Vocabulary, packet};
+use crate::craft::Workshop;
 use crate::hotel::Message;
-use crate::knowledge::{Lesson, Subject};
+use crate::knowledge::{Lesson, Stock, Subject};
+use crate::market;
+use crate::recycler::Prizes;
 use crate::shop::{Shop, packet as shop};
 use crate::store::StoreError;
+use crate::talent::Talents;
 
 /// Whoever holds this may close any room.
 const CLOSES_ROOMS: &str = "acc_unload_any_room";
@@ -26,6 +30,22 @@ const MAX_USERS: std::ops::RangeInclusive<i32> = 1..=9998;
 const STANDSTILL: i32 = -1;
 /// The rank of those whose own is no longer there.
 const FIRST_RANK: i32 = 1;
+
+/// What is said when something cannot be read again.
+const fn failure(subject: Subject) -> (&'static str, &'static str) {
+    match subject {
+        Subject::Texts => (
+            "commands.error.cmd_update_texts.failed",
+            "Failed to update texts!",
+        ),
+        // The emulator says so either way, and goes on with those it has.
+        Subject::Polls => super::polls::READ_AGAIN,
+        _ => (
+            "commands.error.generic",
+            "Something went wrong running that command.",
+        ),
+    }
+}
 
 impl Hotel {
     /// Says how many people fit in the room.
@@ -176,11 +196,7 @@ impl Hotel {
         self.desk.ask(
             key(by.user),
             move |store| subject.learn(store),
-            move |lesson| Message::Learnt {
-                id,
-                subject,
-                lesson,
-            },
+            move |lesson| Message::Learnt(id, subject, lesson),
         );
     }
 
@@ -215,10 +231,20 @@ impl Hotel {
         for packet in [
             shop::renewed(),
             shop::discount(care),
+            market::packet::settings(&self.house.market),
             shop::gifts(&self.shop, care),
+            self.recycler_prizes(),
         ] {
             self.tell_each(self.everybody(), &packet);
         }
+    }
+
+    /// The shop has something else from now on, and other things can be made.
+    fn stock_with(&mut self, stock: Stock) {
+        self.shop = Shop::new(stock.assortment, &self.catalogue, &self.house.shop);
+        self.workshop = Workshop::new(stock.recipes, &self.catalogue);
+        self.prizes = Prizes::new(stock.prizes, &self.catalogue);
+        self.announce_shop();
     }
 
     /// Something has been read again, as somebody wanted.
@@ -233,16 +259,7 @@ impl Hotel {
             Ok(lesson) => lesson,
             Err(error) => {
                 tracing::error!(?subject, %error, "it could not be read again");
-                let (text, otherwise) = match subject {
-                    Subject::Texts => (
-                        "commands.error.cmd_update_texts.failed",
-                        "Failed to update texts!",
-                    ),
-                    _ => (
-                        "commands.error.generic",
-                        "Something went wrong running that command.",
-                    ),
-                };
+                let (text, otherwise) = failure(subject);
                 self.notify(id, self.texts.say(text, otherwise));
                 return;
             }
@@ -272,7 +289,7 @@ impl Hotel {
             }
             Lesson::Menu(menu) => {
                 for &room in self.open.keys() {
-                    self.tell_room(room, Command::ServeFrom(menu.clone()));
+                    self.tell_room(room, Command::RuleBots(BotRule::Serve(menu.clone())));
                 }
                 self.menu = menu;
                 self.texts
@@ -288,7 +305,25 @@ impl Hotel {
                     "Petdata have been refreshed!",
                 )
             }
+            Lesson::Achievements(achievements, talents) => {
+                self.talents = Talents::new(&talents, &achievements, &self.catalogue);
+                self.achievements = achievements;
+                self.texts
+                    .say("commands.succes.cmd_update_achievements.updated", "")
+            }
+            Lesson::Tracks(tracks) => {
+                self.learn_tracks(tracks, now);
+                let count = self.tracks.running(now.seconds()).count();
+                self.texts
+                    .say(
+                        "commands.succes.cmd_update_reward_tracks",
+                        "Reward tracks reloaded (%count% active).",
+                    )
+                    .replace("%count%", &count.to_string())
+            }
+            Lesson::Polls(polls) => self.learn_polls(polls),
             Lesson::GuildParts(parts) => {
+                self.darkroom.learn(parts.clone());
                 self.guild_parts = parts;
                 // Whoever has typed it is told nothing.
                 return;
@@ -301,9 +336,8 @@ impl Hotel {
                     "Navigator succesfully reloaded!",
                 )
             }
-            Lesson::Assortment(assortment) => {
-                self.shop = Shop::new(*assortment, &self.catalogue, &self.house.shop);
-                self.announce_shop();
+            Lesson::Assortment(read) => {
+                self.stock_with(*read);
                 self.texts.say(
                     "commands.succes.cmd_update_catalog",
                     "Catalogue has been refreshed!",

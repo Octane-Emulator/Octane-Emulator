@@ -2,10 +2,11 @@
 //!
 //! - [`server`] puts a [`Hotel`] behind the network and runs it.
 //! - [`hotel`] knows who is in and where, and decides what comes of what they ask.
-//! - [`session`], [`account`], [`badge`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`prize`], [`chat`],
-//!   [`navigator`], [`friend`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
+//! - [`session`], [`account`], [`room`], [`furniture`], [`bot`], [`pet`], [`wired`], [`chat`],
+//!   [`navigator`], [`friend`], [`achievement`] and [`command`] are what it deals in. Each keeps what belongs to it together: its data, the packets a client is told of it in,
 //!   and how it is read from the database.
-//! - [`reception`] is where web pages ask for a ticket, before anybody is in.
+//! - [`reception`] is where web pages ask for a ticket, before anybody is in, and [`rcon`] where the hotel's own website
+//!   has things done.
 //! - [`store`] is what is asked of the database, and who goes and asks.
 //! - [`house`] is the hotel's own settings, and [`knowledge`] what else it reads before it opens.
 //!
@@ -30,47 +31,65 @@
 #![forbid(unsafe_code)]
 
 pub mod account;
+pub mod achievement;
 pub mod badge;
 pub mod bot;
 pub mod bundle;
+pub mod camera;
 pub mod chat;
 pub mod chest;
 pub mod clothing;
 pub mod club;
+pub mod collectible;
 pub mod command;
 pub mod commons;
 pub mod config;
+pub mod craft;
 pub mod date;
 pub mod effect;
 pub mod friend;
 pub mod furniture;
+pub mod games;
 pub mod guild;
+pub mod handout;
 pub mod hotel;
 pub mod house;
 pub mod housekeeping;
 mod inventory;
 pub mod knowledge;
 pub mod link;
+pub mod market;
 pub mod moderation;
 pub mod music;
 pub mod navigator;
+mod order;
 pub mod pet;
+pub mod poll;
 pub mod prize;
+pub mod promise;
 pub mod purse;
+pub mod quest;
+pub mod rcon;
 pub mod reception;
+pub mod recycler;
 pub mod room;
 #[doc(hidden)]
 pub mod sample;
 pub mod server;
 pub mod session;
 pub mod shop;
+pub mod soundboard;
 pub mod store;
+pub mod talent;
+pub mod task;
+pub mod track;
 pub mod trade;
 pub mod video;
 pub mod voucher;
+pub mod wheel;
 pub mod wired;
 
 pub use hotel::Hotel;
 pub use house::{House, Settings};
 pub use knowledge::Knowledge;
-pub use server::{RunError, run};
+pub use server::{Doors, RunError, run};

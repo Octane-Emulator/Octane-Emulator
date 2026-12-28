@@ -8,12 +8,14 @@ use super::payday::{Payday, Payment};
 use super::{Choice, Club, Joined, Joining, Limits, Membership, Plan, Sort, Spell};
 use crate::furniture::{StoredItem, table as furniture};
 use crate::purse::table::book_within;
-use crate::purse::{Booking, Verdict};
+use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::shop::till::{Price, id_of, take};
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
 type Work<'a> = Prepared<Transaction<'a>>;
+/// What somebody has paid of a currency, and what the books say of it.
+type Paid = (Currency, i32, Booked);
 
 /// The setting that says when the next payday is.
 const NEXT_PAYDAY: &str = "subscriptions.hc.payday.next_date";
@@ -75,6 +77,24 @@ pub(crate) fn membership<C: Queryable>(
 /// Has somebody pay and be in a club for that long, or neither.
 pub(crate) fn join(conn: &mut Conn, joining: &Joining) -> Result<Joined, StoreError> {
     let mut work = conn.transaction(TxOpts::default())?;
+    let Some((is_new, paid)) = join_within(&mut work, joining)? else {
+        work.rollback()?;
+        return Ok(Joined::TooPoor);
+    };
+    work.commit()?;
+    Ok(Joined::Done {
+        membership: membership(conn, joining.user, joining.club)?,
+        is_new,
+        paid,
+    })
+}
+
+/// Has somebody be in a club, as a part of something else. Says whether they were not in it before and what they have
+/// paid, or `None` when they cannot.
+pub(crate) fn join_within(
+    work: &mut Work<'_>,
+    joining: &Joining,
+) -> Result<Option<(bool, Vec<Paid>)>, StoreError> {
     let Joining {
         user,
         payer,
@@ -88,9 +108,8 @@ pub(crate) fn join(conn: &mut Conn, joining: &Joining) -> Result<Joined, StoreEr
         currency: bill.currency,
     };
     let name = format!("catalog-payment:{payer}");
-    let Some(paid) = take(&mut work, payer, price, &name, true)? else {
-        work.rollback()?;
-        return Ok(Joined::TooPoor);
+    let Some(paid) = take(work, payer, price, &name, true)? else {
+        return Ok(None);
     };
     let current: Option<(u64, i64, i64)> = work.exec_first(
         "SELECT id, timestamp_start, duration FROM users_subscriptions \
@@ -122,12 +141,7 @@ pub(crate) fn join(conn: &mut Conn, joining: &Joining) -> Result<Joined, StoreEr
             )?;
         }
     }
-    work.commit()?;
-    Ok(Joined::Done {
-        membership: membership(conn, user, club)?,
-        is_new: current.is_none(),
-        paid,
-    })
+    Ok(Some((current.is_none(), paid)))
 }
 
 /// Writes down that somebody's time in the club is over.
@@ -250,7 +264,7 @@ pub(crate) fn fetch(conn: &mut Conn, user: i32) -> Result<Vec<Payment>, StoreErr
         let booked = match currency.filter(|_| amount > 0) {
             None => None,
             Some(currency) => {
-                let reason = if currency == crate::purse::Currency::CREDITS {
+                let reason = if currency == Currency::CREDITS {
                     "economy.api.credits"
                 } else {
                     "economy.api.currency"

@@ -48,7 +48,7 @@ pub(crate) fn some_rooms(tables: &mut Tables) {
     "user-2".clone_into(&mut other.owner_name);
 }
 
-async fn wish(client: &mut Client, name: &str, category: i32) {
+pub(crate) async fn wish(client: &mut Client, name: &str, category: i32) {
     client
         .say(2752, |body| {
             body.write_string(name).unwrap();

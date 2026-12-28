@@ -424,7 +424,7 @@ impl HousekeepingRecords for MySqlStore {
                     term.until,
                     change.by.0,
                     &change.by.1,
-                    "housekeeping",
+                    term.why,
                     change.at,
                 ),
             )?;

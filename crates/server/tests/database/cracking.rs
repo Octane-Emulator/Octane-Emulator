@@ -11,7 +11,7 @@ INSERT INTO items_base (id, item_name, public_name, interaction_type)
     VALUES (90, 'egg', '', 'crackable'), (91, 'pass', '', 'crackable_subscription_box'), (92, 'chick', '', 'default');
 INSERT INTO items_crackable
         (item_id, item_name, count, prizes, achievement_tick, achievement_cracked, required_effect, subscription_duration, subscription_type)
-    VALUES (90, 'egg', 20, '92:3;93:1', '', '', 12, NULL, NULL), (91, 'pass', 1, '', '', '', 0, 31, 'hc');
+    VALUES (90, 'egg', 20, '92:3;93:1', 'EggTick', 'EggCracked', 12, NULL, NULL), (91, 'pass', 1, '', '', '', 0, 31, 'hc');
 INSERT INTO items (id, user_id, room_id, item_id, extra_data) VALUES (700, 7, 5, 90, '20');
 ";
 
@@ -26,6 +26,8 @@ fn what_is_in_things_that_break_is_read_with_them() {
     };
     let egg = cracks(90).unwrap();
     assert_eq!((egg.blows, egg.costume), (20, 12));
+    let counts_for = ("EggTick".to_owned(), "EggCracked".to_owned());
+    assert_eq!(egg.counts_for, counts_for);
     assert_eq!(egg.prizes, [(92, 3), (93, 1)]);
     assert_eq!(cracks(91).unwrap().membership, Some((Membership::Club, 31)));
     assert_eq!(cracks(92), None);

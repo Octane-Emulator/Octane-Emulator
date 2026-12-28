@@ -30,6 +30,7 @@ const WALL_ITEM_CHANGED: Header = Header::new(2009);
 const WALL_ITEM_ADDED: Header = Header::new(2187);
 const WALL_ITEMS_REMOVED: Header = Header::new(2204);
 const ITEM_STATE: Header = Header::new(2376);
+const ITEM_DATA: Header = Header::new(2547);
 const ITEM_STATE_NUMBER: Header = Header::new(3431);
 const FLOOR_ITEM_REMOVED: Header = Header::new(2703);
 const RELINKED: Header = Header::new(10303);
@@ -329,6 +330,18 @@ pub fn item_states(items: &[&FloorItem]) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
+/// Something on the floor has another state, told in full.
+///
+/// # Errors
+///
+/// [`WriteError`] when the state is too long to send.
+pub fn item_data(item: &Item) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ITEM_DATA, 32);
+    packet.write_string(&item.id.to_string())?;
+    state(&mut packet, item)?;
+    Packet::seal(packet)
+}
+
 /// How high things stand now on some squares, in as many packets as it takes.
 ///
 /// # Errors
@@ -479,13 +492,15 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
             &*without_tabs
         }
         Shown::AsSaved => item.state.as_str(),
-        Shown::Number if item.state.parse::<i32>().is_ok() => item.state.as_str(),
+        Shown::BeforeTab => match item.state.split('\t').next() {
+            Some(time) if time.parse::<i32>().is_ok() => time,
+            _ => "0",
+        },
         Shown::BeforeSemicolon => item.state.split(';').next().unwrap_or_default(),
         Shown::Lamp if matches!(item.state.as_bytes(), [b'0'..=b'9']) => &item.state,
         Shown::Nothing if item.stage == Stage::Open => "1",
         Shown::Nothing if item.stage == Stage::Busy => "2",
         Shown::Nothing
-        | Shown::Number
         | Shown::Lamp
         | Shown::Special
         | Shown::Details(_)
