@@ -1,7 +1,9 @@
-//! How rooms are protected from raids, in the database.
+//! How rooms are protected from raids and whether they show videos, in the database.
 
+use polaris_server::cinema::records::CinemaRecords as _;
 use polaris_server::raid::records::RaidRecords as _;
 use polaris_server::raid::{Guard, Summary, Trigger};
+use polaris_server::store::Store as _;
 
 use super::Fixture;
 
@@ -50,4 +52,20 @@ fn a_raid_is_written_down_when_it_begins_and_when_it_ends() {
         started_at, ended_at, participants, actioned_users, blocked_entries) \
         FROM room_raid_incidents ORDER BY id DESC LIMIT 1";
     assert_eq!(hotel.ask(kept), "chat,0,1,0,200,321,12,3,4");
+}
+
+#[test]
+fn a_room_shows_videos_once_its_owner_wants_that() {
+    let Some(hotel) = Fixture::new() else {
+        return;
+    };
+    let shows = |room| {
+        let found = hotel.store.room(room, 1, 0).unwrap();
+        found.unwrap().0.shows_videos
+    };
+    hotel.run("INSERT INTO room_models (name, door_x, door_y, door_dir, heightmap, public_items, club_only) VALUES ('model_a', 0, 0, 2, 'xx', '', '0');\n INSERT INTO rooms (id, owner_id, owner_name, name, model) VALUES (1, 1, 'Ada', 'one', 'model_a');");
+    hotel.store.open_cinema(1, true).unwrap();
+    assert!(shows(1));
+    hotel.store.open_cinema(1, false).unwrap();
+    assert!(!shows(1));
 }

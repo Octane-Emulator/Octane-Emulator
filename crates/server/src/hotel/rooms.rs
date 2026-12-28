@@ -30,6 +30,7 @@ use super::regime::{Amendment, Roll};
 use super::{Hotel, Message, Moment, command};
 use crate::account::Account;
 use crate::chat::{self, packet as chat_packet};
+use crate::cinema::Cinema;
 use crate::command::packet::forward;
 use crate::commons;
 use crate::effect::packet::follow;
@@ -195,6 +196,8 @@ pub(super) struct OpenRoom {
     pub(super) mutes: HashMap<i32, i64>,
     /// What has become of people since it opened.
     pub(super) amendments: HashMap<i32, Amendment>,
+    /// The video that is on, and who is watching.
+    pub(super) cinema: Cinema,
     /// How it is being closed, if it is. Nobody gets in any more.
     pub(super) closing: Option<Closing>,
 }
@@ -777,6 +780,7 @@ impl Hotel {
                 kicks_by: None,
                 mutes: HashMap::new(),
                 amendments: HashMap::new(),
+                cinema: Cinema::default(),
                 closing: None,
             },
         );
@@ -942,6 +946,9 @@ impl Hotel {
     pub(super) fn step_out(&mut self, id: ConnectionId) {
         self.stop_trading(id);
         let inside = self.whereabouts(id);
+        if let Some((room, _)) = inside {
+            self.stop_watching(id, room);
+        }
         if let Some(guest) = self.sessions.get_mut(&id).and_then(Session::guest) {
             guest.place = Place::Front;
             guest.comes_by = None;
@@ -966,6 +973,7 @@ impl Hotel {
         let Visit { id, room, .. } = ended;
         if self.whereabouts(id).is_some_and(|(_, now)| now == visit) {
             self.stop_trading(id);
+            self.stop_watching(id, room);
         }
         let was_there = self.see_out(id, visit, why);
         if was_there {
@@ -1164,7 +1172,11 @@ fn afterword(
     let room = open.record.id;
     let button = looks_out.then(|| may_protect(room, rights == Rights::Owner));
     let button = button.and_then(Result::ok);
-    pads.into_iter().chain(button).chain(sight).collect()
+    super::cinema::on_entry(open)
+        .chain(pads.ok())
+        .chain(button)
+        .chain(sight)
+        .collect()
 }
 
 /// What somebody is told once the room has been described to them.

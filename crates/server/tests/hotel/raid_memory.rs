@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use polaris_server::cinema::records::CinemaRecords;
 use polaris_server::raid::records::RaidRecords;
 use polaris_server::raid::{Guard, Summary, Trigger};
 use polaris_server::store::StoreError;
@@ -35,6 +36,14 @@ impl RaidRecords for Memory {
     fn raid_ends(&self, raid: i32, summary: &Summary) -> Result<(), StoreError> {
         let place = usize::try_from(raid).unwrap() - 1;
         self.tables()?.raids.seen[place].2 = Some(*summary);
+        Ok(())
+    }
+}
+
+impl CinemaRecords for Memory {
+    fn open_cinema(&self, room: i32, is_open: bool) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.get_mut(&room).unwrap().shows_videos = is_open;
         Ok(())
     }
 }

@@ -58,6 +58,7 @@ mod settings;
 mod soundboard;
 mod sundry;
 mod talents;
+mod talk;
 mod tasks;
 mod tracks;
 mod trade;

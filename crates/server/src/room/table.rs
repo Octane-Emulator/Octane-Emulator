@@ -254,6 +254,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         },
         poll: row.get("poll_id")?,
         soundboard: Pressers::of(row.get_or("soundboard_enabled", 0)?),
+        shows_videos: row.get_or::<i32>("youtube_enabled", 0)? != 0,
         hides_walls: row.flag("allow_hidewall")?,
         wall_thickness: row.get("thickness_wall")?,
         floor_thickness: row.get("thickness_floor")?,

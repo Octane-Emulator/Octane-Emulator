@@ -60,6 +60,7 @@ use crate::shop::{Discount, ShopCare};
 use crate::soundboard::{FolderCare, LONGEST_PAUSE};
 use crate::sundry::SundryCare;
 use crate::trade::TradeCare;
+use crate::translation::TranslationCare;
 use crate::video::YouTube;
 use crate::wheel::WheelCare;
 use crate::wired::WiredCare;
@@ -222,6 +223,8 @@ pub struct House {
     pub front: Box<FrontCare>,
     /// The window in which people collect what they have earned.
     pub earnings: Arc<EarningsCare>,
+    /// How lines of chat are translated.
+    pub translation: TranslationCare,
     /// How rooms look out for raids.
     pub raids: RaidCare,
     /// Small things that have little to do with each other.
@@ -427,6 +430,7 @@ impl House {
             front: Box::new(FrontCare::read(settings)),
             earnings: Arc::new(EarningsCare::read(settings)),
             raids: RaidCare::read(settings),
+            translation: TranslationCare::read(settings),
             sundry: SundryCare::read(settings),
             calendar: CalendarCare::read(settings),
             customs: Customs::read(settings),

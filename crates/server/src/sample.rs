@@ -135,6 +135,7 @@ pub fn room(id: i32) -> RoomRecord {
         },
         poll: 0,
         soundboard: Pressers::Off,
+        shows_videos: false,
         hides_walls: false,
         wall_thickness: 0,
         floor_thickness: 0,

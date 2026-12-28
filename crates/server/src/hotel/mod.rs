@@ -18,6 +18,7 @@ mod calendar;
 mod camera;
 mod chat;
 
+mod cinema;
 mod clothing;
 mod club;
 mod collectibles;
@@ -91,6 +92,7 @@ mod teleporters;
 mod tickets;
 mod tracks;
 mod trade;
+mod translation;
 mod voucher;
 mod wheel;
 mod wired;
@@ -147,13 +149,14 @@ use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, Window, packet};
-use crate::shop::Shop;
+use crate::shop::{Assortment, Shop};
 use crate::soundboard::Soundboard;
 use crate::store::{Desk, Login, Store, StoreError};
 use crate::talent::Talents;
 use crate::task::Tasks;
 use crate::track::Tracks;
 use crate::trade::Trade;
+use crate::translation::Translator;
 use crate::voucher::Tries;
 use crate::wheel::Wheel;
 pub use belongings::Belongings;
@@ -655,6 +658,8 @@ pub struct Hotel {
     lobby: front::Lobby,
     sundry: sundry::Sundry,
     raids: raid::Raids,
+    /// Who has lines of chat translated.
+    translator: Translator,
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, Visit>,
@@ -743,14 +748,8 @@ impl Hotel {
         store: &Arc<dyn Store>,
         inbox: Sender<Message>,
     ) -> Result<Self, OpenError> {
-        let shop = Shop::new(knowledge.assortment, &knowledge.catalogue, &house.shop);
-        tracing::info!(
-            pages = shop.pages(),
-            offers = shop.len(),
-            "the shop is open"
-        );
         let mut hotel = Self {
-            shop,
+            shop: open_shop(knowledge.assortment, &knowledge.catalogue, &house),
             deal: house.shop.deal,
             restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
@@ -804,6 +803,7 @@ impl Hotel {
             trades: Vec::new(),
             paydays: paydays(&house.money.payouts, Instant::now()),
             office: Office::new(&house, Instant::now()),
+            translator: Translator::new(house.translation.clone()),
             house,
             inbox,
             sessions: HashMap::new(),
@@ -1216,10 +1216,22 @@ impl Hotel {
         match asked {
             Window::Calendar(request) => self.attend_calendar(id, request, now),
             Window::Earnings(request) => self.attend_earnings(id, request, now),
+            Window::Cinema(request) => self.attend_cinema(id, &request),
+            Window::Translation(request) => self.attend_translation(id, request),
             Window::Raid(request) => self.attend_raid(id, &request, now),
             Window::Sundry(request) => self.attend_sundry(id, request, now),
         }
     }
+}
+
+fn open_shop(assortment: Assortment, catalogue: &Catalogue, house: &House) -> Shop {
+    let shop = Shop::new(assortment, catalogue, &house.shop);
+    tracing::info!(
+        pages = shop.pages(),
+        offers = shop.len(),
+        "the shop is open"
+    );
+    shop
 }
 
 /// What a client asks for, if it is anything the hotel knows.

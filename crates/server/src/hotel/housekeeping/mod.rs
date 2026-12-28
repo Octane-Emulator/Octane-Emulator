@@ -90,6 +90,11 @@ pub struct Rest(Box<GoOn>);
 
 type GoOn = dyn FnOnce(&mut Hotel, Moment) + Send;
 
+/// Something for the hotel to do, once this gets to it.
+pub(super) fn later(then: impl FnOnce(&mut Hotel, Moment) + Send + 'static) -> Message {
+    Message::Housekeeping(Rest(Box::new(then)))
+}
+
 impl fmt::Debug for Rest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Rest")

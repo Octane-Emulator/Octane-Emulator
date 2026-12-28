@@ -9,6 +9,7 @@ use polaris_protocol::{Header, PacketReader, ReadError};
 use super::activity;
 use super::calendar::{self, CalendarRequest};
 use super::camera::{self, CameraRequest};
+use super::cinema::{self, CinemaRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
 use super::door::DoorRequest;
@@ -53,6 +54,7 @@ use super::sundry::{self, SundryRequest};
 use super::talents::{self, TalentRequest};
 use super::tracks::{self, TrackRequest};
 use super::trade::TradeRequest;
+use super::translation::{self, TranslationRequest};
 use super::wheel::{self, WheelRequest};
 use super::wired::{self, WiredRequest};
 use super::words::WordRequest;
@@ -161,6 +163,8 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             calendar::pause_after(header),
             sundry::pause_after(header),
             raid::pause_after(header),
+            cinema::pause_after(header),
+            translation::pause_after(header),
             earnings::pause_after(header),
             habbicon::pause_after(header),
             pets::pause_after(header),
@@ -183,8 +187,12 @@ pub enum Window {
     Calendar(CalendarRequest),
     /// What somebody has earned.
     Earnings(EarningsRequest),
+    /// The videos in a room.
+    Cinema(CinemaRequest),
     /// The protection of a room.
     Raid(RaidRequest),
+    /// Having something translated.
+    Translation(TranslationRequest),
     /// Something small that has little to do with the rest.
     Sundry(SundryRequest),
 }
@@ -199,6 +207,12 @@ impl Window {
         }
         if let Some(request) = RaidRequest::read(header, body)? {
             return Ok(Some(Self::Raid(request)));
+        }
+        if let Some(request) = CinemaRequest::read(header, body)? {
+            return Ok(Some(Self::Cinema(request)));
+        }
+        if let Some(request) = TranslationRequest::read(header, body)? {
+            return Ok(Some(Self::Translation(request)));
         }
         Ok(SundryRequest::read(header, body)?.map(Self::Sundry))
     }

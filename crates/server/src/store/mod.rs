@@ -33,6 +33,7 @@ use crate::calendar::records::CalendarRecords;
 use crate::camera::{Exposure, Purchase};
 use crate::chat::records::WordRecords;
 use crate::chat::{Bubble, Entry, Word};
+use crate::cinema::records::CinemaRecords;
 use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
@@ -165,6 +166,7 @@ pub trait Store:
     + CalendarRecords
     + SundryRecords
     + RaidRecords
+    + CinemaRecords
     + EarningsRecords
     + GoalRecords
     + RespectRecords

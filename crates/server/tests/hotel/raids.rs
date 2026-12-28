@@ -16,11 +16,8 @@ const REFUSED: u16 = 899;
 const FRONT: u16 = 122;
 
 fn house() -> House {
-    let mut house = World::house();
-    house.raids = RaidCare {
-        is_on: true,
-        ..RaidCare::default()
-    };
+    let house = World::house();
+    assert_eq!(house.raids, RaidCare::default());
     house
 }
 

@@ -36,7 +36,7 @@ pub struct RaidCare {
 impl Default for RaidCare {
     fn default() -> Self {
         Self {
-            is_on: false,
+            is_on: true,
             new_days: 7,
             quiet: 120_000,
         }

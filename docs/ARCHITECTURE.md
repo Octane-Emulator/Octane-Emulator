@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1407 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1414 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1267,6 +1267,27 @@ written down in one transaction. A door that stays closed is answered as well, w
 
 In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Not
 here yet: that somebody is in the builders' club is only written down. Nobody has tried it in a real client.
+
+### Videos in a room, and translations
+
+People can watch `YouTube` together in a room ([`cinema/`](../crates/server/src/cinema/mod.rs)). Its owner says whether that is done there, whoever has
+rights puts something on, and it goes when they leave. The hotel only passes on what is on and who is watching; it is the clients that show it.
+Screens, which are furniture, have nothing to do with it.
+
+A line of chat can be translated ([`translation/`](../crates/server/src/translation/mod.rs)). **It goes to Google for that**, by its page for everybody,
+unless `translate.google.enabled` is 0, which it is not to begin with. Two threads do the asking and 32 texts can wait for them, so the
+hotel waits for nothing. No test asks Google itself.
+
+`golden/talk.txt` holds 3,744 answers of the emulator's own classes, its translations asked of a server of the test's own.
+
+What looks odd and is the emulator's: the names of languages are English, whatever language they are wanted in; a room keeps what is on for as long as
+it is open; whoever leaves hears that what they had put on is no longer on.
+
+| | The emulator | Here |
+|---|---|---|
+| A number where Google should give a text | is passed on as it was written, such as 7.50 | is passed on as 7.5 |
+
+Not here yet: wired putting on a video. Nobody has tried any of it in a real client.
 
 ### Raids
 
