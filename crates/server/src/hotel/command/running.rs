@@ -28,6 +28,20 @@ const STANDSTILL: i32 = -1;
 /// The rank of those whose own is no longer there.
 const FIRST_RANK: i32 = 1;
 
+/// What is said when something cannot be read again.
+const fn failure(subject: Subject) -> (&'static str, &'static str) {
+    match subject {
+        Subject::Texts => (
+            "commands.error.cmd_update_texts.failed",
+            "Failed to update texts!",
+        ),
+        _ => (
+            "commands.error.generic",
+            "Something went wrong running that command.",
+        ),
+    }
+}
+
 impl Hotel {
     /// Says how many people fit in the room.
     pub(super) fn set_max(&mut self, by: &Typist, typed: &Typed, now: Moment) {
@@ -234,16 +248,7 @@ impl Hotel {
             Ok(lesson) => lesson,
             Err(error) => {
                 tracing::error!(?subject, %error, "it could not be read again");
-                let (text, otherwise) = match subject {
-                    Subject::Texts => (
-                        "commands.error.cmd_update_texts.failed",
-                        "Failed to update texts!",
-                    ),
-                    _ => (
-                        "commands.error.generic",
-                        "Something went wrong running that command.",
-                    ),
-                };
+                let (text, otherwise) = failure(subject);
                 self.notify(id, self.texts.say(text, otherwise));
                 return;
             }
@@ -294,6 +299,16 @@ impl Hotel {
                 self.achievements = achievements;
                 self.texts
                     .say("commands.succes.cmd_update_achievements.updated", "")
+            }
+            Lesson::Tracks(tracks) => {
+                self.learn_tracks(tracks, now);
+                let count = self.tracks.running(now.seconds()).count();
+                self.texts
+                    .say(
+                        "commands.succes.cmd_update_reward_tracks",
+                        "Reward tracks reloaded (%count% active).",
+                    )
+                    .replace("%count%", &count.to_string())
             }
             Lesson::GuildParts(parts) => {
                 self.guild_parts = parts;

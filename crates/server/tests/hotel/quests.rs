@@ -26,7 +26,7 @@ const LIST: u16 = 3625;
 const NEW_BADGE: u16 = 2493;
 const FRIEND_DOES: u16 = 3082;
 
-fn quest(id: i32, campaign: &str, goal: Goal, needed: i32) -> Quest {
+pub(crate) fn quest(id: i32, campaign: &str, goal: Goal, needed: i32) -> Quest {
     Quest {
         id,
         campaign: campaign.to_owned(),
@@ -49,7 +49,7 @@ fn quest(id: i32, campaign: &str, goal: Goal, needed: i32) -> Quest {
 }
 
 /// Somebody is on this quest, and has done so much of it.
-fn on(tables: &mut Tables, user: i32, quest: i32, progress: i32) {
+pub(crate) fn on(tables: &mut Tables, user: i32, quest: i32, progress: i32) {
     with(tables, user, |account| {
         let pursuit = Pursuit {
             progress,

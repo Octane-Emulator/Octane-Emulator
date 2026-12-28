@@ -42,6 +42,42 @@ pub(crate) fn buy(
     Ok(outcome)
 }
 
+/// Gives somebody all of this for nothing, and puts it with what they have got. Says whether that can be done. Whoever
+/// calls this undoes it all when it cannot.
+pub(crate) fn grant_within(
+    work: &mut Work<'_>,
+    user: i32,
+    goods: &[Good],
+    fauna: &Fauna,
+    (receipt, now): (&mut Receipt, i64),
+) -> Result<bool, StoreError> {
+    let order = Order {
+        user,
+        offer: 0,
+        name: String::new(),
+        amount: 1,
+        way: Way::Mixed,
+        goods: Vec::new(),
+        is_single: false,
+        credits: 0,
+        points: 0,
+        currency: Currency::CREDITS,
+        is_spared: (false, false),
+        is_free: true,
+        edition: None,
+        daily: None,
+        rented_until: None,
+        bubble: 0,
+        now,
+    };
+    for good in goods {
+        if !hand_over(work, (&order, user), good, fauna, receipt)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// The same with whatever else is to be done together. Whoever calls this undoes it all when it is refused.
 pub(crate) fn buy_within(
     work: &mut Work<'_>,

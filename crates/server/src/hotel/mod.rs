@@ -47,6 +47,7 @@ mod navigator;
 mod notes;
 mod parcels;
 mod pets;
+mod prizes;
 mod promises;
 mod quests;
 mod reception;
@@ -58,8 +59,10 @@ mod screens;
 mod settings;
 mod shop;
 mod talents;
+mod tasks;
 mod teleporters;
 mod tickets;
+mod tracks;
 mod trade;
 mod voucher;
 mod wired;
@@ -111,6 +114,8 @@ use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::shop::Shop;
 use crate::store::{Desk, Login, Store, StoreError};
 use crate::talent::Talents;
+use crate::task::Tasks;
+use crate::track::Tracks;
 use crate::trade::Trade;
 use crate::voucher::Tries;
 pub use belongings::Belongings;
@@ -546,6 +551,10 @@ pub struct Hotel {
     talents: Talents,
     /// The quests there are.
     quests: Arc<Quests>,
+    /// The tasks of the day.
+    tasks: Tasks,
+    /// The reward tracks.
+    tracks: Tracks,
     /// For how many seconds people have skated since that last counted for this.
     skated: HashMap<(i32, &'static str), i32>,
     /// When it is next counted how long everybody has been here.
@@ -692,6 +701,8 @@ impl Hotel {
                 &knowledge.catalogue,
             ),
             quests: Arc::new(knowledge.quests),
+            tasks: knowledge.tasks,
+            tracks: knowledge.tracks,
             catalogue: Arc::new(knowledge.catalogue),
             songs: Arc::new(knowledge.songs),
             playlists: Arc::default(),
@@ -1077,6 +1088,7 @@ impl Hotel {
             Request::Talent(request) => self.see_to_talents(id, &request, now),
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
+            Request::Track(request) => self.see_to_tracks(id, request, now),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),
             Request::Moderation(request) => self.look_after(id, request, now),
             Request::Housekeeping(request) => self.keep_house(id, request, now),

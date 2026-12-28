@@ -30,6 +30,7 @@ use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
 use super::talents::{self, TalentRequest};
+use super::tracks::{self, TrackRequest};
 use super::trade::TradeRequest;
 use super::wired::{self, WiredRequest};
 use crate::chat::{Said, Tone};
@@ -132,6 +133,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             activity::pause_after(header),
             talents::pause_after(header),
             promises::pause_after(header),
+            tracks::pause_after(header),
         ]),
     }
 }
@@ -294,6 +296,8 @@ pub enum Request {
     Promise(ItemId, PromiseWish),
     /// Something about quests.
     Quest(QuestRequest),
+    /// Something about reward tracks.
+    Track(TrackRequest),
     /// Something of the clubs.
     Club(ClubRequest),
     /// Something about money.
@@ -433,6 +437,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = TalentRequest::read(header, body)? {
         return Ok(Some(Request::Talent(request)));
+    }
+    if let Some(request) = TrackRequest::read(header, body)? {
+        return Ok(Some(Request::Track(request)));
     }
     if let Some(request) = QuestRequest::read(header, body)? {
         return Ok(Some(Request::Quest(request)));

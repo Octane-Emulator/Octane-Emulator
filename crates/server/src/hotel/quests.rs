@@ -46,6 +46,8 @@ impl Hotel {
             }
             QuestRequest::GoOn => self.go_on_quest(id, now),
             &QuestRequest::Reject(quest) => self.give_up_quest(id, quest, now),
+            QuestRequest::Tasks => self.tell_tasks(id, now),
+            &QuestRequest::ClaimTask(number) => self.claim_task(id, number, now),
             QuestRequest::RejectDaily => {
                 let tracked = self.tracked_quest(id).filter(|quest| quest.is_daily);
                 if let Some(quest) = tracked.map(|quest| quest.id) {
@@ -199,8 +201,20 @@ impl Hotel {
         }
     }
 
-    /// Somebody has done something that a quest may ask for. It counts if they are here, and on one that does.
+    /// Somebody has done something that there may be something for. It counts if they are here.
     pub(super) fn strive(&mut self, user: i32, goal: Goal, now: Moment) {
+        self.do_quest(user, goal, now);
+        self.strive_besides(user, goal, now);
+    }
+
+    /// The same where it is nothing that a quest asks for.
+    pub(super) fn strive_besides(&mut self, user: i32, goal: Goal, now: Moment) {
+        self.do_task(user, goal, now);
+        self.go_on_tracks(user, goal, now);
+    }
+
+    /// Somebody has done something that a quest may ask for. It counts if they are on one that does.
+    fn do_quest(&mut self, user: i32, goal: Goal, now: Moment) {
         let Some(&id) = self.connections.get(&user) else {
             return;
         };
@@ -289,6 +303,7 @@ impl Hotel {
             let shown = self.quests.show(&quest, pursuits, now.seconds());
             self.tell(id, packet::completed(&shown));
         }
+        self.strive_besides(user, Goal::CompleteQuest, now);
         if !quest.campaign.is_empty() && !quest.code.is_empty() {
             let name = format!("{}.{}", quest.campaign, quest.code);
             self.tell_friends_of(id, self.house.friends.tells_quests, |user| {

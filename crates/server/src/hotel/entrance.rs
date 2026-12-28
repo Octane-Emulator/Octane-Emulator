@@ -172,6 +172,8 @@ impl Hotel {
         self.hold_out_deal(id, now);
         self.tell(id, achievement::packet::levels(&self.achievements));
         self.tell_talents(id);
+        self.tell_tracks(id, false, now);
+        self.tell_tasks_at_the_door(id, now);
         self.tell_tracked_quest(id, now);
         if let Some(guest) = self.guest(id) {
             self.tell(id, invitation::count(guest.account.invitations));

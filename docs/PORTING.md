@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**344 of 719** headers a client may send are read.
+**356 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -27,7 +27,7 @@ for, such as wired, games and what happens by the clock.
 | catalog/marketplace | 0 | 17 | BuyItem, BuyMarketplaceTokens, BuyNftMarketplaceOffer, CancelAllOwnItems, ClearOwnHistory, GetPrivateMarketplaceOffers and 11 more |
 | catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
 | hotelview | 1 | 14 | GetIsBadgeRequestFulfilled, HotelViewClaimBadge, HotelViewData, HotelViewLandingRequest, HotelViewLandingResetVotes, HotelViewLandingSave and 7 more |
-| quests | 9 | 14 | ClaimDailyTask, ClaimRewardTrackPrize, GetDailyTasks, GetRewardTracks, PurchaseRewardTrackPremium |
+| quests | 14 | 14 |  |
 | guilds/forums | 12 | 12 |  |
 | guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
 | inventory | 5 | 10 | RequestInventoryBadgeDelete, RequestInventoryBadges, RequestInventoryItemsDelete, UnseenResetCategory, UnseenResetItems |
@@ -39,7 +39,7 @@ for, such as wired, games and what happens by the clock.
 | catalog/catalogadmin/studio | 0 | 7 | CatalogStudioDocumentApply, CatalogStudioDocumentDryRun, CatalogStudioExport, CatalogStudioLoadHistory, CatalogStudioOpenSession, CatalogStudioUndo and 1 more |
 | communitygoals | 0 | 7 | CommunityGoalVote, GetCommunityGoalEarnedPrizes, GetCommunityGoalHallOfFame, HotelViewConcurrentUsersButton, HotelViewRequestCommunityGoal, HotelViewRequestConcurrentUsers and 1 more |
 | handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |
-| quests/admin | 0 | 7 | DeleteRewardTrackEntity, GetRewardTrackAdminData, SaveRewardTrack, SaveRewardTrackPrize, SaveRewardTrackTask, SaveRewardTrackTexts and 1 more |
+| quests/admin | 7 | 7 |  |
 | rooms/bots | 5 | 7 | BotDialogueChoose, BotDialogueOpen |
 | soundboard | 0 | 7 | SoundboardCatalogReorder, SoundboardCatalogRequest, SoundboardCatalogUpsert, SoundboardPlay, SoundboardRequestSettings, SoundboardSaveVolume and 1 more |
 | camera | 0 | 6 | CameraPublishToWeb, CameraPurchase, CameraRoomPicture, CameraRoomThumbnail, PhotoCompetition, RequestCameraConfiguration |

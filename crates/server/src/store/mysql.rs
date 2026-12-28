@@ -1,6 +1,6 @@
 //! [`Store`] over the database the Java emulator uses.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use ::mysql::PooledConn;
 use polaris_game::furniture::wired::SharedId;
@@ -35,6 +35,7 @@ use crate::link::{Endpoint, Networks, table as link};
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
+use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen, table as promises};
 use crate::purse::{Booking, Verdict, table as money};
 use crate::quest::{self, Completion, Pursuit, Quest, table as quests};
@@ -43,10 +44,13 @@ use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
 use crate::room::{RoomRecord, Standing, table as rooms};
 use crate::shop::{
-    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
+    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
     table as shop, till,
 };
 use crate::talent::{Climb, Rewards, StoredLevel, table as talents};
+use crate::task::{Effort, OnDay, Task, table as tasks};
+use crate::track::edit::Edit;
+use crate::track::{Paid, Times, Track, table as tracks};
 use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
@@ -227,6 +231,70 @@ impl Store for MySqlStore {
 
     fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError> {
         quests::complete(&mut self.database.conn()?, done)
+    }
+
+    fn tasks(&self) -> Result<Vec<Task>, StoreError> {
+        tasks::all(&mut self.database.conn()?)
+    }
+
+    fn keep_task(&self, user: i32, at: OnDay, how: Effort, now: i64) -> Result<(), StoreError> {
+        tasks::keep(&mut self.database.conn()?, user, at, how, now)
+    }
+
+    fn claim_task(
+        &self,
+        present: &Present,
+        effort: (OnDay, Effort),
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        tasks::claim(&mut self.database.conn()?, present, effort, fauna, now)
+    }
+
+    fn tracks(&self) -> Result<Vec<Track>, StoreError> {
+        tracks::all(&mut self.database.conn()?)
+    }
+
+    fn prizes_taken(&self) -> Result<BTreeMap<(String, String), i32>, StoreError> {
+        tracks::taken(&mut self.database.conn()?)
+    }
+
+    fn keep_points(
+        &self,
+        user: i32,
+        track: &str,
+        points: i32,
+        has_paid: bool,
+    ) -> Result<(), StoreError> {
+        tracks::keep_points(&mut self.database.conn()?, user, track, points, has_paid)
+    }
+
+    fn keep_times(&self, user: i32, task: (&str, &str), times: Times) -> Result<(), StoreError> {
+        tracks::keep_times(&mut self.database.conn()?, user, task, times)
+    }
+
+    fn claim_prize(
+        &self,
+        present: &Present,
+        prize: (&str, &str),
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        tracks::claim(&mut self.database.conn()?, present, prize, fauna, now)
+    }
+
+    fn upgrade_track(
+        &self,
+        user: i32,
+        track: &str,
+        price: &[Booking],
+        points: i32,
+    ) -> Result<Paid, StoreError> {
+        tracks::upgrade(&mut self.database.conn()?, user, track, price, points)
+    }
+
+    fn edit_track(&self, edit: &Edit, now: i64) -> Result<bool, StoreError> {
+        tracks::edit(&mut self.database.conn()?, edit, now)
     }
 
     fn see_promise(&self, look: &Look) -> Result<Seen, StoreError> {

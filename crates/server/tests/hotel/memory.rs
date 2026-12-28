@@ -41,6 +41,7 @@ use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
+use polaris_server::prize::Present;
 use polaris_server::promise::{Kept, Look, Seen};
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::quest::{self, Completion, Pursuit, Quest};
@@ -54,6 +55,9 @@ use polaris_server::shop::{
 };
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::talent::{Climb, Rewards, StoredLevel};
+use polaris_server::task::{Effort, OnDay, Task};
+use polaris_server::track::edit::Edit;
+use polaris_server::track::{Paid, Times, Track};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
 use polaris_server::wired::{Remembered, RememberedTable};
@@ -62,6 +66,8 @@ use polaris_session::Ticket;
 use crate::achievement_memory::Achieved;
 use crate::promise_memory::Promises;
 use crate::quest_memory::Kept as KeptQuests;
+use crate::task_memory::Kept as KeptTasks;
+use crate::track_memory::Kept as KeptTracks;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
 #[derive(Debug, Default)]
@@ -74,6 +80,8 @@ pub(crate) struct Tables {
     /// What there is to achieve, and who has.
     pub(crate) promises: Promises,
     pub(crate) quests: KeptQuests,
+    pub(crate) tasks: KeptTasks,
+    pub(crate) tracks: KeptTracks,
     pub(crate) achieved: Achieved,
     /// What web pages ask about.
     pub(crate) reception: crate::reception_memory::Desk,
@@ -333,7 +341,7 @@ impl Tables {
         money.or_else(account).unwrap_or(0)
     }
 
-    fn hand_over(&mut self, order: &Order, good: &Good, receipt: &mut Receipt) {
+    pub(crate) fn hand_over(&mut self, order: &Order, good: &Good, receipt: &mut Receipt) {
         match good {
             Good::Furniture {
                 article,
@@ -600,6 +608,88 @@ impl Store for Memory {
     fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
         self.tables()?.quests.pursuits.insert((user, quest), how);
         Ok(())
+    }
+
+    fn tasks(&self) -> Result<Vec<Task>, StoreError> {
+        Ok(self.tables()?.tasks.all.clone())
+    }
+
+    fn keep_task(&self, user: i32, at: OnDay, how: Effort, _now: i64) -> Result<(), StoreError> {
+        self.tables()?.tasks.efforts.insert((user, at.1), how);
+        Ok(())
+    }
+
+    fn claim_task(
+        &self,
+        present: &Present,
+        (at, effort): (OnDay, Effort),
+        _fauna: &Fauna,
+        _now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        let mut tables = self.tables()?;
+        let receipt = tables.give(present);
+        if receipt.is_some() {
+            tables.tasks.efforts.insert((present.user, at.1), effort);
+        }
+        Ok(receipt)
+    }
+
+    fn tracks(&self) -> Result<Vec<Track>, StoreError> {
+        Ok(self.tables()?.tracks.all.clone())
+    }
+
+    fn prizes_taken(&self) -> Result<BTreeMap<(String, String), i32>, StoreError> {
+        Ok(self.tables()?.tracks.count_taken())
+    }
+
+    fn keep_points(
+        &self,
+        user: i32,
+        track: &str,
+        points: i32,
+        has_paid: bool,
+    ) -> Result<(), StoreError> {
+        let kept = (points, has_paid);
+        let mut tables = self.tables()?;
+        tables.tracks.points.insert((user, track.to_owned()), kept);
+        Ok(())
+    }
+
+    fn keep_times(
+        &self,
+        user: i32,
+        (_, task): (&str, &str),
+        times: Times,
+    ) -> Result<(), StoreError> {
+        self.tables()?
+            .tracks
+            .times
+            .insert((user, task.to_owned()), times);
+        Ok(())
+    }
+
+    fn claim_prize(
+        &self,
+        present: &Present,
+        prize: (&str, &str),
+        _fauna: &Fauna,
+        _now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        Ok(self.tables()?.claim_prize(present, prize))
+    }
+
+    fn upgrade_track(
+        &self,
+        user: i32,
+        track: &str,
+        price: &[Booking],
+        _points: i32,
+    ) -> Result<Paid, StoreError> {
+        Ok(self.tables()?.upgrade_track(user, track, price))
+    }
+
+    fn edit_track(&self, edit: &Edit, _now: i64) -> Result<bool, StoreError> {
+        Ok(self.tables()?.tracks.edit(edit))
     }
 
     fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError> {

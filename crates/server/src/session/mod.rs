@@ -28,6 +28,7 @@ mod request;
 mod screens;
 mod shop;
 mod talents;
+mod tracks;
 mod trade;
 mod wired;
 
@@ -65,6 +66,7 @@ pub use request::{ENTRY_BURST, PONG, Request};
 pub use screens::ScreenRequest;
 pub use shop::{ShopRequest, Wish, Wrap};
 pub use talents::TalentRequest;
+pub use tracks::TrackRequest;
 pub use trade::TradeRequest;
 pub use wired::WiredRequest;
 

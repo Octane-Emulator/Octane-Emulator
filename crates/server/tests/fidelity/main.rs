@@ -40,6 +40,8 @@ mod quests;
 mod regime;
 mod settings;
 mod talents;
+mod tasks;
+mod tracks;
 mod trade;
 mod variables;
 mod wired;

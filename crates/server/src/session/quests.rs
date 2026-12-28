@@ -11,6 +11,8 @@ const TRACKER: Header = Header::new(2750);
 const CANCEL_DAILY: Header = Header::new(3133);
 const LIST: Header = Header::new(3333);
 const ACCEPT: Header = Header::new(3604);
+const TASKS: Header = Header::new(4100);
+const CLAIM_TASK: Header = Header::new(4101);
 
 /// Something a client asks about quests.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +33,10 @@ pub enum QuestRequest {
     Reject(i32),
     /// Somebody does not want to be on the one of the day any more.
     RejectDaily,
+    /// It wants to show the tasks of the day.
+    Tasks,
+    /// Somebody wants the reward for the one that goes by this number.
+    ClaimTask(i32),
 }
 
 impl QuestRequest {
@@ -48,6 +54,8 @@ impl QuestRequest {
             TRACKER => Self::GoOn,
             REJECT => Self::Reject(body.read_i32()?),
             CANCEL_DAILY => Self::RejectDaily,
+            TASKS => Self::Tasks,
+            CLAIM_TASK => Self::ClaimTask(body.read_i32()?),
             _ => return Ok(None),
         }))
     }

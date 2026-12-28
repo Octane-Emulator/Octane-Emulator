@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 840 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1017 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1045 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -848,9 +848,43 @@ and a hopper never; a drink from furniture that gives one to whoever is beside i
 
 The packets are held to what the emulator's own manager answers, for people who are at different points. What counts was read from the Java and tested.
 
-Not here yet: the tasks of the day (`DailyTask`), tracks with rewards and the window to change those; what counts for things that are not
+Not here yet: what counts for things that are not
 here themselves, which are dancing, waving, respect between people, changing one's motto, looks and badges, habbicons, pictures, and what
 is put down from the builders' club; the boxes and variables of wired for quests; and reading quests again while the hotel is open.
+
+## Tasks of the day and reward tracks
+
+Both hear of the same goals as quests, in `Hotel::strive`, and everything of them counts at once, whether somebody has asked for it or not.
+[`task/`](../crates/server/src/task/mod.rs) has the tasks of a day, which start over at midnight in Greenwich, and
+[`track/`](../crates/server/src/track/mod.rs) the tracks, on which tasks earn points and points are good for prizes. What there is for
+either is a [`Reward`](../crates/server/src/prize/mod.rs): money, a badge, furniture, a bot or a pet.
+
+**A task of an earlier day can be taken the reward of for a week.** Clients know tasks by a number, so such a one goes by a number that says the day as well.
+
+**A level of a track is paid for once.** Beside how often somebody has done a task it is kept what the most of that was, which is what levels go
+by, since wired can set the first back. Whoever pays for more of a track gets what there is at once, what they have missed of
+the levels for those who pay, and more for each level from then on. That is what they have done by the time it is paid for, so what they do meanwhile is not lost.
+
+**A prize is given in one transaction** with writing down that it was taken. The hotel remembers it at once, so nobody can ask for it twice, and
+forgets it again when it could not be given.
+
+Staff with `acc_rewardtrack` change tracks in a window of the client. `track/edit.rs` says what may be changed to what, in the emulator's words. After
+each change the tracks are read again and everybody is shown them. A task that is about something else from then on starts over for all,
+and what is taken away is forgotten by all. `:reloadrewards` reads the tracks again and `:rewardpoints` gives points or takes them.
+
+| | The emulator | Here |
+|---|---|---|
+| The reward for a task or a prize | is given beside writing down that it was taken, and that is set right when it fails | both are done or neither |
+| More of a track | is paid for first, and then written down | both are done or neither |
+| Tasks of earlier days | are shown in the order of a hash set | are by their days, then their numbers |
+| How far people are on tracks, when those are read again | is read again as well | is what the hotel knows, but for what was taken away |
+| How far somebody is cannot be read | nothing counts, and the window is empty | they do not get in, as with the rest of their account |
+| Furniture that is looked for, when there are more than thirty pieces | is any thirty of them | is those with the lowest numbers |
+
+The packets are held to what the emulator's own managers answer, with each kind of reward there is and for people who are at different points.
+
+Not here yet: rewards that are habbicons, which are shown and cannot be taken; giving points from outside the hotel, which waits for its remote control;
+and the boxes and variables of wired for tasks and tracks.
 
 ## Looking after the hotel
 

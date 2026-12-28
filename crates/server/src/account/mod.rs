@@ -20,6 +20,8 @@ use crate::navigator::Personal;
 use crate::purse::Purse;
 use crate::quest::Pursuits;
 use crate::talent::Standing;
+use crate::task::Efforts;
+use crate::track::Journeys;
 pub use rank::{Allowance, Grant, Rank};
 pub use ranks::Ranks;
 
@@ -77,6 +79,10 @@ pub struct Account {
     pub talents: Standing,
     /// How far they are with quests.
     pub quests: Pursuits,
+    /// How far they are with the tasks of the day.
+    pub efforts: Efforts,
+    /// How far they are on reward tracks.
+    pub journeys: Journeys,
     /// Their respects.
     pub respect: Respect,
     /// When they first came to the hotel, in seconds since 1970.

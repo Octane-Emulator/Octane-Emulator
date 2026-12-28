@@ -12,7 +12,7 @@ use polaris_protocol::{Packet, WriteError};
 
 use super::entrance::key;
 use super::talents::Climbed;
-use super::{Hotel, Message, Moment, promises, quests};
+use super::{Hotel, Message, Moment, promises, quests, tasks, tracks};
 use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Advance, Badge, Due, packet};
 use crate::friend::packet as friend_packet;
@@ -39,6 +39,10 @@ pub enum News {
     Promise(promises::News),
     /// Somebody was to be rewarded for a quest.
     Quest(quests::Completed),
+    /// Somebody was to be rewarded for a task of the day.
+    Task(tasks::Claimed),
+    /// Something is known about a reward track.
+    Track(tracks::News),
 }
 
 /// Somebody was to get further.
@@ -167,6 +171,8 @@ impl Hotel {
             News::Climbed(climbed) => self.climbed(climbed, now),
             News::Promise(news) => self.promises_moved(news, now),
             News::Quest(completed) => self.quest_completed(completed, now),
+            News::Task(claimed) => self.task_claimed(claimed, now),
+            News::Track(news) => self.tracks_moved(news, now),
         }
     }
 

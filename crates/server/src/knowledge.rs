@@ -19,6 +19,8 @@ use crate::quest::Quests;
 use crate::shop::Assortment;
 use crate::store::{Store, StoreError};
 use crate::talent::StoredLevel;
+use crate::task::Tasks;
+use crate::track::{Track, Tracks};
 
 /// Everything the hotel has to know before anybody comes in.
 #[derive(Debug, Default)]
@@ -35,6 +37,10 @@ pub struct Knowledge {
     pub talents: Vec<StoredLevel>,
     /// The quests there are.
     pub quests: Quests,
+    /// The tasks of the day.
+    pub tasks: Tasks,
+    /// The reward tracks.
+    pub tracks: Tracks,
     /// The words it does not want to read.
     pub words: Vec<Word>,
     /// The speech bubbles it has listed.
@@ -73,6 +79,8 @@ impl Knowledge {
             achievements: store.achievements()?.into_iter().collect(),
             talents: store.talents()?,
             quests: store.quests()?.into_iter().collect(),
+            tasks: store.tasks()?.into_iter().collect(),
+            tracks: store.tracks()?.into_iter().collect(),
             words: store.words()?,
             bubbles: store.bubbles()?,
             texts: Texts(store.texts()?),
@@ -111,6 +119,8 @@ pub enum Subject {
     GuildParts,
     /// What there is to achieve.
     Achievements,
+    /// The reward tracks.
+    Tracks,
 }
 
 /// What came of reading it again.
@@ -136,6 +146,8 @@ pub enum Lesson {
     GuildParts(Parts),
     /// What there is to achieve, and what people become by that.
     Achievements(Achievements, Vec<StoredLevel>),
+    /// The reward tracks.
+    Tracks(Vec<Track>),
 }
 
 impl Subject {
@@ -158,6 +170,7 @@ impl Subject {
                 let achievements = store.achievements()?.into_iter().collect();
                 Lesson::Achievements(achievements, store.talents()?)
             }
+            Self::Tracks => Lesson::Tracks(store.tracks()?),
             Self::Assortment => Lesson::Assortment(Box::new(store.assortment()?)),
         })
     }

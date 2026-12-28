@@ -65,6 +65,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   drinks, and "use a teleporter" not for an arrow in the same room. Search for every place that names the goal, and test those that
   do not count too.
 
+- **Give the emulator what cannot be read as well.** A habbicon without a number is sent without a picture and not with the one it was given,
+  which nobody saw until its own class was asked about each kind of reward, the broken ones too.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

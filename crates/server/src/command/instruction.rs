@@ -49,6 +49,7 @@ pub enum Verb {
     Push,
     Redeem,
     ReloadRoom,
+    TrackPoints,
     RoomAlert,
     RoomCredits,
     RoomDance,
@@ -89,6 +90,7 @@ pub enum Verb {
     UpdateNavigator,
     UpdatePermissions,
     UpdatePetData,
+    UpdateTracks,
     UpdateTexts,
     UpdateWordFilter,
     UpdatePlaylists,
@@ -141,7 +143,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 92] = [
+pub(super) static ALL: [Instruction; 94] = [
     anybody(
         Verb::About,
         None,
@@ -348,6 +350,12 @@ pub(super) static ALL: [Instruction; 92] = [
         "ReloadRoomCommand"
     ),
     permitted!(
+        TrackPoints,
+        "cmd_reward_points",
+        "rewardpoints;rtpoints",
+        "RewardTrackPointsCommand"
+    ),
+    permitted!(
         RoomAlert,
         "cmd_roomalert",
         "roomalert;room_alert;ra",
@@ -518,6 +526,12 @@ pub(super) static ALL: [Instruction; 92] = [
         "cmd_update_pet_data",
         "update_pet_data;update_petdata",
         "UpdatePetDataCommand"
+    ),
+    permitted!(
+        UpdateTracks,
+        "cmd_update_reward_tracks",
+        "reloadrewards;updaterewards;update_reward_tracks",
+        "UpdateRewardTracksCommand"
     ),
     permitted!(
         UpdateTexts,

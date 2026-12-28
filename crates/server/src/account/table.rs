@@ -24,6 +24,8 @@ use crate::quest::{Pursuits, table as quests};
 use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
 use crate::talent::Standing;
+use crate::task::{Efforts, table as tasks};
+use crate::track::{Journeys, table as tracks};
 
 type Conn = Prepared<PooledConn>;
 
@@ -147,6 +149,8 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
             ),
         )?,
         quests: quests::of(conn, user)?,
+        efforts: tasks::of(conn, user)?,
+        journeys: tracks::of(conn, user)?,
         sanctions: moderation::sanctions(conn, user)?,
     };
     account(&mut row, known).map(Some)
@@ -290,6 +294,8 @@ struct Known {
     guilds: (Vec<i32>, i32),
     progress: Progress,
     quests: Pursuits,
+    efforts: Efforts,
+    journeys: Journeys,
     /// What was done to them.
     sanctions: Vec<Sanction>,
 }
@@ -308,6 +314,8 @@ fn account(
         guilds: (guilds, invitations),
         progress,
         quests,
+        efforts,
+        journeys,
         sanctions,
     }: Known,
 ) -> Result<Account, StoreError> {
@@ -348,6 +356,8 @@ fn account(
         achievement_score: row.get("achievement_score")?,
         progress,
         quests,
+        efforts,
+        journeys,
         talents: Standing {
             citizen: row.get("talent_track_citizenship_level")?,
             helper: row.get("talent_track_helpers_level")?,

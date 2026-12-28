@@ -1820,3 +1820,112 @@ CREATE TABLE `users_quests` (
   `completed_at` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`user_id`,`quest_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `daily_tasks` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(64) NOT NULL,
+  `goal_type` varchar(32) NOT NULL,
+  `goal_data` varchar(255) NOT NULL DEFAULT '',
+  `required_repeats` int(11) NOT NULL DEFAULT 1,
+  `is_bonus` tinyint(1) NOT NULL DEFAULT 0,
+  `reward_type` varchar(32) NOT NULL DEFAULT 'duckets',
+  `reward_extra` varchar(255) NOT NULL DEFAULT '',
+  `reward_amount` int(11) NOT NULL DEFAULT 0,
+  `catalog_name` varchar(64) NOT NULL DEFAULT '',
+  `image_version` varchar(16) NOT NULL DEFAULT '1',
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_daily_tasks_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_daily_tasks` (
+  `user_id` int(11) NOT NULL,
+  `task_id` int(11) NOT NULL,
+  `task_day` date NOT NULL,
+  `repeats` int(11) NOT NULL DEFAULT 0,
+  `status` tinyint(4) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`task_id`,`task_day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_tracks` (
+  `id` varchar(64) NOT NULL,
+  `theme` varchar(64) NOT NULL DEFAULT 'blue',
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `starts_at` int(11) NOT NULL DEFAULT 0,
+  `ends_at` int(11) NOT NULL DEFAULT 0,
+  `has_premium` tinyint(1) NOT NULL DEFAULT 0,
+  `premium_task_points_boost` double NOT NULL DEFAULT 0,
+  `premium_instant_points` int(11) NOT NULL DEFAULT 0,
+  `premium_cost_diamonds` int(11) NOT NULL DEFAULT 0,
+  `premium_cost_credits` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `created_ms` bigint(20) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_track_tasks` (
+  `track_id` varchar(64) NOT NULL,
+  `id` varchar(64) NOT NULL,
+  `action_type` varchar(64) NOT NULL,
+  `parameter` varchar(255) NOT NULL DEFAULT '',
+  `premium` tinyint(1) NOT NULL DEFAULT 0,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`track_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_track_task_levels` (
+  `track_id` varchar(64) NOT NULL,
+  `task_id` varchar(64) NOT NULL,
+  `level` int(11) NOT NULL,
+  `required_count` int(11) NOT NULL DEFAULT 1,
+  `points_reward` int(11) NOT NULL DEFAULT 0,
+  `premium` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`track_id`,`task_id`,`level`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_track_prizes` (
+  `track_id` varchar(64) NOT NULL,
+  `id` varchar(64) NOT NULL,
+  `required_points` int(11) NOT NULL DEFAULT 0,
+  `product_item_type_id` int(11) NOT NULL DEFAULT 0,
+  `reward_type` varchar(32) NOT NULL DEFAULT 'duckets',
+  `extra_params` varchar(255) NOT NULL DEFAULT '',
+  `reward_amount` int(11) NOT NULL DEFAULT 0,
+  `premium` tinyint(1) NOT NULL DEFAULT 0,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`track_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_track_texts` (
+  `track_id` varchar(64) NOT NULL,
+  `text_key` varchar(128) NOT NULL,
+  `value` varchar(1000) NOT NULL DEFAULT '',
+  PRIMARY KEY (`track_id`,`text_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_reward_tracks` (
+  `user_id` int(11) NOT NULL,
+  `track_id` varchar(64) NOT NULL,
+  `points` int(11) NOT NULL DEFAULT 0,
+  `premium` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`track_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_reward_track_tasks` (
+  `user_id` int(11) NOT NULL,
+  `track_id` varchar(64) NOT NULL,
+  `task_id` varchar(64) NOT NULL,
+  `progress_count` int(11) NOT NULL DEFAULT 0,
+  `peak_count` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`track_id`,`task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_reward_track_prizes` (
+  `user_id` int(11) NOT NULL,
+  `track_id` varchar(64) NOT NULL,
+  `prize_id` varchar(64) NOT NULL,
+  `claimed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`track_id`,`prize_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -11,7 +11,7 @@ mod columns;
 mod desk;
 mod mysql;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 
 use polaris_game::furniture::wired::SharedId;
@@ -49,6 +49,7 @@ use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
+use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booking, Verdict};
 use crate::quest::{self, Completion, Pursuit, Quest};
@@ -57,9 +58,12 @@ use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing};
 use crate::shop::{
-    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
+    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
 };
 use crate::talent::{Climb, Rewards, StoredLevel};
+use crate::task::{Effort, OnDay, Task};
+use crate::track::edit::Edit;
+use crate::track::{Paid, Times, Track};
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 use crate::wired::{Remembered, RememberedTable};
@@ -227,6 +231,102 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it. Nothing is changed then either.
     fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError>;
+
+    /// The tasks of the day there are.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn tasks(&self) -> Result<Vec<Task>, StoreError>;
+
+    /// Writes down how far a user is with a task of some day.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_task(&self, user: i32, at: OnDay, how: Effort, now: i64) -> Result<(), StoreError>;
+
+    /// Writes down that somebody has taken the reward for a task, and gives it to them. `None` when they cannot have it.
+    /// Nothing is changed then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then either.
+    fn claim_task(
+        &self,
+        present: &Present,
+        effort: (OnDay, Effort),
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError>;
+
+    /// The reward tracks there are, those that are not on as well.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn tracks(&self) -> Result<Vec<Track>, StoreError>;
+
+    /// How many people have taken each prize, by its track and what it goes by there.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn prizes_taken(&self) -> Result<BTreeMap<(String, String), i32>, StoreError>;
+
+    /// Writes down how many points a user has on a track, and whether they have paid for more of it. Nobody loses that.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_points(
+        &self,
+        user: i32,
+        track: &str,
+        points: i32,
+        has_paid: bool,
+    ) -> Result<(), StoreError>;
+
+    /// Writes down how often a user has done a task of a track.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_times(&self, user: i32, task: (&str, &str), times: Times) -> Result<(), StoreError>;
+
+    /// Gives somebody a prize of a track. `None` when they have had it, or cannot have it. Nothing is changed then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then either.
+    fn claim_prize(
+        &self,
+        present: &Present,
+        prize: (&str, &str),
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError>;
+
+    /// Takes what more of a track costs from somebody and lets them have it, with these points for it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn upgrade_track(
+        &self,
+        user: i32,
+        track: &str,
+        price: &[Booking],
+        points: i32,
+    ) -> Result<Paid, StoreError>;
+
+    /// Changes something about a track, at this time in thousandths of a second. Says whether a task is another one from now
+    /// on. What people have done for the one before is forgotten then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn edit_track(&self, edit: &Edit, now: i64) -> Result<bool, StoreError>;
 
     /// Has what was done for somebody who is away wait for them.
     ///

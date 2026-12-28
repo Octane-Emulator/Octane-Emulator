@@ -211,6 +211,7 @@ impl Hotel {
             Verb::MassCredits => self.give_to_all(by, Kind::Credits, Crowd::Hotel, typed),
             Verb::MassDuckets => self.give_to_all(by, Kind::Duckets, Crowd::Hotel, typed),
             Verb::MassPoints => self.give_to_all(by, Kind::Points, Crowd::Hotel, typed),
+            Verb::TrackPoints => self.give_track_points(by, typed, now),
             Verb::Pay => self.pay_somebody(by, typed),
             Verb::Redeem => self.exchange_all(by.id),
 
@@ -234,6 +235,7 @@ impl Hotel {
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),
+            Verb::UpdateTracks => self.learn(by, Subject::Tracks),
             Verb::UpdateTexts => self.learn(by, Subject::Texts),
             Verb::UpdateWordFilter => self.learn(by, Subject::Words),
             Verb::Maintenance => self.type_maintenance(by.id, typed, now),
@@ -294,7 +296,7 @@ impl Hotel {
     }
 
     /// Tells whoever has typed something a text of the hotel, in a bubble only they see.
-    fn answer(&self, by: &Typist, text: &str, otherwise: &str) {
+    pub(in crate::hotel) fn answer(&self, by: &Typist, text: &str, otherwise: &str) {
         self.notify(by.id, self.texts.say(text, otherwise));
     }
 

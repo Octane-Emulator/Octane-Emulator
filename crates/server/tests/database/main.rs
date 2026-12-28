@@ -43,6 +43,8 @@ mod settings;
 mod shop;
 mod tables;
 mod talents;
+mod tasks;
+mod tracks;
 mod trading;
 mod wired;
 

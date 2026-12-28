@@ -20,6 +20,8 @@ use crate::purse::Purse;
 use crate::quest::Pursuits;
 use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
 use crate::talent::Standing;
+use crate::task::Efforts;
+use crate::track::Journeys;
 
 /// Somebody called `user-<id>`.
 #[must_use]
@@ -61,6 +63,8 @@ pub fn account(id: i32) -> Account {
         achievement_score: 0,
         progress: Progress::default(),
         quests: Pursuits::default(),
+        efforts: Efforts::default(),
+        journeys: Journeys::default(),
         talents: Standing::default(),
         respect: Respect::default(),
         joined: 0,

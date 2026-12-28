@@ -212,6 +212,8 @@ pub struct House {
     pub furniture_hears: i32,
     /// What is settled about what counts for people in rooms.
     pub feats: FeatRules,
+    /// For how many seconds the prizes of a reward track can be taken after its end.
+    pub tracks_grace: i64,
     /// What it counts for to be in the club.
     pub club_achievement: String,
     /// The equipment to work out on, by name, on which one faces whichever way one likes.
@@ -374,8 +376,14 @@ impl House {
                 favourites: settings.number("hotel.rooms.max.favorite", 30),
             },
             friends: friends(settings),
+            tracks_grace: tracks_grace(settings),
         }
     }
+}
+
+fn tracks_grace(settings: &Settings) -> i64 {
+    let days: i32 = settings.number("hotel.rewardtrack.claim.grace.days", 7);
+    i64::from(days.max(0)).saturating_mul(86_400)
 }
 
 fn friends(settings: &Settings) -> FriendCare {
