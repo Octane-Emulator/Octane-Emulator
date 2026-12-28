@@ -2509,3 +2509,49 @@ CREATE TABLE `users_wired_earnings` (
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`user_id`,`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `hot_looks` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `gender` char(1) NOT NULL DEFAULT 'M',
+  `figure` varchar(255) NOT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  KEY `gender_enabled` (`gender`,`enabled`,`sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_discord_settings` (
+  `user_id` int(11) NOT NULL,
+  `preference_version` int(11) NOT NULL DEFAULT 0,
+  `show_habbo` enum('0','1') NOT NULL DEFAULT '1',
+  `share_activity` enum('0','1') NOT NULL DEFAULT '1',
+  `hide_in_hidden_rooms` enum('0','1') NOT NULL DEFAULT '1',
+  `allow_joining` enum('0','1') NOT NULL DEFAULT '1',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `special_items_free_claims` (
+  `claim_id` varchar(64) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`claim_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `special_items_free_claim_choices` (
+  `claim_id` varchar(64) NOT NULL,
+  `choice` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `pet_type` int(11) NOT NULL DEFAULT -1,
+  `pet_breed` int(11) NOT NULL DEFAULT 0,
+  `pet_name` varchar(32) NOT NULL DEFAULT '',
+  `badge_code` varchar(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (`claim_id`,`choice`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_special_item_claims` (
+  `user_id` int(11) NOT NULL,
+  `claim_id` varchar(64) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `claimed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`claim_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

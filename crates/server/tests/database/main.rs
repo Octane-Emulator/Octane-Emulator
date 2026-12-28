@@ -67,6 +67,7 @@ mod settings;
 mod shop;
 mod soundboard;
 mod soundboard_golden;
+mod sundry;
 mod tables;
 mod talents;
 mod tasks;

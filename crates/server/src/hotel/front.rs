@@ -23,7 +23,7 @@ use crate::shop::{Good, Receipt, notice};
 use crate::store::{Store, StoreError};
 
 /// The key at the desk for what is in front.
-const FRONT: u64 = u64::MAX - 5;
+pub(super) const FRONT: u64 = u64::MAX - 5;
 /// How long the hotel waits for others to choose before it shows everybody what has been chosen.
 const BETWEEN_COUNTS: Duration = Duration::from_secs(1);
 /// How long it goes by who has done best, and by the news.

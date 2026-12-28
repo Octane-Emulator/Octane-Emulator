@@ -118,3 +118,5 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   that are asked from the source (`javac -sourcepath … -Xprefer:source`), into a folder of their own.
 - **Say what was compared.** "Read from the Java and tested" is less than "compared with the emulator's own classes", and
   neither is "tried in a client". Write down which it is.
+- **A map can be copied into one of another kind.** The emulator builds its shop pages in a `HashMap` and then moves them to a fastutil map, so what is
+  linked in one order is gone through in another. Look at which map is read, not at which one is filled.

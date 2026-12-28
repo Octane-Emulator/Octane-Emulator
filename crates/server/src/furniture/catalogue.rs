@@ -233,6 +233,14 @@ impl Catalogue {
         self.pieces.get(self.names.get(&name.to_lowercase())?)
     }
 
+    /// The first piece of this sort that is drawn like this.
+    pub(crate) fn drawn_as(&self, sprite: i32, sort: Sort) -> Option<&Article> {
+        let alike = self.pieces.values().filter(|article| {
+            sprite > 0 && article.definition.sprite == sprite && article.sort == sort
+        });
+        alike.min_by_key(|article| article.definition.id)
+    }
+
     /// The number of the first piece whose name begins like this.
     pub(crate) fn first_like(&self, start: &str) -> Option<i32> {
         let alike = self.pieces.values().map(|article| &article.definition);

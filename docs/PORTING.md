@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**546 of 719** headers a client may send are read.
+**566 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -15,12 +15,12 @@ for, such as wired, games and what happens by the clock.
 | wired | 16 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredApplySetConditions, WiredArrayInspectionRequest, WiredArrayInspectionUpdate and 27 more |
 | users | 45 | 45 |  |
 | housekeeping | 34 | 34 |  |
-| guilds | 32 | 33 | GetUserGuildBadgesMessage |
+| guilds | 33 | 33 |  |
 | modtool | 33 | 33 |  |
 | catalog | 26 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount |
 | navigator | 28 | 29 | RoomNetworkOpenConnection |
 | rooms/users | 25 | 26 | ClickUser |
-| friends | 24 | 25 | RequestFriends |
+| friends | 25 | 25 |  |
 | rooms | 25 | 25 |  |
 | collectibles | 23 | 23 |  |
 | rooms/pets | 14 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, PetSupplement, PetSupplement, StopBreeding and 1 more |
@@ -30,7 +30,7 @@ for, such as wired, games and what happens by the clock.
 | quests | 14 | 14 |  |
 | guilds/forums | 12 | 12 |  |
 | guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
-| inventory | 8 | 10 | RequestInventoryBadgeDelete, RequestInventoryItemsDelete |
+| inventory | 10 | 10 |  |
 | furnieditor | 0 | 9 | FurniEditorBySprite, FurniEditorDelete, FurniEditorDetail, FurniEditorImportText, FurniEditorInteractions, FurniEditorRevertFurnidata and 3 more |
 | trading | 9 | 9 |  |
 | gamecenter | 0 | 8 | GameCenter, GameCenterCheckDirectoryStatus, GameCenterJoinGame, GameCenterLeaveGame, GameCenterLoadGame, GameCenterRequestAccountStatus and 2 more |
@@ -65,20 +65,20 @@ for, such as wired, games and what happens by the clock.
 | rooms/items/youtube | 3 | 3 |  |
 | rooms/youtube | 0 | 3 | YouTubeRoomPlay, YouTubeRoomSettings, YouTubeRoomWatching |
 | unknown | 2 | 3 | UnknownEvent1 |
-| ambassadors | 0 | 2 | AmbassadorAlertCommand, AmbassadorVisitCommand |
-| catalog/specialitems | 0 | 2 | ClaimFreeProduct, RequestHasClaimedProduct |
-| discord | 0 | 2 | GetDiscordPreferences, UpdateDiscordPreferences |
+| ambassadors | 2 | 2 |  |
+| catalog/specialitems | 2 | 2 |  |
+| discord | 2 | 2 |  |
 | events/calendar | 2 | 2 |  |
-| hotelway | 0 | 2 | GetQuizQuestions, PostQuizAnswers |
-| inventory/furni | 0 | 2 | GetFurniRooms, PickUpFurniFromRoom |
+| hotelway | 2 | 2 |  |
+| inventory/furni | 2 | 2 |  |
 | rooms/raidprotection | 0 | 2 | GetRaidProtectionSettings, SaveRaidProtectionSettings |
 | translation | 0 | 2 | TranslationLanguagesRequest, TranslationTextRequest |
-| users/namechange | 0 | 2 | BuyNameChange, GetNameChangeOffer |
+| users/namechange | 2 | 2 |  |
 | achievements | 1 | 1 |  |
-| hotlooks | 0 | 1 | GetHotLooks |
-| notifications | 0 | 1 | ActivateNotifications |
+| hotlooks | 1 | 1 |  |
+| notifications | 1 | 1 |  |
 | plugins | 0 | 1 | PluginChannelAction |
-| rarevalues | 0 | 1 | RequestRareValues |
+| rarevalues | 1 | 1 |  |
 | rooms/items/lovelock | 1 | 1 |  |
-| selfdonation | 0 | 1 | SelfDonation |
+| selfdonation | 1 | 1 |  |
 | users/firstlogin | 1 | 1 |  |

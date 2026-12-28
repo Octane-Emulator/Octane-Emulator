@@ -105,7 +105,8 @@ pub enum Good {
 
 impl Good {
     /// A copy of a piece in some state, whatever else the shop would make of it.
-    pub(crate) const fn piece(article: i32, state: String) -> Self {
+    #[must_use]
+    pub const fn piece(article: i32, state: String) -> Self {
         Self::Furniture {
             article,
             state,

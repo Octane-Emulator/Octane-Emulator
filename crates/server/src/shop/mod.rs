@@ -490,6 +490,20 @@ impl Shop {
         all.into_iter().find(|offer| offer.record.finds == number)
     }
 
+    /// Everything on the pages, in the order the emulator goes through it.
+    pub(crate) fn on_pages(&self) -> impl Iterator<Item = &Offer> {
+        let shelves = &self.normal;
+        let pages = shelves.order.iter().filter_map(|id| shelves.pages.get(id));
+        let offers = pages.flat_map(|page| &page.unsorted);
+        offers.filter_map(|id| shelves.offers.get(id))
+    }
+
+    /// Whether a piece is sold with a number on it.
+    pub(crate) fn sells_numbered(&self, article: i32) -> bool {
+        self.on_pages()
+            .any(|offer| offer.is_limited() && offer.articles.contains(&article))
+    }
+
     /// Whether there is an end to an offer, and it has been reached.
     #[must_use]
     pub fn is_sold_out(&self, offer: &Offer) -> bool {
@@ -654,7 +668,10 @@ impl Shelves {
             sort(&mut sold, care);
             page.offers = sold.iter().map(|offer| offer.record.id).collect();
         }
-        shelves.order = order;
+        // Once they are up they are in a map of another kind.
+        let mut up = Slots::default();
+        up.put_all(&order);
+        shelves.order = up.all();
         shelves
     }
 

@@ -871,6 +871,12 @@ impl Hotel {
         self.open.contains_key(&room)
     }
 
+    /// Whether a room is about to open or to close, so that nobody can say for sure what is in it.
+    pub(super) fn is_between(&self, room: i32) -> bool {
+        let closes = |open: &OpenRoom| open.closing.is_some();
+        self.openings.contains_key(&room) || self.open.get(&room).is_some_and(closes)
+    }
+
     /// Notes what an open room is listed under now.
     pub(super) fn reclassify(&mut self, room: i32, category: i32) {
         if let Some(open) = self.open.get_mut(&room) {

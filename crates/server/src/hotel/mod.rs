@@ -83,6 +83,7 @@ mod screens;
 mod settings;
 mod shop;
 mod soundboard;
+mod sundry;
 mod talents;
 mod tasks;
 mod teleporters;
@@ -651,6 +652,7 @@ pub struct Hotel {
     callers: mentions::Callers,
     /// What people see who are in no room.
     lobby: front::Lobby,
+    sundry: sundry::Sundry,
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, Visit>,
@@ -806,6 +808,7 @@ impl Hotel {
             connections: HashMap::new(),
             names: HashMap::new(),
             callers: mentions::Callers::default(),
+            sundry: sundry::Sundry::default(),
             lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
             visits: HashMap::new(),
             open: HashMap::new(),
@@ -1177,6 +1180,7 @@ impl Hotel {
             Request::Mention(request) => self.look_up_mentions(id, request, now),
             Request::Front(request) => self.attend_front(id, request, now),
             Request::Earnings(request) => self.attend_earnings(id, request, now),
+            Request::Sundry(request) => self.attend_sundry(id, request, now),
             Request::Calendar(request) => self.attend_calendar(id, request, now),
             Request::Newcomer(request) => self.help_newcomer(id, request, now),
             Request::Profile(request) => self.look_at(id, request),

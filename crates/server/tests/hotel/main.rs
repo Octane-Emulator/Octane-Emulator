@@ -116,6 +116,8 @@ mod screens;
 mod settings;
 mod shop;
 mod soundboard;
+mod sundry;
+mod sundry_memory;
 mod task_memory;
 mod tasks;
 mod track_memory;

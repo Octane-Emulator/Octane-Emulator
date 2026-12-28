@@ -92,6 +92,7 @@ pub mod session;
 pub mod shop;
 pub mod soundboard;
 pub mod store;
+pub mod sundry;
 pub mod talent;
 pub mod task;
 pub mod track;

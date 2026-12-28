@@ -55,6 +55,7 @@ mod regime;
 mod screen;
 mod settings;
 mod soundboard;
+mod sundry;
 mod talents;
 mod tasks;
 mod tracks;

@@ -16,6 +16,7 @@ const PARCEL: Header = Header::new(2380);
 const GROWN_UP: Header = Header::new(859);
 const TRICKS: Header = Header::new(1164);
 const PLEASED: Header = Header::new(1907);
+const BOUGHT: Header = Header::new(1111);
 const ADDED: Header = Header::new(2101);
 const LEARNT: Header = Header::new(2156);
 const SCRATCHED: Header = Header::new(2788);
@@ -181,6 +182,18 @@ pub fn added(pet: &Pet) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(ADDED);
     write_kept(&mut packet, pet)?;
     packet.write_bool(false);
+    Packet::seal(packet)
+}
+
+/// Somebody has bought a pet, or been given one, which the client says out loud.
+///
+/// # Errors
+///
+/// [`WriteError`] when it has a name too long to send.
+pub fn bought(pet: &Pet, is_gift: bool) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(BOUGHT);
+    packet.write_bool(is_gift);
+    write_kept(&mut packet, pet)?;
     Packet::seal(packet)
 }
 

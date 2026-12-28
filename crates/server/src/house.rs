@@ -57,6 +57,7 @@ use crate::room::drawing::Bounds;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
 use crate::soundboard::{FolderCare, LONGEST_PAUSE};
+use crate::sundry::SundryCare;
 use crate::trade::TradeCare;
 use crate::video::YouTube;
 use crate::wheel::WheelCare;
@@ -220,6 +221,8 @@ pub struct House {
     pub front: Box<FrontCare>,
     /// The window in which people collect what they have earned.
     pub earnings: Arc<EarningsCare>,
+    /// Small things that have little to do with each other.
+    pub sundry: SundryCare,
     /// The calendar with doors.
     pub calendar: CalendarCare,
     /// What clients are told of how things are here when they come in.
@@ -420,6 +423,7 @@ impl House {
             mentions: MentionCare::read(settings),
             front: Box::new(FrontCare::read(settings)),
             earnings: Arc::new(EarningsCare::read(settings)),
+            sundry: SundryCare::read(settings),
             calendar: CalendarCare::read(settings),
             customs: Customs::read(settings),
             furniture: furniture_limits(settings),
