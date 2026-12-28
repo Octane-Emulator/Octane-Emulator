@@ -207,23 +207,23 @@ impl<C: Client> Room<C> {
         if is_not_for_riders && self.rides(visit) {
             return;
         }
-        let now = self.wired.now();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
         let was = (visitor.is_seated(), visitor.is_lying());
         let told = visitor.obey(order, &mut self.ground);
         // Wired takes no notice of somebody lying down on the floor.
-        match (was, (visitor.is_seated(), visitor.is_lying())) {
-            ((false, _), (true, _)) => visitor.lately = Some((Action::Sit, now)),
-            ((true, _) | (_, true), (false, false)) => {
-                visitor.lately = Some((Action::Stand, now));
-            }
-            _ => {}
-        }
+        let acted = match (was, (visitor.is_seated(), visitor.is_lying())) {
+            ((false, _), (true, _)) => Some(Action::Sit),
+            ((true, _) | (_, true), (false, false)) => Some(Action::Stand),
+            _ => None,
+        };
         let has_no_way = visitor.unit.path().count() <= 1;
         for packet in told {
             self.tell(packet);
+        }
+        if let Some(action) = acted {
+            self.has_acted(visit, action);
         }
         if is_to_go && (has_no_way || self.settings.is_public) {
             self.show_out(Departure::Kicked, |visitor| visitor.visit == visit);

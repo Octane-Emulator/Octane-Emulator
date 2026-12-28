@@ -222,7 +222,8 @@ impl<C: Client> Room<C> {
                 bot.figure.clone_from(&teacher.profile.figure);
                 bot.gender = teacher.profile.gender;
                 is_drawn_anew = true;
-                Some(resident.bearing.wear(unit, teacher.bearing.effect()))
+                bot.effect = teacher.bearing.effect();
+                Some(resident.bearing.wear(unit, bot.effect))
             }
             Lesson::Patter(patter) => {
                 bot.patter = patter;

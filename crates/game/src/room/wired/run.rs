@@ -65,9 +65,11 @@ impl<C: Client> Room<C> {
 
         self.take_stock(&stack, &scene);
         self.mark_rows(&stack, &scene);
-        let is_met = self.weigh(&stack, &scene) != scene.is_negated;
+        let met = self.weigh(&stack, &scene);
+        let is_met = stack.is_met(&met) != scene.is_negated;
         let effects = stack.effects_if(is_met);
-        if effects.is_empty() && !(is_met && trigger.hides_line()) {
+        let does_something = !effects.is_empty() || (is_met && trigger.hides_line());
+        if !does_something {
             return;
         }
         let found = &scene.selection;
@@ -75,6 +77,10 @@ impl<C: Client> Room<C> {
         if !self.wired.chain.admits(found.size(&scene.event)) || !self.wired.meter.admits_work(work)
         {
             return;
+        }
+        // What is called because something is not so spends nothing.
+        if is_met && !scene.is_negated {
+            self.let_by(&met, &scene);
         }
         self.wired.line.is_hushed |= !scene.is_called && trigger.hides_line();
         self.light_up(&scene, &stack, looked.map(|looked| looked.selectors));
@@ -107,7 +113,8 @@ impl<C: Client> Room<C> {
         }
         self.take_stock(&stack, &scene);
         self.mark_rows(&stack, &scene);
-        self.weigh(&stack, &scene) && self.may_run(&stack)
+        let met = self.weigh(&stack, &scene);
+        stack.is_met(&met) && self.may_run(&stack)
     }
 
     /// The effects that go off at once have. What they want done with numbers is done now.
@@ -147,16 +154,16 @@ impl<C: Client> Room<C> {
             .is_none_or(|memory| memory.may_run(now, times, window))
     }
 
-    /// Whether the conditions of a stack are met. Each that is lights up.
-    fn weigh(&mut self, stack: &Stack, scene: &Scene) -> bool {
+    /// Which conditions of a stack are met. Each that is lights up.
+    fn weigh(&mut self, stack: &Stack, scene: &Scene) -> Vec<ItemId> {
         let mut met = Vec::new();
         for (id, setup) in &stack.conditions {
-            if stack::condition(setup).is_some_and(|condition| self.is_met(condition, scene)) {
+            if stack::condition(setup).is_some_and(|condition| self.is_met(*id, condition, scene)) {
                 self.flash(*id);
                 met.push(*id);
             }
         }
-        stack.is_met(&met)
+        met
     }
 
     /// Whether whoever did it is in the room.

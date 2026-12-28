@@ -11,8 +11,10 @@ mod gauge;
 mod gift;
 mod link;
 mod look;
+mod person;
 mod place;
 mod shared;
+mod style;
 mod table;
 mod wording;
 
@@ -23,7 +25,9 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 use super::bot::ActKind;
 use super::form::Fault;
 use super::game::Play;
-use super::kind::{BoxKind, EffectKind, Family, PICKS};
+use super::kind::Traits;
+use super::kind::{BoxKind, CheckKind, EffectKind, Family, PICKS};
+use super::person::PersonKind;
 use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
@@ -33,6 +37,7 @@ use super::setup::{
 use super::shared::Neighbour;
 use super::signal::Signal;
 use super::source::{FurniSource, Picks, Source, UserSource};
+use super::style::{StyleKind, Wardrobe};
 use super::table::{Survey, TableLimits};
 use super::variable::{
     Age, Described, Holder, Listed, Moments, Naming, Operand, Subject, Variable, VariableWatch,
@@ -53,6 +58,9 @@ const MAKER: Header = Header::new(2955);
 /// The number of the part of a form that lists what can be written in a message for something else
 /// to be put in its place.
 const PLACES: i32 = 7;
+
+/// The number of the part that lists the effects people can be had to wear.
+const EFFECTS: i32 = 13;
 
 /// The numbers of the parts that say what the numbers of a variable are: those of everything of one sort that
 /// has it, and the one of the room.
@@ -103,6 +111,8 @@ pub struct Around<'a> {
     most_picks: Option<usize>,
     /// What the other rooms of the owner offer.
     neighbours: &'a [Neighbour],
+    /// The effects the hotel lets boxes have people wear.
+    wardrobe: Option<&'a Wardrobe>,
     /// The variables there are in the room, and how much there may be of tables.
     known: Vec<Described<'a>>,
     tables: TableLimits,
@@ -157,6 +167,7 @@ impl<'a> Around<'a> {
             holders: Vec::new(),
             most_picks: None,
             neighbours: &[],
+            wardrobe: None,
             known: Vec::new(),
             tables: TableLimits::default(),
         }
@@ -182,6 +193,15 @@ impl<'a> Around<'a> {
     #[must_use]
     pub fn among(self, neighbours: &'a [Neighbour]) -> Self {
         Self { neighbours, ..self }
+    }
+
+    /// The same where the hotel lets boxes have people wear these effects.
+    #[must_use]
+    pub fn offering(self, wardrobe: &'a Wardrobe) -> Self {
+        Self {
+            wardrobe: Some(wardrobe),
+            ..self
+        }
     }
 
     /// The same where so many pieces of furniture can be picked.
@@ -221,15 +241,7 @@ pub fn sheet(
         sheet.picks.retain(|id| arrangement.item(*id).is_some());
     }
     if is_fresh {
-        if !traits.numbers.is_empty() {
-            sheet.numbers = traits.numbers.to_vec();
-        }
-        if !traits.furni.is_empty() {
-            sheet.furni_sources = traits.furni.iter().map(|lot| lot.usual).collect();
-        }
-        if !traits.people.is_empty() {
-            sheet.user_sources = traits.people.iter().map(|lot| lot.usual).collect();
-        }
+        sheet.begin_as(&traits);
     }
     if let (Setup::Trigger(Trigger::Signalled(_)), Some(senders)) =
         (setup, sheet.numbers.get_mut(1))
@@ -305,6 +317,13 @@ pub fn sheet(
         Setup::Reference(reference) => {
             shared::choices(&mut packet, reference, around.neighbours)?;
         }
+        _ if names_effects(kind) => {
+            let nothing = Wardrobe::default();
+            let wardrobe = around.wardrobe.unwrap_or(&nothing);
+            packet.write_i32(1);
+            packet.write_i32(EFFECTS);
+            numbers(&mut packet, &wardrobe.in_room(arrangement));
+        }
         _ => places(&mut packet, kind, around)?,
     }
     numbers(&mut packet, traits.numbers);
@@ -372,6 +391,18 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
     packet.write_bool(traits.offers_walls);
 }
 
+/// Whether the form of a box has the effects on it that people can be had to wear.
+const fn names_effects(kind: BoxKind) -> bool {
+    matches!(
+        kind,
+        BoxKind::Effect(EffectKind::Style(StyleKind::Outfit))
+            | BoxKind::Condition {
+                what: CheckKind::Person(PersonKind::Dressed),
+                ..
+            }
+    )
+}
+
 /// What can be written in a message for something else to be put in its place.
 fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Result<(), WriteError> {
     let is_message = matches!(
@@ -381,6 +412,8 @@ fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Resu
                 | EffectKind::SayOtherwise
                 | EffectKind::Message
                 | EffectKind::Cue(ActKind::Speak | ActKind::Address)
+                // Nothing is written in this one, but it was made out of the one for messages.
+                | EffectKind::Style(StyleKind::Effect)
         )
     );
     if !is_message {
@@ -547,6 +580,7 @@ impl Sheet {
             },
             Trigger::Scored { score, side } => Self::default().and(&[*score, side.number()]),
             Trigger::Ticked { picks, time } => Self::with(picks).and(&time.numbers()),
+            Trigger::Acts(action) => Self::of_action(*action),
         }
     }
 
@@ -571,6 +605,7 @@ impl Sheet {
             Deed::Play(play) => Self::of_play(play),
             Deed::Look(look) => Self::of_look(look),
             Deed::Tune(tuning) => Self::of_tuning(tuning),
+            Deed::Style(style) => Self::of_style(style),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,
@@ -585,6 +620,41 @@ impl Sheet {
                 Self::written(message).about(*users)
             }
             Deed::Restore(snapshot) => Self::of_snapshot(snapshot),
+            Deed::Move { .. }
+            | Deed::Patrol(_)
+            | Deed::Join { .. }
+            | Deed::Shift { .. }
+            | Deed::Raise { .. }
+            | Deed::MoveTogether(_)
+            | Deed::StepTogether { .. }
+            | Deed::Bring { .. }
+            | Deed::PutOn { .. }
+            | Deed::Gather { .. } => Self::of_deed_that_moves(deed),
+            Deed::Signal { signal, .. } => Self::of_signal(signal),
+            Deed::WalkTo {
+                picks,
+                users,
+                is_at_once,
+            } => Self::with(picks).about(*users).and(&[(*is_at_once).into()]),
+            Deed::Push { users, push } => Self::of_push(*users, *push, &[]),
+            Deed::PushFar {
+                users,
+                push,
+                squares,
+            } => Self::of_push(*users, *push, &[(*squares).into()]),
+            Deed::Freeze { users, freeze } => Self::default()
+                .about(*users)
+                .and(&[freeze.place(), freeze.ends_elsewhere.into()]),
+            Deed::Thaw(users) => Self::default().about(*users),
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
+                Self::of_deed_with_a_variable(deed)
+            }
+        }
+    }
+
+    /// The same of one that has furniture, or people, be somewhere else.
+    fn of_deed_that_moves(deed: &Deed) -> Self {
+        match deed {
             Deed::Move {
                 picks,
                 heading,
@@ -614,31 +684,12 @@ impl Sheet {
                 ])
             }
             Deed::StepTogether { picks, way } => Self::with(picks).and(&[way.rotation().into()]),
-            Deed::Signal { signal, .. } => Self::of_signal(signal),
-            Deed::WalkTo {
-                picks,
-                users,
-                is_at_once,
-            } => Self::with(picks).about(*users).and(&[(*is_at_once).into()]),
-            Deed::Push { users, push } => Self::of_push(*users, *push, &[]),
-            Deed::PushFar {
-                users,
-                push,
-                squares,
-            } => Self::of_push(*users, *push, &[(*squares).into()]),
-            Deed::Freeze { users, freeze } => Self::default()
-                .about(*users)
-                .and(&[freeze.place(), freeze.ends_elsewhere.into()]),
-            Deed::Thaw(users) => Self::default().about(*users),
             Deed::Bring { picks, users } => Self::with(picks).about(*users),
             Deed::PutOn {
                 picks,
                 users,
                 resume,
             } => Self::with(picks).about(*users).and(&[resume.number()]),
-            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
-                Self::of_deed_with_a_variable(deed)
-            }
             Deed::Gather { picks, onto } => {
                 // The client knows either lot as what was picked for it.
                 let onto_source = match onto.source {
@@ -651,6 +702,7 @@ impl Sheet {
                     ..Self::with(picks)
                 }
             }
+            _ => Self::default(),
         }
     }
 
@@ -820,6 +872,19 @@ impl Sheet {
         .and(&[state, rotation, position, altitude].map(i32::from))
     }
 
+    /// Puts what is usual on a form nobody has filled in yet.
+    fn begin_as(&mut self, usual: &Traits) {
+        if !usual.numbers.is_empty() {
+            self.numbers = usual.numbers.to_vec();
+        }
+        if !usual.furni.is_empty() {
+            self.furni_sources = usual.furni.iter().map(|lot| lot.usual).collect();
+        }
+        if !usual.people.is_empty() {
+            self.user_sources = usual.people.iter().map(|lot| lot.usual).collect();
+        }
+    }
+
     fn of_check(check: &Check, is_negated: bool) -> Self {
         match check {
             Check::Survey(survey) => Self::of_survey(survey),
@@ -832,6 +897,7 @@ impl Sheet {
             Check::Game(check) => Self::of_game_check(check),
             Check::Timing(timing) => Self::of_timing(timing),
             Check::Place(check) => Self::of_place(check),
+            Check::Person(check) => Self::of_person(check),
             Check::Stored(stored) => Self::of_stored(stored),
             Check::Has {
                 what, quantifier, ..
@@ -966,7 +1032,7 @@ impl Sheet {
             Sought::FurniSignalled | Sought::PeopleSignalled => Self::default(),
             Sought::Sorts(sorts) => Self::default().and(&[sorts.number()]),
             Sought::Players(team) => Self::default().and(&[team.map_or(0, i32::from)]),
-            Sought::Doing(action) => Self::written(&action.text()).and(&[action.number()]),
+            Sought::Doing(action) => Self::of_action(*action),
             Sought::Named(names) => Self::written(names),
             Sought::Holding(thing) => Self::default().and(&[*thing]),
             Sought::Members { is_other, group } => {

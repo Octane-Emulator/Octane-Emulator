@@ -275,6 +275,7 @@ impl Hotel {
             | Entry::Identified(..)
             | Entry::Met(..)
             | Entry::Wired(..)
+            | Entry::Tagged(..)
             | Entry::Variable(_)
             | Entry::Lit(_)
             | Entry::Boarded(..)

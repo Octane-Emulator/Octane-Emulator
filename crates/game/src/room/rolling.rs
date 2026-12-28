@@ -201,6 +201,7 @@ impl<C> Drop for Room<C> {
         self.write_down_rolled();
         self.empty_the_broken();
         self.put_clocks_back();
+        self.write_down_passes();
     }
 }
 

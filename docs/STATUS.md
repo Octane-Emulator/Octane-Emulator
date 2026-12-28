@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 453 | 719 | 63% |
+| Requests of a client that are read | 458 | 719 | 64% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 231 | 327 | 71% |
+| Wired boxes | 260 | 327 | 80% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2685 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2740 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -64,9 +64,9 @@ There are 2685 tests. Those named `fidelity` hold the Rust to what the emulator'
 
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
-| 🟡 | Triggers | 28 | 45 |
-| 🟡 | Effects | 76 | 123 |
-| 🟡 | Conditions | 62 | 90 |
+| 🟡 | Triggers | 29 | 45 |
+| 🟡 | Effects | 81 | 123 |
+| 🟡 | Conditions | 85 | 90 |
 | 🟡 | Extras | 45 | 49 |
 | ✅ | Selectors | 20 | 20 |
 
@@ -90,6 +90,8 @@ points, start and set clocks, and hear of rounds that begin and end, of who wins
 Conditions ask for the time of the day, for days and dates, and how far away, how high and in which state furniture is. Boxes
 have furniture and people be seen less, or shine, for everybody or only for some. They roll dice, start the jukebox and set how
 fast rollers go.
+Conditions ask who somebody is, what they say about themselves, what they do and how far off they are, and let them by once, once a
+day or once in a while. Boxes give people tags and have them wear effects.
 
 Still to come, in this order:
 

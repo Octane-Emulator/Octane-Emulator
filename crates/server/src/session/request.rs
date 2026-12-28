@@ -19,6 +19,7 @@ use super::estate::{self, EstateRequest};
 use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
 use super::furniture::{self, FurnitureRequest};
+use super::gestures::GestureRequest;
 use super::guilds::{self, GuildRequest};
 use super::horses::HorseRequest;
 use super::housekeeping::{self, HousekeepingRequest};
@@ -280,6 +281,8 @@ pub enum Request {
     Screen(ItemId, ScreenRequest),
     /// Something about the effects somebody has.
     Effect(EffectRequest),
+    /// Something about what people do, or what they are called.
+    Gesture(GestureRequest),
     /// Something about a horse.
     Horse(PetId, HorseRequest),
     /// Something at the door of a room.
@@ -515,6 +518,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some(request) = EffectRequest::read(header, body)? {
         return Ok(Some(Request::Effect(request)));
     }
+    if let Some(request) = GestureRequest::read(header, body)? {
+        return Ok(Some(Request::Gesture(request)));
+    }
     if let Some(request) = MusicRequest::read(header, body)? {
         return Ok(Some(Request::Music(request)));
     }
@@ -539,6 +545,11 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     if let Some(request) = WiredRequest::read(header, body)? {
         return Ok(Some(Request::Wired(request)));
     }
+    among_people(header, body)
+}
+
+/// The same for what people do with each other, and with what is theirs.
+fn among_people(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = FriendRequest::read(header, body)? {
         return Ok(Some(Request::Friends(request)));
     }

@@ -1824,6 +1824,13 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn block_alerts(&self, user: i32, are_blocked: bool) -> Result<(), StoreError>;
 
+    /// Notes the tags somebody has.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_tags(&self, user: i32, tags: &[String]) -> Result<(), StoreError>;
+
     /// Notes whether somebody wants to hear nothing of what bots say.
     ///
     /// # Errors

@@ -261,6 +261,24 @@ pub(crate) fn ranks(conn: &mut Conn) -> Result<Ranks, StoreError> {
     Ok(Ranks::new(ranks, effects.into_iter().collect()))
 }
 
+/// The tags in a text that has a `;` between each two. Nothing after the last counts, but where there is nothing at all it is
+/// one tag without a name, which is what clients are told.
+fn tags(text: &str) -> Vec<String> {
+    let tags = text.trim_end_matches(';');
+    if tags.is_empty() && !text.is_empty() {
+        return Vec::new();
+    }
+    tags.split(';').map(str::to_owned).collect()
+}
+
+/// Writes down the tags somebody has.
+pub(crate) fn keep_tags(conn: &mut Conn, user: i32, tags: &[String]) -> Result<(), StoreError> {
+    Ok(conn.exec_drop(
+        "UPDATE users_settings SET tags = ? WHERE user_id = ?",
+        (tags.join(";"), user),
+    )?)
+}
+
 /// Writes down whether somebody wants to be told what the hotel tells everybody.
 pub(crate) fn block_alerts(
     conn: &mut Conn,
@@ -360,6 +378,7 @@ fn account(
         id: row.get("id")?,
         name: row.get("username")?,
         motto: row.get("motto")?,
+        tags: tags(&row.get::<String>("tags")?),
         figure: row.get("look")?,
         gender: if row.get::<String>("gender")? == "F" {
             Gender::Female

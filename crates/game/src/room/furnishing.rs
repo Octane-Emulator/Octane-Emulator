@@ -127,8 +127,9 @@ impl<C: Client> Room<C> {
         self.tell_heights(&squares);
         self.chest_put_down(placed.item.id);
         self.tell(packet::floor_item_added(&placed));
-        self.settle_people(&squares);
         self.ledger.enter(Entry::Placed(visit, (&placed).into()));
+        self.settle_people(&squares);
+        let placed = self.as_it_is(placed);
         self.heed(&placed.item);
         self.rollers.rest(placed.item.id);
         if placed.item.definition.kind.conduct == Conduct::SetPace {
@@ -221,14 +222,12 @@ impl<C: Client> Room<C> {
         self.ledger.enter(Entry::Changed((&moved).into()));
 
         self.notice_moved_away(&moving, position);
-        // What that has set off may have moved it on, or changed it.
-        if let Some(there) = self.ground.arrangement.floor_item(id) {
-            moved = there.clone();
-        }
+        let moved = self.as_it_is(moved);
         self.close_passage(id);
         self.tell(packet::floor_item_changed(&moved));
         self.tell_heights(&squares);
         self.settle_people(&squares);
+        let moved = self.as_it_is(moved);
         self.moved_from_under(&moving, &moved);
         self.close_area(&moving);
         self.rollers.rest(id);
@@ -779,7 +778,17 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Something as it is by now. What has been set off meanwhile may have moved it on, or changed it. If it is gone it
+    /// is as it was.
+    pub(super) fn as_it_is(&self, item: FloorItem) -> FloorItem {
+        let there = self.ground.arrangement.floor_item(item.item.id);
+        there.cloned().unwrap_or(item)
+    }
+
     /// Sits people, bots and pets down, lays them down or stands them up where furniture has come or gone.
+    ///
+    /// Wired hears of whoever sits or lies then, and may do something with that furniture. So what has become of it is
+    /// written down before this.
     pub(super) fn settle_people(&mut self, squares: &[Position]) {
         self.settle_all_but(&[], squares);
     }
@@ -840,12 +849,6 @@ impl<C: Client> Room<C> {
                 records.extend(unit.report(now));
             }
         }
-        for visitor in &mut self.visitors {
-            let who = Who::Visitor(visitor.visit);
-            if let Some(&(_, action)) = settled.iter().find(|(settled, _)| *settled == who) {
-                visitor.lately = Some((action, now));
-            }
-        }
         for (who, packet) in stopped {
             self.tell(packet);
             if let Who::Bot(bot) = who {
@@ -854,6 +857,11 @@ impl<C: Client> Room<C> {
         }
         if !records.is_empty() {
             self.tell(room_packet::user_status(&records));
+        }
+        for (who, action) in settled {
+            if let Who::Visitor(visit) = who {
+                self.has_acted(visit, action);
+            }
         }
     }
 

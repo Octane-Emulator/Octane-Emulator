@@ -147,6 +147,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
             groups: Vec::new(),
             achievement_score: 0,
             badge_rank: None,
+            tags: Vec::new(),
         },
         rights,
         presence: Presence::default(),

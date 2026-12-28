@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1075 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1119 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1369 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1380 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1412,7 +1412,12 @@ Where this differs from the emulator, on purpose:
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
-An empty room asks its shard to close it after half a minute. Not here yet: signs, the place people have among those with
+**What people do with a button** (`room/gestures.rs`): they wave, laugh, blow a kiss, show their thumb, go to sleep, dance,
+hold up a sign, sit down and get up. Some of that is for the club, and from anybody else nobody sees it. A sign is part of
+how somebody stands and is told of with the cycle, once. One with a number is a vote for every counter that is open, and each
+person has one in a round. The tags somebody has are shown to whoever asks for them.
+
+An empty room asks its shard to close it after half a minute. Not here yet: the place people have among those with
 most badges, which their client is told is none, and the reading of the client's own packets, which
 comes with joining this to `net` and `session`.
 
@@ -1648,7 +1653,7 @@ room, and take it off again. One that lasts for a while begins when it is first 
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; votes given with a sign; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 
@@ -2168,6 +2173,35 @@ shows that in its place. Clients have a window of their own for contracts, which
 finds that in the `Pocket` of each, which the hotel fills in as it changes, so nothing is asked of the database. What a box has
 given somebody, or taken from them, counts there at once, so the next box goes by it. Prizes only do once they are won.
 
+**Conditions ask who people are** (`room/wired/persons.rs`, a [`PersonCheck`](../crates/game/src/furniture/wired/person.rs)):
+whether they are a man or a woman, whether they have rights, what rank they hold, whether they are in a group, what they say
+about themselves, what tags they have, how far they are from the trigger, what level their achievements have got them to, and what
+they are doing or have just done. Two things that ask the opposite of each other are not always one box turned round: a
+bot has no rank, so it is neither of one nor not of one, and in a room without a group there are neither members nor others.
+Those that ask for one of several take whoever set the trigger off, or those from one source who are also in another or go by a
+name. What such boxes wrote down in the past is read as well, and so are all the names they have had.
+
+**Some let everybody by only so often** (`room/wired/passes.rs`): once, once a day, or once in so many seconds. Each counts for
+itself, and only when the stack goes off with something to do, be that only to keep a line from being heard: not when another
+condition is not met, and not when it was called because something is not so. The box remembers who has been. For those that
+count days and those that let everybody by once, that is written down with what the box is set to, ten seconds later at the latest
+and when the room closes, be it that nobody is left in it, that somebody has it closed or that the hotel stops. Setting the box
+again does not change it. A day begins where the clocks of the room say.
+
+**People remember for a moment what they have done.** A selector finds whoever has waved or shown their thumb a while ago, five
+seconds for one and two and a half for the other, and a condition sees it for two. A kiss, a laugh and a dance that ended are only
+seen by what they set off in that very moment, for a trigger waits for all of these as well.
+
+**Boxes have people wear effects, and give them tags** (`room/wired/styling.rs`). There are three boxes for effects. One gives an
+effect by its number, for people, bots and pets, with how much it matters: it does not take the place of one that a box gave and
+that matters more, and can leave alone whatever somebody has put on themselves. One gives those the hotel lets be given in any room
+(`wired.user_effect.allowed`), or that furniture in the room gives. Or it goes by a piece of furniture, the same for all, and gives
+men and women what that does. The third is for trying things, and takes any number but those the hotel does not let it have
+(`wired.user_effect.sandbox_blocked`). Effects that only some ranks may wear are for nobody else, and
+whoever rides keeps the one of the saddle. An effect that a box gave is known as such until somebody wears another. A bot
+wears it until the room closes at most, for it is written down with the one that is its own. A tag
+is written down with the account, seen by all, and what the hotel filters is filtered in it when the box is set.
+
 **Boxes play along in games** (`room/wired/games.rs`): what they do there is a `Play`, and what they ask a `GameCheck`. Triggers wait for
 a round to begin or end, for somebody to win, lose or score so much, and for a clock to come to a time. Points can be had so
 many times in a round, which a box remembers for each person and game. What a team has, how many are in it, who is in which and
@@ -2234,7 +2268,10 @@ rooms that go by the variables and texts of another, in which things happen as w
 make tables and those that have to do with them, and `wired_lists.txt` 43 rooms that keep some, with what is in each after
 every click. Nothing is shuffled there, and no box with levels or times lies beside one that makes a table. `wired_aliases.txt`
 holds the boxes that have variables go by other names or show them, and those that go by such a name, `wired_games.txt` those about games, `wired_highscores.txt` those about boards for the best scores, `wired_places.txt` conditions about the time and about where furniture is
-and how, `wired_looks.txt` the boxes that change how things look and what a room does by itself, and `wired_gauges.txt` 38
+and how, `wired_looks.txt` the boxes that change how things look and what a room does by itself, and `wired_persons.txt` those that ask who people are and those that give them effects and tags. `wired_sights.txt` is 75 rooms in which
+nobody moves, with two people, two bots and a pet that are all kinds of things, and boxes that are asked about them or dress them:
+what comes of each, and what everybody is told. It says nothing of what happens as time goes by, nor in which order several people
+get an effect, which is that of a hash set. `wired_gauges.txt` is 38
 rooms with them, in which some of those boxes are picked up as well: what is on either client's screen after every click,
 whichever packets that took. `wired_vistas.txt` is 15 rooms with those two sorts in which both people are told how things look, and
 so is a third who comes in at the end. No furniture is let go from a height there. `wired_times.txt` has what conditions about the
@@ -2368,13 +2405,24 @@ and were told the same, but for the order within one packet, and this:
 | More than 1000 pieces or people that look otherwise | are cut off | are told of in several packets, whatever the hotel has set for the size of one |
 | How much is seen of a piece, if a variable changes that | is shown to whoever sees it in a way of their own as well, until their client asks again | is shown to them as they see it |
 | Where furniture comes from for a condition about how much of it is seen, by a number that stands for nothing | is kept, and means what set the trigger off | is what set the trigger off |
+| The badge in the text of a box that asks for a gender or for rights, which was made out of the one for badges | is kept, and means nothing | is not |
+| The form of the box that asks for one of several people | says of one of its two sources of people that there is none, so that a client shows another than was chosen | says both |
+| A box of old that asks for level 1 at least, or the highest at most | asks for more than 1, or less than the highest, once it has been set again and the room opens anew | asks for what it did |
+| Who has been let by once, or today | is written down when the room closes, or its furniture is saved otherwise | is written down ten seconds later at the latest, and when the room closes |
+| A distance somebody has typed | may be any number | is no more than a million squares, which no room has |
+| A tag that was typed with a `;` in it | is one until its owner comes back, and several from then on | is several from the beginning |
+| More tags than the database has room for | are theirs until they leave, and are not written down, or only up to the middle of one | are not given |
+| A tag with a word in it that the hotel does not want to read | is given | is filtered when the box is set, but for whoever holds `acc_superwired` |
+| The effects that the furniture of a room gives, on the form of a box | are in the order of a hash set | are in the order of their pieces |
+| What was typed or picked on a box for effects of the newer sort and that it has no use for | is kept | is not |
+| Somebody who gets to a seat, or up from it, for a trigger that waits for that | has done so in the middle of everybody's steps | has once everybody has had their turn |
 
 The box that switches the dimmer came later, and was compared with what the emulator's class writes for it.
 
 Not here yet: what variables say of a throw on its way; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
 but are not read for them yet. Looking into variables and tables in the creator tools, and having them copied with a room. The button that has
 other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
-which comes with the creator tools; finding whoever has just made some gesture; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; hiding the boxes of a room; telling the owners of a room in a list of its own why nothing has come of a deal; and the menu for who may look into
+which comes with the creator tools; the window in which somebody collects what they have earned, for coins out of chests always go to them at once; names in messages for lists; hiding the boxes of a room; telling the owners of a room in a list of its own why nothing has come of a deal; and the menu for who may look into
 them, which goes by what the database says.
 
 ## Guild badges

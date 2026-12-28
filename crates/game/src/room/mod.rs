@@ -52,6 +52,7 @@ mod fence;
 mod furnishing;
 mod games;
 mod gate;
+mod gestures;
 mod gift;
 mod goal;
 mod ground;
@@ -86,7 +87,7 @@ mod tread;
 mod visitor;
 mod wired;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
@@ -113,6 +114,7 @@ pub use curios::Endowment;
 pub use dimming::Dimming;
 pub use feat::{Feat, FeatRules, Step};
 pub use games::{BanzaiRules, FreezeRules, Results, Score};
+pub use gestures::Gesture;
 pub use goal::Goal;
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
@@ -307,6 +309,8 @@ pub struct Room<C> {
     games: games::Games,
     /// What is to be done at some moment that need not be the beginning of a cycle.
     timetable: timetable::Timetable,
+    /// Who has voted already with a sign, for each vote that is on.
+    voters: BTreeMap<ItemId, BTreeSet<i32>>,
     /// What everybody is asked, or was the last time.
     quiz: Option<quizzing::Quiz>,
     tally: feat::Tally,
@@ -377,6 +381,7 @@ impl<C: Client> Room<C> {
             fences: fence::Fences::default(),
             games: games::Games::default(),
             timetable: timetable::Timetable::default(),
+            voters: BTreeMap::new(),
             quiz: None,
             tally: feat::Tally::default(),
             afterwards: Vec::new(),
@@ -418,7 +423,7 @@ impl<C: Client> Room<C> {
             glance: None,
             keys: arrival.keys,
             wired: arrival.wired,
-            lately: None,
+            doings: gestures::Doings::default(),
             colours_at: 0,
             understands: arrival.understands,
             pocket: arrival.pocket,
@@ -657,6 +662,8 @@ impl<C: Client> Room<C> {
 
         for visitor in &mut self.visitors {
             let unit = visitor.unit.id();
+            let sign = visitor.lower_sign(self.wired.now());
+            news.extend(sign.map(|record| packet::user_status(&[record])));
             if let Some(rules) = self.settings.idling
                 && visitor
                     .idleness
@@ -692,12 +699,12 @@ impl<C: Client> Room<C> {
             }
             if visitor.is_seated() && !was_seated {
                 news.extend(visitor.bearing.stop_dancing(unit));
-                visitor.lately = Some((Action::Sit, self.wired.now()));
+                self.wired.note_act(visitor.visit, Action::Sit);
             }
             let now_at = visitor.unit.position();
             if now_at != from {
                 if was_down {
-                    visitor.lately = Some((Action::Stand, self.wired.now()));
+                    self.wired.note_act(visitor.visit, Action::Stand);
                 }
                 if visitor.idleness.stir() {
                     news.push(packet::user_idle(unit, false));
@@ -989,6 +996,8 @@ impl<C: Client> Room<C> {
             Command::HandKeys(visit, keys, groups) => self.hand_keys(visit, keys, groups),
             Command::Enrol(visit, role, is_told) => self.enrol(visit, role, is_told),
             Command::Order(visit, order) => self.order(visit, order),
+            Command::Gesture(visit, gesture) => self.gesture(visit, gesture),
+            Command::ShowTags(visit, unit) => self.show_tags(visit, unit),
             Command::Shove(by, whom, shove) => self.shove(by, whom, *shove),
             Command::Survey(visit, question) => self.survey(visit, question),
             Command::AllowDiagonals(allowed) => self.ground.allow_diagonals(allowed),
@@ -1063,6 +1072,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_signs(cycles);
         self.run_music();
         self.run_tally(cycles);
+        self.run_passes(cycles);
         self.turn_boards_over();
         self.run_screens();
         self.tend_plants();

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::clock::{Clock, MOMENTS, pulses};
 use super::links::Errand;
+use super::passes::Passes;
 use crate::floor::Direction;
 use crate::furniture::wired::{Beat, Course, Setup, Sport, Trigger};
 use crate::furniture::{ItemId, TeamColour};
@@ -40,6 +41,8 @@ pub(super) struct Memory {
     given: BTreeMap<(Sport, Receiver), (i32, u8)>,
     /// The round in which it has last seen that somebody has scored enough.
     spent_on: Option<(Sport, i32)>,
+    /// Whom it has let by.
+    pub(super) passes: Passes,
 }
 
 /// Who gets points.

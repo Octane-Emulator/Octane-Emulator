@@ -155,6 +155,7 @@ fn profile(line: &mut Fields) -> Profile {
         groups: Vec::new(),
         achievement_score,
         badge_rank,
+        tags: Vec::new(),
     }
 }
 

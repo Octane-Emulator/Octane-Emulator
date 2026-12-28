@@ -58,6 +58,7 @@ impl Hotel {
             Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
             Entry::TouchedPole(visit) => self.explain_pole(visit),
             Entry::Dressed(visit, figure) => self.dressed(visit, figure),
+            Entry::Tagged(user, tags) => self.tagged(user, tags),
             Entry::Feat(feat) => self.did(&feat),
             Entry::Strove(user, goal) => self.strive(user, goal, now),
             Entry::PromiseAsked(visit, item, name, wish) => {
@@ -194,6 +195,12 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
             let results = results.clone();
             desk.note(MOVABLES, "what people have scored", move |store| {
                 store.keep_scores(room, &results)
+            });
+        }
+        Entry::Tagged(user, tags) => {
+            let (user, tags) = (*user, tags.clone());
+            desk.note(key(user), "what tags they have", move |store| {
+                store.keep_tags(user, &tags)
             });
         }
         Entry::HighScores(board, marking) => {

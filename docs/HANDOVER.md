@@ -78,7 +78,11 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
-Beside that, the boxes of wired for games (`room/wired/games.rs`), and with them the game that wired has of its own, teams that boxes
+Beside that, the boxes of wired that ask who people are, that let them by only so often, and that give them effects and tags
+(`person.rs` and `style.rs` in `furniture/wired/`, `persons.rs`, `passes.rs` and `styling.rs` in `room/wired/`), with what people do by
+the buttons of their clients (`room/gestures.rs`). "Wired" and "A running room" in ARCHITECTURE.md say how it works.
+
+Before that the boxes of wired for games (`room/wired/games.rs`), and with them the game that wired has of its own, teams that boxes
 put people in, points they give, and clocks they order and set (`teams.rs`, `scores.rs`, `blobs.rs` and `clock.rs` in `room/games/`).
 "Games" in ARCHITECTURE.md says how it works.
 
@@ -170,8 +174,18 @@ that brings something or goes after somebody is a `Job` that plans the next look
 `Resident::follows` is no longer its own. Bringing something ends once it is handed over, after a minute, when there is no way,
 or when the bot has been taken out.
 
-A selector for gestures finds whoever sits, stands, lies, sleeps, dances or shows a sign. Waving, kissing and
-laughing have to be remembered in `Visitor::lately` once the hotel reads the requests for them.
+What people do by a button of their client comes to the room as a `Gesture` (`room/gestures.rs`). `Doings` in there remembers it for
+wired, longer for selectors than for conditions, and `Room::has_acted` says so to it and sets the triggers off. Whatever else has
+somebody wave, dance or show a sign has to go by that; a bot or a pet has no `Doings`. What waits for somebody to fall asleep, wake
+up or be idle, and for clicks on people, is not here yet.
+
+A condition that lets people by only so often is asked by `lets_by`, which changes nothing, and told by `let_by` once its stack goes off
+(`room/wired/passes.rs`). Whom it has let by is in the `Memory` of the box, and only gets into its setup when that is written down:
+a new condition of the sort is another `Once`. `Room::is_met` is given the number of the box for that.
+
+Whatever has somebody wear an effect goes through `Bearing`. One that a box gave is marked as such with how much it matters, and the mark
+ends with the effect, so nobody has to take it off. The tags of somebody are in their `Profile` while they are in a room, and
+`Entry::Tagged` has them written down.
 
 What happens in a game goes to wired by `happen_at_once`, in the middle of what the game is doing. So whatever a game does after that
 has to look again at what it goes by: a clock may have been started or stopped, and somebody may be in no team any more.

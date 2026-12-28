@@ -40,6 +40,7 @@ impl Trigger {
             Self::Result { .. } => Cause::Lost,
             Self::Scored { .. } => Cause::Scored,
             Self::Ticked { .. } => Cause::Ticked,
+            Self::Acts(_) => Cause::Acted,
         }
     }
 
@@ -129,6 +130,7 @@ impl<C: Client> Room<C> {
             | Trigger::Collides
             | Trigger::Round { .. }
             | Trigger::Result { .. } => true,
+            Trigger::Acts(action) => event.acted.is_some_and(|acted| action.is_done_by(acted)),
             Trigger::Scored { score, side } => self.has_scored(id, *score, *side, event),
             Trigger::Ticked { picks, time } => {
                 let shown = event.item.and_then(|clock| self.halves_counted(clock));

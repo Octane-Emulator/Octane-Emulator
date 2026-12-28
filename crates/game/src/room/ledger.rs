@@ -137,6 +137,8 @@ pub enum Entry {
     Cleared(Vec<Item>),
     /// It is a box, and is set to something else.
     Wired(ItemId, Box<Setup>),
+    /// These are the tags of somebody now.
+    Tagged(i32, Vec<String>),
     /// Wired gives somebody something of the hotel's, or takes it from them.
     Granted(VisitId, Boon),
     /// Somebody may win one of the prizes of a box. If they do, and there are only so many, the room is to be told with

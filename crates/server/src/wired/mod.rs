@@ -13,10 +13,12 @@ mod access;
 pub use access::{Access, Masks};
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use polaris_game::furniture::Nature;
 use polaris_game::furniture::wired::{
-    Bounty, Form, FormLimits, Message, Notice, Payout, Setup, Speech, StoredRows, Zone,
+    Bounty, Form, FormLimits, Message, Notice, Payout, Quality, Setup, Speech, StoredRows,
+    Wardrobe, Zone,
 };
 use polaris_game::{
     Arrangement, Held, ItemId, Keeper, LinkRules, LookLimits, Rights, Sway, WiredPass,
@@ -66,6 +68,8 @@ pub struct WiredCare {
     pub looks: LookLimits,
     /// Whether people deal by contracts only with chests of whoever has the box that has them do so.
     pub own_chests_only: bool,
+    /// The effects that boxes can have people wear.
+    pub wardrobe: Arc<Wardrobe>,
     /// Whether anybody may have boxes give people something, and not only whoever holds a right to.
     pub anybody_gives: bool,
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who
@@ -118,6 +122,7 @@ impl WiredCare {
         form.farewell = censor(shorten(&form.text, self.farewell_length));
         form.captions = censor(&form.text);
         form.praise = censor(&Payout::text(&form.text));
+        form.tag = Quality::tag(&censor(&form.text));
         form.notice = censor(&Notice::words_on_form(&form.text));
         let line = Speech::on_form(&form.text).1;
         form.line = censor(shorten(line, self.line_length));

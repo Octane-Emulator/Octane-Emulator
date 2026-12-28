@@ -17,7 +17,11 @@
 //! another room with its owner and what it is called, and `there` a box in one of those, as the database has it.
 //! `wired_games.txt` and `wired_highscores.txt` are for games, `wired_places.txt` for conditions about the time and about
 //! where furniture is and how, and `wired_looks.txt` for effects that change how things look and what a room does by
-//! itself. `holds` says of the variable a box makes whether anything has a number of it, and how many rows the longest table has.
+//! itself.
+//! `fx` is some furniture that gives people effects, with those for men and for women, those it hands out and its state;
+//! `allowed` and `blocked` have the effects that the hotel lets boxes have people wear and those it does not, and `rank` the
+//! rank of whoever sets the boxes from then on.
+//! `holds` says of the variable a box makes whether anything has a number of it, and how many rows the longest table has.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
@@ -28,11 +32,12 @@ use jiff::tz::TimeZone;
 use polaris_game::furniture::chest::{Chest, Inside, Seeds};
 use polaris_game::furniture::wired::sheet::{self, Around};
 use polaris_game::furniture::wired::{
-    Bounty, BoxKind, Check, Deed, Described, EffectKind, Fault, FormLimits, Holder, Holdings,
-    Lastings, Maker, Neighbour, Offer, Offers, PlaceCheck, Setup, Terms, Trigger,
+    Bounty, BoxKind, Check, Condition, Deed, Described, EffectKind, Fault, FormLimits, Holder,
+    Holdings, Lastings, Maker, Neighbour, Offer, Offers, PersonCheck, PlaceCheck, Setup, Tailor,
+    Terms, Trigger, Wardrobe,
 };
 use polaris_game::furniture::{
-    Arrangement, FloorItem, Kind, Mount, Nature, Owner, WallItem, WallPlace,
+    Arrangement, FloorItem, Kind, Mount, Nature, Owner, Service, WallItem, WallPlace,
 };
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::{Packet, PacketReader, WriteError};
@@ -64,6 +69,7 @@ const HIGH_SCORES: &str = include_str!("../golden/wired_highscores.txt");
 const PLACES: &str = include_str!("../golden/wired_places.txt");
 const LOOKS: &str = include_str!("../golden/wired_looks.txt");
 const TIMES: &str = include_str!("../golden/wired_times.txt");
+const PERSONS: &str = include_str!("../golden/wired_persons.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -163,6 +169,11 @@ fn keeps_stray_users(behaviour: &str) -> bool {
         "wf_act_unfreeze",
         "wf_act_furni_to_user",
         "wf_act_user_to_furni",
+        "wf_act_add_tag",
+        "wf_act_remove_tag",
+        "wf_cnd_habbo_has_rank",
+        "wf_cnd_not_habbo_has_rank",
+        "wf_cnd_user_level",
     ];
     behaviour.contains("group") || does.contains(&behaviour)
 }
@@ -181,7 +192,7 @@ fn item(id: i32, article: i32, behaviour: &str, state: &str, mount: Mount) -> It
             mount,
             sprite: 70,
             kind: Kind::of(behaviour, "", ""),
-            service: polaris_game::furniture::Service::default(),
+            service: Service::default(),
             ..(*sample::article(article).definition).clone()
         }),
         owner: Owner {
@@ -259,6 +270,39 @@ fn chests(golden: &'static str) -> impl Iterator<Item = FloorItem> {
         let square = [x, y].map(|at| u16::try_from(at).unwrap());
         floor_item(item, square.into(), 0.0, 0)
     })
+}
+
+/// The furniture in the room of a file that gives people effects.
+fn dressers(golden: &'static str) -> impl Iterator<Item = FloorItem> {
+    let dressers = golden.lines().filter_map(|line| line.strip_prefix("fx "));
+    dressers.map(|line| {
+        let words: Vec<&str> = line.splitn(7, ' ').collect();
+        let [id, x, men, women] = [0, 2, 3, 4].map(|index| words[index].parse().unwrap());
+        let mut item = item(id, 16, "default", words[6], Mount::Floor);
+        item.definition = Arc::new(Definition {
+            kind: Kind::of(words[1], "", ""),
+            service: Service {
+                hands_out: Service::hands_out(words[5]),
+                effect_on_men: men,
+                effect_on_women: women,
+                ..Service::default()
+            },
+            ..(*item.definition).clone()
+        });
+        floor_item(item, (x.try_into().unwrap(), 2), 0.0, 0)
+    })
+}
+
+/// The effects that boxes can have people wear in the hotel of a file.
+fn wardrobe(golden: &'static str) -> Wardrobe {
+    let listed = |name: &str| {
+        let mut lists = golden.lines().filter_map(|line| line.strip_prefix(name));
+        Wardrobe::listed(lists.next().unwrap_or_default())
+    };
+    Wardrobe {
+        offered: listed("allowed "),
+        barred: listed("blocked ").into_iter().collect(),
+    }
 }
 
 /// What the other rooms of the owner offer, by what those are called.
@@ -345,6 +389,10 @@ struct Bench {
     limits: FormLimits,
     /// What whoever sets the box may have it give people.
     bounty: Bounty,
+    /// What boxes can have people wear, and what only some of them may.
+    wardrobe: Wardrobe,
+    reserved: BTreeMap<i32, i32>,
+    rank: i32,
     /// What there is of the variable the box makes.
     holdings: Holdings,
     /// The number of it that something has been given, if there was one to it then.
@@ -366,8 +414,8 @@ impl Bench {
         let house = House::new(&Settings::new(settings.into()));
         let lies = boxes(golden);
         let mut arrangement = arrangement(&lies);
-        for chest in chests(golden) {
-            arrangement.put(chest);
+        for item in chests(golden).chain(dressers(golden)) {
+            arrangement.put(item);
         }
         let boxes = lies.into_iter().map(|(id, behaviour, _, text)| {
             let kind = BoxKind::named(behaviour).unwrap();
@@ -379,6 +427,9 @@ impl Bench {
             editor: Editor::new(&house.chat, Vec::new(), Vec::new()),
             limits: house.wired.limits,
             bounty: Bounty::Everything,
+            wardrobe: wardrobe(golden),
+            reserved: [(102, 5), (136, 5), (178, 5)].into(),
+            rank: 0,
             house,
             author: author(),
             boxes: boxes.collect(),
@@ -444,6 +495,19 @@ impl Bench {
         } else {
             theirs
         };
+        // Those about a gender or about rights were made out of the box for badges, and remember one that means nothing.
+        let theirs = match badge_in(&theirs) {
+            Some(badge) if self.is_plain() => {
+                self.compare(
+                    line,
+                    &ours,
+                    &in_order(&theirs.replace(&badge, r#""badge":"""#), is_a_set),
+                );
+                self.is_apart = true;
+                return;
+            }
+            _ => theirs,
+        };
         let theirs = in_order(&theirs, is_a_set);
         self.compare(line, &ours, &theirs);
         // The emulator shows such a box with what is not there, or there twice.
@@ -452,6 +516,13 @@ impl Bench {
 
     fn kind(&self) -> BoxKind {
         self.setup.kind()
+    }
+
+    /// Whether it asks for a gender or for rights.
+    fn is_plain(&self) -> bool {
+        ["habbo_is", "has_rights"]
+            .iter()
+            .any(|name| self.behaviour.contains(name))
     }
 
     /// The variables that the other boxes in the room make.
@@ -469,9 +540,10 @@ impl Bench {
         let hears = Setup::fresh(named("wf_trg_says_something"));
         let sends = stored::read(named("wf_act_send_signal"), SENDER, &self.arrangement).unwrap();
         // One that sends a message lies by itself.
-        let beside = (self.behaviour != "wf_act_send_message").then_some(&hears);
+        let is_alone = ["wf_act_send_message", "wf_act_give_effect"].contains(&self.behaviour);
+        let beside = (!is_alone).then_some(&hears);
         let around = Around::of(&self.setup, beside, [&hears, &sends]);
-        let around = around.among(&self.neighbours);
+        let around = around.among(&self.neighbours).offering(&self.wardrobe);
         let around = around.knowing(self.known(), self.limits.tables);
         // What has the variable of a box in the hotel the file is from: one piece of furniture, one of the people, or
         // the room.
@@ -541,7 +613,17 @@ impl Bench {
         ];
         let is_patrol = self.behaviour == "wf_act_move_to_dir";
         let is_group = self.behaviour.contains("group");
+        // One of the newer sort keeps whatever is written there but a delay below nothing, and a delay that is too long.
+        let is_official = ["user_effect", "user_has_effect"]
+            .iter()
+            .any(|name| self.behaviour.contains(name));
         self.is_apart = setup.is_none()
+            || (is_official
+                && ["999", "[101]", "[900]", "-50", "4000"]
+                    .iter()
+                    .any(|odd| text.contains(odd) && !text.contains(r#"Sources":[101]"#)))
+            || (self.behaviour.ends_with("give_effect") && text.contains("-50"))
+            || (self.behaviour.ends_with("_tag") && text.contains(r#""delay":4000"#))
             // These two keep any number for a source, and then go by what set them off.
             || (is_group && text.contains("Source\":77"))
             || ((gives || keeps_negative_delay.contains(&self.behaviour))
@@ -577,6 +659,11 @@ impl Bench {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
             let terms = Terms::new(self.limits, true).giving(self.bounty);
+            let terms = terms.dressing(Tailor {
+                wardrobe: Some(&self.wardrobe),
+                reserved: Some(&self.reserved),
+                rank: self.rank,
+            });
             let terms = terms.owned_by(self.shown.item.owner.id);
             let own = self.shown.item.id;
             let boxes = self.boxes.iter().map(|(&id, setup)| (id, setup));
@@ -612,11 +699,37 @@ impl Bench {
     /// Compares what a client is shown. The emulator has the furniture whose looks it has recorded in
     /// no order, and it is put in one.
     fn compare_sheet(&mut self, line: usize, ours: &str, theirs: &str) {
-        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir"];
-        let has_recorded = has_recorded
-            .iter()
-            .any(|name| self.behaviour.contains(name));
-        if has_recorded || is_in_no_order(self.behaviour) {
+        let has_recorded = ["match_snap", "match_to_sshot", "move_to_dir", "owns_furni"];
+        if self.behaviour.contains("triggerer_match") && !self.is_fresh {
+            // The emulator forgets to say where the people come from, and the form is set to something else by that.
+            let users = match &self.setup {
+                Setup::Condition(Condition {
+                    check: Check::Person(check),
+                    ..
+                }) => match &**check {
+                    PersonCheck::Among(likeness) => {
+                        [likeness.users.number(), likeness.among.number()]
+                    }
+                    _ => panic!("this is about something else"),
+                },
+                _ => panic!("this is no condition"),
+            };
+            let code = if self.behaviour.contains("not_") {
+                27
+            } else {
+                26
+            };
+            let said = format!("{:08x}{:08x}{:08x}{code:08x}", 2, users[0], users[1]);
+            assert!(ours.contains(&said), "{ours}");
+            let ours = ours.replace(&said, &format!("{:08x}{code:08x}", 0));
+            self.compare(line, &ours, theirs);
+        } else if ours.contains(EFFECTS) {
+            self.compare(line, &effects_in_order(ours), &effects_in_order(theirs));
+        } else if is_in_no_order(self.behaviour)
+            || has_recorded
+                .iter()
+                .any(|name| self.behaviour.contains(name))
+        {
             self.compare(
                 line,
                 &with_picks_in_order(ours),
@@ -783,6 +896,31 @@ fn with_picks_in_order(sheet: &str) -> String {
     format!("{header} {} {count} {picks:?} {rest}", &body[..8])
 }
 
+/// What comes before the effects that people can be had to wear.
+const EFFECTS: &str = "000000010000000d";
+
+/// A sheet with those sorted. The emulator goes through the furniture that has some in no order.
+fn effects_in_order(sheet: &str) -> String {
+    let (before, after) = sheet.rsplit_once(EFFECTS).unwrap();
+    let (count, after) = after.split_at(8);
+    let (effects, after) = after.split_at(8 * usize::from_str_radix(count, 16).unwrap());
+    let effects = effects.as_bytes().chunks(8);
+    let mut effects: Vec<&str> = effects
+        .map(|one| std::str::from_utf8(one).unwrap())
+        .collect();
+    effects.sort_unstable();
+    format!("{before} {effects:?} {after}")
+}
+
+/// The badge in a text, with its name, if there is any.
+fn badge_in(text: &str) -> Option<String> {
+    let fields: Option<Value> = serde_json::from_str(text).ok();
+    let badge = fields?.get("badge")?.as_str()?.to_owned();
+    let start = text.find(r#""badge":""#).filter(|_| !badge.is_empty())?;
+    let end = text.find(r#"","userSource""#)?;
+    Some(text[start..=end].to_owned())
+}
+
 /// A packet as the file has it: its number, and the rest of it.
 fn line_of(packet: &Packet) -> String {
     let frame = crate::hex(packet);
@@ -910,6 +1048,11 @@ fn conditions_know_what_time_it_is_just_as_well() {
     assert!(count > 500, "only {count}");
 }
 
+#[test]
+fn boxes_about_who_people_are_and_what_they_wear_are_too() {
+    replay(PERSONS);
+}
+
 fn replay(golden: &'static str) {
     let mut bench = Bench::new(golden);
     let mut looked = None;
@@ -917,7 +1060,8 @@ fn replay(golden: &'static str) {
         let line_number = index + 1;
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
         match word {
-            "#" | "lies" | "near" | "there" | "chest" => {}
+            "#" | "lies" | "near" | "there" | "chest" | "fx" | "allowed" | "blocked" => {}
+            "rank" => bench.rank = rest.parse().unwrap(),
             "look" => {
                 let (id, has) = rest.split_once(' ').unwrap();
                 looked = Some(bench.look_at(ItemId::new(id.parse().unwrap()), has));

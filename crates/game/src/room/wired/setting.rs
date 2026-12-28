@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::Sway;
 use super::{Census, selection};
 use crate::furniture::wired::sheet::{self, Around};
-use crate::furniture::wired::{Extra, Family, Fault, Form, Neighbour, Setup, Terms};
+use crate::furniture::wired::{Extra, Family, Fault, Form, Neighbour, Setup, Tailor, Terms};
 use crate::furniture::{Item, ItemId, Nature, packet};
 use crate::room::Room;
 use crate::room::ledger::Entry;
@@ -136,6 +136,7 @@ impl<C: Client> Room<C> {
         let around = around.had_by(self.holders_of(id));
         let around = around.with_picks(self.settings.wired.limits.picks);
         let around = around.among(neighbours);
+        let around = around.offering(&self.settings.wired.wardrobe);
         let tables = self.settings.wired.limits.tables;
         let around = around.knowing(self.known_variables(), tables);
         let sheet = sheet::sheet(item, &placed.setup, placed.is_fresh, &around, arrangement);
@@ -175,7 +176,12 @@ impl<C: Client> Room<C> {
             return;
         };
         let terms = Terms::new(self.settings.wired.limits, pass.may_set == Sway::Everything);
-        let terms = terms.giving(pass.bounty);
+        let rank = self.visitor(visit).map(|visitor| visitor.keys.rank);
+        let terms = terms.giving(pass.bounty).dressing(Tailor {
+            wardrobe: Some(&self.settings.wired.wardrobe),
+            reserved: Some(&self.settings.gear.reserved),
+            rank: rank.unwrap_or_default(),
+        });
         let before = self.wired.setup(id).map(Arc::clone);
         match self.read_form(id, family, form, terms.among(neighbours)) {
             Ok(Some(setup)) => {
@@ -186,6 +192,7 @@ impl<C: Client> Room<C> {
                 {
                     self.ledger.enter(Entry::PrizesChanged(id));
                 }
+                let setup = self.wired.with_passed(id, setup);
                 self.ledger.enter(Entry::Wired(id, Box::new(setup)));
                 self.tell_one(visit, sheet::saved());
                 self.rest_selector(id);

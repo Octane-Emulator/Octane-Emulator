@@ -28,6 +28,7 @@ mod letters;
 mod link;
 mod look;
 mod path;
+mod person;
 mod place;
 mod push;
 mod selector;
@@ -35,6 +36,7 @@ mod setup;
 mod shared;
 mod signal;
 mod source;
+mod style;
 mod table;
 mod tuning;
 mod variable;
@@ -68,6 +70,7 @@ pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Wo
 pub use look::{Appearance, Audience as Onlookers, Glow, Look, LookFault, LookKind, Veil};
 pub(crate) use look::{hundredths_of_whole, time_for};
 pub use path::{Detour, Heading, Turn};
+pub use person::{Company, LevelCheck, Likeness, Once, PersonCheck, PersonKind, Quality, Range};
 pub use place::{PlaceCheck, PlaceCheckKind, Radius, typed};
 pub use push::{Being, Bidding, Freeze, Push, Resume, Spin};
 pub use selector::{
@@ -83,6 +86,8 @@ pub use shared::{
 };
 pub use signal::{Listening, Signal};
 pub use source::{FurniSource, Picks, Reach, Source, UserSource};
+pub use style::{Costume, Outfit, Style, StyleFault, StyleKind, Tailor, Wardrobe};
+pub(crate) use style::{with_tags, without_tags};
 pub use table::{
     Address, Amount, Bookmark, Cells, ChangeCells, Column, CompareCells, Criterion, Description,
     Handling, Layout, LayoutFault, Named, OneCell, Owned, RowCell, RowId, Rows, Share, State,

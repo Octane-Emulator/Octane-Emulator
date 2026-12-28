@@ -140,13 +140,14 @@ impl<C: Client> Room<C> {
         let squares: Vec<Position> = tile.footprint().collect();
         self.ground.arrangement.put(tile.clone());
         self.ground.settle_tiles(&squares);
+        self.ledger.enter(Entry::Changed((&tile).into()));
         if helper.carries_people() {
             self.settle_people(&squares);
+            tile = self.as_it_is(tile);
         }
         self.tell(packet::floor_item_changed(&tile));
         self.tell_heights(&squares);
-        self.tell(room_packet::level(id, hundredths(height)));
-        self.ledger.enter(Entry::Changed((&tile).into()));
+        self.tell(room_packet::level(id, hundredths(tile.z)));
     }
 
     /// The highest something could stand on the squares of a tile if that were not there.
@@ -231,13 +232,11 @@ impl<C: Client> Room<C> {
         }
         self.ledger.enter(Entry::Changed((&moved).into()));
         self.notice_moved_away(moving, moved.position);
-        // What that has set off may have moved it on, or changed it.
-        if let Some(there) = self.ground.arrangement.floor_item(moved.item.id) {
-            moved = there.clone();
-        }
+        let moved = self.as_it_is(moved);
         self.close_passage(moved.item.id);
         self.tell_heights(&squares);
         self.settle_people(&squares);
+        let moved = self.as_it_is(moved);
         self.moved_from_under(moving, &moved);
         self.show_slide(moving, &moved);
         self.rollers.rest(moved.item.id);

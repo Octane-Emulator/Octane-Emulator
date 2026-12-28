@@ -42,6 +42,8 @@ pub struct Account {
     pub name: String,
     /// Their motto.
     pub motto: String,
+    /// The tags they have.
+    pub tags: Vec<String>,
     /// What they look like, as a figure string.
     pub figure: String,
     /// Which of the two the figure is drawn as.
@@ -280,6 +282,7 @@ impl Account {
             achievement_score: self.achievement_score,
             // Comes with badges.
             badge_rank: None,
+            tags: self.tags.clone(),
         }
     }
 }

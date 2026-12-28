@@ -32,7 +32,7 @@ impl<C: Client> Room<C> {
     ///
     /// The opposite of one is not always met where it is not: with no furniture to look at, there is
     /// nothing on it, and nobody, whichever way one asks.
-    pub(super) fn is_met(&self, condition: &Condition, scene: &Scene) -> bool {
+    pub(super) fn is_met(&self, id: ItemId, condition: &Condition, scene: &Scene) -> bool {
         let wants = !condition.is_negated;
         match &condition.check {
             Check::Has {
@@ -50,6 +50,7 @@ impl<C: Client> Room<C> {
             Check::Game(check) => self.is_so_of_games(check, scene) == wants,
             Check::Timing(timing) => self.is_time(timing) == wants,
             Check::Place(check) => self.is_so_of_furniture(check, scene, wants),
+            Check::Person(check) => self.is_so_of_people(id, check, scene, wants),
             Check::Stock(stock) => self.is_stocked(stock, scene, wants),
             Check::Stored(stored) => self.is_stored(stored, scene) == wants,
             Check::Compares {

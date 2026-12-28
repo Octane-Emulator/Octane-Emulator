@@ -1,5 +1,7 @@
 //! Setting the wired boxes in a room.
 
+use std::sync::Arc;
+
 use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::{Command, ItemId, Understanding, WiredCommand, WiredRules};
 use polaris_net::ConnectionId;
@@ -101,6 +103,7 @@ impl Hotel {
             looks: self.house.wired.looks,
             own_chests_only: self.house.wired.own_chests_only,
             wares: self.catalogue.wares(),
+            wardrobe: Arc::clone(&self.house.wired.wardrobe),
         }
     }
 }

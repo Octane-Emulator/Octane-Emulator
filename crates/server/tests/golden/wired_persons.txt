@@ -1,0 +1,1910 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/fidelity/wired.rs.
+lies 130 wf_var_user 7 7 {"variableName":"punti","hasValue":true,"availability":10}
+lies 131 wf_var_furni 7 6 {"variableName":"oro","hasValue":true,"availability":10}
+lies 132 wf_var_room 7 5 {"variableName":"mobile","availability":1}
+lies 133 wf_var_context 7 4 {"variableName":"giro","hasValue":true}
+lies 134 wf_var_user 7 3 {"variableName":"visto","hasValue":false,"availability":0}
+lies 135 wf_var_context 7 2 {"variableName":"senza","hasValue":false}
+lies 136 wf_var_context 7 1 {"variableName":"altro","hasValue":true}
+lies 140 wf_xtra_var_lvlup_system 7 7 {"mode":1,"stepSize":100,"maxLevel":5,"subvariables":[0,1,6]}
+lies 141 wf_xtra_var_time_util 7 7 {"timeUnit":1,"subvariableMask":1048578,"mode":1}
+lies 142 wf_xtra_var_text_connector 7 6 {"mappingsText":"1=uno"}
+lies 143 wf_xtra_var_text_connector 7 4 {"mappingsText":"1=uno"}
+lies 144 wf_xtra_var_lvlup_system 7 5 {"mode":1,"stepSize":100,"maxLevel":5,"subvariables":[0,1]}
+lies 145 wf_xtra_var_time_util 7 5 {"timeUnit":1,"subvariableMask":1048578,"mode":0}
+lies 146 wf_xtra_var_text_connector 7 3 {"mappingsText":"1=uno"}
+fx 170 effect_tile 1 5 6 - 0
+fx 171 effect_vendingmachine 2 0 0 8,9 0
+fx 172 tile_fxprovider_nfs 3 0 0 - effectId=11
+fx 173 effect_gate 4 12 12 - 0
+fx 174 effect_toggle 5 0 14 - 0
+fx 175 effect_giver 6 0 0 - 0
+allowed 4, 9;x 4,0,-3
+blocked 12,x;77
+rank 7
+may 1
+box wf_act_add_tag 500
+: 1434 00000000000000000000000000000046000001f40000000000000000000000000000000000010000000000000460000000000000000000000000000000000000000000000000000000000000
+= {"tag":"","delay":0,"userSource":0}
+< {}
+= {"tag":"","delay":0,"userSource":0}
+: 1434 00000000000000000000000000000046000001f40000000000000000000000000000000000010000000000000460000000000000000000000000000000000000000000000000000000000000
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"tag":"","delay":5,"userSource":0}
+< 7
+= {"tag":"","delay":0,"userSource":0}
+< -3
+= {"tag":"","delay":0,"userSource":0}
+<  4 
+= {"tag":"","delay":0,"userSource":0}
+< ciao
+= {"tag":"","delay":0,"userSource":0}
+< {broken
+= !
+< [1]
+= {"tag":"","delay":0,"userSource":0}
+< 1\t7\t0\t100
+= {"tag":"","delay":0,"userSource":0}
+< 2\t300\t1\t200\t5
+= {"tag":"","delay":0,"userSource":0}
+< x\t1\t0\t0
+= {"tag":"","delay":0,"userSource":0}
+< {"tag":"vip","delay":3,"userSource":200}
+= {"tag":"vip","delay":3,"userSource":200}
+< {"tag":"  a  ","delay":-50}
+= {"tag":"  a  ","delay":-50,"userSource":0}
+< {"tag":null,"delay":4000,"userSource":900}
+= {"tag":"","delay":4000,"userSource":900}
+< {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":201}
+= {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","delay":0,"userSource":201}
+< {"tag":{}}
+= !
+< 4\tvip
+= {"tag":"","delay":0,"userSource":0}
+again
+> 000000000005207669702000000000000000150000000000000002000000c9000003840000000000000000
+* 1155 
+= {"tag":"vip","delay":21,"userSource":201}
+> 0000000100000000002d78787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000000ffffffec0000000100000000000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"tag":"vip","delay":21,"userSource":201}
+> 00000000000000000000fffffc1800000000000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"tag":"vip","delay":21,"userSource":201}
+> 000000000005207669702000000000fffffc180000000000000001000000000000000000000000
+* 1155 
+= {"tag":"vip","delay":-1000,"userSource":0}
+: 1434 00000000000000000000000000000046000001f40003766970000000000000000000000000000000010000000000000460fffffc180000000000000000000000000000000000000000000000000000
+> 00000000000520766970200000000200000070ffffff93000000780000000200000064000000650000000200000000000000c90000000000000000
+* 1155 
+= {"tag":"vip","delay":120,"userSource":0}
+box wf_act_remove_tag 501
+: 1434 00000000000000000000000000000046000001f50000000000000000000000000000000000010000000000000460000000000000000000000000000000000000000000000000000000000000
+= {"tag":"","delay":0,"userSource":0}
+< {}
+= {"tag":"","delay":0,"userSource":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"tag":"","delay":5,"userSource":0}
+< 7
+= {"tag":"","delay":0,"userSource":0}
+< -3
+= {"tag":"","delay":0,"userSource":0}
+: 1434 00000000000000000000000000000046000001f50000000000000000000000000000000000010000000000000460000000000000000000000000000000000000000000000000000000000000
+<  4 
+= {"tag":"","delay":0,"userSource":0}
+< ciao
+= {"tag":"","delay":0,"userSource":0}
+< {broken
+= !
+< [1]
+= {"tag":"","delay":0,"userSource":0}
+: 1434 00000000000000000000000000000046000001f50000000000000000000000000000000000010000000000000460000000000000000000000000000000000000000000000000000000000000
+< 1\t7\t0\t100
+= {"tag":"","delay":0,"userSource":0}
+< 2\t300\t1\t200\t5
+= {"tag":"","delay":0,"userSource":0}
+: 1434 00000000000000000000000000000046000001f50000000000000000000000000000000000010000000000000460000000000000000000000000000000000000000000000000000000000000
+< x\t1\t0\t0
+= {"tag":"","delay":0,"userSource":0}
+< {"tag":"vip","delay":3,"userSource":200}
+= {"tag":"vip","delay":3,"userSource":200}
+< {"tag":"  a  ","delay":-50}
+= {"tag":"  a  ","delay":-50,"userSource":0}
+< {"tag":null,"delay":4000,"userSource":900}
+= {"tag":"","delay":4000,"userSource":900}
+: 1434 00000000000000000000000000000046000001f5000000000000000000000000000000000001000003840000046000000fa00000000000000000000000000000000000000000000000000000
+< {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":201}
+= {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","delay":0,"userSource":201}
+< {"tag":{}}
+= !
+< 4\tvip
+= {"tag":"","delay":0,"userSource":0}
+: 1434 00000000000000000000000000000046000001f50000000000000000000000000000000000010000000000000460000000000000000000000000000000000000000000000000000000000000
+again
+> 000000020000000000000000002d78787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000000fffffffc00000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"tag":"","delay":0,"userSource":0}
+> 000000000005c3a8e298830000000000000014000000010000006400000001000003840000000000000000
+* 1155 
+= {"tag":"è☃","delay":20,"userSource":900}
+> 00000002000000000000000000086122623c26273d3e00000000ffffffff00000002000000640000000000000001000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"tag":"è☃","delay":20,"userSource":900}
+> 000000010000000000012000000000000000140000000000000001000000000000000000000000
+* 156 002b54686572652077617320616e206572726f72207768696c6520736176696e6720746861742065666665637400000000
+= {"tag":"è☃","delay":20,"userSource":900}
+> 0000000200000000000000000005c3a8e298830000000000000000000000010000006400000001000000000000000000000000
+* 1155 
+= {"tag":"è☃","delay":0,"userSource":0}
+box wf_act_give_effect 502
+: 1434 00000000000000000000000000000046000001f60000000000030000000d00000002000000000000000000000000000000010000000000000034000000000000000000000000000000000000000000000000000100000007000000000000000000000000
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< {}
+= {"effectId":-1,"priority":2,"effectType":0,"userSource":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f6000000000003ffffffff00000002000000000000000000000000000000010000000000000034000000000000000000000000000000000000000000000000000100000007000000000000000000000000
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"effectId":-1,"priority":2,"effectType":0,"userSource":0,"delay":5}
+< 7
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< -3
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+<  4 
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< ciao
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< {broken
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< [1]
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< 1\t7\t0\t100
+= {"effectId":7,"priority":2,"effectType":0,"userSource":0,"delay":1}
+< 2\t300\t1\t200\t5
+= {"effectId":300,"priority":2,"effectType":0,"userSource":0,"delay":2}
+< x\t1\t0\t0
+= {"effectId":1,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< {"effectId":108,"priority":1,"effectType":1,"userSource":200,"delay":3}
+= {"effectId":108,"priority":1,"effectType":1,"userSource":200,"delay":3}
+< {"message":"108","delay":2,"userSource":200}
+= {"effectId":108,"priority":2,"effectType":0,"userSource":200,"delay":2}
+< {"message":"x"}
+= {"effectId":-1,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< {"effectId":20000,"priority":9,"effectType":7,"userSource":900,"delay":4000}
+= {"effectId":10000,"priority":2,"effectType":0,"userSource":0,"delay":3600}
+: 1434 00000000000000000000000000000046000001f6000000000003000027100000000200000000000000000000000000000001000000000000003400000e100000000000000000000000000000000000000000000100000007000000000000000000000000
+< {"effectId":-4,"priority":-1}
+= {"effectId":0,"priority":0,"effectType":0,"userSource":0,"delay":0}
+< {"effectId":5,"delay":-50}
+= {"effectId":5,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< {"effectId":"x"}
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+< 4\t108
+= {"effectId":108,"priority":2,"effectType":0,"userSource":0,"delay":4}
+: 1434 00000000000000000000000000000046000001f60000000000030000006c00000002000000000000000000000000000000010000000000000034000000040000000000000000000000000000000000000000000100000007000000000000000000000000
+< 4\tx
+= {"effectId":-1,"priority":2,"effectType":0,"userSource":0,"delay":4}
+< 4\t20000
+= {"effectId":10000,"priority":2,"effectType":0,"userSource":0,"delay":4}
+: 1434 00000000000000000000000000000046000001f60000000000030000271000000002000000000000000000000000000000010000000000000034000000040000000000000000000000000000000000000000000100000007000000000000000000000000
+< x\t5
+= {"effectId":5,"priority":2,"effectType":0,"userSource":0,"delay":0}
+: 1434 00000000000000000000000000000046000001f60000000000030000000500000002000000000000000000000000000000010000000000000034000000000000000000000000000000000000000000000000000100000007000000000000000000000000
+< 4
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":0}
+again
+> 0000000300002711000000000000000000086122623c26273d3e000000000000000500000002000000000000006400000002000000c8000000c80000000000000000
+* 1155 
+= {"effectId":10000,"priority":0,"effectType":0,"userSource":200,"delay":5}
+: 1434 00000000000000000000000000000046000001f6000000000003000027100000000000000000000000000000000000000001000000c800000034000000050000000000000000000000000000000000000000000100000007000000000000000000000000
+rank 1
+> 000000030000000d000000020000000000086122623c26273d3e00000000000000140000000000000001000000000000000000000000
+* 1155 
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":20}
+: 1434 00000000000000000000000000000046000001f60000000000030000000d00000002000000000000000000000000000000010000000000000034000000140000000000000000000000000000000000000000000100000007000000000000000000000000
+rank 7
+> 00000003000000050000000200000001000566696e650d00000000fffffffc000000020000006500000065000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":20}
+rank 1
+> 000000030000271000000001000000000014756e6f0a6475650d0a7472650a7175617474726f000000000000001500000001000000c8000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"effectId":13,"priority":2,"effectType":0,"userSource":0,"delay":20}
+> 000000030000006cffffffff0000000000046369616f00000000ffffffce0000000200000000000000c900000001000000000000000000000000
+* 1155 
+= {"effectId":108,"priority":0,"effectType":0,"userSource":0,"delay":-50}
+box wf_act_give_user_effect 503
+: 1434 00000014000000000000000000000046000001f70000000000020000000000000000000000000000000100000064000000010000000000000053000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c90000000100000064000000010000000000000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+< 7
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f70000000000020000000000000000000000000000000100000064000000010000000000000053000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c90000000100000064000000010000000000000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< -3
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+<  4 
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f70000000000020000000000000000000000000000000100000064000000010000000000000053000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c90000000100000064000000010000000000000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< ciao
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {broken
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< [1]
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 1\t7\t0\t100
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< x\t1\t0\t0
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":[170,173],"itemIds2":[],"intParams":[4,1],"text":"x","furniSources":[200],"userSources":[201],"variableId":"","quantifier":0,"delay":3}
+= {"itemIds":[170,173],"itemIds2":[],"intParams":[4,1],"text":"x","furniSources":[200],"userSources":[201],"variableId":"","quantifier":0,"delay":3}
+: 1434 0000001400000002000000aa000000ad0000000000000046000001f70001780000000200000004000000010000000000000001000000c800000001000000c900000053000000030000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c90000000100000064000000010000000000000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< {"itemIds":[170,999,170]}
+= {"itemIds":[170,999],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":[101],"itemIds2":[101]}
+= {"itemIds":[101],"itemIds2":[101],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":null,"intParams":[-4],"furniSources":[]}
+= {"itemIds":[],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f7000000000002fffffffc00000000000000000000000100000064000000010000000000000053000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c90000000100000064000000010000000000000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< {"userSources":[900]}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[900],"variableId":"","quantifier":0,"delay":0}
+: 1434 00000014000000000000000000000046000001f70000000000020000000000000000000000000000000100000064000000010000038400000053000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c90000000100000064000000010000000000000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< {"intParams":[4,9,3],"furniSources":[101],"quantifier":7}
+= {"itemIds":[],"itemIds2":[],"intParams":[4,9],"text":"","furniSources":[101],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":-50}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":4000}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":4000}
+< {"intParams":"x"}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+again
+> 000000020000000900000001000a637573746f6d3a31333000000001000000650000001400000002000000650000000000000001000000000000000000000001000003e7
+* 156 002577697265646675726e692e6572726f722e696e76616c69645f6675726e695f736f7572636500000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 000000020000000d0000000200046369616f000000010000006bffffffce0000000000000002000000c9000000000000000000000000
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000002ffffffff000000000005203133312000000003000000ac000000ab000000aeffffffce0000000000000002000000c9000000000000000000000000
+* 156 000e44656c617920746f6f206c6f6e6700000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 00000002000027100000000100030a0a0a00000001000000aa0000007800000001000000c800000002000000c9000000c80000000000000000
+* 1155 
+= {"itemIds":[170],"itemIds2":[],"intParams":[10000,1],"text":"\\n\\n\\n","furniSources":[200],"userSources":[201],"variableId":"","quantifier":0,"delay":120}
+> 00000002000000080000000200086122623c26273d3e00000002000000ae000000acffffffec000000010000006400000001000000c80000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"itemIds":[170],"itemIds2":[],"intParams":[10000,1],"text":"\\n\\n\\n","furniSources":[200],"userSources":[201],"variableId":"","quantifier":0,"delay":120}
+box wf_act_give_user_effect_sandbox 504
+: 1434 00000014000000000000000000000046000001f8000000000001000000000000000000000000000000010000000000000054000000000000000000000000010000000300000000000000c8000000c900000000000000010000000000000000000000000100000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {}
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":5}
+< 7
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< -3
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+<  4 
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< ciao
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {broken
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< [1]
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 1\t7\t0\t100
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< x\t1\t0\t0
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":[170],"intParams":[4],"text":"x","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":3}
+= {"itemIds":[170],"itemIds2":[],"intParams":[4],"text":"x","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":3}
+< {"intParams":[-4],"furniSources":[200]}
+= {"itemIds":[],"itemIds2":[],"intParams":[-4],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"userSources":[900]}
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[900],"variableId":"","quantifier":0,"delay":0}
+< {"intParams":[]}
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"intParams":[],"delay":-50}
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"intParams":"x"}
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+again
+> 000000000192c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a80000000000000001000000020000006400000064000000000000000000000000
+* 1155 
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"èèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèè","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":1}
+> 000000010000000d0014756e6f0a6475650d0a7472650a7175617474726f00000000ffffffff00000000000000000000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"èèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèè","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":1}
+> 00000001000001f400046369616f00000004ffffff93000000000000007000000065fffffffc000000000000000200000384000000c80000000000000000
+* 156 001e77697265646675726e692e6572726f722e696e76616c69645f64656c617900000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"èèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèè","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":1}
+> 000000010000000c00046369616f00000000000000010000000200000065000000c8000000000000000000000000
+* 156 003377697265646675726e692e6572726f722e757365725f6566666563742e696e76616c69645f73616e64626f785f65666665637400000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0],"text":"èèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèè","furniSources":[],"userSources":[0],"variableId":"","quantifier":0,"delay":1}
+> 00000001000001f4000a637573746f6d3a31333000000000000000010000000000000001000000c90000000000000000
+* 1155 
+= {"itemIds":[],"itemIds2":[],"intParams":[500],"text":"custom:130","furniSources":[],"userSources":[201],"variableId":"","quantifier":0,"delay":1}
+: 1434 00000014000000000000000000000046000001f8000a637573746f6d3a31333000000001000001f4000000000000000000000001000000c900000054000000010000000000000000010000000300000000000000c8000000c900000000000000010000000000000000000000000100000000
+box wf_trg_user_performs_action 505
+: 383 00000005000000000000000000000046000001f900000000000100000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< 7
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< -3
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+<  4 
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< ciao
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f900000000000100000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< {broken
+= !
+< [1]
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< 1\t7\t0\t100
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f900000000000100000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< 2\t300\t1\t200\t5
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< x\t1\t0\t0
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":7,"userSource":200,"quantifier":1}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":7,"danceFilterEnabled":false,"danceId":1}
+< {"actionIds":2,"selectedAction":11,"danceFilterEnabled":true,"danceId":3,"userSource":900}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":3}
+: 383 00000005000000000000000000000046000001f9000764616e63652033000000010000000b000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":18}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f9000130000000010000000a000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< {"actionIds":2,"selectedAction":11,"danceFilterEnabled":true,"danceId":9}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":1}
+< {"actionIds":2,"selectedAction":9}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f900000000000100000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< {"actionIds":2,"selectedAction":99}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":0}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":1}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":2}
+= {"actionIds":2,"selectedAction":1,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":3}
+= {"actionIds":2,"selectedAction":2,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f900000000000100000002000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< {"selectedAction":4}
+= {"actionIds":2,"selectedAction":4,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":5}
+= {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":6}
+= {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":7}
+= {"actionIds":2,"selectedAction":7,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":8}
+= {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f900000000000100000008000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< {"selectedAction":9}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":10}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":11}
+= {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f900000000000100000003000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< {"selectedAction":12}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f900000000000100000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+< {"actionIds":1,"selectedAction":9,"signFilterEnabled":true,"signId":4}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":false,"danceId":1}
+< {"selectedAction":10,"danceFilterEnabled":true,"danceId":2}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":2}
+< {"selectedAction":"x"}
+= !
+again
+> 000000010000000500013200000000000000010000006400000002000000c9000003840000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+: 383 00000005000000000000000000000046000001f900000000000100000005000000000000000000000000000000100000000000000000000000000000000000000000000000000000
+> 000000010000000a000231380000000000000000000000020000000a000000c8000000000000000200000069000003e7
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+> 000000010000000900046369616f0000000000000002000000640000006400000002000000000000000000000000000000020000006f00000000
+* 1155 
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+> 00000001000000050001320000000000000002000000c90000006500000001000000000000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+> 000000010000000b00022d310000000000000001000000c90000000200000000000000c80000000000000003000000670000006a00000070
+* 1155 
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1}
+box wf_cnd_habbo_is_male 506
+: 1108 00000005000000000000000000000046000001fa00000000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+= {"badge":"","userSource":0,"quantifier":1}
+< {}
+= {"badge":"","userSource":0,"quantifier":1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"badge":"","userSource":0,"quantifier":1}
+< 7
+= {"badge":"7","userSource":0,"quantifier":1}
+< -3
+= {"badge":"-3","userSource":0,"quantifier":1}
+<  4 
+= {"badge":"4","userSource":0,"quantifier":1}
+< ciao
+= {"badge":"ciao","userSource":0,"quantifier":1}
+< {broken
+= {"badge":"","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fa00000000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+< [1]
+= {"badge":"[1]","userSource":0,"quantifier":1}
+< 1\t7\t0\t100
+= {"badge":"1 7 0 100","userSource":0,"quantifier":1}
+< 2\t300\t1\t200\t5
+= {"badge":"2 300 1 200 5","userSource":0,"quantifier":1}
+< x\t1\t0\t0
+= {"badge":"x 1 0 0","userSource":0,"quantifier":1}
+< {"badge":"ADM","userSource":200,"quantifier":0}
+= {"badge":"ADM","userSource":200,"quantifier":0}
+< {"userSource":900,"quantifier":1}
+= {"badge":"","userSource":0,"quantifier":1}
+< {"userSource":201,"quantifier":null}
+= {"badge":"","userSource":201,"quantifier":1}
+< {"quantifier":7}
+= {"badge":"","userSource":0,"quantifier":0}
+< {"userSource":"x"}
+= {"badge":"","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fa00000000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+< ADM
+= {"badge":"ADM","userSource":0,"quantifier":1}
+again
+> 0000000000000000000000000000000000000000000200000000000003840000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":0}
+> 0000000100000000000000000000000000020000000000000002000000c9000000c90000000000000000
+* 1155 
+= {"badge":"","userSource":201,"quantifier":0}
+> 000000000000000000000000000100000002000000640000000000000000000000000000000300000066000000660000006f
+* 1155 
+= {"badge":"","userSource":0,"quantifier":1}
+> 000000000000000000000000000200000001000000c9000000000000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":0}
+> 000000020000000000000000000000000001000003e700000002000000010000006400000001000000000000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":0}
+box wf_cnd_habbo_is_female 507
+: 1108 00000005000000000000000000000046000001fb00000000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+= {"badge":"","userSource":0,"quantifier":1}
+< {}
+= {"badge":"","userSource":0,"quantifier":1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"badge":"","userSource":0,"quantifier":1}
+< 7
+= {"badge":"7","userSource":0,"quantifier":1}
+< -3
+= {"badge":"-3","userSource":0,"quantifier":1}
+<  4 
+= {"badge":"4","userSource":0,"quantifier":1}
+< ciao
+= {"badge":"ciao","userSource":0,"quantifier":1}
+< {broken
+= {"badge":"","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fb00000000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+< [1]
+= {"badge":"[1]","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fb00035b315d0000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+< 1\t7\t0\t100
+= {"badge":"1 7 0 100","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fb00093120372030203130300000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+< 2\t300\t1\t200\t5
+= {"badge":"2 300 1 200 5","userSource":0,"quantifier":1}
+< x\t1\t0\t0
+= {"badge":"x 1 0 0","userSource":0,"quantifier":1}
+< {"badge":"ADM","userSource":200,"quantifier":0}
+= {"badge":"ADM","userSource":200,"quantifier":0}
+< {"userSource":900,"quantifier":1}
+= {"badge":"","userSource":0,"quantifier":1}
+< {"userSource":201,"quantifier":null}
+= {"badge":"","userSource":201,"quantifier":1}
+< {"quantifier":7}
+= {"badge":"","userSource":0,"quantifier":0}
+< {"userSource":"x"}
+= {"badge":"","userSource":0,"quantifier":1}
+< ADM
+= {"badge":"ADM","userSource":0,"quantifier":1}
+again
+> 000000010000000000000000000000000001000000010000006400000001000000c80000000000000000
+* 1155 
+= {"badge":"","userSource":200,"quantifier":1}
+> 000000000000000000000000000100000001000000c8000000020000000a000003840000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"badge":"","userSource":200,"quantifier":1}
+> 000000000000000000000000000000000002000000c9000000c8000000000000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":0}
+> 000000010000000000000000000000000001000000020000000000000064000000000000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":1}
+> 000000020000000000000000000000000000000000010000000000000001000000c90000000000000000
+* 1155 
+= {"badge":"","userSource":201,"quantifier":1}
+box wf_cnd_habbo_has_rights 508
+: 1108 00000005000000000000000000000046000001fc00000000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+= {"badge":"","userSource":0,"quantifier":1}
+< {}
+= {"badge":"","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fc00000000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"badge":"","userSource":0,"quantifier":1}
+< 7
+= {"badge":"7","userSource":0,"quantifier":1}
+< -3
+= {"badge":"-3","userSource":0,"quantifier":1}
+<  4 
+= {"badge":"4","userSource":0,"quantifier":1}
+< ciao
+= {"badge":"ciao","userSource":0,"quantifier":1}
+< {broken
+= {"badge":"","userSource":0,"quantifier":1}
+< [1]
+= {"badge":"[1]","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fc00035b315d0000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+< 1\t7\t0\t100
+= {"badge":"1 7 0 100","userSource":0,"quantifier":1}
+< 2\t300\t1\t200\t5
+= {"badge":"2 300 1 200 5","userSource":0,"quantifier":1}
+< x\t1\t0\t0
+= {"badge":"x 1 0 0","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fc0007782031203020300000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+< {"badge":"ADM","userSource":200,"quantifier":0}
+= {"badge":"ADM","userSource":200,"quantifier":0}
+< {"userSource":900,"quantifier":1}
+= {"badge":"","userSource":0,"quantifier":1}
+< {"userSource":201,"quantifier":null}
+= {"badge":"","userSource":201,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fc000000000000000000000000000000000001000000c9000003eb0000000100000000000000000000000000000000000002000000000000000000
+< {"quantifier":7}
+= {"badge":"","userSource":0,"quantifier":0}
+< {"userSource":"x"}
+= {"badge":"","userSource":0,"quantifier":1}
+< ADM
+= {"badge":"ADM","userSource":0,"quantifier":1}
+again
+> 0000000100000000000000000000000000010000000000000002000000c8000000c9000000000000000400000067000000680000006f0000006d
+* 1155 
+= {"badge":"","userSource":200,"quantifier":1}
+> 000000000000000000000000000100000000000000000000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":1}
+> 00000000000000000000000000010000000200000064000000c90000000200000000000000c90000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":1}
+> 0000000100000000000566696e650d000000000000000100000002000000c80000006400000001000000000000000000000000
+* 1155 
+= {"badge":"fine","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fc000466696e650000000000000000000000000000000100000000000003eb0000000100000000000000000000000000000000000002000000000000000000
+> 000000010000000000052031333120000000000000000000000000000000000000000000000000
+* 1155 
+= {"badge":"131","userSource":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000001fc00033133310000000000000000000000000000000100000000000003eb0000000000000000000000000000000000000000000002000000000000000000
+box wf_cnd_not_habbo_has_rights 509
+: 1108 00000005000000000000000000000046000001fd00000000000000000000000000000000000100000000000003ec0000000100000000000000000000000000000000000002000000000000000000
+= {"badge":"","userSource":0,"quantifier":1}
+< {}
+= {"badge":"","userSource":0,"quantifier":1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"badge":"","userSource":0,"quantifier":1}
+< 7
+= {"badge":"7","userSource":0,"quantifier":1}
+< -3
+= {"badge":"-3","userSource":0,"quantifier":1}
+<  4 
+= {"badge":"4","userSource":0,"quantifier":1}
+< ciao
+= {"badge":"ciao","userSource":0,"quantifier":1}
+< {broken
+= {"badge":"","userSource":0,"quantifier":1}
+< [1]
+= {"badge":"[1]","userSource":0,"quantifier":1}
+< 1\t7\t0\t100
+= {"badge":"1 7 0 100","userSource":0,"quantifier":1}
+< 2\t300\t1\t200\t5
+= {"badge":"2 300 1 200 5","userSource":0,"quantifier":1}
+< x\t1\t0\t0
+= {"badge":"x 1 0 0","userSource":0,"quantifier":1}
+< {"badge":"ADM","userSource":200,"quantifier":0}
+= {"badge":"ADM","userSource":200,"quantifier":0}
+< {"userSource":900,"quantifier":1}
+= {"badge":"","userSource":0,"quantifier":1}
+< {"userSource":201,"quantifier":null}
+= {"badge":"","userSource":201,"quantifier":1}
+< {"quantifier":7}
+= {"badge":"","userSource":0,"quantifier":0}
+< {"userSource":"x"}
+= {"badge":"","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fd00000000000000000000000000000000000100000000000003ec0000000100000000000000000000000000000000000002000000000000000000
+< ADM
+= {"badge":"ADM","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fd000341444d0000000000000000000000000000000100000000000003ec0000000100000000000000000000000000000000000002000000000000000000
+again
+> 00000000000000000000000000010000000000000001000000000000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":1}
+> 0000000000000000000000000000000000020000006400000065000000020000000a0000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"badge":"","userSource":0,"quantifier":1}
+> 00000001000000000000000000000000000000000001000000c8000000020000000a0000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"badge":"","userSource":0,"quantifier":1}
+> 000000020000000000000000000000000003000000690000006affffff92000000000000000200000064000000c8000000000000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":0}
+> 0000000000030a0a0a00000000000000010000000100000065000000000000000000000000
+* 1155 
+= {"badge":"","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000001fd00000000000000000000000000000000000100000000000003ec0000000100000000000000000000000000000000000002000000000000000000
+box wf_cnd_habbo_has_rank 510
+: 1108 00000000000000000000000000000046000001fe000000000002000000010000000500000000000000000000000100000000000003f70000000000000000000000000000000000000000000002000000000000000000
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< {}
+= {"rank":1,"comparison":0,"userSource":0,"quantifier":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"rank":1,"comparison":0,"userSource":0,"quantifier":0}
+< 7
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< -3
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+<  4 
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< ciao
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< {broken
+= !
+< [1]
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< 1\t7\t0\t100
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< 2\t300\t1\t200\t5
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< x\t1\t0\t0
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< {"rank":5,"comparison":4,"userSource":200,"quantifier":1}
+= {"rank":5,"comparison":4,"userSource":200,"quantifier":1}
+< {"rank":0,"comparison":9}
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< {"rank":5000,"comparison":0,"quantifier":7}
+= {"rank":1000,"comparison":0,"userSource":0,"quantifier":0}
+: 1108 00000000000000000000000000000046000001fe000000000002000003e80000000000000000000000000000000100000000000003f70000000000000000000000000000000000000000000002000000000000000000
+< {"comparison":-1,"userSource":10}
+= {"rank":1,"comparison":5,"userSource":10,"quantifier":0}
+< 5
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+again
+> 00000002000000050000000200052031333120000000000000000100000000000000000000000000000000
+* 1155 
+= {"rank":5,"comparison":2,"userSource":0,"quantifier":1}
+> 00000002000000010000000400030a0a0a00000000000000010000000000000001000000c80000000000000000
+* 1155 
+= {"rank":1,"comparison":4,"userSource":200,"quantifier":1}
+> 00000002000003e8000000030192c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a80000000000000002000000010000006400000001000003840000000000000000
+* 1155 
+= {"rank":1000,"comparison":3,"userSource":900,"quantifier":0}
+: 1108 00000000000000000000000000000046000001fe000000000002000003e80000000300000000000000000000000100000384000003f70000000000000000000000000000000000000000000002000000000000000000
+> 00000002ffffffff000000020014756e6f0a6475650d0a7472650a7175617474726f000000000000000200000000000000020000000a000003840000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"rank":1000,"comparison":3,"userSource":900,"quantifier":0}
+> 0000000200000000000000020192c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8000000000000000000000001000000c9000000000000000000000000
+* 1155 
+= {"rank":1,"comparison":2,"userSource":0,"quantifier":0}
+: 1108 00000000000000000000000000000046000001fe000000000002000000010000000200000000000000000000000100000000000003f70000000000000000000000000000000000000000000002000000000000000000
+box wf_cnd_not_habbo_has_rank 511
+: 1108 00000000000000000000000000000046000001ff000000000002000000010000000500000000000000000000000100000000000003f70000000000000000000000000000000000000000000002000000000000000000
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< {}
+= {"rank":1,"comparison":0,"userSource":0,"quantifier":0}
+: 1108 00000000000000000000000000000046000001ff000000000002000000010000000000000000000000000000000100000000000003f70000000000000000000000000000000000000000000002000000000000000000
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"rank":1,"comparison":0,"userSource":0,"quantifier":0}
+: 1108 00000000000000000000000000000046000001ff000000000002000000010000000000000000000000000000000100000000000003f70000000000000000000000000000000000000000000002000000000000000000
+< 7
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< -3
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+<  4 
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< ciao
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< {broken
+= !
+< [1]
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+: 1108 00000000000000000000000000000046000001ff000000000002000000010000000500000000000000000000000100000000000003f70000000000000000000000000000000000000000000002000000000000000000
+< 1\t7\t0\t100
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< 2\t300\t1\t200\t5
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+: 1108 00000000000000000000000000000046000001ff000000000002000000010000000500000000000000000000000100000000000003f70000000000000000000000000000000000000000000002000000000000000000
+< x\t1\t0\t0
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< {"rank":5,"comparison":4,"userSource":200,"quantifier":1}
+= {"rank":5,"comparison":4,"userSource":200,"quantifier":1}
+< {"rank":0,"comparison":9}
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+< {"rank":5000,"comparison":0,"quantifier":7}
+= {"rank":1000,"comparison":0,"userSource":0,"quantifier":0}
+< {"comparison":-1,"userSource":10}
+= {"rank":1,"comparison":5,"userSource":10,"quantifier":0}
+< 5
+= {"rank":1,"comparison":5,"userSource":0,"quantifier":0}
+again
+> 00000002000003e80000000300086122623c26273d3e00000000000000010000000200000064000000000000000200000000000000000000000000000000
+* 1155 
+= {"rank":1000,"comparison":3,"userSource":0,"quantifier":1}
+> 000000027fffffff000000060014756e6f0a6475650d0a7472650a7175617474726f00000000000000010000000000000001000003840000000000000000
+* 1155 
+= {"rank":1000,"comparison":5,"userSource":900,"quantifier":1}
+> 00000002000000000000000200052031333120000000040000006a000000650000006c000000670000000000000000000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"rank":1000,"comparison":5,"userSource":900,"quantifier":1}
+> 00000002000000050000000000fa7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000000000000010000000200000064000000c900000002000000c9000000c80000000000000000
+* 1155 
+= {"rank":5,"comparison":0,"userSource":201,"quantifier":1}
+> 000000027fffffff000000030014756e6f0a6475650d0a7472650a7175617474726f00000000000000010000000200000000000000c9000000000000000000000000
+* 1155 
+= {"rank":1000,"comparison":3,"userSource":0,"quantifier":1}
+: 1108 00000000000000000000000000000046000001ff000000000002000003e80000000300000000000000000000000100000000000003f70000000100000000000000000000000000000000000002000000000000000000
+box wf_cnd_actor_in_group 512
+: 1108 0000000500000000000000000000004600000200000000000000000000000000000000000001000000000000000a000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< {}
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000200000000000000000000000000000000000001000000000000000a000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 7
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< -3
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+<  4 
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< ciao
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000200000000000000000000000000000000000001000000000000000a000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< {broken
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< [1]
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 1\t7\t0\t100
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 2\t300\t1\t200\t5
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< x\t1\t0\t0
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< {"userSource":200,"groupType":1,"selectedGroupId":12,"quantifier":1}
+= {"userSource":200,"groupType":1,"selectedGroupId":12,"quantifier":1}
+< {"userSource":900,"groupType":0,"selectedGroupId":12}
+= {"userSource":0,"groupType":0,"selectedGroupId":12,"quantifier":0}
+< {"groupType":1,"selectedGroupId":0}
+= {"userSource":0,"groupType":1,"selectedGroupId":0,"quantifier":0}
+< {"groupType":1,"selectedGroupId":-4,"quantifier":7}
+= {"userSource":0,"groupType":1,"selectedGroupId":0,"quantifier":0}
+< {"groupType":9,"selectedGroupId":5}
+= {"userSource":0,"groupType":0,"selectedGroupId":5,"quantifier":0}
+: 1108 0000000500000000000000000000004600000200000000000000000000000000000000000001000000000000000a000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< {"selectedGroupId":"x"}
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 200
+= {"userSource":200,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 201
+= {"userSource":201,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 0
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 77
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< x
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000200000000000000000000000000000000000001000000000000000a000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+again
+> 00000002000000000000000000017800000000000000010000000000000001000000c80000000000000000
+* 1155 
+= {"userSource":200,"groupType":0,"selectedGroupId":0,"quantifier":1}
+: 1108 0000000500000000000000000000004600000200000000000000000000000000000000000001000000c80000000a000000010000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+> 0000000100000000000a637573746f6d3a313330000000000000000000000002000000640000006400000001000000000000000000000000
+* 1155 
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+> 0000000100000000000178000000000000000100000000000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+> 00000000000178000000000000000100000002000000000000006500000002000000c80000000000000000000000040000006f0000006a000000660000006f
+* 1155 
+= {"userSource":200,"groupType":0,"selectedGroupId":0,"quantifier":1}
+> 0000000000022d3500000000000000010000000000000002000000c9000000000000000000000000
+* 1155 
+= {"userSource":201,"groupType":0,"selectedGroupId":0,"quantifier":1}
+box wf_cnd_not_in_group 513
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< {}
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 7
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< -3
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+<  4 
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< ciao
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {broken
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< [1]
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< 1\t7\t0\t100
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< 2\t300\t1\t200\t5
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< x\t1\t0\t0
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< {"userSource":200,"groupType":1,"selectedGroupId":12,"quantifier":1}
+= {"userSource":200,"groupType":1,"selectedGroupId":12,"quantifier":1}
+< {"userSource":900,"groupType":0,"selectedGroupId":12}
+= {"userSource":0,"groupType":0,"selectedGroupId":12,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"groupType":1,"selectedGroupId":0}
+= {"userSource":0,"groupType":1,"selectedGroupId":0,"quantifier":0}
+< {"groupType":1,"selectedGroupId":-4,"quantifier":7}
+= {"userSource":0,"groupType":1,"selectedGroupId":0,"quantifier":0}
+< {"groupType":9,"selectedGroupId":5}
+= {"userSource":0,"groupType":0,"selectedGroupId":5,"quantifier":0}
+< {"selectedGroupId":"x"}
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 200
+= {"userSource":200,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 201
+= {"userSource":201,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< 0
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< 77
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+< x
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+again
+> 000000020000000000000000000a323134373438333634380000000000000001000000010000000000000001000000000000000000000000
+* 1155 
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":1}
+> 0000000000fa7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000000000000020000000200000064000000c90000000200000000000003840000000000000000
+* 1155 
+= {"userSource":0,"groupType":0,"selectedGroupId":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002010000000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+> 0000000000013000000000000000010000000000000002000000c8000000c90000000000000000
+* 1155 
+= {"userSource":200,"groupType":0,"selectedGroupId":0,"quantifier":1}
+> 000000020000000000000000000320352000000000000000000000000100000064000000000000000000000000
+* 1155 
+= {"userSource":0,"groupType":1,"selectedGroupId":5,"quantifier":0}
+: 1108 0000000500000000000000000000004600000201000135000000000000000000000000000000010000000000000015000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+> 0000000200000000000000000000000000020000006f00000067000000020000000100000000000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"userSource":0,"groupType":1,"selectedGroupId":5,"quantifier":0}
+box wf_cnd_triggerer_match 514
+: 1108 00000005000000000000000000000046000002020000000000010000000100000000000000000000000200000000000000650000001a000000000000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000200000000000000000100000001
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {}
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< 7
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< -3
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+: 1108 000000050000000000000000000000460000020200000000000200000001000000000000000000000000000000000000001a000000000000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000200000000000000000100000001
+<  4 
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< ciao
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {broken
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< [1]
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< 1\t7\t0\t100
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+: 1108 000000050000000000000000000000460000020200000000000200000001000000000000000000000000000000000000001a000000000000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000200000000000000000100000001
+< 2\t300\t1\t200\t5
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< x\t1\t0\t0
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {"entityType":7,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+= {"entityType":7,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+< {"entityType":0,"avatarMode":1,"username":""}
+= {"entityType":1,"avatarMode":1,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {"entityType":8,"avatarMode":0,"matchUserSource":900,"compareUserSource":900,"username":"Mario"}
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":"Mario"}
+: 1108 000000050000000000000000000000460000020200054d6172696f0000000200000001000000000000000000000000000000000000001a000000000000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000200000000000000000100000001
+< {"entityType":4,"avatarMode":3,"username":null}
+= {"entityType":4,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {"entityType":2,"compareUserSource":11,"username":"  a  "}
+= {"entityType":2,"avatarMode":0,"matchUserSource":0,"compareUserSource":11,"quantifier":0,"username":"a"}
+< {"entityType":"x"}
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+again
+> 00000002ffffffff000000650043797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979c3a8207a000000000000000200000000000000000000000000000000
+* 1155 
+= {"entityType":1,"avatarMode":1,"matchUserSource":0,"compareUserSource":101,"quantifier":0,"username":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyè"}
+> 000000000005203133312000000000000000000000000000000002000000c8000000c80000000000000000
+* 1155 
+= {"entityType":1,"avatarMode":1,"matchUserSource":200,"compareUserSource":0,"quantifier":0,"username":"131"}
+> 0000000200000008000000c90001200000000000000001000000010000000000000002000000c8000000650000000000000000
+* 1155 
+= {"entityType":1,"avatarMode":0,"matchUserSource":200,"compareUserSource":201,"quantifier":1,"username":""}
+> 00000002000000070000006500054d6172696f00000000000000010000000200000064000000c800000002000000c8000000c80000000000000000
+* 1155 
+= {"entityType":7,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Mario"}
+: 1108 000000050000000000000000000000460000020200054d6172696f0000000200000007000000650000000000000000000000000000001a000000010000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000200000000000000000100000001
+> 0000000200000001000000c9004079797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979000000000000000200000000000000000000000000000000
+* 1155 
+= {"entityType":1,"avatarMode":1,"matchUserSource":0,"compareUserSource":201,"quantifier":0,"username":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"}
+: 1108 00000005000000000000000000000046000002020040797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979790000000200000001000000c90000000000000000000000000000001a000000000000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000200000000000000000100000001
+box wf_cnd_not_triggerer_match 515
+: 1108 00000005000000000000000000000046000002030000000000010000000100000000000000000000000200000000000000650000001b000000000000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000201000000000000000100000001
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {}
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+: 1108 000000050000000000000000000000460000020300000000000200000001000000000000000000000000000000000000001b000000000000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000201000000000000000100000001
+< 7
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< -3
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+<  4 
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< ciao
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {broken
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< [1]
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< 1\t7\t0\t100
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+: 1108 000000050000000000000000000000460000020300000000000200000001000000000000000000000000000000000000001b000000000000000000000000020000000300000000000000c8000000c9000000040000000000000065000000c8000000c900000000000000020000000000000065000201000000000000000100000001
+< 2\t300\t1\t200\t5
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< x\t1\t0\t0
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {"entityType":7,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+= {"entityType":7,"avatarMode":1,"matchUserSource":200,"compareUserSource":101,"quantifier":1,"username":"Prova"}
+< {"entityType":0,"avatarMode":1,"username":""}
+= {"entityType":1,"avatarMode":1,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {"entityType":8,"avatarMode":0,"matchUserSource":900,"compareUserSource":900,"username":"Mario"}
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":"Mario"}
+< {"entityType":4,"avatarMode":3,"username":null}
+= {"entityType":4,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+< {"entityType":2,"compareUserSource":11,"username":"  a  "}
+= {"entityType":2,"avatarMode":0,"matchUserSource":0,"compareUserSource":11,"quantifier":0,"username":"a"}
+< {"entityType":"x"}
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+again
+> 00000002000000040000000000054d6172696f000000000000000000000000000000020000000a000000c80000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"entityType":1,"avatarMode":0,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":""}
+> 00000002000000080000000a0003610962000000020000006a0000006b0000000100000000000000000000000000000000
+* 1155 
+= {"entityType":1,"avatarMode":1,"matchUserSource":0,"compareUserSource":10,"quantifier":1,"username":"a\\tb"}
+> 00000002000000010000000000072050726f7661200000000000000000000000010000000000000001000000c80000000000000000
+* 1155 
+= {"entityType":1,"avatarMode":1,"matchUserSource":200,"compareUserSource":0,"quantifier":0,"username":"Prova"}
+> 00000002000000060000000000072050726f76612000000000000000000000000200000064000000c90000000200000000000000c80000000000000000
+* 1155 
+= {"entityType":6,"avatarMode":1,"matchUserSource":0,"compareUserSource":0,"quantifier":0,"username":"Prova"}
+> 0000000200000008000000c8004079797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979797979000000000000000000000001000000640000000200000000000000000000000000000000
+* 1155 
+= {"entityType":1,"avatarMode":1,"matchUserSource":0,"compareUserSource":200,"quantifier":0,"username":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"}
+box wf_cnd_motto_contains 516
+: 1108 000000050000000000000000000000460000020400000000000000000000000000000000000100000000000003f20000000100000000000000000000000000000000000002000000000000000000
+= {"text":"","userSource":0,"quantifier":1}
+< {}
+= {"text":"","userSource":0,"quantifier":1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"text":"","userSource":0,"quantifier":1}
+< 7
+= {"text":"7","userSource":0,"quantifier":1}
+< -3
+= {"text":"-3","userSource":0,"quantifier":1}
+<  4 
+= {"text":"4","userSource":0,"quantifier":1}
+< ciao
+= {"text":"ciao","userSource":0,"quantifier":1}
+< {broken
+= {"text":"","userSource":0,"quantifier":1}
+< [1]
+= {"text":"[1]","userSource":0,"quantifier":1}
+: 1108 000000050000000000000000000000460000020400035b315d0000000000000000000000000000000100000000000003f20000000100000000000000000000000000000000000002000000000000000000
+< 1\t7\t0\t100
+= {"text":"1\\t7\\t0\\t100","userSource":0,"quantifier":1}
+< 2\t300\t1\t200\t5
+= {"text":"2\\t300\\t1\\t200\\t5","userSource":0,"quantifier":1}
+< x\t1\t0\t0
+= {"text":"x\\t1\\t0\\t0","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000002040007780931093009300000000000000000000000000000000100000000000003f20000000100000000000000000000000000000000000002000000000000000000
+< {"text":"ciao","userSource":200,"quantifier":0}
+= {"text":"ciao","userSource":200,"quantifier":0}
+< {"text":"  a  ","quantifier":null}
+= {"text":"a","userSource":0,"quantifier":1}
+< {"text":null,"quantifier":9}
+= {"text":"","userSource":0,"quantifier":0}
+< {"userSource":201}
+= {"text":"","userSource":201,"quantifier":1}
+< {"text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+= {"text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":0,"quantifier":1}
+< {"text":{}}
+= {"text":"","userSource":0,"quantifier":1}
+< vecchio testo
+= {"text":"vecchio testo","userSource":0,"quantifier":1}
+<  x 
+= {"text":"x","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000002040001780000000000000000000000000000000100000000000003f20000000100000000000000000000000000000000000002000000000000000000
+again
+> 00000002000000000000000000417878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000000200000000000000000000000000000000
+* 1155 
+= {"text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":0,"quantifier":0}
+> 0000000100000000000566696e650d00000001000003e700000001000000010000006400000001000000c80000000000000000
+* 1155 
+= {"text":"fine","userSource":200,"quantifier":1}
+> 0000000200000000000000000007756e6f0a647565000000000000000100000000000000000000000000000000
+* 1155 
+= {"text":"uno\\ndue","userSource":0,"quantifier":1}
+: 1108 00000005000000000000000000000046000002040007756e6f0a6475650000000000000000000000000000000100000000000003f20000000100000000000000000000000000000000000002000000000000000000
+> 0000000000063c623e26272200000000000000010000000100000064000000000000000000000000
+* 1155 
+= {"text":"\\u003cb\\u003e\\u0026\\u0027\\"","userSource":0,"quantifier":1}
+> 0000000100000000000720206369616f2000000000000000010000000100000065000000000000000000000000
+* 1155 
+= {"text":"ciao","userSource":0,"quantifier":1}
+box wf_cnd_user_level 517
+: 1108 00000000000000000000000000000046000002050000000000020000000100000001000000000000000000000001000000000000002c0000000000000000000000000000000000000000000002000000000000000000
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< {}
+= {"level":1,"comparison":2,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"level":1,"comparison":2,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< 7
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< -3
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+<  4 
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< ciao
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< {broken
+= !
+< [1]
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+: 1108 00000000000000000000000000000046000002050000000000020000000100000001000000000000000000000001000000000000002c0000000000000000000000000000000000000000000002000000000000000000
+< 1\t7\t0\t100
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< 2\t300\t1\t200\t5
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< x\t1\t0\t0
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< {"level":7,"comparison":2,"userSource":200,"quantifier":1,"variableToken":"custom:130","variableItemId":0,"format":2}
+= {"level":7,"comparison":2,"userSource":200,"quantifier":1,"variableToken":"custom:130","variableItemId":0,"format":2}
+< {"level":0,"comparison":0,"format":2}
+= {"level":1,"comparison":0,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+: 1108 00000000000000000000000000000046000002050000000000020000000100000000000000000000000000000001000000000000002c0000000000000000000000000000000000000000000002000000000000000000
+< {"level":20000,"comparison":7,"format":2}
+= {"level":10000,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< {"level":"x"}
+= !
+< {"variableToken":" 130 ","format":2}
+= {"level":1,"comparison":0,"userSource":0,"quantifier":0,"variableToken":"130","variableItemId":130,"format":2}
+< {"level":1,"comparison":0,"quantifier":1}
+= {"level":1,"comparison":2,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":1,"comparison":1,"quantifier":1}
+= {"level":0,"comparison":2,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":1,"comparison":2,"quantifier":1}
+= {"level":1,"comparison":1,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":1,"comparison":3,"quantifier":1}
+= {"level":2,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+: 1108 00000000000000000000000000000046000002050000000000020000000200000000000000000000000000000001000000000000002c0000000100000000000000000000000000000000000002000000000000000000
+< {"level":1,"comparison":4,"quantifier":1}
+= {"level":1,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":1,"comparison":5,"quantifier":1}
+= {"level":1,"comparison":5,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0}
+: 1108 00000000000000000000000000000046000002050000000000020000000100000001000000000000000000000001000000000000002c0000000100000000000000000000000000000000000002000000000000000000
+< {"level":9,"comparison":0,"quantifier":1}
+= {"level":9,"comparison":2,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":9,"comparison":1,"quantifier":1}
+= {"level":8,"comparison":2,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":9,"comparison":2,"quantifier":1}
+= {"level":9,"comparison":1,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":9,"comparison":3,"quantifier":1}
+= {"level":10,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":9,"comparison":4,"quantifier":1}
+= {"level":9,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":9,"comparison":5,"quantifier":1}
+= {"level":9,"comparison":5,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0}
+< {"level":10000,"comparison":0,"quantifier":1}
+= {"level":10000,"comparison":2,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":10000,"comparison":1,"quantifier":1}
+= {"level":9999,"comparison":2,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":10000,"comparison":2,"quantifier":1}
+= {"level":10000,"comparison":1,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+: 1108 00000000000000000000000000000046000002050000000000020000271000000001000000000000000000000001000000000000002c0000000100000000000000000000000000000000000002000000000000000000
+< {"level":10000,"comparison":3,"quantifier":1}
+= {"level":10001,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+: 1108 00000000000000000000000000000046000002050000000000020000271100000000000000000000000000000001000000000000002c0000000100000000000000000000000000000000000002000000000000000000
+< {"level":10000,"comparison":4,"quantifier":1}
+= {"level":10000,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+: 1108 00000000000000000000000000000046000002050000000000020000271000000000000000000000000000000001000000000000002c0000000100000000000000000000000000000000000002000000000000000000
+< {"level":10000,"comparison":5,"quantifier":1}
+= {"level":10000,"comparison":5,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0}
+: 1108 00000000000000000000000000000046000002050000000000020000271000000001000000000000000000000001000000000000002c0000000100000000000000000000000000000000000002000000000000000000
+< {"level":0,"comparison":0,"quantifier":1}
+= {"level":1,"comparison":2,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":0,"comparison":1,"quantifier":1}
+= {"level":0,"comparison":2,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":0,"comparison":2,"quantifier":1}
+= {"level":1,"comparison":1,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+: 1108 00000000000000000000000000000046000002050000000000020000000100000001000000000000000000000001000000000000002c0000000100000000000000000000000000000000000002000000000000000000
+< {"level":0,"comparison":3,"quantifier":1}
+= {"level":2,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":0,"comparison":4,"quantifier":1}
+= {"level":1,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+< {"level":0,"comparison":5,"quantifier":1}
+= {"level":1,"comparison":5,"userSource":0,"quantifier":1,"variableToken":"","variableItemId":0}
+< {"level":9,"comparison":9}
+= {"level":8,"comparison":2,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+< {"level":9,"comparison":2,"variableToken":"user:12"}
+= {"level":9,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"user:12","variableItemId":0,"format":2}
+< 5
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"","variableItemId":0,"format":2}
+again
+> 000000020000271000000000000920757365723a313220000000000000000100000002000000000000000000000001000000000000000000000000
+* 1155 
+= {"level":10000,"comparison":0,"userSource":0,"quantifier":1,"variableToken":"user:12","variableItemId":0,"format":2}
+> 0000000200000014ffffffff000120000000010000006a00000001000000010000000000000001000000c80000000000000000
+* 1155 
+= {"level":20,"comparison":1,"userSource":200,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+> 00000002ffffffff000000030003313330000000000000000000000001000000c9000000000000000000000000
+* 1155 
+= {"level":1,"comparison":1,"userSource":0,"quantifier":0,"variableToken":"130","variableItemId":130,"format":2}
+: 1108 00000000000000000000000000000046000002050003313330000000020000000100000001000000000000000000000001000000000000002c0000000000000000000000000000000000000000000002000000000000000000
+> 000000020000271000000002000920757365723a313220000000000000000200000000000000000000000000000000
+* 1155 
+= {"level":10000,"comparison":2,"userSource":0,"quantifier":0,"variableToken":"user:12","variableItemId":0,"format":2}
+> 00000002000000010000000100000000000000000001000000010000006500000001000000c80000000000000000
+* 1155 
+= {"level":1,"comparison":1,"userSource":200,"quantifier":1,"variableToken":"","variableItemId":0,"format":2}
+box wf_cnd_user_performs_action 518
+: 1108 0000000500000000000000000000004600000206000000000001000000000000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000206000000000001000000000000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< 7
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< -3
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+<  4 
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< ciao
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {broken
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< [1]
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000206000000000001000000000000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< 1\t7\t0\t100
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000206000000000001000000000000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< 2\t300\t1\t200\t5
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< x\t1\t0\t0
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":7,"userSource":200,"quantifier":1}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":7,"danceFilterEnabled":false,"danceId":1,"userSource":200,"quantifier":1}
+< {"actionIds":2,"selectedAction":11,"danceFilterEnabled":true,"danceId":3,"userSource":900}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":3,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":18}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":11,"danceFilterEnabled":true,"danceId":9}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":9}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":99}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000206000000000001000000000000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< {"selectedAction":0}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":1}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":2}
+= {"actionIds":2,"selectedAction":1,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":3}
+= {"actionIds":2,"selectedAction":2,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":4}
+= {"actionIds":2,"selectedAction":4,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000206000000000001000000040000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< {"selectedAction":5}
+= {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":6}
+= {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":7}
+= {"actionIds":2,"selectedAction":7,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":8}
+= {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000206000000000001000000080000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< {"selectedAction":9}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":10}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":11}
+= {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":12}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":1,"selectedAction":9,"signFilterEnabled":true,"signId":4}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":10,"danceFilterEnabled":true,"danceId":2}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":2,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000206000764616e63652032000000010000000b0000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+< {"selectedAction":"x"}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000206000000000001000000000000000000000000000000010000000000000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+again
+> 000000010000000a00092064616e6365203120000000000000000100000000000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+> 0000000100000006000134000000000000000100000001000000c900000001000000000000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":1}
+> 000000010000000a0001320000000000000001000000020000006400000000000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":1}
+> 0000000100000008000566696e650d0000000000000001000000020000000000000000000000000000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":1}
+: 1108 0000000500000000000000000000004600000206000000000001000000080000000000000000000000010000000000000020000000010000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+> 000000010000000a000764616e63652032000000000000000000000002000000c9000000c900000002000000c9000000c80000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":201,"quantifier":0}
+: 1108 00000005000000000000000000000046000002060000000000010000000a000000000000000000000001000000c900000020000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002000000000000000000
+box wf_cnd_not_user_performs_action 519
+: 1108 0000000500000000000000000000004600000207000000000001000000000000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< 7
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< -3
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+<  4 
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< ciao
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {broken
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< [1]
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< 1\t7\t0\t100
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< 2\t300\t1\t200\t5
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< x\t1\t0\t0
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":7,"userSource":200,"quantifier":1}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":7,"danceFilterEnabled":false,"danceId":1,"userSource":200,"quantifier":1}
+< {"actionIds":2,"selectedAction":11,"danceFilterEnabled":true,"danceId":3,"userSource":900}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":3,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":18}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000207000130000000010000000a0000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"actionIds":2,"selectedAction":11,"danceFilterEnabled":true,"danceId":9}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":9}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":2,"selectedAction":99}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000207000000000001000000000000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"selectedAction":0}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":1}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000207000000000001000000000000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"selectedAction":2}
+= {"actionIds":2,"selectedAction":1,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":3}
+= {"actionIds":2,"selectedAction":2,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000207000000000001000000020000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"selectedAction":4}
+= {"actionIds":2,"selectedAction":4,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":5}
+= {"actionIds":2,"selectedAction":5,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":6}
+= {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000207000000000001000000060000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"selectedAction":7}
+= {"actionIds":2,"selectedAction":7,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":8}
+= {"actionIds":2,"selectedAction":8,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000207000000000001000000080000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"selectedAction":9}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":10}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+: 1108 00000005000000000000000000000046000002070000000000010000000b0000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+< {"selectedAction":11}
+= {"actionIds":2,"selectedAction":3,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":12}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"actionIds":1,"selectedAction":9,"signFilterEnabled":true,"signId":4}
+= {"actionIds":2,"selectedAction":10,"signFilterEnabled":true,"signId":4,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+< {"selectedAction":10,"danceFilterEnabled":true,"danceId":2}
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":2,"userSource":0,"quantifier":0}
+< {"selectedAction":"x"}
+= {"actionIds":2,"selectedAction":0,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+again
+> 000000010000000600013400000000000000010000000000000001000000c90000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":6,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":201,"quantifier":1}
+: 1108 000000050000000000000000000000460000020700000000000100000006000000000000000000000001000000c900000021000000010000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+> 000000010000000b0001780000000000000001000000000000000200000000000000000000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":1}
+> 000000010000000a00022d310000000000000001000000020000006400000065000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":1}
+> 000000010000000b000744414e4345203400000000000000000000000200000064000000c9000000000000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":11,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":true,"danceId":4,"userSource":0,"quantifier":0}
+: 1108 0000000500000000000000000000004600000207000764616e63652034000000010000000b0000000000000000000000010000000000000021000000000000000000000000010000000300000000000000c8000000c90000000000000001000000000002010000000000000000
+> 0000000100000007000764616e63652032000000000000000200000002000000c8000000c8000000000000000000000000
+* 1155 
+= {"actionIds":2,"selectedAction":7,"signFilterEnabled":false,"signId":0,"danceFilterEnabled":false,"danceId":1,"userSource":0,"quantifier":0}
+box wf_cnd_user_in_range 520
+: 1108 000000140000000000000000000000460000020800013000000002000000010000000000000000000000000000000100000000000003f30000000000000000000000000000000000000000000002000000000000000000
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< {}
+= {"comparison":0,"radius":"0","userSource":0,"quantifier":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"comparison":0,"radius":"0","userSource":0,"quantifier":0}
+< 7
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+: 1108 000000140000000000000000000000460000020800013000000002000000010000000000000000000000000000000100000000000003f30000000000000000000000000000000000000000000002000000000000000000
+< -3
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+: 1108 000000140000000000000000000000460000020800013000000002000000010000000000000000000000000000000100000000000003f30000000000000000000000000000000000000000000002000000000000000000
+<  4 
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< ciao
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< {broken
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< [1]
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< 1\t7\t0\t100
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< 2\t300\t1\t200\t5
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+: 1108 000000140000000000000000000000460000020800013000000002000000010000000000000000000000000000000100000000000003f30000000000000000000000000000000000000000000002000000000000000000
+< x\t1\t0\t0
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< {"comparison":2,"radius":"2.50","userSource":200,"quantifier":1}
+= {"comparison":2,"radius":"2.5","userSource":200,"quantifier":1}
+: 1108 00000014000000000000000000000046000002080003322e350000000200000002000000c8000000000000000000000001000000c8000003f30000000100000000000000000000000000000000000002000000000000000000
+< {"comparison":9,"radius":"-3","userSource":900}
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< {"comparison":0,"radius":"1e2"}
+= {"comparison":0,"radius":"100","userSource":0,"quantifier":0}
+< {"radius":null}
+= {"comparison":0,"radius":"0","userSource":0,"quantifier":0}
+< {"radius":"x","quantifier":7}
+= {"comparison":0,"radius":"0","userSource":0,"quantifier":0}
+< {"comparison":"x"}
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+again
+> 00000002ffffffff00000000000a637573746f6d3a31333000000000000000020000000200000000000000c800000001000000000000000000000000
+* 1155 
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+> 0000000200000001000000c90003203320000000000000000100000000000000000000000000000000
+* 1155 
+= {"comparison":1,"radius":"3","userSource":201,"quantifier":1}
+> 0000000200000001000000000002312e00000001000003e700000000000000010000000000000001000000c80000000000000000
+* 1155 
+= {"comparison":1,"radius":"1","userSource":0,"quantifier":0}
+> 000000020000000100000000000178000000000000000000000002000000640000000000000002000000c8000000c80000000000000000
+* 1155 
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+> 00000002000000030000000b000566696e650d000000000000000100000001000000c900000000000000000000000100000069
+* 1155 
+= {"comparison":1,"radius":"0","userSource":11,"quantifier":1}
+box wf_cnd_user_not_in_range 521
+: 1108 000000140000000000000000000000460000020900013000000002000000010000000000000000000000000000000100000000000003f30000000000000000000000000000000000000000000002000000000000000000
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< {}
+= {"comparison":0,"radius":"0","userSource":0,"quantifier":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"comparison":0,"radius":"0","userSource":0,"quantifier":0}
+< 7
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+: 1108 000000140000000000000000000000460000020900013000000002000000010000000000000000000000000000000100000000000003f30000000000000000000000000000000000000000000002000000000000000000
+< -3
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+<  4 
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< ciao
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< {broken
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+: 1108 000000140000000000000000000000460000020900013000000002000000010000000000000000000000000000000100000000000003f30000000000000000000000000000000000000000000002000000000000000000
+< [1]
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< 1\t7\t0\t100
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< 2\t300\t1\t200\t5
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< x\t1\t0\t0
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< {"comparison":2,"radius":"2.50","userSource":200,"quantifier":1}
+= {"comparison":2,"radius":"2.5","userSource":200,"quantifier":1}
+< {"comparison":9,"radius":"-3","userSource":900}
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+< {"comparison":0,"radius":"1e2"}
+= {"comparison":0,"radius":"100","userSource":0,"quantifier":0}
+< {"radius":null}
+= {"comparison":0,"radius":"0","userSource":0,"quantifier":0}
+< {"radius":"x","quantifier":7}
+= {"comparison":0,"radius":"0","userSource":0,"quantifier":0}
+< {"comparison":"x"}
+= {"comparison":1,"radius":"0","userSource":0,"quantifier":0}
+: 1108 000000140000000000000000000000460000020900013000000002000000010000000000000000000000000000000100000000000003f30000000000000000000000000000000000000000000002000000000000000000
+again
+> 00000002000000030000000b0005302e3030340000000000000000000000010000000000000002000000c8000000000000000000000000
+* 1155 
+= {"comparison":1,"radius":"0","userSource":11,"quantifier":0}
+> 000000010000000200022d31000000000000000000000000000000000000000000000000
+* 1155 
+= {"comparison":2,"radius":"0","userSource":0,"quantifier":0}
+> 00000002ffffffff000000c9000330783100000000000000010000000100000064000000000000000000000000
+* 1155 
+= {"comparison":1,"radius":"0","userSource":201,"quantifier":1}
+> 00000002ffffffff0000000a0003322e350000000000000000000000000000000200000000000000c90000000000000000
+* 1155 
+= {"comparison":1,"radius":"2.5","userSource":10,"quantifier":0}
+> 00000002ffffffff000000000001310000000000000001000000010000006400000002000000000000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"comparison":1,"radius":"2.5","userSource":10,"quantifier":0}
+box wf_cnd_user_cooldown 522
+: 1108 000000000000000000000000000000460000020a00000000000100000001000000000000000000000000000003f90000000000000000000000000000000000000000000000000000000000000000
+= {"seconds":1}
+< {}
+= {"seconds":1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"seconds":1}
+< 7
+= {"seconds":1}
+< -3
+= {"seconds":1}
+: 1108 000000000000000000000000000000460000020a00000000000100000001000000000000000000000000000003f90000000000000000000000000000000000000000000000000000000000000000
+<  4 
+= {"seconds":1}
+< ciao
+= {"seconds":1}
+< {broken
+= !
+< [1]
+= {"seconds":1}
+< 1\t7\t0\t100
+= {"seconds":1}
+< 2\t300\t1\t200\t5
+= {"seconds":1}
+< x\t1\t0\t0
+= {"seconds":1}
+< {"seconds":30}
+= {"seconds":30}
+: 1108 000000000000000000000000000000460000020a0000000000010000001e000000000000000000000000000003f90000000000000000000000000000000000000000000000000000000000000000
+< {"seconds":0}
+= {"seconds":1}
+: 1108 000000000000000000000000000000460000020a00000000000100000001000000000000000000000000000003f90000000000000000000000000000000000000000000000000000000000000000
+< {"seconds":700000}
+= {"seconds":604800}
+: 1108 000000000000000000000000000000460000020a00000000000100093a80000000000000000000000000000003f90000000000000000000000000000000000000000000000000000000000000000
+< {"seconds":"x"}
+= !
+< 30
+= {"seconds":1}
+again
+> 000000017fffffff00052031333120000000040000006a0000006c0000006900000068000000010000000200000065000000c8000000000000000000000000
+* 1155 
+= {"seconds":604800}
+: 1108 000000000000000000000000000000460000020a00000000000100093a80000000000000000000000000000003f90000000000000000000000000000000000000000000000000000000000000000
+> 000000010000000000fa78787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878000000000000000000000001000000640000000200000000000000c80000000000000000
+* 1155 
+= {"seconds":1}
+> 0000000100093a81000a637573746f6d3a31333000000002000000650000006800000001000000020000000000000000000000000000000000000000
+* 1155 
+= {"seconds":604800}
+: 1108 000000000000000000000000000000460000020a00000000000100093a80000000000000000000000000000003f90000000000000000000000000000000000000000000000000000000000000000
+> 0000000100093a8100030a0a0a000000000000000000000000000000020000000a000000000000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"seconds":604800}
+> 00000000000520313331200000000400000065000000690000006affffff9200000001000000010000006500000001000000000000000000000000
+* 1155 
+= {"seconds":1}
+: 1108 000000000000000000000000000000460000020a00000000000100000001000000000000000000000000000003f90000000000000000000000000000000000000000000000000000000000000000
+box wf_cnd_first_trg 523
+: 1108 000000000000000000000000000000460000020b000000000000000000000000000000000000000003fa0000000000000000000000000000000000000000000000000000000000000000
+= {"users":[]}
+< {}
+= {"users":[]}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"users":[]}
+< 7
+= {"users":[]}
+: 1108 000000000000000000000000000000460000020b000000000000000000000000000000000000000003fa0000000000000000000000000000000000000000000000000000000000000000
+< -3
+= {"users":[]}
+: 1108 000000000000000000000000000000460000020b000000000000000000000000000000000000000003fa0000000000000000000000000000000000000000000000000000000000000000
+<  4 
+= {"users":[]}
+< ciao
+= {"users":[]}
+: 1108 000000000000000000000000000000460000020b000000000000000000000000000000000000000003fa0000000000000000000000000000000000000000000000000000000000000000
+< {broken
+= !
+< [1]
+= {"users":[]}
+: 1108 000000000000000000000000000000460000020b000000000000000000000000000000000000000003fa0000000000000000000000000000000000000000000000000000000000000000
+< 1\t7\t0\t100
+= {"users":[]}
+< 2\t300\t1\t200\t5
+= {"users":[]}
+< x\t1\t0\t0
+= {"users":[]}
+< {"users":[10,11,2]}
+= {"users":[10,11,2]}
+< {"users":[10,10,0,-4,7]}
+= {"users":[10,7]}
+: 1108 000000000000000000000000000000460000020b000000000000000000000000000000000000000003fa0000000000000000000000000000000000000000000000000000000000000000
+< {"users":null}
+= {"users":[]}
+< {"users":"x"}
+= !
+< 10
+= {"users":[]}
+again
+> 00000002000000000000000000086122623c26273d3e000000020000006a0000006c0000000100000001000000c90000000200000000000003840000000000000000
+* 1155 
+= {"users":[]}
+> 0000000200000000000000000192c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a80000000000000002000000000000000200000000000000000000000000000000
+* 1155 
+= {"users":[]}
+> 000000020000000000000000000520313331200000000000000002000000020000006500000065000000020000000a000003840000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"users":[]}
+> 000000000192c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a8c3a800000000000000010000000100000064000000000000000000000000
+* 1155 
+= {"users":[]}
+: 1108 000000000000000000000000000000460000020b000000000000000000000000000000000000000003fa0000000000000000000000000000000000000000000000000000000000000000
+> 0000000000046369616f000000000000000000000002000000c8000000c800000002000000c8000000c90000000000000000
+* 1155 
+= {"users":[]}
+: 1108 000000000000000000000000000000460000020b000000000000000000000000000000000000000003fa0000000000000000000000000000000000000000000000000000000000000000
+box wf_cnd_daily_trg 524
+: 1108 000000000000000000000000000000460000020c000000000000000000000000000000000000000003fb0000000000000000000000000000000000000000000000000000000000000000
+= {"days":{}}
+< {}
+= {"days":{}}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"days":{}}
+: 1108 000000000000000000000000000000460000020c000000000000000000000000000000000000000003fb0000000000000000000000000000000000000000000000000000000000000000
+< 7
+= {"days":{}}
+: 1108 000000000000000000000000000000460000020c000000000000000000000000000000000000000003fb0000000000000000000000000000000000000000000000000000000000000000
+< -3
+= {"days":{}}
+<  4 
+= {"days":{}}
+< ciao
+= {"days":{}}
+: 1108 000000000000000000000000000000460000020c000000000000000000000000000000000000000003fb0000000000000000000000000000000000000000000000000000000000000000
+< {broken
+= !
+< [1]
+= {"days":{}}
+< 1\t7\t0\t100
+= {"days":{}}
+< 2\t300\t1\t200\t5
+= {"days":{}}
+< x\t1\t0\t0
+= {"days":{}}
+< {"days":{"10":20000,"11":20001}}
+= {"days":{"10":20000,"11":20001}}
+< {"days":{"11":20001,"2":5}}
+= {"days":{"11":20001,"2":5}}
+< {"days":null}
+= {"days":{}}
+: 1108 000000000000000000000000000000460000020c000000000000000000000000000000000000000003fb0000000000000000000000000000000000000000000000000000000000000000
+< {"days":{"x":1}}
+= !
+< 10
+= {"days":{}}
+again
+> 00000002000000000000000000086122623c26273d3e000000000000000100000001000000c800000001000000c80000000000000004000003e700000066000000660000006b
+* 1155 
+= {"days":{}}
+> 00000001000000000014696e7465726e616c3a40706f736974696f6e5f78000000010000006f0000000100000002000000c90000006400000001000003840000000000000000
+* 1155 
+= {"days":{}}
+> 0000000200000000000000000014696e7465726e616c3a40706f736974696f6e5f7800000000000000020000000200000064000000c9000000000000000000000000
+* 1155 
+= {"days":{}}
+> 000000010000000000086122623c26273d3e000000000000000100000000000000000000000000000002000003e700000070
+* 1155 
+= {"days":{}}
+> 0000000000052031333120000000000000000100000002000000640000006400000002000000c8000003840000000000000000
+* 1155 
+= {"days":{}}
+box wf_cnd_has_tag 525
+: 1108 000000050000000000000000000000460000020d00000000000000000000000000000000000100000000000003f00000000100000000000000000000000000000000000002000000000000000000
+= {"tag":"","userSource":0,"quantifier":1}
+< {}
+= {"tag":"","userSource":0,"quantifier":1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"tag":"","userSource":0,"quantifier":1}
+< 7
+= {"tag":"7","userSource":0,"quantifier":1}
+< -3
+= {"tag":"-3","userSource":0,"quantifier":1}
+<  4 
+= {"tag":"4","userSource":0,"quantifier":1}
+< ciao
+= {"tag":"ciao","userSource":0,"quantifier":1}
+< {broken
+= {"tag":"","userSource":0,"quantifier":1}
+< [1]
+= {"tag":"[1]","userSource":0,"quantifier":1}
+< 1\t7\t0\t100
+= {"tag":"1\\t7\\t0\\t100","userSource":0,"quantifier":1}
+< 2\t300\t1\t200\t5
+= {"tag":"2\\t300\\t1\\t200\\t5","userSource":0,"quantifier":1}
+< x\t1\t0\t0
+= {"tag":"x\\t1\\t0\\t0","userSource":0,"quantifier":1}
+: 1108 000000050000000000000000000000460000020d0007780931093009300000000000000000000000000000000100000000000003f00000000100000000000000000000000000000000000002000000000000000000
+< {"tag":"vip","userSource":200,"quantifier":0}
+= {"tag":"vip","userSource":200,"quantifier":0}
+< {"tag":"  a  ","quantifier":null}
+= {"tag":"a","userSource":0,"quantifier":1}
+< {"tag":null,"quantifier":9}
+= {"tag":"","userSource":0,"quantifier":0}
+< {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+= {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":0,"quantifier":1}
+< {"tag":{}}
+= {"tag":"","userSource":0,"quantifier":1}
+< vecchio
+= {"tag":"vecchio","userSource":0,"quantifier":1}
+<  x 
+= {"tag":"x","userSource":0,"quantifier":1}
+again
+> 0000000100000000000000000000000000020000000200000065000000c90000000200000000000003840000000000000000
+* 1155 
+= {"tag":"","userSource":0,"quantifier":0}
+: 1108 000000050000000000000000000000460000020d00000000000000000000000000000000000100000000000003f00000000000000000000000000000000000000000000002000000000000000000
+> 0000000000000000000000000000000000000000000000000000000000020000006c00000066
+* 1155 
+= {"tag":"","userSource":0,"quantifier":0}
+> 000000010000000000052076697020000000000000000100000000000000000000000000000000
+* 1155 
+= {"tag":"vip","userSource":0,"quantifier":1}
+> 00000001000000000001200000000000000000000000000000000200000000000000c80000000000000000
+* 1155 
+= {"tag":"","userSource":0,"quantifier":0}
+> 0000000000012000000000000000000000000100000064000000020000000a000000c90000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"tag":"","userSource":0,"quantifier":0}
+box wf_cnd_not_has_tag 526
+: 1108 000000050000000000000000000000460000020e00000000000000000000000000000000000100000000000003f10000000100000000000000000000000000000000000002010000000000000000
+= {"tag":"","userSource":0,"quantifier":1}
+< {}
+= {"tag":"","userSource":0,"quantifier":1}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"tag":"","userSource":0,"quantifier":1}
+< 7
+= {"tag":"7","userSource":0,"quantifier":1}
+< -3
+= {"tag":"-3","userSource":0,"quantifier":1}
+<  4 
+= {"tag":"4","userSource":0,"quantifier":1}
+< ciao
+= {"tag":"ciao","userSource":0,"quantifier":1}
+< {broken
+= {"tag":"","userSource":0,"quantifier":1}
+< [1]
+= {"tag":"[1]","userSource":0,"quantifier":1}
+< 1\t7\t0\t100
+= {"tag":"1\\t7\\t0\\t100","userSource":0,"quantifier":1}
+< 2\t300\t1\t200\t5
+= {"tag":"2\\t300\\t1\\t200\\t5","userSource":0,"quantifier":1}
+< x\t1\t0\t0
+= {"tag":"x\\t1\\t0\\t0","userSource":0,"quantifier":1}
+< {"tag":"vip","userSource":200,"quantifier":0}
+= {"tag":"vip","userSource":200,"quantifier":0}
+: 1108 000000050000000000000000000000460000020e000376697000000000000000000000000000000001000000c8000003f10000000000000000000000000000000000000000000002010000000000000000
+< {"tag":"  a  ","quantifier":null}
+= {"tag":"a","userSource":0,"quantifier":1}
+< {"tag":null,"quantifier":9}
+= {"tag":"","userSource":0,"quantifier":0}
+< {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+= {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":0,"quantifier":1}
+: 1108 000000050000000000000000000000460000020e002678787878787878787878787878787878787878787878787878787878787878787878787878780000000000000000000000000000000100000000000003f10000000100000000000000000000000000000000000002010000000000000000
+< {"tag":{}}
+= {"tag":"","userSource":0,"quantifier":1}
+< vecchio
+= {"tag":"vecchio","userSource":0,"quantifier":1}
+<  x 
+= {"tag":"x","userSource":0,"quantifier":1}
+again
+> 000000020000000000000000002d78787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000000000000000000000100000064000000000000000000000000
+* 1155 
+= {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":0,"quantifier":0}
+: 1108 000000050000000000000000000000460000020e002678787878787878787878787878787878787878787878787878787878787878787878787878780000000000000000000000000000000100000000000003f10000000000000000000000000000000000000000000002010000000000000000
+> 000000020000000000000000000356495000000000000000000000000200000064000000c9000000010000000a0000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":0,"quantifier":0}
+> 00000000000120000000000000000000000000000000020000000a000000000000000000000000
+* 156 002477697265646675726e692e6572726f722e696e76616c69645f757365725f736f7572636500000000
+= {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":0,"quantifier":0}
+> 00000000002678787878787878787878787878787878787878787878787878787878787878787878787878780000000000000001000000010000006400000001000000c80000000000000000
+* 1155 
+= {"tag":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","userSource":200,"quantifier":1}
+> 000000000005c3a8e2988300000000000000010000000000000001000000000000000000000000
+* 1155 
+= {"tag":"è☃","userSource":0,"quantifier":1}
+: 1108 000000050000000000000000000000460000020e0005c3a8e298830000000000000000000000000000000100000000000003f10000000100000000000000000000000000000000000002010000000000000000
+box wf_cnd_user_has_effect 527
+: 1108 000000140000000000000000000000460000020f0000000000020000000000000000000000000000000100000064000000010000000000000031000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000200000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 000000140000000000000000000000460000020f0000000000020000000000000000000000000000000100000064000000010000000000000031000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000200000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< 7
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< -3
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 000000140000000000000000000000460000020f0000000000020000000000000000000000000000000100000064000000010000000000000031000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000200000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+<  4 
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 000000140000000000000000000000460000020f0000000000020000000000000000000000000000000100000064000000010000000000000031000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000200000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< ciao
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {broken
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< [1]
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 1\t7\t0\t100
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< x\t1\t0\t0
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 000000140000000000000000000000460000020f0000000000020000000000000000000000000000000100000064000000010000000000000031000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000200000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< {"itemIds":[170,173],"itemIds2":[],"intParams":[4,1],"text":"x","furniSources":[200],"userSources":[201],"variableId":"","quantifier":1,"delay":3}
+= {"itemIds":[170,173],"itemIds2":[],"intParams":[4,1],"text":"x","furniSources":[200],"userSources":[201],"variableId":"","quantifier":1,"delay":0}
+< {"itemIds":[170,999,170]}
+= {"itemIds":[170,999],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":[101],"itemIds2":[101]}
+= {"itemIds":[101],"itemIds2":[101],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":null,"intParams":[-4],"furniSources":[]}
+= {"itemIds":[],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"userSources":[900]}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[900],"variableId":"","quantifier":0,"delay":0}
+< {"intParams":[4,9,3],"furniSources":[101],"quantifier":7}
+= {"itemIds":[],"itemIds2":[],"intParams":[4,9],"text":"","furniSources":[101],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":-50}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 000000140000000000000000000000460000020f0000000000020000000000000000000000000000000100000064000000010000000000000031000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000200000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< {"delay":4000}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"intParams":"x"}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+again
+> 0000000200000006000000000005203133312000000003000000ae000000aa000000aa0000000100000002000000c900000000000000000000000000000000
+* 1155 
+= {"itemIds":[174,170],"itemIds2":[],"intParams":[6,0],"text":" 131 ","furniSources":[201],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+> 0000000000fa7878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787800000003000000aa000000aa000000ae0000000100000002000000c9000000c800000002000000c8000000c80000000000000000
+* 1155 
+= {"itemIds":[170,174],"itemIds2":[],"intParams":[0,0],"text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","furniSources":[201],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+> 00000002000000000000000000086122623c26273d3e00000001000000ab0000000100000002000000000000006400000001000000c80000000000000000
+* 1155 
+= {"itemIds":[171],"itemIds2":[],"intParams":[0,0],"text":"a\\"b\\u003c\\u0026\\u0027\\u003d\\u003e","furniSources":[0],"userSources":[200],"variableId":"","quantifier":1,"delay":0}
+> 00000002000000040000000000046369616f00000000000000010000000100000000000000000000000000000000
+* 1155 
+= {"itemIds":[],"itemIds2":[],"intParams":[4,0],"text":"ciao","furniSources":[0],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+> 00000002ffffffff00000000000000000003000000aa000000ac000000ac000000000000000100000064000000000000000000000000
+* 156 002b77697265646675726e692e6572726f722e757365725f6566666563742e696e76616c69645f65666665637400000000
+= {"itemIds":[],"itemIds2":[],"intParams":[4,0],"text":"ciao","furniSources":[0],"userSources":[0],"variableId":"","quantifier":1,"delay":0}
+box wf_cnd_not_user_has_effect 528
+: 1108 00000014000000000000000000000046000002100000000000020000000000000000000000000000000100000064000000010000000000000034000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000201000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":5,"filterExisting":true,"invert":true}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 7
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 00000014000000000000000000000046000002100000000000020000000000000000000000000000000100000064000000010000000000000034000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000201000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< -3
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 00000014000000000000000000000046000002100000000000020000000000000000000000000000000100000064000000010000000000000034000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000201000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+<  4 
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< ciao
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 00000014000000000000000000000046000002100000000000020000000000000000000000000000000100000064000000010000000000000034000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000201000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< {broken
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< [1]
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 1\t7\t0\t100
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< 2\t300\t1\t200\t5
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< x\t1\t0\t0
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 00000014000000000000000000000046000002100000000000020000000000000000000000000000000100000064000000010000000000000034000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000201000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< {"itemIds":[170,173],"itemIds2":[],"intParams":[4,1],"text":"x","furniSources":[200],"userSources":[201],"variableId":"","quantifier":1,"delay":3}
+= {"itemIds":[170,173],"itemIds2":[],"intParams":[4,1],"text":"x","furniSources":[200],"userSources":[201],"variableId":"","quantifier":1,"delay":0}
+< {"itemIds":[170,999,170]}
+= {"itemIds":[170,999],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":[101],"itemIds2":[101]}
+= {"itemIds":[101],"itemIds2":[101],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"itemIds":null,"intParams":[-4],"furniSources":[]}
+= {"itemIds":[],"itemIds2":[],"intParams":[-4,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"userSources":[900]}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[900],"variableId":"","quantifier":0,"delay":0}
+< {"intParams":[4,9,3],"furniSources":[101],"quantifier":7}
+= {"itemIds":[],"itemIds2":[],"intParams":[4,9],"text":"","furniSources":[101],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"delay":-50}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+: 1108 00000014000000000000000000000046000002100000000000020000000000000000000000000000000100000064000000010000000000000034000000000000000001000000040000000000000064000000c8000000c9000000010000000300000000000000c8000000c900000001000000640000000100000000000201000000010000000d00000008000000000000000400000009000000080000000e0000000b0000000500000006000000020000000000000000
+< {"delay":4000}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+< {"intParams":"x"}
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+again
+> 00000002000000050000000100046369616f000000020000006c000000000000000200000000000000000000000000000000
+* 156 002d77697265646675726e692e6572726f722e757365725f6566666563742e726571756972655f66785f6675726e6900000000
+= {"itemIds":[],"itemIds2":[],"intParams":[0,0],"text":"","furniSources":[100],"userSources":[0],"variableId":"","quantifier":0,"delay":0}
+> 000000020000000d000000010005203133312000000003000000ab000000ac000000ae0000000000000001000000c900000001000000c80000000000000000
+* 1155 
+= {"itemIds":[171,172,174],"itemIds2":[],"intParams":[13,1],"text":" 131 ","furniSources":[201],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+> 000000020000000d000000020014696e7465726e616c3a40706f736974696f6e5f7800000002000000ac000000aa0000000000000000000000000000000000000000
+* 156 002b77697265646675726e692e6572726f722e757365725f6566666563742e696e76616c69645f65666665637400000000
+= {"itemIds":[171,172,174],"itemIds2":[],"intParams":[13,1],"text":" 131 ","furniSources":[201],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+> 000000020000000c0000000000030a0a0a00000003000000ab000000ab000000ac000000000000000000000001000000c80000000000000000
+* 156 002b77697265646675726e692e6572726f722e757365725f6566666563742e696e76616c69645f65666665637400000000
+= {"itemIds":[171,172,174],"itemIds2":[],"intParams":[13,1],"text":" 131 ","furniSources":[201],"userSources":[200],"variableId":"","quantifier":0,"delay":0}
+> 000000020000000c000000000014696e7465726e616c3a40706f736974696f6e5f7800000001000003e700000002000000010000006400000001000003840000000000000000
+* 156 002b77697265646675726e692e6572726f722e757365725f6566666563742e696e76616c69645f65666665637400000000
+= {"itemIds":[171,172,174],"itemIds2":[],"intParams":[13,1],"text":" 131 ","furniSources":[201],"userSources":[200],"variableId":"","quantifier":0,"delay":0}

@@ -68,6 +68,8 @@ mod moves;
 mod news;
 mod order;
 mod packet;
+mod passes;
+mod persons;
 mod places;
 mod pushing;
 mod riders;
@@ -78,6 +80,7 @@ mod setting;
 mod signals;
 mod sources;
 mod stack;
+mod styling;
 mod teleport;
 mod triggers;
 mod tuning;
@@ -105,6 +108,7 @@ use memory::Memory;
 pub(super) use meter::Ration;
 use meter::{Chain, Meter};
 use news::News;
+use passes::Passed;
 use pushing::{Arrival, Departing};
 pub(super) use setting::{DARK, is_box};
 use signals::Reception;
@@ -123,7 +127,7 @@ use super::bearing::Bearing;
 use super::visitor::{Client, Departure, VisitId};
 use crate::floor::Position;
 use crate::furniture::wired::contract::Wares;
-use crate::furniture::wired::{Bounty, FormLimits, Freeze, Setup};
+use crate::furniture::wired::{Action, Bounty, FormLimits, Freeze, Setup, Wardrobe};
 use crate::furniture::{FloorItem, Footing, ItemId, Nature, Rule, Teleporter};
 use crate::walking::Unit;
 
@@ -157,6 +161,8 @@ pub struct WiredRules {
     pub wares: Arc<Wares>,
     /// Of how much a room remembers that it looks otherwise than it is.
     pub looks: LookLimits,
+    /// The effects that boxes can have people wear.
+    pub wardrobe: Arc<Wardrobe>,
 }
 
 impl Default for WiredRules {
@@ -171,6 +177,7 @@ impl Default for WiredRules {
             own_chests_only: false,
             wares: Arc::default(),
             looks: LookLimits::default(),
+            wardrobe: Arc::default(),
         }
     }
 }
@@ -381,6 +388,10 @@ pub(super) struct Wired {
     looks: Looks,
     /// The dice that roll because boxes have thrown them, and the pulses they come to rest in.
     rolling: BTreeMap<ItemId, u64>,
+    /// Who has sat down or got up as they walk, which is told of when everybody has had their turn.
+    acts: Vec<(VisitId, Action)>,
+    /// The boxes that have let somebody by since that was written down.
+    passed: Passed,
 }
 
 impl Wired {
@@ -424,6 +435,8 @@ impl Wired {
             strides: Strides::default(),
             looks: Looks::default(),
             rolling: BTreeMap::new(),
+            acts: Vec::new(),
+            passed: Passed::default(),
         }
     }
 
@@ -485,6 +498,11 @@ impl Wired {
         self.stepped_in = self.clock.cycle();
     }
 
+    /// Somebody has done something in their turn. That is for when everybody has had theirs.
+    pub(super) fn note_act(&mut self, visit: VisitId, action: Action) {
+        self.acts.push((visit, action));
+    }
+
     /// Somebody does not walk anywhere by the next click they make in this cycle.
     fn deafen(&mut self, visit: VisitId) {
         self.deafened.insert(visit);
@@ -532,7 +550,8 @@ impl Wired {
     }
 
     /// Puts a box in the room, or sets it.
-    fn install(&mut self, id: ItemId, setup: Setup, is_fresh: bool) {
+    fn install(&mut self, id: ItemId, mut setup: Setup, is_fresh: bool) {
+        let passed = setup.take_passed();
         self.settings = self.settings.wrapping_add(1);
         self.stop_listening(id);
         self.stop_referring(id);
@@ -551,6 +570,7 @@ impl Wired {
         });
         placed.memory.wind(&setup, &self.clock);
         placed.memory.set_out_anew();
+        placed.memory.passes.begin(&setup, passed);
         if *placed.setup != setup {
             placed.memory.await_anew();
         }
@@ -578,6 +598,7 @@ impl Wired {
         self.settings = self.settings.wrapping_add(1);
         self.stop_referring(id);
         self.boxes.remove(&id);
+        self.passed.forget(id);
         self.gravity.let_go(id);
         self.gauges.forget(id);
         self.looks.forget(id);
@@ -960,6 +981,9 @@ impl<C: Client> Room<C> {
             Some((who, from, to))
         });
         let places: Vec<_> = places.collect();
+        for (visit, action) in std::mem::take(&mut self.wired.acts) {
+            self.has_acted(visit, action);
+        }
         for (who, from, to) in places {
             let turned_away = self.unit_of_mut(who).and_then(Unit::take_turned_away);
             if to == from {
@@ -1050,7 +1074,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn stop_dancing(&mut self, who: Who) {
+    pub(super) fn stop_dancing(&mut self, who: Who) {
         let packet = match who {
             Who::Visitor(visit) => {
                 let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
@@ -1191,7 +1215,7 @@ impl<C: Client> Room<C> {
     }
 
     /// Wakes somebody, if they were asleep.
-    fn wake(&mut self, who: Who) {
+    pub(super) fn wake(&mut self, who: Who) {
         if let Who::Visitor(visit) = who
             && let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit)
             && visitor.idleness.stir()

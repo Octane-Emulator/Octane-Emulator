@@ -7,6 +7,7 @@ use crate::furniture::ItemId;
 use crate::furniture::wired::gift::Bounty;
 use crate::furniture::wired::setup::{Extra, Setup, Trigger};
 use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
+use crate::furniture::wired::style::Tailor;
 use crate::furniture::wired::table::Layout;
 use crate::furniture::wired::variable::{Described, Holder, Maker, Naming, Subject, Variable};
 
@@ -19,6 +20,8 @@ pub struct Terms<'a> {
     may_give_rights: bool,
     /// What they may have boxes give people.
     pub(super) bounty: Bounty,
+    /// What they may have people wear.
+    pub(super) tailor: Tailor<'a>,
     /// Whose the box is.
     pub(super) owner: i32,
     /// The other boxes that make variables, and what those are.
@@ -49,6 +52,11 @@ impl<'a> Terms<'a> {
             limits,
             may_give_rights,
             bounty: Bounty::Nothing,
+            tailor: Tailor {
+                wardrobe: None,
+                reserved: None,
+                rank: 0,
+            },
             owner: 0,
             makers: Vec::new(),
             names: Vec::new(),
@@ -66,6 +74,12 @@ impl<'a> Terms<'a> {
     #[must_use]
     pub fn giving(self, bounty: Bounty) -> Self {
         Self { bounty, ..self }
+    }
+
+    /// The same for somebody who may have people wear this.
+    #[must_use]
+    pub fn dressing(self, tailor: Tailor<'a>) -> Self {
+        Self { tailor, ..self }
     }
 
     /// The same where the box is this user's.

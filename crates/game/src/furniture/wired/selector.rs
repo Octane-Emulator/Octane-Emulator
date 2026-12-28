@@ -386,6 +386,20 @@ impl Action {
         }
     }
 
+    /// Whether somebody who does something does this: any sign and any dance will do where none is said.
+    pub(crate) fn is_done_by(self, done: Self) -> bool {
+        match (self, done) {
+            (Self::Sign(None), Self::Sign(_)) | (Self::Dance(None), Self::Dance(_)) => true,
+            _ => self == done,
+        }
+    }
+
+    /// Whether the client has something people do by a number.
+    #[must_use]
+    pub const fn is_known(number: i32) -> bool {
+        matches!(number, 0..=8 | 10 | 11)
+    }
+
     /// The sign of a number, if there is one.
     #[must_use]
     pub fn sign(number: i32) -> Option<u8> {

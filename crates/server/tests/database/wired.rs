@@ -3,12 +3,15 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::Kind;
-use polaris_game::furniture::wired::{Description, Holder, Layout, SharedId, StoredRows, Table};
-use polaris_game::{Definition, Held, ItemId, Keeper, TableEntry, VariableEntry};
+use polaris_game::furniture::wired::{
+    BoxKind, Check, Condition, Description, Holder, Layout, Once, PersonCheck, Setup, SharedId,
+    StoredRows, Table,
+};
+use polaris_game::{Arrangement, Definition, Held, ItemId, Keeper, TableEntry, VariableEntry};
 use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::sample;
 use polaris_server::store::Store;
-use polaris_server::wired::Masks;
+use polaris_server::wired::{Masks, stored};
 
 use super::NOW;
 use super::fixture::Fixture;
@@ -394,4 +397,23 @@ fn what_has_a_shared_variable_is_people_and_the_room_but_no_pets() {
     ];
     assert_eq!(shared(1, other), both);
     assert_eq!(shared(2, other), []);
+}
+
+#[test]
+fn whom_a_box_has_let_by_comes_back_with_it() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(BOXES);
+    let kind = BoxKind::named("wf_cnd_daily_trg").unwrap();
+    let days = Once::Daily(vec![(9, 20_000), (7, 19_998)]);
+    let check = Check::Person(Box::new(PersonCheck::Once(days)));
+    let set = Setup::Condition(Condition {
+        is_negated: false,
+        check,
+    });
+    let text = stored::write(&set);
+    hotel.store.wire(ItemId::new(10), &text).unwrap();
+    let mut furniture = hotel.store.furniture_in(1).unwrap().into_iter();
+    let read = furniture.find(|item| item.id == 10).unwrap().setup;
+    let around = Arrangement::new([], [], false);
+    assert_eq!(stored::read(kind, &read, &around), Some(set));
 }

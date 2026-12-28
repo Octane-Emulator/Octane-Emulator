@@ -28,6 +28,7 @@ mod links;
 mod looks;
 mod moves;
 mod people;
+mod persons;
 mod places;
 mod riders;
 mod signals;
