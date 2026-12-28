@@ -4,10 +4,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use polaris_game::furniture::wired::{Rows, SharedId, StoredRows};
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Species};
-use polaris_game::{Bot, BotId, Direction, Item, ItemId, Lease, Pet, PetId, Plant, Position};
+use polaris_game::{
+    Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position,
+    TableEntry, VariableEntry,
+};
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::bot::Visitor;
 use polaris_server::bundle::{ForSale, Sale, Sold};
@@ -16,6 +20,7 @@ use polaris_server::clothing::Cloth;
 use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
 use polaris_server::command;
+use polaris_server::commons::{NeighbourRoom, SharedValue};
 use polaris_server::effect::{Gift as EffectGift, Given};
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -27,6 +32,7 @@ use polaris_server::guild::forum::{Post, Thread};
 use polaris_server::guild::invitation::{Invitation, Openness};
 use polaris_server::guild::{Guild, Tie};
 use polaris_server::housekeeping::records::Permission;
+use polaris_server::link::{Endpoint, Network, Networks};
 use polaris_server::moderation::records::Sanction;
 use polaris_server::moderation::{Line, Manual, Ticket as CallForHelp};
 use polaris_server::music::{Pause, Song};
@@ -46,6 +52,7 @@ use polaris_server::shop::{
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
+use polaris_server::wired::{Remembered, RememberedTable};
 use polaris_session::Ticket;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
@@ -79,6 +86,12 @@ pub(crate) struct Tables {
     pub(crate) furniture: BTreeMap<i32, StoredItem>,
     /// Rooms whose furniture takes this long to find.
     pub(crate) slow_to_furnish: HashMap<i32, Duration>,
+    /// How long it takes to find what the rooms of somebody offer one another.
+    pub(crate) slow_to_look_around: Duration,
+    /// Everybody's networks of Links, and how those are set, by whose they are.
+    pub(crate) networks: HashMap<i32, Networks>,
+    /// The number of the last network anybody founded.
+    pub(crate) last_network: i32,
     /// Everybody's bots, by their numbers, and the room each is in, or 0.
     pub(crate) bots: BTreeMap<BotId, (i32, Lodger)>,
     /// Everybody's pets, by their numbers, and the room each is in, or 0.
@@ -99,6 +112,10 @@ pub(crate) struct Tables {
     pub(crate) lights: HashMap<i32, Lights>,
     /// The words rooms do not allow.
     pub(crate) banned_words: HashMap<i32, Vec<String>>,
+    /// The variables that are for good, by room, what has them and the box that makes them.
+    pub(crate) variables: BTreeMap<(i32, Keeper, ItemId), Held>,
+    /// The same of those that are tables.
+    pub(crate) rows: BTreeMap<(i32, Keeper, ItemId), StoredRows>,
     /// The ranks there are.
     pub(crate) ranks: Ranks,
     /// What was typed.
@@ -251,6 +268,13 @@ pub(crate) struct Visit {
 }
 
 impl Tables {
+    /// A Link is on no network any more.
+    fn forget_link(&mut self, link: ItemId) {
+        for networks in self.networks.values_mut() {
+            networks.links.retain(|own| own.link != link);
+        }
+    }
+
     fn validity(&self, voucher: &Voucher, user: i32) -> Validity {
         let times = self.handed_in.iter().filter(|(id, _)| *id == voucher.id);
         let by_them = times.clone().filter(|(_, by)| *by == user).count();
@@ -1191,6 +1215,44 @@ impl Store for Memory {
         self.items(|item| item.place.room == room)
     }
 
+    fn boxes_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError> {
+        self.items(|item| item.place.room == room && !item.setup.is_empty())
+    }
+
+    fn neighbour_rooms(&self, owner: i32, but: i32) -> Result<Vec<NeighbourRoom>, StoreError> {
+        let slow = self.tables()?.slow_to_look_around;
+        std::thread::sleep(slow);
+        let rooms: BTreeMap<(String, i32), i32> = {
+            let tables = self.tables()?;
+            let rooms = tables.rooms.values();
+            let theirs = rooms.filter(|room| room.owner_id == owner && room.id != but);
+            theirs
+                .map(|room| ((room.name.clone(), room.id), room.id))
+                .collect()
+        };
+        let rooms = rooms.into_iter().map(|((title, _), room)| {
+            let items = self.boxes_in(room)?;
+            Ok(NeighbourRoom { room, title, items })
+        });
+        let rooms: Vec<NeighbourRoom> = rooms.collect::<Result<_, StoreError>>()?;
+        let has_any = |room: &NeighbourRoom| !room.items.is_empty();
+        Ok(rooms.into_iter().filter(has_any).collect())
+    }
+
+    fn owner_of(&self, room: i32) -> Result<Option<i32>, StoreError> {
+        Ok(self.tables()?.rooms.get(&room).map(|room| room.owner_id))
+    }
+
+    fn shared(&self, of: SharedId) -> Result<Vec<SharedValue>, StoreError> {
+        let tables = self.tables()?;
+        let all = tables.variables.iter();
+        let is_of = |&(&(room, keeper, item), _): &(&(i32, Keeper, ItemId), &Held)| {
+            (room, item) == (of.room, of.item) && !matches!(keeper, Keeper::Somebody(..=0))
+        };
+        let all = all.filter(is_of);
+        Ok(all.map(|(&(_, keeper, _), &held)| (keeper, held)).collect())
+    }
+
     fn furniture_of(&self, user: i32) -> Result<Vec<StoredItem>, StoreError> {
         if self.tables()?.refuses_inventories {
             return Err(StoreError::Panicked);
@@ -1226,6 +1288,7 @@ impl Store for Memory {
         stored.place.room = 0;
         stored.state.clone_from(&item.state);
         stored.setup.clear();
+        tables.forget_link(item.id);
         Ok(())
     }
 
@@ -1237,6 +1300,7 @@ impl Store for Memory {
             .and_then(|item| item.rented_until);
         if until.is_some_and(|until| until <= now + SLACK) {
             tables.furniture.remove(&item.get());
+            tables.forget_link(item);
         }
         Ok(())
     }
@@ -1279,6 +1343,119 @@ impl Store for Memory {
         let stored = tables.furniture.get_mut(&item.get()).unwrap();
         setup.clone_into(&mut stored.setup);
         Ok(())
+    }
+
+    fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError> {
+        let tables = self.tables()?;
+        let all = tables.variables.iter().filter(|((at, ..), _)| *at == room);
+        Ok(all
+            .map(|(&(_, keeper, id), &held)| (keeper, id, held))
+            .collect())
+    }
+
+    fn tables_in(
+        &self,
+        room: i32,
+        variable: Option<ItemId>,
+    ) -> Result<Vec<RememberedTable>, StoreError> {
+        let tables = self.tables()?;
+        let all = tables.rows.iter();
+        let all = all.filter(|((at, _, id), _)| *at == room && variable.is_none_or(|of| of == *id));
+        Ok(all
+            .map(|(&(_, keeper, id), rows)| (keeper, id, rows.clone()))
+            .collect())
+    }
+
+    fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let tables = &mut *tables;
+        let variables = &mut tables.variables;
+        match entry {
+            VariableEntry::Kept(keeper, id, held) => {
+                variables.insert((room, keeper, id), held);
+            }
+            VariableEntry::Lost(keeper, id) => {
+                variables.remove(&(room, keeper, id));
+            }
+            VariableEntry::Tabled(keeper, id, entry) => {
+                let rows = tables.rows.entry((room, keeper, id)).or_default();
+                note_table(rows, &entry);
+            }
+            VariableEntry::Untabled(keeper, id) => {
+                tables.rows.remove(&(room, keeper, id));
+            }
+            VariableEntry::Gone(id, holder) => {
+                let is_another = |(at, keeper, other): &(i32, Keeper, ItemId)| {
+                    *at != room || *other != id || keeper.holder() != holder
+                };
+                variables.retain(|key, _| is_another(key));
+                tables.rows.retain(|key, _| is_another(key));
+            }
+        }
+        Ok(())
+    }
+
+    fn networks_of(&self, user: i32) -> Result<Networks, StoreError> {
+        let tables = self.tables()?;
+        let mut networks = tables.networks.get(&user).cloned().unwrap_or_default();
+        for own in &mut networks.links {
+            let is_owner = tables
+                .rooms
+                .get(&own.room)
+                .is_some_and(|room| room.owner_id == user);
+            let standing = tables.standings.get(&(own.room, user));
+            own.is_trusted = is_owner || standing.is_some_and(|standing| standing.has_rights);
+        }
+        Ok(networks)
+    }
+
+    fn found_network(&self, user: i32, name: &str) -> Result<i32, StoreError> {
+        let mut tables = self.tables()?;
+        tables.last_network += 1;
+        let id = tables.last_network;
+        let own = tables.networks.entry(user).or_default();
+        own.all.push(Network {
+            id,
+            name: name.to_owned(),
+        });
+        Ok(id)
+    }
+
+    fn rename_network(&self, network: i32, name: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let mut all = tables.networks.values_mut().flat_map(|own| &mut own.all);
+        if let Some(own) = all.find(|own| own.id == network) {
+            name.clone_into(&mut own.name);
+        }
+        Ok(())
+    }
+
+    fn dissolve_network(&self, network: i32) -> Result<(), StoreError> {
+        for own in self.tables()?.networks.values_mut() {
+            own.all.retain(|other| other.id != network);
+            for link in &mut own.links {
+                link.network = link.network.filter(|&id| id != network);
+            }
+        }
+        Ok(())
+    }
+
+    fn connect_link(&self, user: i32, set: &Endpoint) -> Result<Networks, StoreError> {
+        let mut tables = self.tables()?;
+        let links = &mut tables.networks.entry(user).or_default().links;
+        links.retain(|own| own.link != set.link);
+        links.push(*set);
+        links.sort_by_key(|own| own.link);
+        drop(tables);
+        self.networks_of(user)
+    }
+
+    fn room_name(&self, room: i32) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .tables()?
+            .rooms
+            .get(&room)
+            .map(|room| room.name.clone()))
     }
 
     fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {
@@ -1879,6 +2056,8 @@ impl Store for Memory {
         let mut tables = self.tables()?;
         tables.rooms.remove(&room);
         tables.favourites.retain(|&(_, other)| other != room);
+        tables.variables.retain(|&(other, ..), _| other != room);
+        tables.rows.retain(|&(other, ..), _| other != room);
         tables.book.push(format!("room {room} is gone"));
         Ok(())
     }
@@ -2042,4 +2221,27 @@ impl Store for Memory {
         self.tables()?.book.push(entry);
         Ok(())
     }
+}
+
+/// Writes down what may have changed of a table, as the database does.
+fn note_table(stored: &mut StoredRows, entry: &TableEntry) {
+    let table = &entry.table;
+    let is_listed = table.layout().rows == Rows::Listed;
+    stored.length = if is_listed {
+        i32::try_from(table.len()).unwrap()
+    } else {
+        0
+    };
+    let touched = entry.touched.clone().unwrap_or_else(|| {
+        stored.rows.clear();
+        table.rows().map(|(place, _)| place).collect()
+    });
+    for place in touched {
+        stored.rows.retain(|(other, _)| *other != i32::from(place));
+        if let Some(row) = table.row(place) {
+            let numbers = table.numbers(row).collect();
+            stored.rows.push((place.into(), numbers));
+        }
+    }
+    stored.rows.sort();
 }

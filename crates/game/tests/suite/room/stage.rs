@@ -165,8 +165,10 @@ fn of_rules(packet: &Packet) -> Option<(String, bool)> {
 
 /// Why nothing came of something, or that it is a cannonball that is told of.
 fn refused(body: &mut PacketReader<'_>) -> String {
-    if body.read_string().unwrap() == "cannon.png" {
-        return "a cannonball".to_owned();
+    match &*body.read_string().unwrap() {
+        "cannon.png" => return "a cannonball".to_owned(),
+        "wired.error" => return "notice of wired.error".to_owned(),
+        _ => {}
     }
     body.read_i32().unwrap();
     body.read_string().unwrap();
@@ -402,7 +404,7 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
         1155 => "set".to_owned(),
         1830 => format!("may open {}", body.read_i32().unwrap()),
         383 | 1108 | 1434 | 2168 => {
-            body.read_i32().unwrap();
+            let most = body.read_i32().unwrap();
             let [picks, _] = std::array::from_fn(|_| {
                 let count = body.read_i32().unwrap();
                 (0..count)
@@ -415,7 +417,11 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             let rest = body.peek_rest();
             let quotes = rest.windows(12).any(|part| part == b"trigger_text");
             let what = if quotes { ", and may quote" } else { "" };
-            format!("box {id} with {picks:?}: {text}{what}")
+            let few = match most {
+                0 | 5 | 20 => String::new(),
+                other => format!(" of {other}"),
+            };
+            format!("box {id} with {picks:?}{few}: {text}{what}")
         }
         1453 => (0..body.read_i32().unwrap())
             .map(|_| {
@@ -441,31 +447,7 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             format!("lights, {chosen} of them on")
         }
         1534 => format!("put down {}", body.read_i32().unwrap()),
-        3776 => {
-            let id = body.read_i32().unwrap();
-            // Its sprite, where it is and which way it is turned.
-            body.read_bytes(16).unwrap();
-            let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
-            let [_, form] = std::array::from_fn(|_| body.read_i32().unwrap());
-            // What belongs to a group says more than its state.
-            let more = if form == 2 {
-                body.read_i32().unwrap() - 1
-            } else {
-                0
-            };
-            let state = body.read_string().unwrap().into_owned();
-            for _ in 0..more {
-                body.read_string().unwrap();
-            }
-            // The time left, who may use it, and whose it is.
-            body.read_bytes(36).unwrap();
-            let leads_to = body.read_i32().unwrap();
-            match (leads_to, state.as_str()) {
-                (0, "" | "0") => format!("moved {id}"),
-                (0, state) => format!("item {id}: {state}"),
-                _ => format!("item {id}, to {leads_to}: {state}"),
-            }
-        }
+        3776 => changed(body),
         10303 => format!("linked: {}", body.read_i32().unwrap() == 0),
         2703 => format!("picked up {}", body.read_string().unwrap()),
         2402 => {
@@ -481,7 +463,12 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
         }
         3999 => (0..body.read_i32().unwrap())
             .map(|_| {
-                let [sort, _, _, x, y] = std::array::from_fn(|_| body.read_i32().unwrap());
+                let sort = body.read_i32().unwrap();
+                if sort == 3 {
+                    let [id, _, body] = std::array::from_fn(|_| body.read_i32().unwrap());
+                    return format!("{id} turns to {body}");
+                }
+                let [_, _, x, y] = std::array::from_fn(|_| body.read_i32().unwrap());
                 let [_, z] = std::array::from_fn(|_| body.read_string().unwrap().into_owned());
                 if sort == 0 {
                     let [id, _, _, _, pace] = std::array::from_fn(|_| body.read_i32().unwrap());
@@ -492,8 +479,36 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             })
             .collect::<Vec<_>>()
             .join(", "),
+        9493 => format!("opens link {}", body.read_i32().unwrap()),
         1451 => format!("{} are picked up at once", body.read_i32().unwrap()),
         _ => of_boxes(header, body),
+    }
+}
+
+/// Something on the floor looks otherwise, or is somewhere else.
+fn changed(body: &mut PacketReader<'_>) -> String {
+    let id = body.read_i32().unwrap();
+    // Its sprite, where it is and which way it is turned.
+    body.read_bytes(16).unwrap();
+    let [_height, _tall] = std::array::from_fn(|_| body.read_string().unwrap());
+    let [_, form] = std::array::from_fn(|_| body.read_i32().unwrap());
+    // What belongs to a group says more than its state.
+    let more = if form == 2 {
+        body.read_i32().unwrap() - 1
+    } else {
+        0
+    };
+    let state = body.read_string().unwrap().into_owned();
+    for _ in 0..more {
+        body.read_string().unwrap();
+    }
+    // The time left, who may use it, and whose it is.
+    body.read_bytes(36).unwrap();
+    let leads_to = body.read_i32().unwrap();
+    match (leads_to, state.as_str()) {
+        (0, "" | "0") => format!("moved {id}"),
+        (0, state) => format!("item {id}: {state}"),
+        _ => format!("item {id}, to {leads_to}: {state}"),
     }
 }
 
@@ -557,9 +572,18 @@ pub(super) fn room_with_ledger(settings: Settings) -> (Room<Ear>, Pages) {
 
 /// A room with furniture in it, that enters what happens to that and its pets in a ledger.
 pub(super) fn furnished(settings: Settings, arrangement: Arrangement) -> (Room<Ear>, Pages) {
+    numbered(1, settings, arrangement)
+}
+
+/// The same with another number.
+pub(super) fn numbered(
+    id: i32,
+    settings: Settings,
+    arrangement: Arrangement,
+) -> (Room<Ear>, Pages) {
     let pages = Pages::default();
     let room = Room::new(
-        RoomId::new(1),
+        RoomId::new(id),
         Layout::parse(MODEL, 0, 1, 2).unwrap(),
         settings,
         arrangement,
@@ -602,6 +626,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         keys: Keys::default(),
         wired: WiredPass::default(),
         understands: Understanding::default(),
+        muted_until: 0,
         effect: 0,
         effect_for: 0,
         pace: Pace::Walk,

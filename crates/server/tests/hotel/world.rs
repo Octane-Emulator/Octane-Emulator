@@ -30,6 +30,10 @@ const FORWARDED: &str = "X-Forwarded-For";
 /// Longer than anything here takes, and short enough to wait for when it does not come.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
 
+/// Between asking the same thing and asking it again until the answer is right. What is asked more than eleven times in
+/// two seconds is not heard any more.
+pub(crate) const BETWEEN_QUESTIONS: Duration = Duration::from_millis(200);
+
 /// How long a client waits that has been shown out before it goes anywhere.
 const SETTLING: Duration = Duration::from_millis(100);
 
@@ -436,11 +440,17 @@ impl Client {
 
     /// Reads on until it is told this, and gives back the headers of what came before.
     pub(crate) async fn before(&mut self, header: u16) -> Vec<u16> {
+        let before = self.all_before(header).await;
+        before.into_iter().map(|(told, _)| told).collect()
+    }
+
+    /// The same, with what was in it.
+    pub(crate) async fn all_before(&mut self, header: u16) -> Vec<Told> {
         let mut before = Vec::new();
         loop {
             match self.next().await {
                 Ok((told, _)) if told == header => return before,
-                Ok((told, _)) => before.push(told),
+                Ok(told) => before.push(told),
                 Err(code) => panic!("closed with {code:?} after {before:?}, before {header}"),
             }
         }

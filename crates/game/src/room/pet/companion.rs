@@ -6,12 +6,13 @@ use super::{Condition, Lodging, Pet, PetEntry, PetId, Vocal, packet};
 use crate::floor::{Direction, Position, height};
 use crate::furniture::ItemId;
 use crate::room::Entry;
-use crate::room::Room;
+use crate::room::bearing::Bearing;
 use crate::room::chance::Chance;
 use crate::room::clock::Countdown;
 use crate::room::ground::Ground;
 use crate::room::visitor::{Client, VisitId};
-use crate::walking::{Bond, Status, StatusRecord, Unit};
+use crate::room::{Room, Who};
+use crate::walking::{Bond, Status, Unit};
 
 /// What a pet is busy with. Until it is done it goes nowhere of its own accord, but for the few things
 /// that [leave it free](Doing::leaves_free).
@@ -153,7 +154,9 @@ pub(in crate::room) struct Companion {
     /// What is to come of what it does, and when.
     pub(super) later: Vec<(Countdown, Later)>,
     /// It has been told to say nothing of its own accord.
-    pub(super) is_silent: bool,
+    pub(in crate::room) is_silent: bool,
+    /// What wired has it wear and hold.
+    pub(in crate::room) bearing: Bearing,
     pub(super) clock: Clock,
     pub(super) memory: Memory,
 }
@@ -169,6 +172,7 @@ impl Companion {
             using: None,
             later: Vec::new(),
             is_silent: false,
+            bearing: Bearing::default(),
             clock: Clock::start(),
             memory: Memory::default(),
         }
@@ -289,9 +293,9 @@ impl Companion {
 }
 
 impl<C: Client> Room<C> {
-    /// Every pet's turn: it lives on, and takes a step. Adds what the clients have to hear of where
-    /// they are.
-    pub(in crate::room) fn run_pets(&mut self, cycles: u32, records: &mut Vec<StatusRecord>) {
+    /// Every pet's turn: it lives on, and takes a step. Adds those of whom the clients have to
+    /// hear.
+    pub(in crate::room) fn run_pets(&mut self, cycles: u32, moved: &mut Vec<Who>) {
         if self.companions.is_empty() {
             return;
         }
@@ -312,7 +316,7 @@ impl<C: Client> Room<C> {
             }
             companion.live(cycles, &mut scene);
             if companion.step(&mut scene) {
-                records.extend(companion.unit.report(self.wired.now()));
+                moved.push(Who::Pet(companion.pet.id));
             }
             heard.extend(scene.news.into_iter().map(|news| (companion.pet.id, news)));
         }
@@ -345,7 +349,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    pub(super) fn companion(&self, id: PetId) -> Option<&Companion> {
+    pub(in crate::room) fn companion(&self, id: PetId) -> Option<&Companion> {
         self.companions.iter().find(|c| c.pet.id == id)
     }
 

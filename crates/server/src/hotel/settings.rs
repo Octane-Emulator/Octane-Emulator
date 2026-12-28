@@ -1,5 +1,6 @@
 //! What a room is set to.
 
+use polaris_game::furniture::Owner;
 use polaris_game::room::Revision;
 use polaris_game::{Command, Rights};
 use polaris_net::ConnectionId;
@@ -173,6 +174,10 @@ impl Hotel {
 
 fn revision(room: &RoomRecord, house: &House) -> Revision {
     Revision {
+        owner: Owner {
+            id: room.owner_id,
+            name: room.owner_name.as_str().into(),
+        },
         name: room.name.clone(),
         allows_walkthrough: room.allows_walkthrough,
         allows_underpass: room.allows_underpass,

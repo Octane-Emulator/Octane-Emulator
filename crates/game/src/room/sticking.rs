@@ -26,7 +26,7 @@ impl<C: Client> Room<C> {
     /// Somebody sticks a note of theirs on a wall. Whatever was on it is gone.
     pub(super) fn stick(&mut self, visit: VisitId, item: &Item, place: WallPlace) {
         let has_rights = self.check_rights(visit).is_ok();
-        let may_stick = has_rights || self.has(Nature::StickyPole);
+        let may_stick = has_rights || self.has_any(Nature::StickyPole);
         let notes = self.ground.arrangement.wall_items();
         let notes = notes.filter(|note| note.item.definition.kind.nature == Nature::Note);
         let is_full = notes.count() >= self.settings.furniture.notes;
@@ -50,14 +50,14 @@ impl<C: Client> Room<C> {
     }
 
     /// Whether there is anything like this in the room.
-    fn has(&self, nature: Nature) -> bool {
+    fn has_any(&self, nature: Nature) -> bool {
         let arrangement = &self.ground.arrangement;
         let floor = arrangement.floor_items().map(|item| &item.item);
         let mut all = floor.chain(arrangement.wall_items().map(|item| &item.item));
         all.any(|item| item.definition.kind.nature == nature)
     }
 
-    fn note(&self, id: ItemId) -> Option<&WallItem> {
+    fn note_of(&self, id: ItemId) -> Option<&WallItem> {
         let note = self.ground.arrangement.wall_item(id);
         note.filter(|note| note.item.definition.kind.nature == Nature::Note)
     }
@@ -68,7 +68,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let has_rights = self.check_rights(visit).is_ok();
-        let Some(mut note) = self.note(id).cloned() else {
+        let Some(mut note) = self.note_of(id).cloned() else {
             return;
         };
         let may_write = note.item.owner.id == user || (has_rights && writing.left_to.is_none());
@@ -91,7 +91,7 @@ impl<C: Client> Room<C> {
 
     /// Somebody reads a note.
     pub(super) fn read_note(&mut self, visit: VisitId, id: ItemId) {
-        let Some(mut note) = self.note(id).cloned() else {
+        let Some(mut note) = self.note_of(id).cloned() else {
             return;
         };
         if note::is_blank(&note.item.state) {

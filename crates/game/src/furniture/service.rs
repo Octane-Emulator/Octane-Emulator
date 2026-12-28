@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn what_is_handed_out_is_told_apart_in_three_ways() {
         assert_eq!(Service::hands_out("5, 6;7.8,0,-3,x,"), [5, 6, 7, 8]);
-        assert_eq!(Service::hands_out("0"), []);
+        assert_eq!(Service::hands_out("0"), [0_i32; 0]);
     }
 
     #[test]

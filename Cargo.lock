@@ -874,8 +874,11 @@ dependencies = [
 name = "polaris-game"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "polaris-protocol",
  "polaris-runtime",
+ "serde",
+ "serde_json",
  "thiserror",
  "tracing",
 ]
@@ -930,6 +933,7 @@ dependencies = [
  "jiff",
  "lettre",
  "mysql",
+ "nu-ansi-term",
  "polaris-game",
  "polaris-net",
  "polaris-persistence",

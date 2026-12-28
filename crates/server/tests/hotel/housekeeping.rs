@@ -7,6 +7,8 @@ use polaris_server::purse::{Currency, Purse};
 use polaris_server::room::Access;
 use polaris_server::sample;
 
+use crate::commons::{self, shared};
+use crate::links::{lights_up, linked};
 use crate::memory::Tables;
 use crate::people::{
     WHISPER, careful, grant, heard, line, now, rooms, talk, text, together, whisper, with,
@@ -57,6 +59,11 @@ const EVERYTHING: [&str; 14] = [
 /// that it takes a permission for.
 fn staffed(tables: &mut Tables) {
     rooms(tables);
+    ranked(tables);
+}
+
+/// The ranks of all these.
+fn ranked(tables: &mut Tables) {
     let rank = |id, name: &str| {
         let mut rank = Rank {
             id,
@@ -365,6 +372,14 @@ async fn a_ban_is_given_and_lifted() {
 async fn a_rank_is_given_for_good_or_for_a_while() {
     let world = World::open(careful(), |tables| {
         staffed(tables);
+        let ranks = tables.ranks.iter().cloned().map(|mut rank| {
+            if rank.id == HELPER {
+                let every_room = ("acc_anyroomowner".to_owned(), Grant::Held);
+                rank.permissions.extend([every_room]);
+            }
+            rank
+        });
+        tables.ranks = Ranks::new(ranks.collect::<Vec<_>>(), [(102, HIGHEST)].into());
         // User 3 had a rank for a while that is over since before the hotel opened.
         tables.ranks_of.insert(3, HELPER);
         tables.temporary_ranks.insert(3, (100, FIRST));
@@ -373,11 +388,14 @@ async fn a_rank_is_given_for_good_or_for_a_while() {
     let mut boss = world.log_in(1).await;
     let mut helper = world.log_in(8).await;
     let mut two = world.log_in(2).await;
+    two.go_to(1).await;
     assert_eq!(
         order(&mut boss, 9107, these(&[2, HELPER, 600])).await,
         done("user.set_rank", 2)
     );
     two.until(PERMISSIONS).await;
+    // Every room is as good as theirs with that, and so is the one they are in.
+    two.until(339).await;
     let (rank, term) = world.change(|tables| (tables.ranks_of[&2], tables.temporary_ranks[&2]));
     assert_eq!((rank, term.1), (HELPER, FIRST));
     assert!((now() + 590..=now() + 600).contains(&term.0));
@@ -531,6 +549,68 @@ async fn a_room_is_looked_up_and_set() {
     };
     assert_eq!(order(&mut boss, 9112, shut).await, done("room.close", 1));
     world.change(|tables| assert_eq!(tables.rooms[&1].access, Access::Doorbell));
+}
+
+#[tokio::test]
+async fn a_link_is_not_heard_any_more_in_a_room_that_is_handed_to_somebody_else() {
+    let world = World::open(careful(), |tables| {
+        linked(tables);
+        ranked(tables);
+        tables.standing(3, 1).has_rights = false;
+        tables.rooms.get_mut(&3).unwrap().owner_id = 1;
+    })
+    .await;
+    let mut seven = world.log_in(7).await;
+    seven.go_to(3).await;
+    let mut other = world.log_in(9).await;
+    other.go_to(1).await;
+    assert!(lights_up(&mut other).await);
+    assert_eq!(line(&mut seven, WHISPER).await.0, "heard: hi there");
+
+    let mut boss = world.log_in(1).await;
+    let handed_over = order(&mut boss, 9115, these(&[3, 7])).await;
+    assert_eq!(handed_over, done("room.transfer", 3));
+    // Whoever is told that it is theirs is told so a moment before word has gone round.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    seven.so_far().await;
+    assert!(lights_up(&mut other).await);
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!seven.so_far().await.contains(&WHISPER));
+}
+
+/// Has a room be somebody's, once it is long enough after the last.
+async fn hand_over(boss: &mut Client, room: i32, owner: i32) {
+    tokio::time::sleep(std::time::Duration::from_millis(2020)).await;
+    let to = |body: &mut PacketWriter| {
+        body.write_i32(room);
+        body.write_i32(owner);
+    };
+    assert_eq!(order(boss, 9115, to).await, done("room.transfer", room));
+}
+
+#[tokio::test]
+async fn rooms_go_by_each_other_only_as_long_as_they_are_of_the_same_owner() {
+    let world = World::open(careful(), |tables| {
+        shared(tables);
+        ranked(tables);
+    })
+    .await;
+    let mut boss = world.log_in(1).await;
+    boss.go_to(1).await;
+    assert_eq!(commons::told(&mut boss).await, "0 closed");
+    // The other room is not open, so somebody else has to say that it has changed hands.
+    hand_over(&mut boss, 3, 2).await;
+    assert_eq!(commons::told(&mut boss).await, "0 as it was");
+    hand_over(&mut boss, 3, 1).await;
+    assert_eq!(commons::told(&mut boss).await, "0 closed");
+
+    // It says so itself while it is open, and so does one that goes by others.
+    let mut seven = world.log_in(7).await;
+    seven.go_to(3).await;
+    hand_over(&mut boss, 3, 2).await;
+    assert_eq!(commons::told(&mut boss).await, "0 as it was");
+    hand_over(&mut boss, 1, 2).await;
+    assert_eq!(commons::told(&mut boss).await, "0 closed");
 }
 
 #[tokio::test]

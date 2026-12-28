@@ -113,7 +113,11 @@ pub use spending::{End, Naming, Unpacked};
 pub use sticking::Writing;
 pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
-pub use wired::{Census, Understanding, WiredPass, WiredRules};
+pub use wired::{
+    Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan, Needs,
+    SharedNews, Shipment, Sway, TableEntry, Told, Understanding, VariableEntry, WiredCommand,
+    WiredPass, WiredRules,
+};
 
 use crate::floor::{Direction, Layout, Position};
 use crate::furniture::placing::Limits;
@@ -147,6 +151,8 @@ pub struct Settings {
     pub name: String,
     /// Whose it is.
     pub owner: Owner,
+    /// The number of the group it belongs to, or zero.
+    pub group: i32,
     /// How its people may walk. The room fills in where the door is.
     pub walking: Rules,
     /// Whether stepping onto the door leaves the room.
@@ -193,6 +199,7 @@ impl Default for Settings {
                 id: 0,
                 name: "".into(),
             },
+            group: 0,
             walking: Rules::default(),
             leave_by_door: true,
             idling: Some(IdleRules::default()),
@@ -366,6 +373,7 @@ impl<C: Client> Room<C> {
             leaps: false,
             by: landing.map(|(by, _)| by),
             is_travelling: false,
+            muted_until: arrival.muted_until,
             cycles_to_go: None,
             is_leaving: false,
         };
@@ -440,7 +448,7 @@ impl<C: Client> Room<C> {
 
         // Between cycles nobody is on their way from one square to the next, so telling one client
         // about a unit takes nothing away from what the others hear of it at the next cycle.
-        let now = self.wired.now();
+        let now = self.wired.seen();
         let bots = self.residents.iter_mut().map(|resident| &mut resident.unit);
         let pets = self
             .companions
@@ -491,6 +499,7 @@ impl<C: Client> Room<C> {
         for packet in floor.into_iter().flatten() {
             newcomer.client.send(&packet);
         }
+        self.warn_of_repeats(newcomer.visit);
         self.explain_rules();
     }
 
@@ -502,6 +511,9 @@ impl<C: Client> Room<C> {
     }
 
     fn walk(&mut self, visit: VisitId, to: Position) {
+        if self.is_frozen(visit) {
+            return;
+        }
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
@@ -510,11 +522,14 @@ impl<C: Client> Room<C> {
         {
             return;
         }
+        if visitor.unit.may_walk() && self.wired.swallows_click(visit) {
+            return;
+        }
         let walked = visitor.walk(&mut self.ground, to);
         let unit = visitor.unit.id();
         // A step the clients have not heard the end of is told before the next one begins.
         let is_behind =
-            visitor.unit.is_ahead_of_clients() || visitor.unit.is_still(self.wired.now());
+            visitor.unit.is_ahead_of_clients() || visitor.unit.is_still(self.wired.seen());
         let resync = (walked.set_off && is_behind).then(|| visitor.unit.catch_up());
         if walked.woke {
             self.tell_idle(unit, false);
@@ -539,13 +554,14 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Everybody's turn: they grow idle, then take a step. Gives back what the clients have to hear.
-    fn take_turns(&mut self, cycles: u32) -> Vec<StatusRecord> {
+    /// Everybody's turn: they grow idle, then take a step. Gives back of whom the clients have
+    /// to hear.
+    fn take_turns(&mut self, cycles: u32) -> Vec<Who> {
         self.carry_out_intents();
         self.run_passages();
         let has_doorstop = self.rules(Rule::DoorStop);
         let mut news = Vec::new();
-        let mut records = Vec::new();
+        let mut moved = Vec::new();
 
         for visitor in &mut self.visitors {
             let unit = visitor.unit.id();
@@ -580,7 +596,7 @@ impl<C: Client> Room<C> {
             };
             caller.look_ahead(&self.ground.arrangement, &mut visitor.unit);
             if self.ground.step(&mut visitor.unit) {
-                records.extend(visitor.unit.report(self.wired.now()));
+                moved.push(Who::Visitor(visitor.visit));
             }
             if visitor.is_seated() && !was_seated {
                 news.extend(visitor.bearing.stop_dancing(unit));
@@ -607,20 +623,35 @@ impl<C: Client> Room<C> {
             }
         }
 
-        self.bring_horses(&mut records);
+        self.bring_horses(&mut moved);
         for packet in news {
             self.tell(packet);
         }
-        self.run_bots(cycles, &mut records);
+        self.run_bots(cycles, &mut moved);
         // Where bots stay where they are, time stands still for pets.
         if self.settings.bots.may_walk {
-            self.run_pets(cycles, &mut records);
+            self.run_pets(cycles, &mut moved);
         }
         if self.pets_due.pass(cycles) {
             self.pets_due = Countdown::of(WRITE_DOWN_EVERY);
             self.write_down_pets();
         }
-        records
+        self.wired.have_stepped();
+        moved
+    }
+
+    /// Tells everybody where some people are now. Wired may have moved them since they took a step, and then
+    /// clients do not hear of that. What follows them goes along.
+    fn tell_of_steps(&mut self, moved: &[Who]) {
+        // They take them when the cycle begins, whatever wired has done in it since.
+        let began = self.wired.cycle_began();
+        let mut records = Vec::with_capacity(moved.len());
+        for &who in moved {
+            let unit = self.unit_of_mut(who);
+            records.extend(unit.and_then(|unit| unit.report(began)));
+        }
+        let steps = (!records.is_empty()).then(|| packet::user_status(&records));
+        self.have_all_follow(moved, steps);
     }
 
     /// Somebody wants to go.
@@ -639,7 +670,10 @@ impl<C: Client> Room<C> {
                 continue;
             };
             self.dismount(who, false);
+            let keeper = self.keeper_of(Who::Visitor(who));
             let visitor = self.visitors.remove(index);
+            self.wired.part_with(who);
+            self.leave_variables(keeper);
             let last_at = visitor.unit.position();
             self.ground.occupied.remove(last_at);
             if let Some(item) = self
@@ -766,6 +800,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         match command {
             Command::Enter(arrival) => self.enter(*arrival),
             Command::Leave(visit) => self.walk_out(visit),
+            Command::Mute(visit, until) => self.mute(visit, until),
             Command::Walk(visit, to) => self.walk(visit, to),
             Command::Understand(visit, what) => self.understand(visit, what),
             Command::Look(visit, at) => self.look(visit, at),
@@ -818,10 +853,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::TearOff(visit, item) => self.tear_off(visit, item),
             Command::Link(visit, one, other) => self.link(visit, one, other),
             Command::Unlink(items) => self.unlink(&items),
-            Command::OpenBox(visit, item) => self.open_box(visit, item),
-            Command::SetBox(visit, item, family, form) => {
-                self.set_box(visit, item, family, form.as_deref());
-            }
+            Command::BelongTo(group) => self.settings.group = group,
+            Command::Wired(command) => self.see_to_wired(command),
             Command::PickAll(visit) => self.pick_all(visit),
             Command::EjectAll(visit) => self.eject_all(visit),
             Command::ReturnAll => self.return_all(),
@@ -862,6 +895,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
         }
+        self.declare();
     }
 
     fn tick(&mut self, tick: Tick) -> Next {
@@ -871,6 +905,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.show_out(Departure::Door, |visitor| visitor.is_leaving);
 
         self.run_wired(cycles);
+        self.tell_flashes();
         self.burst_gifts(cycles);
         self.run_cracks(cycles);
         self.run_chores(cycles);
@@ -886,9 +921,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_journeys(cycles);
         self.run_fences(cycles);
         let before = self.whereabouts_now();
-        let mut records = self.take_turns(cycles);
+        let mut moved = self.take_turns(cycles);
         self.notice_steps(&before);
-        self.turn_rollers(&mut records);
+        self.turn_rollers(&mut moved);
         if let Some(rules) = self.settings.idling {
             self.show_out(Departure::Idle, |visitor| {
                 visitor.rights != Rights::Owner && visitor.idleness.has_outstayed(rules)
@@ -897,14 +932,11 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.show_out(Departure::Kicked, |visitor| {
             visitor.cycles_to_go == Some(0) && !visitor.is_leaving
         });
-        if !records.is_empty()
-            && let Some(packet) = self.sound(packet::user_status(&records))
-        {
-            self.broadcast(&packet);
-        }
+        self.tell_of_steps(&moved);
         for record in std::mem::take(&mut self.afterwards) {
             self.tell(packet::user_status(&[record]));
         }
+        self.declare();
 
         if !self.visitors.is_empty() {
             return Next::Run;

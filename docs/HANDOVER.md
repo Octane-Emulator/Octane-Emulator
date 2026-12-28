@@ -33,20 +33,74 @@ with a real client. How each earlier piece was checked is in the older versions 
 
 What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.md).
 
+Beside that, variables that are whole tables ("Wired" in ARCHITECTURE.md): the boxes that make them, those that change, ask for and
+mark their rows, and tables in all other boxes for variables. Before that what the rooms of one owner share, Links, messages that have things
+written into them, and variables with levels, times and names.
+
 ## Known of wired
 
-A box can name a variable already (`furniture/wired/variable/`), but variables are worth nothing yet. Where a
-curve, a throw or a filter goes by one, it goes as if the variable were not there. The two selectors that go by
-one are still to come.
+Whether people have slid all the way is told apart from where they are: `Unit::shift` puts them there, and
+`Unit::report` says nothing of it until the pulse they were to keep still for is over. Whatever moves people next
+has to go through `pushing.rs` for that.
+
+Whoever wired moves comes to be on something as if they had walked: `arrive` in `pushing.rs` has the furniture react
+(`change_footing` in `room/tread.rs`), and a gate send them back. Whatever a new way to move people or furniture does, it
+has to do all of that as well; `tests/suite/room/wired/surroundings.rs` is where that is tried.
+
+Clients hear where people have stepped at the end of a cycle: `take_turns` says who, and `Room::tell_of_steps` where. Whoever
+is told of otherwise by then has to be taken off that list, as those are whom a roller takes along.
+
+`furniture/wired/variable/built_in.rs` says what there is and what can be done with it, and `room/wired/variables/facts/`
+what it is worth. Something new the hotel comes to have, such as teams, is read there, and its row is on the list
+already. Trades are here by now, and not read yet.
+
+Clients are told of one thing that happens at a time, and only once all of it is done: whatever wired does goes through
+`news.rs`. An effect that waits alone is the exception (`tell_at_once`), so anything new that tells clients something has
+to call that as well.
+
+A room that is open knows all it needs of others by itself. `Entry::Declared` says what it offers and needs, `Entry::Shared` what
+becomes of a shared variable, and `WiredCommand::Borrow`, `NoteOffer` and `HearOf` tell it of others. A box whose form needs what is in
+other rooms is another `asks_around` in `room/wired/setting.rs`; rewards and chests have such boxes.
+Rooms share only as long as one owner has both: a room that is handed to somebody else says so if it is open, and
+`Hotel::has_changed_hands` has it looked up again if it is not.
+
+What goes from one room to another goes by the hotel: the room enters it in its ledger (`Entry::Sent`), `hotel/links.rs` says
+where it comes out, and the other room is told (`WiredCommand::Deliver`).
+
+Whatever takes a Link out of a room, or changes who has rights in one, has to have `hotel/links.rs` look at the networks again.
+Handing a room to somebody else does, and so does what is rented when it runs out. What people only have with them is on no
+network, so trading and giving away need not.
+
+An effect goes off once for the same `Errand`, which says where and when it all began. What comes from another room brings its own
+along.
+
+What is worked out of a variable is one as well, with a number of its own (`PartId`). Whatever takes a variable by its number
+has to go through `variables/known.rs`, which knows both, and not ask `values` itself: those only hold what a box has made.
+
+Whether a variable is a table is for `Room::layout_of` to say, and every box for variables asks that first. `Wired::layout` says
+less: it is nothing while the table is in another room that has changed it, and whatever reads or writes one goes by that.
+The creator tools will look into tables and change them. `Room::change_table` in `tables/changes.rs`, and `change_number` which goes
+by it, ask whether that may be, keep what comes of it and write it down. Whoever calls them has to ask `allows_work` first and
+have the triggers go off with `tell_of_table`.
+
+An extra that writes something into messages is another `Written`, and is filled in by `room/wired/variables/wording.rs`. Those for
+lists are not here yet.
+
+A variable that a box makes is changed only through `room/wired/variables/changes.rs`, which writes it down, has the
+triggers go off and lets the box show it. A trigger for variables goes off in the middle of the effect, so whatever
+loops over targets there must not hold on to anything of the room.
+
+`order.rs` has the rules for effects that wait for others beside them, but for those about scores, clocks and
+scenes, whose boxes are not here yet.
 
 A selector for gestures finds whoever sits, stands, lies, sleeps, dances or shows a sign. Waving, kissing and
 laughing have to be remembered in `Visitor::lately` once the hotel reads the requests for them.
 
 ## In progress
 
-Wired, a block at a time and each in a pull request of its own. The next is whatever moves people. After it
-variables and links (furniture falls once there are variables), bots, games and scores,
-rewards and chests, and the creator tools.
+Wired, a block at a time and each in a pull request of its own. The next is variables that stand for others or are drawn
+beside who has them. After them bots, games and scores, rewards and chests, and the creator
+tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
 `crates/server/tests/golden/` (`details.txt`, `ruling.txt`, `rollers.txt`, `cracks.txt`, `parcels.txt` and `neighbours.txt` in `crates/game/tests/golden/`). Then the `#[ignore]`s in the test of the same name go, and it takes the file with
@@ -90,3 +144,7 @@ ARCHITECTURE.md.
 
 The hotel this is tried out on has the older structure in `Old_setup/export.sql`. Every query has to work over
 that one too; `test-db.sh` sees to it.
+
+A few of the tests over real connections go by the clock, such as `commands::people_are_shown_out`,
+`commands::those_who_run_the_hotel_are_read` and `regime::whoever_is_banned_is_gone_and_stays_out_until_they_are_let_in`.
+On a machine that has far too much to do they fail now and then. They ought to wait for what they are about instead.

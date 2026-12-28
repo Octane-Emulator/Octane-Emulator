@@ -11,6 +11,7 @@ use crate::room::intent::Act;
 use crate::room::ledger::Entry;
 use crate::room::rights::{Licence, Rights};
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::Who;
 use crate::room::{Room, packet};
 use crate::walking::{Status, Unit};
 
@@ -191,6 +192,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let companion = self.companions.remove(index);
+        self.leave_variables(self.keeper_of(Who::Pet(id)));
         self.ground.occupied.remove(companion.unit.position());
         self.tell(packet::user_removed(companion.unit.id()));
         self.ledger
@@ -343,7 +345,7 @@ impl<C: Client> Room<C> {
 
     fn tell_where_pet_is(&mut self, id: PetId) {
         let companion = self.companions.iter_mut().find(|c| c.pet.id == id);
-        let now = self.wired.now();
+        let now = self.wired.seen();
         if let Some(status) = companion.and_then(|companion| companion.unit.report(now)) {
             self.tell(packet::user_status(&[status]));
         }

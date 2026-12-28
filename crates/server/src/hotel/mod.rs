@@ -18,6 +18,7 @@ mod chat;
 mod clothing;
 mod club;
 mod command;
+mod commons;
 mod cracking;
 mod deals;
 mod door;
@@ -35,6 +36,7 @@ mod invitations;
 mod ledger;
 mod letters;
 mod letting;
+mod links;
 mod member;
 mod moderation;
 mod money;
@@ -63,8 +65,13 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use commons::Commons;
+use links::Switchboard;
+use polaris_game::furniture::wired::Neighbour;
 use polaris_game::room::bot::Serve;
-use polaris_game::{Census, Command, Departure, Disc, Entry, ItemId, Playlists, Room, VisitId};
+use polaris_game::{
+    Census, Command, Departure, Disc, Entry, ItemId, Loan, Needs, Playlists, Room, VisitId,
+};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
@@ -82,6 +89,7 @@ use crate::guild::badge::Parts;
 use crate::guild::invitation::Throttle;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
+use crate::link::{Granted, Networks};
 use crate::moderation::Handbook;
 use crate::music::Songs;
 use crate::navigator::{Directory, Results, Saved};
@@ -184,6 +192,42 @@ pub enum Message {
         id: ConnectionId,
         /// What they have.
         belongings: Result<Belongings, StoreError>,
+    },
+    /// What somebody wanted with a Link has been seen to.
+    WishGranted {
+        /// Which connection.
+        id: ConnectionId,
+        /// Who wanted it.
+        user: i32,
+        /// The room they were in.
+        room: i32,
+        /// The Link.
+        link: ItemId,
+        /// What has become of it.
+        granted: Result<Box<Granted>, StoreError>,
+    },
+    /// The networks and Links of somebody have been looked up again.
+    NetworksRead {
+        /// Whose.
+        user: i32,
+        /// What they are.
+        networks: Result<Networks, StoreError>,
+    },
+    /// What others have that a room goes by has been looked up.
+    LoanFound {
+        /// Which room.
+        room: i32,
+        /// What was looked up.
+        asked: Needs,
+        /// What they have.
+        loan: Result<Loan, StoreError>,
+    },
+    /// What the other rooms of an owner offer has been looked up, for somebody who opens a box or sets it.
+    NeighboursFound {
+        /// The room that is in.
+        room: i32,
+        /// What the others offer.
+        neighbours: Result<Vec<Neighbour>, StoreError>,
     },
     /// Who has called while the owner of a room was away has been looked up, for its doormen.
     CallersFound {
@@ -558,6 +602,9 @@ pub struct Hotel {
     lines: Lines,
     /// When it is looked in which rooms whether those came for whom a place was held, soonest first.
     turns: VecDeque<(Instant, i32)>,
+    switchboard: Switchboard,
+    /// What rooms let each other go by.
+    commons: Commons,
     next_visit: u64,
     next_lookup: u64,
     opened_at: Instant,
@@ -647,6 +694,8 @@ impl Hotel {
             searches: Searches::new(),
             brought_along: BroughtAlong::new(),
             turns: VecDeque::new(),
+            switchboard: Switchboard::default(),
+            commons: Commons::default(),
             next_visit: 0,
             next_lookup: 0,
             opened_at: Instant::now(),
@@ -702,7 +751,9 @@ impl Hotel {
         // What was done in them up to the end counts.
         for message in messages.try_iter() {
             match message {
-                Message::Entered { room, entry } => ledger::write_down(&self.desk, room, &entry),
+                Message::Entered { room, entry } => {
+                    ledger::write_down(&self.desk, &mut self.commons.written, room, &entry);
+                }
                 Message::VisitEnded { visit, .. } => {
                     if let Some(visit) = self.visits.remove(&visit) {
                         rooms::write_down_exit(&self.desk, visit, Moment::now());
@@ -759,6 +810,18 @@ impl Hotel {
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
+            Message::WishGranted {
+                id,
+                user,
+                room,
+                link,
+                granted,
+            } => self.wish_granted(id, user, (room, link), granted),
+            Message::NetworksRead { user, networks } => self.networks_read(user, networks),
+            Message::LoanFound { room, asked, loan } => self.loan_found(room, &asked, loan, now),
+            Message::NeighboursFound { room, neighbours } => {
+                self.neighbours_found(room, neighbours, now);
+            }
             Message::CallersFound { room, callers } => self.callers_found(room, callers),
             Message::PetsFound { id, pets } => self.pets_found(id, pets),
             Message::Browsed { id, results } => self.browsed(id, results, now),
@@ -943,9 +1006,6 @@ impl Hotel {
             Request::Furniture(request) => self.with_furniture(id, request, now),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
             Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
-            Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
-            Request::Understand(what) => self.understand(id, what),
-            Request::SetBox(item, family, form) => self.set_box(id, item, family, form, now),
             // Nowhere there is.
             Request::Walk(None)
             | Request::Look(None)
@@ -993,6 +1053,7 @@ impl Hotel {
             Request::Moderation(request) => self.look_after(id, request, now),
             Request::Housekeeping(request) => self.keep_house(id, request, now),
             Request::Regime(request) => self.keep_order(id, request, now),
+            Request::Wired(request) => self.see_to_wired(id, request, now),
             Request::Friends(request) => self.befriend(id, request, now),
             Request::Letters(request) => self.correspond(id, request, now),
             Request::Club(request) => self.see_to_club(id, &request, now),

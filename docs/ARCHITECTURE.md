@@ -70,12 +70,12 @@ Each crate may only depend on the ones above it.
 |---|---|---|
 | `protocol` | frame codec, body reader/writer, headers | **done**, 45 tests, byte-exact against Java |
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
-| `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 69 tests; TLS not yet |
+| `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 587 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 762 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 881 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 950 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -280,6 +280,17 @@ to the settings the server asks for, and to what it takes without them.
 
 Not here yet: TLS to the database, `db.params`, `wired_emulator_settings`, and the settings of what is not
 here itself.
+
+## The program
+
+`polaris` opens the hotel in three steps: it finds `config.ini`, reaches the database, and takes its address.
+Only then does it mark everybody as offline, so that starting it a second time does not touch the people in the
+hotel that is open already.
+
+Where somebody is watching it shows a console: what it is doing, what is wrong and what to do about that, and
+a few commands. It never closes by itself while there is something to read. Where nobody is, because its input
+or output is no terminal, it only reports, and ends with an error when it cannot go on. The emulator has a
+console of its own with other commands, which are not here yet.
 
 ## The hotel
 
@@ -1384,7 +1395,6 @@ hotels and were told the same, but for where pets stroll to, which is drawn, and
 | Being told to play where the pet comes across the toy | costs more and teaches more than walking onto it does | is the same |
 | Somebody who gets on a horse | goes to the first free square around it | goes to the nearest that is straight beside it, as for scratching it |
 | Where a horse and its rider are | is told in two packets | is told in one |
-| Wired that moves a rider by themselves | has the horse slide along | has the horse there a cycle later at most, without sliding |
 | A saddle taken off a horse | is made before the horse loses it | is made afterwards, so that nobody waits; if the database fails, it is lost and that is reported |
 | A saddle whose furniture the hotel no longer has | can never be taken off, or is any other saddle if nobody knows which it was | is any other saddle in both cases |
 | A pet whose kind the hotel knows nothing of | is a dog | is drawn as what it is, and can do nothing |
@@ -1427,12 +1437,17 @@ something to happen, conditions say whether to go on, effects do something about
 | `furniture/wired/` in `game` | a box by itself: which there are, what each can be set to, the form people fill in and what they are shown |
 | `room/wired/` in `game` | what happens: who has set off what, the stacks, time, and how much of it there may be |
 | `wired/` in `server` | what boxes are set to as the database has it, and who may look into them and set them |
+| `link/` in `server` | the networks of Links: who has which, what somebody may do with them, and what their window is told |
+| `commons/` in `server` | what the rooms of one owner let each other go by, as the database has it |
 
 **What a box is set to says what box it is.** Each kind has a variant with just what can be set on one, so
 nothing asks a box for what it does not have. A form is read into one of these or refused as a whole.
 
 **One thing comes after the other.** An effect may do what another trigger waits for. That one has its turn
-when all that came of the first is done, and clients are told of everything at the end.
+when all that came of the first is done. Clients are told of everything that comes of one thing at once: first which
+states furniture has got and which boxes have lit up, then what moves, then what is said. What comes of the next is
+told by itself. `news.rs` keeps what there is to tell until then. An effect that goes off later than the rest of its
+stack and all alone is the exception, for what it does is told piece by piece.
 
 **There is an end to it.** Two stacks can have each other go off for ever. How deep stacks call one another,
 how many a chain may take, how much a room does in a second and how often one person may set something off are
@@ -1465,6 +1480,18 @@ piece faces on its way, whether it is seen to go on beyond where it lands, and w
 to where it goes and hops. Not every client can draw this, so each says when it comes in what it understands,
 and hears of nothing else.
 
+**People are moved as furniture is.** They are pushed a square or several, turned, put on a piece, or have one
+brought to them. They slide there in half a second or as long as an extra says, and `pushing.rs` says whether
+they can: not off the floor, and not onto somebody unless an extra lets them through. Clients would have them
+jump there if they heard where they are before that is over, so nothing is said of it until then, and only then
+have they walked onto what is there. Whoever was walking may go on to where they were going.
+
+**Furniture can keep up with somebody.** A piece that comes to somebody who walks goes along with every step
+they take from then on, until they stop. `following.rs` keeps what follows whom.
+
+**Whoever is held stays.** Freezing somebody puts an effect on them and has them go nowhere, whatever they
+click. Wired moves them all the same, and being taken somewhere else sets them free if the box says so.
+
 **Selectors look before anything else is done.** Each finds furniture or people, and what they find together is
 what the other boxes on the square can be about. Those that add something look first, in the order they lie in,
 then those that leave only some of it, and filters say last how much is left. One can be about what the others
@@ -1478,28 +1505,147 @@ it is done, with those it signals itself, when the second hears anything. When t
 sends arrives at once, in the middle of it. What a signal has a stack say to people is read after the line that
 had it sent, and everything else before.
 
+**Variables belong to whatever has them.** A box makes one, for people, for furniture, for the room or for one
+occasion, and says whether a number goes with it and how long it lasts. Effects give it, take it and change its
+number; conditions ask who has it, what it is and since when. `room/wired/variables/` holds who has which.
+A trigger that waits for a variable has its stack go off in the middle of what changes it, and not when that is
+done, as with everything else. What is for one occasion is had by the stacks that go off then, those that are
+called or signalled among them, and is gone when they are done. The box that makes a variable shows what has
+become of it: it has a pair of pictures each for given, taken, more and less.
+
+**What there is to know is a variable too.** Where somebody is, what they hold, how high a piece lies, how many
+people there are and what time it is where the room is: boxes read all of it as they read what a box has made.
+Nobody keeps these. `variables/facts/` works out what is so when it is asked, and changing one does what it says, so
+that a piece goes to the column it is given, or somebody has rights in the room. What they are called, and which can be
+given, asked for or changed, is in `built_in.rs` in `furniture/wired/variable/`. Those for things this hotel does not
+have yet, such as games, chests or trades, are on the client's list, and nothing has them.
+
+**More is worked out of a variable by the boxes beside it.** One says at how many points somebody gets to which level, one
+takes a time apart into years, hours and the rest, and one says what numbers are called. Levels and parts of a time are
+variables like any other: they are on the client's list, conditions ask for them and triggers wait for them. Nobody keeps
+those either. Few can be set, and that sets what they are worked out of: a number that is a time has an hour more, for one. Each has a
+number that says which it is and of what box, high above those furniture has. `part.rs`, `levels.rs`, `calendar.rs` and
+`captions.rs` in `furniture/wired/variable/` hold what they are, and `variables/news.rs` tells triggers of them.
+
+**A variable can be a whole table.** Its box says how it is laid out: up to eight columns with names, and either rows that
+follow one another or places that may be empty. An effect puts rows in, takes them out and has them trade places, a condition
+asks for what is in them, and an extra marks one of them for the rest of its stack. The boxes for other variables do for
+these as well, if they say which row and column they mean. The number of a row may itself be a variable, or that of a marked
+row, and all that belongs to one person or piece goes by what that one has. `furniture/wired/table/` holds a table and all
+that can be done with one, and `room/wired/variables/tables/` who has which.
+
+Rooms and clerks are handed the same table, and it is only copied to be changed while any of them still has it. The room says
+with it which rows may have changed, and only those are written down. A table that rooms share is told of as a whole, and
+what is told of last counts for all of it; the hotel compares that with what it was told of before, and has the rows written
+that are others. Rows that nobody can make out are left as they are in the database, and nothing takes their place.
+
+A mark holds on to its row and not to its place. What is read of it is what is so by then, wherever the row has gone, and of
+one that has been taken out there is still to know that there was one.
+
+**Messages have things written into them.** An extra has a name stand for people, furniture or a variable of theirs, and
+what is written for it goes where a message has that name. What a signal or a call brings along is there as well, after
+what the stack has itself. What somebody has said is written in by its own name, and whoever comes into a room where any
+message does that is told. `wording.rs` holds this, once in `furniture/wired/` and once in `room/wired/`.
+
+**What is said can be taken apart.** What somebody waits to hear may have places in it, and an extra makes a variable
+for the occasion of what is said in one, as a number or by what numbers are called. Where what is said does not fit
+there, nothing goes off. `catching.rs` holds how the two are compared.
+
+**Whether a line is heard is settled first.** A trigger may keep to oneself what is said. The stacks of all that do are gone
+through once for that before anything goes off, selectors and conditions included. The selectors have looked by then and
+rest, so they do not light up when the stack does go off.
+
+**Links go from one room to another.** A stack sends a message through a Link, or a frame, which is a few rows of texts and
+numbers by name. The room hands that to the hotel, and `hotel/links.rs` has it come out of the others on the same network,
+in whichever rooms those are, as long as the rooms are open. There it is something that happens by itself, like time:
+nobody has done it. What a frame brings is written into messages by name, or becomes a variable for the occasion.
+`room/wired/links.rs` holds both ends of it. A room never asks who hears a Link: the hotel tells it when it opens, and again
+whenever that changes, so that one nothing hears does not even light up.
+
+Whoever owns a Link has it on a network of theirs, and it works where they own the room or have been given rights. Everything
+about networks is written and read under one key with where furniture is, so that nobody hears of a Link that has been
+taken away since. Two rooms may send each other things for ever, and so everything sent says through how many Links it has come.
+What waits before it is sent on begins at none again, as in the emulator, and then the limits for a second are what is left.
+
+**The rooms of one owner share variables and texts.** A box can have a variable of another room be one of this, and a
+text that holds in all of a room can be one of another. No room looks into another for that. Each tells the hotel what it
+offers and which rooms it goes by, and has a copy of what those have. What it writes to a shared variable it writes to its
+copy and tells the hotel, which writes it down and passes it on. `room/wired/variables/commons.rs` is the room's end of it
+and `hotel/commons.rs` the hotel's. What lies with a variable goes along with it where both rooms say so: its levels, its
+times and what its numbers are called.
+
+Two rooms may write to one variable before either has heard of the other. What the hotel hears of last counts, as in the
+database. For all copies to come to the same, whoever has written something is told once the hotel has it, and goes by
+nothing others have written until then. While the hotel looks up what a room has begun to go by, it keeps back what becomes
+of that, and tells the room afterwards. Until then the room does not write to it, for whatever it wrote would take the place
+of what is there.
+
+What the triggers of a room do at once because of something in another is not told on, or two rooms would answer each other
+for ever. What they do later is, as in the emulator, and then the limits for a second are what is left.
+
+A form for one of these boxes has on it what the other rooms of the owner offer, which only the database knows of rooms that
+are closed. The room asks the hotel for that, and shows the box or sets it when it has the answer.
+
+**Boxes choose by variables.** A selector finds what has one, or has as many as it asks for, and an extra leaves the
+first of what was found in the order of one. How many a filter leaves, how high a curve goes, and how far and how fast
+something is thrown can be what a variable is for whoever set it off. `choosing.rs` has the first two.
+
+**Furniture falls if it is told to.** Wired is asked for that like for any other variable. From then on a piece goes
+down whenever nothing holds it up, a moment after anything about the furniture of the room has changed, and whoever is
+on it goes down with it. A piece that slides somewhere falls when it is there. `gravity.rs` has the rules.
+
+**What a stack does to one number is put together.** The effects of a stack that go off at once each say what
+they want done with a number. That is done when all have had their turn: set first, then powers, products,
+quotients, remainders, sums and the rest, wherever the boxes lie. `folds.rs` holds that.
+
+**Some effects wait for others beside them.** What a stack says to people comes after what it gives, takes and
+changes, and that after what it moves and toggles, however the boxes lie on each other, as long as their delays
+are the same. `order.rs` has the rules. In a stack that goes in order, those with the same delay go off
+together, and what a signal had along is gone for those that wait.
+
+**What is for good is written down at once.** The room enters it in its ledger whenever it changes, and gets it
+back when it opens again. Everything of a room is read together then, also what people have who are not there.
+
 **What a box has learnt is not what it is set to.** Which way a piece was turned that goes back and forth, and
 which has moved in this cycle, is in the room's `Memory`. It is gone when the room closes or the box is set
 anew.
 
 **The database keeps the emulator's text.** A hotel finds its boxes set as they were, and can go back.
 
-`wired.txt` in `server` holds every kind of box, set at random and with forms that will not do, by the
-emulator's own classes: what was sent in, what was written down, and what somebody who opens the box is shown.
-`wired_movers.txt` holds the same of the boxes that move furniture, and `wired_flights.txt` of those for groups,
-curves and throws. `wired_variables.txt` has which texts name a variable, and `furniture_facings.txt` what the
-drawings say and how furniture is turned by it. `furniture_wired.txt` and
-`furniture_restored.txt` in `game` hold what every behaviour is to wired. `wired_moves.txt` is 168 rooms at
-random, in which two people walk about, some with a bot beside them, and set off what moves furniture: where all
-of it goes, who goes along, and every packet about it. It was recorded so that three things do not come up in
-it, because the emulator and this are known to differ there: pieces that reach equally high, clicks on the
-square of a bot, and something happening in the very moment somebody gets to where furniture has taken them. The
-first two are in the tables of furniture and of running rooms, the third is below. `wired_throws.txt` is 201 more
-with groups, curves, throws and furniture that faces only some ways. In it no large piece faces a direction in
-between, for the same reason. `wired_selectors.txt` holds the boxes that find, filter, count and signal, and
-`wired_finds.txt` 224 rooms in which they do: what lights up, what is said to whom, and how all of the
-furniture is after each click. It says nothing of how antennas are written down, which the emulator does at one
-time and not at another. Beyond that, two clients did the same 59 things in both hotels and were told the same, but for the order within one packet, and this:
+`wired.txt` in `server` holds every kind of box, set at random and with forms that will not do, by the emulator's own
+classes: what was sent in, what was written down, and what somebody who opens the box is shown. `wired_movers.txt`
+holds the same of the boxes that move furniture, and `wired_flights.txt` of those for groups, curves and throws.
+`wired_people.txt` is of those for people, and `wired_made.txt` of those that make, change and ask for variables,
+`wired_chosen.txt` of those that choose by one, and `wired_worded.txt` of those for messages, for what is said and for
+what is worked out of a variable. `wired_variables.txt` has which texts name a variable, and `furniture_facings.txt`
+what the drawings say and how furniture is turned by it. `furniture_wired.txt` and `furniture_restored.txt` in `game`
+hold what every behaviour is to wired. `wired_moves.txt` is 168 rooms at random, in which two people walk about, some
+with a bot beside them, and set off what moves furniture: where all of it goes, who goes along, and every packet about
+it. It was recorded so that three things do not come up in it, because the emulator and this are known to differ
+there: pieces that reach equally high, clicks on the square of a bot, and something happening in the very moment
+somebody gets to where furniture has taken them. The first two are in the tables of furniture and of running rooms,
+the third is below. `wired_throws.txt` is 201 more with groups, curves, throws and furniture that faces only some
+ways. In it no large piece faces a direction in between, for the same reason. `wired_selectors.txt` holds the boxes
+that find, filter, count and signal, and `wired_finds.txt` 224 rooms in which they do: what lights up, what is said to
+whom, and how all of the furniture is after each click. It says nothing of how antennas are written down, which the
+emulator does at one time and not at another. `wired_pushes.txt` is 141 rooms in which people are pushed, held,
+seated, put on furniture and followed by it. A room ends in it where two pieces reach equally high, nobody is told to
+walk to a seat, on which a bot might be, and nobody is told to lie down where there is a bed; all three are in the
+tables of furniture, running rooms and commands. `wired_values.txt` is 102 rooms full of variables: who has which
+after every click, what the boxes show, and the list of them that a client is given. `wired_facts.txt` is 93 in which
+boxes go by what there is to know of everything: every packet about states, movements, people and what they hold is in
+it by itself and in its order, with furniture that falls, throws and selectors that go by variables, and signals among
+all of that. A room ends in it where a box is moved off its stack, or where two pieces reach equally high.
+`wired_phrases.txt` is 51 in which messages have things written into them, what is said is taken apart, and variables
+have levels, times and names. `wired_linked.txt` holds the boxes that send through Links and that hear them, `links.txt`
+448 things somebody asks of the window for one, and `wired_posts.txt` 59 rooms in which stacks send each other messages
+and frames. In those a Link hears itself, and what comes out of it does so once the room is done with what it was doing.
+`wired_shared.txt` holds the boxes that go by other rooms, set where there are five of those, and `wired_commons.txt` 59
+rooms that go by the variables and texts of another, in which things happen as well. `wired_tables.txt` holds the boxes that
+make tables and those that have to do with them, and `wired_lists.txt` 43 rooms that keep some, with what is in each after
+every click. Nothing is shuffled there, and no box with levels or times lies beside one that makes a table. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
+were put in the order of their numbers there as well. Beyond that, two clients did the same 59 things in both hotels
+and were told the same, but for the order within one packet, and this:
 
 | Thing | The emulator | Here |
 |---|---|---|
@@ -1509,11 +1655,9 @@ time and not at another. Beyond that, two clients did the same 59 things in both
 | A box whose text in the database cannot be read | does nothing until the room is opened again with that put right | is as if nobody had set it |
 | The same furniture picked twice | is written down twice | is written down once |
 | A chain that reaches 25000 pieces of furniture and people | ends there | ends by the other limits alone |
-| A box | flashes at most once in 500 milliseconds | flashes at most once in a cycle |
 | An effect | rests for 50 milliseconds, so two things at once may count as one | goes off once for each thing that happens |
 | A window of a limit that is too long for a number | is over at once | is the longest there is |
 | Furniture with a state below nothing | is toggled to another such | is toggled to one it has |
-| Being shown out without a message | shows an empty bubble | shows none |
 | Saving boxes | one pause for all kinds | a pause for each kind |
 | A delay below nothing in the database | is kept by some effects | is none |
 | Furniture that goes back and forth, in a text without a direction or with one or a detour there is not | is kept as it was written | sets out to the north, and waits where it cannot go on |
@@ -1524,16 +1668,64 @@ time and not at another. Beyond that, two clients did the same 59 things in both
 | The number of a variable | may be in the digits of any script | is in those from 0 to 9 |
 | All furniture but some, of which a filter leaves the first | comes out of a hash set, so chance says which is first | comes by its number |
 | The delay of a selector | is written down as it was sent, and means nothing | is written down as none |
-| Something other than a signal that an effect has happen | is seen to in the middle of the stack | is when the stack is done |
+| Something that an effect has happen, but for signals and what becomes of a variable | is seen to in the middle of the stack | is when the stack is done |
 | Somebody who hops and sets off to walk | is told of again where they are, whether they get anywhere or not | is, if there is a way to go |
+| Several people that are moved at once | are, in the order of a hash set | are, in the order they are found |
+| A piece that keeps up with somebody | is told to have been on its way for as long as the clock says since their step | for nothing in the cycle of the step, and for all of it after that |
+| What comes of having slid somewhere | does after so many milliseconds | does in the twentieth of a second that falls in, a whole one at least |
+| The delay of a box about people, if it is below nothing or too long | is kept by some | is the nearest there is |
+| Triggers of one kind that wait for the same thing | go off as they come out of a hash set | go off by their numbers |
+| What somebody has for good | is read when they come in, and forgotten when they leave | is read when the room opens, and kept until it closes |
+| When somebody got a variable that they are given anew | stays in the database as it was | is written there too, as it is in the room |
+| What is remembered for a box that cannot be read, or that nobody has set | is deleted | is kept, in case the box is put right |
+| The variables that are gone from a client's list | are named in the order of a hash set | are named by the alphabet |
+| A box whose table, as the database has it, nobody can lay out | cannot be set until that is put right | is as if nobody had set it, and keeps its text until somebody does |
+| The table of a room | is there once somebody has made it by hand in the creator tools | is always there, with nothing in it at first |
+| "At least" and "at most", for a number in a table | do the opposite of what they do for any other variable | do the same as for any other |
+| A box with levels or times beside one that makes a table | has parts of that on the client's list, which nothing ever has | has none |
+| A table in the database with more numbers than the hotel lets one have | is out of reach, and so are the numbers in it | is there, and gets no bigger |
+| Two rooms that change one table at the same moment | do so one after the other | both do, and what is told of last counts for all of it |
+| What has to become of a table, on a trigger that goes by boxes that were picked | is remembered until the hotel is started again | is not |
+| A number for a table that was typed where a variable goes, and is none | is kept | is not |
+| The rows that extras mark, on the client's list | are in the order of a hash set | are by the numbers of the boxes |
+| A signal that an effect sends which goes off later than its stack | is seen to by another thread, at the same time as what is left of that effect | is seen to when the effect is done |
+| Whoever has just been taken along or pushed between two cycles | is not told of for three quarters of a second by the clock | is not for as much from when the last cycle began |
+| How much somebody is shown by wired in a while, and has it do | is counted by the clock | is counted in twentieths of a second |
+| When something falls, and has fallen | is by the clock | is in the twentieth of a second that falls in |
+| A box that is moved off its stack in the middle of what that does | takes what the extras do from the square it is on by then | does as the stack it was in |
+| The first form in which boxes for messages were written down, before there were names in it | is read | is as if nobody had set it |
+| That a number is to be written as it is called | is forgotten when the room opens, if there are no names for it by then | is kept, in case there are again |
+| The name of a variable in the database that no box can have made, for a place in a message | is kept, and shown on the form | is as if none had been chosen |
+| Furniture in a message | is called what the file with the client's texts calls it | is called what the database does |
+| People in a text that a box cannot be about | are kept by some, and mean whoever set it off | are written down as whoever set it off |
+| The form of the box that sends frames, which has thirteen sources of furniture | is refused, for no form may have more than twelve, so that no client can set one | is read |
+| What comes out of a Link | does at the same time as what the room does otherwise | does when the room has had its cycle |
+| What two effects have come from, through whichever Links | may be anything, as long as 50 milliseconds are between them | is not the same thing, or only the first goes off |
+| The networks somebody has | are read once, and again when the hotel is started | are read whenever somebody asks for something, or has rights given or taken |
+| More than 50 Links that hear one | are cut off in the order of a hash set | are by their numbers |
+| Two networks | are called the same if their names are by any rule of upper and lower case | are if they are in small letters |
+| How much goes through the Links of a room in a second | is counted by the clock | is counted in cycles |
+| A text in the row of a frame that sends a number, which only a hand in the database can have put there | is shown on the form | is left out |
+| The number of a Link that is on loan from a builders' club and is not there | is answered as 0 | is as it was asked for, as there are no loans here |
+| A room of which others use a variable | goes on by what it had when others write to it, until it is opened again | goes by what they have written |
+| Writing to a variable of a room that is just being opened or closed | is refused | is not |
+| A variable that another room no longer shares | is as the database has it | is what it was last |
+| What a variable of another room is, for a box that has just been set to it | is known at once | is a moment later, once it has been looked up, and is not written to until then |
+| A text of another room that is closed | is what it was when the box that goes by it was set | is what it is there now |
+| Texts with the same name in all of a room | are taken out of a hash set, so that chance says which holds | hold by the number of their box |
+| How many texts of other rooms there are to choose from | is no more than 100, of the first 500 boxes there are | is no more than 100 |
+| A variable in the row of a frame | is written down as it was sent, be it by a number alone or an old name | is by the name it has now |
 
 The box that switches the dimmer came later, and was compared with what the emulator's class writes for it.
 
-Not here yet: what variables are worth, so that those a curve or a throw goes by are kept and shown and nothing
-else; having furniture fall, which a variable switches on; what is told of a throw on its way; whatever moves
-people but the teleporter; links; finding whoever is in a team, or by a variable, or by a gesture they have just made; a filter that goes by one; what bots, games, scores, rewards and chests do; names for things in messages but the few
-of the first boxes, and the notice that a room's wired reads what is said; hiding the boxes of a room; and the
-menu for who may look into them, which goes by what the database says.
+Not here yet: what variables say of games, teams, chests, clocks, and of a throw on its way, for none of these are
+here; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
+but are not read for them yet; and how much one can see through something, which wired can set. Variables that stand for others, and those
+that are drawn beside who has them; looking into variables and tables in the creator tools, and having them copied with a room. The button that has
+other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
+which comes with the creator tools; finding whoever is in a team, or by a gesture they have just made; what bots, games,
+scores, rewards and chests do; names in messages for lists; hiding the boxes of a room; and the menu for who may look into
+them, which goes by what the database says.
 
 ## Guild badges
 

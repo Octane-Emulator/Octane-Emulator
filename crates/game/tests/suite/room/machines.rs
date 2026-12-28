@@ -21,6 +21,7 @@ fn thing(kind: &str, states: i32, service: Service) -> FloorItem {
             id: THING,
             definition: Arc::new(Definition {
                 id: 1,
+                title: String::new(),
                 sprite: 1,
                 name: "thing".to_owned(),
                 mount: Mount::Floor,

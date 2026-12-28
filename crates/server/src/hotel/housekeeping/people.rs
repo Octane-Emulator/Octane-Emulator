@@ -377,6 +377,7 @@ impl Hotel {
             self.tell(id, account_packet::perks(account, &self.house));
         }
         self.hand_out_tools(id, now);
+        self.refresh_rights(id, now);
         let care = &self.house.shop;
         self.tell(id, shop::renewed());
         self.tell(id, shop::discount(care));

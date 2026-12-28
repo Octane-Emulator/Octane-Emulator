@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 295 | 719 | 41% |
+| Requests of a client that are read | 328 | 719 | 46% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 83 | 317 | 26% |
+| Wired boxes | 136 | 317 | 43% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 1690 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 1934 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -54,24 +54,32 @@ There are 1690 tests. Those named `fidelity` hold the Rust to what the emulator'
 
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
-| 🟡 | Triggers | 15 | 45 |
-| 🟡 | Effects | 22 | 123 |
-| 🟡 | Conditions | 15 | 90 |
-| 🟡 | Extras | 13 | 39 |
-| 🟡 | Selectors | 18 | 20 |
+| 🟡 | Triggers | 18 | 45 |
+| 🟡 | Effects | 39 | 123 |
+| 🟡 | Conditions | 27 | 90 |
+| 🟡 | Extras | 32 | 39 |
+| ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
 furniture that is moved, turned, sent after people or away from them, moved in groups, in curves or thrown, and
-those who go along with it. Selectors find the furniture and the people that boxes are about, and stacks have
-others go off with signals.
+those who go along with it. People are pushed, turned, held, seated, put on furniture and followed by it.
+Selectors find the furniture and the people that boxes are about, and stacks have others go off with signals.
+People, furniture and rooms have variables, which boxes make, give, take, change, ask for and wait for, and
+those that are for good are still there when the room opens again. What there is to know of everything without a box
+is a variable as well: where somebody is, what they hold, how high a piece lies, what time it is. Boxes find, filter,
+count and move by them, and changing one does what it says. Furniture falls if it is told to.
+Points get people to levels, times come apart into days and hours, and numbers have names. Messages have all of
+that written into them, and what people say is taken apart into variables. Links take messages and rows of numbers from one
+room to another, and their owners put them on networks in a window of its own. The rooms of one owner go by the variables
+and the texts of one another. A variable can be a whole table of numbers, whose rows boxes put in, take out, search and
+mark.
 
 Still to come, in this order:
 
-1. whatever moves people
-2. variables and links, and with them furniture that falls
-3. bots, games and scores
-4. rewards and chests
-5. the creator tools
+1. variables that stand for others, and those that are drawn beside who has them
+2. bots, games and scores
+3. rewards and chests
+4. the creator tools
 
 ## What comes next
 

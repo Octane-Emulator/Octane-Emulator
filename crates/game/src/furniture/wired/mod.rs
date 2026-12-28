@@ -4,6 +4,7 @@
 //! somebody walking onto a carpet. When it does, **selectors** beside it find the furniture and the
 //! people it is to be about, the **conditions** say whether to go on, and if they do, the **effects** do
 //! something about it. **Extras** change how: one effect at a time, say, or no more than twice a second.
+//! **Makers** are for the whole room: each makes a variable, which people and furniture can then have.
 //!
 //! This module is about a box by itself: [which there are](BoxKind), [how one is set](Setup), the
 //! [form](Form) people fill in to set it, and what they are [shown](sheet) of it. What happens when
@@ -11,21 +12,34 @@
 
 pub mod sheet;
 
+mod catching;
 mod drawing;
 mod flight;
 mod form;
 mod kind;
+mod letters;
+mod link;
 mod path;
+mod push;
 mod selector;
 mod setup;
+mod shared;
 mod signal;
 mod source;
+mod table;
 mod variable;
+mod wording;
 
+pub use catching::Catcher;
+pub(crate) use catching::catch;
 pub use flight::{Bend, Curve, Shape, Throw};
-pub use form::{Fault, Form, FormLimits};
+pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
 pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
+pub(crate) mod packet;
+
+pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Worth};
 pub use path::{Detour, Heading, Turn};
+pub use push::{Being, Bidding, Freeze, Push, Resume, Spin};
 pub use selector::{
     Action, Area, Comparison, Filter, Relation, Selector, Sorts, Sought, Surroundings,
 };
@@ -34,8 +48,24 @@ pub use setup::{
     LiftWay, Looks, Matching, Message, Patrol, Physics, Quantifier, Rule, Setup, Snapshot, Tally,
     Trigger, Watch,
 };
+pub use shared::{
+    Lent, Neighbour, Notice, Offer, Offered, Offers, Reference, SharedId, Ticks, Words,
+};
 pub use signal::{Listening, Signal};
 pub use source::{FurniSource, Picks, Reach, Source, UserSource};
-pub use variable::{Holder, Variable};
+pub use table::{
+    Address, Amount, Bookmark, Cells, ChangeCells, Column, CompareCells, Criterion, Description,
+    Handling, Layout, LayoutFault, Named, OneCell, Owned, RowCell, RowId, Rows, Share, State,
+    StoredRows, Survey, Table, TableLimits, TableRow, TableWatch, Upkeep, Which,
+};
+pub(crate) use table::{Exchange, TableNews, is_marked, mark_and_column};
+pub use variable::{
+    Age, Calendar, Captions, Described, Having, Held, Holder, Hunt, Ladder, Lasting, Levels,
+    Listed, Maker, Moments, NameFault, Naming, Occasion, Operand, Operation, Order, Origins, Rank,
+    Ranking, Rise, Subject, Unit, Variable, VariableWatch,
+};
+pub(crate) use variable::{Part, PartId, Trimmings};
+pub(crate) use wording::{Draft, SAID, place};
+pub use wording::{Insert, InsertFault, Written};
 
 pub(crate) use setup::hundredths;

@@ -256,11 +256,16 @@ impl Hotel {
                 if !store.hand_over_room(room, to, &owner.name)? {
                     return Ok(Err(NO_ROOM));
                 }
-                (record.owner_id, record.owner_name) = (to, owner.name);
-                Ok(Ok(record))
+                let before = std::mem::replace(&mut record.owner_id, to);
+                record.owner_name = owner.name;
+                Ok(Ok((record, before)))
             },
-            move |hotel, _, record, now| {
+            move |hotel, _, (record, before), now| {
                 hotel.revise(&record);
+                for user in [before, to] {
+                    hotel.look_at_networks_again(user);
+                }
+                hotel.has_changed_hands(room, now);
                 for id in hotel.people_in(room) {
                     if let Some(guest) = hotel.guest_mut(id) {
                         let is_theirs = guest.account.id == to;
@@ -304,6 +309,7 @@ impl Hotel {
                 if hotel.is_open(room) {
                     hotel.close_room(room, false);
                 } else {
+                    hotel.stop_room(room);
                     hotel.clear_away(room, now);
                 }
             },

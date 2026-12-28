@@ -222,6 +222,7 @@ impl Hotel {
         if self.is_open(room.id) {
             self.close_room(room.id, false);
         } else {
+            self.stop_room(room.id);
             self.clear_away(room.id, now);
         }
     }
@@ -258,11 +259,13 @@ impl Hotel {
             error: Some(error),
             ..Cleared::default()
         });
+        self.withdraw_offer(room);
         let mut furniture: BTreeMap<i32, Vec<Item>> = BTreeMap::new();
         for item in cleared.belongings.furniture {
             furniture.entry(item.owner.id).or_default().push(item);
         }
         for items in furniture.into_values() {
+            self.links_taken(&items);
             self.given_back(items);
         }
         for bot in cleared.belongings.bots {

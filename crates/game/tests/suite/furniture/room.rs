@@ -27,6 +27,7 @@ fn crate_() -> Definition {
         id: 1,
         sprite: 10,
         name: "crate".to_owned(),
+        title: String::new(),
         mount: Mount::Floor,
         width: 1,
         length: 1,
@@ -149,6 +150,7 @@ fn enter(room: &mut Room<Ear>, user: u8, rights: Rights) -> (VisitId, Ear) {
         keys: polaris_game::Keys::default(),
         wired: polaris_game::WiredPass::default(),
         understands: polaris_game::Understanding::default(),
+        muted_until: 0,
         effect: 0,
         effect_for: 0,
         pace: Pace::Walk,
@@ -365,21 +367,21 @@ fn a_wrapped_gift_bursts_before_it_is_open() {
     ear.take();
 
     room.apply(Command::Unwrap(other, id));
-    assert_eq!(ear.take(), [], "it is not theirs");
+    assert_eq!(ear.take(), [0_u16; 0], "it is not theirs");
     room.apply(Command::Unwrap(visit, id));
     assert_eq!(ear.take(), [3776, 558], "it bursts");
     room.apply(Command::Unwrap(visit, id));
     room.apply(Command::PickUp(visit, id));
     room.apply(Command::PickAll(visit));
     run(&mut room, 1);
-    assert_eq!(ear.take(), []);
+    assert_eq!(ear.take(), [0_u16; 0]);
     assert_eq!(pages.take(), []);
 
     run(&mut room, 1);
     assert!(matches!(pages.take().as_slice(), [Entry::Unwrapped(gift)] if gift.id == id));
     room.apply(Command::Unwrap(visit, id));
     run(&mut room, 9);
-    assert_eq!(ear.take(), [], "the box is still there");
+    assert_eq!(ear.take(), [0_u16; 0], "the box is still there");
     run(&mut room, 1);
     assert_eq!(ear.take(), [2703, 558], "and now it is not");
     assert_eq!(pages.take(), []);

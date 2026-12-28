@@ -857,6 +857,18 @@ CREATE TABLE `room_enter_log` (
   KEY `timestamps` (`timestamp`,`exit_timestamp`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `room_furni_wired_variables` (
+  `room_id` int(11) NOT NULL,
+  `furni_id` int(11) NOT NULL,
+  `variable_item_id` int(11) NOT NULL,
+  `value` int(11) DEFAULT NULL,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`room_id`,`furni_id`,`variable_item_id`),
+  KEY `idx_room_furni_wired_variables_room_item` (`room_id`,`variable_item_id`),
+  KEY `idx_room_furni_wired_variables_furni` (`furni_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `room_models` (
   `name` varchar(100) NOT NULL,
   `door_x` int(11) NOT NULL,
@@ -972,6 +984,20 @@ CREATE TABLE `room_trax` (
   `playing_position_ms` int(11) NOT NULL DEFAULT 0,
   KEY `idx_room_trax_room_item` (`room_id`,`trax_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `room_user_wired_variables` (
+  `room_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `variable_item_id` int(11) NOT NULL,
+  `value` int(11) DEFAULT NULL,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`room_id`,`user_id`,`variable_item_id`),
+  KEY `idx_room_user_wired_variables_user` (`user_id`),
+  KEY `idx_room_user_wired_variables_room_item_value` (`room_id`,`variable_item_id`,`value`,`user_id`),
+  KEY `idx_room_user_wired_variables_room_item_created` (`room_id`,`variable_item_id`,`created_at`,`user_id`),
+  KEY `idx_room_user_wired_variables_room_item_updated` (`room_id`,`variable_item_id`,`updated_at`,`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `room_votes` (
   `user_id` int(11) NOT NULL,
@@ -1626,6 +1652,64 @@ CREATE TABLE `wordfilter` (
   `prefix_only` enum('0','1') NOT NULL DEFAULT '0' COMMENT 'When 1, this word only applies to custom prefixes, not to chat/motto/guild.',
   UNIQUE KEY `key` (`key`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `room_wired_variables` (
+  `room_id` int(11) NOT NULL,
+  `variable_item_id` int(11) NOT NULL,
+  `value` int(11) NOT NULL DEFAULT 0,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`room_id`,`variable_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `room_wired_array_values` (
+  `room_id` int(11) NOT NULL,
+  `variable_item_id` int(11) NOT NULL,
+  `owner_type` tinyint(4) NOT NULL,
+  `owner_id` int(11) NOT NULL,
+  `logical_length` int(11) NOT NULL DEFAULT 0,
+  `version` bigint(20) NOT NULL DEFAULT 0,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`room_id`,`variable_item_id`,`owner_type`,`owner_id`),
+  KEY `idx_room_wired_array_definition` (`room_id`,`variable_item_id`),
+  KEY `idx_room_wired_array_owner` (`room_id`,`owner_type`,`owner_id`),
+  CONSTRAINT `chk_room_wired_array_owner_type` CHECK (`owner_type` between 0 and 2),
+  CONSTRAINT `chk_room_wired_array_length` CHECK (`logical_length` between 0 and 2048),
+  CONSTRAINT `chk_room_wired_array_version` CHECK (`version` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `room_wired_array_entries` (
+  `room_id` int(11) NOT NULL,
+  `variable_item_id` int(11) NOT NULL,
+  `owner_type` tinyint(4) NOT NULL,
+  `owner_id` int(11) NOT NULL,
+  `entry_index` int(11) NOT NULL,
+  `entry_data` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`entry_data`)),
+  PRIMARY KEY (`room_id`,`variable_item_id`,`owner_type`,`owner_id`,`entry_index`),
+  CONSTRAINT `fk_room_wired_array_entry_value` FOREIGN KEY (`room_id`, `variable_item_id`, `owner_type`, `owner_id`) REFERENCES `room_wired_array_values` (`room_id`, `variable_item_id`, `owner_type`, `owner_id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_room_wired_array_entry_index` CHECK (`entry_index` between 0 and 2047)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `wired_link_networks` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `owner_id` int(11) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_wired_link_networks_owner` (`owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `wired_link_endpoints` (
+  `item_id` int(11) NOT NULL,
+  `network_id` int(10) unsigned DEFAULT NULL,
+  `room_id` int(11) NOT NULL,
+  `owner_id` int(11) NOT NULL,
+  `receive_local` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`item_id`),
+  UNIQUE KEY `uniq_wired_link_endpoints_network_room` (`network_id`,`room_id`),
+  KEY `idx_wired_link_endpoints_owner` (`owner_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `youtube_playlists` (
   `item_id` int(11) NOT NULL,

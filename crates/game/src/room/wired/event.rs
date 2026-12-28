@@ -2,9 +2,14 @@
 
 use std::sync::Arc;
 
+use super::links::Arrival;
 use super::signals::Carried;
+use super::variables::Varied;
+use super::variables::scopes::ScopeId;
+use super::wording::Glossary;
 use crate::furniture::ItemId;
 use crate::room::bot::BotId;
+use crate::room::chat::Voice;
 use crate::room::pet::PetId;
 use crate::room::visitor::VisitId;
 
@@ -33,6 +38,12 @@ pub(in crate::room) enum Cause {
     Collided,
     /// A signal has come to an antenna.
     Signalled,
+    /// Something got a variable or lost it, or it changed.
+    Varied,
+    /// A message has come out of a Link.
+    Message,
+    /// A frame has.
+    Frame,
 }
 
 /// Somebody in the room.
@@ -53,21 +64,36 @@ pub(in crate::room) struct Event {
     pub(super) item: Option<ItemId>,
     /// What was said.
     pub(super) said: Option<Arc<str>>,
+    /// How that was said, and in which bubble, by the client's numbers.
+    pub(super) speech: Option<(i32, i32)>,
     /// What came along with it, if it is a signal.
     pub(super) signal: Option<Arc<Carried>>,
+    /// Where it comes from, if it came out of a Link.
+    pub(super) arrival: Option<Arc<Arrival>>,
+    /// What has become of a variable, if that is what happened.
+    pub(super) varied: Option<Varied>,
+    /// The variables of the stack that did it, if those it sets off have them too.
+    pub(super) scope: Option<ScopeId>,
+    /// What stands for some names in the messages of those it sets off, if a stack did it.
+    pub(super) glossary: Glossary,
     /// Whether wired did it.
     pub(super) is_by_wired: bool,
 }
 
 impl Event {
     /// Something of some sort that somebody did.
-    pub(in crate::room) const fn new(cause: Cause, who: Option<Who>) -> Self {
+    pub(in crate::room) fn new(cause: Cause, who: Option<Who>) -> Self {
         Self {
             cause,
             who,
             item: None,
             said: None,
+            speech: None,
             signal: None,
+            arrival: None,
+            varied: None,
+            scope: None,
+            glossary: Glossary::default(),
             is_by_wired: false,
         }
     }
@@ -80,10 +106,16 @@ impl Event {
         }
     }
 
-    /// Somebody has said something.
-    pub(in crate::room) fn said(who: Who, words: &str) -> Self {
+    /// Somebody has said something, and how.
+    pub(in crate::room) fn said(who: Who, words: &str, voice: Voice, bubble: i32) -> Self {
+        let voice = match voice {
+            Voice::Talk => 0,
+            Voice::Shout => 1,
+            Voice::Whisper(_) => 2,
+        };
         Self {
             said: Some(words.into()),
+            speech: Some((voice, bubble)),
             ..Self::new(Cause::Said, Some(who))
         }
     }
@@ -91,6 +123,7 @@ impl Event {
     /// A signal about somebody, or about nobody, has come to an antenna.
     pub(super) fn signal(antenna: ItemId, who: Option<Who>, carried: Arc<Carried>) -> Self {
         Self {
+            scope: carried.scope,
             item: Some(antenna),
             signal: Some(carried),
             ..Self::new(Cause::Signalled, who)

@@ -21,6 +21,7 @@ fn item(kind: &str, id: ItemId, owner: i32, state: &str) -> Item {
         id,
         definition: Arc::new(Definition {
             id: 1,
+            title: String::new(),
             sprite: 1,
             name: kind.to_owned(),
             mount: Mount::Wall,

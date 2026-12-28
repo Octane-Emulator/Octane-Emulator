@@ -187,6 +187,7 @@ impl Stage {
                 keys: polaris_game::Keys::default(),
                 wired: polaris_game::WiredPass::default(),
                 understands: polaris_game::Understanding::default(),
+                muted_until: 0,
                 effect: 0,
                 effect_for: 0,
                 pace: Pace::Walk,
@@ -273,6 +274,7 @@ fn definition(line: &str) -> Definition {
         id: id.parse().unwrap(),
         sprite: sprite.parse().unwrap(),
         name: (*name).to_owned(),
+        title: String::new(),
         mount: if *mount == "S" {
             Mount::Floor
         } else {

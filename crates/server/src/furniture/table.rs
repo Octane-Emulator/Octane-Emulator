@@ -16,6 +16,7 @@ use super::letting::{Hindrance, Let, Tenancy};
 use super::plants;
 use super::rental::{self, Extended, Extension};
 use super::{Article, Category, Haul, Make, Place, Remains, Sort, StoredItem, palette};
+use crate::link::table as link;
 use crate::pet::attire::attire;
 use crate::purse::{Verdict, table::book_within};
 use crate::shop::till::id_of;
@@ -163,6 +164,28 @@ pub(crate) fn in_room(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, Sto
     stored(rows, pairs(conn, "i.room_id = ?", room)?)
 }
 
+/// The boxes in a room that somebody has set.
+pub(crate) fn boxes_in(conn: &mut Conn, room: i32) -> Result<Vec<StoredItem>, StoreError> {
+    let query = format!("{ITEMS} WHERE i.room_id = ? AND i.wired_data <> ''");
+    stored(conn.exec(query, (room,))?, Vec::new())
+}
+
+/// The boxes in the rooms of somebody, but for one, that others may go by and that somebody has set.
+pub(crate) fn offered_by(
+    conn: &mut Conn,
+    owner: i32,
+    but: i32,
+) -> Result<Vec<StoredItem>, StoreError> {
+    const KINDS: &str = "('wf_var_user', 'wf_var_room', 'wf_xtra_text_output_global')";
+    let query = format!(
+        "{ITEMS} INNER JOIN rooms home ON home.id = i.room_id \
+             INNER JOIN items_base base ON base.id = i.item_id \
+         WHERE home.owner_id = ? AND home.id <> ? AND i.wired_data <> '' \
+             AND (base.interaction_type IN {KINDS} OR base.item_name IN {KINDS}) ORDER BY i.id"
+    );
+    stored(conn.exec(query, (owner, but))?, Vec::new())
+}
+
 /// The furniture somebody has that is in no room. What they have on loan from a builders' club is
 /// not theirs.
 pub(crate) fn of_user(conn: &mut Conn, user: i32) -> Result<Vec<StoredItem>, StoreError> {
@@ -285,9 +308,14 @@ pub(crate) fn put(conn: &mut Conn, room: i32, record: &Record) -> Result<(), Sto
     )?)
 }
 
-/// Writes down that a copy is in no room, and its state. A box is no longer set to anything then.
+/// Writes down that a copy is in no room, and its state. A box is no longer set to anything then, and a Link is on no
+/// network.
 pub(crate) fn put_away(conn: &mut Conn, item: &Item) -> Result<(), StoreError> {
-    let is_wired = matches!(item.definition.kind.nature, Nature::Wired(_));
+    let nature = item.definition.kind.nature;
+    if nature == Nature::Link {
+        link::forget(conn, item.id)?;
+    }
+    let is_wired = matches!(nature, Nature::Wired(_));
     Ok(conn.exec_drop(
         "UPDATE items SET user_id = ?, room_id = 0, extra_data = ?, \
              wired_data = IF(?, '', wired_data) \
@@ -385,12 +413,19 @@ pub(crate) fn vacate(conn: &mut Conn, item: i32, tenant: i32) -> Result<(), Stor
     )?)
 }
 
-/// Deletes a copy whose rent has run out, unless it has been rented for longer meanwhile.
+/// Deletes a copy whose rent has run out, unless it has been rented for longer meanwhile. If it was a Link it is on no
+/// network any more.
 pub(crate) fn discard_run_out(conn: &mut Conn, item: i32, now: i64) -> Result<(), StoreError> {
-    Ok(conn.exec_drop(
+    let gone = conn.exec_iter(
         "DELETE FROM items WHERE id = ? AND expires > 0 AND expires <= ?",
         (item, now.saturating_add(rental::SLACK)),
-    )?)
+    )?;
+    let is_gone = gone.affected_rows() > 0;
+    drop(gone);
+    if is_gone {
+        link::forget(conn, ItemId::new(item))?;
+    }
+    Ok(())
 }
 
 /// Deletes a copy.
@@ -496,6 +531,7 @@ fn article(
             },
             drawing: Drawing::default(),
             name,
+            title: public_name,
         }),
         details,
     })

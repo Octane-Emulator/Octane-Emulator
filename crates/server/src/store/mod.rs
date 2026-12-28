@@ -14,10 +14,11 @@ mod mysql;
 use std::collections::HashMap;
 use std::net::IpAddr;
 
+use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, Plant};
+use polaris_game::{Item, ItemId, Plant, VariableEntry};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
@@ -31,6 +32,7 @@ use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
 use crate::command;
+use crate::commons::{NeighbourRoom, SharedValue};
 use crate::effect::{Gift as EffectGift, Given};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -41,6 +43,7 @@ use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
 use crate::housekeeping::records::HousekeepingRecords;
+use crate::link::{Endpoint, Networks};
 use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
@@ -55,6 +58,7 @@ use crate::shop::{
 };
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
+use crate::wired::{Remembered, RememberedTable};
 
 /// Where somebody is calling from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -541,6 +545,34 @@ pub trait Store:
     /// [`StoreError`] when the database cannot say.
     fn furniture_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError>;
 
+    /// The wired boxes in a room that somebody has set.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn boxes_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError>;
+
+    /// The rooms of a user that have something in them which others may go by, but for one, by what they are called.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn neighbour_rooms(&self, owner: i32, but: i32) -> Result<Vec<NeighbourRoom>, StoreError>;
+
+    /// Whose a room is, if there is such a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn owner_of(&self, room: i32) -> Result<Option<i32>, StoreError>;
+
+    /// What people have of a variable that other rooms go by, or the room itself.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn shared(&self, of: SharedId) -> Result<Vec<SharedValue>, StoreError>;
+
     /// The furniture a user has that is in no room.
     ///
     /// # Errors
@@ -598,6 +630,74 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError>;
+
+    /// The variables that whoever and whatever is in a room has for good, and the room itself.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError>;
+
+    /// The same of variables that are tables, and what is in those. If a box is named it is only those it makes, and else
+    /// of all in the room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn tables_in(
+        &self,
+        room: i32,
+        variable: Option<ItemId>,
+    ) -> Result<Vec<RememberedTable>, StoreError>;
+
+    /// Notes what has become of such a variable.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError>;
+
+    /// All the networks and Links of somebody.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn networks_of(&self, user: i32) -> Result<Networks, StoreError>;
+
+    /// Writes down a new network of somebody, and gives back its number.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn found_network(&self, user: i32, name: &str) -> Result<i32, StoreError>;
+
+    /// Writes down what a network is called.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn rename_network(&self, network: i32, name: &str) -> Result<(), StoreError>;
+
+    /// Is rid of a network. The Links on it are on none then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn dissolve_network(&self, network: i32) -> Result<(), StoreError>;
+
+    /// Writes down how a Link of somebody is set, and says what they have then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn connect_link(&self, user: i32, set: &Endpoint) -> Result<Networks, StoreError>;
+
+    /// What a room is called, if there is such a room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn room_name(&self, room: i32) -> Result<Option<String>, StoreError>;
 
     /// The bots in a room.
     ///

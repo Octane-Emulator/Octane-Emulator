@@ -1,0 +1,210 @@
+//! What there is to know of people, bots and pets.
+
+use super::{packed, rounded};
+use crate::furniture::ItemId;
+use crate::room::Room;
+use crate::room::bot::Resident;
+use crate::room::pet::{Companion, Looks, TOP_LEVEL};
+use crate::room::profile::{Gender, GroupRole};
+use crate::room::rights::Rights;
+use crate::room::visitor::{Client, Visitor};
+use crate::room::wired::event::Who;
+use crate::walking::Status;
+
+/// The scores from which people are at the next level, beginning with the first.
+const LEVELS: [i32; 20] = [
+    0, 50, 150, 300, 500, 800, 1_200, 1_700, 2_300, 3_000, 4_000, 5_000, 6_500, 8_000, 10_000,
+    12_500, 15_000, 20_000, 25_000, 30_000,
+];
+
+/// The number for having come in by the door.
+const BY_THE_DOOR: i32 = 1;
+
+/// The number for having come in by a teleporter, or anything else that takes people from room to room.
+const BY_A_TELEPORTER: i32 = 2;
+
+/// How happy a pet can be.
+const HAPPIEST: i32 = 100;
+
+/// The species that is a plant and not a pet.
+const PLANT: i32 = 16;
+
+/// Somebody in the room, as far as they are one of these.
+struct Somebody<'a, C> {
+    visitor: Option<&'a Visitor<C>>,
+    resident: Option<&'a Resident>,
+    companion: Option<&'a Companion>,
+}
+
+/// The team an effect is of and the game that has it, by the client's numbers.
+fn team(effect: i32) -> Option<(i32, i32)> {
+    match effect {
+        223..=226 => Some((effect - 222, 0)),
+        33..=36 => Some((effect - 32, 1)),
+        40..=43 => Some((effect - 39, 2)),
+        _ => None,
+    }
+}
+
+const fn number_of(gender: Gender) -> i32 {
+    match gender {
+        Gender::Male => 0,
+        Gender::Female => 1,
+    }
+}
+
+fn level(score: i32) -> i32 {
+    let reached = LEVELS.iter().take_while(|&&from| score >= from).count();
+    i32::try_from(reached).unwrap_or(i32::MAX)
+}
+
+impl<C> Visitor<C> {
+    /// Whether they may say nothing in this room. Nobody with rights in it is ever kept from it.
+    const fn is_mute(&self, now: i32) -> bool {
+        matches!(self.rights, Rights::None) && self.muted_until > now as i64
+    }
+
+    const fn runs_group(&self) -> bool {
+        matches!(self.profile.group_role, GroupRole::Admin | GroupRole::Owner)
+    }
+}
+
+impl<C: Client> Room<C> {
+    fn somebody(&self, who: Who) -> Somebody<'_, C> {
+        let (mut visitor, mut resident, mut companion) = (None, None, None);
+        match who {
+            Who::Visitor(visit) => visitor = self.visitor(visit),
+            Who::Bot(id) => resident = self.residents.iter().find(|r| r.bot.id == id),
+            Who::Pet(id) => companion = self.companions.iter().find(|c| c.pet.id == id),
+        }
+        Somebody {
+            visitor,
+            resident,
+            companion,
+        }
+    }
+
+    /// Whether something is so of somebody, or they have it.
+    pub(in crate::room::wired::variables) fn has_somebody_fact(
+        &self,
+        who: Who,
+        name: &str,
+    ) -> bool {
+        let number = || self.fact_of_somebody(who, name);
+        match name {
+            "@index" | "@type" | "@level" | "@achievement_score" | "@position_x"
+            | "@position_y" | "@position" | "@direction" | "@altitude" => true,
+            "@gender" => !matches!(who, Who::Pet(_)),
+            "@is_hc" | "@has_rights" | "@is_group_admin" | "@is_owner" | "@is_muted"
+            | "@is_frozen" | "@is_idle" => number() == Some(1),
+            "@effect_id" | "@dance" | "@handitem_id" | "@favourite_group_id" => {
+                number().is_some_and(|number| number > 0)
+            }
+            "@sign" => {
+                let unit = self.unit_of(who);
+                unit.is_some_and(|unit| unit.status(Status::Sign).is_some())
+            }
+            _ => number().is_some(),
+        }
+    }
+
+    /// The number of something about somebody.
+    pub(super) fn fact_of_somebody(&self, who: Who, name: &str) -> Option<i32> {
+        let unit = self.unit_of(who)?;
+        let bearing = self.bearing_of(who);
+        let person = self.somebody(who);
+        let visitor = person.visitor;
+        let is_so = |of: &dyn Fn(&Visitor<C>) -> bool| Some(visitor.is_some_and(of).into());
+        match name {
+            "@index" => Some(unit.id()),
+            "@type" => Some(match who {
+                Who::Visitor(_) => 1,
+                Who::Pet(_) => 2,
+                Who::Bot(_) => 4,
+            }),
+            "@gender" => {
+                let gender = visitor.map(|visitor| visitor.profile.gender);
+                let gender = gender.or_else(|| person.resident.map(|r| r.bot.gender));
+                Some(gender.map_or(-1, number_of))
+            }
+            "@level" => Some(visitor.map_or(0, |v| level(v.profile.achievement_score))),
+            "@achievement_score" => visitor.map(|visitor| visitor.profile.achievement_score),
+            "@is_hc" => is_so(&|visitor| visitor.keys.is_in_club),
+            "@has_rights" => is_so(&|visitor| visitor.rights > Rights::None),
+            "@is_group_admin" => is_so(&Visitor::runs_group),
+            "@is_owner" => is_so(&|visitor| visitor.rights == Rights::Owner),
+            "@is_muted" => {
+                let now = self.wired.seconds();
+                let is_silent = person.companion.is_some_and(|pet| pet.is_silent);
+                Some((is_silent || visitor.is_some_and(|v| v.is_mute(now))).into())
+            }
+            // Nobody trades with anybody here yet.
+            "@is_trading" => Some(0),
+            "@is_frozen" => Some(visitor.is_some_and(|v| self.is_frozen(v.visit)).into()),
+            "@is_idle" => is_so(&|visitor| visitor.idleness.is_asleep()),
+            "@effect_id" => Some(bearing.effect()),
+            "@team_color" => team(bearing.effect()).map(|(colour, _)| colour),
+            "@team_type" => team(bearing.effect()).map(|(_, game)| game),
+            "@sign" => Some(
+                unit.status(Status::Sign)
+                    .and_then(|sign| sign.trim().parse().ok())
+                    .unwrap_or_default(),
+            ),
+            "@dance" => Some(bearing.dancing()),
+            "@handitem_id" => Some(bearing.holding()),
+            "@position_x" => Some(unit.position().x.into()),
+            "@position_y" => Some(unit.position().y.into()),
+            "@position" => Some(packed(unit.position())),
+            "@direction" => Some(unit.body().rotation().into()),
+            "@altitude" => Some(rounded(unit.height())),
+            "@favourite_group_id" => visitor.map(|visitor| {
+                let group = visitor.profile.favourite_group.as_ref();
+                group.map_or(0, |group| group.id)
+            }),
+            "@room_entry.method" => visitor.map(|v| match v.by {
+                Some(_) => BY_A_TELEPORTER,
+                None => BY_THE_DOOR,
+            }),
+            "@room_entry.teleport_id" => visitor.and_then(|v| v.by).map(ItemId::get),
+            "@user_id" => visitor.map(|visitor| visitor.profile.id),
+            "@bot_id" => person.resident.map(|resident| resident.bot.id.get()),
+            "@pet_id" => person.companion.map(|companion| companion.pet.id.get()),
+            "@pet_owner_id" => person.companion.map(|companion| companion.pet.owner.id),
+            "~horse.controller_user_id" => {
+                let horse = person.companion.filter(|pet| pet.horse().is_some())?;
+                let rider = horse.rider.and_then(|visit| self.visitor(visit));
+                Some(rider.map_or(0, |rider| rider.profile.id))
+            }
+            _ => person.companion.and_then(|pet| fact_of_pet(pet, name)),
+        }
+    }
+}
+
+/// The number of something that is only so of pets.
+fn fact_of_pet(companion: &Companion, name: &str) -> Option<i32> {
+    let pet = &companion.pet;
+    if let Looks::Horse(horse) = &pet.looks {
+        match name {
+            "~horse.has_saddle" => return Some(horse.saddle.is_some().into()),
+            "~horse.is_riding" => return Some(companion.rider.is_some().into()),
+            _ => {}
+        }
+    }
+    if pet.species.number == PLANT {
+        return None;
+    }
+    Some(match name {
+        "~pet.level" => pet.level(),
+        "~pet.experience" => pet.experience,
+        "~pet.energy" => pet.needs.energy,
+        "~pet.happiness" => pet.needs.happiness,
+        "~pet.max_level" => TOP_LEVEL,
+        "~pet.experience_required" => pet.goal(),
+        "~pet.max_energy" => pet.vigour(),
+        "~pet.max_happiness" => HAPPIEST,
+        "~pet.scratches" => pet.respect,
+        "~pet.owner_id" => pet.owner.id,
+        "~pet.creation_time" => i32::try_from(pet.born).unwrap_or(i32::MAX),
+        _ => return None,
+    })
+}

@@ -9,10 +9,10 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
-use polaris_game::furniture::wired::FormLimits;
+use polaris_game::furniture::wired::{FormLimits, Lastings, TableLimits};
 use polaris_game::room::bot::Serving;
 use polaris_game::room::pet::Temper;
-use polaris_game::{IdleRules, MusicRules, PlantRules, mystery_colour};
+use polaris_game::{IdleRules, LinkRules, MusicRules, PlantRules, mystery_colour};
 use polaris_net::{Origins, Proxies};
 use polaris_session::{Limits, release};
 
@@ -100,6 +100,12 @@ impl Settings {
         })
     }
 }
+
+/// The most Links something may come through because of what was sent through the first, whatever is set.
+const MOST_HOPS: u32 = 10;
+
+/// The most that may go through the Links of a room in a second.
+const MOST_PARCELS: u32 = 1_000;
 
 /// What may be put up behind rooms.
 #[derive(Debug, Clone, Default)]
@@ -549,10 +555,20 @@ fn building(settings: &Settings) -> (i32, i32) {
 
 fn wired_care(settings: &Settings) -> WiredCare {
     let otherwise = FormLimits::default();
+    let lasting = |of: &str, otherwise: usize| {
+        let name = format!("wired.monitor.permanent.{of}.variables.limit");
+        settings.number(&name, otherwise)
+    };
     WiredCare {
         limits: FormLimits {
             picks: settings.number("hotel.wired.furni.selection.count", otherwise.picks),
             delay: settings.number("hotel.wired.max_delay", otherwise.delay),
+            lasting: Lastings {
+                furni: lasting("furni", otherwise.lasting.furni),
+                users: lasting("user", otherwise.lasting.users),
+                room: lasting("global", otherwise.lasting.room),
+            },
+            tables: table_limits(settings),
         },
         farewell_length: settings.number("hotel.wired.message.max_length", 100),
         message_length: settings
@@ -561,7 +577,48 @@ fn wired_care(settings: &Settings) -> WiredCare {
         message_lines: settings
             .number("hotel.wired.show_message.max_lines", 8)
             .max(1),
+        links: link_rules(settings),
+        networks: at_most_networks(settings),
         group_admins: settings.flag("hotel.wired.access.default.group_admins", false),
+    }
+}
+
+/// How much there may be of variables that are whole tables, as far as anybody can say so.
+fn table_limits(settings: &Settings) -> TableLimits {
+    let rows = settings.number("hotel.wired.arrays.max_entries", 2_048_i64);
+    let cells = settings.number(
+        "hotel.wired.arrays.max_populated_cells_per_owner",
+        4_096_i64,
+    );
+    let tables = settings.number("hotel.wired.arrays.max_owners_per_execution", 50_i64);
+    let whole = |number: i64| usize::try_from(number.max(0)).unwrap_or(usize::MAX);
+    TableLimits {
+        rows: u16::try_from(rows.max(0)).unwrap_or(u16::MAX),
+        cells: whole(cells),
+        tables: whole(tables),
+    }
+    .settled()
+}
+
+/// How many networks somebody may have, as far as anybody can say so.
+fn at_most_networks(settings: &Settings) -> usize {
+    let most = settings.number("wired.link.max_networks", 50_i32);
+    usize::try_from(most.clamp(1, 1_000)).unwrap_or(1)
+}
+
+/// How much may go through the Links of a room, as far as anybody can say so.
+fn link_rules(settings: &Settings) -> LinkRules {
+    // A number that is too large for the emulator is as good as none.
+    let or = |usual: u32| i32::try_from(usual).unwrap_or(i32::MAX);
+    let usual = LinkRules::default();
+    let hops = settings.number("wired.link.max_hops", or(usual.hops));
+    let sends = settings.number("wired.link.sends_per_second", or(usual.sends));
+    let receives = settings.number("wired.link.receives_per_second", or(usual.receives));
+    let within = |number: i32, most| u32::try_from(number.max(1)).unwrap_or(1).min(most);
+    LinkRules {
+        hops: within(hops, MOST_HOPS),
+        sends: within(sends, MOST_PARCELS),
+        receives: within(receives, MOST_PARCELS),
     }
 }
 
@@ -904,5 +961,21 @@ mod tests {
         let closed = house(&[rank, ("hotel.maintenance.enabled", "1")]).maintenance;
         assert!(!closed.lets_in(6));
         assert!(closed.lets_in(7));
+    }
+
+    #[test]
+    fn tables_can_be_no_bigger_than_any_hotel_has_them() {
+        let limits = |rows: &str, cells: &str| {
+            let house = house(&[
+                ("hotel.wired.arrays.max_entries", rows),
+                ("hotel.wired.arrays.max_populated_cells_per_owner", cells),
+            ]);
+            let limits = house.wired.limits.tables;
+            (limits.rows, limits.cells, limits.tables)
+        };
+        assert_eq!(limits("100", "200"), (100, 200, 50));
+        assert_eq!(limits("99999", "99999"), (2_048, 16_384, 50));
+        assert_eq!(limits("-1", "0"), (1, 1, 50));
+        assert_eq!(limits("many", ""), (2_048, 4_096, 50));
     }
 }

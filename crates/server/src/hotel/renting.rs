@@ -210,6 +210,8 @@ impl Hotel {
     /// Something in a room has run out.
     pub(super) fn ran_out(&mut self, item: ItemId, owner: i32, now: Moment) {
         self.forget_run_out(item, now);
+        // It may have been a Link.
+        self.look_at_networks_again(owner);
         if let Some(guest) = self.guest_called(owner) {
             guest.furniture.remove(item);
         }

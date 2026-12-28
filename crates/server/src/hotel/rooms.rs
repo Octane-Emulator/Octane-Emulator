@@ -15,8 +15,8 @@ use polaris_game::room::bot::{BotRules, Lodger};
 use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
-    Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Jukebox, Layout, Pace,
-    Plant, RollerRules, Room, Rules, Settings, VisitId, WiredRules,
+    Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Jukebox, Layout, Loan,
+    Needs, Pace, Plant, RollerRules, Room, Rules, Settings, VisitId, WiredRules,
 };
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
@@ -31,7 +31,9 @@ use super::{Hotel, Message, Moment, command};
 use crate::account::Account;
 use crate::chat::{self, packet as chat_packet};
 use crate::command::packet::forward;
+use crate::commons;
 use crate::house::House;
+use crate::link::{self, Networks};
 use crate::room::door::{self, Turned};
 use crate::room::occupant::Occupant;
 use crate::room::packet::{self, Occasion, Refusal};
@@ -40,7 +42,7 @@ use crate::room::settings::SettingsForm;
 use crate::room::{RoomRecord, Standing};
 use crate::session::{Invitation, Place, Session, Stage, Stay};
 use crate::store::{Desk, StoreError};
-use crate::wired;
+use crate::wired::{self, Remembered, RememberedTable};
 
 /// Whoever holds this owns every room.
 const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
@@ -106,6 +108,10 @@ pub struct Interior {
     pub arrangement: Arrangement,
     /// What its wired boxes are set to.
     pub setups: HashMap<ItemId, Setup>,
+    /// The variables that whoever and whatever has them has for good.
+    pub variables: Vec<Remembered>,
+    /// The same of variables that are tables.
+    pub tables: Vec<RememberedTable>,
     /// The bots in it.
     pub bots: Vec<Lodger>,
     /// The pets in it.
@@ -118,6 +124,12 @@ pub struct Interior {
     pub lights: Lights,
     /// The words it does not allow.
     pub banned_words: Vec<String>,
+    /// The networks and Links of everybody a Link of whom is in it.
+    pub networks: Vec<(i32, Networks)>,
+    /// What it goes by that other rooms have.
+    pub needs: Needs,
+    /// What that is.
+    pub loan: Loan,
 }
 
 /// Somebody's visit to a room, for as long as it lasts.
@@ -454,8 +466,11 @@ impl Hotel {
         }
     }
 
-    /// Has it looked up what is in a room that is to open.
-    fn look_inside(&self, room: i32, now: Moment) {
+    /// Has it looked up what is in a room that is to open. There may still be one that everybody has left a moment ago,
+    /// and what happened in that from now on would be lost.
+    fn look_inside(&mut self, room: i32, now: Moment) {
+        self.stop_room(room);
+        self.commons.expect(room);
         let (catalogue, fauna) = (Arc::clone(&self.catalogue), self.fauna.clone());
         let songs = Arc::clone(&self.songs);
         self.desk.ask(
@@ -467,8 +482,22 @@ impl Hotel {
                 let jukebox = jukebox_in(store, room, &arrangement, |stored| {
                     discs(stored, &catalogue, &songs, now)
                 })?;
+                let owners = link::owners(&arrangement);
+                let networks = owners.into_iter();
+                let networks = networks.map(|user| Ok((user, store.networks_of(user)?)));
+                let setups = wired::setups(&texts, &arrangement);
+                let needs = Needs::of(room, setups.values());
+                let variables = store.variables_in(room)?.into_iter();
+                let variables = variables.map(|(keeper, id, held)| {
+                    (keeper, id, wired::dated(keeper, held, now.seconds()))
+                });
                 Ok(Box::new(Interior {
-                    setups: wired::setups(&texts, &arrangement),
+                    networks: networks.collect::<Result<_, StoreError>>()?,
+                    loan: commons::loan(store, &catalogue, &needs, now.seconds())?,
+                    needs,
+                    setups,
+                    variables: variables.collect(),
+                    tables: store.tables_in(room, None)?,
                     arrangement,
                     jukebox,
                     plants: store.plants_in(room)?,
@@ -523,6 +552,9 @@ impl Hotel {
             } else if let Some(session) = self.sessions.get(&id) {
                 session.send(hotel_view());
             }
+        }
+        if !is_open {
+            self.commons.give_up(room);
         }
     }
 
@@ -621,6 +653,11 @@ impl Hotel {
             understands: guest.understands,
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
+            muted_until: open
+                .mutes
+                .get(&guest.account.id)
+                .copied()
+                .unwrap_or_default(),
             pace: if guest.walks_fast {
                 Pace::Fast
             } else {
@@ -656,7 +693,7 @@ impl Hotel {
             Settings {
                 bots: self.bot_rules(),
                 pets: self.pet_rules(room),
-                wired: self.wired_rules(),
+                wired: self.wired_rules(room),
                 lights: interior.lights,
                 seed: seed(room.id, now),
                 ..settings(room, interior.banned_words, &self.house, self.gear())
@@ -668,7 +705,10 @@ impl Hotel {
         .with_pets(interior.pets)
         .with_wired(interior.setups, Arc::clone(&self.census))
         .with_plants(&interior.plants)
-        .with_music(interior.jukebox);
+        .with_music(interior.jukebox)
+        .with_variables(interior.variables, now.millis)
+        .with_tables(interior.tables)
+        .with_loan(interior.loan);
         if let Err(error) = self.rooms.insert(running) {
             tracing::error!(room = room.id, %error, "it cannot be opened");
             return false;
@@ -689,6 +729,11 @@ impl Hotel {
             },
         );
         self.census.count_rooms(self.open.len());
+        for (user, networks) in interior.networks {
+            self.know_networks(user, networks);
+        }
+        self.connect_room(room.id);
+        self.has_opened_knowing(room.id, &interior.needs);
         true
     }
 
@@ -707,6 +752,11 @@ impl Hotel {
         if is_closing {
             return;
         }
+        self.stop_room(room);
+    }
+
+    /// Has nothing more happen in a room, be it that there is one or not.
+    pub(super) fn stop_room(&self, room: i32) {
         if let Err(error) = self.rooms.remove(RoomId::new(room)) {
             tracing::error!(room, %error, "it cannot be closed");
         }
@@ -718,6 +768,9 @@ impl Hotel {
             return;
         };
         self.census.count_rooms(self.open.len());
+        self.commons.empty(room, now);
+        self.commons
+            .forget_tables(|room| self.open.contains_key(&room));
         self.office.mutes.remove(&room);
         if self.deleted.contains(&room) {
             self.clear_away(room, now);
@@ -995,6 +1048,7 @@ fn settings(
         hold_for: (house.hold_for > 0).then(|| house.hold_for.saturating_mul(2)),
         is_public: room.is_public,
         name: room.name.clone(),
+        group: room.group.as_ref().map_or(0, |group| group.id),
         owner: Owner {
             id: room.owner_id,
             name: room.owner_name.as_str().into(),

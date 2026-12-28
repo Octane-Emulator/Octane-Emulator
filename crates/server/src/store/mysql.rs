@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 
 use ::mysql::PooledConn;
+use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, Plant};
+use polaris_game::{Item, ItemId, Plant, VariableEntry};
 use polaris_persistence::{Database, Prepared};
 use polaris_session::Ticket;
 
@@ -19,6 +20,7 @@ use crate::clothing::{Cloth, table as clothing};
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
 use crate::command::{self, table as commands};
+use crate::commons::{NeighbourRoom, SharedValue, table as commons};
 use crate::effect::{Gift as EffectGift, Given, table as effect};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{
@@ -27,6 +29,7 @@ use crate::friend::{
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
+use crate::link::{Endpoint, Networks, table as link};
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
@@ -42,6 +45,7 @@ use crate::shop::{
 use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
+use crate::wired::{Remembered, RememberedTable, table as wired};
 
 /// Answers from the hotel's database.
 #[derive(Debug, Clone)]
@@ -424,6 +428,62 @@ impl Store for MySqlStore {
 
     fn wire(&self, item: ItemId, setup: &str) -> Result<(), StoreError> {
         furniture::wire(&mut self.database.conn()?, item, setup)
+    }
+
+    fn variables_in(&self, room: i32) -> Result<Vec<Remembered>, StoreError> {
+        wired::in_room(&mut self.database.conn()?, room)
+    }
+
+    fn tables_in(
+        &self,
+        room: i32,
+        variable: Option<ItemId>,
+    ) -> Result<Vec<RememberedTable>, StoreError> {
+        wired::tables(&mut self.database.conn()?, room, variable)
+    }
+
+    fn note_variable(&self, room: i32, entry: VariableEntry) -> Result<(), StoreError> {
+        wired::note(&mut self.database.conn()?, room, entry)
+    }
+
+    fn boxes_in(&self, room: i32) -> Result<Vec<StoredItem>, StoreError> {
+        furniture::boxes_in(&mut self.database.conn()?, room)
+    }
+
+    fn neighbour_rooms(&self, owner: i32, but: i32) -> Result<Vec<NeighbourRoom>, StoreError> {
+        commons::rooms(&mut self.database.conn()?, owner, but)
+    }
+
+    fn owner_of(&self, room: i32) -> Result<Option<i32>, StoreError> {
+        commons::owner_of(&mut self.database.conn()?, room)
+    }
+
+    fn shared(&self, of: SharedId) -> Result<Vec<SharedValue>, StoreError> {
+        commons::shared(&mut self.database.conn()?, of)
+    }
+
+    fn networks_of(&self, user: i32) -> Result<Networks, StoreError> {
+        link::of(&mut self.database.conn()?, user)
+    }
+
+    fn found_network(&self, user: i32, name: &str) -> Result<i32, StoreError> {
+        link::found(&mut self.database.conn()?, user, name)
+    }
+
+    fn rename_network(&self, network: i32, name: &str) -> Result<(), StoreError> {
+        link::rename(&mut self.database.conn()?, network, name)
+    }
+
+    fn dissolve_network(&self, network: i32) -> Result<(), StoreError> {
+        link::dissolve(&mut self.database.conn()?, network)
+    }
+
+    fn connect_link(&self, user: i32, set: &Endpoint) -> Result<Networks, StoreError> {
+        link::connect(&mut self.database.conn()?, user, set)
+    }
+
+    fn room_name(&self, room: i32) -> Result<Option<String>, StoreError> {
+        link::room_name(&mut self.database.conn()?, room)
     }
 
     fn bots_in(&self, room: i32) -> Result<Vec<Lodger>, StoreError> {

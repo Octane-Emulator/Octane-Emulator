@@ -117,7 +117,7 @@ impl<C: Client> Room<C> {
 
     /// Every pyramid opens or shuts whose time has come, if nobody is on it.
     pub(super) fn turn_pyramids(&mut self) {
-        let now = self.wired.seconds();
+        let now = self.wired.seconds_open();
         let floor = self.ground.arrangement.floor_items();
         let pyramids = floor.filter(|item| item.item.definition.kind.nature == Nature::Pyramid);
         let pyramids = pyramids.map(|item| (item.item.id, item.position, item.item.state == OPEN));

@@ -1,14 +1,18 @@
-//! What clients are told about furniture that wired moves, and whoever goes along with it.
+//! What clients are told about furniture that wired moves, whoever goes along with it, and what wired hears.
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::moves::Slide;
 use super::news::Ride;
 use crate::floor::{Direction, Position, height};
+use crate::furniture::ItemId;
 use crate::furniture::wired::Bend;
 
 const MOVEMENTS: Header = Header::new(3999);
+const ROLLED: Header = Header::new(3207);
 const BENT: Header = Header::new(5110);
+const NOTICE: Header = Header::new(1992);
+const OPEN_LINK: Header = Header::new(9493);
 
 /// How many pieces or people a packet can say of that they do not go the usual way.
 pub(super) const MOST_BENT: usize = 1_000;
@@ -31,36 +35,122 @@ const SLIDING: i32 = 1;
 /// Furniture slides by itself, and not along with something else.
 const BY_ITSELF: i32 = 0;
 
-/// Furniture slides somewhere, and people go along with it.
+/// It keeps up with somebody.
+const WITH_SOMEBODY: i32 = 1;
+
+/// One of the things clients see move.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Motion {
+    /// Furniture slides somewhere.
+    Slides(Slide),
+    /// Somebody goes along with it, or by themselves.
+    Goes(Ride),
+    /// Somebody turns where they are, by their number in the room.
+    Turns(i32, Direction),
+}
+
+/// Whoever comes in is told that messages repeat what people say here. The texts are the client's.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub(super) fn repeats_words() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NOTICE, 128);
+    packet.write_string("wired.error")?;
+    let texts = [
+        ("image", "${image.library.url}album1584/WIRD1.png"),
+        ("message", "${room.error.wired.trigger_text_capture}"),
+    ];
+    packet.write_i32(i32::try_from(texts.len()).unwrap_or(i32::MAX));
+    for (name, text) in texts {
+        packet.write_string(name)?;
+        packet.write_string(text)?;
+    }
+    Packet::seal(packet)
+}
+
+/// Somebody's client opens the window for a Link of theirs.
+///
+/// # Errors
+///
+/// Never, in practice: it is one number.
+pub(super) fn open_link(link: ItemId) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(OPEN_LINK, 4);
+    packet.write_i32(link.get());
+    Packet::seal(packet)
+}
+
+/// Somebody has touched a Link that belongs to somebody else. The text is the client's.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few dozen bytes.
+pub(super) fn not_their_link() -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(NOTICE, 80);
+    packet.write_string("wired.error")?;
+    packet.write_i32(1);
+    packet.write_string("message")?;
+    packet.write_string("${wiredfurni.error.link.not_owner}")?;
+    Packet::seal(packet)
+}
+
+/// Things move, in this order.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when there is more of it than a packet holds.
-pub(super) fn movements(slides: &[Slide], rides: &[Ride]) -> Result<Packet, WriteError> {
-    let count = slides.len() + rides.len();
-    let mut packet = PacketWriter::with_capacity(MOVEMENTS, 4 + count * 56);
-    packet.write_i32(i32::try_from(count).unwrap_or(i32::MAX));
-    for slide in slides {
-        packet.write_i32(FURNITURE);
-        write_way(&mut packet, slide.from, slide.to)?;
-        packet.write_i32(slide.id.get());
-        packet.write_i32(slide.rotation.rotation().into());
-        packet.write_i32(slide.pace.into());
-        // It has not been on its way for any time yet.
-        packet.write_i32(0);
-        packet.write_i32(BY_ITSELF);
-        packet.write_i32(0);
-    }
-    for ride in rides {
-        packet.write_i32(SOMEBODY);
-        write_way(&mut packet, ride.from, ride.to)?;
-        packet.write_i32(ride.unit);
-        packet.write_i32(if ride.walks { WALKING } else { SLIDING });
-        packet.write_i32(ride.body.rotation().into());
-        packet.write_i32(ride.head.rotation().into());
-        packet.write_i32(ride.pace.into());
+pub(super) fn motions(motions: &[Motion]) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(MOVEMENTS, 4 + motions.len() * 56);
+    packet.write_i32(i32::try_from(motions.len()).unwrap_or(i32::MAX));
+    for motion in motions {
+        match motion {
+            Motion::Slides(slide) => {
+                packet.write_i32(FURNITURE);
+                write_way(&mut packet, slide.from, slide.to)?;
+                packet.write_i32(slide.id.get());
+                packet.write_i32(slide.rotation.rotation().into());
+                packet.write_i32(slide.pace.into());
+                packet.write_i32(slide.elapsed.into());
+                packet.write_i32(slide.with.map_or(BY_ITSELF, |_| WITH_SOMEBODY));
+                packet.write_i32(slide.with.unwrap_or(0));
+            }
+            Motion::Goes(ride) => {
+                packet.write_i32(SOMEBODY);
+                write_way(&mut packet, ride.from, ride.to)?;
+                packet.write_i32(ride.unit);
+                packet.write_i32(if ride.walks { WALKING } else { SLIDING });
+                packet.write_i32(ride.body.rotation().into());
+                packet.write_i32(ride.head.rotation().into());
+                packet.write_i32(ride.pace.into());
+            }
+            Motion::Turns(unit, way) => {
+                // Head and body turn together.
+                let way = i32::from(way.rotation());
+                for number in [TURNED, *unit, way, way] {
+                    packet.write_i32(number);
+                }
+            }
+        }
     }
     Packet::seal(packet)
+}
+
+/// First all furniture that slides, then whoever goes along with it or by themselves, and then those who turn
+/// where they are.
+///
+/// # Errors
+///
+/// [`WriteError`] when there is more of it than a packet holds.
+pub(super) fn movements(
+    slides: &[Slide],
+    rides: &[Ride],
+    turns: &[(i32, Direction)],
+) -> Result<Packet, WriteError> {
+    let slides = slides.iter().copied().map(Motion::Slides);
+    let rides = rides.iter().copied().map(Motion::Goes);
+    let turns = turns.iter().map(|&(unit, way)| Motion::Turns(unit, way));
+    let all: Vec<Motion> = slides.chain(rides).chain(turns).collect();
+    motions(&all)
 }
 
 /// One piece slides by itself, told the way furniture on a roller is.
@@ -78,12 +168,7 @@ pub(super) fn rolled(slide: &Slide) -> Result<Packet, WriteError> {
 ///
 /// None that can come of a few numbers.
 pub(super) fn turned(unit: i32, way: Direction) -> Result<Packet, WriteError> {
-    let mut packet = PacketWriter::with_capacity(MOVEMENTS, 5 * 4);
-    let way = i32::from(way.rotation());
-    for number in [1, TURNED, unit, way, way] {
-        packet.write_i32(number);
-    }
-    Packet::seal(packet)
+    movements(&[], &[], &[(unit, way)])
 }
 
 /// Furniture or people are about to move otherwise than usual.
@@ -101,6 +186,25 @@ pub(super) fn bent(ids: &[i32], bend: Bend, is_furniture: bool) -> Result<Packet
     packet.write_i32(bend.amount.into());
     packet.write_i32(bend.beyond.into());
     packet.write_i32((!is_furniture).into());
+    Packet::seal(packet)
+}
+
+/// A piece slides somewhere the way it would from a roller, though there is none.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of a few bytes.
+pub(super) fn slid(slide: &Slide) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(ROLLED, 48);
+    let ((from, from_z), (to, to_z)) = (slide.from, slide.to);
+    for coordinate in [from.x, from.y, to.x, to.y] {
+        packet.write_i32(coordinate.into());
+    }
+    packet.write_i32(1);
+    packet.write_i32(slide.id.get());
+    packet.write_string(&height::text(from_z))?;
+    packet.write_string(&height::text(to_z))?;
+    packet.write_i32(-1);
     Packet::seal(packet)
 }
 
@@ -129,6 +233,8 @@ mod tests {
             to: (Position::new(3, 4), 1.25),
             rotation: Direction::North,
             pace: 500,
+            elapsed: 0,
+            with: None,
         };
         // Written by the emulator's own class.
         let right = b"\x00\x00\x00\x29\x0c\x87\0\0\0\x01\0\0\0\x02\0\0\0\x03\0\0\0\x04\

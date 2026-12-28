@@ -2,18 +2,30 @@
 //!
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
+mod link;
+mod shared;
+mod table;
+mod wording;
+
+use std::collections::BTreeSet;
+
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::form::Fault;
 use super::kind::{BoxKind, EffectKind, Family, PICKS};
+use super::push::{Being, Push};
 use super::selector::{Filter, Selector, Sought, Surroundings};
 use super::setup::{
-    Aspects, Beat, Check, Deed, Extra, Flock, Matching, Physics, Quantifier, Setup, Snapshot,
-    Trigger,
+    Aspects, Beat, Check, Deed, Extra, Matching, Physics, Quantifier, Setup, Snapshot, Trigger,
 };
+use super::shared::Neighbour;
 use super::signal::Signal;
 use super::source::{FurniSource, Picks, Source, UserSource};
-use super::variable::Variable;
+use super::table::{Survey, TableLimits};
+use super::variable::{
+    Age, Described, Holder, Listed, Moments, Naming, Operand, Subject, Variable, VariableWatch,
+};
+use super::wording::SAID;
 use crate::furniture::{Arrangement, FloorItem, ItemId};
 
 const REFUSED: Header = Header::new(156);
@@ -24,13 +36,20 @@ const EFFECT: Header = Header::new(1434);
 const OPEN: Header = Header::new(1830);
 const EXTRA: Header = Header::new(2168);
 const SELECTOR: Header = Header::new(2509);
+const MAKER: Header = Header::new(2955);
 
 /// The number of the part of a form that lists what can be written in a message for something else
 /// to be put in its place.
-const PLACEHOLDERS: i32 = 7;
+const PLACES: i32 = 7;
 
-/// What stands in a message for what somebody has said.
-const SAID: &str = "trigger_text";
+/// The numbers of the parts that say what the numbers of a variable are: those of everything of one sort that
+/// has it, and the one of the room.
+const NUMBERS_OF_ALL: i32 = 2;
+const NUMBER_OF_THE_ROOM: i32 = 3;
+const NUMBERS_OF_FURNI: i32 = 1;
+
+/// What the client is told is the number of a variable that has none.
+const NO_NUMBER: i32 = -1;
 
 /// How many effects can send to one trigger.
 const MOST_SENDERS: i32 = 0;
@@ -55,24 +74,57 @@ struct Sheet {
 }
 
 /// What there is around a box that is said on its form.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Around {
-    /// Whether a trigger that hears what people say lies with it.
-    pub hears: bool,
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Around<'a> {
+    /// The places in messages that something is written in there, by name.
+    places: BTreeSet<String>,
+    /// The places in what people say that are caught there.
+    catches: BTreeSet<String>,
+    /// What the numbers of the variable it makes are called.
+    naming: Naming<'a>,
     /// How many effects send signals to it.
-    pub senders: usize,
+    senders: usize,
+    /// What has the variable it makes, by number, and what that is for them. For a variable of the room it is
+    /// only the latter.
+    holders: Vec<(i32, Option<i32>)>,
+    /// How many pieces of furniture can be picked on a form, if the hotel says something else than most do.
+    most_picks: Option<usize>,
+    /// What the other rooms of the owner offer.
+    neighbours: &'a [Neighbour],
+    /// The variables there are in the room, and how much there may be of tables.
+    known: Vec<Described<'a>>,
+    tables: TableLimits,
 }
 
-impl Around {
-    /// What there is around a box, `beside` being what the boxes on its square are set to and `all` what
-    /// those in the room are.
-    pub fn of<'a>(
+impl<'a> Around<'a> {
+    /// What there is around a box, `beside` being what the boxes on its square are set to, from the floor up,
+    /// and `all` what those in the room are.
+    pub fn of(
         setup: &Setup,
         beside: impl IntoIterator<Item = &'a Setup>,
         all: impl IntoIterator<Item = &'a Setup>,
     ) -> Self {
-        let mut beside = beside.into_iter();
-        let hears = beside.any(|beside| matches!(beside, Setup::Trigger(Trigger::Says(_))));
+        let mut places = BTreeSet::new();
+        let mut catches = BTreeSet::new();
+        let mut captions = Vec::new();
+        for beside in beside {
+            match beside {
+                Setup::Trigger(Trigger::Says(_) | Trigger::Message(_)) => {
+                    places.insert(SAID.to_owned());
+                }
+                Setup::Trigger(Trigger::Frame(intake)) => {
+                    places.extend(intake.places().map(ToOwned::to_owned));
+                }
+                Setup::Extra(Extra::Insert(insert)) if !insert.name.is_empty() => {
+                    places.insert(insert.name.clone());
+                }
+                Setup::Extra(Extra::Catch(place)) if !place.name.is_empty() => {
+                    catches.insert(place.name.clone());
+                }
+                Setup::Extra(Extra::Captions(own)) => captions.push(own),
+                _ => {}
+            }
+        }
         let senders = match setup {
             Setup::Trigger(Trigger::Signalled(listening)) => {
                 let is_heard = |setup: &&Setup| match setup {
@@ -85,7 +137,46 @@ impl Around {
             }
             _ => 0,
         };
-        Self { hears, senders }
+        Self {
+            places,
+            catches,
+            naming: Naming::of(captions),
+            senders,
+            holders: Vec::new(),
+            most_picks: None,
+            neighbours: &[],
+            known: Vec::new(),
+            tables: TableLimits::default(),
+        }
+    }
+
+    /// The same with the variables there are in the room, and how much there may be of tables.
+    #[must_use]
+    pub fn knowing(self, known: Vec<Described<'a>>, tables: TableLimits) -> Self {
+        Self {
+            known,
+            tables,
+            ..self
+        }
+    }
+
+    /// The same with what has the variable it makes, by number, and what that is for them.
+    #[must_use]
+    pub fn had_by(self, holders: Vec<(i32, Option<i32>)>) -> Self {
+        Self { holders, ..self }
+    }
+
+    /// The same where other rooms of the owner offer this.
+    #[must_use]
+    pub fn among(self, neighbours: &'a [Neighbour]) -> Self {
+        Self { neighbours, ..self }
+    }
+
+    /// The same where so many pieces of furniture can be picked.
+    #[must_use]
+    pub fn with_picks(self, most: usize) -> Self {
+        let most_picks = Some(most);
+        Self { most_picks, ..self }
     }
 }
 
@@ -101,12 +192,18 @@ pub fn sheet(
     shown: &FloorItem,
     setup: &Setup,
     is_fresh: bool,
-    around: Around,
+    around: &Around<'_>,
     arrangement: &Arrangement,
 ) -> Result<Packet, WriteError> {
     let kind = setup.kind();
     let traits = kind.traits();
     let mut sheet = Sheet::of(setup);
+    if let Setup::Extra(Extra::Notice(notice)) = setup {
+        sheet = Sheet::of_notice(notice, around.neighbours);
+    }
+    if let Some(text) = table::text(setup, around) {
+        sheet.text = text;
+    }
     if is_fresh {
         if !traits.numbers.is_empty() {
             sheet.numbers = traits.numbers.to_vec();
@@ -114,8 +211,8 @@ pub fn sheet(
         if !traits.furni.is_empty() {
             sheet.furni_sources = traits.furni.iter().map(|lot| lot.usual).collect();
         }
-        if let Some(people) = traits.people {
-            sheet.user_sources = vec![people.usual];
+        if !traits.people.is_empty() {
+            sheet.user_sources = traits.people.iter().map(|lot| lot.usual).collect();
         }
     }
     if let (Setup::Trigger(Trigger::Signalled(_)), Some(senders)) =
@@ -130,6 +227,7 @@ pub fn sheet(
         Family::Condition => CONDITION,
         Family::Extra => EXTRA,
         Family::Selector => SELECTOR,
+        Family::Maker => MAKER,
     };
     let mut packet = PacketWriter::with_capacity(header, 160 + sheet.text.len());
     let on_the_wire = |id: &ItemId| {
@@ -139,7 +237,14 @@ pub fn sheet(
             id.get()
         }
     };
-    packet.write_i32(sheet.most_picks.unwrap_or(traits.picks));
+    // The usual number is the hotel's to say, and others are not.
+    let most = match sheet.most_picks.unwrap_or(traits.picks) {
+        PICKS => around
+            .most_picks
+            .map_or(PICKS, |most| i32::try_from(most).unwrap_or(i32::MAX)),
+        other => other,
+    };
+    packet.write_i32(most);
     for picks in [&sheet.picks, &sheet.second_picks] {
         let ids: Vec<i32> = picks.iter().map(on_the_wire).collect();
         numbers(&mut packet, &ids);
@@ -162,7 +267,7 @@ pub fn sheet(
             packet.write_bool(selector.narrows);
             packet.write_bool(selector.inverts);
         }
-        Setup::Trigger(_) | Setup::Extra(_) => {}
+        Setup::Trigger(_) | Setup::Extra(_) | Setup::Maker(_) | Setup::Reference(_) => {}
     }
     // Whether the form shows everything there is from the start.
     packet.write_bool(false);
@@ -171,7 +276,16 @@ pub fn sheet(
         packet.write_u8(traits.quantifier);
         packet.write_bool(is_negated && traits.quantifier != 0);
     }
-    placeholders(&mut packet, kind, around.hears)?;
+    match setup {
+        Setup::Maker(maker) if maker.is_named() => {
+            let made = Described::made(shown.item.id, maker, around.naming.clone());
+            has_made(&mut packet, &Listed::made(made), &around.holders)?;
+        }
+        Setup::Reference(reference) => {
+            shared::choices(&mut packet, reference, around.neighbours)?;
+        }
+        _ => places(&mut packet, kind, around)?,
+    }
     numbers(&mut packet, traits.numbers);
     Packet::seal(packet)
 }
@@ -198,7 +312,7 @@ pub fn open(id: ItemId) -> Result<Packet, WriteError> {
 
 /// A box has not been set, and why, or nothing if that is not told.
 #[must_use]
-pub fn refused(why: Fault) -> Option<Result<Packet, WriteError>> {
+pub fn refused(why: &Fault) -> Option<Result<Packet, WriteError>> {
     let text = why.text()?;
     let mut packet = PacketWriter::with_capacity(REFUSED, text.len() + 6);
     let written = packet.write_string(&text).and_then(|()| {
@@ -226,12 +340,11 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
     for lot in traits.furni {
         numbers(packet, lot.allowed);
     }
-    let people: Vec<_> = traits.people.into_iter().collect();
-    packet.write_i32(length(people.len()));
-    for lot in &people {
+    packet.write_i32(length(traits.people.len()));
+    for lot in traits.people {
         numbers(packet, lot.allowed);
     }
-    for lots in [traits.furni, &people] {
+    for lots in [traits.furni, traits.people] {
         let usual: Vec<i32> = lots.iter().map(|lot| lot.usual).collect();
         numbers(packet, &usual);
     }
@@ -239,23 +352,54 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
 }
 
 /// What can be written in a message for something else to be put in its place.
-fn placeholders(packet: &mut PacketWriter, kind: BoxKind, hears: bool) -> Result<(), WriteError> {
+fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Result<(), WriteError> {
     let is_message = matches!(
         kind,
-        BoxKind::Effect(EffectKind::Say | EffectKind::SayOtherwise)
+        BoxKind::Effect(EffectKind::Say | EffectKind::SayOtherwise | EffectKind::Message)
     );
     if !is_message {
         packet.write_i32(0);
         return Ok(());
     }
     packet.write_i32(1);
-    packet.write_i32(PLACEHOLDERS);
-    packet.write_i32(i32::from(hears));
-    if hears {
-        packet.write_string(SAID)?;
+    packet.write_i32(PLACES);
+    for names in [&around.places, &around.catches] {
+        packet.write_i32(length(names.len()));
+        for name in names {
+            packet.write_string(name)?;
+        }
     }
-    // Parts of what was said, which nothing here takes apart yet.
-    packet.write_i32(0);
+    Ok(())
+}
+
+/// The variable a box makes, and what has it.
+fn has_made(
+    packet: &mut PacketWriter,
+    listed: &Listed<'_>,
+    holders: &[(i32, Option<i32>)],
+) -> Result<(), WriteError> {
+    let part = match listed.holder() {
+        Holder::Context => {
+            packet.write_i32(0);
+            return Ok(());
+        }
+        Holder::User => NUMBERS_OF_ALL,
+        Holder::Furni => NUMBERS_OF_FURNI,
+        Holder::Room => NUMBER_OF_THE_ROOM,
+    };
+    packet.write_i32(1);
+    packet.write_i32(part);
+    listed.write(packet)?;
+    if part == NUMBER_OF_THE_ROOM {
+        let number = holders.first().and_then(|&(_, number)| number);
+        packet.write_i32(number.unwrap_or_default());
+        return Ok(());
+    }
+    packet.write_i32(length(holders.len()));
+    for &(holder, number) in holders {
+        packet.write_i32(holder);
+        packet.write_i32(number.unwrap_or(NO_NUMBER));
+    }
     Ok(())
 }
 
@@ -279,6 +423,18 @@ impl Sheet {
             Setup::Condition(condition) => Self::of_check(&condition.check, condition.is_negated),
             Setup::Extra(extra) => Self::of_extra(extra),
             Setup::Selector(selector) => Self::of_selector(selector),
+            Setup::Reference(reference) => Self::of_reference(reference),
+            Setup::Maker(maker) => {
+                let has_value = i32::from(maker.is_in_numbers());
+                let lasts = maker.availability();
+                let numbers: &[i32] = match maker.of {
+                    Holder::User => &[lasts, has_value],
+                    Holder::Furni => &[has_value, lasts],
+                    Holder::Room => &[lasts],
+                    Holder::Context => &[has_value],
+                };
+                Self::written(&maker.name).and(numbers)
+            }
         }
     }
 
@@ -286,6 +442,14 @@ impl Sheet {
         Self {
             picks: picks.items.clone(),
             furni_sources: vec![picks.source.number()],
+            ..Self::default()
+        }
+    }
+
+    /// Of a box that has furniture picked for it, and does not say so by a source.
+    fn picking(items: &[ItemId]) -> Self {
+        Self {
+            picks: items.to_vec(),
             ..Self::default()
         }
     }
@@ -344,6 +508,9 @@ impl Sheet {
             Trigger::Signalled(listening) => {
                 Self::with(&listening.antennas).and(&[listening.channel, 0, MOST_SENDERS])
             }
+            Trigger::Varied(watch) => Self::of_varied(watch),
+            Trigger::Message(links) => Self::of_links(links),
+            Trigger::Frame(intake) => Self::of_intake(intake),
         }
     }
 
@@ -355,6 +522,8 @@ impl Sheet {
             | Deed::Chase(picks)
             | Deed::Flee(picks) => Self::with(picks),
             Deed::ResetTimers | Deed::Dim => Self::default(),
+            Deed::Message(letter) => Self::of_letter(letter),
+            Deed::Frame(frame) => Self::of_frame(frame),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,
@@ -365,7 +534,9 @@ impl Sheet {
                 users,
                 is_fast,
             } => Self::with(picks).about(*users).and(&[(*is_fast).into()]),
-            Deed::Kick { users, message } => Self::written(message).about(*users),
+            Deed::Kick { users, message } | Deed::Bid { users, message, .. } => {
+                Self::written(message).about(*users)
+            }
             Deed::Restore(snapshot) => Self::of_snapshot(snapshot),
             Deed::Move {
                 picks,
@@ -392,44 +563,195 @@ impl Sheet {
                 Self::with(picks).and(&[lift.hundredths.into(), lift.way.number()])
             }
             Deed::MoveTogether(flock) => {
-                let Flock {
-                    picks,
-                    to_people,
-                    users,
-                    beside,
-                    columns,
-                    rows,
-                } = flock;
+                let picks = &flock.picks;
                 Self {
-                    furni_sources: vec![picks.source.number(), beside.number()],
+                    furni_sources: vec![picks.source.number(), flock.beside.number()],
                     ..Self::with(picks)
                 }
-                .about(*users)
-                .and(&[(*to_people).into(), (*columns).into(), (*rows).into()])
-            }
-            Deed::StepTogether { picks, way } => Self::with(picks).and(&[way.rotation().into()]),
-            Deed::Signal { signal, .. } => {
-                let Signal {
-                    antennas,
-                    furni,
-                    users,
-                    for_each_piece,
-                    for_each_person,
-                    channel,
-                } = signal;
-                Self {
-                    second_picks: furni.items.clone(),
-                    furni_sources: vec![antennas.source.number(), furni.source.number()],
-                    ..Self::with(antennas)
-                }
-                .about(*users)
+                .about(flock.users)
                 .and(&[
-                    (*for_each_piece).into(),
-                    (*for_each_person).into(),
-                    *channel,
+                    flock.to_people.into(),
+                    flock.columns.into(),
+                    flock.rows.into(),
                 ])
             }
+            Deed::StepTogether { picks, way } => Self::with(picks).and(&[way.rotation().into()]),
+            Deed::Signal { signal, .. } => Self::of_signal(signal),
+            Deed::WalkTo {
+                picks,
+                users,
+                is_at_once,
+            } => Self::with(picks).about(*users).and(&[(*is_at_once).into()]),
+            Deed::Push { users, push } => Self::of_push(*users, *push, &[]),
+            Deed::PushFar {
+                users,
+                push,
+                squares,
+            } => Self::of_push(*users, *push, &[(*squares).into()]),
+            Deed::Freeze { users, freeze } => Self::default()
+                .about(*users)
+                .and(&[freeze.place(), freeze.ends_elsewhere.into()]),
+            Deed::Thaw(users) => Self::default().about(*users),
+            Deed::Bring { picks, users } => Self::with(picks).about(*users),
+            Deed::PutOn {
+                picks,
+                users,
+                resume,
+            } => Self::with(picks).about(*users).and(&[resume.number()]),
+            Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
+                Self::of_deed_with_a_variable(deed)
+            }
+            Deed::Gather { picks, onto } => {
+                // The client knows either lot as what was picked for it.
+                let onto_source = match onto.source {
+                    FurniSource::SecondPicks => FurniSource::Picked,
+                    source => source,
+                };
+                Self {
+                    second_picks: onto.items.clone(),
+                    furni_sources: vec![picks.source.number(), onto_source.number()],
+                    ..Self::with(picks)
+                }
+            }
         }
+    }
+
+    fn of_push(users: UserSource, push: Push, further: &[i32]) -> Self {
+        let way = [push.way(), push.spin_on_the_form()];
+        Self::default().about(users).and(&[&way, further].concat())
+    }
+
+    fn of_deed_with_a_variable(deed: &Deed) -> Self {
+        match deed {
+            Deed::Give {
+                what,
+                number,
+                replaces,
+            } => {
+                let [high, low] = halves(number.number);
+                Self {
+                    second_picks: Vec::new(),
+                    ..Self::of_subjects(what, number, false)
+                }
+                .and(&[
+                    what.holder.on_the_wire(),
+                    high,
+                    low,
+                    (*replaces).into(),
+                    number.is_variable.into(),
+                    number.what.holder.on_the_wire(),
+                    number.is_own.into(),
+                ])
+            }
+            Deed::Take(what) => Self::of_subject(what).and(&[what.holder.on_the_wire()]),
+            Deed::Change {
+                what,
+                operation,
+                by,
+            } => {
+                let [high, low] = halves(by.number);
+                Self::of_subjects(what, by, true).and(&[
+                    what.holder.on_the_wire(),
+                    operation.number(),
+                    by.is_variable.into(),
+                    high,
+                    low,
+                    by.what.holder.on_the_wire(),
+                    by.is_own.into(),
+                ])
+            }
+            Deed::Tabulate(upkeep) => Self::picking(&upkeep.items).and(&[
+                upkeep.table.of.number_on_a_table(),
+                upkeep.handling.number(),
+                upkeep.table.source,
+            ]),
+            _ => Self::default(),
+        }
+    }
+
+    /// A variable, and what has it. What was picked is only shown where that matters.
+    fn of_subject(what: &Subject) -> Self {
+        Self {
+            picks: what.picked().to_vec(),
+            furni_sources: vec![what.furni.source.number()],
+            user_sources: vec![what.users.number()],
+            variables: Variable::list(&[what.named()]),
+            ..Self::default()
+        }
+    }
+
+    /// The same with the variable a number is taken from, which has sources of its own on some forms.
+    fn of_subjects(what: &Subject, operand: &Operand, has_sources: bool) -> Self {
+        let mut sheet = Self::of_subject(what);
+        let other = &operand.what;
+        let both = [Some(what), operand.is_variable.then_some(other)];
+        sheet.variables = Variable::list(&both.map(|what| what.and_then(Subject::named)));
+        if has_sources {
+            sheet.furni_sources.push(other.furni.source.number());
+            sheet.user_sources.push(other.users.number());
+            if operand.is_variable {
+                sheet.second_picks = other.picked().to_vec();
+            }
+        }
+        sheet
+    }
+
+    fn of_varied(watch: &VariableWatch) -> Self {
+        let has = |moment: Moments| i32::from(watch.moments.has(moment));
+        let kinds = [Moments::RAISED, Moments::LOWERED, Moments::SAME].map(has);
+        let [raised, lowered, same] = kinds;
+        let named = watch.variable.as_ref().filter(|_| !watch.is_by_picks);
+        Self {
+            picks: watch.items.clone(),
+            variables: Variable::list(&[named.map(|name| (watch.holder, name))]),
+            ..Self::default()
+        }
+        .and(&[
+            has(Moments::GOT),
+            has(Moments::SET),
+            has(Moments::LOST),
+            raised + 2 * lowered + 4 * same,
+            watch.origins.on_the_wire(),
+            watch.is_by_picks.into(),
+        ])
+    }
+
+    fn of_age(age: &Age) -> Self {
+        let [high, low] = halves(age.time.number);
+        Self::of_subjects(&age.what, &age.time, false)
+            .for_all(age.quantifier)
+            .and(&[
+                age.what.holder.on_the_wire(),
+                if age.is_older { 2 } else { 0 },
+                age.is_since_change.into(),
+                high,
+                low,
+                age.unit.number(),
+                age.time.is_variable.into(),
+                age.time.what.holder.on_the_wire(),
+            ])
+    }
+
+    fn of_signal(signal: &Signal) -> Self {
+        let Signal {
+            antennas,
+            furni,
+            users,
+            for_each_piece,
+            for_each_person,
+            channel,
+        } = signal;
+        Self {
+            second_picks: furni.items.clone(),
+            furni_sources: vec![antennas.source.number(), furni.source.number()],
+            ..Self::with(antennas)
+        }
+        .about(*users)
+        .and(&[
+            (*for_each_piece).into(),
+            (*for_each_person).into(),
+            *channel,
+        ])
     }
 
     fn of_snapshot(snapshot: &Snapshot) -> Self {
@@ -449,6 +771,32 @@ impl Sheet {
 
     fn of_check(check: &Check, is_negated: bool) -> Self {
         match check {
+            Check::Survey(survey) => Self::of_survey(survey),
+            Check::Has {
+                what, quantifier, ..
+            } => Self::of_subject(what)
+                .for_all(*quantifier)
+                .and(&[what.holder.on_the_wire()]),
+            Check::Compares {
+                what,
+                order,
+                with,
+                quantifier,
+            } => {
+                let [high, low] = halves(with.number);
+                Self::of_subjects(what, with, true)
+                    .for_all(*quantifier)
+                    .and(&[
+                        what.holder.on_the_wire(),
+                        order.on_the_wire(),
+                        with.is_variable.into(),
+                        high,
+                        low,
+                        with.what.holder.on_the_wire(),
+                        with.is_own.into(),
+                    ])
+            }
+            Check::Aged(age) => Self::of_age(age),
             Check::Matches(snapshot) => Self::of_snapshot(snapshot).for_all(snapshot.quantifier),
             Check::Stands {
                 picks,
@@ -497,7 +845,41 @@ impl Sheet {
                 };
                 counted.and(&[0, i32::from(*quantity), comparison.number()])
             }
+            Check::People {
+                are,
+                users,
+                quantifier,
+            } => {
+                let number = match *are {
+                    Being::Frozen(number) | Being::Wearing(number) | Being::Holding(number) => {
+                        number.into()
+                    }
+                    Being::Facing(ways) => ways.into(),
+                };
+                Self::default()
+                    .about(*users)
+                    .for_all(*quantifier)
+                    .and(&[number])
+            }
         }
+    }
+
+    fn of_survey(survey: &Survey) -> Self {
+        /// What there once was a choice of, and is no more.
+        const UNUSED: i32 = 2;
+        Self::picking(&survey.items)
+            .for_all(survey.quantifier)
+            .and(&[
+                survey.table.of.number_on_a_table(),
+                survey.table.source,
+                survey.is_about_state.into(),
+                survey.is_about_one.into(),
+                survey.is_any_enough.into(),
+                survey.share.number(),
+                UNUSED,
+                survey.state.number(),
+                survey.order.number(),
+            ])
     }
 
     fn of_selector(selector: &Selector) -> Self {
@@ -535,7 +917,42 @@ impl Sheet {
                 count,
                 items,
             } => raw(items).and(&[i32::from(*by_all), i32::from(*count)]),
+            Sought::Having(having) => {
+                let with = &having.with;
+                let mode = match (having.by_number, with.is_variable) {
+                    (false, _) => 0,
+                    (true, false) => 1,
+                    (true, true) => 2,
+                };
+                let [high, low] = halves(with.number);
+                Self::of_choice((having.of, having.variable.as_ref()), with, mode == 2).and(&[
+                    having.order.on_the_wire(),
+                    mode,
+                    high,
+                    low,
+                    with.what.holder.on_the_wire(),
+                    with.is_own.into(),
+                ])
+            }
         }
+    }
+
+    /// Of a box that chooses among what has a variable, which goes by what another is if that `is_used`.
+    fn of_choice((of, variable): (Holder, Option<&Variable>), by: &Operand, is_used: bool) -> Self {
+        let other = by.what.named().filter(|_| is_used);
+        let is_picked =
+            by.what.holder == Holder::Furni && by.what.furni.source == FurniSource::SecondPicks;
+        Self {
+            picks: if is_used && is_picked {
+                by.what.furni.items.clone()
+            } else {
+                Vec::new()
+            },
+            furni_sources: vec![by.what.furni.source.number()],
+            variables: Variable::list(&[variable.map(|variable| (of, variable)), other]),
+            ..Self::default()
+        }
+        .about(by.what.users)
     }
 
     fn of_surroundings(near: &Surroundings) -> Self {
@@ -560,6 +977,26 @@ impl Sheet {
         .about(users)
     }
 
+    fn of_physics(physics: Physics) -> Self {
+        let Physics {
+            keeps_height,
+            through_furni,
+            through_people,
+            stopped_by,
+        } = physics;
+        Self {
+            furni_sources: vec![through_furni.reach.number(), stopped_by.reach.number()],
+            user_sources: vec![through_people.reach.number()],
+            ..Self::default()
+        }
+        .and(&[
+            keeps_height.into(),
+            through_furni.is_ticked.into(),
+            through_people.is_ticked.into(),
+            stopped_by.is_ticked.into(),
+        ])
+    }
+
     fn of_extra(extra: &Extra) -> Self {
         match extra {
             Extra::Random { pick, skip } => {
@@ -575,25 +1012,7 @@ impl Sheet {
                 }
                 .and(&[(*by_square).into(), users])
             }
-            Extra::Physics(physics) => {
-                let Physics {
-                    keeps_height,
-                    through_furni,
-                    through_people,
-                    stopped_by,
-                } = physics;
-                Self {
-                    furni_sources: vec![through_furni.reach.number(), stopped_by.reach.number()],
-                    user_sources: vec![through_people.reach.number()],
-                    ..Self::default()
-                }
-                .and(&[
-                    (*keeps_height).into(),
-                    through_furni.is_ticked.into(),
-                    through_people.is_ticked.into(),
-                    stopped_by.is_ticked.into(),
-                ])
-            }
+            Extra::Physics(physics) => Self::of_physics(*physics),
             Extra::Curve(curve) => {
                 let variable = curve.variable.as_ref().filter(|_| curve.is_variable);
                 Self {
@@ -635,6 +1054,32 @@ impl Sheet {
                     is_random.into(),
                 ])
             }
+            Extra::Rank(ranking) => {
+                let amount = &ranking.amount;
+                let variable = ranking.variable.as_ref();
+                Self::of_choice((ranking.of, variable), amount, amount.is_variable).and(&[
+                    amount.number,
+                    ranking.rank.number(),
+                    amount.is_variable.into(),
+                    amount.what.holder.on_the_wire(),
+                ])
+            }
+            Extra::Insert(insert) => Self::of_insert(insert),
+            Extra::Catch(catcher) => Self::of_catcher(catcher),
+            Extra::Bookmark(mark) => Self::picking(&mark.items).and(&[
+                mark.table.of.number_on_a_table(),
+                mark.table.source,
+                mark.is_search.into(),
+                mark.which.number(),
+                mark.is_any_enough.into(),
+            ]),
+            Extra::Speaker(speaker) => Self::of_speaker(speaker),
+            // What there is to choose from is not the box's to say.
+            Extra::Notice(notice) => Self::of_notice(notice, &[]),
+            Extra::Share(ticks) | Extra::Import(ticks) => Self::of_ticks(*ticks),
+            Extra::Captions(captions) => Self::of_captions(captions),
+            Extra::Levels(levels) => Self::of_levels(levels),
+            Extra::Calendar(calendar) => Self::of_calendar(*calendar),
             Extra::OrEval {
                 tally,
                 value,
@@ -658,6 +1103,11 @@ impl Sheet {
 /// A time in the steps it is set in.
 fn steps(beat: Beat, time: u32) -> i32 {
     i32::try_from(time.div_euclid(beat.step())).unwrap_or(i32::MAX)
+}
+
+/// A number in two halves, as the client has it where it could be a longer one.
+const fn halves(number: i32) -> [i32; 2] {
+    [if number < 0 { -1 } else { 0 }, number]
 }
 
 const fn quantifier(quantifier: Quantifier) -> i32 {

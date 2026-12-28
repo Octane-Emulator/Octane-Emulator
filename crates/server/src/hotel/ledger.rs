@@ -9,8 +9,8 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
 use polaris_game::{End, Entry, Ledger};
 
-use super::Moment;
-use super::{Hotel, Message};
+use super::commons::Written;
+use super::{Hotel, Message, Moment};
 use crate::store::Desk;
 use crate::wired::stored;
 
@@ -42,7 +42,11 @@ impl Ledger for Books {
 impl Hotel {
     /// A room has written something down.
     pub(super) fn entered(&mut self, room: i32, entry: Entry, now: Moment) {
-        write_down(&self.desk, room, &entry);
+        // Everything in a room that is deleted is about to go back to its owners, or has done so.
+        if self.deleted.contains(&room) && !self.is_open(room) {
+            return;
+        }
+        write_down(&self.desk, &mut self.commons.written, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
             Entry::Pet(entry) => self.pet_entered(room, entry),
@@ -86,13 +90,21 @@ impl Hotel {
                 self.disc_moved(room, Some(article));
             }
             Entry::Relinked(visit, one, other) => self.relink(visit, one, other),
+            Entry::Rights(user, has_rights) => self.rights_entered(room, user, has_rights),
+            Entry::Sent(shipment) => self.send_on(room, &shipment),
+            Entry::Wished(visit, link, wish, standing) => {
+                self.link_wished(room, visit, link, wish, standing);
+            }
+            Entry::Declared(offer, needs) => self.declared(room, &offer, &needs, now),
+            Entry::Shared(news) => self.share(room, news),
+            Entry::Consulted(visit, item, form) => self.consult(room, (visit, item, form), now),
             entry => self.furniture_entered(entry),
         }
     }
 }
 
 /// Has the database take down what a room has written.
-pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
+pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &Entry) {
     match entry {
         Entry::Placed(_, record) | Entry::Changed(record) => {
             let record = record.clone();
@@ -117,6 +129,20 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 store.wire(item, &setup)
             });
         }
+        Entry::Variable(entry) => {
+            let entry = entry.clone();
+            desk.note(MOVABLES, "what a variable is", move |store| {
+                store.note_variable(room, entry)
+            });
+        }
+        Entry::Shared(news) => {
+            if let Some(entry) = written.entry(news) {
+                let room = news.of.room;
+                desk.note(MOVABLES, "what a variable is", move |store| {
+                    store.note_variable(room, entry)
+                });
+            }
+        }
         &Entry::Grown(plant, is) => {
             desk.note(MOVABLES, "how far a plant is", move |store| {
                 store.keep_plant(plant, is)
@@ -137,35 +163,17 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
                 items.iter().try_for_each(|item| store.put_away(item))
             });
         }
-        Entry::Bot(BotEntry::MovedIn(_, lodger) | BotEntry::Changed(lodger)) => {
-            let lodger = lodger.clone();
-            desk.note(MOVABLES, "where a bot is", move |store| {
-                store.put_bot(room, &lodger)
-            });
-        }
-        Entry::Bot(BotEntry::MovedOut(bot)) => {
-            let bot = bot.clone();
-            desk.note(MOVABLES, "whose a bot is", move |store| {
-                store.put_bot_away(&bot)
-            });
-        }
-        Entry::Pet(
-            PetEntry::MovedIn(_, lodging) | PetEntry::Changed(lodging) | PetEntry::Grew(lodging),
-        ) => {
-            let lodging = lodging.clone();
-            desk.note(MOVABLES, "where a pet is", move |store| {
-                store.put_pet(room, &lodging)
-            });
-        }
-        Entry::Pet(PetEntry::MovedOut(pet)) => {
-            let pet = pet.clone();
-            desk.note(MOVABLES, "whose a pet is", move |store| {
-                store.put_pet_away(&pet)
-            });
-        }
+        Entry::Bot(entry) => write_down_bot(desk, room, entry),
+        Entry::Pet(entry) => write_down_pet(desk, room, entry),
+        // Who may do what in a room is for the hotel to see to, and where something goes.
+        Entry::Rights(..)
+        | Entry::Sent(_)
+        | Entry::Wished(..)
+        | Entry::Declared(..)
+        | Entry::Consulted(..)
         // Whoever has given something up is paid for it at the same time as it is taken from them,
         // and what is in a gift goes to somebody when its box goes.
-        Entry::Refused(..)
+        | Entry::Refused(..)
         | Entry::GivenUp(..)
         | Entry::RentAsked(..)
         | Entry::RanOut(..)
@@ -189,9 +197,49 @@ pub(super) fn write_down(desk: &Desk, room: i32, entry: &Entry) {
         | Entry::TouchedPole(_)
         | Entry::Departed(_)
         | Entry::Relinked(..)
-        | Entry::Met(..)
-        | Entry::Bot(BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_))
-        | Entry::Pet(PetEntry::Refused(..) | PetEntry::Kept(_) | PetEntry::Reached(..) | PetEntry::WornOut(..) | PetEntry::SaddleOff(..)) => {}
+        | Entry::Met(..) => {}
+    }
+}
+
+/// The same for a bot.
+fn write_down_bot(desk: &Desk, room: i32, entry: &BotEntry) {
+    match entry {
+        BotEntry::MovedIn(_, lodger) | BotEntry::Changed(lodger) => {
+            let lodger = lodger.clone();
+            desk.note(MOVABLES, "where a bot is", move |store| {
+                store.put_bot(room, &lodger)
+            });
+        }
+        BotEntry::MovedOut(bot) => {
+            let bot = bot.clone();
+            desk.note(MOVABLES, "whose a bot is", move |store| {
+                store.put_bot_away(&bot)
+            });
+        }
+        BotEntry::Refused(..) | BotEntry::Kept(_) | BotEntry::OwnerIsHere(_) => {}
+    }
+}
+
+/// The same for a pet.
+fn write_down_pet(desk: &Desk, room: i32, entry: &PetEntry) {
+    match entry {
+        PetEntry::MovedIn(_, lodging) | PetEntry::Changed(lodging) | PetEntry::Grew(lodging) => {
+            let lodging = lodging.clone();
+            desk.note(MOVABLES, "where a pet is", move |store| {
+                store.put_pet(room, &lodging)
+            });
+        }
+        PetEntry::MovedOut(pet) => {
+            let pet = pet.clone();
+            desk.note(MOVABLES, "whose a pet is", move |store| {
+                store.put_pet_away(&pet)
+            });
+        }
+        PetEntry::Refused(..)
+        | PetEntry::Kept(_)
+        | PetEntry::Reached(..)
+        | PetEntry::WornOut(..)
+        | PetEntry::SaddleOff(..) => {}
     }
 }
 

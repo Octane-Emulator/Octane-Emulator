@@ -20,6 +20,13 @@ on, and never use one the emulator is running on: starting marks everybody as of
    cargo run --release
    ```
 
+Or double-click the program, `target/release/polaris.exe`, once it has been built. It finds `config.ini` in the
+folder it is started from, beside itself, or up to three folders above that.
+
+Its window takes commands: `status`, `stop` and `help`. When something is wrong it says what, and stays open until
+you press Enter; `start` tries again. Closing the window closes the hotel properly, just as `stop` and Ctrl-C
+do. Started by a service or a script, with nobody to type, it takes no commands and ends with an error instead.
+
 It says `the hotel is open` with its address once it is. Let the client connect there: with the settings as they
 are, to `ws://localhost:2096`.
 
@@ -31,7 +38,7 @@ before has most of its settings in that table, so change them there.
 
 | Variable | Instead of |
 |---|---|
-| `POLARIS_CONFIG` | `config.ini` in the folder you start from |
+| `POLARIS_CONFIG` | looking for `config.ini` |
 | `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | `db.hostname`, `db.port` |
 | `POLARIS_DB_NAME` | `db.database` |
 | `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | `db.username`, `db.password` |
@@ -40,6 +47,7 @@ before has most of its settings in that table, so change them there.
 
 ## When it does not start
 
+- **`the hotel cannot listen on`**: another hotel is open at that address, most likely in another window.
 - **`Could not connect to address`**: the host or port is wrong, or it is not running.
 - **`Access denied for user`**: the user or password is wrong, or that user may not use this database.
 - **The page cannot log in**, and its console speaks of CORS: the address of the page, as in `192.168.0.9`, has to be

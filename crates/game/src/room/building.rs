@@ -3,7 +3,7 @@
 
 use super::command::Placement;
 use super::visitor::{Client, VisitId};
-use super::{Room, packet as room_packet};
+use super::{Room, Sway, packet as room_packet};
 use crate::floor::{Direction, Position};
 use crate::furniture::placing::{CEILING, Refusal};
 use crate::furniture::{FloorItem, ItemId, packet};
@@ -173,7 +173,9 @@ impl<C: Client> Room<C> {
         }
         let facings = moving.item.definition.drawing.facings();
         let rotation = facings.map_or(spot.rotation, |facings| facings.placed(spot.rotation));
-        let may_set_wired = self.visitor(visit).is_some_and(|v| v.wired.may_set);
+        let may_set_wired = self
+            .visitor(visit)
+            .is_some_and(|v| v.wired.may_set != Sway::Nothing);
         let may_choose = spot.may_choose_height || may_set_wired;
         let stays = spot.square == moving.position && rotation == moving.rotation;
         let is_as_high = spot.z.total_cmp(&moving.z).is_eq();
@@ -227,11 +229,16 @@ impl<C: Client> Room<C> {
         if let Some(there) = self.ground.arrangement.floor_item(moved.item.id) {
             moved = there.clone();
         }
+        self.ledger.enter(Entry::Changed((&moved).into()));
+        self.notice_moved_away(moving, moved.position);
+        // What that has set off may have moved it on, or changed it.
+        if let Some(there) = self.ground.arrangement.floor_item(moved.item.id) {
+            moved = there.clone();
+        }
         self.close_passage(moved.item.id);
         self.tell_heights(&squares);
         self.settle_people(&squares);
         self.moved_from_under(moving, &moved);
-        self.ledger.enter(Entry::Changed((&moved).into()));
         self.show_slide(moving, &moved);
         self.rollers.rest(moved.item.id);
         Ok(())

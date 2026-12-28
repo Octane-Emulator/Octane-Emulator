@@ -353,6 +353,9 @@ impl Hotel {
             let packet = permissions(&guest.account, now.seconds());
             session.send(packet);
         }
+        for &id in &people {
+            self.refresh_rights(id, now);
+        }
         people.len()
     }
 

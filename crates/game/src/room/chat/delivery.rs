@@ -11,8 +11,9 @@ use crate::room::wired::{Cause, Event, Who};
 use crate::room::{Rights, Room, packet};
 use crate::walking::Status;
 
-/// How many cycles somebody looks at whoever has said something: five seconds.
-const GLANCE_CYCLES: u32 = 10;
+/// How many cycles somebody looks at whoever has said something. It is five seconds, and whoever speaks does so
+/// between two cycles, so that the first of them does not take all of its time.
+const GLANCE_CYCLES: u32 = 11;
 
 /// The bubble the hotel's notices are shown in.
 const NOTICE_BUBBLE: i32 = 1;
@@ -102,7 +103,12 @@ impl<C: Client> Room<C> {
         // Wired does not hear what is whispered.
         if !is_whispered
             && self.wired.waits_for(Cause::Said)
-            && self.happen(Event::said(Who::Visitor(visit), &heard))
+            && self.answer(&Event::said(
+                Who::Visitor(visit),
+                &heard,
+                line.voice,
+                line.bubble,
+            ))
         {
             self.keep_to_oneself(visit, line);
             self.tell_replies();

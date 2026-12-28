@@ -431,6 +431,11 @@ impl Toner {
         }
     }
 
+    /// Its hue, how full it is and how bright.
+    pub(crate) const fn colour(self) -> [i32; 3] {
+        self.colour
+    }
+
     /// The same, but on if it was off and the other way round.
     pub(crate) fn switched(self) -> Self {
         Self {

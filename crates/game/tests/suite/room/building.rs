@@ -22,6 +22,7 @@ pub(super) fn item(kind: &str, id: ItemId, state: &str) -> Item {
         id,
         definition: Arc::new(Definition {
             id: 1,
+            title: String::new(),
             sprite: 1,
             name: kind.to_owned(),
             mount: Mount::Floor,
@@ -279,7 +280,7 @@ fn whoever_may_not_choose_a_height_has_it_stand_on_top() {
     assert!((height(&pages) - 1.0).abs() < 1e-9);
 
     let pass = WiredPass {
-        may_set: true,
+        may_set: polaris_game::Sway::Everything,
         ..WiredPass::default()
     };
     room.apply(Command::Entitle(visit, Rights::Given, pass));

@@ -125,6 +125,7 @@ pub fn room(id: i32) -> RoomRecord {
         leaves_by_door: true,
         idling: Idling::default(),
         is_locked_for_loans: false,
+        timezone: String::new(),
         wired: None,
     }
 }
@@ -138,6 +139,7 @@ pub fn article(id: i32) -> Article {
             id,
             sprite: id.saturating_add(1000),
             name: format!("box-{id}"),
+            title: String::new(),
             mount: Mount::Floor,
             width: 1,
             length: 1,

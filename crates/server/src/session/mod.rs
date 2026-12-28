@@ -15,6 +15,7 @@ mod housekeeping;
 mod invitations;
 mod latency;
 mod letters;
+mod link;
 mod moderation;
 mod money;
 mod music;
@@ -24,6 +25,7 @@ mod request;
 mod screens;
 mod shop;
 mod trade;
+mod wired;
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -58,6 +60,7 @@ pub use request::{ENTRY_BURST, PONG, Request};
 pub use screens::ScreenRequest;
 pub use shop::{ShopRequest, Wish, Wrap};
 pub use trade::TradeRequest;
+pub use wired::WiredRequest;
 
 use crate::account::Account;
 use crate::chat::Pace;
@@ -311,6 +314,7 @@ impl Session {
         let Some(pause) = pause_after(what) else {
             return true;
         };
+        let what = link::counted_as(what);
         let is_too_soon = self
             .asked
             .get(&what)

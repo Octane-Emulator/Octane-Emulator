@@ -3,12 +3,22 @@
 //! Each kind of box has a variant with just what can be set on one, so that a [`Setup`] says by itself
 //! what [kind](Setup::kind) of box it is for.
 
+use super::catching::Catcher;
 use super::flight::{Curve, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
+use super::link::{Frame, Intake, Letter, Speaker};
 use super::path::{Detour, Heading, Turn};
+use super::push::{Being, Bidding, Freeze, Push, Resume};
 use super::selector::{Comparison, Filter, Selector, Sought};
+use super::shared::{Notice, Reference, Ticks};
 use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
+use super::table::{Bookmark, Survey, Upkeep};
+use super::variable::{
+    Age, Calendar, Captions, Holder, Levels, Maker, Operand, Operation, Order, Ranking, Subject,
+    VariableWatch,
+};
+use super::wording::{Insert, Written};
 use crate::floor::Direction;
 use crate::furniture::ItemId;
 
@@ -25,6 +35,10 @@ pub enum Setup {
     Extra(Extra),
     /// A selector.
     Selector(Selector),
+    /// A maker of variables.
+    Maker(Maker),
+    /// A box that has a variable of another room be one of this.
+    Reference(Reference),
 }
 
 /// What a trigger waits for.
@@ -55,6 +69,12 @@ pub enum Trigger {
     Collides,
     /// A signal comes to an antenna.
     Signalled(Listening),
+    /// Something gets a variable or loses it, or it changes.
+    Varied(VariableWatch),
+    /// A message comes out of one of these Links.
+    Message(Vec<ItemId>),
+    /// A frame does, of which it takes something.
+    Frame(Intake),
 }
 
 /// What somebody has to say.
@@ -142,6 +162,9 @@ const PULSES_IN_HALF_A_SECOND: u32 = 10;
 /// How many thousandths of a second such a piece is.
 const PULSE: i32 = 50;
 
+/// How many there are in half a second.
+const HALF_A_SECOND: i32 = 500;
+
 impl Delay {
     /// The longest one that can be set to the thousandth, which is a minute.
     const LONGEST_FINE: i32 = -60_000;
@@ -158,6 +181,20 @@ impl Delay {
     #[must_use]
     pub const fn number(self) -> i32 {
         self.0
+    }
+
+    /// The same, or as long as it may be if so many half seconds are the most there can be.
+    #[must_use]
+    pub fn within(self, most: i32) -> Self {
+        let most = most.max(0);
+        if self.0 >= 0 {
+            Self(self.0.min(most))
+        } else {
+            Self(
+                self.0
+                    .max(most.saturating_mul(HALF_A_SECOND).saturating_neg()),
+            )
+        }
     }
 
     /// Whether there is any.
@@ -292,6 +329,98 @@ pub enum Deed {
         /// Whether it does so when the conditions are not met.
         is_negative: bool,
     },
+    /// It has people walk to furniture, each of them to one piece of it, or be taken there at once.
+    WalkTo {
+        /// The furniture.
+        picks: Picks,
+        /// The people.
+        users: UserSource,
+        /// Whether they are taken there.
+        is_at_once: bool,
+    },
+    /// It has people do something, and says why.
+    Bid {
+        /// What they do.
+        what: Bidding,
+        /// The people.
+        users: UserSource,
+        /// What they are told.
+        message: String,
+    },
+    /// It pushes people by a square, and turns them.
+    Push {
+        /// The people.
+        users: UserSource,
+        /// Which way.
+        push: Push,
+    },
+    /// It pushes people by several squares, one after the other, as long as nothing is in the way.
+    PushFar {
+        /// The people.
+        users: UserSource,
+        /// Which way.
+        push: Push,
+        /// How many squares.
+        squares: u8,
+    },
+    /// It holds people where they are.
+    Freeze {
+        /// The people.
+        users: UserSource,
+        /// How.
+        freeze: Freeze,
+    },
+    /// It lets go of people that are held where they are.
+    Thaw(UserSource),
+    /// It moves furniture to people, and along with them if they walk.
+    Bring {
+        /// The furniture, which is dealt out among them.
+        picks: Picks,
+        /// The people.
+        users: UserSource,
+    },
+    /// It moves people to furniture.
+    PutOn {
+        /// The furniture, of which the last piece counts.
+        picks: Picks,
+        /// The people.
+        users: UserSource,
+        /// Whether they walk on afterwards.
+        resume: Resume,
+    },
+    /// It moves furniture to other furniture, each piece to one of the others in turn.
+    Gather {
+        /// The furniture.
+        picks: Picks,
+        /// The furniture it goes to.
+        onto: Picks,
+    },
+    /// A variable is given to something.
+    Give {
+        /// The variable, and what gets it.
+        what: Subject,
+        /// The number that goes with it.
+        number: Operand,
+        /// Whether what has it already gets it anew.
+        replaces: bool,
+    },
+    /// A variable is taken from something.
+    Take(Subject),
+    /// The number of a variable something has changes.
+    Change {
+        /// The variable, and what has it.
+        what: Subject,
+        /// What is done with its number.
+        operation: Operation,
+        /// The number that is done with.
+        by: Operand,
+    },
+    /// Something is done with the rows of tables.
+    Tabulate(Box<Upkeep>),
+    /// A message is sent through Links.
+    Message(Letter),
+    /// A frame is.
+    Frame(Frame),
 }
 
 /// Furniture that is moved all together. The first piece comes to where somebody or something is, or some
@@ -623,6 +752,39 @@ pub enum Check {
         /// The furniture that was picked, which is remembered though it counts something else.
         items: Vec<ItemId>,
     },
+    /// Whether something is so of people.
+    People {
+        /// What.
+        are: Being,
+        /// The people.
+        users: UserSource,
+        /// Whether it has to be so of all of them.
+        quantifier: Quantifier,
+    },
+    /// Something has a variable.
+    Has {
+        /// The variable, and what has it.
+        what: Subject,
+        /// Whether that is not enough if it is a table, and that has to have a row in the place somebody has said.
+        by_row: bool,
+        /// Whether all of them have to have it.
+        quantifier: Quantifier,
+    },
+    /// The number of a variable something has compares with another in some way.
+    Compares {
+        /// The variable, and what has it.
+        what: Subject,
+        /// How they have to compare.
+        order: Order,
+        /// The other number.
+        with: Operand,
+        /// Whether that has to be so for all of them.
+        quantifier: Quantifier,
+    },
+    /// Something has had a variable for some time.
+    Aged(Age),
+    /// What is in tables is as it is to be.
+    Survey(Box<Survey>),
 }
 
 /// Whether something has to be so for all or for any.
@@ -737,6 +899,28 @@ pub enum Extra {
     Throw(Throw),
     /// Only some of what the selectors have found is left.
     Filter(Filter),
+    /// Only the first of what selectors have found is left, in the order of a variable.
+    Rank(Ranking),
+    /// Something is written into messages.
+    Insert(Insert),
+    /// What is said in some place is a variable.
+    Catch(Catcher),
+    /// A row of a table is marked, for the others to go by it.
+    Bookmark(Box<Bookmark>),
+    /// What the numbers of a variable are called.
+    Captions(Captions),
+    /// How far one gets with them.
+    Levels(Levels),
+    /// What they say as times.
+    Calendar(Calendar),
+    /// What the effects send through Links goes through these as well.
+    Speaker(Speaker),
+    /// Something is written into the messages of the whole room.
+    Notice(Notice),
+    /// Other rooms can have what lies with a variable along with it.
+    Share(Ticks),
+    /// What lies with a variable in its own room counts here as well.
+    Import(Ticks),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -855,6 +1039,8 @@ impl Setup {
                 inverts: false,
                 seeks: Sought::fresh(kind),
             }),
+            BoxKind::Maker(holder) => Self::Maker(Maker::fresh(holder)),
+            BoxKind::Reference => Self::Reference(Reference::unset()),
         }
     }
 
@@ -870,6 +1056,8 @@ impl Setup {
             },
             Self::Extra(extra) => BoxKind::Extra(extra.kind()),
             Self::Selector(selector) => BoxKind::Selector(selector.seeks.kind()),
+            Self::Maker(maker) => BoxKind::Maker(maker.of),
+            Self::Reference(_) => BoxKind::Reference,
         }
     }
 
@@ -888,6 +1076,10 @@ impl Setup {
                 Trigger::Signalled(listening) => {
                     has(&listening.antennas) || listening.channel == id.get()
                 }
+                Trigger::Varied(watch) => watch.items.contains(&id),
+                Trigger::Message(links) | Trigger::Frame(Intake { links, .. }) => {
+                    links.contains(&id)
+                }
                 _ => false,
             },
             Self::Effect(effect) => effect.deed.mentions(id),
@@ -898,15 +1090,26 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => has(picks),
                 Check::Count { items, .. } => items.contains(&id),
-                Check::Before(_) | Check::After(_) | Check::Crowd { .. } => false,
+                Check::Has { what, .. } => has(&what.furni),
+                Check::Compares { what, with, .. } => has(&what.furni) || has(&with.what.furni),
+                Check::Aged(age) => has(&age.what.furni),
+                Check::Survey(survey) => survey.items.contains(&id),
+                Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
+                    false
+                }
             },
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => has(picks),
                 Extra::Curve(curve) => has(&curve.furni),
+                Extra::Rank(ranking) => has(&ranking.amount.what.furni),
+                Extra::Insert(insert) => insert.picks().is_some_and(has),
+                Extra::Bookmark(mark) => mark.items.contains(&id),
                 Extra::Throw(throw) => throw.items.contains(&id),
+                Extra::Speaker(speaker) => speaker.links.contains(&id),
                 _ => false,
             },
             Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
+            Self::Maker(_) | Self::Reference(_) => false,
         }
     }
 
@@ -922,6 +1125,10 @@ impl Setup {
                     watch.states.retain(|(item, _)| *item != id);
                 }
                 Trigger::Signalled(listening) => listening.forget(id),
+                Trigger::Varied(watch) => watch.items.retain(|item| *item != id),
+                Trigger::Message(links) | Trigger::Frame(Intake { links, .. }) => {
+                    links.retain(|link| *link != id);
+                }
                 _ => {}
             },
             Self::Effect(effect) => effect.deed.forget(id),
@@ -935,12 +1142,31 @@ impl Setup {
                 | Check::Occupied { picks, .. }
                 | Check::Covered { picks, .. } => drop_from(picks),
                 Check::Count { items, .. } => items.retain(|item| *item != id),
-                Check::Before(_) | Check::After(_) | Check::Crowd { .. } => {}
+                Check::Has { what, .. } => drop_from(&mut what.furni),
+                Check::Compares { what, with, .. } => {
+                    drop_from(&mut what.furni);
+                    drop_from(&mut with.what.furni);
+                }
+                Check::Aged(age) => {
+                    drop_from(&mut age.what.furni);
+                    drop_from(&mut age.time.what.furni);
+                }
+                Check::Survey(survey) => survey.items.retain(|item| *item != id),
+                Check::Before(_) | Check::After(_) | Check::Crowd { .. } | Check::People { .. } => {
+                }
             },
             Self::Extra(extra) => match extra {
                 Extra::OrEval { picks, .. } => drop_from(picks),
                 Extra::Curve(curve) => drop_from(&mut curve.furni),
+                Extra::Rank(ranking) => drop_from(&mut ranking.amount.what.furni),
+                Extra::Insert(insert) => {
+                    if let Some(picks) = insert.picks_mut() {
+                        drop_from(picks);
+                    }
+                }
+                Extra::Bookmark(mark) => mark.items.retain(|item| *item != id),
                 Extra::Throw(throw) => throw.items.retain(|item| *item != id),
+                Extra::Speaker(speaker) => speaker.links.retain(|link| *link != id),
                 _ => {}
             },
             Self::Selector(selector) => {
@@ -948,6 +1174,7 @@ impl Setup {
                     drop_from(picks);
                 }
             }
+            Self::Maker(_) | Self::Reference(_) => {}
         }
     }
 }
@@ -970,6 +1197,9 @@ impl Trigger {
             TriggerKind::Leaves => Self::Leaves(String::new()),
             TriggerKind::Collides => Self::Collides,
             TriggerKind::Signalled => Self::Signalled(Listening::default()),
+            TriggerKind::Varied => Self::Varied(VariableWatch::fresh()),
+            TriggerKind::Message => Self::Message(Vec::new()),
+            TriggerKind::Frame => Self::Frame(Intake::default()),
         }
     }
 
@@ -990,13 +1220,42 @@ impl Trigger {
             Self::Leaves(_) => TriggerKind::Leaves,
             Self::Collides => TriggerKind::Collides,
             Self::Signalled(_) => TriggerKind::Signalled,
+            Self::Varied(_) => TriggerKind::Varied,
+            Self::Message(_) => TriggerKind::Message,
+            Self::Frame(_) => TriggerKind::Frame,
         }
     }
 }
 
 impl Deed {
+    fn bid(what: Bidding) -> Self {
+        Self::Bid {
+            what,
+            users: UserSource::Trigger,
+            message: String::new(),
+        }
+    }
+
+    /// Gives a variable that is not chosen yet.
+    fn give_nothing() -> Self {
+        Self::Give {
+            what: Subject::default(),
+            number: Operand::fresh(),
+            replaces: false,
+        }
+    }
+
+    fn change_nothing() -> Self {
+        Self::Change {
+            what: Subject::default(),
+            operation: Operation::Set,
+            by: Operand::default(),
+        }
+    }
+
     fn fresh(kind: EffectKind) -> Self {
         let picks = Picks::default();
+        let users = UserSource::Trigger;
         match kind {
             EffectKind::Toggle => Self::Toggle {
                 picks,
@@ -1011,11 +1270,11 @@ impl Deed {
             },
             EffectKind::Teleport => Self::Teleport {
                 picks,
-                users: UserSource::Trigger,
+                users,
                 is_fast: false,
             },
             EffectKind::Kick => Self::Kick {
-                users: UserSource::Trigger,
+                users,
                 message: String::new(),
             },
             EffectKind::Call | EffectKind::CallOtherwise => Self::Call {
@@ -1054,6 +1313,44 @@ impl Deed {
                 signal: Signal::default(),
                 is_negative: kind == EffectKind::SignalOtherwise,
             },
+            EffectKind::WalkTo => Self::WalkTo {
+                picks,
+                users,
+                is_at_once: false,
+            },
+            EffectKind::Sit => Self::bid(Bidding::Sit),
+            EffectKind::LieDown => Self::bid(Bidding::LieDown),
+            EffectKind::Hurry => Self::bid(Bidding::Hurry),
+            EffectKind::Push => Self::Push {
+                users,
+                push: Push::default(),
+            },
+            EffectKind::PushFar => Self::PushFar {
+                users,
+                push: Push::default(),
+                squares: 1,
+            },
+            EffectKind::Freeze => Self::Freeze {
+                users,
+                freeze: Freeze::default(),
+            },
+            EffectKind::Thaw => Self::Thaw(users),
+            EffectKind::Bring => Self::Bring { picks, users },
+            EffectKind::PutOn => Self::PutOn {
+                picks,
+                users,
+                resume: Resume::default(),
+            },
+            EffectKind::Give => Self::give_nothing(),
+            EffectKind::Take => Self::Take(Subject::default()),
+            EffectKind::Change => Self::change_nothing(),
+            EffectKind::Tabulate => Self::Tabulate(Box::default()),
+            EffectKind::Message => Self::Message(Letter::fresh()),
+            EffectKind::Frame => Self::Frame(Frame::fresh()),
+            EffectKind::Gather => Self::Gather {
+                picks,
+                onto: Picks::default(),
+            },
         }
     }
 
@@ -1087,6 +1384,25 @@ impl Deed {
                 is_negative: false, ..
             } => EffectKind::Signal,
             Self::Signal { .. } => EffectKind::SignalOtherwise,
+            Self::WalkTo { .. } => EffectKind::WalkTo,
+            Self::Bid { what, .. } => match what {
+                Bidding::Sit => EffectKind::Sit,
+                Bidding::LieDown => EffectKind::LieDown,
+                Bidding::Hurry => EffectKind::Hurry,
+            },
+            Self::Push { .. } => EffectKind::Push,
+            Self::PushFar { .. } => EffectKind::PushFar,
+            Self::Freeze { .. } => EffectKind::Freeze,
+            Self::Thaw(_) => EffectKind::Thaw,
+            Self::Bring { .. } => EffectKind::Bring,
+            Self::PutOn { .. } => EffectKind::PutOn,
+            Self::Gather { .. } => EffectKind::Gather,
+            Self::Give { .. } => EffectKind::Give,
+            Self::Take(_) => EffectKind::Take,
+            Self::Change { .. } => EffectKind::Change,
+            Self::Tabulate(_) => EffectKind::Tabulate,
+            Self::Message(_) => EffectKind::Message,
+            Self::Frame(_) => EffectKind::Frame,
         }
     }
 
@@ -1108,17 +1424,36 @@ impl Deed {
     }
 
     /// Whether it is about whoever set the trigger off, and does nothing if nobody did.
-    pub(crate) const fn needs_somebody(&self) -> bool {
+    pub(crate) fn needs_somebody(&self) -> bool {
         match self {
             Self::Say { message, .. } => matches!(message.users, UserSource::Trigger),
-            Self::Teleport { users, .. } | Self::Kick { users, .. } => {
-                matches!(users, UserSource::Trigger)
+            Self::Teleport { users, .. }
+            | Self::Kick { users, .. }
+            | Self::WalkTo { users, .. }
+            | Self::Bid { users, .. }
+            | Self::Push { users, .. }
+            | Self::PushFar { users, .. }
+            | Self::Freeze { users, .. }
+            | Self::Thaw(users)
+            | Self::Bring { users, .. }
+            | Self::PutOn { users, .. } => matches!(users, UserSource::Trigger),
+            Self::Change { what, by, .. } => {
+                what.needs_somebody() || (by.is_variable && by.what.needs_somebody())
             }
+            Self::Tabulate(upkeep) => upkeep.needs_somebody(),
             _ => false,
         }
     }
 
-    /// Whether it moves furniture a step at a time, after which it rests for half a second.
+    /// Whether people read something that other things can be written into.
+    pub(crate) const fn is_worded(&self) -> bool {
+        matches!(
+            self,
+            Self::Say { .. } | Self::Kick { .. } | Self::Bid { .. }
+        )
+    }
+
+    /// Whether it moves something a step at a time, after which it rests for half a second.
     pub(crate) const fn is_step(&self) -> bool {
         matches!(
             self,
@@ -1128,6 +1463,9 @@ impl Deed {
                 | Self::Join { .. }
                 | Self::MoveTogether(_)
                 | Self::StepTogether { .. }
+                | Self::Push { .. }
+                | Self::PushFar { .. }
+                | Self::Gather { .. }
         )
     }
 
@@ -1144,13 +1482,32 @@ impl Deed {
             | Self::Shift { picks, .. }
             | Self::Raise { picks, .. }
             | Self::MoveTogether(Flock { picks, .. })
-            | Self::StepTogether { picks, .. } => picks.items.contains(&id),
+            | Self::StepTogether { picks, .. }
+            | Self::WalkTo { picks, .. }
+            | Self::Bring { picks, .. }
+            | Self::PutOn { picks, .. } => picks.items.contains(&id),
+            Self::Gather { picks, onto } => picks.items.contains(&id) || onto.items.contains(&id),
+            Self::Give { what, .. } | Self::Take(what) => what.furni.items.contains(&id),
+            Self::Change { what, by, .. } => {
+                what.furni.items.contains(&id) || by.what.furni.items.contains(&id)
+            }
+            Self::Tabulate(upkeep) => upkeep.items.contains(&id),
             Self::Restore(snapshot) => snapshot.looks.iter().any(|looks| looks.id == id),
             Self::Patrol(patrol) => patrol.courses.iter().any(|course| course.id == id),
             Self::Signal { signal, .. } => {
                 signal.antennas.items.contains(&id) || signal.furni.items.contains(&id)
             }
-            Self::ResetTimers | Self::Dim | Self::Say { .. } | Self::Kick { .. } => false,
+            Self::Message(letter) => letter.links.items.contains(&id),
+            Self::Frame(frame) => frame.links.items.contains(&id) || frame.furni.contains(&id),
+            Self::ResetTimers
+            | Self::Dim
+            | Self::Say { .. }
+            | Self::Kick { .. }
+            | Self::Bid { .. }
+            | Self::Push { .. }
+            | Self::PushFar { .. }
+            | Self::Freeze { .. }
+            | Self::Thaw(_) => false,
         }
     }
 
@@ -1167,14 +1524,43 @@ impl Deed {
             | Self::Shift { picks, .. }
             | Self::Raise { picks, .. }
             | Self::MoveTogether(Flock { picks, .. })
-            | Self::StepTogether { picks, .. } => picks.items.retain(|item| *item != id),
+            | Self::StepTogether { picks, .. }
+            | Self::WalkTo { picks, .. }
+            | Self::Bring { picks, .. }
+            | Self::PutOn { picks, .. } => picks.items.retain(|item| *item != id),
+            Self::Gather { picks, onto } => {
+                picks.items.retain(|item| *item != id);
+                onto.items.retain(|item| *item != id);
+            }
+            Self::Take(what) => what.furni.items.retain(|item| *item != id),
+            Self::Tabulate(upkeep) => upkeep.items.retain(|item| *item != id),
+            Self::Give {
+                what, number: by, ..
+            }
+            | Self::Change { what, by, .. } => {
+                what.furni.items.retain(|item| *item != id);
+                by.what.furni.items.retain(|item| *item != id);
+            }
             Self::Restore(snapshot) => snapshot.looks.retain(|looks| looks.id != id),
             Self::Patrol(patrol) => patrol.courses.retain(|course| course.id != id),
             Self::Signal { signal, .. } => {
                 signal.antennas.items.retain(|item| *item != id);
                 signal.furni.items.retain(|item| *item != id);
             }
-            Self::ResetTimers | Self::Dim | Self::Say { .. } | Self::Kick { .. } => {}
+            Self::Message(letter) => letter.links.items.retain(|link| *link != id),
+            Self::Frame(frame) => {
+                frame.links.items.retain(|link| *link != id);
+                frame.furni.retain(|item| *item != id);
+            }
+            Self::ResetTimers
+            | Self::Dim
+            | Self::Say { .. }
+            | Self::Kick { .. }
+            | Self::Bid { .. }
+            | Self::Push { .. }
+            | Self::PushFar { .. }
+            | Self::Freeze { .. }
+            | Self::Thaw(_) => {}
         }
     }
 }
@@ -1202,6 +1588,22 @@ impl Check {
     fn fresh(kind: CheckKind, is_negated: bool) -> Self {
         let picks = Picks::default();
         match kind {
+            CheckKind::Has => Self::Has {
+                what: Subject::default(),
+                by_row: false,
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Compares => Self::Compares {
+                what: Subject::default(),
+                order: Order::Same,
+                with: Operand::default(),
+                quantifier: Quantifier::All,
+            },
+            CheckKind::Survey => Self::Survey(Box::default()),
+            CheckKind::Aged => Self::Aged(Age {
+                time: Operand::fresh(),
+                ..Age::default()
+            }),
             CheckKind::Matches => Self::Matches(Snapshot::default()),
             CheckKind::Stands => Self::Stands {
                 picks,
@@ -1237,6 +1639,18 @@ impl Check {
                 of: Source::default(),
                 items: Vec::new(),
             },
+            CheckKind::Frozen => Self::people(Being::Frozen(0), Quantifier::Any),
+            CheckKind::Wearing => Self::people(Being::Wearing(0), Quantifier::Any),
+            CheckKind::Holding => Self::people(Being::Holding(0), Quantifier::All),
+            CheckKind::Facing => Self::people(Being::Facing(0), Quantifier::All),
+        }
+    }
+
+    const fn people(are: Being, quantifier: Quantifier) -> Self {
+        Self::People {
+            are,
+            users: UserSource::Trigger,
+            quantifier,
         }
     }
 
@@ -1251,6 +1665,16 @@ impl Check {
             Self::Crowd { .. } => CheckKind::Crowd,
             Self::Alike { .. } => CheckKind::Alike,
             Self::Count { .. } => CheckKind::Count,
+            Self::Has { .. } => CheckKind::Has,
+            Self::Compares { .. } => CheckKind::Compares,
+            Self::Aged(_) => CheckKind::Aged,
+            Self::Survey(_) => CheckKind::Survey,
+            Self::People { are, .. } => match are {
+                Being::Frozen(_) => CheckKind::Frozen,
+                Being::Wearing(_) => CheckKind::Wearing,
+                Being::Holding(_) => CheckKind::Holding,
+                Being::Facing(_) => CheckKind::Facing,
+            },
         }
     }
 }
@@ -1287,6 +1711,25 @@ impl Extra {
             ExtraKind::Throw => Self::Throw(Throw::default()),
             ExtraKind::FilterFurni => Self::Filter(Filter::new(false)),
             ExtraKind::FilterPeople => Self::Filter(Filter::new(true)),
+            ExtraKind::RankFurni => Self::Rank(Ranking::new(Holder::Furni)),
+            ExtraKind::RankPeople => Self::Rank(Ranking::new(Holder::User)),
+            ExtraKind::InsertPeople => {
+                Self::Insert(Insert::fresh(Written::People(UserSource::Trigger)))
+            }
+            ExtraKind::InsertFurni => Self::Insert(Insert::fresh(Written::Furni(Picks::default()))),
+            ExtraKind::InsertNumber => Self::Insert(Insert::fresh(Written::Number {
+                what: Subject::default(),
+                in_words: false,
+            })),
+            ExtraKind::Catch => Self::Catch(Catcher::default()),
+            ExtraKind::Bookmark => Self::Bookmark(Box::default()),
+            ExtraKind::Captions => Self::Captions(Captions::default()),
+            ExtraKind::Levels => Self::Levels(Levels::default()),
+            ExtraKind::Calendar => Self::Calendar(Calendar::default()),
+            ExtraKind::Speaker => Self::Speaker(Speaker::default()),
+            ExtraKind::Notice => Self::Notice(Notice::default()),
+            ExtraKind::Share => Self::Share(Ticks::default()),
+            ExtraKind::Import => Self::Import(Ticks::default()),
         }
     }
 
@@ -1307,6 +1750,22 @@ impl Extra {
                 of_people: false, ..
             }) => ExtraKind::FilterFurni,
             Self::Filter(_) => ExtraKind::FilterPeople,
+            Self::Rank(ranking) if matches!(ranking.of, Holder::Furni) => ExtraKind::RankFurni,
+            Self::Rank(_) => ExtraKind::RankPeople,
+            Self::Insert(insert) => match insert.what {
+                Written::People(_) => ExtraKind::InsertPeople,
+                Written::Furni(_) => ExtraKind::InsertFurni,
+                Written::Number { .. } => ExtraKind::InsertNumber,
+            },
+            Self::Catch(_) => ExtraKind::Catch,
+            Self::Bookmark(_) => ExtraKind::Bookmark,
+            Self::Captions(_) => ExtraKind::Captions,
+            Self::Levels(_) => ExtraKind::Levels,
+            Self::Calendar(_) => ExtraKind::Calendar,
+            Self::Speaker(_) => ExtraKind::Speaker,
+            Self::Notice(_) => ExtraKind::Notice,
+            Self::Share(_) => ExtraKind::Share,
+            Self::Import(_) => ExtraKind::Import,
         }
     }
 
@@ -1334,6 +1793,26 @@ impl Extra {
         Self::Limit {
             times: u8::try_from(times.clamp(1, 100)).unwrap_or(1),
             window: (rounded - rounded % STEP).unsigned_abs(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Delay;
+
+    #[test]
+    fn a_delay_is_as_long_as_it_may_be_at_most() {
+        let within = |number, most| Delay::of(number).map(|delay| delay.within(most).number());
+        for (number, most, right) in [
+            (100, 60, 60),
+            (60, 60, 60),
+            (-60_000, 60, -30_000),
+            (-50, 60, -50),
+            (5, -1, 0),
+            (-50, -1, 0),
+        ] {
+            assert_eq!(within(number, most), Some(right), "{number} within {most}");
         }
     }
 }
