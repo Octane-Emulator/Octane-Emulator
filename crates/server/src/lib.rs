@@ -64,6 +64,7 @@ pub mod server;
 pub mod session;
 pub mod shop;
 pub mod store;
+pub mod talent;
 pub mod trade;
 pub mod video;
 pub mod voucher;

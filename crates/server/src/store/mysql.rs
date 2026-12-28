@@ -44,6 +44,7 @@ use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
     table as shop, till,
 };
+use crate::talent::{Climb, Rewards, StoredLevel, table as talents};
 use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
@@ -204,6 +205,14 @@ impl Store for MySqlStore {
 
     fn assortment(&self) -> Result<Assortment, StoreError> {
         shop::assortment(&mut self.database.conn()?)
+    }
+
+    fn talents(&self) -> Result<Vec<StoredLevel>, StoreError> {
+        talents::all(&mut self.database.conn()?)
+    }
+
+    fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError> {
+        talents::climb(&mut self.database.conn()?, climb)
     }
 
     fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError> {

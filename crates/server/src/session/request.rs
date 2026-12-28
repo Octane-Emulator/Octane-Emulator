@@ -27,6 +27,7 @@ use super::navigator::{self, NavigatorRequest};
 use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
+use super::talents::{self, TalentRequest};
 use super::trade::TradeRequest;
 use super::wired::{self, WiredRequest};
 use crate::chat::{Said, Tone};
@@ -127,6 +128,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             forums::pause_after(header),
             housekeeping::pause_after(header),
             activity::pause_after(header),
+            talents::pause_after(header),
         ]),
     }
 }
@@ -283,6 +285,8 @@ pub enum Request {
     Forum(ForumRequest),
     /// Something about joining groups.
     Invitation(InvitationRequest),
+    /// It wants to know what somebody becomes in the hotel.
+    Talent(TalentRequest),
     /// Something of the clubs.
     Club(ClubRequest),
     /// Something about money.
@@ -416,6 +420,9 @@ impl Request {
 fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = NavigatorRequest::read(header, body)? {
         return Ok(Some(Request::Navigator(request)));
+    }
+    if let Some(request) = TalentRequest::read(header, body)? {
+        return Ok(Some(Request::Talent(request)));
     }
     if let Some(names) = activity::read(header, body)? {
         return Ok(Some(Request::Did(names)));

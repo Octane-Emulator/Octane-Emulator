@@ -18,6 +18,7 @@ use crate::friend::FriendList;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
 use crate::purse::Purse;
+use crate::talent::Standing;
 pub use rank::{Allowance, Grant, Rank};
 pub use ranks::Ranks;
 
@@ -71,6 +72,8 @@ pub struct Account {
     pub achievement_score: i32,
     /// How far they are with everything there is to achieve.
     pub progress: Progress,
+    /// What they have become by that.
+    pub talents: Standing,
     /// Their respects.
     pub respect: Respect,
     /// When they first came to the hotel, in seconds since 1970.

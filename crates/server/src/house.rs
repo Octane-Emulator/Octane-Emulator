@@ -174,6 +174,8 @@ pub struct House {
     pub starts_in_a_room: bool,
     /// Whether the client shows its little notices.
     pub notices: bool,
+    /// Whether people become citizens and helpers in it.
+    pub has_talents: bool,
     /// Whether trading has to be earned.
     pub trading_is_earned: bool,
     /// How many respects a day somebody may give.
@@ -297,6 +299,7 @@ impl House {
             home_room: settings.number("hotel.home.room", 0),
             starts_in_a_room: settings.flag("retro.style.homeroom", false),
             notices: settings.flag("bubblealerts.enabled", false),
+            has_talents: settings.flag("hotel.talenttrack.enabled", false),
             trading_is_earned: settings.flag("hotel.talenttrack.enabled", false)
                 && settings.flag("hotel.trading.requires.perk", false),
             shop: shop(settings),

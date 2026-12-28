@@ -57,6 +57,7 @@ use crate::room::{RoomRecord, Standing};
 use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
 };
+use crate::talent::{Climb, Rewards, StoredLevel};
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
 use crate::wired::{Remembered, RememberedTable};
@@ -151,6 +152,21 @@ pub trait Store:
         achievement: &Achievement,
         due: Due,
     ) -> Result<Option<Advance>, StoreError>;
+
+    /// What people can become by what they achieve, lowest level first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn talents(&self) -> Result<Vec<StoredLevel>, StoreError>;
+
+    /// Rewards somebody for the levels they have got to, or does nothing. `None` when they are not at the level that was
+    /// thought.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError>;
 
     /// Has what was done for somebody who is away wait for them.
     ///

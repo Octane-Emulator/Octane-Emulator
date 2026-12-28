@@ -10,6 +10,7 @@ use polaris_game::{Command, Feat, Step};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
+use super::talents::Climbed;
 use super::{Hotel, Message, Moment};
 use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Advance, Badge, Due, packet};
@@ -25,6 +26,15 @@ const A_MINUTE: i32 = 60;
 
 /// How long somebody has been here in all, in minutes.
 const TIME_HERE: &str = "AllTimeHotelPresence";
+
+/// Something is known of what somebody achieves.
+#[derive(Debug)]
+pub enum News {
+    /// Somebody was to get further.
+    Achieved(Achieved),
+    /// Somebody was to be rewarded for what they have become.
+    Climbed(Climbed),
+}
 
 /// Somebody was to get further.
 #[derive(Debug)]
@@ -136,17 +146,25 @@ impl Hotel {
             key(user),
             move |store| store.achieve(user, &counted, due),
             move |came_to| {
-                Message::Achieved(Box::new(Achieved {
+                Message::Achieved(Box::new(News::Achieved(Achieved {
                     user,
                     achievement,
                     came_to,
-                }))
+                })))
             },
         );
     }
 
-    /// It has.
-    pub(super) fn achieved(&mut self, achieved: Achieved) {
+    /// The database is done with something.
+    pub(super) fn achievements_moved(&mut self, news: News, now: Moment) {
+        match news {
+            News::Achieved(achieved) => self.achieved(achieved, now),
+            News::Climbed(climbed) => self.climbed(climbed, now),
+        }
+    }
+
+    /// Somebody has got further, or has not.
+    fn achieved(&mut self, achieved: Achieved, now: Moment) {
         let Achieved {
             user,
             achievement,
@@ -181,6 +199,7 @@ impl Hotel {
             self.honour(id, &achievement, &advance, (*score, badge));
         }
         self.tell(id, packet::further(&achievement, progress));
+        self.look_at_talents(id, now);
     }
 
     /// Somebody has got to a level, and everybody sees it.
@@ -289,6 +308,7 @@ impl Hotel {
             }
         }
         self.count_time_of(id, now);
+        self.look_at_talents(id, now);
         self.count_months(id, now);
         self.count_friends(id);
     }

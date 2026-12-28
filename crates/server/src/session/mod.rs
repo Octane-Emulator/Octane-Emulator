@@ -25,6 +25,7 @@ mod regime;
 mod request;
 mod screens;
 mod shop;
+mod talents;
 mod trade;
 mod wired;
 
@@ -60,6 +61,7 @@ use request::pause_after;
 pub use request::{ENTRY_BURST, PONG, Request};
 pub use screens::ScreenRequest;
 pub use shop::{ShopRequest, Wish, Wrap};
+pub use talents::TalentRequest;
 pub use trade::TradeRequest;
 pub use wired::WiredRequest;
 

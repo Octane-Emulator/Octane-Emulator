@@ -22,6 +22,7 @@ use crate::navigator::{Personal, table as navigator};
 use crate::purse::{Purse, table as money};
 use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
+use crate::talent::Standing;
 
 type Conn = Prepared<PooledConn>;
 
@@ -342,6 +343,10 @@ fn account(
         space: (row.get("rent_space_id")?, row.get("rent_space_endtime")?),
         achievement_score: row.get("achievement_score")?,
         progress,
+        talents: Standing {
+            citizen: row.get("talent_track_citizenship_level")?,
+            helper: row.get("talent_track_helpers_level")?,
+        },
         respect: Respect {
             received: row.get("respects_received")?,
             for_people: row.get("daily_respect_points")?,

@@ -1,9 +1,11 @@
 //! What people get further with by what they do.
 
 use polaris_protocol::PacketReader;
+use polaris_server::House;
 use polaris_server::achievement::{Achievement, Level};
 use polaris_server::purse::Currency;
 use polaris_server::sample;
+use polaris_server::talent::StoredLevel;
 
 use crate::memory::Tables;
 use crate::people::{grant, now, rooms, talk, told, with};
@@ -16,6 +18,12 @@ const FURTHER: u16 = 2107;
 const LEVELS: u16 = 2501;
 const NEW_BADGE: u16 = 2493;
 const POINTS: u16 = 1968;
+const REWARDED: u16 = 638;
+const TALENT: u16 = 1203;
+const NEW_THINGS: u16 = 2103;
+const FREE_CLUB: u16 = 2764;
+const OUT_OF_DATE: u16 = 3151;
+const TRACK: u16 = 3406;
 
 /// Something to achieve, with a level for each of these: how far one has to be, and how many duckets there are for it.
 pub(crate) fn achievement(id: i32, name: &str, levels: &[(i32, i32)]) -> Achievement {
@@ -305,4 +313,122 @@ async fn coming_in_counts_friends_and_months_in_the_club() {
     };
     // The first time it only counts that somebody has friends at all, or might.
     world.keeps(far, [[1, 2], [4, 2]]).await;
+}
+
+fn level(level: i32, tasks: (&str, &str)) -> StoredLevel {
+    StoredLevel {
+        track: "citizenship".to_owned(),
+        level,
+        achievements: tasks.0.to_owned(),
+        levels: tasks.1.to_owned(),
+        ..StoredLevel::default()
+    }
+}
+
+/// A hotel where people become citizens: at once, by what they see, and by what there is no way to.
+async fn with_citizens(change: impl FnOnce(&mut Tables)) -> World {
+    let house = House {
+        has_talents: true,
+        ..World::house()
+    };
+    World::open(house, |tables| {
+        rooms(tables);
+        tables.catalogue = vec![sample::article(1)];
+        tables.achieved.achievements = vec![achievement(5, "SafetyQuizGraduate", &[(1, 0)])];
+        tables.achieved.talents = vec![
+            level(0, ("", "")),
+            StoredLevel {
+                furniture: "1".to_owned(),
+                perks: "TRADE".to_owned(),
+                badges: "CITIZEN".to_owned(),
+                club_days: 7,
+                ..level(1, ("ACH_SafetyQuizGraduate", "1"))
+            },
+            level(2, ("999", "1")),
+        ];
+        change(tables);
+    })
+    .await
+}
+
+/// Which track, at which level somebody is, and which is the highest.
+async fn standing(client: &mut Client) -> (String, i32, i32) {
+    let body = client.until(TALENT).await;
+    let mut body = PacketReader::new(&body);
+    let track = body.read_string().unwrap().into_owned();
+    (track, body.read_i32().unwrap(), body.read_i32().unwrap())
+}
+
+#[tokio::test]
+async fn somebody_becomes_a_citizen_by_what_they_achieve() {
+    let world = with_citizens(|_| {}).await;
+    let mut one = world.let_in(1).await;
+    one.until(LEVELS).await;
+    // As they come in, and once they are at the level that asks nothing.
+    for right in [
+        ("citizenship", -1, 2),
+        ("helper", -1, 4),
+        ("citizenship", 0, 2),
+    ] {
+        let (track, at, highest) = standing(&mut one).await;
+        assert_eq!((track.as_str(), at, highest), right);
+    }
+
+    did(&mut one, ["Quiz", "7", ""]).await;
+    for header in [NEW_THINGS, OUT_OF_DATE, NEW_BADGE, REWARDED] {
+        one.until(header).await;
+    }
+    assert_eq!(standing(&mut one).await.1, 1);
+    one.until(FREE_CLUB).await;
+    world.change(|tables| {
+        assert_eq!(tables.achieved.standing[&(1, "citizenship")], 1);
+        assert_eq!(tables.furniture.len(), 1);
+        assert_eq!(tables.badges, [(1, "CITIZEN".to_owned())]);
+        let week = now() + 7 * 86_400;
+        assert!((tables.memberships[&1].until - week).abs() < 5);
+    });
+}
+
+#[tokio::test]
+async fn a_client_shows_a_track_with_how_far_somebody_is() {
+    let world = with_citizens(|_| {}).await;
+    let mut one = world.log_in(1).await;
+    standing(&mut one).await;
+    one.say(196, |body| body.write_string(" Citizenship").unwrap())
+        .await;
+    let track = one.until(TRACK).await;
+    let mut track = PacketReader::new(&track);
+    assert_eq!(track.read_string().unwrap(), "citizenship");
+    assert_eq!(track.read_i32().unwrap(), 3);
+    let first: Vec<i32> = (0..5).map(|_| track.read_i32().unwrap()).collect();
+    assert_eq!(first, [0, 2, 0, -1, -1], "it is behind them");
+    let next: Vec<i32> = (0..5).map(|_| track.read_i32().unwrap()).collect();
+    assert_eq!(next, [1, 1, 1, 5, 1], "it is being worked at");
+
+    one.say(2127, |body| body.write_string("HELPER").unwrap())
+        .await;
+    loop {
+        let (track, at, _) = standing(&mut one).await;
+        if track == "helper" && at == -1 {
+            break;
+        }
+    }
+    one.say(2127, |body| body.write_string("king").unwrap())
+        .await;
+    assert!(!one.so_far().await.contains(&TALENT));
+}
+
+#[tokio::test]
+async fn nobody_becomes_anything_in_a_hotel_without_talents() {
+    let world = World::with(|tables| {
+        rooms(tables);
+        tables.achieved.talents = vec![level(0, ("", ""))];
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    one.say(196, |body| body.write_string("citizenship").unwrap())
+        .await;
+    let heard = one.so_far().await;
+    assert!(!heard.contains(&TRACK) && !heard.contains(&TALENT));
+    world.change(|tables| assert_eq!(tables.achieved.standing.len(), 0));
 }

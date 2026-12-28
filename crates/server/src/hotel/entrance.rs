@@ -171,6 +171,7 @@ impl Hotel {
         self.read_belongings(id, user, now);
         self.hold_out_deal(id, now);
         self.tell(id, achievement::packet::levels(&self.achievements));
+        self.tell_talents(id);
         if let Some(guest) = self.guest(id) {
             self.tell(id, invitation::count(guest.account.invitations));
         }

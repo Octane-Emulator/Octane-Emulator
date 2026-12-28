@@ -40,6 +40,7 @@ mod renting;
 mod settings;
 mod shop;
 mod tables;
+mod talents;
 mod trading;
 mod wired;
 

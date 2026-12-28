@@ -7,13 +7,13 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**331 of 719** headers a client may send are read.
+**333 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
 | rooms/items | 35 | 55 | ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions, ChestSaveSettings and 14 more |
 | wired | 16 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredApplySetConditions, WiredArrayInspectionRequest, WiredArrayInspectionUpdate and 27 more |
-| users | 9 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 30 more |
+| users | 10 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 29 more |
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
 | modtool | 32 | 33 | ReportPhoto |
@@ -48,7 +48,7 @@ for, such as wired, games and what happens by the clock.
 | rooms/items/jukebox | 5 | 5 |  |
 | wheel | 0 | 5 | WheelAdminGetPrizes, WheelAdminSavePrizes, WheelBuySpin, WheelOpen, WheelSpin |
 | catalog/recycler | 1 | 4 | Recycle, ReloadRecycler, RequestRecyclerLogic |
-| helper | 3 | 4 | RequestTalentTrack |
+| helper | 4 | 4 |  |
 | mentions | 0 | 4 | DeleteMention, MarkMentionsRead, RequestMentions, RequestMentionsPage |
 | rooms/promotions | 0 | 4 | BuyRoomPromotion, CancelRoomPromotion, RequestPromotionRooms, UpdateRoomPromotion |
 | traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |

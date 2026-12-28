@@ -103,7 +103,7 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 Achievements. The core is here (`hotel/achievements.rs`): `Hotel::achieve(user, name, step)` counts what somebody has done, and a room says
 it by an `Entry::Feat`. Everything that is here counts by now; "Achievements" in ARCHITECTURE.md says what does not yet. Whatever is ported next calls these where
-the emulator calls `AchievementManager.progressAchievement`. What comes next is talents, and then statues with a promise. The boxes of wired are for
+the emulator calls `AchievementManager.progressAchievement`. Talents are here as well. What comes next is statues with a promise. The boxes of wired are for
 whoever does wired.
 
 Nothing of games. What is played in teams is a `Sport` in
@@ -125,6 +125,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `parcels.txt`: the same with `POLARIS_PARCELS_GOLDEN`.
 - `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
 - `achievements.txt`: `POLARIS_ACHIEVEMENTS_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
+- `talents.txt`: the same with `POLARIS_TALENTS_GOLDEN`.
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 - `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.

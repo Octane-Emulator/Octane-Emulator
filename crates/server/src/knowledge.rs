@@ -17,6 +17,7 @@ use crate::navigator::Directory;
 use crate::pet::Fauna;
 use crate::shop::Assortment;
 use crate::store::{Store, StoreError};
+use crate::talent::StoredLevel;
 
 /// Everything the hotel has to know before anybody comes in.
 #[derive(Debug, Default)]
@@ -29,6 +30,8 @@ pub struct Knowledge {
     pub clothing: Clothing,
     /// What there is to achieve.
     pub achievements: Achievements,
+    /// What people become by that.
+    pub talents: Vec<StoredLevel>,
     /// The words it does not want to read.
     pub words: Vec<Word>,
     /// The speech bubbles it has listed.
@@ -65,6 +68,7 @@ impl Knowledge {
             songs: store.songs()?.into_iter().collect(),
             clothing: store.clothing()?.into_iter().collect(),
             achievements: store.achievements()?.into_iter().collect(),
+            talents: store.talents()?,
             words: store.words()?,
             bubbles: store.bubbles()?,
             texts: Texts(store.texts()?),
@@ -126,8 +130,8 @@ pub enum Lesson {
     Assortment(Box<Assortment>),
     /// What the badges of groups can be made of.
     GuildParts(Parts),
-    /// What there is to achieve.
-    Achievements(Achievements),
+    /// What there is to achieve, and what people become by that.
+    Achievements(Achievements, Vec<StoredLevel>),
 }
 
 impl Subject {
@@ -146,7 +150,10 @@ impl Subject {
             Self::Fauna => Lesson::Fauna(store.fauna()?),
             Self::Directory => Lesson::Directory(store.directory()?),
             Self::GuildParts => Lesson::GuildParts(store.guild_parts()?.into_iter().collect()),
-            Self::Achievements => Lesson::Achievements(store.achievements()?.into_iter().collect()),
+            Self::Achievements => {
+                let achievements = store.achievements()?.into_iter().collect();
+                Lesson::Achievements(achievements, store.talents()?)
+            }
             Self::Assortment => Lesson::Assortment(Box::new(store.assortment()?)),
         })
     }

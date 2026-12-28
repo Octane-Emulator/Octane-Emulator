@@ -37,6 +37,7 @@ mod notes;
 mod pets;
 mod regime;
 mod settings;
+mod talents;
 mod trade;
 mod variables;
 mod wired;

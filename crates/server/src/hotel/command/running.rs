@@ -13,6 +13,7 @@ use crate::hotel::Message;
 use crate::knowledge::{Lesson, Subject};
 use crate::shop::{Shop, packet as shop};
 use crate::store::StoreError;
+use crate::talent::Talents;
 
 /// Whoever holds this may close any room.
 const CLOSES_ROOMS: &str = "acc_unload_any_room";
@@ -288,7 +289,8 @@ impl Hotel {
                     "Petdata have been refreshed!",
                 )
             }
-            Lesson::Achievements(achievements) => {
+            Lesson::Achievements(achievements, talents) => {
+                self.talents = Talents::new(&talents, &achievements, &self.catalogue);
                 self.achievements = achievements;
                 self.texts
                     .say("commands.succes.cmd_update_achievements.updated", "")

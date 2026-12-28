@@ -51,6 +51,7 @@ use polaris_server::shop::{
     Refusal, StoredOffer, StoredPage, Struck, Unwrapped,
 };
 use polaris_server::store::{Caller, Login, Store, StoreError};
+use polaris_server::talent::{Climb, Rewards, StoredLevel};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
 use polaris_server::wired::{Remembered, RememberedTable};
@@ -580,6 +581,51 @@ impl Store for Memory {
             paid,
             honours,
         }))
+    }
+
+    fn talents(&self) -> Result<Vec<StoredLevel>, StoreError> {
+        Ok(self.tables()?.achieved.talents.clone())
+    }
+
+    fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError> {
+        let mut rewards = Rewards::default();
+        {
+            let mut tables = self.tables()?;
+            let at = (climb.user, climb.track.name());
+            let at = tables.achieved.standing.entry(at).or_insert(-1);
+            if *at != climb.from {
+                return Ok(None);
+            }
+            *at = climb.to;
+            for &article in &climb.furniture {
+                let id = tables.furniture.keys().last().map_or(1, |last| last + 1);
+                let item = StoredItem {
+                    article,
+                    ..sample::stored(id, climb.user)
+                };
+                tables.furniture.insert(id, item.clone());
+                rewards.furniture.push(item);
+            }
+            for code in &climb.badges {
+                let badge = (climb.user, code.clone());
+                if !tables.badges.contains(&badge) {
+                    tables.badges.push(badge);
+                    rewards.badges.push(NewBadge {
+                        id: 70,
+                        code: code.clone(),
+                        owners: 1,
+                    });
+                }
+            }
+        }
+        if let Some(joining) = &climb.joining
+            && let Joined::Done {
+                membership, is_new, ..
+            } = self.join_club(joining)?
+        {
+            rewards.club = Some((membership, is_new));
+        }
+        Ok(Some(rewards))
     }
 
     fn put_by(&self, user: i32, achievement: &Achievement, step: Step) -> Result<(), StoreError> {

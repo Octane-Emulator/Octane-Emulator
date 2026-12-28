@@ -75,7 +75,7 @@ Each crate may only depend on the ones above it.
 | `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 829 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 980 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 990 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -781,6 +781,12 @@ others, for which it waits. `Feat::waits` tells these apart.
 **Time on a rink is counted by the minute, over rooms.** A room says for how many seconds somebody has skated, and the hotel keeps
 what is left of a minute until it closes.
 
+**Citizens and helpers** (`talent/`, `hotel/talents.rs`) become so by what they achieve. `achievements_talents` says how far somebody has to
+be for each level of the two tracks, and what they get for it: furniture, badges, days in the club, and the right to trade. The hotel looks
+whether somebody has got to another level when they come in, when they get further with an achievement and when they open the window. The
+database puts them there from the level the hotel knew of, with all rewards or none, so nobody has a reward twice. All of it is only there
+with `hotel.talenttrack.enabled`.
+
 **A client says what only it can know**: that somebody has seen a setting or done the quiz about safety (`session/activity.rs`). It may
 say so as often as it likes, so each of these counts once.
 
@@ -795,13 +801,15 @@ hotel has no such achievement, or has it switched off, nothing happens.
 |---|---|---|
 | A level that the books say was paid, and is worth something else by now | fails, and somebody never gets past it | is not paid again, and the rest goes on |
 | The levels of everything, told to whoever comes in | in the order of a hash table | by their numbers |
+| The tasks and rewards of a level of a track | in the order of a hash table | as the database lists them |
+| A level or a piece in `achievements_talents` that is no number | keeps the hotel from opening | puts the level out of reach, or is left out |
+| Somebody who opens the window of a track while they are rewarded | waits for the database | is shown it once that is done |
 
-The packets are held to the emulator's own classes. The rest was read from the Java and tested.
+The packets are held to the emulator's own classes, those of talents as well. The rest was read from the Java and tested.
 
 Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
 the filter of a room, paper on walls and floors, respect between people, monster plants, crafting, the recycler, the camera, guides and
-their quiz; the talents of citizens and helpers
-(`achievements_talents`); statues with a promise (`achievement_resolutions`); the earnings somebody can collect; the boxes of wired that
+their quiz; the address for mail that a client can set as a task of a track; statues with a promise (`achievement_resolutions`); the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
 ## Looking after the hotel

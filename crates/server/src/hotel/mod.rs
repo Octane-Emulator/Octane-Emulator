@@ -55,6 +55,7 @@ mod sanctions;
 mod screens;
 mod settings;
 mod shop;
+mod talents;
 mod teleporters;
 mod tickets;
 mod trade;
@@ -106,6 +107,7 @@ use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::shop::Shop;
 use crate::store::{Desk, Login, Store, StoreError};
+use crate::talent::Talents;
 use crate::trade::Trade;
 use crate::voucher::Tries;
 pub use belongings::Belongings;
@@ -390,7 +392,7 @@ pub enum Message {
     /// Something has become of money.
     Money(News),
     /// Somebody has got further with an achievement.
-    Achieved(Box<achievements::Achieved>),
+    Achieved(Box<achievements::News>),
     /// Something has become of what somebody buys.
     Buying(Box<buying::News>),
     /// Something of the shop has been looked up for whoever is on a connection.
@@ -539,6 +541,8 @@ pub struct Hotel {
     raffles: HashMap<i32, buying::Raffle>,
     /// What there is to achieve.
     achievements: Achievements,
+    /// What people become by that.
+    talents: Talents,
     /// For how many seconds people have skated since that last counted for this.
     skated: HashMap<(i32, &'static str), i32>,
     /// When it is next counted how long everybody has been here.
@@ -679,6 +683,11 @@ impl Hotel {
                     .with_picks_under(house.navigator.staff_picks),
             ),
             census: Arc::default(),
+            talents: Talents::new(
+                &knowledge.talents,
+                &knowledge.achievements,
+                &knowledge.catalogue,
+            ),
             catalogue: Arc::new(knowledge.catalogue),
             songs: Arc::new(knowledge.songs),
             playlists: Arc::default(),
@@ -873,7 +882,7 @@ impl Hotel {
             } => self.written((from, to), text, at, kept),
             Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
             Message::Money(news) => self.money_moved(news),
-            Message::Achieved(achieved) => self.achieved(*achieved),
+            Message::Achieved(news) => self.achievements_moved(*news, now),
             Message::Buying(news) => self.buying_moved(*news, now),
             Message::Renewed(renewal) => self.renewed(*renewal, now),
             Message::Broken(news) => self.cracking_moved(*news, now),
@@ -1064,6 +1073,7 @@ impl Hotel {
             Request::Door(request) => self.at_door(id, request, now),
             Request::Guild(request) => self.see_to_guilds(id, request, now),
             Request::Forum(request) => self.see_to_forums(id, request, now),
+            Request::Talent(request) => self.see_to_talents(id, &request, now),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),
             Request::Moderation(request) => self.look_after(id, request, now),
             Request::Housekeeping(request) => self.keep_house(id, request, now),

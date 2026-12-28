@@ -18,6 +18,7 @@ use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::navigator::Personal;
 use crate::purse::Purse;
 use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
+use crate::talent::Standing;
 
 /// Somebody called `user-<id>`.
 #[must_use]
@@ -58,6 +59,7 @@ pub fn account(id: i32) -> Account {
         space: (0, 0),
         achievement_score: 0,
         progress: Progress::default(),
+        talents: Standing::default(),
         respect: Respect::default(),
         joined: 0,
         last_here: 0,

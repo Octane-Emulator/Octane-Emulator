@@ -3,11 +3,16 @@
 use std::collections::BTreeMap;
 
 use polaris_server::achievement::{Achievement, Badge, Due, Level, Progress, Step, Worn};
+use polaris_server::talent::StoredLevel;
 
 /// What there is to achieve, and who has.
 #[derive(Debug, Default)]
 pub(crate) struct Achieved {
     pub(crate) achievements: Vec<Achievement>,
+    /// What people become by that.
+    pub(crate) talents: Vec<StoredLevel>,
+    /// At which level they are, by their numbers and the names of the tracks. It is -1 for whoever is not here.
+    pub(crate) standing: BTreeMap<(i32, &'static str), i32>,
     /// How far users are, by their numbers and the names of the achievements.
     pub(crate) progress: BTreeMap<(i32, String), i32>,
     /// What waits for them, by the numbers of the achievements.
