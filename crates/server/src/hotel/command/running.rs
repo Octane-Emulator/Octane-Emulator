@@ -9,10 +9,11 @@ use polaris_net::ConnectionId;
 use super::{Hotel, Moment, Outcome, Typist, key, number};
 use crate::account::packet::permissions;
 use crate::command::{Closing, Typed, Vocabulary, packet};
+use crate::craft::{Recipes, Workshop};
 use crate::hotel::Message;
 use crate::knowledge::{Lesson, Subject};
 use crate::market;
-use crate::shop::{Shop, packet as shop};
+use crate::shop::{Assortment, Shop, packet as shop};
 use crate::store::StoreError;
 use crate::talent::Talents;
 
@@ -234,6 +235,13 @@ impl Hotel {
         }
     }
 
+    /// The shop has something else from now on, and other things can be made.
+    fn stock_with(&mut self, (assortment, recipes): (Assortment, Recipes)) {
+        self.shop = Shop::new(assortment, &self.catalogue, &self.house.shop);
+        self.workshop = Workshop::new(recipes, &self.catalogue);
+        self.announce_shop();
+    }
+
     /// Something has been read again, as somebody wanted.
     pub(in crate::hotel) fn learnt(
         &mut self,
@@ -322,9 +330,8 @@ impl Hotel {
                     "Navigator succesfully reloaded!",
                 )
             }
-            Lesson::Assortment(assortment) => {
-                self.shop = Shop::new(*assortment, &self.catalogue, &self.house.shop);
-                self.announce_shop();
+            Lesson::Assortment(read) => {
+                self.stock_with(*read);
                 self.texts.say(
                     "commands.succes.cmd_update_catalog",
                     "Catalogue has been refreshed!",

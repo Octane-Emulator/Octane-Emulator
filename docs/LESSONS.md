@@ -33,6 +33,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Change numbers in the database by how much, not to how much** where two things may write to them, and say in the `WHERE`
   what it was. Effects are ended that way, so that one is never ended twice.
 
+- **Append to `tests/database/schema.sql`, do not sort it.** A table with a foreign key has to come after the one it points to.
+
 ## Rooms
 
 - **Give a thing one owner of the truth.** A horse knows its rider, and nobody else keeps that. Putting it under the rider once a

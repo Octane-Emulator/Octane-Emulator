@@ -35,6 +35,7 @@ pub mod pet;
 pub mod profile;
 
 mod adorning;
+mod altar;
 mod bearing;
 mod building;
 mod chance;
@@ -91,6 +92,7 @@ use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
 
 pub use adorning::{Adorning, Objection};
+pub use altar::Craft;
 pub(crate) use building::has_many;
 pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Echoes, Emotion, Line, Presence, Talker, Voice};
@@ -887,6 +889,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::LoadDiscs(jukebox, discs) => self.load_discs(jukebox, discs),
             Command::UseAt(visit, item, place) => self.use_at(visit, item, place),
             Command::Recolour(visit, item, reach, to) => self.recolour(visit, item, reach, to),
+            Command::AtAltar(visit, item, craft) => self.at_altar(visit, item, craft),
             Command::AskSpace(visit, item) => self.ask_space(visit, item),
             Command::WantSpace(visit, item) => self.want_space(visit, item),
             Command::CancelSpace(visit, item) => self.cancel_space(visit, item),

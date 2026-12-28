@@ -79,6 +79,7 @@ impl Hotel {
             Entry::RentAsked(visit, item, article, is_for_good) => {
                 self.rent_asked(visit, room, (item, article), is_for_good, now);
             }
+            Entry::AtAltar(visit, altar, craft) => self.at_altar(visit, altar, *craft),
             Entry::SpaceAsked(visit, space) => self.space_asked(visit, space, now),
             Entry::SpaceWanted(visit, space) => self.space_wanted(visit, room, space, now),
             Entry::Vacated(item, tenant) => self.vacated(item, tenant),
@@ -224,6 +225,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Endowed(..)
         | Entry::WayOut(..)
         | Entry::Unlocked(..)
+        | Entry::AtAltar(..)
         | Entry::SpaceAsked(..)
         | Entry::SpaceWanted(..)
         | Entry::Vacated(..)

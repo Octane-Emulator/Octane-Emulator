@@ -53,6 +53,8 @@ pub struct Account {
     pub favourites: Vec<i32>,
     /// The clothing they have that is sold.
     pub clothing: Vec<i32>,
+    /// The recipes they have found out.
+    pub recipes: Vec<i32>,
     /// The effects they have.
     pub effects: Vec<Owned>,
     /// Whether they have been through the tour a new user gets.

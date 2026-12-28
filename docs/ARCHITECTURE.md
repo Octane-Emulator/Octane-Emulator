@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1106 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1117 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -731,6 +731,28 @@ What is told, the commission, what the hotel keeps, and what is found for 607 qu
 
 Not here yet: the notice about what somebody has earned in the window for earnings, and giving tokens by RCON. Nobody has tried any of it in a real client.
 
+## Crafting
+
+On some furniture, which the database calls an altar, other things are made of what people have. [`craft/`](../crates/server/src/craft/mod.rs) has the recipes and knows what comes of what,
+and [`hotel/crafting.rs`](../crates/server/src/hotel/crafting.rs) what is done with it. The room only says what stands there. Something is made by its recipe, of whatever they have of it, or by laying things on
+the table, which is how secret recipes are found out. What goes into it is used up, what comes of it is theirs, one less is left of what can only be made so often, and what they have found out is kept: all of that or
+none of it, in one transaction. `:update_catalogue` reads the recipes again.
+
+What looks odd and is the emulator's: anybody can use a table from anywhere in the room; a recipe that takes something that is no longer in the catalogue is made without that; what is listed twice for
+a recipe counts once; and the same thing laid down twice counts twice while it is only weighed, and is refused once something is to be made of it.
+
+| | The emulator | Here |
+|---|---|---|
+| How many of something can still be made, where several tables have its recipe | is counted for each table, so that more are made than there are | is counted once, by the database |
+| That number, when recipes are read again or the hotel closes | is written over what the database has | is only ever taken from there |
+| A recipe of which something comes that is not in the catalogue | the table does not open for whoever knows of it | is left out |
+| How many recipes are within reach of what lies there, for somebody who knows some | depends on where these are in the emulator's memory | is how many they do not know |
+| What there is of a recipe, if that is not enough | is said to be new, and to be read again | is left alone |
+
+What comes of what, and the packets, are held to the emulator's own classes, over its own 246 recipes. The rest was read from the Java and tested over a real connection and in both structures of the database.
+
+Not here yet: giving somebody a recipe from the hotel's website. Nobody has tried it in a real client.
+
 ## Rooms for sale
 
 A page of the shop with the layout `room_bundle` stands for a room, and whoever buys on it gets one like it: how it looks,
@@ -862,7 +884,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
 Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
-the filter of a room, paper on walls and floors, respect between people, monster plants, crafting, the recycler, guides and
+the filter of a room, respect between people, monster plants, the recycler, guides and
 their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 

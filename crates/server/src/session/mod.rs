@@ -5,6 +5,7 @@ pub mod packet;
 mod activity;
 mod camera;
 mod club;
+mod crafting;
 mod door;
 mod effects;
 mod estate;
@@ -46,6 +47,7 @@ use polaris_session::{Ticket, Visitor};
 
 pub use camera::CameraRequest;
 pub use club::ClubRequest;
+pub use crafting::CraftRequest;
 pub use door::DoorRequest;
 pub use effects::EffectRequest;
 pub use estate::EstateRequest;

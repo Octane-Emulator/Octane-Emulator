@@ -12,6 +12,7 @@ use crate::achievement::{Progress, table as achievements};
 use crate::chat::{ChatRecord, table as chat};
 use crate::clothing::table as clothing;
 use crate::club::{Club, Membership, table as club};
+use crate::craft::table as crafts;
 use crate::effect::{Owned, table as effects};
 use crate::friend::{FriendList, table as friends};
 use crate::guild::invitation::table as invitations;
@@ -135,6 +136,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         rank,
         favourites,
         wardrobe,
+        recipes: crafts::found_by(conn, user)?,
         navigator,
         chat,
         friends,
@@ -286,6 +288,8 @@ struct Known {
     favourites: Vec<i32>,
     /// The clothing they have that is sold, and their effects.
     wardrobe: (Vec<i32>, Vec<Owned>),
+    /// The recipes they have found out.
+    recipes: Vec<i32>,
     navigator: Personal,
     chat: ChatRecord,
     friends: FriendList,
@@ -307,6 +311,7 @@ fn account(
         rank,
         favourites,
         wardrobe: (clothing, effects),
+        recipes,
         navigator,
         chat,
         friends,
@@ -333,6 +338,7 @@ fn account(
         home_room: row.get("home_room")?,
         favourites,
         clothing,
+        recipes,
         effects,
         has_seen_the_tour: row.flag("nux")?,
         backdrop: Backdrop {

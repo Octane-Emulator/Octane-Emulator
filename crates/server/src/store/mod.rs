@@ -35,6 +35,7 @@ use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
 use crate::command;
 use crate::commons::{NeighbourRoom, SharedValue};
+use crate::craft::{Made, Making, Recipes};
 use crate::effect::{Gift as EffectGift, Given};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -865,6 +866,20 @@ pub trait Store:
     ///
     /// [`StoreError`] when it is not done.
     fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError>;
+
+    /// What can be made out of furniture, and on which table.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn recipes(&self) -> Result<Recipes, StoreError>;
+
+    /// Uses up what something is made of and gives somebody what comes of it, or nothing of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn make(&self, making: &Making) -> Result<Made, StoreError>;
 
     /// Somebody has an effect from now on, unless they had it, and what it was in is gone.
     ///

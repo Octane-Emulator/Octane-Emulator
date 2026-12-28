@@ -149,6 +149,7 @@ impl Hotel {
             FurnitureRequest::Redeem(item) => {
                 self.act(id, |visit| Command::UseUp(visit, item, End::Clothes));
             }
+            FurnitureRequest::Craft(request) => self.craft(id, request),
             FurnitureRequest::PutAway => self.act(id, Command::PutAway),
             FurnitureRequest::HandTo(user) => {
                 self.act(id, |visit| Command::HandTo(visit, user));
@@ -284,6 +285,7 @@ impl Hotel {
             | Entry::Endowed(..)
             | Entry::WayOut(..)
             | Entry::Unlocked(..)
+            | Entry::AtAltar(..)
             | Entry::SpaceAsked(..)
             | Entry::SpaceWanted(..)
             | Entry::Vacated(..)

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::adorning::Objection;
+use super::altar::Craft;
 use super::bot::BotEntry;
 use super::cracking::Broken;
 use super::curios::Endowment;
@@ -87,6 +88,8 @@ pub enum Entry {
     Broken(Broken),
     /// Two people have opened a box together, and are to have what is in it.
     Unlocked(Pair),
+    /// Somebody wants something at what is this piece of furniture, by its number in the catalogue. `None` is not there.
+    AtAltar(VisitId, Option<i32>, Box<Craft>),
     /// Somebody wants to know who rents a space, and what it costs.
     SpaceAsked(VisitId, Space),
     /// Somebody wants to rent a space. Once it is paid for it is answered with

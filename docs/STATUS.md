@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2188 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2199 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -51,7 +51,8 @@ There are 2188 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | what counts for things that are not here yet |
 | 🟡 | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | habbicons as a reward, the boxes of wired |
 | ✅ | Camera | photos that clients or the hotel draw: taking, buying and publishing them, the competition, reporting them, pictures of rooms for the navigator | |
-| ⬜ | Crafting, collectibles, soundboard, polls and the rest | | |
+| ✅ | Crafting | making things by their recipes, finding out secret ones, what can only be made so often | |
+| ⬜ | The recycler, collectibles, soundboard, polls and the rest | | |
 
 ## Wired
 
@@ -87,7 +88,7 @@ Still to come, in this order:
 ## What comes next
 
 1. The rest of wired, as above
-2. Crafting and what else there is
+2. The recycler and what else there is
 
 ## More
 

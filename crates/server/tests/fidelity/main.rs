@@ -20,6 +20,7 @@ mod chat;
 mod clothing;
 mod club;
 mod commands;
+mod craft;
 mod deals;
 mod door;
 mod estate;

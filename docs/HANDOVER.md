@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Wallpaper, floors and landscapes (`hotel/papers.rs`). "Papers" in ARCHITECTURE.md says how it works.
+Crafting (`craft/`, `hotel/crafting.rs`). "Crafting" in ARCHITECTURE.md says how it works.
+
+Before that wallpaper, floors and landscapes (`hotel/papers.rs`). "Papers" in ARCHITECTURE.md says how it works.
 
 Before that the marketplace (`market/`), with collectibles, private offers and tokens. "The marketplace" in ARCHITECTURE.md says how it works.
 
@@ -143,6 +145,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `craft.txt`: the same with `POLARIS_CRAFT_GOLDEN`.
 - `market.txt`: the same with `POLARIS_MARKET_GOLDEN`. What it found in a database is a database test as well: `--test database what_is_found -- --ignored`,
   over the rows in `tests/database/market.sql`.
 - `scenes.txt`, in `crates/photo/tests/golden/`: `POLARIS_SCENES_GOLDEN=<file> cargo test --release -p polaris-photo --test scenes -- --ignored`
@@ -173,7 +176,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, emeralds for collectibles, and
    checking sold clothing for changing one's looks.
-3. What is left: crafting and so on.
+3. What is left: the recycler and so on.
 
 ## Watch out for
 

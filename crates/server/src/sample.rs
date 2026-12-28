@@ -50,6 +50,7 @@ pub fn account(id: i32) -> Account {
         home_room: 0,
         favourites: Vec::new(),
         clothing: Vec::new(),
+        recipes: Vec::new(),
         effects: Vec::new(),
         has_seen_the_tour: true,
         backdrop: Backdrop::default(),

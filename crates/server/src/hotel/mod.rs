@@ -22,6 +22,7 @@ mod club;
 mod command;
 mod commons;
 mod cracking;
+mod crafting;
 mod deals;
 mod door;
 mod effects;
@@ -95,6 +96,7 @@ use crate::camera::darkroom::Darkroom;
 use crate::chat::Editor;
 use crate::clothing::Clothing;
 use crate::command::Vocabulary;
+use crate::craft::Workshop;
 use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
 use crate::furniture::drawing::Studio;
@@ -628,6 +630,8 @@ pub struct Hotel {
     guild_parts: Parts,
     /// The clothing that is sold as furniture.
     clothing: Clothing,
+    /// What can be made out of furniture.
+    workshop: Workshop,
     /// Who was asked of late to join which group.
     throttle: Throttle,
     /// When a group was last given another badge, or, where that is said, a forum or none.
@@ -715,6 +719,7 @@ impl Hotel {
             quests: Arc::new(knowledge.quests),
             tasks: knowledge.tasks,
             tracks: knowledge.tracks,
+            workshop: Workshop::new(knowledge.recipes, &knowledge.catalogue),
             catalogue: Arc::new(knowledge.catalogue),
             songs: Arc::new(knowledge.songs),
             playlists: Arc::default(),

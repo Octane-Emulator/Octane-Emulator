@@ -19,6 +19,7 @@ mod camera;
 mod clothing;
 mod club;
 mod cracking;
+mod crafting;
 mod effects;
 mod estate;
 mod fixture;
@@ -221,6 +222,18 @@ fn an_account_is_read_whole() {
 }
 
 /// Websites leave the settings to the hotel.
+#[test]
+fn an_account_has_the_recipes_somebody_has_found() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run("INSERT INTO users_recipes (user_id, recipe) VALUES (7, 12), (8, 3), (7, 4);\n");
+    let ticket = ticket("Ticket-7");
+    let Login::Known(account) = hotel.store.redeem(&ticket, &caller(), NOW).unwrap() else {
+        panic!("they are not known");
+    };
+    assert_eq!(account.recipes, [4, 12]);
+}
+
 #[test]
 fn an_account_without_settings_gets_them() {
     let Some(hotel) = Fixture::new() else { return };

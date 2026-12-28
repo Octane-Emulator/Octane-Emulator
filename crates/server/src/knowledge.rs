@@ -9,6 +9,7 @@ use crate::account::Ranks;
 use crate::achievement::Achievements;
 use crate::chat::{Bubble, Word};
 use crate::clothing::Clothing;
+use crate::craft::Recipes;
 use crate::furniture::Catalogue;
 use crate::guild::badge::Parts;
 use crate::moderation::{Manual, Ticket};
@@ -31,6 +32,8 @@ pub struct Knowledge {
     pub songs: Songs,
     /// The clothing that is sold as furniture.
     pub clothing: Clothing,
+    /// What can be made out of furniture.
+    pub recipes: Recipes,
     /// What there is to achieve.
     pub achievements: Achievements,
     /// What people become by that.
@@ -76,6 +79,7 @@ impl Knowledge {
             catalogue: store.catalogue()?.into_iter().collect(),
             songs: store.songs()?.into_iter().collect(),
             clothing: store.clothing()?.into_iter().collect(),
+            recipes: store.recipes()?,
             achievements: store.achievements()?.into_iter().collect(),
             talents: store.talents()?,
             quests: store.quests()?.into_iter().collect(),
@@ -113,7 +117,7 @@ pub enum Subject {
     Fauna,
     /// How it sorts its rooms.
     Directory,
-    /// What is in its shop.
+    /// What is in its shop, and what can be made out of furniture.
     Assortment,
     /// What the badges of groups can be made of.
     GuildParts,
@@ -140,8 +144,8 @@ pub enum Lesson {
     Fauna(Fauna),
     /// How it sorts its rooms.
     Directory(Directory),
-    /// What is in its shop.
-    Assortment(Box<Assortment>),
+    /// What is in its shop, and what can be made out of furniture.
+    Assortment(Box<(Assortment, Recipes)>),
     /// What the badges of groups can be made of.
     GuildParts(Parts),
     /// What there is to achieve, and what people become by that.
@@ -171,7 +175,9 @@ impl Subject {
                 Lesson::Achievements(achievements, store.talents()?)
             }
             Self::Tracks => Lesson::Tracks(store.tracks()?),
-            Self::Assortment => Lesson::Assortment(Box::new(store.assortment()?)),
+            Self::Assortment => {
+                Lesson::Assortment(Box::new((store.assortment()?, store.recipes()?)))
+            }
         })
     }
 }

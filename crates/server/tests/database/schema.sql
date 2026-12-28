@@ -1976,3 +1976,34 @@ CREATE TABLE `users_marketplace_tokens` (
   `tokens` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `crafting_altars_recipes` (
+  `altar_id` int(11) NOT NULL,
+  `recipe_id` int(11) NOT NULL,
+  UNIQUE KEY `altar_id` (`altar_id`,`recipe_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `crafting_recipes` (
+  `id` int(11) NOT NULL,
+  `product_name` varchar(64) NOT NULL COMMENT 'WARNING! This field must match a entry in your productdata or crafting WILL NOT WORK!',
+  `reward` int(11) NOT NULL,
+  `enabled` enum('0','1') NOT NULL DEFAULT '1',
+  `achievement` varchar(255) NOT NULL DEFAULT '',
+  `secret` enum('0','1') NOT NULL DEFAULT '0',
+  `limited` enum('0','1') NOT NULL DEFAULT '0',
+  `remaining` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `name` (`product_name`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `crafting_recipes_ingredients` (
+  `recipe_id` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `amount` int(11) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_recipes` (
+  `user_id` int(11) NOT NULL,
+  `recipe` int(11) NOT NULL,
+  UNIQUE KEY `user_id` (`user_id`,`recipe`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;

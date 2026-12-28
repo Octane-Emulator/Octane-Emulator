@@ -6,6 +6,7 @@ use std::sync::Arc;
 use polaris_protocol::Packet;
 
 use super::adorning::Adorning;
+use super::altar::Craft;
 use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
 use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
@@ -203,6 +204,9 @@ pub enum Command<C> {
     UseAt(VisitId, ItemId, i32),
     /// Somebody gives something another colour: how much red, green and blue there is in it.
     Recolour(VisitId, ItemId, Reach, [i32; 3]),
+    /// Somebody wants something at a table that things are made on. The room answers with
+    /// [`Entry::AtAltar`](super::Entry::AtAltar).
+    AtAltar(VisitId, ItemId, Box<Craft>),
     /// Somebody wants to know who rents a space. The room answers with [`Entry::SpaceAsked`](super::Entry::SpaceAsked).
     AskSpace(VisitId, ItemId),
     /// Somebody wants to rent a space. The room answers with [`Entry::SpaceWanted`](super::Entry::SpaceWanted).

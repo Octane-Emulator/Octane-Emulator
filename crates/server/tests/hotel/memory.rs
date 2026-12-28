@@ -23,6 +23,7 @@ use polaris_server::club::payday::{Payday, Payment};
 use polaris_server::club::{Choice, Joined, Joining, Limits, Membership};
 use polaris_server::command;
 use polaris_server::commons::{NeighbourRoom, SharedValue};
+use polaris_server::craft::{Made, Making, Recipes};
 use polaris_server::effect::{Gift as EffectGift, Given};
 use polaris_server::friend::letter::{Conversation, Draft, Letter, Waiting};
 use polaris_server::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -181,6 +182,10 @@ pub(crate) struct Tables {
     pub(crate) discs: Vec<(ItemId, ItemId)>,
     /// The clothing that is sold as furniture.
     pub(crate) clothing: Vec<Cloth>,
+    /// What can be made out of furniture.
+    pub(crate) recipes: Recipes,
+    /// Which recipes people have found out, each with whom.
+    pub(crate) found: Vec<(i32, i32)>,
     /// Who has had which of it put in their wardrobe.
     pub(crate) redeemed: Vec<(i32, i32)>,
     /// Who are friends.
@@ -1534,6 +1539,46 @@ impl Store for Memory {
             tables.redeemed.push((user, cloth));
         }
         Ok(is_theirs)
+    }
+
+    fn recipes(&self) -> Result<Recipes, StoreError> {
+        Ok(self.tables()?.recipes.clone())
+    }
+
+    fn make(&self, making: &Making) -> Result<Made, StoreError> {
+        let mut tables = self.tables()?;
+        let mut left = tables.recipes.recipes.iter_mut();
+        let left = left.find(|recipe| recipe.id == making.recipe).unwrap();
+        if let Some(left) = &mut left.left {
+            if *left <= 0 {
+                return Ok(Made::SoldOut);
+            }
+            *left -= 1;
+        }
+        let user = making.user;
+        for item in &making.spent {
+            if tables
+                .furniture
+                .remove(item)
+                .is_none_or(|item| item.owner != user)
+            {
+                return Err(StoreError::Panicked);
+            }
+        }
+        let id = tables
+            .furniture
+            .keys()
+            .max()
+            .map_or(1000, |last| last + 1000);
+        let mut item = sample::stored(id, user);
+        item.article = making.reward;
+        tables.furniture.insert(id, item.clone());
+        let known = (user, making.recipe);
+        let is_new = making.is_found && !tables.found.contains(&known);
+        if is_new {
+            tables.found.push(known);
+        }
+        Ok(Made::Item(vec![item], is_new))
     }
 
     fn catalogue(&self) -> Result<Vec<Article>, StoreError> {

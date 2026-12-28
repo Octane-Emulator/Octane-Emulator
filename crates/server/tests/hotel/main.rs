@@ -24,6 +24,7 @@ mod colouring;
 mod commands;
 mod commons;
 mod cracking;
+mod crafting;
 mod deals;
 mod door;
 mod echoes;

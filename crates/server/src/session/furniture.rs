@@ -6,6 +6,8 @@ use polaris_game::furniture::{Light, WallPlace};
 use polaris_game::{ColourReach, Dimming, Direction, Handling, ItemId, Level, Position};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::crafting::CraftRequest;
+
 const PUT_DICE_BACK: Header = Header::new(1533);
 const ROLL_DICE: Header = Header::new(1990);
 const SPIN_WHEEL: Header = Header::new(2144);
@@ -130,6 +132,8 @@ pub enum FurnitureRequest {
     PickKit(ItemId, bool, String),
     /// Somebody gives what a mannequin wears a name.
     NameClothes(ItemId, String),
+    /// Somebody wants something at a table that things are made on.
+    Craft(CraftRequest),
     /// Somebody puts away what they hold.
     PutAway,
     /// Somebody gives somebody, by the number of their account, what they hold.
@@ -173,6 +177,9 @@ impl FurnitureRequest {
         }
         if let Some(request) = Self::read_adorning(header, body)? {
             return Ok(Some(request));
+        }
+        if let Some(request) = CraftRequest::read(header, body)? {
+            return Ok(Some(Self::Craft(request)));
         }
         let handling = match header {
             ROLL_DICE => Handling::Roll,

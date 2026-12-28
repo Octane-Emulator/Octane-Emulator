@@ -23,6 +23,7 @@ use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits, table as club};
 use crate::command::{self, table as commands};
 use crate::commons::{NeighbourRoom, SharedValue, table as commons};
+use crate::craft::{Made, Making, Recipes, table as crafts};
 use crate::effect::{Gift as EffectGift, Given, table as effect};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{
@@ -603,6 +604,14 @@ impl Store for MySqlStore {
 
     fn clothing(&self) -> Result<Vec<Cloth>, StoreError> {
         clothing::all(&mut self.database.conn()?)
+    }
+
+    fn recipes(&self) -> Result<Recipes, StoreError> {
+        crafts::all(&mut self.database.conn()?)
+    }
+
+    fn make(&self, making: &Making) -> Result<Made, StoreError> {
+        crafts::make(&mut self.database.conn()?, making)
     }
 
     fn give_effect(&self, gift: &EffectGift) -> Result<Given, StoreError> {
