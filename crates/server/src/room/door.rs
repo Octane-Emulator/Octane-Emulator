@@ -23,16 +23,14 @@ pub(crate) enum Turned {
     Banned,
     /// The owner has blocked them.
     Blocked,
-    /// Nobody opens the door. There is nobody to ask yet: ringing the bell comes later.
-    Unanswered,
+    /// They have to ring.
+    HasToRing,
     /// That is not the password.
     WrongPassword,
     /// Only the owner's friends get in.
     NoFriend,
     /// The room is not for them, and they are not told why.
     Hidden,
-    /// There is no more room.
-    Full,
 }
 
 /// Somebody at a door.
@@ -40,8 +38,6 @@ pub(crate) enum Turned {
 pub(crate) struct Caller<'a> {
     pub(crate) rank: &'a Rank,
     pub(crate) standing: Standing,
-    /// How many people are in the room already.
-    pub(crate) crowd: i32,
 }
 
 /// Whether somebody gets into a room. `knows_password` is asked only of those who need to know it,
@@ -51,16 +47,11 @@ pub(crate) fn admit(
     caller: &Caller<'_>,
     knows_password: impl FnOnce() -> bool,
 ) -> Result<(), Turned> {
-    let Caller {
-        rank,
-        standing,
-        crowd,
-    } = *caller;
-    let goes_anywhere =
-        standing.is_owner || rank.holds("acc_anyroomowner") || rank.holds("acc_enteranyroom");
+    let Caller { rank, standing } = *caller;
+    let goes_anywhere = standing.is_owner || goes_anywhere(rank);
 
     if !goes_anywhere {
-        if standing.is_banned {
+        if is_barred(rank, standing) {
             return Err(Turned::Banned);
         }
         if standing.is_blocked {
@@ -69,12 +60,27 @@ pub(crate) fn admit(
         has_way_in(room, standing, knows_password)?;
     }
 
-    let is_full = crowd >= room.max_users;
-    let squeezes_in = standing.is_owner || standing.has_rights || rank.holds("acc_fullrooms");
-    if is_full && !squeezes_in {
-        return Err(Turned::Full);
-    }
     Ok(())
+}
+
+/// Whether somebody gets into a room that is full.
+pub(crate) fn squeezes_in(rank: &Rank, standing: Standing) -> bool {
+    let is_owner = standing.is_owner || rank.holds("acc_anyroomowner");
+    is_owner || standing.has_rights || rank.holds("acc_fullrooms")
+}
+
+/// Whether a room is open to somebody even while it is locked.
+pub(crate) fn has_key(rank: &Rank, standing: Standing) -> bool {
+    standing.is_owner || standing.has_rights || goes_anywhere(rank)
+}
+
+/// Whether a ban keeps somebody out.
+pub(crate) fn is_barred(rank: &Rank, standing: Standing) -> bool {
+    standing.is_banned && !goes_anywhere(rank)
+}
+
+fn goes_anywhere(rank: &Rank) -> bool {
+    rank.holds("acc_anyroomowner") || rank.holds("acc_enteranyroom")
 }
 
 /// Whether the door opens to somebody it does not have to open to.
@@ -91,7 +97,7 @@ fn has_way_in(
     match room.access {
         Access::Open => Ok(()),
         Access::Doorbell | Access::Password if is_member => Ok(()),
-        Access::Doorbell => Err(Turned::Unanswered),
+        Access::Doorbell => Err(Turned::HasToRing),
         Access::Password if knows_password() => Ok(()),
         Access::Password => Err(Turned::WrongPassword),
         Access::Friends if standing.is_friend => Ok(()),
@@ -142,7 +148,7 @@ impl PasswordTries {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Caller, PasswordTries, Turned, admit};
+    use super::{Caller, PasswordTries, Turned, admit, squeezes_in};
     use crate::account::{Grant, Rank};
     use crate::room::{Access, GroupRank, RoomRecord, Standing};
     use crate::sample;
@@ -151,7 +157,6 @@ mod tests {
         RoomRecord {
             access,
             password: "Sesame".to_owned(),
-            max_users: 2,
             ..sample::room(1)
         }
     }
@@ -163,12 +168,11 @@ mod tests {
         }
     }
 
-    /// What happens to somebody of no particular rank, at a room with nobody in it.
+    /// What happens to somebody of no particular rank, at a room.
     fn ask(access: Access, standing: Standing) -> Result<(), Turned> {
         let caller = Caller {
             rank: &Rank::default(),
             standing,
-            crowd: 0,
         };
         admit(&room(access), &caller, || false)
     }
@@ -188,7 +192,7 @@ mod tests {
             answers,
             [
                 Ok(()),
-                Err(Turned::Unanswered),
+                Err(Turned::HasToRing),
                 Err(Turned::WrongPassword),
                 Err(Turned::NoFriend),
                 Err(Turned::Hidden),
@@ -244,7 +248,7 @@ mod tests {
             ..Standing::default()
         };
         assert_eq!(ask(Access::Friends, friend), Ok(()));
-        assert_eq!(ask(Access::Doorbell, friend), Err(Turned::Unanswered));
+        assert_eq!(ask(Access::Doorbell, friend), Err(Turned::HasToRing));
     }
 
     #[test]
@@ -266,7 +270,6 @@ mod tests {
             let caller = Caller {
                 rank: &rank(permission),
                 standing: banned,
-                crowd: 0,
             };
             assert_eq!(admit(&room(Access::Invisible), &caller, || false), Ok(()));
         }
@@ -274,28 +277,18 @@ mod tests {
 
     #[test]
     fn a_full_room_still_takes_its_own() {
-        let ask = |standing: Standing, rank: &Rank, crowd| {
-            let caller = Caller {
-                rank,
-                standing,
-                crowd,
-            };
-            admit(&room(Access::Open), &caller, || false)
-        };
         let nobody = Rank::default();
         let with_rights = Standing {
             has_rights: true,
             ..Standing::default()
         };
-        assert_eq!(ask(Standing::default(), &nobody, 1), Ok(()));
-        assert_eq!(ask(Standing::default(), &nobody, 2), Err(Turned::Full));
-        assert_eq!(ask(with_rights, &nobody, 2), Ok(()));
-        assert_eq!(ask(Standing::default(), &rank("acc_fullrooms"), 9), Ok(()));
+        assert!(!squeezes_in(&nobody, Standing::default()));
+        assert!(squeezes_in(&nobody, with_rights));
+        for permission in ["acc_fullrooms", "acc_anyroomowner"] {
+            assert!(squeezes_in(&rank(permission), Standing::default()));
+        }
         // Going anywhere is not the same as squeezing in.
-        assert_eq!(
-            ask(Standing::default(), &rank("acc_enteranyroom"), 2),
-            Err(Turned::Full)
-        );
+        assert!(!squeezes_in(&rank("acc_enteranyroom"), Standing::default()));
     }
 
     /// Getting it wrong is held against somebody, so it is not asked of those who need not know it.
@@ -306,7 +299,6 @@ mod tests {
         let caller = Caller {
             rank: &nobody,
             standing: stranger,
-            crowd: 0,
         };
         assert_eq!(admit(&room(Access::Password), &caller, || true), Ok(()));
 

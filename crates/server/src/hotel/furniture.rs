@@ -2,16 +2,32 @@
 
 use std::sync::Arc;
 
-use polaris_game::furniture::Mount;
 use polaris_game::furniture::packet as room_packet;
 use polaris_game::furniture::placing::Refusal;
-use polaris_game::{Command, Entry, Item, ItemId, Placement, VisitId};
+use polaris_game::furniture::{Mount, Nature};
+use polaris_game::{
+    Adorning, Command, Dimming, End, Entry, ExactSpot, Item, ItemId, Placement, Rights, Tool,
+    VisitId,
+};
 use polaris_net::ConnectionId;
 
+use super::renting::let_rents_run;
 use super::{Hotel, Moment};
+use crate::account::Rank;
 use crate::furniture::packet;
 use crate::room::occupant::Occupant;
-use crate::session::Session;
+use crate::session::{FurnitureRequest, Session};
+
+/// Who may do anything in any room.
+pub(super) const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
+
+/// Who may build at a height of their own, where they have rights.
+const BUILDS_HIGH: &str = "cmd_buildheight";
+
+/// Whether somebody of this rank may build at a height of their own in a room where they may do this much.
+pub(super) fn may_build_high(rank: &Rank, rights: Rights) -> bool {
+    rights != Rights::None && rank.holds_in_room(BUILDS_HIGH, true)
+}
 
 impl Hotel {
     /// A client wants to know what furniture somebody has.
@@ -26,7 +42,10 @@ impl Hotel {
         };
         let packets = session
             .guest()
-            .and_then(|guest| guest.furniture.list())
+            .and_then(|guest| {
+                let_rents_run(guest, Moment::now());
+                guest.furniture.list()
+            })
             .map(|items| packet::inventory(&items, &self.catalogue));
         match packets {
             Some(Ok(packets)) => packets
@@ -55,6 +74,12 @@ impl Hotel {
         let Some(guest) = session.guest() else {
             return;
         };
+        let kept = guest.furniture.get(item);
+        if kept.is_some_and(|item| item.definition.kind.nature == Nature::Note) {
+            // The client asks for that in another way.
+            return;
+        }
+        let_rents_run(guest, Moment::now());
         let Some(sent) = guest.furniture.send(item, visit) else {
             return;
         };
@@ -76,15 +101,155 @@ impl Hotel {
         }
     }
 
+    /// A client asks something of a piece of furniture other than to use it.
+    pub(super) fn with_furniture(
+        &mut self,
+        id: ConnectionId,
+        request: FurnitureRequest,
+        now: Moment,
+    ) {
+        match request {
+            FurnitureRequest::Handle(item, how) => {
+                self.act(id, |visit| Command::Handle(visit, item, how));
+            }
+            FurnitureRequest::Relink(one, other) => {
+                self.act(id, |visit| Command::Relink(visit, one, other));
+            }
+            FurnitureRequest::Dim(dimming) => self.dim(id, dimming, now),
+            FurnitureRequest::Underpass(allows) => {
+                self.act(id, |visit| Command::Build(visit, Tool::Underpass(allows)));
+            }
+            FurnitureRequest::Tint(item, colour) => {
+                self.act(id, |visit| {
+                    Command::Adorn(visit, item, Adorning::Tint(colour))
+                });
+            }
+            FurnitureRequest::Dress(item) => {
+                self.act(id, |visit| Command::Adorn(visit, item, Adorning::Dress));
+            }
+            FurnitureRequest::PickKit(item, for_women, figure) => self.act(id, |visit| {
+                Command::Adorn(visit, item, Adorning::Kit { for_women, figure })
+            }),
+            FurnitureRequest::NameClothes(item, name) => self.name_clothes(id, item, &name),
+            FurnitureRequest::NameParcel(item, name) => self.name_parcel(id, item, name),
+            FurnitureRequest::Engrave(item, text) => self.engrave(id, item, &text, now),
+            FurnitureRequest::Recolour(item, reach, colour) => {
+                self.act(id, |visit| Command::Recolour(visit, item, reach, colour));
+            }
+            FurnitureRequest::AskSpace(item) => {
+                self.act(id, |visit| Command::AskSpace(visit, item));
+            }
+            FurnitureRequest::WantSpace(item) => {
+                self.act(id, |visit| Command::WantSpace(visit, item));
+            }
+            FurnitureRequest::CancelSpace(item) => {
+                self.act(id, |visit| Command::CancelSpace(visit, item));
+            }
+            FurnitureRequest::CancelMystery => self.act(id, Command::CancelMystery),
+            FurnitureRequest::Redeem(item) => {
+                self.act(id, |visit| Command::UseUp(visit, item, End::Clothes));
+            }
+            FurnitureRequest::Craft(request) => self.craft(id, request),
+            FurnitureRequest::PutAway => self.act(id, Command::PutAway),
+            FurnitureRequest::HandTo(user) => {
+                self.act(id, |visit| Command::HandTo(visit, user));
+            }
+            FurnitureRequest::Vow(item, accepts) => self.vow(id, item, accepts, now),
+            FurnitureRequest::SetValues(item, values) => self.set_values(id, item, values),
+            FurnitureRequest::PickHeight(height) => self.pick_height(id, height),
+            FurnitureRequest::SetLevel(item, level) => {
+                self.act(id, |visit| Command::SetLevel(visit, item, level));
+            }
+            FurnitureRequest::PutAt(item, square, rotation, z) => {
+                let spot = ExactSpot {
+                    square,
+                    rotation,
+                    z: f64::from(z) / 10_000.0,
+                    may_choose_height: self.may_choose_height(id),
+                };
+                self.act(id, |visit| Command::PutAt(visit, item, spot));
+            }
+            FurnitureRequest::PriceRent {
+                hangs,
+                name,
+                is_for_good,
+            } => self.price_rent(id, hangs, &name, is_for_good, now),
+            FurnitureRequest::Rent(item, is_for_good) => {
+                self.act(id, |visit| Command::AskRent(visit, item, is_for_good));
+            }
+            FurnitureRequest::RentHeld(item, is_for_good) => {
+                self.rent_held(id, item, is_for_good, now);
+            }
+            request => self.with_note(id, request, now),
+        }
+    }
+
+    /// Whether somebody may build at a height of their own where they are.
+    fn may_build_high(&self, id: ConnectionId) -> bool {
+        self.guest(id).is_some_and(|guest| {
+            let stay = guest.stay();
+            stay.is_some_and(|stay| may_build_high(&guest.account.rank, stay.rights))
+        })
+    }
+
+    fn may_choose_height(&self, id: ConnectionId) -> bool {
+        let guest = self.guest(id);
+        self.may_build_high(id)
+            || guest.is_some_and(|guest| guest.account.rank.holds(OWNS_ANY_ROOM))
+    }
+
+    /// Somebody picks how far above the floor they build, in hundredths, or builds on top of what is there again.
+    fn pick_height(&self, id: ConnectionId, height: Option<i32>) {
+        if height.is_some() && !self.may_build_high(id) {
+            return;
+        }
+        let (least, most) = self.house.building;
+        let height = height.map(|height| {
+            let height = f64::from(height) / 100.0;
+            height.min(f64::from(most)).max(f64::from(least))
+        });
+        self.act(id, |visit| Command::Build(visit, Tool::Height(height)));
+    }
+
+    /// Somebody does something with the dimmer of the room they are in.
+    pub(super) fn dim(&self, id: ConnectionId, dimming: Dimming, now: Moment) {
+        let Dimming::Set(light, _) = &dimming else {
+            self.act(id, |visit| Command::Dim(visit, dimming));
+            return;
+        };
+        let Some((guest, stay)) = self
+            .guest(id)
+            .and_then(|guest| Some((guest, guest.stay()?)))
+        else {
+            return;
+        };
+        // Only whoever may set it is held to what they ask.
+        let may_set = self.open.get(&stay.room).is_some_and(|open| {
+            let rights = stay.standing.rights(&open.record, &guest.account.rank);
+            rights != Rights::None
+        });
+        if !may_set {
+            return;
+        }
+        match light.fault(self.house.lights_in_any_colour) {
+            Some(fault) => self.report_words(id, fault, now),
+            None => self.act(id, |visit| Command::Dim(visit, dimming)),
+        }
+    }
+
     /// Something has become of a copy in a room.
     pub(super) fn furniture_entered(&mut self, entry: Entry) {
         match entry {
             Entry::Placed(_, record) => {
                 if let Some(session) = self.session_of(record.owner) {
-                    session.send(packet::item_removed(record.id));
-                    if let Some(guest) = session.guest() {
+                    let known = session.guest().and_then(|guest| {
+                        let shown = guest.furniture.get(record.id).map(Item::shown_id);
                         guest.furniture.remove(record.id);
-                    }
+                        shown
+                    });
+                    session.send(packet::item_removed(
+                        known.unwrap_or_else(|| record.id.get()),
+                    ));
                 }
             }
             Entry::Refused(visit, item) => {
@@ -95,9 +260,75 @@ impl Hotel {
                     guest.furniture.keep(item);
                 }
             }
-            Entry::Changed(_) | Entry::Wired(..) | Entry::Bot(_) | Entry::Pet(_) => {}
-            Entry::PickedUp(visit, item) => self.picked_up(visit, *item),
-            Entry::Cleared(items) => self.given_back(items),
+            Entry::Changed(_)
+            | Entry::JukeboxIn(_)
+            | Entry::JukeboxOut
+            | Entry::Grown(..)
+            | Entry::DiscIn(..)
+            | Entry::DiscOut(..)
+            | Entry::Played(_)
+            | Entry::Plays(..)
+            | Entry::Scored(_)
+            | Entry::Awake(..)
+            | Entry::Identified(..)
+            | Entry::Met(..)
+            | Entry::Wired(..)
+            | Entry::Variable(_)
+            | Entry::Lit(_)
+            | Entry::Boarded(..)
+            | Entry::Hopped(..)
+            | Entry::Discarded(_)
+            | Entry::RanOut(..)
+            | Entry::Dressed(..)
+            | Entry::Kitted(..)
+            | Entry::Objected(..)
+            | Entry::Broken(_)
+            | Entry::Endowed(..)
+            | Entry::WayOut(..)
+            | Entry::Unlocked(..)
+            | Entry::AtAltar(..)
+            | Entry::SpaceAsked(..)
+            | Entry::SpaceWanted(..)
+            | Entry::Vacated(..)
+            | Entry::UsedUp(..)
+            | Entry::KickWars(_)
+            | Entry::CameraOff(_)
+            | Entry::Toned(_)
+            | Entry::Feat(_)
+            | Entry::Strove(..)
+            | Entry::PromiseAsked(..)
+            | Entry::Skated(..)
+            | Entry::RentAsked(..)
+            | Entry::TouchedPole(_)
+            | Entry::Departed(_)
+            | Entry::Relinked(..)
+            | Entry::Rights(..)
+            | Entry::Sent(_)
+            | Entry::Wished(..)
+            | Entry::Declared(..)
+            | Entry::Shared(_)
+            | Entry::Consulted(..)
+            | Entry::Granted(..)
+            | Entry::Raffled(..)
+            | Entry::PrizesChanged(_)
+            | Entry::Chest(..)
+            | Entry::ChestSet(_)
+            | Entry::ChestGave(..)
+            | Entry::Proposed(..)
+            | Entry::Withdrawn(..)
+            | Entry::ChestsAsked(..)
+            | Entry::Bot(_)
+            | Entry::Pet(_) => {}
+            Entry::Unwrapped(gift) => self.unwrap(&gift),
+            Entry::GivenUp(_, item) => self.given_up(*item),
+            Entry::PickedUp(visit, item) => {
+                self.links_taken([&*item]);
+                self.picked_up(visit, *item);
+            }
+            Entry::Cleared(items) => {
+                self.links_taken(&items);
+                self.given_back(items);
+            }
         }
     }
 
@@ -117,12 +348,13 @@ impl Hotel {
             _ => packet::out_of_date(),
         });
         if let Some(guest) = session.guest() {
+            let_rents_run(guest, Moment::now());
             guest.furniture.add(item);
         }
     }
 
     /// Everything somebody had in a room is out of it, and back with them.
-    fn given_back(&mut self, items: Vec<Item>) {
+    pub(super) fn given_back(&mut self, items: Vec<Item>) {
         let Some(owner) = items.first().map(|item| item.owner.id) else {
             return;
         };
@@ -132,6 +364,7 @@ impl Hotel {
         session.send(packet::items_are_new(items.iter().map(|item| item.id)));
         session.send(packet::out_of_date());
         if let Some(guest) = session.guest() {
+            let_rents_run(guest, Moment::now());
             for item in items {
                 guest.furniture.add(item);
             }

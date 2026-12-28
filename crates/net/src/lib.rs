@@ -10,6 +10,7 @@
 //! - [`policy`] decides whether a connection is a Flash cross-domain policy request.
 //! - [`rate_limit`] decides whether a packet is accepted, dropped, or the last straw.
 //! - [`keepalive`] decides when to ping a quiet connection and when to give up on it.
+//! - [`web`] reads what a web page asks on the same port, and writes what it is told.
 //! - [`stream`] reassembles whole packets out of the WebSocket payloads they arrive in.
 //!
 //! [`server`] is the one part that touches a socket: it drives those rules over real connections.
@@ -33,6 +34,7 @@ pub mod proxy;
 pub mod rate_limit;
 pub mod server;
 pub mod stream;
+pub mod web;
 
 mod socket;
 
@@ -44,3 +46,4 @@ pub use proxy::Proxies;
 pub use rate_limit::{GlobalLimit, RateLimitConfig, RateLimiter, UnixSeconds, Verdict};
 pub use server::{MAX_WEBSOCKET_MESSAGE, Ping, ServerConfig, serve};
 pub use stream::{Packets, Received};
+pub use web::{Answers, Web, WebReply, WebRequest};

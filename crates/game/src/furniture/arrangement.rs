@@ -1,11 +1,21 @@
 //! Everything that stands in a room and hangs on its walls.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
-use super::item::{FloorItem, Item, ItemId, WallItem};
-use super::kind::{Helper, Nature};
-use crate::floor::{Layout, Position, Tile, TileState};
+use super::crest::Crest;
+use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
+use super::kind::{Helper, Nature, Rule};
+use crate::floor::{Direction, Layout, Position, Tile, TileState};
 use crate::walking::{Cover, Rest, Seat, Surface};
+
+/// A fence for horses, as one finds it on one of its squares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Fence {
+    pub(crate) item: ItemId,
+    /// Whether its bar is over this square.
+    pub(crate) is_bar: bool,
+}
 
 /// How much room there has to be under something for people to walk there.
 const HEADROOM: f64 = 1.5;
@@ -25,6 +35,8 @@ pub struct Arrangement {
     squares: HashMap<Position, Vec<ItemId>>,
     /// Whether people may walk under everything in the room that is high enough.
     allows_underpass: bool,
+    /// How often something has been put on the floor, or taken from it.
+    changes: u64,
 }
 
 impl Arrangement {
@@ -46,6 +58,18 @@ impl Arrangement {
             arrangement.hang(wall);
         }
         arrangement
+    }
+
+    /// Whether people may walk under everything that is high enough from now on. A square is only
+    /// worked out again once something on it changes, as in the reference implementation.
+    pub const fn allow_underpass(&mut self, allowed: bool) {
+        self.allows_underpass = allowed;
+    }
+
+    /// A number that is another once something has been put on the floor since, or taken from it.
+    #[must_use]
+    pub const fn changes(&self) -> u64 {
+        self.changes
     }
 
     /// What stands on the floor, in the order of its numbers.
@@ -79,10 +103,11 @@ impl Arrangement {
 
     /// Puts something on the floor. If it stood somewhere else, it does no longer.
     ///
-    /// No pet is busy with it yet, whatever its state says.
+    /// Nobody is busy with it yet, whatever its state says.
     pub fn put(&mut self, mut item: FloorItem) {
+        self.changes = self.changes.wrapping_add(1);
         self.take(item.item.id);
-        if matches!(item.item.definition.kind.nature, Nature::ForPets(f) if f.is_plaything()) {
+        if item.item.definition.kind.forgets_its_state() {
             "0".clone_into(&mut item.item.state);
         }
         for position in item.footprint() {
@@ -95,6 +120,7 @@ impl Arrangement {
 
     /// Takes something off the floor.
     pub fn take(&mut self, id: ItemId) -> Option<FloorItem> {
+        self.changes = self.changes.wrapping_add(1);
         let item = self.floor.remove(&id)?;
         for position in item.footprint() {
             if let Some(square) = self.squares.get_mut(&position) {
@@ -126,6 +152,99 @@ impl Arrangement {
         }
     }
 
+    /// Has a screen show the poster of a video, or of none.
+    pub(crate) fn set_video(&mut self, id: ItemId, video: Option<String>) {
+        if let Some(item) = self.all_mut().find(|item| item.id == id) {
+            item.video = video;
+        }
+    }
+
+    /// Has a plant say how long it still has.
+    pub(crate) fn set_growth(&mut self, id: ItemId, growth: Option<super::item::Growth>) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.growth = growth;
+        }
+    }
+
+    /// Gives something a colour.
+    pub(crate) fn set_colour(&mut self, id: ItemId, colour: [u8; 3]) {
+        if let Some(item) = self.all_mut().find(|item| item.id == id) {
+            item.colour = Some(colour);
+        }
+    }
+
+    fn all_mut(&mut self) -> impl Iterator<Item = &mut Item> {
+        let floor = self.floor.values_mut().map(|item| &mut item.item);
+        floor.chain(self.walls.values_mut().map(|item| &mut item.item))
+    }
+
+    /// Lets so many seconds go by for everything that is rented.
+    pub(crate) fn count_down(&mut self, seconds: u32) {
+        let seconds = i32::try_from(seconds).unwrap_or(i32::MAX);
+        for item in self.all_mut().filter(|item| item.rented_for > 0) {
+            item.rented_for = item.rented_for.saturating_sub(seconds).max(0);
+        }
+    }
+
+    /// Whatever is not rented any more, and whose it was.
+    pub(crate) fn run_out(&self) -> Vec<(ItemId, i32)> {
+        let floor = self.floor.values().map(|item| &item.item);
+        let all = floor.chain(self.walls.values().map(|item| &item.item));
+        let over = all.filter(|item| item.rented_for == 0);
+        over.map(|item| (item.id, item.owner.id)).collect()
+    }
+
+    /// Something is rented for so many seconds from now on, or below zero is its owner's for good.
+    pub(crate) fn rent(&mut self, id: ItemId, seconds: i32) {
+        if let Some(item) = self.all_mut().find(|item| item.id == id) {
+            item.rented_for = seconds;
+        }
+    }
+
+    /// Has a teleporter lead to another, or nowhere.
+    pub(crate) fn link(&mut self, id: ItemId, to: Option<ItemId>) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.leads_to = to;
+        }
+    }
+
+    /// The furniture of a group comes to look like this. Says what on the floor does.
+    pub(crate) fn dress(&mut self, crest: &Arc<Crest>) -> Vec<ItemId> {
+        let is_of_it = |item: &Item| item.crest.as_ref().is_some_and(|c| c.guild == crest.guild);
+        for wall in self.walls.values_mut().filter(|wall| is_of_it(&wall.item)) {
+            wall.item.crest = Some(Arc::clone(crest));
+        }
+        let floor = self.floor.values_mut();
+        floor
+            .filter(|item| is_of_it(&item.item))
+            .map(|item| {
+                item.item.crest = Some(Arc::clone(crest));
+                item.item.id
+            })
+            .collect()
+    }
+
+    /// Has the box of a gift burst open, the door of a teleporter open, or neither.
+    pub(crate) fn set_stage(&mut self, id: ItemId, stage: Stage) {
+        if let Some(item) = self.floor.get_mut(&id) {
+            item.item.stage = stage;
+        }
+    }
+
+    /// Whether something in the room keeps everybody from rolling dice.
+    pub(crate) fn stops_dice(&self) -> bool {
+        self.floor_items().any(|item| {
+            item.item.definition.kind.nature == Nature::DiceStop && item.item.state == "1"
+        })
+    }
+
+    /// Whether something in the room is on that decides this.
+    pub(crate) fn rules(&self, rule: Rule) -> bool {
+        self.floor_items().any(|item| {
+            item.item.definition.kind.nature == Nature::Ruling(rule) && item.item.state == "1"
+        })
+    }
+
     /// Whether something in the room keeps the pets from strolling about.
     pub(crate) fn keeps_pets(&self) -> bool {
         self.floor_items().any(|item| {
@@ -150,10 +269,55 @@ impl Arrangement {
     /// What reaches highest on a square, leaving one piece out of account.
     #[must_use]
     pub fn top(&self, position: Position, except: Option<ItemId>) -> Option<&FloorItem> {
-        highest(
-            self.at(position)
-                .filter(|item| Some(item.item.id) != except),
-        )
+        self.top_of(position, |item| Some(item.item.id) != except)
+    }
+
+    /// What reaches highest on a square of all that counts.
+    pub(super) fn top_of(
+        &self,
+        position: Position,
+        counts: impl Fn(&FloorItem) -> bool,
+    ) -> Option<&FloorItem> {
+        highest(self.at(position).filter(|item| counts(item)))
+    }
+
+    /// What reaches highest of all that begins below some height.
+    pub(super) fn top_below(&self, position: Position, z: f64) -> Option<&FloorItem> {
+        self.top_of(position, |item| item.z < z)
+    }
+
+    /// Everything that stands on a piece, and on what stands on that, from the bottom up.
+    pub(crate) fn pile_on(&self, base: &FloorItem) -> Vec<FloorItem> {
+        // How far apart what stands on one another may be.
+        const GAP: f64 = 0.01;
+        let is_on = |upper: &FloorItem, lower: &FloorItem| {
+            (upper.z - lower.top()).abs() <= GAP
+                && upper
+                    .footprint()
+                    .any(|square| lower.footprint().any(|other| other == square))
+        };
+        let mut others: Vec<&FloorItem> = self
+            .floor_items()
+            .filter(|item| {
+                item.item.id != base.item.id
+                    && item.z >= base.z
+                    && item.item.definition.kind.helper.is_none()
+            })
+            .collect();
+        let mut pile = vec![base];
+        loop {
+            let (on_it, rest): (Vec<_>, Vec<_>) = others
+                .into_iter()
+                .partition(|item| pile.iter().any(|lower| is_on(item, lower)));
+            others = rest;
+            if on_it.is_empty() {
+                break;
+            }
+            pile.extend(on_it);
+        }
+        let mut pile: Vec<FloorItem> = pile.into_iter().skip(1).cloned().collect();
+        pile.sort_by(|one, other| one.z.total_cmp(&other.z));
+        pile
     }
 
     /// The tile a builder has laid on a square to set the height of things, if there is one.
@@ -219,6 +383,9 @@ impl Arrangement {
 
     fn state(&self, tile: &Tile) -> TileState {
         let position = tile.position();
+        if self.fence(position).is_some() {
+            return TileState::Blocked;
+        }
         if self
             .at(position)
             .any(|item| item.item.definition.allows_lying)
@@ -248,6 +415,21 @@ impl Arrangement {
         } else {
             TileState::Blocked
         }
+    }
+
+    /// The fence on a square, if there is one.
+    pub(crate) fn fence(&self, position: Position) -> Option<Fence> {
+        let mut items = self.at(position);
+        let fence = items.find(|item| item.item.definition.kind.nature == Nature::Fence)?;
+        let corner = fence.position;
+        Some(Fence {
+            item: fence.item.id,
+            is_bar: match fence.rotation {
+                Direction::East => position.x == corner.x + 1,
+                Direction::South => position.y == corner.y + 1,
+                _ => false,
+            },
+        })
     }
 
     /// Whether people may walk under something that is high enough.
@@ -379,7 +561,7 @@ impl Arrangement {
     }
 
     /// Whether one could lie on a square: what stands highest there is a bed, or nothing is there.
-    fn is_bed(&self, position: Position) -> bool {
+    pub(crate) fn is_bed(&self, position: Position) -> bool {
         self.at(position)
             .reduce(|best, item| if item.z > best.z { item } else { best })
             .is_none_or(|item| item.item.definition.allows_lying)
@@ -426,7 +608,7 @@ fn rest(seat: &FloorItem, position: Position) -> Rest {
 /// Lying in a bed, one faces one of only two ways: the client draws the other two the same.
 fn lying(bed: &FloorItem, pillow: Position) -> Rest {
     Rest {
-        facing: crate::floor::Direction::from_rotation(i32::from(bed.rotation.rotation() % 4)),
+        facing: Direction::from_rotation(i32::from(bed.rotation.rotation() % 4)),
         ..rest(bed, pillow)
     }
 }

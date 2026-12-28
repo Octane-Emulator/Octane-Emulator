@@ -31,6 +31,8 @@ enum Stage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Progress {
     Underway,
+    /// It has what they want in its hand.
+    Poured,
     Arrived,
     /// There is no way on, or something else has sent the bot elsewhere.
     Stuck,
@@ -45,7 +47,7 @@ impl Resident {
         match &mut errand.stage {
             Stage::Pouring(countdown) => {
                 if countdown.pass(cycles) {
-                    Progress::Arrived
+                    Progress::Poured
                 } else {
                     Progress::Underway
                 }
@@ -151,6 +153,9 @@ impl<C: Client> Room<C> {
                 self.finish_errand(bot);
             } else if let Some(errand) = self.drop_errand(bot) {
                 self.hand_over(bot, &errand);
+                if progress == Progress::Arrived {
+                    self.notice_meeting(bot, errand.guest);
+                }
             }
         }
     }
@@ -171,6 +176,18 @@ impl<C: Client> Room<C> {
             self.hand_over(bot, &errand);
         } else {
             self.empty_hand(bot);
+        }
+    }
+
+    /// Has a barkeeper that something else has sent elsewhere forget whom it was on its way to, and keep what it holds.
+    pub(in crate::room) fn forget_errand(&mut self, bot: BotId) {
+        let resident = self.residents.iter_mut().find(|r| r.bot.id == bot);
+        if let Some(resident) = resident {
+            let goal = resident.unit.goal();
+            let is_off = |errand: &Errand| matches!(errand.stage, Stage::Walking(to) if to != goal);
+            if resident.errand.as_ref().is_some_and(is_off) {
+                resident.errand = None;
+            }
         }
     }
 
@@ -197,7 +214,7 @@ impl<C: Client> Room<C> {
         let text = served
             .replace("%key%", &serve.word)
             .replace("%username%", &name);
-        self.speak(bot, text);
+        self.speak_up(bot, text);
     }
 
     fn empty_hand(&mut self, bot: BotId) {

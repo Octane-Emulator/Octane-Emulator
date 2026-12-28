@@ -1,0 +1,89 @@
+//! What can be asked of the wired in a room.
+
+use std::sync::Arc;
+
+use crate::furniture::ItemId;
+use crate::furniture::wired::contract::{Draft, Outcome};
+use crate::furniture::wired::{Family, Form, Neighbour, Offer, Raffle};
+use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::event::Who;
+use crate::room::wired::{Delivery, LinkWish, Loan, SharedNews};
+use crate::room::{Command, Room};
+
+/// Something for the wired in a room to do.
+#[derive(Debug)]
+pub enum WiredCommand {
+    /// What somebody said was a command, which has been carried out. Nobody sees the line, but wired hears it.
+    HearCommand(VisitId, String),
+    /// Somebody wants to know what a box is set to.
+    OpenBox(VisitId, ItemId),
+    /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
+    SetBox(VisitId, ItemId, Family, Option<Box<Form>>),
+    /// The other rooms of the owner offer this, which somebody has to know who opens a box or has sent in a form for it.
+    Consult(
+        VisitId,
+        ItemId,
+        Option<(Family, Box<Form>)>,
+        Arc<[Neighbour]>,
+    ),
+    /// This is what the others have that the room goes by, and nothing else.
+    Borrow(Box<Loan>),
+    /// One of them offers something else from now on.
+    NoteOffer(Arc<Offer>),
+    /// Something has become of a variable that several rooms go by, and whether it is this room that has said so.
+    HearOf(SharedNews, bool),
+    /// Somebody's client wants to know whether the list of variables it has is still right.
+    SumUpVariables(VisitId),
+    /// Somebody's client has this list of variables, each by its name and its number, and wants to know what
+    /// is not right about it.
+    CompareVariables(VisitId, Vec<(String, i32)>),
+    /// Somebody wants something with a Link. The [`Ledger`](crate::Ledger) says whether it is theirs.
+    WishForLink(VisitId, ItemId, LinkWish),
+    /// Of all Links of a user that are here, only these are heard by anything from now on.
+    ConnectLinks(i32, Vec<ItemId>),
+    /// Something comes out of a Link.
+    Deliver(Box<Delivery>),
+    /// Somebody's client opens its own window for a contract, and asks what is in there.
+    ShowContract(VisitId, ItemId),
+    /// Somebody changes a contract in that window.
+    SetContract(VisitId, Box<Draft>),
+    /// Something has come of a contract, or of what a box gives, or nothing has. This is whom triggers are to hear of it about,
+    /// if anybody.
+    Conclude(Option<Who>, ItemId, Outcome),
+    /// Somebody has won something out of a box, which was set to this.
+    CountPrize(ItemId, Box<Raffle>),
+}
+
+impl<C> From<WiredCommand> for Command<C> {
+    fn from(command: WiredCommand) -> Self {
+        Self::Wired(command)
+    }
+}
+
+impl<C: Client> Room<C> {
+    /// Does what is asked of the wired in the room.
+    pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
+        match command {
+            WiredCommand::CountPrize(id, raffle) => self.count_prize(id, &raffle),
+            WiredCommand::HearCommand(visit, text) => self.say_to_wired(visit, &text),
+            WiredCommand::OpenBox(visit, item) => self.open_box(visit, item),
+            WiredCommand::SetBox(visit, item, family, form) => {
+                self.set_box(visit, item, family, form);
+            }
+            WiredCommand::Consult(visit, item, form, neighbours) => {
+                self.consult(visit, item, form, &neighbours);
+            }
+            WiredCommand::Borrow(loan) => self.borrow(*loan),
+            WiredCommand::NoteOffer(offer) => self.note_offer(offer),
+            WiredCommand::HearOf(news, is_own) => self.hear_of(news, is_own),
+            WiredCommand::SumUpVariables(visit) => self.sum_up_variables(visit),
+            WiredCommand::CompareVariables(visit, known) => self.compare_variables(visit, &known),
+            WiredCommand::WishForLink(visit, link, wish) => self.wish_for_link(visit, link, wish),
+            WiredCommand::ConnectLinks(owner, links) => self.connect_links(owner, links),
+            WiredCommand::Deliver(delivery) => self.receive(&delivery),
+            WiredCommand::ShowContract(visit, contract) => self.show_contract(visit, contract),
+            WiredCommand::SetContract(visit, draft) => self.set_contract(visit, &draft),
+            WiredCommand::Conclude(who, item, outcome) => self.conclude(who, item, outcome),
+        }
+    }
+}

@@ -19,14 +19,24 @@ pub mod floor;
 pub mod furniture;
 pub mod room;
 pub mod walking;
+mod wall_clock;
 
 pub use floor::{Direction, Layout, LayoutError, Position, Tile, TileState};
 pub use furniture::{Arrangement, Definition, FurnishedFloor, Item, ItemId};
 pub use room::bot::{Bot, BotId};
 pub use room::pet::{Pet, PetId};
 pub use room::{
-    Answer, Arrival, Census, ChatRules, Client, Command, Departure, Ears, Emotion, Entry, Force,
-    IdleChoice, IdleRules, Ledger, Licence, Line, Order, Placement, Presence, Profile, Question,
-    Rights, Room, Settings, Shove, Survey, VisitId, Voice, WiredPass, WiredRules,
+    Adorning, Answer, Arrival, BanzaiRules, BotRule, Broken, Census, ChatRules, ChestCall,
+    ChestCommand, ChestDeed, ChestGift, ChestInsight, ChestQuestion, ChestShare, ChestWish, Client,
+    ColourReach, Coming, Command, Craft, Delivery, Departure, Dimming, Disc, Due, Ears, Echoes,
+    Emotion, Encounter, End, Endowment, Entry, Errand, ExactSpot, Feat, FeatRules, Force,
+    FreezeRules, Gear, GiftReason, Goal, Handling, Held, IdleChoice, IdleRules, Invitation,
+    Jukebox, Keeper, Keys, Lead, Lease, Ledger, Level, Licence, Line, LinkRules, LinkStanding,
+    LinkWish, Loan, Moved, MusicOrder, MusicRules, Naming, Needs, Objection, Ongoing, Order, Pad,
+    Pair, Pinned, Placement, Plant, PlantRules, Playlist, Playlists, Pocket, Presence, Profile,
+    PromiseWish, Purpose, Question, Results, Rights, RollerRules, Room, Score, ScreenOrder,
+    Settings, SharedNews, Shipment, Shove, Space, Step, Survey, Sway, TableEntry, Talker, Told,
+    Tool, Understanding, Unpacked, VariableEntry, Video, VisitId, Voice, Wanted, Who, WiredCommand,
+    WiredPass, WiredRules, Writing, mystery_colour,
 };
 pub use walking::{Ending, Grid, Occupied, Pace, Rules, Search, Status, StatusRecord, Unit};

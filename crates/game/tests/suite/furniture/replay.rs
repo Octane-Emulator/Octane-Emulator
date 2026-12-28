@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
-use polaris_game::furniture::{Kind, Mount, Owner, WallPlace};
+use polaris_game::furniture::{Drawing, Kind, Mount, Owner, WallPlace};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
     Arrangement, Arrival, Client, Command, Definition, Departure, Direction, Ears, Entry, Item,
@@ -127,7 +127,10 @@ struct Pages(Arc<Mutex<Vec<Entry>>>);
 
 impl Ledger for Pages {
     fn enter(&self, entry: Entry) {
-        self.0.lock().unwrap().push(entry);
+        // What counts for somebody has tests of its own.
+        if !matches!(entry, Entry::Feat(_) | Entry::Strove(..)) {
+            self.0.lock().unwrap().push(entry);
+        }
     }
 }
 
@@ -177,16 +180,24 @@ impl Stage {
         ];
         for (who, (ear, rights)) in ears.iter().zip(rights).enumerate() {
             room.apply(Command::Enter(Box::new(Arrival {
+                by: None,
                 visit: visit(who),
                 profile: profile(who),
                 rights,
                 presence: Presence::default(),
                 ears: Ears::default(),
                 words: polaris_game::room::pet::Words::default(),
+                keys: polaris_game::Keys::default(),
                 wired: polaris_game::WiredPass::default(),
+                understands: polaris_game::Understanding::default(),
+                pocket: Arc::default(),
+                muted_until: 0,
                 effect: 0,
+                effect_for: 0,
                 pace: Pace::Walk,
                 welcome: Vec::new(),
+                afterword: Vec::new(),
+                poll: None,
                 client: ear.clone(),
             })));
         }
@@ -238,6 +249,7 @@ fn profile(who: usize) -> Profile {
         name_style: NameStyle::default(),
         favourite_group: None,
         group_role: GroupRole::None,
+        groups: Vec::new(),
         achievement_score: 0,
         badge_rank: None,
     }
@@ -268,6 +280,7 @@ fn definition(line: &str) -> Definition {
         id: id.parse().unwrap(),
         sprite: sprite.parse().unwrap(),
         name: (*name).to_owned(),
+        title: String::new(),
         mount: if *mount == "S" {
             Mount::Floor
         } else {
@@ -281,8 +294,11 @@ fn definition(line: &str) -> Definition {
         allows_walking: allows(1),
         allows_sitting: allows(2),
         allows_lying: allows(3),
+        is_invisible: false,
         states: states.parse().unwrap(),
         kind: Kind::of(kind, name, name),
+        service: polaris_game::furniture::Service::default(),
+        drawing: Drawing::default(),
     }
 }
 
@@ -316,6 +332,13 @@ fn act(stage: &mut Stage, catalogue: &HashMap<&str, Arc<Definition>>, line: &str
                 limited: None,
                 rented_for: -1,
                 allows_underpass: false,
+                stage: polaris_game::furniture::Stage::default(),
+                leads_to: None,
+                crest: None,
+                colour: None,
+                video: None,
+                growth: None,
+                chest: None,
             };
             let placement = if let [x, y, rotation] = spot
                 && !x.starts_with(':')

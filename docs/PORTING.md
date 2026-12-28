@@ -1,0 +1,84 @@
+# How far the port is
+
+Written by `.claude/skills/port-feature/coverage.py` from the emulator's own list of handlers. Do
+not edit it by hand.
+
+A header that is read here is not always a feature that is finished: what a subject leaves out is
+under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
+for, such as wired, games and what happens by the clock.
+
+**453 of 719** headers a client may send are read.
+
+| Subject | Read | Of | Still to do |
+|---|---:|---:|---|
+| rooms/items | 53 | 55 | PressKeybind, RoomPickupChooser |
+| wired | 18 | 49 | WiredAddonShareSynchronize, WiredApplySetConditions, WiredArrayInspectionRequest, WiredArrayInspectionUpdate, WiredErrorLogsClear, WiredErrorLogsRequest and 25 more |
+| users | 12 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 27 more |
+| housekeeping | 34 | 34 |  |
+| guilds | 32 | 33 | GetUserGuildBadgesMessage |
+| modtool | 33 | 33 |  |
+| catalog | 25 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer |
+| navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
+| rooms/users | 19 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserGiveRespect, RoomUserSign and 1 more |
+| friends | 24 | 25 | RequestFriends |
+| rooms | 22 | 25 | RequestRoomWordFilter, RoomStaffPick, RoomWordFilterModify |
+| collectibles | 23 | 23 |  |
+| rooms/pets | 14 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, PetSupplement, PetSupplement, StopBreeding and 1 more |
+| catalog/marketplace | 17 | 17 |  |
+| catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
+| hotelview | 1 | 14 | GetIsBadgeRequestFulfilled, HotelViewClaimBadge, HotelViewData, HotelViewLandingRequest, HotelViewLandingResetVotes, HotelViewLandingSave and 7 more |
+| quests | 14 | 14 |  |
+| guilds/forums | 12 | 12 |  |
+| guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
+| inventory | 6 | 10 | RequestInventoryBadgeDelete, RequestInventoryItemsDelete, UnseenResetCategory, UnseenResetItems |
+| furnieditor | 0 | 9 | FurniEditorBySprite, FurniEditorDelete, FurniEditorDetail, FurniEditorImportText, FurniEditorInteractions, FurniEditorRevertFurnidata and 3 more |
+| trading | 9 | 9 |  |
+| gamecenter | 0 | 8 | GameCenter, GameCenterCheckDirectoryStatus, GameCenterJoinGame, GameCenterLeaveGame, GameCenterLoadGame, GameCenterRequestAccountStatus and 2 more |
+| habbicons | 0 | 8 | HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest, HabbiconRequest and 2 more |
+| rooms/competition | 0 | 8 | CompetitionRoomsSearch, ForwardToACompetitionRoom, ForwardToASubmittableRoom, ForwardToRandomCompetitionRoom, GetIsUserPartOfCompetition, RoomCompetitionInit and 2 more |
+| catalog/catalogadmin/studio | 0 | 7 | CatalogStudioDocumentApply, CatalogStudioDocumentDryRun, CatalogStudioExport, CatalogStudioLoadHistory, CatalogStudioOpenSession, CatalogStudioUndo and 1 more |
+| communitygoals | 0 | 7 | CommunityGoalVote, GetCommunityGoalEarnedPrizes, GetCommunityGoalHallOfFame, HotelViewConcurrentUsersButton, HotelViewRequestCommunityGoal, HotelViewRequestConcurrentUsers and 1 more |
+| handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |
+| quests/admin | 7 | 7 |  |
+| rooms/bots | 5 | 7 | BotDialogueChoose, BotDialogueOpen |
+| soundboard | 7 | 7 |  |
+| camera | 6 | 6 |  |
+| inventory/prefixes | 0 | 6 | DeletePrefix, PurchaseCatalogPrefix, PurchasePrefix, RequestUserPrefixes, SetActivePrefix, SetDisplayOrder |
+| crafting | 5 | 5 |  |
+| rooms/items/jukebox | 5 | 5 |  |
+| wheel | 5 | 5 |  |
+| catalog/recycler | 4 | 4 |  |
+| helper | 4 | 4 |  |
+| mentions | 0 | 4 | DeleteMention, MarkMentionsRead, RequestMentions, RequestMentionsPage |
+| rooms/promotions | 0 | 4 | BuyRoomPromotion, CancelRoomPromotion, RequestPromotionRooms, UpdateRoomPromotion |
+| traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |
+| wiredofficial | 0 | 4 | CinematicSpeechCompleted, GetWiredGroups, SkipCameraControl, WiredContextMenuClick |
+| wiredui | 0 | 4 | WiredUIClose, WiredUIGetConfiguration, WiredUIInput, WiredUIUpdateConfiguration |
+| earnings | 0 | 3 | ClaimAllEarningsRewards, ClaimEarningsReward, RequestEarningsCenter |
+| floorplaneditor | 0 | 3 | FloorPlanEditorRequestBlockedTiles, FloorPlanEditorRequestDoorSettings, FloorPlanEditorSave |
+| guardians | 0 | 3 | GuardianAcceptRequest, GuardianNoUpdatesWanted, GuardianVote |
+| inventory/nickicons | 0 | 3 | PurchaseNickIcon, RequestUserNickIcons, SetActiveNickIcon |
+| inventory/pets | 1 | 3 | GetPetRetirementPrice, RetirePet |
+| polls | 3 | 3 |  |
+| rooms/items/rentable | 3 | 3 |  |
+| rooms/items/rentablespace | 3 | 3 |  |
+| rooms/items/youtube | 3 | 3 |  |
+| rooms/youtube | 0 | 3 | YouTubeRoomPlay, YouTubeRoomSettings, YouTubeRoomWatching |
+| unknown | 2 | 3 | UnknownEvent1 |
+| ambassadors | 0 | 2 | AmbassadorAlertCommand, AmbassadorVisitCommand |
+| catalog/specialitems | 0 | 2 | ClaimFreeProduct, RequestHasClaimedProduct |
+| discord | 0 | 2 | GetDiscordPreferences, UpdateDiscordPreferences |
+| events/calendar | 0 | 2 | AdventCalendarForceOpen, AdventCalendarOpenDay |
+| hotelway | 0 | 2 | GetQuizQuestions, PostQuizAnswers |
+| inventory/furni | 0 | 2 | GetFurniRooms, PickUpFurniFromRoom |
+| rooms/raidprotection | 0 | 2 | GetRaidProtectionSettings, SaveRaidProtectionSettings |
+| translation | 0 | 2 | TranslationLanguagesRequest, TranslationTextRequest |
+| users/namechange | 0 | 2 | BuyNameChange, GetNameChangeOffer |
+| achievements | 1 | 1 |  |
+| hotlooks | 0 | 1 | GetHotLooks |
+| notifications | 0 | 1 | ActivateNotifications |
+| plugins | 0 | 1 | PluginChannelAction |
+| rarevalues | 0 | 1 | RequestRareValues |
+| rooms/items/lovelock | 1 | 1 |  |
+| selfdonation | 0 | 1 | SelfDonation |
+| users/firstlogin | 0 | 1 | FirstLoginSetupChoose |

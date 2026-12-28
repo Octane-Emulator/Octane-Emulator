@@ -7,12 +7,13 @@ The existing client and the existing database are fixed points: this has to spea
 byte for byte, and read the same schema. Nothing here is a redesign of the game — it is the same
 hotel with a different engine underneath.
 
-> **Status: early.** The existing client logs in with its ticket, goes to a room of the existing
+> **Status: early.** Somebody logs in or makes an account on the existing client's page, comes in with the ticket, goes to a room of the existing
 > database, and walks about in it with everybody else who is there. Rooms have their furniture, and
 > people put theirs down, move it, use it and take it back. They talk, shout and whisper to each other,
-> and 63 of the `:commands` do what they do in the existing hotel. Bots stroll about, serve drinks and tell
+> and 72 of the `:commands` do what they do in the existing hotel. Bots stroll about, serve drinks and tell
 > who has called. Pets do as they are told, or not, and get hungry, tired and bored. Rooms do things
-> by themselves with the first 41 wired boxes. The rest of those and of the hotel come next.
+> by themselves with the first 189 wired boxes. The rest of those and of the hotel come next:
+> [`docs/STATUS.md`](docs/STATUS.md) says what is done and what is not.
 
 ## What is here
 
@@ -20,20 +21,22 @@ hotel with a different engine underneath.
 |---|---|---|
 | [`polaris-protocol`](crates/protocol) | Frame codec, packet body reader and writer, headers | Complete — 45 tests, byte-exact against the Java |
 | [`polaris-runtime`](crates/runtime) | Shard workers, exclusive room ownership, the tick loop | Rooms complete — 20 tests |
-| [`polaris-net`](crates/net) | WebSocket transport, policy probe, rate limiting, keepalive | Complete — 63 tests, 22 against real sockets; TLS not yet |
+| [`polaris-net`](crates/net) | WebSocket transport, web requests, policy probe, rate limiting, keepalive | Complete — 70 tests, 27 against real sockets; TLS not yet |
 | [`polaris-session`](crates/session) | Per-visitor limits, login throttling, handshake rules | Complete — 39 tests |
 | [`polaris-persistence`](crates/persistence) | Schema migrations and the MariaDB pool | Complete — 40 tests, 8 against a real MariaDB in CI |
-| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 307 tests, held to the emulator's own classes |
-| [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java; not joined to the hotel yet |
-| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, going to rooms, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 274 tests, 123 over real connections and 40 against a real MariaDB in CI |
+| [`polaris-game`](crates/game) | The room: its floor, who walks on it, and what the clients are told | Floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired complete — 983 tests, held to the emulator's own classes |
+| [`polaris-badge`](crates/badge) | Guild badges: reading their codes and drawing them | Drawing complete — 8 tests, pixel-exact against the Java |
+| [`polaris-photo`](crates/photo) | Photos: what a client says there is to see, and the picture of it | Complete — 17 tests, point for point what the Java draws |
+| [`polaris-server`](crates/server) | The hotel: all of the above joined up, and the program that runs it | Logging in, making an account and changing it on a web page, a mailed link for a forgotten password, going to rooms, finding them in the navigator, making, setting and deleting them, rights, kicks, bans and mutes, the doorbell and the queue, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel and the staff's own window for that, walking, furniture, chat, bots, pets, the first wired and the first commands complete — 1344 tests, 623 over real connections and 246 against a real MariaDB in CI |
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before touching anything: it records the wire
 contracts taken from the reference implementation, the ownership model the rest of the rewrite
-depends on, and why the core was built first.
+depends on, and why the core was built first. [`docs/PORTING.md`](docs/PORTING.md) counts how much of
+what a client may ask is read here so far.
 
 ## Build and test
 
-Needs a stable Rust toolchain (1.88 or newer; `rust-toolchain.toml` pins the channel).
+Needs a stable Rust toolchain (1.88 or newer; `rust-toolchain.toml` pins the channel) and a C compiler, for TLS.
 
 ```bash
 cargo test
@@ -58,15 +61,20 @@ width mistakes.
 
 ## Running it
 
-It needs the database of a hotel that the Java emulator has brought up to date, and takes its settings
-from there.
+It needs the database of a hotel that the Java emulator has brought up to date. Copy the example, fill in
+where that database is, and start:
 
 ```bash
-POLARIS_DB_USER=polaris POLARIS_DB_PASSWORD=... POLARIS_DB_NAME=polaris cargo run --release
+cp example/config.ini config.ini
 ```
 
-`POLARIS_DB_HOST`, `POLARIS_DB_PORT` and `POLARIS_BIND` say where the database is and what address to
-listen on; `RUST_LOG=debug` says more of what goes on. Do not run it over a database the Java emulator is
+```bash
+cargo run --release
+```
+
+Or double-click `target/release/polaris.exe`. Its window takes a few commands, `help` among them, and stays open
+when something is wrong. [`example/`](example/README.md) says what each setting is and which goes first. The emulator's own
+`config.ini` works as well. Do not run it over a database the Java emulator is
 running on: on starting it marks everybody as offline.
 
 ## Checking fidelity against the Java
@@ -103,8 +111,10 @@ crates/
     bot/         whose bots there are, and what may be made of them
     pet/         whose pets there are, and what every kind of animal is like
     chat/        what may be said, how much of it, and in which bubble
+    navigator/   how rooms are sorted, shown and found
     command/     what can be typed with a colon in front, and how it is read
     store/       what is asked of the database, and who goes and asks
+example/         a config.ini to begin with
 database/        the hotel's own tables, which the server does not use yet, and the way to them
 docs/            the design, and the contracts read out of the Java
 ```

@@ -1,0 +1,1541 @@
+//! Rooms where wired goes off, played again.
+//!
+//! `tests/golden/wired_moves.txt` is what happened in rooms of the emulator, running, while two people
+//! walked about and clicked furniture that set boxes off. It begins with the furniture there is:
+//!
+//! - `furniture`: its number, its behaviour, its width, length and height, whether things can be put on it,
+//!   people can walk on it, sit on it and lie in it, and how many states it has. The ways it can face may
+//!   come last, or `-` if they are not known.
+//!
+//! Each room then has these lines:
+//!
+//! - `room`: its number, its floor and the row its door is in;
+//! - `item`: a piece in it, with its number, what it is, where it lies and how high, which way it faces and
+//!   its state, or `-` if it has none;
+//! - `box`: a box, with its behaviour, where it lies, and what it is set to as the database has it;
+//! - `bot`: the square and the height a bot stands at that goes nowhere by itself;
+//! - `>`: what somebody does, who is the owner of the room if their number is `0`. The bot has number `2`.
+//!   So many cycles follow a walk as its last number says, and one follows a click;
+//! - `*`: what everybody is told of it, and `+` what they are told in the cycle after a click. Squares and
+//!   people are put together, each with what was said of it last. Furniture that slides has, one after the
+//!   other: the sort, the square it is moved from and the one it is moved to, the heights, its number, the
+//!   way it faces, how long it takes, how long it has been on its way, and what it moves along with.
+//!   Somebody who goes along with it has their number with a `u`, how they move, the way their body and their
+//!   head face, and how long it takes;
+//! - `=`: a piece that is not as it was before, with its square, its height, its direction and its state.
+//!
+//! `tests/golden/wired_throws.txt` is the same with boxes that move furniture together, along curves and
+//! through the air, and with furniture of which it is known which ways it can face. The client of the first
+//! person there understands all of it, and that of the second only what furniture does. Besides it has:
+//!
+//! - `* 5110`: what is about to move otherwise than usual. It says whether it is people, the shape of the way,
+//!   how much of that there is, how many squares further it is seen to go, and who or what it is.
+//!   Somebody who turns has the sort `3`, their number and the way their head and their body face.
+//!
+//! `tests/golden/wired_finds.txt` is of selectors and signals. Two antennas are in every room, `80` and `81`,
+//! and other lines say what is told there:
+//!
+//! - `> use`: somebody touches an antenna;
+//! - `0 2704` and `1 2704`: a message that one of the two reads, whose it is, and the message;
+//! - `* 1453`: the state of each piece that got another one, boxes that light up or go out included. Of an
+//!   antenna there is nothing else, for nobody keeps its state when a signal goes through it.
+//!
+//! `tests/golden/wired_pushes.txt` is of what is done with people. What was told before anybody did anything is
+//! left out there. The messages are written as those above, and besides them there is:
+//!
+//! - `* 1167`: the effect somebody has on them from now on, and how long it takes to show;
+//! - the pieces `90` and `91`, which another box toggles whenever somebody walks onto something, or off it.
+//!
+//! `tests/golden/wired_values.txt` is of variables, with the messages and states of the one before it:
+//!
+//! - `list`: in some of the rooms, what the client of the owner is told of all variables there are before anybody
+//!   does anything, byte by byte, when it knows of none;
+//! - `~`: what a variable is for something from now on, if it is one that is remembered. It says which box
+//!   makes it, for whom or what, its number or `-` if none goes with it, and at which second it was got and
+//!   changed last, or `gone`. The room has always had what it has, and `0` is written there.
+//!
+//! `tests/golden/wired_facts.txt` is of what there is to know of everything without a box having made a variable of
+//! it, and of what else goes by variables: what is found by them, what falls, and how far and how high things
+//! go. It has all the lines of the one before it and of the one about people, and besides them:
+//!
+//! - `person`: somebody's number, whether they are `M` or `F`, their score, whether they are in the club, and
+//!   their favourite group;
+//! - `* 1453`: the states that are told together, packet by packet, and `* 2376` one that is told by itself;
+//! - `* 3207`: a piece that slides the way things on a roller do, with its number, both squares and both
+//!   heights;
+//! - `* 1474`: what somebody holds from now on.
+//!
+//! `tests/golden/wired_phrases.txt` is of what messages have written into them, of what is caught of what people
+//! say, and of what is worked out of variables. It has the lines of the one about variables, and besides them:
+//!
+//! - `> say`: somebody says something, which is the rest of the line. One cycle follows.
+//!
+//! `tests/golden/wired_posts.txt` is the same with stacks that send things through Links and others that something
+//! comes out of one for. The Link `93` hears itself, so that all of it comes back to the room it was sent in, and
+//! nothing hears the Link `94`. What has gone through a Link comes out once the room is done with what it was doing,
+//! and before anybody does anything else.
+//!
+//! `tests/golden/wired_commons.txt` is the same with rooms that go by the variables and texts of another. Nobody is
+//! there, and what it offers is written down before everything else:
+//!
+//! - `there`: a box of the other room, with the number of that, and the rest as with `box`;
+//! - `has`: what somebody has of a variable there, or the room itself if their number is `0`, written as after `~`;
+//! - `> share`: the other room has given a variable to somebody or the room, or has taken it away. It says which, whose
+//!   it is and what it is for them now, whether they have got it, whether its number is greater (`1`), less (`2`) or
+//!   the same (`3`), and what that was before.
+//!
+//! What such a variable is after `~` is what the room takes it for that goes by the other.
+//!
+//! `tests/golden/wired_lists.txt` is the same with rooms that keep tables of numbers. What is in one is after `~` how many
+//! rows it has, or `-` if each has a place of its own, and then every row: its place, and the numbers in it by the columns
+//! as they are laid out.
+//!
+//! `tests/golden/wired_gauges.txt` is the same with rooms where variables go by other names, and are shown beside whoever has
+//! them. What is not as it was before of what somebody's client shows is after `^`, with whose client that is: what `face:`
+//! an extra has, or by the extra, the variable, whether a person or a piece has it and which, its number, what it goes from
+//! and to if that is said of it, and the words that go with it. There is one more thing to do in them:
+//!
+//! - `> pick`: the owner picks up a box. One cycle follows.
+//!
+//! `tests/golden/wired_casts.txt` is the same with rooms where boxes have bots and a pet do something, or wait for a bot to
+//! get somewhere. The bots have the numbers from `2` on. Besides the lines of those before it there is:
+//!
+//! - `resident`: a bot, with its number in the hotel, its name, whose it is, its square and its height;
+//! - `pet`: the pet, with its number, its name, its square and its height, and `^ pet` the square it has set out for or is on
+//!   when that is another than before. What else it does is its own affair;
+//! - `* 1446`, `* 1036` and `* 2704`: a line that is said, shouted or whispered, by whom, how wide its bubble is, whether
+//!   that says who it is, and the line. What the second person hears of it is after a `1`;
+//! - `* 2233` and `* 1631`: the dance somebody does from now on, and a gesture;
+//! - `* 374`: a bot that looks different now, with its name and what it wears.
+//!
+//! In which order several people are moved at once the emulator leaves to chance. Those that follow each other are
+//! put in the order of their numbers in that one before they are compared.
+//!
+//! What chance decides is not in them: the emulator did everything several times, and a room ends where one
+//! of them came out differently. Nor does anybody make for the square the bot is on.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
+use std::sync::{Arc, Mutex};
+
+use jiff::tz::TimeZone;
+use polaris_game::furniture::wired::{
+    BoxKind, Held, Holder, Moments, Offer, Rows, Setup, SharedId, Table,
+};
+use polaris_game::furniture::{Drawing, Facings, FloorItem, Kind, Mount, Nature, Owner, Spot};
+use polaris_game::room::bot::{Bot, Lodger};
+use polaris_game::room::chat::{Emotion, Line, Voice};
+use polaris_game::room::pet::{Lodging, Needs, Pet, Words};
+use polaris_game::room::profile::{Gender, GroupRole, Profile};
+use polaris_game::{
+    Arrangement, Arrival, Client, Command, Definition, Delivery, Departure, Direction, Ears, Entry,
+    Item, ItemId, Keeper, Keys, Layout, Ledger, Loan, Pace, Pocket, Position, Presence, Rights,
+    Room, Rules, Settings, SharedNews, TableEntry, Told, Understanding, VariableEntry, VisitId,
+    WiredCommand, WiredPass, WiredRules,
+};
+use polaris_protocol::{Packet, PacketReader};
+use polaris_runtime::{Room as _, RoomId, Tick};
+use polaris_server::account::Account;
+use polaris_server::sample;
+use polaris_server::wired::stored;
+
+use crate::screen::{self, Screen};
+
+const MOVES: &str = include_str!("../golden/wired_moves.txt");
+const THROWS: &str = include_str!("../golden/wired_throws.txt");
+const FINDS: &str = include_str!("../golden/wired_finds.txt");
+const VALUES: &str = include_str!("../golden/wired_values.txt");
+const PHRASES: &str = include_str!("../golden/wired_phrases.txt");
+const POSTS: &str = include_str!("../golden/wired_posts.txt");
+const COMMONS: &str = include_str!("../golden/wired_commons.txt");
+const LISTS: &str = include_str!("../golden/wired_lists.txt");
+const CASTS: &str = include_str!("../golden/wired_casts.txt");
+const GAUGES: &str = include_str!("../golden/wired_gauges.txt");
+const FACTS: &str = include_str!("../golden/wired_facts.txt");
+const PUSHES: &str = include_str!("../golden/wired_pushes.txt");
+
+/// The names of the two who walk about.
+const NAMES: [&str; 2] = ["Prova", "Altra"];
+
+/// When a room with variables opened, in seconds since 1970.
+const OPENED: i64 = 1_800_000_000;
+
+/// How many clicks of one person the emulator takes in a second. All of a room took it less than that.
+const CLICKS: usize = 5;
+
+/// What a recording is of, and has written down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Subject {
+    /// Where furniture goes.
+    Moves,
+    /// What messages are read, and which states furniture gets.
+    States,
+    /// Where people and furniture go, and what people read.
+    People,
+    /// The same as with states, and what variables are for whoever has them.
+    Values,
+    /// All of it together.
+    Facts,
+    /// The same, with what bots say and do where they do it.
+    Casts,
+}
+
+impl Subject {
+    /// Whether each packet with states is written down by itself, and not the last state of each piece.
+    const fn keeps_states_apart(self) -> bool {
+        matches!(self, Self::Facts | Self::Casts)
+    }
+}
+
+/// What somebody has heard: of each square and each person the last, and of furniture everything.
+#[derive(Debug, Default)]
+struct Heard {
+    squares: BTreeMap<String, String>,
+    people: BTreeMap<i32, String>,
+    /// What has moved or is about to, packet by packet.
+    moves: Vec<String>,
+    /// The states that furniture has got.
+    states: BTreeMap<i32, String>,
+    messages: Vec<String>,
+    /// What was told of the variables there are.
+    list: Listing,
+    /// What their client shows beside people and furniture.
+    screen: Screen,
+    /// Whether there is a bot, which was in the room before anybody and so has the first number.
+    has_bot: bool,
+    /// How many there are, and how many pets.
+    bots: i32,
+    pets: i32,
+    /// The square a pet is on, or that it is stepping onto.
+    pet_at: String,
+    /// What it is written down for.
+    subject: Option<Subject>,
+}
+
+/// The variables a client is told of, which may come in several packets.
+#[derive(Debug, Default)]
+struct Listing {
+    /// The number that all of them have together.
+    digest: Vec<u8>,
+    count: u32,
+    /// Each of them, byte by byte.
+    all: Vec<u8>,
+}
+
+impl Listing {
+    fn note(&mut self, body: &[u8]) {
+        let (digest, rest) = body.split_at(4);
+        // Whether it is the last packet, and how many there are no more.
+        let (count, all) = rest[5..].split_at(4);
+        self.digest = digest.to_vec();
+        self.count += u32::from_be_bytes(count.try_into().unwrap());
+        self.all.extend(all);
+    }
+
+    /// The bytes of a packet that has all of them.
+    fn whole(&self) -> String {
+        let count = self.count.to_be_bytes();
+        let parts = [&*self.digest, &[1, 0, 0, 0, 0], &count, &self.all];
+        parts.concat().iter().fold(String::new(), |mut hex, byte| {
+            write!(hex, "{byte:02x}").unwrap();
+            hex
+        })
+    }
+}
+
+impl Heard {
+    /// The number the recording has for somebody.
+    fn number(&self, unit: i32) -> i32 {
+        if self.subject == Some(Subject::Casts) {
+            // The bots were there before the people, and come after them there.
+            return match unit - self.bots {
+                before if before < 0 => unit + 2,
+                pet if pet < self.pets => PET,
+                person => person - self.pets,
+            };
+        }
+        match (self.has_bot, unit) {
+            (true, 0) => 2,
+            (true, person) => person - 1,
+            (false, person) => person,
+        }
+    }
+
+    fn keeps_states_apart(&self) -> bool {
+        self.subject.is_some_and(Subject::keeps_states_apart)
+    }
+
+    /// What somebody says, and how the bubble looks.
+    fn note_line(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        let who = self.number(body.read_i32().unwrap());
+        let text = body.read_string().unwrap().into_owned();
+        body.read_bytes(12).unwrap();
+        body.read_string().unwrap();
+        body.read_i32().unwrap();
+        for _ in 0..7 {
+            body.read_string().unwrap();
+        }
+        let width = body.read_i32().unwrap();
+        let is_anonymous = i32::from(body.read_bool().unwrap());
+        body.read_i32().unwrap();
+        // What pets say is theirs to say.
+        if who != PET {
+            self.moves
+                .push(format!("{header} {who} {width} {is_anonymous} {text}"));
+        }
+    }
+
+    /// What a bot does, or somebody because of one.
+    fn note_cast(&mut self, header: u16, body: &mut PacketReader<'_>) {
+        match header {
+            1631 | 2233 => {
+                let who = self.number(body.read_i32().unwrap());
+                let what = body.read_i32().unwrap();
+                self.moves.push(format!("{header} {who} {what}"));
+            }
+            374 => {
+                body.read_bytes(8).unwrap();
+                let name = body.read_string().unwrap();
+                body.read_string().unwrap();
+                body.read_bytes(16).unwrap();
+                let figure = body.read_string().unwrap();
+                if !NAMES.contains(&&*name) {
+                    self.moves.push(format!("374 {name} {figure}"));
+                }
+                // Where they are is told of otherwise.
+                body.read_bytes(body.remaining()).unwrap();
+            }
+            _ => self.note_line(header, body),
+        }
+    }
+
+    fn note(&mut self, packet: &Packet) {
+        let (frame, _) = polaris_protocol::frame::decode(packet.frame())
+            .unwrap()
+            .unwrap();
+        let mut body = PacketReader::new(frame.body);
+        match packet.header().get() {
+            558 => {
+                for _ in 0..body.read_u8().unwrap() {
+                    let (x, y) = (body.read_u8().unwrap(), body.read_u8().unwrap());
+                    let height = body.read_i16().unwrap();
+                    self.squares
+                        .insert(format!("{x:02},{y:02}"), height.to_string());
+                }
+            }
+            header @ (374 | 1036 | 1446 | 1631 | 2233 | 2704)
+                if self.subject == Some(Subject::Casts) =>
+            {
+                self.note_cast(header, &mut body);
+            }
+            1640 => {
+                for _ in 0..body.read_i32().unwrap() {
+                    self.note_status(&mut body);
+                }
+            }
+            1167 => {
+                let who = self.number(body.read_i32().unwrap());
+                let [effect, wait] = [(); 2].map(|()| body.read_i32().unwrap());
+                self.moves.push(format!("1167 {who} {effect} {wait}"));
+            }
+            1474 => {
+                let who = self.number(body.read_i32().unwrap());
+                let what = body.read_i32().unwrap();
+                self.moves.push(format!("1474 {who} {what}"));
+            }
+            3207 => {
+                let way = [(); 4].map(|()| body.read_i32().unwrap().to_string());
+                assert_eq!(body.read_i32().unwrap(), 1, "one piece goes somewhere");
+                let id = body.read_i32().unwrap();
+                let heights = [(); 2].map(|()| body.read_string().unwrap().into_owned());
+                assert_eq!(body.read_i32().unwrap(), -1, "there is no roller");
+                let (way, heights) = (way.join(" "), heights.join(" "));
+                self.moves.push(format!("3207 {id} {way} {heights}"));
+            }
+            1453 => self.note_states(&mut body),
+            2376 => {
+                let [id, state] = [(); 2].map(|()| body.read_i32().unwrap());
+                if self.keeps_states_apart() {
+                    self.moves.push(format!("2376 {id} {state}"));
+                } else {
+                    self.states.insert(id, state.to_string());
+                }
+            }
+            header @ screen::FACES..=screen::READINGS_GONE => {
+                let mut screen = std::mem::take(&mut self.screen);
+                screen.note(header, &mut body, |unit| self.number(unit));
+                self.screen = screen;
+            }
+            2704 => {
+                let who = self.number(body.read_i32().unwrap());
+                let text = body.read_string().unwrap();
+                self.messages.push(format!("2704 {who} {text}"));
+                return;
+            }
+            2498 => {
+                self.list.note(frame.body);
+                return;
+            }
+            3776 => {
+                let id = body.read_i32().unwrap();
+                self.moves.push(format!("3776 {id}"));
+                // How it is comes after that, and is written down by itself.
+                return;
+            }
+            5110 => {
+                let count = body.read_i32().unwrap();
+                let ids: Vec<i32> = (0..count).map(|_| body.read_i32().unwrap()).collect();
+                let [shape, amount, beyond, kind] = [(); 4].map(|()| body.read_i32().unwrap());
+                let ids = ids.into_iter().map(|id| match kind {
+                    0 => id.to_string(),
+                    _ => format!("u{}", self.number(id)),
+                });
+                let ids = ids.collect::<Vec<_>>().join(",");
+                self.moves
+                    .push(format!("5110 {kind} {shape} {amount} {beyond} {ids}"));
+            }
+            3999 => {
+                let count = body.read_i32().unwrap();
+                let entries: Vec<String> = (0..count).map(|_| self.movement(&mut body)).collect();
+                self.moves.push(format!("3999 {}", entries.join(" ; ")));
+            }
+            _ => return,
+        }
+        assert_eq!(
+            body.remaining(),
+            0,
+            "there is more of {}",
+            packet.header().get()
+        );
+    }
+
+    /// Where somebody is, and what they do there.
+    fn note_status(&mut self, body: &mut PacketReader<'_>) {
+        let who = self.number(body.read_i32().unwrap());
+        let mut record = String::new();
+        for _ in 0..2 {
+            write!(record, "{} ", body.read_i32().unwrap()).unwrap();
+        }
+        write!(record, "{} ", body.read_string().unwrap()).unwrap();
+        for _ in 0..2 {
+            write!(record, "{} ", body.read_i32().unwrap()).unwrap();
+        }
+        let statuses = body.read_string().unwrap();
+        let mut statuses: Vec<&str> = statuses.split('/').filter(|s| !s.is_empty()).collect();
+        statuses.sort_unstable();
+        if who == PET {
+            let step = statuses.iter().find_map(|s| s.strip_prefix("mv "));
+            let at = step.map_or(record, |step| step.replace(',', " "));
+            let at: Vec<&str> = at.split(' ').take(2).collect();
+            self.pet_at = at.join(" ");
+            return;
+        }
+        self.people.insert(who, record + "/" + &statuses.join("/"));
+    }
+
+    /// The states of furniture that are told together.
+    fn note_states(&mut self, body: &mut PacketReader<'_>) {
+        for _ in 0..body.read_i32().unwrap() {
+            let id = body.read_i32().unwrap();
+            assert_eq!(body.read_i32().unwrap(), 0);
+            let state = body.read_string().unwrap();
+            let state = if state.is_empty() { "-" } else { &state };
+            self.states.insert(id, state.to_owned());
+        }
+        if self.keeps_states_apart() {
+            let states = std::mem::take(&mut self.states).into_iter();
+            let states: Vec<_> = states.map(|(id, state)| format!("{id},{state}")).collect();
+            self.moves.push(format!("1453 {}", states.join(" ")));
+        }
+    }
+
+    /// One of the movements in a packet of them.
+    fn movement(&self, body: &mut PacketReader<'_>) -> String {
+        let sort = body.read_i32().unwrap();
+        let mut entry = vec![sort.to_string()];
+        if sort == 3 {
+            entry.push(self.number(body.read_i32().unwrap()).to_string());
+            entry.extend([(); 2].map(|()| body.read_i32().unwrap().to_string()));
+            return entry.join(" ");
+        }
+        entry.extend([(); 4].map(|()| body.read_i32().unwrap().to_string()));
+        entry.extend([(); 2].map(|()| body.read_string().unwrap().into_owned()));
+        let is_somebody = sort == 0;
+        if is_somebody {
+            let who = self.number(body.read_i32().unwrap());
+            entry.push(format!("u{who}"));
+        }
+        for _ in 0..if is_somebody { 4 } else { 6 } {
+            entry.push(body.read_i32().unwrap().to_string());
+        }
+        // What goes along with somebody ends with a one and who they are.
+        if let [.., along, with] = entry.as_mut_slice()
+            && !is_somebody
+            && along == "1"
+        {
+            *with = self.number(with.parse().unwrap()).to_string();
+        }
+        entry.join(" ")
+    }
+
+    /// The lines of the recording that say the same.
+    fn lines(self, sign: char, subject: Subject) -> Vec<String> {
+        let together = |header: &str, parts: Vec<String>, between: &str| {
+            let all = parts.join(between);
+            (!all.is_empty()).then(|| format!("{sign} {header} {all}"))
+        };
+        let squares = self.squares.iter();
+        let squares = squares.map(|(at, height)| format!("{at},{height}"));
+        let people = self.people.iter();
+        let people = people.map(|(who, record)| format!("{who} {record}"));
+        let states = self.states.iter();
+        let states = states.map(|(id, state)| format!("{id},{state}"));
+        let moves = self.moves.iter().map(|said| format!("{sign} {said}"));
+        let mut lines: Vec<String> = moves.collect();
+        match subject {
+            Subject::Moves | Subject::People | Subject::Facts | Subject::Casts => {
+                lines.extend(together("558", squares.collect(), " "));
+            }
+            Subject::States | Subject::Values => {
+                lines.extend(together("1453", states.collect(), " "));
+            }
+        }
+        lines.extend(together("1640", people.collect(), " ; "));
+        lines
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+struct Ear(Arc<Mutex<Heard>>);
+
+impl Client for Ear {
+    fn send(&self, packet: &Packet) {
+        self.0.lock().unwrap().note(packet);
+    }
+
+    fn left(self, why: Departure) {
+        panic!("somebody left: {why:?}");
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+struct Pages(Arc<Mutex<Vec<Entry>>>);
+
+impl Ledger for Pages {
+    fn enter(&self, entry: Entry) {
+        self.0.lock().unwrap().push(entry);
+    }
+}
+
+/// The furniture the recording begins with.
+fn definition(words: &[&str]) -> Definition {
+    let [
+        id,
+        behaviour,
+        width,
+        length,
+        height,
+        allows,
+        states,
+        ways @ ..,
+    ] = words
+    else {
+        panic!("not furniture: {words:?}");
+    };
+    let ways = ways.iter().flat_map(|ways| ways.split(','));
+    let ways = ways.filter_map(|way| way.parse().ok());
+    let facings = Facings::new(ways.map(Direction::from_rotation), None);
+    let allows = |what: usize| allows.as_bytes().get(what) == Some(&b'1');
+    Definition {
+        id: id.parse().unwrap(),
+        sprite: 1,
+        name: "piece".to_owned(),
+        title: format!("piece{id}"),
+        mount: Mount::Floor,
+        width: width.parse().unwrap(),
+        length: length.parse().unwrap(),
+        height: height.parse().unwrap(),
+        heights: vec![0.0],
+        allows_stacking: allows(0),
+        allows_walking: allows(1),
+        allows_sitting: allows(2),
+        allows_lying: allows(3),
+        is_invisible: false,
+        states: states.parse().unwrap(),
+        kind: Kind::of(behaviour, "", ""),
+        service: polaris_game::furniture::Service::default(),
+        drawing: Drawing::of(facings),
+    }
+}
+
+fn piece(id: &str, definition: &Arc<Definition>, place: [&str; 4], state: &str) -> FloorItem {
+    let [x, y, z, rotation] = place;
+    FloorItem {
+        item: Item {
+            id: ItemId::new(id.parse().unwrap()),
+            definition: Arc::clone(definition),
+            owner: Owner {
+                id: 2,
+                name: "Prova".into(),
+            },
+            state: if state == "-" { "" } else { state }.to_owned(),
+            limited: None,
+            rented_for: -1,
+            allows_underpass: false,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
+            crest: None,
+            colour: None,
+            video: None,
+            growth: None,
+            chest: None,
+        },
+        position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+        rotation: Direction::from_rotation(rotation.parse().unwrap()),
+        z: z.parse().unwrap(),
+    }
+}
+
+/// A piece the way the recording writes it down.
+fn in_words(position: Position, z: f64, rotation: Direction, state: &str) -> String {
+    let state = if state.is_empty() { "-" } else { state };
+    let Position { x, y } = position;
+    format!("{x} {y} {z:?} {} {state}", rotation.rotation())
+}
+
+/// A room of the recording as it begins.
+struct Scene {
+    layout: Option<Layout>,
+    /// All that lies in it, boxes included.
+    floor: Vec<FloorItem>,
+    /// What the boxes are set to.
+    boxes: Vec<(ItemId, BoxKind, &'static str)>,
+    bots: Vec<Lodger>,
+    pets: Vec<Lodging>,
+    /// The two who walk about.
+    persons: [Account; 2],
+    /// What the owner's client is told of variables, if that is written down.
+    list: Option<&'static str>,
+    /// The room that it goes by, if there is one.
+    other: Other,
+}
+
+/// What the room that another goes by has.
+#[derive(Default)]
+struct Other {
+    room: i32,
+    floor: Vec<FloorItem>,
+    boxes: Vec<(ItemId, BoxKind, &'static str)>,
+    held: Vec<(ItemId, Keeper, Held)>,
+}
+
+impl Other {
+    /// What a room is to know of it that has some of its variables be one of its own.
+    fn loan(&self, references: &[(ItemId, SharedId, Holder)]) -> Loan {
+        let arrangement = Arrangement::new(self.floor.clone(), [], false);
+        let setups = read_boxes(&self.boxes, &arrangement);
+        let ids = setups.keys().copied();
+        let offer = Offer::of((self.room, 2), ids, &arrangement, |id| setups.get(&id));
+        let held = self.held.iter();
+        let held = held.map(|&(item, keeper, held)| (self.shared(item), keeper, held));
+        Loan {
+            offers: vec![Arc::new(offer)],
+            variables: references.iter().map(|&(_, of, _)| of).collect(),
+            held: held.collect(),
+            tables: Vec::new(),
+        }
+    }
+
+    const fn shared(&self, item: ItemId) -> SharedId {
+        SharedId {
+            room: self.room,
+            item,
+        }
+    }
+}
+
+/// What boxes are set to that make something of what is written there.
+fn read_boxes(
+    boxes: &[(ItemId, BoxKind, &'static str)],
+    arrangement: &Arrangement,
+) -> BTreeMap<ItemId, Setup> {
+    let read = |&(id, kind, text): &(ItemId, BoxKind, &str)| {
+        Some((id, stored::read(kind, text, arrangement)?))
+    };
+    boxes.iter().filter_map(read).collect()
+}
+
+/// Whom a number is of that a recording has for what has a variable of the other room.
+fn keeper(number: &str) -> Keeper {
+    match number.parse().unwrap() {
+        0 => Keeper::Room,
+        id => Keeper::Somebody(id),
+    }
+}
+
+/// What the recording says something has of a variable: its number, and when it was got and changed.
+fn held(number: &str, since: &str, changed: &str) -> Held {
+    let at = |seconds: &str| i32::try_from(OPENED + seconds.parse::<i64>().unwrap()).unwrap();
+    Held {
+        number: number.parse().ok(),
+        since: if since == "0" { 0 } else { at(since) },
+        changed: at(changed),
+    }
+}
+
+/// A box as the recording has it.
+fn laid(id: &str, behaviour: &'static str, place: [&str; 3]) -> (BoxKind, FloorItem) {
+    let kind = Kind::of(behaviour, "", "");
+    let definition = Definition {
+        title: behaviour.to_owned(),
+        ..definition(&["30", behaviour, "1", "1", "0.5", "1100", "1"])
+    };
+    let [x, y, z] = place;
+    let laid = piece(id, &Arc::new(definition), [x, y, z, "0"], "0");
+    let Nature::Wired(Some(kind)) = kind.nature else {
+        panic!("no box: {behaviour}");
+    };
+    (kind, laid)
+}
+
+impl Scene {
+    fn read(catalogue: &HashMap<&str, Arc<Definition>>, lines: &[&'static str]) -> Self {
+        let mut scene = Self {
+            layout: None,
+            floor: Vec::new(),
+            boxes: Vec::new(),
+            bots: Vec::new(),
+            pets: Vec::new(),
+            persons: [sample::account(2), sample::account(3)],
+            list: None,
+            other: Other::default(),
+        };
+        for line in lines {
+            if let Some(line) = line.strip_prefix("there ") {
+                let words: Vec<&'static str> = line.splitn(7, ' ').collect();
+                let [room, id, behaviour, x, y, z, text] = *words else {
+                    panic!("no box: {line}");
+                };
+                let (kind, laid) = laid(id, behaviour, [x, y, z]);
+                scene.other.room = room.parse().unwrap();
+                scene.other.boxes.push((laid.item.id, kind, text));
+                scene.other.floor.push(laid);
+                continue;
+            }
+            let words: Vec<&'static str> = line.splitn(7, ' ').collect();
+            match *words {
+                ["room", _, map, door] => {
+                    let door = door.parse().unwrap();
+                    scene.layout =
+                        Some(Layout::parse(&map.replace('/', "\r"), 0, door, 2).unwrap());
+                }
+                ["item", id, what, x, y, z, rest] => {
+                    let (rotation, state) = rest.split_once(' ').unwrap();
+                    scene
+                        .floor
+                        .push(piece(id, &catalogue[what], [x, y, z, rotation], state));
+                }
+                ["person", who, gender, score, club, group] => {
+                    let person = &mut scene.persons[who.parse::<usize>().unwrap()];
+                    person.gender = match gender {
+                        "M" => Gender::Male,
+                        _ => Gender::Female,
+                    };
+                    person.achievement_score = score.parse().unwrap();
+                    person.club.until = club.parse().unwrap();
+                    assert_eq!(group, "0", "nobody has a favourite group");
+                }
+                ["has", item, who, number, since, changed] => {
+                    let item = ItemId::new(item.parse().unwrap());
+                    let held = held(number, since, changed);
+                    scene.other.held.push((item, keeper(who), held));
+                }
+                ["list", bytes] => scene.list = Some(bytes),
+                ["pet", id, name, x, y, z] => scene.pets.push(Lodging {
+                    pet: Pet {
+                        name: name.to_owned(),
+                        needs: Needs {
+                            happiness: 60,
+                            ..Needs::default()
+                        },
+                        ..sample::pet(id.parse().unwrap(), 2)
+                    },
+                    position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+                    height: z.parse().unwrap(),
+                    facing: Direction::East,
+                }),
+                ["resident", id, name, owner, x, y, z] => scene.bots.push(Lodger {
+                    bot: Bot {
+                        name: name.to_owned(),
+                        ..sample::bot(id.parse().unwrap(), owner.parse().unwrap())
+                    },
+                    position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+                    height: z.parse().unwrap(),
+                    facing: Direction::East,
+                }),
+                ["bot", x, y, z] => scene.bots.push(Lodger {
+                    bot: Bot {
+                        name: "bot".to_owned(),
+                        ..sample::bot(77, 2)
+                    },
+                    position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
+                    height: z.parse().unwrap(),
+                    facing: Direction::East,
+                }),
+                ["box", id, behaviour, x, y, z, text] => {
+                    let (kind, laid) = laid(id, behaviour, [x, y, z]);
+                    scene.boxes.push((laid.item.id, kind, text));
+                    scene.floor.push(laid);
+                }
+                _ => panic!("what is this: {line}"),
+            }
+        }
+        scene
+    }
+}
+
+/// A room of the recording, with both people in it.
+struct Stage {
+    room: Room<Ear>,
+    ears: [Ear; 2],
+    pages: Pages,
+    /// Where the pet was when that was written down last.
+    pet_was: String,
+    /// How every piece is, in the order they came in.
+    things: Vec<(i32, String)>,
+    /// How often either has clicked.
+    clicks: [usize; 2],
+    subject: Subject,
+    /// Which variables something has that are remembered, by the box that makes them.
+    held: BTreeMap<(ItemId, Keeper), String>,
+    /// What is written down of those that are tables.
+    written: BTreeMap<(ItemId, Keeper), Written>,
+    other: Other,
+    /// The boxes that have a variable of the other room be one of this, with whose that is.
+    references: Vec<(ItemId, SharedId, Holder)>,
+}
+
+/// What holds in every one of the rooms.
+fn settings() -> Settings {
+    Settings {
+        name: "m".to_owned(),
+        walking: Rules {
+            max_step_height: 1.1,
+            diagonals: true,
+            allow_walkthrough: false,
+            ..Rules::default()
+        },
+        leave_by_door: false,
+        idling: None,
+        owner: Owner {
+            id: 2,
+            name: NAMES[0].into(),
+        },
+        // Nobody puts down what they hold there.
+        hold_for: None,
+        wired: WiredRules {
+            zone: TimeZone::get("Europe/Amsterdam").unwrap(),
+            ..WiredRules::default()
+        },
+        ..Settings::default()
+    }
+}
+
+impl Stage {
+    fn set(
+        catalogue: &HashMap<&str, Arc<Definition>>,
+        lines: &[&'static str],
+        subject: Subject,
+    ) -> Self {
+        let Scene {
+            layout,
+            floor,
+            boxes,
+            bots,
+            pets,
+            persons,
+            list,
+            other,
+        } = Scene::read(catalogue, lines);
+
+        // Of an antenna and of a Link it is not written down which state they are left in, and of a box nothing.
+        let is_kept = |item: &&FloorItem| {
+            let nature = item.item.definition.kind.nature;
+            !matches!(nature, Nature::Antenna | Nature::Link | Nature::Wired(_))
+        };
+        let things = floor.iter().filter(is_kept).map(|item| {
+            let words = in_words(item.position, item.z, item.rotation, &item.item.state);
+            (item.item.id.get(), words)
+        });
+        let things = things.collect();
+        let arrangement = Arrangement::new(floor, [], false);
+        let setups = read_boxes(&boxes, &arrangement);
+        let references = setups.iter().filter_map(|(&id, setup)| match setup {
+            Setup::Reference(reference) => Some((id, reference.of, reference.made.of)),
+            _ => None,
+        });
+        let references: Vec<_> = references.collect();
+        let pages = Pages::default();
+        let room = Room::new(
+            RoomId::new(1),
+            layout.expect("a room has a floor"),
+            settings(),
+            arrangement,
+            pages.clone(),
+        );
+        let has_bot = !bots.is_empty() || subject == Subject::Casts;
+        let count = i32::try_from(bots.len()).unwrap();
+        let pet_count = i32::try_from(pets.len()).unwrap();
+        let pet_at = pets.first().map(|pet| pet.position);
+        let pet_at = pet_at.map_or(String::new(), |at| format!("{} {}", at.x, at.y));
+        let ear = || {
+            Ear(Arc::new(Mutex::new(Heard {
+                has_bot,
+                bots: count,
+                pets: pet_count,
+                pet_at: pet_at.clone(),
+                subject: Some(subject),
+                ..Heard::default()
+            })))
+        };
+        // The second cycle there is with a bot is not one the recording has the clock go on in.
+        let opened = OPENED * 1_000 - if has_bot { 500 } else { 0 };
+        let room = room
+            .with_wired(setups, Arc::default())
+            .with_variables([], opened)
+            .with_loan(other.loan(&references))
+            .with_bots(bots)
+            .with_pets(pets);
+        let mut stage = Self {
+            room,
+            ears: [ear(), ear()],
+            pages,
+            pet_was: pet_at,
+            things,
+            clicks: [0; 2],
+            subject,
+            held: BTreeMap::new(),
+            written: BTreeMap::new(),
+            other,
+            references,
+        };
+        let has: Vec<_> = stage.other.held.clone();
+        for (item, keeper, held) in has {
+            stage.hears(&VariableEntry::Kept(keeper, item, held));
+        }
+        let rights = [Rights::Owner, Rights::None];
+        for (who, (account, rights)) in persons.iter().zip(rights).enumerate() {
+            stage.enter(who, account, rights);
+        }
+        // One of the Links there is hears itself.
+        stage.apply(WiredCommand::ConnectLinks(2, vec![ItemId::new(LINK)]).into());
+        stage.come_to_rest(has_bot);
+        if let Some(list) = list {
+            let compare = WiredCommand::CompareVariables(visit(0), Vec::new()).into();
+            stage.room.apply(compare);
+            assert_eq!(stage.ears[0].0.lock().unwrap().list.whole(), list);
+        }
+        stage
+    }
+
+    /// What is remembered of a variable of the other room, by the boxes of this that have it be one here.
+    fn borrowed(&self, entry: &VariableEntry) -> Vec<((ItemId, Keeper), String)> {
+        let (keeper, item, words) = remembered(entry);
+        let of = (self.other.shared(item), holder(keeper));
+        let boxes = self.references.iter();
+        let boxes = boxes.filter(|&&(_, shared, holder)| (shared, holder) == of);
+        boxes
+            .map(|&(id, ..)| ((id, keeper), words.clone()))
+            .collect()
+    }
+
+    /// Something is so in the other room that nobody has done here.
+    fn hears(&mut self, entry: &VariableEntry) {
+        let borrowed = self.borrowed(entry);
+        self.held.extend(borrowed);
+    }
+
+    /// The other room says what has become of a variable.
+    fn share(&mut self, words: &[&str]) {
+        let [item, who, number, rest @ ..] = words else {
+            panic!("nothing is shared");
+        };
+        let (item, keeper) = (ItemId::new(item.parse().unwrap()), keeper(who));
+        let (entry, told, rest) = match rest {
+            [since, changed, rest @ ..] if *number != GONE => {
+                let held = held(number, since, changed);
+                let entry = VariableEntry::Kept(keeper, item, held);
+                (entry, Told::Kept(keeper, held), rest)
+            }
+            rest => (VariableEntry::Lost(keeper, item), Told::Lost(keeper), rest),
+        };
+        let [got, kind, before] = rest else {
+            panic!("it is not said what has become of it");
+        };
+        self.hears(&entry);
+        let now = number.parse().unwrap_or_default();
+        let is_lost = *number == GONE;
+        let moments = Moments::of(&[
+            (Moments::GOT, *got == "1"),
+            (Moments::LOST, is_lost && keeper != Keeper::Room),
+            (Moments::SET, *kind != "0"),
+            (Moments::RAISED, *kind == "1"),
+            (Moments::LOWERED, *kind == "2"),
+            (Moments::SAME, *kind == "3"),
+        ]);
+        let of = self.other.shared(item);
+        let became = Told::Became {
+            keeper,
+            moments,
+            numbers: (before.parse().unwrap(), now),
+        };
+        for what in [told, became] {
+            self.apply(WiredCommand::HearOf(SharedNews { of, what }, false).into());
+        }
+    }
+
+    /// Lets the time go by that does before anybody does anything.
+    fn come_to_rest(&mut self, has_bot: bool) {
+        // Where both have come in is told together with what is done first.
+        self.tick();
+        if has_bot {
+            // Two cycles go by there until it has settled, and what is told in them is not written down.
+            self.tick();
+            self.heard('*');
+        }
+        if matches!(
+            self.subject,
+            Subject::People | Subject::Values | Subject::Facts | Subject::Casts
+        ) {
+            self.heard('*');
+        }
+    }
+
+    /// Lets one of the two in. The client of the first understands more than that of the second.
+    fn enter(&mut self, who: usize, account: &Account, rights: Rights) {
+        self.room.apply(Command::Enter(Box::new(Arrival {
+            by: None,
+            visit: visit(who),
+            profile: Profile {
+                name: NAMES[who].to_owned(),
+                groups: if who == 0 { vec![5] } else { Vec::new() },
+                ..account.profile(GroupRole::None)
+            },
+            rights,
+            presence: Presence::default(),
+            ears: Ears::default(),
+            words: Words::default(),
+            keys: Keys {
+                is_in_club: account.is_in_club(0),
+                ..Keys::default()
+            },
+            wired: WiredPass {
+                may_look: who == 0,
+                ..WiredPass::default()
+            },
+            pocket: pocket(who),
+            understands: Understanding {
+                bends: true,
+                jumps: who == 0,
+            },
+            muted_until: 0,
+            effect: 0,
+            effect_for: 0,
+            pace: Pace::Walk,
+            welcome: Vec::new(),
+            afterword: Vec::new(),
+            poll: None,
+            client: self.ears[who].clone(),
+        })));
+    }
+
+    fn tick(&mut self) {
+        self.room.tick(Tick {
+            count: 0,
+            skipped: 0,
+        });
+        self.deliver();
+    }
+
+    /// Has somebody do something, and what comes of it that goes through a Link come out again.
+    fn apply(&mut self, command: Command<Ear>) {
+        self.room.apply(command);
+        self.deliver();
+    }
+
+    /// Has whatever has gone through a Link come out of it again, one after the other. The hotel would see to it.
+    fn deliver(&mut self) {
+        let is_sent = |entry: &Entry| matches!(entry, Entry::Sent(_));
+        loop {
+            let mut entries = self.pages.0.lock().unwrap();
+            let Some(place) = entries.iter().position(is_sent) else {
+                return;
+            };
+            let Entry::Sent(shipment) = entries.remove(place) else {
+                return;
+            };
+            drop(entries);
+            let delivery = Delivery {
+                link: shipment.link,
+                shipment,
+                from: 1,
+            };
+            self.room
+                .apply(WiredCommand::Deliver(Box::new(delivery)).into());
+        }
+    }
+
+    /// What has been told since this was last asked, in the words of the recording.
+    fn heard(&self, sign: char) -> Vec<String> {
+        let [mut heard, other] = self.ears.each_ref().map(|ear| {
+            let mut heard = ear.0.lock().unwrap();
+            let (has_bot, subject) = (heard.has_bot, heard.subject);
+            let (bots, pets) = (heard.bots, heard.pets);
+            let pet_at = heard.pet_at.clone();
+            let screen = std::mem::take(&mut heard.screen);
+            std::mem::replace(
+                &mut *heard,
+                Heard {
+                    screen,
+                    has_bot,
+                    bots,
+                    pets,
+                    pet_at,
+                    subject,
+                    ..Heard::default()
+                },
+            )
+        });
+        let of_people = |said: &&String| said.starts_with("5110 1");
+        let is_said = |said: &&String| {
+            let headers = ["1036 ", "1446 ", "2704 "];
+            headers.iter().any(|header| said.starts_with(header))
+        };
+        let of_both = heard.moves.iter().filter(|said| !is_said(said));
+        let understood: Vec<&String> = of_both.filter(|s| !of_people(s)).collect();
+        let (said, theirs): (Vec<&String>, Vec<&String>) = other.moves.iter().partition(is_said);
+        assert_eq!(understood, theirs);
+        assert_eq!(heard.states, other.states);
+        let mut lines = Vec::new();
+        let read = [std::mem::take(&mut heard.messages), other.messages];
+        let of_both = heard.lines(sign, self.subject);
+        if self.subject == Subject::Moves {
+            lines.extend(of_both);
+        } else {
+            let [first, second] = read;
+            lines.extend(first.iter().map(|said| format!("0 {said}")));
+            lines.extend(of_both);
+            lines.extend(second.iter().map(|said| format!("1 {said}")));
+            lines.extend(said.iter().map(|said| format!("1 {said}")));
+        }
+        lines
+    }
+
+    /// Does what a line says somebody did, and says what came of it.
+    fn act(&mut self, line: &str) -> Vec<String> {
+        let words: Vec<&str> = line.split(' ').collect();
+        let mut lines = match words.as_slice() {
+            ["walk", who, x, y, cycles] => {
+                let to = Position::new(x.parse().unwrap(), y.parse().unwrap());
+                let who = visit(who.parse().unwrap());
+                self.apply(Command::Walk(who, to));
+                (0..cycles.parse().unwrap()).for_each(|_| self.tick());
+                self.heard('*')
+            }
+            ["share", words @ ..] => {
+                self.share(words);
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
+            ["say", who, ..] => {
+                let said = line.splitn(3, ' ').nth(2).unwrap();
+                let who: usize = who.parse().unwrap();
+                self.clicks[who] += 1;
+                if self.clicks[who] <= CLICKS {
+                    let line = Line {
+                        voice: Voice::Talk,
+                        text: said.to_owned(),
+                        emotion: Emotion::None,
+                        bubble: 0,
+                        colour: String::new(),
+                        stirs: None,
+                    };
+                    self.apply(Command::Say(visit(who), Box::new(line)));
+                }
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
+            ["use", who, item] => {
+                let item = ItemId::new(item.parse().unwrap());
+                let who: usize = who.parse().unwrap();
+                self.apply(Command::Use(visit(who), item));
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
+            ["click", who, item] => {
+                let item = ItemId::new(item.parse().unwrap());
+                let who: usize = who.parse().unwrap();
+                self.clicks[who] += 1;
+                if self.clicks[who] <= CLICKS {
+                    self.apply(Command::Click(visit(who), item));
+                }
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
+            ["pick", id] => {
+                let id = ItemId::new(id.parse().unwrap());
+                self.apply(Command::PickUp(visit(0), id));
+                let mut lines = self.heard('*');
+                self.tick();
+                lines.extend(self.heard('+'));
+                lines
+            }
+            _ => panic!("nothing one can do: {line}"),
+        };
+        lines.extend(self.written_down());
+        let pet_at = self.ears[0].0.lock().unwrap().pet_at.clone();
+        if pet_at != self.pet_was {
+            lines.push(format!("^ pet {pet_at}"));
+            self.pet_was = pet_at;
+        }
+        for (who, ear) in self.ears.iter().enumerate() {
+            let news = ear.0.lock().unwrap().screen.news();
+            lines.extend(news.iter().map(|news| format!("^ {who} {news}")));
+        }
+        lines
+    }
+
+    /// What has been written down since this was last asked and was not so before.
+    fn written_down(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        let mut changed = BTreeMap::new();
+        let mut held = BTreeMap::new();
+        for entry in std::mem::take(&mut *self.pages.0.lock().unwrap()) {
+            let record = match entry {
+                Entry::Changed(record) => record,
+                Entry::Variable(VariableEntry::Tabled(keeper, variable, entry)) => {
+                    let place = (variable, keeper);
+                    let written = self.written.entry(place).or_default();
+                    written.note(&entry);
+                    // The room has all of its tables from the beginning, with nothing in them.
+                    let is_news = self.held.contains_key(&place);
+                    if is_news || keeper != Keeper::Room || !entry.table.is_empty() {
+                        held.insert(place, written.words(&entry.table));
+                    } else {
+                        held.remove(&place);
+                    }
+                    continue;
+                }
+                Entry::Variable(VariableEntry::Gone(variable, _)) => {
+                    let places = self.held.keys().chain(held.keys());
+                    let these = places.filter(|(of, _)| *of == variable).copied();
+                    let these: Vec<_> = these.collect();
+                    held.extend(these.into_iter().map(|place| (place, GONE.to_owned())));
+                    continue;
+                }
+                Entry::Variable(entry) => {
+                    let (keeper, variable, words) = remembered(&entry);
+                    held.insert((variable, keeper), words);
+                    continue;
+                }
+                Entry::Shared(news) => {
+                    if let Some(entry) = news.entry(None) {
+                        assert_eq!(news.of.room, self.other.room);
+                        held.extend(self.borrowed(&entry));
+                    }
+                    self.room.apply(WiredCommand::HearOf(news, true).into());
+                    continue;
+                }
+                _ => continue,
+            };
+            let Spot::Floor {
+                position,
+                rotation,
+                z,
+            } = record.spot
+            else {
+                panic!("nothing hangs on the walls");
+            };
+            let words = in_words(position, z, rotation, &record.state);
+            changed.insert(record.id.get(), words);
+        }
+        for (id, was) in &mut self.things {
+            if let Some(now) = changed.remove(id).filter(|now| now != was) {
+                lines.push(format!("= {id} {now}"));
+                *was = now;
+            }
+        }
+        // The bot comes last there, and has a number below those of people here.
+        let is_bot = |keeper: Keeper| matches!(keeper, Keeper::Somebody(..=0));
+        let mut held: Vec<_> = held.into_iter().collect();
+        held.sort_by_key(|&((variable, keeper), _)| (variable, is_bot(keeper)));
+        for (place, now) in held {
+            let was = self.held.insert(place, now.clone());
+            if was.unwrap_or_else(|| GONE.to_owned()) != now {
+                let (variable, keeper) = place;
+                let whose = match keeper {
+                    Keeper::Somebody(id @ (2 | 3)) => format!("user {}", id - 2),
+                    Keeper::Somebody(_) => "user 2".to_owned(),
+                    Keeper::Piece(id) => format!("furni {id}"),
+                    Keeper::Room => "room room".to_owned(),
+                };
+                lines.push(format!("~ {variable} {whose} {now}"));
+            }
+        }
+        lines
+    }
+}
+
+/// What is written where something has a variable no more.
+const GONE: &str = "gone";
+
+const fn holder(keeper: Keeper) -> Holder {
+    match keeper {
+        Keeper::Somebody(_) => Holder::User,
+        Keeper::Piece(_) => Holder::Furni,
+        Keeper::Room => Holder::Room,
+    }
+}
+
+/// What is written down of a table: its rows, each as the last that was written in its place.
+#[derive(Default)]
+struct Written(BTreeMap<u16, String>);
+
+impl Written {
+    fn note(&mut self, entry: &TableEntry) {
+        let table = &entry.table;
+        let places = entry.touched.clone().unwrap_or_else(|| {
+            self.0.clear();
+            table.rows().map(|(place, _)| place).collect()
+        });
+        for place in places {
+            match table.row(place) {
+                Some(row) => {
+                    let numbers: Vec<String> = table
+                        .numbers(row)
+                        .map(|(_, number)| number.to_string())
+                        .collect();
+                    self.0
+                        .insert(place, format!(" {place}:{}", numbers.join(",")));
+                }
+                None => {
+                    self.0.remove(&place);
+                }
+            }
+        }
+    }
+
+    /// All of it as the recording has it: how many rows there are, if they follow one another, and then each.
+    fn words(&self, table: &Table) -> String {
+        let rows: String = self.0.values().map(String::as_str).collect();
+        match table.layout().rows {
+            Rows::Listed => format!("{}{rows}", table.len()),
+            Rows::Placed => format!("-{rows}"),
+        }
+    }
+}
+
+/// What was to be remembered of a variable, the way the recording writes it down.
+fn remembered(entry: &VariableEntry) -> (Keeper, ItemId, String) {
+    match *entry {
+        VariableEntry::Kept(keeper, variable, held) => {
+            let number = held.number.map_or("-".to_owned(), |n| n.to_string());
+            let at = |seconds: i32| match i64::from(seconds) {
+                0 => 0,
+                seconds => seconds - OPENED,
+            };
+            let (since, changed) = (at(held.since), at(held.changed));
+            (keeper, variable, format!("{number} {since} {changed}"))
+        }
+        VariableEntry::Lost(keeper, variable) | VariableEntry::Untabled(keeper, variable) => {
+            (keeper, variable, GONE.to_owned())
+        }
+        VariableEntry::Tabled(..) => panic!("a table is written down piece by piece"),
+        VariableEntry::Gone(..) => panic!("that is of all who have it"),
+    }
+}
+
+/// What somebody has in their pocket there.
+fn pocket(who: usize) -> Arc<Pocket> {
+    let who = i32::try_from(who).unwrap();
+    let pocket = Pocket::new(5, 5);
+    pocket.count(-1, 70 + who);
+    pocket.count(0, 80 + who);
+    pocket.count(5, 90 + who);
+    Arc::new(pocket)
+}
+
+/// The number of a pet.
+const PET: i32 = 8;
+
+/// The Link that hears itself.
+const LINK: i32 = 93;
+
+fn visit(who: usize) -> VisitId {
+    VisitId::new(who as u64)
+}
+
+#[test]
+fn wired_moves_furniture_the_same_way() {
+    let steps = replay(MOVES, Subject::Moves);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_moves_it_together_and_throws_it_the_same_way() {
+    let steps = replay(THROWS, Subject::Moves);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_finds_and_signals_the_same_way() {
+    let steps = replay(FINDS, Subject::States);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_keeps_variables_the_same_way() {
+    let steps = replay(VALUES, Subject::Values);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_writes_and_catches_words_the_same_way() {
+    assert!(replay(PHRASES, Subject::Values) > 500);
+}
+
+#[test]
+fn wired_sends_things_through_links_the_same_way() {
+    assert!(replay(POSTS, Subject::Values) > 500);
+}
+
+#[test]
+fn wired_goes_by_what_is_in_another_room_the_same_way() {
+    assert!(replay(COMMONS, Subject::Values) > 500);
+}
+
+#[test]
+fn wired_keeps_tables_the_same_way() {
+    assert!(replay(LISTS, Subject::Values) > 500);
+}
+
+#[test]
+fn wired_goes_by_other_names_and_shows_variables_the_same_way() {
+    assert!(replay(GAUGES, Subject::Values) > 400);
+}
+
+#[test]
+fn wired_goes_by_what_there_is_to_know_the_same_way() {
+    let steps = replay(FACTS, Subject::Facts);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+#[test]
+fn wired_has_bots_do_the_same() {
+    assert!(replay(CASTS, Subject::Casts) > 400);
+}
+
+#[test]
+fn wired_moves_people_the_same_way() {
+    let steps = replay(PUSHES, Subject::People);
+    assert!(steps > 1_000, "only {steps} steps");
+}
+
+/// What was told, with people who are moved right after each other in the order of their numbers.
+fn in_order(mut lines: Vec<String>) -> Vec<String> {
+    let is_bend = |line: &String| line.contains(" 5110 1 ");
+    for bends in lines.chunk_by_mut(|one, next| is_bend(one) && is_bend(next)) {
+        bends.sort();
+    }
+    let somebody = |line: &String| {
+        let (_, entry) = line.split_once(" 3999 ")?;
+        let entry: Vec<&str> = entry.split(' ').collect();
+        match entry.as_slice() {
+            several if several.contains(&";") => None,
+            ["0", _, _, _, _, _, _, who, ..] => Some(who.trim_start_matches('u').to_owned()),
+            ["3", who, ..] => Some((*who).to_owned()),
+            _ => None,
+        }
+    };
+    for moves in lines.chunk_by_mut(|one, next| somebody(one).and(somebody(next)).is_some()) {
+        moves.sort_by_key(somebody);
+    }
+    for line in &mut lines {
+        let Some((header, moves)) = line.split_once(" 3999 ") else {
+            continue;
+        };
+        let mut moves: Vec<&str> = moves.split(" ; ").collect();
+        let is_somebody = |entry: &&str| entry.starts_with("0 ");
+        for people in moves.chunk_by_mut(|one, next| is_somebody(one) && is_somebody(next)) {
+            people.sort_by_key(|entry| entry.split(' ').nth(7));
+        }
+        let is_turn = |entry: &&str| entry.starts_with("3 ");
+        for turns in moves.chunk_by_mut(|one, next| is_turn(one) && is_turn(next)) {
+            turns.sort_unstable();
+        }
+        *line = format!("{header} 3999 {}", moves.join(" ; "));
+    }
+    lines
+}
+
+/// Plays every room of a recording again, and says how much was done in them.
+fn replay(golden: &'static str, subject: Subject) -> usize {
+    let mut catalogue = HashMap::new();
+    let mut rooms: Vec<Vec<&'static str>> = Vec::new();
+    for line in golden.lines().filter(|line| !line.starts_with('#')) {
+        if let Some(words) = line.strip_prefix("furniture ") {
+            let words: Vec<&str> = words.split(' ').collect();
+            catalogue.insert(words[0], Arc::new(definition(&words)));
+        } else if line.starts_with("room ") {
+            rooms.push(vec![line]);
+        } else {
+            rooms.last_mut().unwrap().push(line);
+        }
+    }
+
+    let (mut faults, mut steps) = (Vec::new(), 0);
+    for lines in &rooms {
+        let begin = lines.iter().position(|line| line.starts_with('>'));
+        let (scene, acts) = lines.split_at(begin.unwrap_or(lines.len()));
+        let mut stage = Stage::set(&catalogue, scene, subject);
+        for act in acts.chunk_by(|_, next| !next.starts_with('>')) {
+            let (done, theirs) = act.split_first().unwrap();
+            let ours = stage.act(&done[2..]);
+            let theirs: Vec<String> = theirs.iter().map(|&line| line.to_owned()).collect();
+            let (ours, theirs) = match subject {
+                Subject::People | Subject::Facts | Subject::Casts => {
+                    (in_order(ours), in_order(theirs))
+                }
+                _ => (ours, theirs),
+            };
+            steps += 1;
+            if ours != theirs {
+                let (ours, theirs) = (ours.join("\n  "), theirs.join("\n  "));
+                let scene = scene.join("\n");
+                faults.push(format!(
+                    "{scene}\n{done}\nours\n  {ours}\ntheirs\n  {theirs}\n"
+                ));
+                break;
+            }
+        }
+    }
+    assert!(
+        faults.is_empty(),
+        "{} of {} rooms\n{}",
+        faults.len(),
+        rooms.len(),
+        faults
+            .iter()
+            .take(200)
+            .fold(String::new(), |all, fault| all + fault + "\n")
+    );
+    steps
+}

@@ -1,0 +1,929 @@
+# Written by the emulator's own classes -- do not edit by hand.
+# What each line says is in tests/fidelity/variables.rs.
+? -100 internal:@id -
+? furni:@id internal:@id -
+? internal:@id internal:@id internal:@id
+? internal:@id internal:@id internal:@id
+? -101 internal:@class_id -
+? furni:@class_id internal:@class_id -
+? internal:@class_id internal:@class_id internal:@class_id
+? internal:@class_id internal:@class_id internal:@class_id
+? -102 internal:@height -
+? furni:@height internal:@height -
+? internal:@height internal:@height internal:@height
+? internal:@height internal:@height internal:@height
+? -110 internal:@state -
+? furni:@state internal:@state -
+? internal:@state internal:@state internal:@state
+? internal:@state internal:@state internal:@state
+? -120 internal:@position_x -
+? furni:@position.x internal:@position_x -
+? internal:@position.x internal:@position_x internal:@position_x
+? internal:@position_x internal:@position_x internal:@position_x
+? -121 internal:@position_y -
+? furni:@position.y internal:@position_y -
+? internal:@position.y internal:@position_y internal:@position_y
+? internal:@position_y internal:@position_y internal:@position_y
+? -122 internal:@rotation -
+? furni:@rotation internal:@rotation -
+? internal:@rotation internal:@rotation internal:@rotation
+? internal:@rotation internal:@rotation internal:@rotation
+? -123 internal:@altitude -
+? furni:@altitude internal:@altitude -
+? internal:@altitude internal:@altitude internal:@altitude
+? internal:@altitude internal:@altitude internal:@altitude
+? -124 internal:@is_invisible -
+? furni:@is_invisible internal:@is_invisible -
+? internal:@is_invisible internal:@is_invisible internal:@is_invisible
+? internal:@is_invisible internal:@is_invisible internal:@is_invisible
+? -125 internal:@position -
+? furni:@position internal:@position -
+? internal:@position internal:@position internal:@position
+? internal:@position internal:@position internal:@position
+? -126 internal:@occupation -
+? furni:@occupation internal:@occupation -
+? internal:@occupation internal:@occupation internal:@occupation
+? internal:@occupation internal:@occupation internal:@occupation
+? -129 internal:@type -
+? furni:@type internal:@type -
+? internal:@type internal:@type internal:@type
+? internal:@type internal:@type internal:@type
+? -130 internal:@is_stackable -
+? furni:@is_stackable internal:@is_stackable -
+? internal:@is_stackable internal:@is_stackable internal:@is_stackable
+? internal:@is_stackable internal:@is_stackable internal:@is_stackable
+? -131 internal:@can_stand_on -
+? furni:@can_stand_on internal:@can_stand_on -
+? internal:@can_stand_on internal:@can_stand_on internal:@can_stand_on
+? internal:@can_stand_on internal:@can_stand_on internal:@can_stand_on
+? -132 internal:@can_sit_on -
+? furni:@can_sit_on internal:@can_sit_on -
+? internal:@can_sit_on internal:@can_sit_on internal:@can_sit_on
+? internal:@can_sit_on internal:@can_sit_on internal:@can_sit_on
+? -133 internal:@can_lay_on -
+? furni:@can_lay_on internal:@can_lay_on -
+? internal:@can_lay_on internal:@can_lay_on internal:@can_lay_on
+? internal:@can_lay_on internal:@can_lay_on internal:@can_lay_on
+? -140 internal:@dimensions.x -
+? furni:@dimensions.x internal:@dimensions.x -
+? internal:@dimensions.x internal:@dimensions.x internal:@dimensions.x
+? internal:@dimensions.x internal:@dimensions.x internal:@dimensions.x
+? -141 internal:@dimensions.y -
+? furni:@dimensions.y internal:@dimensions.y -
+? internal:@dimensions.y internal:@dimensions.y internal:@dimensions.y
+? internal:@dimensions.y internal:@dimensions.y internal:@dimensions.y
+? -180 internal:@owner_id -
+? furni:@owner_id internal:@owner_id -
+? internal:@owner_id internal:@owner_id internal:@owner_id
+? internal:@owner_id internal:@owner_id internal:@owner_id
+? -190 internal:@wallitem_offset -
+? furni:@wallitem_offset internal:@wallitem_offset -
+? internal:@wallitem_offset internal:@wallitem_offset internal:@wallitem_offset
+? internal:@wallitem_offset internal:@wallitem_offset internal:@wallitem_offset
+? -2000 internal:@can_move_freely -
+? furni:@can_move_freely internal:@can_move_freely -
+? internal:@can_move_freely internal:@can_move_freely internal:@can_move_freely
+? internal:@can_move_freely internal:@can_move_freely internal:@can_move_freely
+? -2100 internal:@projectile.animation.tiles_travelled -
+? furni:@projectile.animation.tiles_travelled internal:@projectile.animation.tiles_travelled -
+? internal:@projectile.animation.tiles_travelled internal:@projectile.animation.tiles_travelled internal:@projectile.animation.tiles_travelled
+? internal:@projectile.animation.tiles_travelled internal:@projectile.animation.tiles_travelled internal:@projectile.animation.tiles_travelled
+? -2101 internal:@projectile.animation.user_collisions -
+? furni:@projectile.animation.user_collisions internal:@projectile.animation.user_collisions -
+? internal:@projectile.animation.user_collisions internal:@projectile.animation.user_collisions internal:@projectile.animation.user_collisions
+? internal:@projectile.animation.user_collisions internal:@projectile.animation.user_collisions internal:@projectile.animation.user_collisions
+? -2102 internal:@projectile.animation.furni_collisions -
+? furni:@projectile.animation.furni_collisions internal:@projectile.animation.furni_collisions -
+? internal:@projectile.animation.furni_collisions internal:@projectile.animation.furni_collisions internal:@projectile.animation.furni_collisions
+? internal:@projectile.animation.furni_collisions internal:@projectile.animation.furni_collisions internal:@projectile.animation.furni_collisions
+? -2103 internal:@projectile.animation.position.x -
+? furni:@projectile.animation.position.x internal:@projectile.animation.position.x -
+? internal:@projectile.animation.position.x internal:@projectile.animation.position.x internal:@projectile.animation.position.x
+? internal:@projectile.animation.position.x internal:@projectile.animation.position.x internal:@projectile.animation.position.x
+? -2104 internal:@projectile.animation.position.y -
+? furni:@projectile.animation.position.y internal:@projectile.animation.position.y -
+? internal:@projectile.animation.position.y internal:@projectile.animation.position.y internal:@projectile.animation.position.y
+? internal:@projectile.animation.position.y internal:@projectile.animation.position.y internal:@projectile.animation.position.y
+? -2105 internal:@projectile.animation.position.altitude -
+? furni:@projectile.animation.position.altitude internal:@projectile.animation.position.altitude -
+? internal:@projectile.animation.position.altitude internal:@projectile.animation.position.altitude internal:@projectile.animation.position.altitude
+? internal:@projectile.animation.position.altitude internal:@projectile.animation.position.altitude internal:@projectile.animation.position.altitude
+? -2106 internal:@projectile.animation.is_travelling -
+? furni:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling -
+? internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling
+? internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling
+? -200 internal:@index -
+? user:@index internal:@index -
+? internal:@index internal:@index internal:@index
+? internal:@index internal:@index internal:@index
+? -205 internal:@type -
+? user:@type internal:@type -
+? internal:@type internal:@type internal:@type
+? internal:@type internal:@type internal:@type
+? -206 internal:@gender -
+? user:@gender internal:@gender -
+? internal:@gender internal:@gender internal:@gender
+? internal:@gender internal:@gender internal:@gender
+? -210 internal:@level -
+? user:@level internal:@level -
+? internal:@level internal:@level internal:@level
+? internal:@level internal:@level internal:@level
+? -211 internal:@achievement_score -
+? user:@achievement_score internal:@achievement_score -
+? internal:@achievement_score internal:@achievement_score internal:@achievement_score
+? internal:@achievement_score internal:@achievement_score internal:@achievement_score
+? -220 internal:@is_hc -
+? user:@is_hc internal:@is_hc -
+? internal:@is_hc internal:@is_hc internal:@is_hc
+? internal:@is_hc internal:@is_hc internal:@is_hc
+? -221 internal:@has_rights -
+? user:@has_rights internal:@has_rights -
+? internal:@has_rights internal:@has_rights internal:@has_rights
+? internal:@has_rights internal:@has_rights internal:@has_rights
+? -222 internal:@is_group_admin -
+? user:@is_group_admin internal:@is_group_admin -
+? internal:@is_group_admin internal:@is_group_admin internal:@is_group_admin
+? internal:@is_group_admin internal:@is_group_admin internal:@is_group_admin
+? -223 internal:@is_owner -
+? user:@is_owner internal:@is_owner -
+? internal:@is_owner internal:@is_owner internal:@is_owner
+? internal:@is_owner internal:@is_owner internal:@is_owner
+? -230 internal:@position_x -
+? user:@position.x internal:@position_x -
+? internal:@position.x internal:@position_x internal:@position_x
+? internal:@position_x internal:@position_x internal:@position_x
+? -231 internal:@position_y -
+? user:@position.y internal:@position_y -
+? internal:@position.y internal:@position_y internal:@position_y
+? internal:@position_y internal:@position_y internal:@position_y
+? -232 internal:@direction -
+? user:@direction internal:@direction -
+? internal:@direction internal:@direction internal:@direction
+? internal:@direction internal:@direction internal:@direction
+? -233 internal:@altitude -
+? user:@altitude internal:@altitude -
+? internal:@altitude internal:@altitude internal:@altitude
+? internal:@altitude internal:@altitude internal:@altitude
+? -234 internal:@position -
+? user:@position internal:@position -
+? internal:@position internal:@position internal:@position
+? internal:@position internal:@position internal:@position
+? -237 internal:@team_score -
+? user:@team.score internal:@team_score -
+? internal:@team.score internal:@team_score internal:@team_score
+? internal:@team_score internal:@team_score internal:@team_score
+? -238 internal:@team_color -
+? user:@team.color internal:@team_color -
+? internal:@team.color internal:@team_color internal:@team_color
+? internal:@team_color internal:@team_color internal:@team_color
+? -239 internal:@team_type -
+? user:@team.type internal:@team_type -
+? internal:@team.type internal:@team_type internal:@team_type
+? internal:@team_type internal:@team_type internal:@team_type
+? -240 internal:@handitem_id -
+? user:@handitem internal:@handitem_id -
+? internal:@handitem internal:@handitem_id internal:@handitem_id
+? internal:@handitem_id internal:@handitem_id internal:@handitem_id
+? -241 internal:@effect_id -
+? user:@effect internal:@effect_id -
+? internal:@effect internal:@effect_id internal:@effect_id
+? internal:@effect_id internal:@effect_id internal:@effect_id
+? -242 internal:@is_frozen -
+? user:@is_frozen internal:@is_frozen -
+? internal:@is_frozen internal:@is_frozen internal:@is_frozen
+? internal:@is_frozen internal:@is_frozen internal:@is_frozen
+? -243 internal:@is_muted -
+? user:@is_muted internal:@is_muted -
+? internal:@is_muted internal:@is_muted internal:@is_muted
+? internal:@is_muted internal:@is_muted internal:@is_muted
+? -244 internal:@is_trading -
+? user:@is_trading internal:@is_trading -
+? internal:@is_trading internal:@is_trading internal:@is_trading
+? internal:@is_trading internal:@is_trading internal:@is_trading
+? -245 internal:@habbicon -
+? user:@habbicon internal:@habbicon -
+? internal:@habbicon internal:@habbicon internal:@habbicon
+? internal:@habbicon internal:@habbicon internal:@habbicon
+? -250 internal:@favourite_group_id -
+? user:@favourite_group_id internal:@favourite_group_id -
+? internal:@favourite_group_id internal:@favourite_group_id internal:@favourite_group_id
+? internal:@favourite_group_id internal:@favourite_group_id internal:@favourite_group_id
+? -260 internal:@dance -
+? user:@dance internal:@dance -
+? internal:@dance internal:@dance internal:@dance
+? internal:@dance internal:@dance internal:@dance
+? -261 internal:@sign -
+? user:@sign internal:@sign -
+? internal:@sign internal:@sign internal:@sign
+? internal:@sign internal:@sign internal:@sign
+? -262 internal:@is_idle -
+? user:@is_idle internal:@is_idle -
+? internal:@is_idle internal:@is_idle internal:@is_idle
+? internal:@is_idle internal:@is_idle internal:@is_idle
+? -266 internal:@room_entry.method -
+? user:@room_entry.method internal:@room_entry.method -
+? internal:@room_entry.method internal:@room_entry.method internal:@room_entry.method
+? internal:@room_entry.method internal:@room_entry.method internal:@room_entry.method
+? -267 internal:@room_entry.teleport_id -
+? user:@room_entry.teleport_id internal:@room_entry.teleport_id -
+? internal:@room_entry.teleport_id internal:@room_entry.teleport_id internal:@room_entry.teleport_id
+? internal:@room_entry.teleport_id internal:@room_entry.teleport_id internal:@room_entry.teleport_id
+? -270 internal:@user_id -
+? user:@user_id internal:@user_id -
+? internal:@user_id internal:@user_id internal:@user_id
+? internal:@user_id internal:@user_id internal:@user_id
+? -271 internal:@pet_id -
+? user:@pet_id internal:@pet_id -
+? internal:@pet_id internal:@pet_id internal:@pet_id
+? internal:@pet_id internal:@pet_id internal:@pet_id
+? -272 internal:@bot_id -
+? user:@bot_id internal:@bot_id -
+? internal:@bot_id internal:@bot_id internal:@bot_id
+? internal:@bot_id internal:@bot_id internal:@bot_id
+? -280 internal:@pet_owner_id -
+? user:@pet_owner_id internal:@pet_owner_id -
+? internal:@pet_owner_id internal:@pet_owner_id internal:@pet_owner_id
+? internal:@pet_owner_id internal:@pet_owner_id internal:@pet_owner_id
+? -281 internal:@transaction.in_trade -
+? user:@transaction.in_trade internal:@transaction.in_trade -
+? internal:@transaction.in_trade internal:@transaction.in_trade internal:@transaction.in_trade
+? internal:@transaction.in_trade internal:@transaction.in_trade internal:@transaction.in_trade
+? -282 internal:@transaction.start_time -
+? user:@transaction.start_time internal:@transaction.start_time -
+? internal:@transaction.start_time internal:@transaction.start_time internal:@transaction.start_time
+? internal:@transaction.start_time internal:@transaction.start_time internal:@transaction.start_time
+? -283 internal:@transaction.contract_id -
+? user:@transaction.contract_id internal:@transaction.contract_id -
+? internal:@transaction.contract_id internal:@transaction.contract_id internal:@transaction.contract_id
+? internal:@transaction.contract_id internal:@transaction.contract_id internal:@transaction.contract_id
+? -284 internal:@transaction.state -
+? user:@transaction.state internal:@transaction.state -
+? internal:@transaction.state internal:@transaction.state internal:@transaction.state
+? internal:@transaction.state internal:@transaction.state internal:@transaction.state
+? -285 internal:@transaction.can_accept -
+? user:@transaction.can_accept internal:@transaction.can_accept -
+? internal:@transaction.can_accept internal:@transaction.can_accept internal:@transaction.can_accept
+? internal:@transaction.can_accept internal:@transaction.can_accept internal:@transaction.can_accept
+? -286 internal:@transaction.current_multiplier -
+? user:@transaction.current_multiplier internal:@transaction.current_multiplier -
+? internal:@transaction.current_multiplier internal:@transaction.current_multiplier internal:@transaction.current_multiplier
+? internal:@transaction.current_multiplier internal:@transaction.current_multiplier internal:@transaction.current_multiplier
+? -300 internal:@furni_count -
+? room:@furni_count internal:@furni_count -
+? internal:@furni_count internal:@furni_count internal:@furni_count
+? internal:@furni_count internal:@furni_count internal:@furni_count
+? -301 internal:@user_count -
+? room:@user_count internal:@user_count -
+? internal:@user_count internal:@user_count internal:@user_count
+? internal:@user_count internal:@user_count internal:@user_count
+? -310 internal:@wired_timer -
+? room:@wired_timer internal:@wired_timer -
+? internal:@wired_timer internal:@wired_timer internal:@wired_timer
+? internal:@wired_timer internal:@wired_timer internal:@wired_timer
+? -320 internal:@team_red_score -
+? room:@teams.red.score internal:@team_red_score -
+? internal:@teams.red.score internal:@team_red_score internal:@team_red_score
+? internal:@team_red_score internal:@team_red_score internal:@team_red_score
+? -321 internal:@team_green_score -
+? room:@teams.green.score internal:@team_green_score -
+? internal:@teams.green.score internal:@team_green_score internal:@team_green_score
+? internal:@team_green_score internal:@team_green_score internal:@team_green_score
+? -322 internal:@team_blue_score -
+? room:@teams.blue.score internal:@team_blue_score -
+? internal:@teams.blue.score internal:@team_blue_score internal:@team_blue_score
+? internal:@team_blue_score internal:@team_blue_score internal:@team_blue_score
+? -323 internal:@team_yellow_score -
+? room:@teams.yellow.score internal:@team_yellow_score -
+? internal:@teams.yellow.score internal:@team_yellow_score internal:@team_yellow_score
+? internal:@team_yellow_score internal:@team_yellow_score internal:@team_yellow_score
+? -330 internal:@team_red_size -
+? room:@teams.red.size internal:@team_red_size -
+? internal:@teams.red.size internal:@team_red_size internal:@team_red_size
+? internal:@team_red_size internal:@team_red_size internal:@team_red_size
+? -331 internal:@team_green_size -
+? room:@teams.green.size internal:@team_green_size -
+? internal:@teams.green.size internal:@team_green_size internal:@team_green_size
+? internal:@team_green_size internal:@team_green_size internal:@team_green_size
+? -332 internal:@team_blue_size -
+? room:@teams.blue.size internal:@team_blue_size -
+? internal:@teams.blue.size internal:@team_blue_size internal:@team_blue_size
+? internal:@team_blue_size internal:@team_blue_size internal:@team_blue_size
+? -333 internal:@team_yellow_size -
+? room:@teams.yellow.size internal:@team_yellow_size -
+? internal:@teams.yellow.size internal:@team_yellow_size internal:@team_yellow_size
+? internal:@team_yellow_size internal:@team_yellow_size internal:@team_yellow_size
+? -380 internal:@room_id -
+? room:@room_id internal:@room_id -
+? internal:@room_id internal:@room_id internal:@room_id
+? internal:@room_id internal:@room_id internal:@room_id
+? -381 internal:@group_id -
+? room:@group_id internal:@group_id -
+? internal:@group_id internal:@group_id internal:@group_id
+? internal:@group_id internal:@group_id internal:@group_id
+? -1000 internal:@current_time -
+? room:@current_time internal:@current_time -
+? internal:@current_time internal:@current_time internal:@current_time
+? internal:@current_time internal:@current_time internal:@current_time
+? -1001 internal:@current_time.milliseconds_of_seconds -
+? room:@current_time.milliseconds_of_seconds internal:@current_time.milliseconds_of_seconds -
+? internal:@current_time.milliseconds_of_seconds internal:@current_time.milliseconds_of_seconds internal:@current_time.milliseconds_of_seconds
+? internal:@current_time.milliseconds_of_seconds internal:@current_time.milliseconds_of_seconds internal:@current_time.milliseconds_of_seconds
+? -1002 internal:@current_time.seconds_of_minute -
+? room:@current_time.seconds_of_minute internal:@current_time.seconds_of_minute -
+? internal:@current_time.seconds_of_minute internal:@current_time.seconds_of_minute internal:@current_time.seconds_of_minute
+? internal:@current_time.seconds_of_minute internal:@current_time.seconds_of_minute internal:@current_time.seconds_of_minute
+? -1003 internal:@current_time.minute_of_hour -
+? room:@current_time.minute_of_hour internal:@current_time.minute_of_hour -
+? internal:@current_time.minute_of_hour internal:@current_time.minute_of_hour internal:@current_time.minute_of_hour
+? internal:@current_time.minute_of_hour internal:@current_time.minute_of_hour internal:@current_time.minute_of_hour
+? -1004 internal:@current_time.hour_of_day -
+? room:@current_time.hour_of_day internal:@current_time.hour_of_day -
+? internal:@current_time.hour_of_day internal:@current_time.hour_of_day internal:@current_time.hour_of_day
+? internal:@current_time.hour_of_day internal:@current_time.hour_of_day internal:@current_time.hour_of_day
+? -1005 internal:@current_time.day_of_week -
+? room:@current_time.day_of_week internal:@current_time.day_of_week -
+? internal:@current_time.day_of_week internal:@current_time.day_of_week internal:@current_time.day_of_week
+? internal:@current_time.day_of_week internal:@current_time.day_of_week internal:@current_time.day_of_week
+? -1006 internal:@current_time.day_of_month -
+? room:@current_time.day_of_month internal:@current_time.day_of_month -
+? internal:@current_time.day_of_month internal:@current_time.day_of_month internal:@current_time.day_of_month
+? internal:@current_time.day_of_month internal:@current_time.day_of_month internal:@current_time.day_of_month
+? -1007 internal:@current_time.day_of_year -
+? room:@current_time.day_of_year internal:@current_time.day_of_year -
+? internal:@current_time.day_of_year internal:@current_time.day_of_year internal:@current_time.day_of_year
+? internal:@current_time.day_of_year internal:@current_time.day_of_year internal:@current_time.day_of_year
+? -1008 internal:@current_time.week_of_year -
+? room:@current_time.week_of_year internal:@current_time.week_of_year -
+? internal:@current_time.week_of_year internal:@current_time.week_of_year internal:@current_time.week_of_year
+? internal:@current_time.week_of_year internal:@current_time.week_of_year internal:@current_time.week_of_year
+? -1009 internal:@current_time.month_of_year -
+? room:@current_time.month_of_year internal:@current_time.month_of_year -
+? internal:@current_time.month_of_year internal:@current_time.month_of_year internal:@current_time.month_of_year
+? internal:@current_time.month_of_year internal:@current_time.month_of_year internal:@current_time.month_of_year
+? -1010 internal:@current_time.year -
+? room:@current_time.year internal:@current_time.year -
+? internal:@current_time.year internal:@current_time.year internal:@current_time.year
+? internal:@current_time.year internal:@current_time.year internal:@current_time.year
+? -400 internal:@selector_furni_count -
+? ctx:@selector_furni_count internal:@selector_furni_count -
+? internal:@selector_furni_count internal:@selector_furni_count internal:@selector_furni_count
+? internal:@selector_furni_count internal:@selector_furni_count internal:@selector_furni_count
+? -401 internal:@selector_user_count -
+? ctx:@selector_user_count internal:@selector_user_count -
+? internal:@selector_user_count internal:@selector_user_count internal:@selector_user_count
+? internal:@selector_user_count internal:@selector_user_count internal:@selector_user_count
+? -410 internal:@signal_furni_count -
+? ctx:@signal_furni_count internal:@signal_furni_count -
+? internal:@signal_furni_count internal:@signal_furni_count internal:@signal_furni_count
+? internal:@signal_furni_count internal:@signal_furni_count internal:@signal_furni_count
+? -411 internal:@signal_user_count -
+? ctx:@signal_user_count internal:@signal_user_count -
+? internal:@signal_user_count internal:@signal_user_count internal:@signal_user_count
+? internal:@signal_user_count internal:@signal_user_count internal:@signal_user_count
+? -420 internal:@antenna_id -
+? ctx:@event.signal.antenna_id internal:@antenna_id -
+? internal:@event.signal.antenna_id internal:@antenna_id internal:@antenna_id
+? internal:@antenna_id internal:@antenna_id internal:@antenna_id
+? -450 internal:@chat_type -
+? ctx:@event.chat.type internal:@chat_type -
+? internal:@event.chat.type internal:@chat_type internal:@chat_type
+? internal:@chat_type internal:@chat_type internal:@chat_type
+? -451 internal:@chat_style -
+? ctx:@event.chat.style internal:@chat_style -
+? internal:@event.chat.style internal:@chat_style internal:@chat_style
+? internal:@chat_style internal:@chat_style internal:@chat_style
+? -452 internal:@event.habbicon -
+? ctx:@event.habbicon internal:@event.habbicon -
+? internal:@event.habbicon internal:@event.habbicon internal:@event.habbicon
+? internal:@event.habbicon internal:@event.habbicon internal:@event.habbicon
+? -453 internal:@event.link.source_room_id -
+? ctx:@event.link.source_room_id internal:@event.link.source_room_id -
+? internal:@event.link.source_room_id internal:@event.link.source_room_id internal:@event.link.source_room_id
+? internal:@event.link.source_room_id internal:@event.link.source_room_id internal:@event.link.source_room_id
+? -459 internal:@event.variable_update.box_id -
+? ctx:@event.variable_update.box_id internal:@event.variable_update.box_id -
+? internal:@event.variable_update.box_id internal:@event.variable_update.box_id internal:@event.variable_update.box_id
+? internal:@event.variable_update.box_id internal:@event.variable_update.box_id internal:@event.variable_update.box_id
+? -460 internal:@event.variable_update.change_type -
+? ctx:@event.variable_update.change_type internal:@event.variable_update.change_type -
+? internal:@event.variable_update.change_type internal:@event.variable_update.change_type internal:@event.variable_update.change_type
+? internal:@event.variable_update.change_type internal:@event.variable_update.change_type internal:@event.variable_update.change_type
+? -461 internal:@event.variable_update.old_value -
+? ctx:@event.variable_update.old_value internal:@event.variable_update.old_value -
+? internal:@event.variable_update.old_value internal:@event.variable_update.old_value internal:@event.variable_update.old_value
+? internal:@event.variable_update.old_value internal:@event.variable_update.old_value internal:@event.variable_update.old_value
+? -462 internal:@event.variable_update.new_value -
+? ctx:@event.variable_update.new_value internal:@event.variable_update.new_value -
+? internal:@event.variable_update.new_value internal:@event.variable_update.new_value internal:@event.variable_update.new_value
+? internal:@event.variable_update.new_value internal:@event.variable_update.new_value internal:@event.variable_update.new_value
+? -463 internal:@event.variable_update.difference -
+? ctx:@event.variable_update.difference internal:@event.variable_update.difference -
+? internal:@event.variable_update.difference internal:@event.variable_update.difference internal:@event.variable_update.difference
+? internal:@event.variable_update.difference internal:@event.variable_update.difference internal:@event.variable_update.difference
+? -464 internal:@event.variable_update.change_origin -
+? ctx:@event.variable_update.change_origin internal:@event.variable_update.change_origin -
+? internal:@event.variable_update.change_origin internal:@event.variable_update.change_origin internal:@event.variable_update.change_origin
+? internal:@event.variable_update.change_origin internal:@event.variable_update.change_origin internal:@event.variable_update.change_origin
+? -470 internal:@event.transaction_complete.multiplier -
+? ctx:@event.transaction_complete.multiplier internal:@event.transaction_complete.multiplier -
+? internal:@event.transaction_complete.multiplier internal:@event.transaction_complete.multiplier internal:@event.transaction_complete.multiplier
+? internal:@event.transaction_complete.multiplier internal:@event.transaction_complete.multiplier internal:@event.transaction_complete.multiplier
+? -471 internal:@event.transaction_complete.deposit.furni_count -
+? ctx:@event.transaction_complete.deposit.furni_count internal:@event.transaction_complete.deposit.furni_count -
+? internal:@event.transaction_complete.deposit.furni_count internal:@event.transaction_complete.deposit.furni_count internal:@event.transaction_complete.deposit.furni_count
+? internal:@event.transaction_complete.deposit.furni_count internal:@event.transaction_complete.deposit.furni_count internal:@event.transaction_complete.deposit.furni_count
+? -472 internal:@event.transaction_complete.deposit.coins_count -
+? ctx:@event.transaction_complete.deposit.coins_count internal:@event.transaction_complete.deposit.coins_count -
+? internal:@event.transaction_complete.deposit.coins_count internal:@event.transaction_complete.deposit.coins_count internal:@event.transaction_complete.deposit.coins_count
+? internal:@event.transaction_complete.deposit.coins_count internal:@event.transaction_complete.deposit.coins_count internal:@event.transaction_complete.deposit.coins_count
+? -473 internal:@event.transaction_complete.withdrawal.furni_count -
+? ctx:@event.transaction_complete.withdrawal.furni_count internal:@event.transaction_complete.withdrawal.furni_count -
+? internal:@event.transaction_complete.withdrawal.furni_count internal:@event.transaction_complete.withdrawal.furni_count internal:@event.transaction_complete.withdrawal.furni_count
+? internal:@event.transaction_complete.withdrawal.furni_count internal:@event.transaction_complete.withdrawal.furni_count internal:@event.transaction_complete.withdrawal.furni_count
+? -474 internal:@event.transaction_complete.withdrawal.coins_count -
+? ctx:@event.transaction_complete.withdrawal.coins_count internal:@event.transaction_complete.withdrawal.coins_count -
+? internal:@event.transaction_complete.withdrawal.coins_count internal:@event.transaction_complete.withdrawal.coins_count internal:@event.transaction_complete.withdrawal.coins_count
+? internal:@event.transaction_complete.withdrawal.coins_count internal:@event.transaction_complete.withdrawal.coins_count internal:@event.transaction_complete.withdrawal.coins_count
+? -478 internal:@event.transaction_failed.reason -
+? ctx:@event.transaction_failed.reason internal:@event.transaction_failed.reason -
+? internal:@event.transaction_failed.reason internal:@event.transaction_failed.reason internal:@event.transaction_failed.reason
+? internal:@event.transaction_failed.reason internal:@event.transaction_failed.reason internal:@event.transaction_failed.reason
+? ~100 internal:~background_color.hue -
+? furni:~background_color.hue internal:~background_color.hue -
+? internal:~background_color.hue internal:~background_color.hue internal:~background_color.hue
+? internal:~background_color.hue internal:~background_color.hue internal:~background_color.hue
+? ~101 internal:~background_color.saturation -
+? furni:~background_color.saturation internal:~background_color.saturation -
+? internal:~background_color.saturation internal:~background_color.saturation internal:~background_color.saturation
+? internal:~background_color.saturation internal:~background_color.saturation internal:~background_color.saturation
+? ~102 internal:~background_color.lightness -
+? furni:~background_color.lightness internal:~background_color.lightness -
+? internal:~background_color.lightness internal:~background_color.lightness internal:~background_color.lightness
+? internal:~background_color.lightness internal:~background_color.lightness internal:~background_color.lightness
+? ~103 internal:~teleport.target_id -
+? furni:~teleport.target_id internal:~teleport.target_id -
+? internal:~teleport.target_id internal:~teleport.target_id internal:~teleport.target_id
+? internal:~teleport.target_id internal:~teleport.target_id internal:~teleport.target_id
+? ~104 internal:~walk_helper.is_multi_walk -
+? furni:~walk_helper.is_multi_walk internal:~walk_helper.is_multi_walk -
+? internal:~walk_helper.is_multi_walk internal:~walk_helper.is_multi_walk internal:~walk_helper.is_multi_walk
+? internal:~walk_helper.is_multi_walk internal:~walk_helper.is_multi_walk internal:~walk_helper.is_multi_walk
+? ~110 internal:~area_hide.root_x -
+? furni:~area_hide.root_x internal:~area_hide.root_x -
+? internal:~area_hide.root_x internal:~area_hide.root_x internal:~area_hide.root_x
+? internal:~area_hide.root_x internal:~area_hide.root_x internal:~area_hide.root_x
+? ~111 internal:~area_hide.root_y -
+? furni:~area_hide.root_y internal:~area_hide.root_y -
+? internal:~area_hide.root_y internal:~area_hide.root_y internal:~area_hide.root_y
+? internal:~area_hide.root_y internal:~area_hide.root_y internal:~area_hide.root_y
+? ~112 internal:~area_hide.width -
+? furni:~area_hide.width internal:~area_hide.width -
+? internal:~area_hide.width internal:~area_hide.width internal:~area_hide.width
+? internal:~area_hide.width internal:~area_hide.width internal:~area_hide.width
+? ~113 internal:~area_hide.length -
+? furni:~area_hide.length internal:~area_hide.length -
+? internal:~area_hide.length internal:~area_hide.length internal:~area_hide.length
+? internal:~area_hide.length internal:~area_hide.length internal:~area_hide.length
+? ~114 internal:~area_hide.is_invisible_furni -
+? furni:~area_hide.is_invisible_furni internal:~area_hide.is_invisible_furni -
+? internal:~area_hide.is_invisible_furni internal:~area_hide.is_invisible_furni internal:~area_hide.is_invisible_furni
+? internal:~area_hide.is_invisible_furni internal:~area_hide.is_invisible_furni internal:~area_hide.is_invisible_furni
+? ~115 internal:~area_hide.hiding_wallitems -
+? furni:~area_hide.hiding_wallitems internal:~area_hide.hiding_wallitems -
+? internal:~area_hide.hiding_wallitems internal:~area_hide.hiding_wallitems internal:~area_hide.hiding_wallitems
+? internal:~area_hide.hiding_wallitems internal:~area_hide.hiding_wallitems internal:~area_hide.hiding_wallitems
+? ~116 internal:~area_hide.inverted -
+? furni:~area_hide.inverted internal:~area_hide.inverted -
+? internal:~area_hide.inverted internal:~area_hide.inverted internal:~area_hide.inverted
+? internal:~area_hide.inverted internal:~area_hide.inverted internal:~area_hide.inverted
+? ~120 internal:~clock.state -
+? furni:~clock.state internal:~clock.state -
+? internal:~clock.state internal:~clock.state internal:~clock.state
+? internal:~clock.state internal:~clock.state internal:~clock.state
+? ~121 internal:~clock.pulse_count -
+? furni:~clock.pulse_count internal:~clock.pulse_count -
+? internal:~clock.pulse_count internal:~clock.pulse_count internal:~clock.pulse_count
+? internal:~clock.pulse_count internal:~clock.pulse_count internal:~clock.pulse_count
+? ~122 internal:~clock.is_game_aware -
+? furni:~clock.is_game_aware internal:~clock.is_game_aware -
+? internal:~clock.is_game_aware internal:~clock.is_game_aware internal:~clock.is_game_aware
+? internal:~clock.is_game_aware internal:~clock.is_game_aware internal:~clock.is_game_aware
+? ~130 internal:~chest.available_amount -
+? furni:~chest.available_amount internal:~chest.available_amount -
+? internal:~chest.available_amount internal:~chest.available_amount internal:~chest.available_amount
+? internal:~chest.available_amount internal:~chest.available_amount internal:~chest.available_amount
+? ~131 internal:~chest.locked -
+? furni:~chest.locked internal:~chest.locked -
+? internal:~chest.locked internal:~chest.locked internal:~chest.locked
+? internal:~chest.locked internal:~chest.locked internal:~chest.locked
+? ~132 internal:~chest.is_auto_lock -
+? furni:~chest.is_auto_lock internal:~chest.is_auto_lock -
+? internal:~chest.is_auto_lock internal:~chest.is_auto_lock internal:~chest.is_auto_lock
+? internal:~chest.is_auto_lock internal:~chest.is_auto_lock internal:~chest.is_auto_lock
+? ~133 internal:~chest.capacity -
+? furni:~chest.capacity internal:~chest.capacity -
+? internal:~chest.capacity internal:~chest.capacity internal:~chest.capacity
+? internal:~chest.capacity internal:~chest.capacity internal:~chest.capacity
+? ~134 internal:~chest.is_open -
+? furni:~chest.is_open internal:~chest.is_open -
+? internal:~chest.is_open internal:~chest.is_open internal:~chest.is_open
+? internal:~chest.is_open internal:~chest.is_open internal:~chest.is_open
+? ~135 internal:~chest.is_donatable -
+? furni:~chest.is_donatable internal:~chest.is_donatable -
+? internal:~chest.is_donatable internal:~chest.is_donatable internal:~chest.is_donatable
+? internal:~chest.is_donatable internal:~chest.is_donatable internal:~chest.is_donatable
+? ~140 internal:~recolorable_furni.color.rgb.red -
+? furni:~recolorable_furni.color.rgb.red internal:~recolorable_furni.color.rgb.red -
+? internal:~recolorable_furni.color.rgb.red internal:~recolorable_furni.color.rgb.red internal:~recolorable_furni.color.rgb.red
+? internal:~recolorable_furni.color.rgb.red internal:~recolorable_furni.color.rgb.red internal:~recolorable_furni.color.rgb.red
+? ~141 internal:~recolorable_furni.color.rgb.green -
+? furni:~recolorable_furni.color.rgb.green internal:~recolorable_furni.color.rgb.green -
+? internal:~recolorable_furni.color.rgb.green internal:~recolorable_furni.color.rgb.green internal:~recolorable_furni.color.rgb.green
+? internal:~recolorable_furni.color.rgb.green internal:~recolorable_furni.color.rgb.green internal:~recolorable_furni.color.rgb.green
+? ~142 internal:~recolorable_furni.color.rgb.blue -
+? furni:~recolorable_furni.color.rgb.blue internal:~recolorable_furni.color.rgb.blue -
+? internal:~recolorable_furni.color.rgb.blue internal:~recolorable_furni.color.rgb.blue internal:~recolorable_furni.color.rgb.blue
+? internal:~recolorable_furni.color.rgb.blue internal:~recolorable_furni.color.rgb.blue internal:~recolorable_furni.color.rgb.blue
+? ~146 internal:~recolorable_furni.color.rgb -
+? furni:~recolorable_furni.color.rgb internal:~recolorable_furni.color.rgb -
+? internal:~recolorable_furni.color.rgb internal:~recolorable_furni.color.rgb internal:~recolorable_furni.color.rgb
+? internal:~recolorable_furni.color.rgb internal:~recolorable_furni.color.rgb internal:~recolorable_furni.color.rgb
+? ~400 internal:~pet.level -
+? user:~pet.level internal:~pet.level -
+? internal:~pet.level internal:~pet.level internal:~pet.level
+? internal:~pet.level internal:~pet.level internal:~pet.level
+? ~401 internal:~pet.experience -
+? user:~pet.experience internal:~pet.experience -
+? internal:~pet.experience internal:~pet.experience internal:~pet.experience
+? internal:~pet.experience internal:~pet.experience internal:~pet.experience
+? ~402 internal:~pet.energy -
+? user:~pet.energy internal:~pet.energy -
+? internal:~pet.energy internal:~pet.energy internal:~pet.energy
+? internal:~pet.energy internal:~pet.energy internal:~pet.energy
+? ~403 internal:~pet.happiness -
+? user:~pet.happiness internal:~pet.happiness -
+? internal:~pet.happiness internal:~pet.happiness internal:~pet.happiness
+? internal:~pet.happiness internal:~pet.happiness internal:~pet.happiness
+? ~410 internal:~pet.max_level -
+? user:~pet.max_level internal:~pet.max_level -
+? internal:~pet.max_level internal:~pet.max_level internal:~pet.max_level
+? internal:~pet.max_level internal:~pet.max_level internal:~pet.max_level
+? ~411 internal:~pet.experience_required -
+? user:~pet.experience_required internal:~pet.experience_required -
+? internal:~pet.experience_required internal:~pet.experience_required internal:~pet.experience_required
+? internal:~pet.experience_required internal:~pet.experience_required internal:~pet.experience_required
+? ~412 internal:~pet.max_energy -
+? user:~pet.max_energy internal:~pet.max_energy -
+? internal:~pet.max_energy internal:~pet.max_energy internal:~pet.max_energy
+? internal:~pet.max_energy internal:~pet.max_energy internal:~pet.max_energy
+? ~413 internal:~pet.max_happiness -
+? user:~pet.max_happiness internal:~pet.max_happiness -
+? internal:~pet.max_happiness internal:~pet.max_happiness internal:~pet.max_happiness
+? internal:~pet.max_happiness internal:~pet.max_happiness internal:~pet.max_happiness
+? ~420 internal:~pet.scratches -
+? user:~pet.scratches internal:~pet.scratches -
+? internal:~pet.scratches internal:~pet.scratches internal:~pet.scratches
+? internal:~pet.scratches internal:~pet.scratches internal:~pet.scratches
+? ~430 internal:~pet.owner_id -
+? user:~pet.owner_id internal:~pet.owner_id -
+? internal:~pet.owner_id internal:~pet.owner_id internal:~pet.owner_id
+? internal:~pet.owner_id internal:~pet.owner_id internal:~pet.owner_id
+? ~431 internal:~pet.creation_time -
+? user:~pet.creation_time internal:~pet.creation_time -
+? internal:~pet.creation_time internal:~pet.creation_time internal:~pet.creation_time
+? internal:~pet.creation_time internal:~pet.creation_time internal:~pet.creation_time
+? ~500 internal:~horse.has_saddle -
+? user:~horse.has_saddle internal:~horse.has_saddle -
+? internal:~horse.has_saddle internal:~horse.has_saddle internal:~horse.has_saddle
+? internal:~horse.has_saddle internal:~horse.has_saddle internal:~horse.has_saddle
+? ~501 internal:~horse.is_riding -
+? user:~horse.is_riding internal:~horse.is_riding -
+? internal:~horse.is_riding internal:~horse.is_riding internal:~horse.is_riding
+? internal:~horse.is_riding internal:~horse.is_riding internal:~horse.is_riding
+? ~502 internal:~horse.controller_user_id -
+? user:~horse.controller_user_id internal:~horse.controller_user_id -
+? internal:~horse.controller_user_id internal:~horse.controller_user_id internal:~horse.controller_user_id
+? internal:~horse.controller_user_id internal:~horse.controller_user_id internal:~horse.controller_user_id
+? ~600 internal:~plant.rarity_level -
+? user:~plant.rarity_level internal:~plant.rarity_level -
+? internal:~plant.rarity_level internal:~plant.rarity_level internal:~plant.rarity_level
+? internal:~plant.rarity_level internal:~plant.rarity_level internal:~plant.rarity_level
+? ~601 internal:~plant.shape -
+? user:~plant.shape internal:~plant.shape -
+? internal:~plant.shape internal:~plant.shape internal:~plant.shape
+? internal:~plant.shape internal:~plant.shape internal:~plant.shape
+? ~602 internal:~plant.color -
+? user:~plant.color internal:~plant.color -
+? internal:~plant.color internal:~plant.color internal:~plant.color
+? internal:~plant.color internal:~plant.color internal:~plant.color
+? ~610 internal:~plant.can_breed -
+? user:~plant.can_breed internal:~plant.can_breed -
+? internal:~plant.can_breed internal:~plant.can_breed internal:~plant.can_breed
+? internal:~plant.can_breed internal:~plant.can_breed internal:~plant.can_breed
+? ~611 internal:~plant.can_harvest -
+? user:~plant.can_harvest internal:~plant.can_harvest -
+? internal:~plant.can_harvest internal:~plant.can_harvest internal:~plant.can_harvest
+? internal:~plant.can_harvest internal:~plant.can_harvest internal:~plant.can_harvest
+? ~612 internal:~plant.can_revive -
+? user:~plant.can_revive internal:~plant.can_revive -
+? internal:~plant.can_revive internal:~plant.can_revive internal:~plant.can_revive
+? internal:~plant.can_revive internal:~plant.can_revive internal:~plant.can_revive
+? ~613 internal:~plant.is_dead -
+? user:~plant.is_dead internal:~plant.is_dead -
+? internal:~plant.is_dead internal:~plant.is_dead internal:~plant.is_dead
+? internal:~plant.is_dead internal:~plant.is_dead internal:~plant.is_dead
+? ~614 internal:~plant.is_growing -
+? user:~plant.is_growing internal:~plant.is_growing -
+? internal:~plant.is_growing internal:~plant.is_growing internal:~plant.is_growing
+? internal:~plant.is_growing internal:~plant.is_growing internal:~plant.is_growing
+? ~615 internal:~plant.remaining_wellbeing_seconds -
+? user:~plant.remaining_wellbeing_seconds internal:~plant.remaining_wellbeing_seconds -
+? internal:~plant.remaining_wellbeing_seconds internal:~plant.remaining_wellbeing_seconds internal:~plant.remaining_wellbeing_seconds
+? internal:~plant.remaining_wellbeing_seconds internal:~plant.remaining_wellbeing_seconds internal:~plant.remaining_wellbeing_seconds
+? ~616 internal:~plant.remaining_growing_seconds -
+? user:~plant.remaining_growing_seconds internal:~plant.remaining_growing_seconds -
+? internal:~plant.remaining_growing_seconds internal:~plant.remaining_growing_seconds internal:~plant.remaining_growing_seconds
+? internal:~plant.remaining_growing_seconds internal:~plant.remaining_growing_seconds internal:~plant.remaining_growing_seconds
+? ~617 internal:~plant.max_wellbeing_seconds -
+? user:~plant.max_wellbeing_seconds internal:~plant.max_wellbeing_seconds -
+? internal:~plant.max_wellbeing_seconds internal:~plant.max_wellbeing_seconds internal:~plant.max_wellbeing_seconds
+? internal:~plant.max_wellbeing_seconds internal:~plant.max_wellbeing_seconds internal:~plant.max_wellbeing_seconds
+? internal:@current_time.millisecond_of_second internal:@current_time.milliseconds_of_seconds internal:@current_time.milliseconds_of_seconds
+? user:@current_time.millisecond_of_second internal:@current_time.milliseconds_of_seconds -
+? internal:~recolorable_furni.color.rgb.r internal:~recolorable_furni.color.rgb.red internal:~recolorable_furni.color.rgb.red
+? user:~recolorable_furni.color.rgb.r internal:~recolorable_furni.color.rgb.red -
+? internal:~recolorable_furni.color.rgb.g internal:~recolorable_furni.color.rgb.green internal:~recolorable_furni.color.rgb.green
+? user:~recolorable_furni.color.rgb.g internal:~recolorable_furni.color.rgb.green -
+? internal:~recolorable_furni.color.rgb.b internal:~recolorable_furni.color.rgb.blue internal:~recolorable_furni.color.rgb.blue
+? user:~recolorable_furni.color.rgb.b internal:~recolorable_furni.color.rgb.blue -
+? internal:@projectile.animation.is_traveling internal:@projectile.animation.is_travelling internal:@projectile.animation.is_travelling
+? user:@projectile.animation.is_traveling internal:@projectile.animation.is_travelling -
+? internal:@projectile.animation.tiles_traveled internal:@projectile.animation.tiles_travelled internal:@projectile.animation.tiles_travelled
+? user:@projectile.animation.tiles_traveled internal:@projectile.animation.tiles_travelled -
+? internal:@position.x internal:@position_x internal:@position_x
+? user:@position.x internal:@position_x -
+? internal:@position.y internal:@position_y internal:@position_y
+? user:@position.y internal:@position_y -
+? internal:@effect internal:@effect_id internal:@effect_id
+? user:@effect internal:@effect_id -
+? internal:@handitems internal:@handitem_id internal:@handitem_id
+? user:@handitems internal:@handitem_id -
+? internal:@handitem internal:@handitem_id internal:@handitem_id
+? user:@handitem internal:@handitem_id -
+? internal:@team.score internal:@team_score internal:@team_score
+? user:@team.score internal:@team_score -
+? internal:@player.score internal:@player_score internal:@player_score
+? user:@player.score internal:@player_score -
+? internal:@team.color internal:@team_color internal:@team_color
+? user:@team.color internal:@team_color -
+? internal:@team.type internal:@team_type internal:@team_type
+? user:@team.type internal:@team_type -
+? internal:@event.chat.type internal:@chat_type internal:@chat_type
+? user:@event.chat.type internal:@chat_type -
+? internal:@event.chat.style internal:@chat_style internal:@chat_style
+? user:@event.chat.style internal:@chat_style -
+? internal:@event.signal.antenna_id internal:@antenna_id internal:@antenna_id
+? user:@event.signal.antenna_id internal:@antenna_id -
+? internal:@is_mute internal:@is_muted internal:@is_muted
+? user:@is_mute internal:@is_muted -
+? internal:@teams.red.score internal:@team_red_score internal:@team_red_score
+? user:@teams.red.score internal:@team_red_score -
+? internal:@teams.green.score internal:@team_green_score internal:@team_green_score
+? user:@teams.green.score internal:@team_green_score -
+? internal:@teams.blue.score internal:@team_blue_score internal:@team_blue_score
+? user:@teams.blue.score internal:@team_blue_score -
+? internal:@teams.yellow.score internal:@team_yellow_score internal:@team_yellow_score
+? user:@teams.yellow.score internal:@team_yellow_score -
+? internal:@teams.red.size internal:@team_red_size internal:@team_red_size
+? user:@teams.red.size internal:@team_red_size -
+? internal:@teams.green.size internal:@team_green_size internal:@team_green_size
+? user:@teams.green.size internal:@team_green_size -
+? internal:@teams.blue.size internal:@team_blue_size internal:@team_blue_size
+? user:@teams.blue.size internal:@team_blue_size -
+? internal:@teams.yellow.size internal:@team_yellow_size internal:@team_yellow_size
+? user:@teams.yellow.size internal:@team_yellow_size -
+?  - -
+? \s - -
+? n - -
+? \sn\s - -
+? N - -
+? 12 custom:12 custom:12
+? \s12\s custom:12 custom:12
+? 0 - -
+? -12 - -
+? +12 - custom:12
+? 00012 custom:12 custom:12
+? 2147483647 custom:2147483647 custom:2147483647
+? 2147483648 - -
+? 99999999999 - -
+? 0000000012 custom:12 custom:12
+? 00000000012 - custom:12
+? 1\s2 - -
+? custom:12 custom:12 custom:12
+? custom:\s12 - -
+? custom:012 custom:12 custom:12
+? custom: - -
+? custom:x - -
+? custom:-3 - -
+? custom:+3 - custom:3
+? \scustom:7\s custom:7 custom:7
+? internal: - internal:
+? internal:\s - internal:
+? internal:\s@state\s internal:@state internal:@state
+? internal:state internal:state internal:state
+? internal:@State internal:@State internal:@State
+? internal:anything internal:anything internal:anything
+? user: - -
+? user:12 custom:12 -
+? user:\s12\s custom:12 -
+? user:@ internal:@ -
+? user:~ internal:~ -
+? user:@nothing internal:@nothing -
+? user:x - -
+? furni:12 custom:12 -
+? furni:@opacity internal:@opacity -
+? furni:\s~x\s internal:~x -
+? room:12 custom:12 -
+? ctx:12 custom:12 -
+? ctx:@x internal:@x -
+? USER:12 - -
+? -1 - -
+? ~ - -
+? @state - -
+? @id - -
+? ~100x - -
+? user:12:3 - -
+? -0100 - -
+? user:+3 - -
+= internal:@id user:@id -100 ctx:@id room:@id
+= internal:@class_id user:@class_id -101 ctx:@class_id room:@class_id
+= internal:@height user:@height -102 ctx:@height room:@height
+= internal:@state user:@state -110 ctx:@state room:@state
+= internal:@position_x -230 -120 ctx:@position_x room:@position_x
+= internal:@position_y -231 -121 ctx:@position_y room:@position_y
+= internal:@rotation user:@rotation -122 ctx:@rotation room:@rotation
+= internal:@altitude -233 -123 ctx:@altitude room:@altitude
+= internal:@is_invisible user:@is_invisible -124 ctx:@is_invisible room:@is_invisible
+= internal:@position -234 -125 ctx:@position room:@position
+= internal:@occupation user:@occupation -126 ctx:@occupation room:@occupation
+= internal:@type -205 -129 ctx:@type room:@type
+= internal:@is_stackable user:@is_stackable -130 ctx:@is_stackable room:@is_stackable
+= internal:@can_stand_on user:@can_stand_on -131 ctx:@can_stand_on room:@can_stand_on
+= internal:@can_sit_on user:@can_sit_on -132 ctx:@can_sit_on room:@can_sit_on
+= internal:@can_lay_on user:@can_lay_on -133 ctx:@can_lay_on room:@can_lay_on
+= internal:@dimensions.x user:@dimensions.x -140 ctx:@dimensions.x room:@dimensions.x
+= internal:@dimensions.y user:@dimensions.y -141 ctx:@dimensions.y room:@dimensions.y
+= internal:@owner_id user:@owner_id -180 ctx:@owner_id room:@owner_id
+= internal:@wallitem_offset user:@wallitem_offset -190 ctx:@wallitem_offset room:@wallitem_offset
+= internal:@can_move_freely user:@can_move_freely -2000 ctx:@can_move_freely room:@can_move_freely
+= internal:@projectile.animation.tiles_travelled user:@projectile.animation.tiles_travelled -2100 ctx:@projectile.animation.tiles_travelled room:@projectile.animation.tiles_travelled
+= internal:@projectile.animation.user_collisions user:@projectile.animation.user_collisions -2101 ctx:@projectile.animation.user_collisions room:@projectile.animation.user_collisions
+= internal:@projectile.animation.furni_collisions user:@projectile.animation.furni_collisions -2102 ctx:@projectile.animation.furni_collisions room:@projectile.animation.furni_collisions
+= internal:@projectile.animation.position.x user:@projectile.animation.position.x -2103 ctx:@projectile.animation.position.x room:@projectile.animation.position.x
+= internal:@projectile.animation.position.y user:@projectile.animation.position.y -2104 ctx:@projectile.animation.position.y room:@projectile.animation.position.y
+= internal:@projectile.animation.position.altitude user:@projectile.animation.position.altitude -2105 ctx:@projectile.animation.position.altitude room:@projectile.animation.position.altitude
+= internal:@projectile.animation.is_travelling user:@projectile.animation.is_travelling -2106 ctx:@projectile.animation.is_travelling room:@projectile.animation.is_travelling
+= internal:@index -200 furni:@index ctx:@index room:@index
+= internal:@gender -206 furni:@gender ctx:@gender room:@gender
+= internal:@level -210 furni:@level ctx:@level room:@level
+= internal:@achievement_score -211 furni:@achievement_score ctx:@achievement_score room:@achievement_score
+= internal:@is_hc -220 furni:@is_hc ctx:@is_hc room:@is_hc
+= internal:@has_rights -221 furni:@has_rights ctx:@has_rights room:@has_rights
+= internal:@is_group_admin -222 furni:@is_group_admin ctx:@is_group_admin room:@is_group_admin
+= internal:@is_owner -223 furni:@is_owner ctx:@is_owner room:@is_owner
+= internal:@direction -232 furni:@direction ctx:@direction room:@direction
+= internal:@team_score -237 furni:@team_score ctx:@team_score room:@team_score
+= internal:@team_color -238 furni:@team_color ctx:@team_color room:@team_color
+= internal:@team_type -239 furni:@team_type ctx:@team_type room:@team_type
+= internal:@handitem_id -240 furni:@handitem_id ctx:@handitem_id room:@handitem_id
+= internal:@effect_id -241 furni:@effect_id ctx:@effect_id room:@effect_id
+= internal:@is_frozen -242 furni:@is_frozen ctx:@is_frozen room:@is_frozen
+= internal:@is_muted -243 furni:@is_muted ctx:@is_muted room:@is_muted
+= internal:@is_trading -244 furni:@is_trading ctx:@is_trading room:@is_trading
+= internal:@habbicon -245 furni:@habbicon ctx:@habbicon room:@habbicon
+= internal:@favourite_group_id -250 furni:@favourite_group_id ctx:@favourite_group_id room:@favourite_group_id
+= internal:@dance -260 furni:@dance ctx:@dance room:@dance
+= internal:@sign -261 furni:@sign ctx:@sign room:@sign
+= internal:@is_idle -262 furni:@is_idle ctx:@is_idle room:@is_idle
+= internal:@room_entry.method -266 furni:@room_entry.method ctx:@room_entry.method room:@room_entry.method
+= internal:@room_entry.teleport_id -267 furni:@room_entry.teleport_id ctx:@room_entry.teleport_id room:@room_entry.teleport_id
+= internal:@user_id -270 furni:@user_id ctx:@user_id room:@user_id
+= internal:@pet_id -271 furni:@pet_id ctx:@pet_id room:@pet_id
+= internal:@bot_id -272 furni:@bot_id ctx:@bot_id room:@bot_id
+= internal:@pet_owner_id -280 furni:@pet_owner_id ctx:@pet_owner_id room:@pet_owner_id
+= internal:@transaction.in_trade -281 furni:@transaction.in_trade ctx:@transaction.in_trade room:@transaction.in_trade
+= internal:@transaction.start_time -282 furni:@transaction.start_time ctx:@transaction.start_time room:@transaction.start_time
+= internal:@transaction.contract_id -283 furni:@transaction.contract_id ctx:@transaction.contract_id room:@transaction.contract_id
+= internal:@transaction.state -284 furni:@transaction.state ctx:@transaction.state room:@transaction.state
+= internal:@transaction.can_accept -285 furni:@transaction.can_accept ctx:@transaction.can_accept room:@transaction.can_accept
+= internal:@transaction.current_multiplier -286 furni:@transaction.current_multiplier ctx:@transaction.current_multiplier room:@transaction.current_multiplier
+= internal:@furni_count user:@furni_count furni:@furni_count ctx:@furni_count -300
+= internal:@user_count user:@user_count furni:@user_count ctx:@user_count -301
+= internal:@wired_timer user:@wired_timer furni:@wired_timer ctx:@wired_timer -310
+= internal:@team_red_score user:@team_red_score furni:@team_red_score ctx:@team_red_score -320
+= internal:@team_green_score user:@team_green_score furni:@team_green_score ctx:@team_green_score -321
+= internal:@team_blue_score user:@team_blue_score furni:@team_blue_score ctx:@team_blue_score -322
+= internal:@team_yellow_score user:@team_yellow_score furni:@team_yellow_score ctx:@team_yellow_score -323
+= internal:@team_red_size user:@team_red_size furni:@team_red_size ctx:@team_red_size -330
+= internal:@team_green_size user:@team_green_size furni:@team_green_size ctx:@team_green_size -331
+= internal:@team_blue_size user:@team_blue_size furni:@team_blue_size ctx:@team_blue_size -332
+= internal:@team_yellow_size user:@team_yellow_size furni:@team_yellow_size ctx:@team_yellow_size -333
+= internal:@room_id user:@room_id furni:@room_id ctx:@room_id -380
+= internal:@group_id user:@group_id furni:@group_id ctx:@group_id -381
+= internal:@current_time user:@current_time furni:@current_time ctx:@current_time -1000
+= internal:@current_time.milliseconds_of_seconds user:@current_time.milliseconds_of_seconds furni:@current_time.milliseconds_of_seconds ctx:@current_time.milliseconds_of_seconds -1001
+= internal:@current_time.seconds_of_minute user:@current_time.seconds_of_minute furni:@current_time.seconds_of_minute ctx:@current_time.seconds_of_minute -1002
+= internal:@current_time.minute_of_hour user:@current_time.minute_of_hour furni:@current_time.minute_of_hour ctx:@current_time.minute_of_hour -1003
+= internal:@current_time.hour_of_day user:@current_time.hour_of_day furni:@current_time.hour_of_day ctx:@current_time.hour_of_day -1004
+= internal:@current_time.day_of_week user:@current_time.day_of_week furni:@current_time.day_of_week ctx:@current_time.day_of_week -1005
+= internal:@current_time.day_of_month user:@current_time.day_of_month furni:@current_time.day_of_month ctx:@current_time.day_of_month -1006
+= internal:@current_time.day_of_year user:@current_time.day_of_year furni:@current_time.day_of_year ctx:@current_time.day_of_year -1007
+= internal:@current_time.week_of_year user:@current_time.week_of_year furni:@current_time.week_of_year ctx:@current_time.week_of_year -1008
+= internal:@current_time.month_of_year user:@current_time.month_of_year furni:@current_time.month_of_year ctx:@current_time.month_of_year -1009
+= internal:@current_time.year user:@current_time.year furni:@current_time.year ctx:@current_time.year -1010
+= internal:@selector_furni_count user:@selector_furni_count furni:@selector_furni_count -400 room:@selector_furni_count
+= internal:@selector_user_count user:@selector_user_count furni:@selector_user_count -401 room:@selector_user_count
+= internal:@signal_furni_count user:@signal_furni_count furni:@signal_furni_count -410 room:@signal_furni_count
+= internal:@signal_user_count user:@signal_user_count furni:@signal_user_count -411 room:@signal_user_count
+= internal:@antenna_id user:@antenna_id furni:@antenna_id -420 room:@antenna_id
+= internal:@chat_type user:@chat_type furni:@chat_type -450 room:@chat_type
+= internal:@chat_style user:@chat_style furni:@chat_style -451 room:@chat_style
+= internal:@event.habbicon user:@event.habbicon furni:@event.habbicon -452 room:@event.habbicon
+= internal:@event.link.source_room_id user:@event.link.source_room_id furni:@event.link.source_room_id -453 room:@event.link.source_room_id
+= internal:@event.variable_update.box_id user:@event.variable_update.box_id furni:@event.variable_update.box_id -459 room:@event.variable_update.box_id
+= internal:@event.variable_update.change_type user:@event.variable_update.change_type furni:@event.variable_update.change_type -460 room:@event.variable_update.change_type
+= internal:@event.variable_update.old_value user:@event.variable_update.old_value furni:@event.variable_update.old_value -461 room:@event.variable_update.old_value
+= internal:@event.variable_update.new_value user:@event.variable_update.new_value furni:@event.variable_update.new_value -462 room:@event.variable_update.new_value
+= internal:@event.variable_update.difference user:@event.variable_update.difference furni:@event.variable_update.difference -463 room:@event.variable_update.difference
+= internal:@event.variable_update.change_origin user:@event.variable_update.change_origin furni:@event.variable_update.change_origin -464 room:@event.variable_update.change_origin
+= internal:@event.transaction_complete.multiplier user:@event.transaction_complete.multiplier furni:@event.transaction_complete.multiplier -470 room:@event.transaction_complete.multiplier
+= internal:@event.transaction_complete.deposit.furni_count user:@event.transaction_complete.deposit.furni_count furni:@event.transaction_complete.deposit.furni_count -471 room:@event.transaction_complete.deposit.furni_count
+= internal:@event.transaction_complete.deposit.coins_count user:@event.transaction_complete.deposit.coins_count furni:@event.transaction_complete.deposit.coins_count -472 room:@event.transaction_complete.deposit.coins_count
+= internal:@event.transaction_complete.withdrawal.furni_count user:@event.transaction_complete.withdrawal.furni_count furni:@event.transaction_complete.withdrawal.furni_count -473 room:@event.transaction_complete.withdrawal.furni_count
+= internal:@event.transaction_complete.withdrawal.coins_count user:@event.transaction_complete.withdrawal.coins_count furni:@event.transaction_complete.withdrawal.coins_count -474 room:@event.transaction_complete.withdrawal.coins_count
+= internal:@event.transaction_failed.reason user:@event.transaction_failed.reason furni:@event.transaction_failed.reason -478 room:@event.transaction_failed.reason
+= internal:~background_color.hue user:~background_color.hue ~100 ctx:~background_color.hue room:~background_color.hue
+= internal:~background_color.saturation user:~background_color.saturation ~101 ctx:~background_color.saturation room:~background_color.saturation
+= internal:~background_color.lightness user:~background_color.lightness ~102 ctx:~background_color.lightness room:~background_color.lightness
+= internal:~teleport.target_id user:~teleport.target_id ~103 ctx:~teleport.target_id room:~teleport.target_id
+= internal:~walk_helper.is_multi_walk user:~walk_helper.is_multi_walk ~104 ctx:~walk_helper.is_multi_walk room:~walk_helper.is_multi_walk
+= internal:~area_hide.root_x user:~area_hide.root_x ~110 ctx:~area_hide.root_x room:~area_hide.root_x
+= internal:~area_hide.root_y user:~area_hide.root_y ~111 ctx:~area_hide.root_y room:~area_hide.root_y
+= internal:~area_hide.width user:~area_hide.width ~112 ctx:~area_hide.width room:~area_hide.width
+= internal:~area_hide.length user:~area_hide.length ~113 ctx:~area_hide.length room:~area_hide.length
+= internal:~area_hide.is_invisible_furni user:~area_hide.is_invisible_furni ~114 ctx:~area_hide.is_invisible_furni room:~area_hide.is_invisible_furni
+= internal:~area_hide.hiding_wallitems user:~area_hide.hiding_wallitems ~115 ctx:~area_hide.hiding_wallitems room:~area_hide.hiding_wallitems
+= internal:~area_hide.inverted user:~area_hide.inverted ~116 ctx:~area_hide.inverted room:~area_hide.inverted
+= internal:~clock.state user:~clock.state ~120 ctx:~clock.state room:~clock.state
+= internal:~clock.pulse_count user:~clock.pulse_count ~121 ctx:~clock.pulse_count room:~clock.pulse_count
+= internal:~clock.is_game_aware user:~clock.is_game_aware ~122 ctx:~clock.is_game_aware room:~clock.is_game_aware
+= internal:~chest.available_amount user:~chest.available_amount ~130 ctx:~chest.available_amount room:~chest.available_amount
+= internal:~chest.locked user:~chest.locked ~131 ctx:~chest.locked room:~chest.locked
+= internal:~chest.is_auto_lock user:~chest.is_auto_lock ~132 ctx:~chest.is_auto_lock room:~chest.is_auto_lock
+= internal:~chest.capacity user:~chest.capacity ~133 ctx:~chest.capacity room:~chest.capacity
+= internal:~chest.is_open user:~chest.is_open ~134 ctx:~chest.is_open room:~chest.is_open
+= internal:~chest.is_donatable user:~chest.is_donatable ~135 ctx:~chest.is_donatable room:~chest.is_donatable
+= internal:~recolorable_furni.color.rgb.red user:~recolorable_furni.color.rgb.red ~140 ctx:~recolorable_furni.color.rgb.red room:~recolorable_furni.color.rgb.red
+= internal:~recolorable_furni.color.rgb.green user:~recolorable_furni.color.rgb.green ~141 ctx:~recolorable_furni.color.rgb.green room:~recolorable_furni.color.rgb.green
+= internal:~recolorable_furni.color.rgb.blue user:~recolorable_furni.color.rgb.blue ~142 ctx:~recolorable_furni.color.rgb.blue room:~recolorable_furni.color.rgb.blue
+= internal:~recolorable_furni.color.rgb user:~recolorable_furni.color.rgb ~146 ctx:~recolorable_furni.color.rgb room:~recolorable_furni.color.rgb
+= internal:~pet.level ~400 furni:~pet.level ctx:~pet.level room:~pet.level
+= internal:~pet.experience ~401 furni:~pet.experience ctx:~pet.experience room:~pet.experience
+= internal:~pet.energy ~402 furni:~pet.energy ctx:~pet.energy room:~pet.energy
+= internal:~pet.happiness ~403 furni:~pet.happiness ctx:~pet.happiness room:~pet.happiness
+= internal:~pet.max_level ~410 furni:~pet.max_level ctx:~pet.max_level room:~pet.max_level
+= internal:~pet.experience_required ~411 furni:~pet.experience_required ctx:~pet.experience_required room:~pet.experience_required
+= internal:~pet.max_energy ~412 furni:~pet.max_energy ctx:~pet.max_energy room:~pet.max_energy
+= internal:~pet.max_happiness ~413 furni:~pet.max_happiness ctx:~pet.max_happiness room:~pet.max_happiness
+= internal:~pet.scratches ~420 furni:~pet.scratches ctx:~pet.scratches room:~pet.scratches
+= internal:~pet.owner_id ~430 furni:~pet.owner_id ctx:~pet.owner_id room:~pet.owner_id
+= internal:~pet.creation_time ~431 furni:~pet.creation_time ctx:~pet.creation_time room:~pet.creation_time
+= internal:~horse.has_saddle ~500 furni:~horse.has_saddle ctx:~horse.has_saddle room:~horse.has_saddle
+= internal:~horse.is_riding ~501 furni:~horse.is_riding ctx:~horse.is_riding room:~horse.is_riding
+= internal:~horse.controller_user_id ~502 furni:~horse.controller_user_id ctx:~horse.controller_user_id room:~horse.controller_user_id
+= internal:~plant.rarity_level ~600 furni:~plant.rarity_level ctx:~plant.rarity_level room:~plant.rarity_level
+= internal:~plant.shape ~601 furni:~plant.shape ctx:~plant.shape room:~plant.shape
+= internal:~plant.color ~602 furni:~plant.color ctx:~plant.color room:~plant.color
+= internal:~plant.can_breed ~610 furni:~plant.can_breed ctx:~plant.can_breed room:~plant.can_breed
+= internal:~plant.can_harvest ~611 furni:~plant.can_harvest ctx:~plant.can_harvest room:~plant.can_harvest
+= internal:~plant.can_revive ~612 furni:~plant.can_revive ctx:~plant.can_revive room:~plant.can_revive
+= internal:~plant.is_dead ~613 furni:~plant.is_dead ctx:~plant.is_dead room:~plant.is_dead
+= internal:~plant.is_growing ~614 furni:~plant.is_growing ctx:~plant.is_growing room:~plant.is_growing
+= internal:~plant.remaining_wellbeing_seconds ~615 furni:~plant.remaining_wellbeing_seconds ctx:~plant.remaining_wellbeing_seconds room:~plant.remaining_wellbeing_seconds
+= internal:~plant.remaining_growing_seconds ~616 furni:~plant.remaining_growing_seconds ctx:~plant.remaining_growing_seconds room:~plant.remaining_growing_seconds
+= internal:~plant.max_wellbeing_seconds ~617 furni:~plant.max_wellbeing_seconds ctx:~plant.max_wellbeing_seconds room:~plant.max_wellbeing_seconds
+= internal:@player_score user:@player_score furni:@player_score ctx:@player_score room:@player_score
+= custom:12 user:12 furni:12 ctx:12 room:12
+= custom:2147483647 user:2147483647 furni:2147483647 ctx:2147483647 room:2147483647
+= custom:3 user:3 furni:3 ctx:3 room:3
+= custom:7 user:7 furni:7 ctx:7 room:7
+= internal: - - - -
+= internal:state user:state furni:state ctx:state room:state
+= internal:@State user:@State furni:@State ctx:@State room:@State
+= internal:anything user:anything furni:anything ctx:anything room:anything
+= internal:@ user:@ furni:@ ctx:@ room:@
+= internal:~ user:~ furni:~ ctx:~ room:~
+= internal:@nothing user:@nothing furni:@nothing ctx:@nothing room:@nothing
+= internal:@opacity user:@opacity furni:@opacity ctx:@opacity room:@opacity
+= internal:~x user:~x furni:~x ctx:~x room:~x
+= internal:@x user:@x furni:@x ctx:@x room:@x

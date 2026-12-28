@@ -8,44 +8,157 @@
 //! Between asking and being answered, anything may have happened. Whoever asked may be gone, or have
 //! gone somewhere else. An answer is therefore only taken by somebody still waiting for it.
 
+mod achievements;
+mod adorning;
+mod badges;
 mod belongings;
 mod bots;
+mod bundles;
+mod buying;
+mod camera;
 mod chat;
+mod chests;
+mod clothing;
+mod club;
+mod collectibles;
 mod command;
+mod commons;
+mod contracts;
+mod cracking;
+mod crafting;
+mod deals;
+mod door;
+mod effects;
 mod entrance;
+mod estate;
+mod forums;
+mod friends;
 mod furniture;
+mod gifts;
+mod guilds;
+mod handouts;
+mod horses;
+mod housekeeping;
+mod invitations;
 mod ledger;
+mod letters;
+mod letting;
+mod links;
+mod market;
+mod member;
+mod moderation;
+mod money;
+mod music;
+mod mystery;
+mod navigator;
+mod notes;
+mod papers;
+mod parcels;
 mod pets;
+mod polls;
+mod prizes;
+mod promises;
+mod quests;
+mod rcon;
+mod reception;
+mod recycler;
+mod regime;
+mod renting;
 mod rooms;
+mod sanctions;
+mod screens;
+mod settings;
+mod shop;
+mod soundboard;
+mod talents;
+mod tasks;
+mod teleporters;
+mod tickets;
+mod tracks;
+mod trade;
+mod voucher;
+mod wheel;
 mod wired;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use commons::Commons;
+pub use links::LinkAsker;
+use links::Switchboard;
+use polaris_game::furniture::wired::Neighbour;
 use polaris_game::room::bot::Serve;
-use polaris_game::{Census, Command, Departure, Entry, Room, VisitId};
+use polaris_game::{
+    Census, Command, Departure, Disc, Entry, ItemId, Loan, Needs, Playlists, Room, VisitId,
+};
 use polaris_net::{ConnectionEvent, ConnectionId, Outbound, Source};
 use polaris_protocol::Header;
 use polaris_runtime::{ShardConfig, ShardConfigError, ShardPool};
 use polaris_session::{ConnectionLimits, Visitor};
 
 use crate::account::{Ban, Ranks};
+use crate::achievement::Achievements;
+use crate::badge::Tally;
 use crate::bot::Visitor as Caller;
+use crate::camera::Takes;
+use crate::camera::darkroom::Darkroom;
 use crate::chat::Editor;
+use crate::chest::counter::Counter;
+use crate::clothing::Clothing;
 use crate::command::Vocabulary;
+use crate::craft::Workshop;
+use crate::friend::{Accepted, Asker, Person, Prospect};
 use crate::furniture::Catalogue;
+use crate::furniture::drawing::Studio;
+use crate::guild::badge::Parts;
+use crate::guild::invitation::Throttle;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
+use crate::link::{Granted, Networks};
+use crate::market::Shelf;
+use crate::moderation::Handbook;
+use crate::music::Songs;
+use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
+use crate::poll::Polls;
+use crate::purse::Verdict;
+use crate::quest::Quests;
+use crate::reception::Enquiry;
+use crate::recycler::Prizes;
 use crate::room::door::PasswordTries;
+use crate::room::estate::Founding;
+use crate::room::line::Lines;
 use crate::room::occupant::Occupant;
+use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, packet};
+use crate::shop::Shop;
+use crate::soundboard::Soundboard;
 use crate::store::{Desk, Login, Store, StoreError};
+use crate::talent::Talents;
+use crate::task::Tasks;
+use crate::track::Tracks;
+use crate::trade::Trade;
+use crate::voucher::Tries;
+use crate::wheel::Wheel;
 pub use belongings::Belongings;
-pub use rooms::{Found, Interior, Lookup};
+pub use command::Trader;
+pub use estate::Cleared;
+use friends::Searches;
+pub(crate) use handouts::Handouts;
+use housekeeping::Office;
+pub use housekeeping::Rest;
+pub use letters::Answer;
+use letters::{BETWEEN_CLEANINGS, BroughtAlong};
+use moderation::Watch;
+pub use money::{News, Remark, Sequel};
+use money::{Payday, paydays};
+pub use regime::{Decree, Roll};
+pub use rooms::{Finding, Found, Interior, Lookup};
 use rooms::{OpenRoom, Visit};
+pub use settings::Change;
+pub use teleporters::Way;
 
 /// How many threads ask the database. What waits there waits for the network, not for a processor.
 const CLERKS: usize = 8;
@@ -55,6 +168,33 @@ const CLERKS: usize = 8;
 pub enum Message {
     /// Something happened on a connection.
     Connection(ConnectionEvent),
+    /// The reception has to know something, for a web page.
+    Asked(Enquiry),
+    /// The hotel's website wants something done, and waits for an answer.
+    Ordered(Box<crate::rcon::Order>, crate::rcon::Waiting),
+    /// It has been looked up where a way out leads that somebody has come to.
+    LeadsOut {
+        /// The visit they are on.
+        visit: VisitId,
+        /// The room, with what they are to it. `None` is nowhere.
+        to: Result<Option<Box<(crate::room::RoomRecord, crate::room::Standing)>>, StoreError>,
+    },
+    /// It has been looked up where a teleporter leads that somebody is in.
+    TeleporterLeads {
+        /// The visit they are on.
+        visit: VisitId,
+        /// The other one and its room, with what they are to that. `None` is nowhere.
+        to: Result<Option<Way>, StoreError>,
+    },
+    /// Two teleporters have been written down as leading to each other.
+    TeleportersLinked {
+        /// The visit of whoever has asked.
+        visit: VisitId,
+        /// Which two.
+        pair: (ItemId, ItemId),
+        /// Which ones led to either until now.
+        left: Result<Vec<ItemId>, StoreError>,
+    },
     /// The ticket on a connection has been looked up.
     TicketChecked {
         /// Which connection.
@@ -90,7 +230,32 @@ pub enum Message {
         /// Which connection.
         id: ConnectionId,
         /// What they have.
-        belongings: Result<Belongings, StoreError>,
+        belongings: Result<Box<Belongings>, StoreError>,
+    },
+    /// What somebody wanted with a Link has been seen to.
+    WishGranted(LinkAsker, Result<Box<Granted>, StoreError>),
+    /// The networks and Links of somebody have been looked up again.
+    NetworksRead {
+        /// Whose.
+        user: i32,
+        /// What they are.
+        networks: Result<Networks, StoreError>,
+    },
+    /// What others have that a room goes by has been looked up.
+    LoanFound {
+        /// Which room.
+        room: i32,
+        /// What was looked up.
+        asked: Needs,
+        /// What they have.
+        loan: Result<Loan, StoreError>,
+    },
+    /// What the other rooms of an owner offer has been looked up, for somebody who opens a box or sets it.
+    NeighboursFound {
+        /// The room that is in.
+        room: i32,
+        /// What the others offer.
+        neighbours: Result<Vec<Neighbour>, StoreError>,
     },
     /// Who has called while the owner of a room was away has been looked up, for its doormen.
     CallersFound {
@@ -106,6 +271,219 @@ pub enum Message {
         /// Where.
         pets: Result<Vec<Whereabouts>, StoreError>,
     },
+    /// What there is in a tab of the navigator has been looked up.
+    Browsed {
+        /// Which connection.
+        id: ConnectionId,
+        /// What there is, or `None` when there is no such tab.
+        results: Result<Option<Results>, StoreError>,
+    },
+    /// A search has been written down that somebody wants to keep.
+    SearchKept {
+        /// Which connection.
+        id: ConnectionId,
+        /// The search.
+        search: Result<Saved, StoreError>,
+    },
+    /// A room to meet people in has been looked for.
+    MeetingPlaceFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// Whether they are told as well that there is one.
+        is_told: bool,
+        /// The room, if there is one.
+        room: Result<Option<i32>, StoreError>,
+    },
+    /// Somebody's rooms have been counted, who wants to know whether they may have another.
+    RoomsCounted {
+        /// Which connection.
+        id: ConnectionId,
+        /// How many they have.
+        count: Result<i32, StoreError>,
+        /// How many they may have.
+        most: i32,
+    },
+    /// A room has been made, if it could be.
+    RoomFounded {
+        /// The connection of whoever wants it.
+        id: ConnectionId,
+        /// What became of it, and how many rooms they may have.
+        founding: (Result<Founding, StoreError>, i32),
+    },
+    /// A room has been deleted, if it could be, and what was in it is back with its owners.
+    RoomDeleted {
+        /// Which room it was.
+        room: i32,
+        /// What came of it.
+        cleared: Box<Result<Cleared, StoreError>>,
+    },
+    /// A change to a room has been written down, if it could be.
+    RoomChanged {
+        /// The connection of whoever changed it.
+        id: ConnectionId,
+        /// What is different.
+        change: Change,
+        /// Whether it is written down.
+        written: Result<(), StoreError>,
+    },
+    /// Who has rights in a room, or is banned from it, has been looked up.
+    RollRead {
+        /// Which connection.
+        id: ConnectionId,
+        /// Which room.
+        room: i32,
+        /// Which of the two.
+        roll: Roll,
+        /// Who.
+        people: Result<Vec<Named>, StoreError>,
+    },
+    /// Something about who may do what in a room has been written down, if it could be. `None` when
+    /// nothing came of it.
+    Decreed {
+        /// Which room.
+        room: i32,
+        /// What.
+        decree: Result<Option<Decree>, StoreError>,
+    },
+    /// Who would like to be a friend of somebody's has been looked up.
+    AskersFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// Who.
+        askers: Result<Vec<Asker>, StoreError>,
+    },
+    /// Whoever somebody would like to be a friend of has been looked up.
+    ProspectFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// Who that is, or `None` when there is nobody.
+        them: Result<Option<Prospect>, StoreError>,
+    },
+    /// Somebody has said yes to others who would like to be friends.
+    Befriended {
+        /// Which user.
+        user: i32,
+        /// What came of it.
+        accepted: Result<Accepted, StoreError>,
+    },
+    /// People have been looked for by the beginning of their names.
+    PeopleFound {
+        /// Which connection.
+        id: ConnectionId,
+        /// What was looked for.
+        name: String,
+        /// Who was found.
+        people: Result<Vec<Person>, StoreError>,
+    },
+    /// A heading for somebody's friends has been written down.
+    HeadingAdded {
+        /// Which connection.
+        id: ConnectionId,
+        /// What it says.
+        name: String,
+        /// Its number.
+        heading: Result<i32, StoreError>,
+    },
+    /// Conversations were made of what somebody has in the log.
+    BroughtAlong {
+        /// Which user.
+        user: i32,
+        /// Whether that worked.
+        done: Result<(), StoreError>,
+    },
+    /// A line for a friend is in the conversation of the two.
+    Written {
+        /// Who wrote it.
+        from: i32,
+        /// To whom.
+        to: i32,
+        /// What.
+        text: String,
+        /// When.
+        at: i64,
+        /// Whether it could be put there.
+        kept: Result<(), StoreError>,
+    },
+    /// Something about what somebody has written or reads is known.
+    Corresponded {
+        /// Which user.
+        user: i32,
+        /// What.
+        answer: Answer,
+    },
+    /// Something has become of money.
+    Money(News),
+    /// Somebody has got further with an achievement.
+    Achieved(Box<achievements::News>),
+    /// Something has become of what somebody buys.
+    Buying(Box<buying::News>),
+    /// Something of the shop has been looked up for whoever is on a connection.
+    ShopBrowsed(ConnectionId, shop::Browse),
+    /// Somebody who is not in the hotel, and is to be let trade or not, has been looked up: which user
+    /// they are, and of which rank.
+    TraderFound(Trader, Result<Option<(i32, i32)>, StoreError>),
+    /// The database is done with a trade.
+    Traded {
+        /// Which.
+        trade: Box<Trade>,
+        /// What came of it.
+        verdict: Result<Verdict, StoreError>,
+    },
+    /// Somebody has rented something for longer, or has it for good.
+    Renewed(Box<renting::Renewal>),
+    /// Something has become of what somebody gives somebody.
+    Gift(Box<gifts::News>),
+    /// Something has become of what somebody has broken.
+    Broken(Box<cracking::News>),
+    /// A box with a pet in it is open, or not.
+    Unpacked(Box<parcels::News>),
+    /// Somebody has clothing in their wardrobe that came as furniture, or not.
+    Redeemed(clothing::Redeeming, Result<bool, StoreError>),
+    /// Somebody has an effect, or not.
+    Endowed(effects::Endowing),
+    /// The database has something to say of a space that is rented.
+    Letting(letting::News),
+    /// Something has become known of the playlists for screens.
+    Screening(screens::Screening),
+    /// Somebody was to have a saddle back.
+    Unsaddled(horses::Unsaddled),
+    /// Which discs are in a jukebox that has come into this room.
+    DiscsFound {
+        /// The room.
+        room: i32,
+        /// The jukebox.
+        jukebox: ItemId,
+        /// The discs.
+        discs: Result<Vec<Disc>, StoreError>,
+    },
+    /// The database is done with a box that two people have opened.
+    Mystery(mystery::News),
+    /// Something has become of somebody's membership of a club.
+    Club(Box<club::News>),
+    /// The database has something to say of what the club gives.
+    Member(member::News),
+    /// Something has become of a code somebody has handed in.
+    Voucher(voucher::News),
+    /// Something has become of somebody's badges.
+    Badges(badges::News),
+    /// Something has become of what a box gives.
+    Handout(Box<handouts::News>),
+    /// Something has become of what goes into a chest or comes out of one.
+    Chest(Box<chests::News>),
+    /// Something has become of a room that is sold.
+    Bundle(Box<bundles::News>),
+    /// Something has come of what somebody asked about groups, if anything has.
+    Guild(ConnectionId, Box<guilds::Answer>),
+    /// Something has become of what somebody asked who looks after the hotel, or who needs them.
+    Moderation(ConnectionId, Box<moderation::News>),
+    /// The database has answered something that was asked in the staff's own window.
+    Housekeeping(Rest),
+    /// Something has become of a photo somebody has taken.
+    Camera(ConnectionId, Box<camera::News>),
+    /// Something has come of what this user asked about the marketplace.
+    Market(i32, Box<market::News>),
+    /// Something has become of a deal.
+    Deal(Box<deals::News>),
     /// Something has become of the furniture in a room, or of its bots or pets.
     Entered {
         /// Which room.
@@ -120,15 +498,12 @@ pub enum Message {
         /// Why, or `None` when the room could not say.
         why: Option<Departure>,
     },
-    /// Something the hotel knows has been read again.
-    Learnt {
-        /// The connection of whoever asked for it.
-        id: ConnectionId,
-        /// What.
-        subject: Subject,
-        /// What it says now.
-        lesson: Result<Lesson, StoreError>,
-    },
+    /// Everything that was on its way to the database when somebody asked for this is there.
+    Settled,
+    /// Something the hotel knows has been read again, as somebody asked: what, and what it says now.
+    Learnt(ConnectionId, Subject, Result<Lesson, StoreError>),
+    /// A paper was to be put up or taken off.
+    Papered(Box<papers::Papering>, Result<bool, StoreError>),
     /// The hotel is to close.
     Close,
 }
@@ -175,11 +550,64 @@ impl Moment {
     }
 }
 
+/// When so much time from now has gone by.
+fn after(time: Duration) -> Instant {
+    let now = Instant::now();
+    now.checked_add(time).unwrap_or(now)
+}
+
+/// What the hotel is to do next.
+enum Next {
+    /// To see to this.
+    Message(Message),
+    /// To look whether those came for whom a place was held, and whether anything is too old.
+    Turn,
+    /// To close.
+    Close,
+}
+
 /// The hotel. See the [module](self) for how it works.
 #[derive(Debug)]
 pub struct Hotel {
     house: House,
     catalogue: Arc<Catalogue>,
+    shop: Shop,
+    /// The editions that lots are to be drawn for, by their offers.
+    raffles: HashMap<i32, buying::Raffle>,
+    /// What there is to achieve.
+    achievements: Achievements,
+    /// What people become by that.
+    talents: Talents,
+    /// The quests there are.
+    quests: Arc<Quests>,
+    /// The tasks of the day.
+    tasks: Tasks,
+    /// The reward tracks.
+    tracks: Tracks,
+    /// What was last shown of the marketplace.
+    shelf: Shelf,
+    /// How people have used the camera.
+    takes: HashMap<i32, Takes>,
+    /// For how many seconds people have skated since that last counted for this.
+    skated: HashMap<(i32, &'static str), i32>,
+    /// When it is next counted how long everybody has been here.
+    counts_time_at: Instant,
+    /// When it is next looked who is out of the club.
+    clubs_at: Option<Instant>,
+    /// Whether the database is busy with the club's payday.
+    is_payday: bool,
+    /// Whether its rooms have stopped for good.
+    is_over: bool,
+    /// Who has tried which codes, by their numbers.
+    codes_tried: HashMap<i32, Tries>,
+    /// The deal that is held out to everybody, or 0.
+    deal: i32,
+    /// When the shop was last read again.
+    restocked_at: Option<Instant>,
+    /// What those who look after the hotel go by, and have to see to.
+    watch: Watch,
+    /// What staff have changed about how it is run.
+    office: Office,
     editor: Editor,
     texts: Texts,
     /// By which words people type what.
@@ -189,9 +617,18 @@ pub struct Hotel {
     menu: Arc<[Serve]>,
     /// The animals there are.
     fauna: Fauna,
+    /// The songs that may be on a disc.
+    songs: Arc<Songs>,
+    /// The playlists for screens, as far as they are known.
+    playlists: Arc<Playlists>,
+    /// How it sorts its rooms.
+    directory: Arc<Directory>,
     /// How many people there are, and how many rooms are open; for its wired.
     census: Arc<Census>,
     desk: Desk,
+    studio: Studio,
+    /// Where photos are made.
+    darkroom: Darkroom,
     /// Where messages to the hotel go; for the occupants of its rooms.
     inbox: Sender<Message>,
     limits: ConnectionLimits,
@@ -208,12 +645,66 @@ pub struct Hotel {
     open: HashMap<i32, OpenRoom>,
     /// The rooms whose furniture is being looked up, and who waits to be let in.
     openings: HashMap<i32, Vec<ConnectionId>>,
+    /// The rooms that are being deleted or have been. Nobody gets into one, whatever was known of it
+    /// before.
+    deleted: HashSet<i32>,
     /// When rooms were last closed and opened again because somebody wanted that.
     reloads: HashMap<i32, Instant>,
+    /// What the badges of groups can be made of.
+    guild_parts: Parts,
+    /// The clothing that is sold as furniture.
+    clothing: Clothing,
+    /// What can be made out of furniture.
+    workshop: Workshop,
+    /// What there is to win from the recycler.
+    prizes: Prizes,
+    /// The wheel of fortune.
+    wheel: Wheel,
+    /// The polls there are.
+    polls: Polls,
+    /// The pads of the soundboard, and who has to wait before they press another.
+    soundboard: Soundboard,
+    /// When who can use that again, in seconds since 1970.
+    recycles_at: HashMap<i32, i64>,
+    /// Who was asked of late to join which group.
+    throttle: Throttle,
+    /// When a group was last given another badge, or, where that is said, a forum or none.
+    guild_changes: HashMap<(i32, bool), Instant>,
     tries: PasswordTries,
+    searches: Searches,
+    brought_along: BroughtAlong,
+    /// How many people have each badge.
+    badge_tally: Tally,
+    /// What boxes are giving people.
+    handouts: Handouts,
+    /// Who waits for a place in which room.
+    lines: Lines,
+    /// When it is looked in which rooms whether those came for whom a place was held, soonest first.
+    turns: VecDeque<(Instant, i32)>,
+    switchboard: Switchboard,
+    /// What rooms let each other go by.
+    commons: Commons,
     next_visit: u64,
     next_lookup: u64,
     opened_at: Instant,
+    /// When what is too old is thrown away.
+    cleans_at: Instant,
+    /// When it is next looked what of all that people have with them is not rented any more.
+    rents_at: Instant,
+    /// When the next effect of somebody is over.
+    effects_at: Option<Instant>,
+    /// Everybody who trades.
+    trades: Vec<Trade>,
+    /// Everybody who puts something in a chest.
+    counters: Vec<Counter>,
+    /// Those who stopped dealing for something else that is to come, and until when their clients wait for it.
+    replaced: Vec<(Instant, i32)>,
+    /// Those whose counters the database is busy with.
+    settling: Vec<contracts::Settling>,
+    /// What went into a chest last, or came out of several, by its number.
+    last_batch: i64,
+    /// When everybody is next given what for.
+    paydays: Vec<Payday>,
     /// When it closes by itself, if somebody has said that it is to.
     closes_at: Option<Instant>,
 }
@@ -230,18 +721,65 @@ impl Hotel {
         store: &Arc<dyn Store>,
         inbox: Sender<Message>,
     ) -> Result<Self, OpenError> {
-        Ok(Self {
+        let shop = Shop::new(knowledge.assortment, &knowledge.catalogue, &house.shop);
+        tracing::info!(
+            pages = shop.pages(),
+            offers = shop.len(),
+            "the shop is open"
+        );
+        let mut hotel = Self {
+            shop,
+            deal: house.shop.deal,
+            restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
+            studio: Studio::open(house.drawings.clone())?,
+            darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
+            watch: Watch::new(Handbook::new(knowledge.manual), knowledge.tickets),
             editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
             vocabulary: Vocabulary::new(&knowledge.texts),
             texts: knowledge.texts,
             ranks: knowledge.ranks,
             menu: knowledge.menu,
             fauna: knowledge.fauna,
+            directory: Arc::new(
+                knowledge
+                    .directory
+                    .with_picks_under(house.navigator.staff_picks),
+            ),
             census: Arc::default(),
-            catalogue: Arc::new(knowledge.catalogue),
+            talents: Talents::new(
+                &knowledge.talents,
+                &knowledge.achievements,
+                &knowledge.catalogue,
+            ),
+            quests: Arc::new(knowledge.quests),
+            tasks: knowledge.tasks,
+            tracks: knowledge.tracks,
+            workshop: Workshop::new(knowledge.recipes, &knowledge.catalogue),
+            prizes: Prizes::new(knowledge.prizes, &knowledge.catalogue),
+            wheel: knowledge.wheel,
+            polls: knowledge.polls,
+            soundboard: Soundboard::new(knowledge.sounds),
+            recycles_at: HashMap::new(),
+            catalogue: Arc::new(knowledge.catalogue.with_chests(house.chests)),
+            songs: Arc::new(knowledge.songs),
+            playlists: Arc::default(),
+            clothing: knowledge.clothing,
+            achievements: knowledge.achievements,
+            shelf: Shelf::default(),
+            takes: HashMap::new(),
+            skated: HashMap::new(),
+            counts_time_at: achievements::next_count(Instant::now()),
+            lines: Lines::new(house.holds_places_for),
+            trades: Vec::new(),
+            counters: Vec::new(),
+            replaced: Vec::new(),
+            settling: Vec::new(),
+            last_batch: 0,
+            paydays: paydays(&house.money.payouts, Instant::now()),
+            office: Office::new(&house, Instant::now()),
             house,
             inbox,
             sessions: HashMap::new(),
@@ -250,20 +788,59 @@ impl Hotel {
             visits: HashMap::new(),
             open: HashMap::new(),
             openings: HashMap::new(),
+            deleted: HashSet::new(),
             reloads: HashMap::new(),
+            guild_parts: knowledge.guild_parts,
+            guild_changes: HashMap::new(),
+            throttle: Throttle::default(),
             tries: PasswordTries::default(),
+            searches: Searches::new(),
+            brought_along: BroughtAlong::new(),
+            badge_tally: Tally::default(),
+            handouts: Handouts::default(),
+            turns: VecDeque::new(),
+            switchboard: Switchboard::default(),
+            commons: Commons::default(),
             next_visit: 0,
             next_lookup: 0,
             opened_at: Instant::now(),
+            cleans_at: after(BETWEEN_CLEANINGS),
+            effects_at: None,
+            rents_at: after(renting::BETWEEN_LOOKS),
             closes_at: None,
-        })
+            raffles: HashMap::new(),
+            clubs_at: None,
+            is_payday: false,
+            is_over: false,
+            codes_tried: HashMap::new(),
+        };
+        hotel.clubs_at = hotel.looks_at_clubs(Instant::now());
+        Ok(hotel)
     }
 
     /// Runs the hotel until it is told to close or the time for it has come, and closes it: everybody is written down as gone,
     /// the rooms stop, and the clients are left to try again.
     pub fn run(mut self, messages: &Receiver<Message>) {
-        while let Some(message) = self.next(messages) {
-            self.handle(message, Moment::now());
+        self.read_playlists();
+        loop {
+            match self.next(messages) {
+                Next::Message(message) => self.handle(message, Moment::now()),
+                Next::Turn => {
+                    self.take_turns(Moment::now());
+                    self.clean_up(Moment::now());
+                    self.collect_rents(Moment::now());
+                    self.end_effects(Moment::now());
+                    self.pay_out(Moment::now());
+                    self.draw_lots(Moment::now());
+                    self.close_clubs(Moment::now());
+                    self.answer_calls(Moment::now());
+                    self.keep_time(Moment::now());
+                    self.close_counters(Moment::now());
+                    self.end_waiting_for_deals(Moment::now());
+                    self.count_time(Moment::now());
+                }
+                Next::Close => break,
+            }
         }
 
         let ids: Vec<ConnectionId> = self.connections.values().copied().collect();
@@ -273,13 +850,38 @@ impl Hotel {
         self.sessions.clear();
         // The rooms hold on to their clients as well.
         let panicked = self.rooms.shutdown();
+        self.is_over = true;
         if panicked > 0 {
             tracing::error!(panicked, "some rooms' workers had panicked");
         }
-        // What was done in them up to the end counts.
-        for message in messages.try_iter() {
+        // What was done in them up to the end counts, and so does what the clerks are about to say of it.
+        self.desk
+            .ask(ledger::MOVABLES, |_| Ok(()), |_| Message::Settled);
+        while let Ok(message) = messages.recv() {
             match message {
-                Message::Entered { room, entry } => ledger::write_down(&self.desk, room, &entry),
+                Message::Settled => break,
+                Message::Chest(news) => self.chest_moved(*news, Moment::now()),
+                Message::Entered {
+                    entry: Entry::Granted(visit, boon),
+                    ..
+                } => {
+                    if let Some(visit) = self.visits.get(&visit) {
+                        let diamonds = self.house.money.diamonds;
+                        self.handouts
+                            .give_last(&self.desk, visit.user, boon, diamonds);
+                    }
+                }
+                Message::Entered {
+                    room,
+                    entry: Entry::ChestGave(visit, gift),
+                } => {
+                    if let Some(user) = self.visits.get(&visit).map(|visit| visit.user) {
+                        self.chest_gave_last(room, user, *gift, Moment::now());
+                    }
+                }
+                Message::Entered { room, entry } => {
+                    ledger::write_down(&self.desk, &mut self.commons.written, room, &entry);
+                }
                 Message::VisitEnded { visit, .. } => {
                     if let Some(visit) = self.visits.remove(&visit) {
                         rooms::write_down_exit(&self.desk, visit, Moment::now());
@@ -288,26 +890,42 @@ impl Hotel {
                 _ => {}
             }
         }
+        self.handouts.write_rest(&self.desk);
         // The desk goes last, and only when everything it was given has been written down.
     }
 
-    /// The next message to handle, or `None` when the hotel is to close.
-    fn next(&self, messages: &Receiver<Message>) -> Option<Message> {
-        let message = match self.closes_at {
-            None => messages.recv().ok(),
-            Some(at) => {
-                let left = at.checked_duration_since(Instant::now());
-                match left.map(|left| messages.recv_timeout(left)) {
-                    Some(Ok(message)) => Some(message),
-                    None | Some(Err(RecvTimeoutError::Timeout)) => {
-                        tracing::info!("the hotel closes, as was announced");
-                        None
-                    }
-                    Some(Err(RecvTimeoutError::Disconnected)) => None,
-                }
-            }
+    /// Waits for the next thing to do.
+    fn next(&self, messages: &Receiver<Message>) -> Next {
+        let turn = self.turns.front().map(|&(at, _)| at);
+        let wakes_at = turn
+            .into_iter()
+            .chain(self.closes_at)
+            .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
+            .chain([self.cleans_at, self.rents_at, self.counts_time_at])
+            .chain(self.effects_at)
+            .chain(self.clubs_at)
+            .chain(self.office.wakes_at(Moment::now()))
+            .chain(self.watch.answers.front().map(|answer| answer.at))
+            .chain(self.paydays.iter().map(|&(at, _)| at))
+            .chain(self.counters.iter().filter_map(|counter| counter.lapses_at))
+            .chain(self.replaced.iter().map(|&(until, _)| until))
+            .min();
+        let message = match wakes_at {
+            None => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            Some(at) => match at.checked_duration_since(Instant::now()) {
+                Some(left) => messages.recv_timeout(left),
+                None => Err(RecvTimeoutError::Timeout),
+            },
         };
-        message.filter(|message| !matches!(message, Message::Close))
+        match message {
+            Ok(Message::Close) | Err(RecvTimeoutError::Disconnected) => Next::Close,
+            Ok(message) => Next::Message(message),
+            Err(RecvTimeoutError::Timeout) if wakes_at == self.closes_at => {
+                tracing::info!("the hotel closes, as was announced");
+                Next::Close
+            }
+            Err(RecvTimeoutError::Timeout) => Next::Turn,
+        }
     }
 
     fn handle(&mut self, message: Message, now: Moment) {
@@ -315,20 +933,98 @@ impl Hotel {
             Message::Connection(event) => self.connection(event, now),
             Message::TicketChecked { id, login } => self.ticket_checked(id, login, now),
             Message::MachineChecked { id, ban } => self.machine_checked(id, ban, now),
+            Message::LeadsOut { visit, to } => self.leads_out(visit, to, now),
+            Message::TeleporterLeads { visit, to } => self.teleporter_leads(visit, to, now),
+            Message::TeleportersLinked { visit, pair, left } => {
+                self.teleporters_linked(visit, pair, left);
+            }
             Message::RoomFound { id, lookup, found } => self.room_found(id, lookup, found, now),
             Message::RoomFurnished { room, interior } => self.room_furnished(room, interior, now),
             Message::BelongingsRead { id, belongings } => self.belongings_read(id, belongings),
+            Message::WishGranted(by, granted) => self.wish_granted(by, granted),
+            Message::NetworksRead { user, networks } => self.networks_read(user, networks),
+            Message::LoanFound { room, asked, loan } => self.loan_found(room, &asked, loan, now),
+            Message::NeighboursFound { room, neighbours } => {
+                self.neighbours_found(room, neighbours, now);
+            }
             Message::CallersFound { room, callers } => self.callers_found(room, callers),
             Message::PetsFound { id, pets } => self.pets_found(id, pets),
-            Message::Entered { room, entry } => self.entered(room, entry),
-            Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
-            Message::Learnt {
+            Message::Browsed { id, results } => self.browsed(id, results, now),
+            Message::SearchKept { id, search } => self.search_kept(id, search),
+            Message::MeetingPlaceFound { id, is_told, room } => {
+                self.meeting_place_found(id, is_told, room);
+            }
+            Message::RoomsCounted { id, count, most } => self.rooms_counted(id, count, most),
+            Message::RoomFounded { id, founding } => self.room_founded(id, founding, now),
+            Message::RoomDeleted { room, cleared } => self.room_deleted(room, *cleared, now),
+            Message::RoomChanged {
                 id,
-                subject,
-                lesson,
-            } => self.learnt(id, subject, lesson, now),
+                change,
+                written,
+            } => self.room_changed(id, change, written, now),
+            Message::RollRead {
+                id,
+                room,
+                roll,
+                people,
+            } => self.roll_read(id, room, roll, people),
+            Message::Decreed { room, decree } => self.decreed(room, decree, now),
+            Message::AskersFound { id, askers } => self.askers_found(id, askers),
+            Message::ProspectFound { id, them } => self.prospect_found(id, them, now),
+            Message::Befriended { user, accepted } => self.befriended(user, accepted),
+            Message::PeopleFound { id, name, people } => self.people_found(id, name, people, now),
+            Message::HeadingAdded { id, name, heading } => self.heading_added(id, &name, heading),
+            Message::BroughtAlong { user, done } => self.brought_along(user, done),
+            Message::Written {
+                from,
+                to,
+                text,
+                at,
+                kept,
+            } => self.written((from, to), text, at, kept),
+            Message::Corresponded { user, answer } => self.corresponded(user, answer, now),
+            Message::Money(news) => self.money_moved(news),
+            Message::Achieved(news) => self.achievements_moved(*news, now),
+            Message::Buying(news) => self.buying_moved(*news, now),
+            Message::Renewed(renewal) => self.renewed(*renewal, now),
+            Message::Broken(news) => self.cracking_moved(*news, now),
+            Message::Unpacked(news) => self.parcel_opened(*news, now),
+            Message::Endowed(endowing) => self.endowed(endowing, now),
+            Message::Letting(news) => self.letting_moved(news, now),
+            Message::Screening(news) => self.screening(news),
+            Message::Unsaddled(news) => self.unsaddled(news, now),
+            Message::DiscsFound {
+                room,
+                jukebox,
+                discs,
+            } => self.discs_found(room, jukebox, discs),
+            Message::Mystery(news) => self.mystery_moved(news, now),
+            Message::Papered(what, done) => self.papered(*what, done),
+            Message::Redeemed(what, done) => self.clothing_redeemed(&what, done),
+            Message::Gift(news) => self.gift_moved(*news, now),
+            Message::Club(news) => self.club_moved(*news, now),
+            Message::Member(news) => self.member_moved(news, now),
+            Message::Guild(id, answer) => self.guild_moved(id, *answer, now),
+            Message::Moderation(id, news) => self.moderation_moved(id, *news, now),
+            Message::Housekeeping(rest) => self.go_on(rest, now),
+            Message::Bundle(news) => self.bundle_moved(*news, now),
+            Message::Market(user, news) => self.market_moved(user, *news, now),
+            Message::Camera(id, news) => self.camera_moved(id, *news, now),
+            Message::Deal(news) => self.deal_moved(*news, now),
+            Message::Voucher(news) => self.voucher_moved(news, now),
+            Message::Badges(news) => self.badges_moved(news),
+            Message::Handout(news) => self.prize_moved(*news, now),
+            Message::Chest(news) => self.chest_moved(*news, now),
+            Message::ShopBrowsed(id, browse) => self.browsed_shop(id, browse, now),
+            Message::TraderFound(trader, them) => self.trader_found(&trader, them),
+            Message::Traded { trade, verdict } => self.traded(&trade, verdict),
+            Message::Entered { room, entry } => self.entered(room, entry, now),
+            Message::VisitEnded { visit, why } => self.visit_ended(visit, why, now),
+            Message::Learnt(id, subject, lesson) => self.learnt(id, subject, lesson, now),
             // Taken before it gets here.
-            Message::Close => {}
+            Message::Asked(enquiry) => self.asked_at_reception(enquiry, now),
+            Message::Ordered(order, by) => self.do_for_site(*order, by, now),
+            Message::Settled | Message::Close => {}
         }
     }
 
@@ -380,43 +1076,44 @@ impl Hotel {
         self.sessions.insert(id, session);
     }
 
-    fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
-        let may_ask = self
-            .sessions
-            .get_mut(&id)
-            .is_some_and(|session| session.may_ask(header, now.instant));
-        if !may_ask {
-            return;
+    fn is_of_release(&mut self, id: ConnectionId, release: String) {
+        if let Some(session) = self.sessions.get_mut(&id) {
+            session.release = release;
         }
-        let request = match Request::read(header, body) {
-            Ok(Some(request)) => request,
-            Ok(None) => {
-                tracing::trace!(connection = id.get(), header = header.get(), "unknown");
-                return;
-            }
-            Err(error) => {
-                tracing::debug!(connection = id.get(), header = header.get(), %error, "cut short");
-                return;
-            }
-        };
+    }
 
+    /// Somebody wants to be gone.
+    fn say_goodbye(&mut self, id: ConnectionId, now: Moment) {
+        self.check_out(id, now);
+        if let Some(session) = self.sessions.get_mut(&id) {
+            session.dismiss();
+        }
+    }
+
+    /// What a client asks, if it may ask that again by now.
+    fn asked(
+        &mut self,
+        id: ConnectionId,
+        header: Header,
+        body: &[u8],
+        now: Moment,
+    ) -> Option<Request> {
+        let may_ask = self.sessions.get_mut(&id)?.may_ask(header, now.instant);
+        may_ask.then(|| understand(id, header, body)).flatten()
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what can be asked, with a line for each"
+    )]
+    fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
+        let Some(request) = self.asked(id, header, body, now) else {
+            return;
+        };
         match request {
-            Request::Release(release) => {
-                if let Some(session) = self.sessions.get_mut(&id) {
-                    session.release = release;
-                }
-            }
-            Request::Echo(number) => {
-                if let Some(session) = self.sessions.get(&id) {
-                    session.send(packet::echo(number));
-                }
-            }
-            Request::Disconnect => {
-                self.check_out(id, now);
-                if let Some(session) = self.sessions.get_mut(&id) {
-                    session.dismiss();
-                }
-            }
+            Request::Release(release) => self.is_of_release(id, release),
+            Request::Echo(number) => self.tell(id, packet::echo(number)),
+            Request::Disconnect => self.say_goodbye(id, now),
             Request::Machine(machine) => self.machine(id, machine, now),
             Request::LogIn(ticket) => self.log_in(id, &ticket, now),
             Request::WhoAmI => self.introduce(id),
@@ -434,10 +1131,16 @@ impl Hotel {
                 self.act(id, |visit| Command::MoveOnWall(visit, item, to));
             }
             Request::PickUp(item) => self.act(id, |visit| Command::PickUp(visit, item)),
-            Request::Use(item) => self.act(id, |visit| Command::Use(visit, item)),
+            Request::Use(item, at) => self.act(id, |visit| Command::UseAt(visit, item, at)),
+            Request::Achievements => self.list_achievements(id),
+            Request::Did(names) => self.has_seen(id, &names),
+            Request::Music(request) => self.with_music(id, request),
+            Request::Effect(request) => self.with_effect(id, request, now),
+            Request::Horse(horse, request) => self.with_horse(id, horse, request),
+            Request::Screen(screen, request) => self.with_screen(id, screen, request),
+            Request::Furniture(request) => self.with_furniture(id, request, now),
             Request::Click(item) => self.act(id, |visit| Command::Click(visit, item)),
-            Request::OpenBox(item) => self.act(id, |visit| Command::OpenBox(visit, item)),
-            Request::SetBox(item, family, form) => self.set_box(id, item, family, form, now),
+            Request::Unwrap(item) => self.act(id, |visit| Command::Unwrap(visit, item)),
             // Nowhere there is.
             Request::Walk(None)
             | Request::Look(None)
@@ -476,7 +1179,50 @@ impl Hotel {
             Request::Ignore(user) => self.ignore(id, user),
             Request::StopIgnoring(user) => self.stop_ignoring(id, user),
             Request::ChooseBubble(bubble, size) => self.choose_bubble(id, bubble, size, now),
-            Request::LeaveRoom => self.leave_room(id),
+            Request::LeaveRoom => self.leave_room(id, now),
+            Request::Estate(request) => self.see_to_rooms(id, request, now),
+            Request::Door(request) => self.at_door(id, request, now),
+            Request::Guild(request) => self.see_to_guilds(id, request, now),
+            Request::Forum(request) => self.see_to_forums(id, request, now),
+            Request::Talent(request) => self.see_to_talents(id, &request, now),
+            Request::Promise(item, wish) => self.want_promise(id, item, wish),
+            Request::Quest(request) => self.see_to_quests(id, &request, now),
+            Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Wheel(request) => self.use_wheel(id, request, now),
+            Request::Poll(request) => self.use_polls(id, request),
+            Request::Sound(request) => self.use_soundboard(id, request, now),
+            Request::Market(request) => self.use_market(id, request, now),
+            Request::Camera(request) => self.use_camera(id, request, now),
+            Request::Track(request) => self.see_to_tracks(id, request, now),
+            Request::Invitation(request) => self.see_to_invitations(id, request, now),
+            Request::Moderation(request) => self.look_after(id, request, now),
+            Request::Housekeeping(request) => self.keep_house(id, request, now),
+            Request::Regime(request) => self.keep_order(id, request, now),
+            Request::Wired(request) => self.see_to_wired(id, request, now),
+            Request::Chest(request) => self.see_to_chests(id, request, now),
+            Request::Friends(request) => self.befriend(id, request, now),
+            Request::Letters(request) => self.correspond(id, request, now),
+            Request::Club(request) => self.see_to_club(id, &request, now),
+            Request::Shop(request) => self.serve_shop(id, request, now),
+            Request::Trade(request) => self.see_to_trade(id, request, now),
+            Request::Money(request) => self.see_to_money(id, request),
+            Request::Badges(request) => self.see_to_badges(id, request),
+            Request::Navigator(request) => self.navigate(id, request, now),
+        }
+    }
+}
+
+/// What a client asks for, if it is anything the hotel knows.
+fn understand(id: ConnectionId, header: Header, body: &[u8]) -> Option<Request> {
+    match Request::read(header, body) {
+        Ok(Some(request)) => Some(request),
+        Ok(None) => {
+            tracing::trace!(connection = id.get(), header = header.get(), "unknown");
+            None
+        }
+        Err(error) => {
+            tracing::debug!(connection = id.get(), header = header.get(), %error, "cut short");
+            None
         }
     }
 }

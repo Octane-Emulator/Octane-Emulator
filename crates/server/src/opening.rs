@@ -1,0 +1,227 @@
+//! What it takes to open the hotel, and what can be wrong with it.
+
+use std::env;
+use std::ffi::OsString;
+use std::io;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use polaris_persistence::{Database, DatabaseError};
+use polaris_server::config::{Config, ConfigError};
+use polaris_server::store::{MySqlStore, StoreError};
+use polaris_server::{Doors, House, RunError, Settings, run};
+use tokio::net::TcpListener;
+use tokio::task::spawn_blocking;
+
+/// The file that says where the database is.
+const FILE: &str = "config.ini";
+
+/// How many folders are looked in from the program upwards. Cargo puts it up to three below the root.
+const FOLDERS: usize = 4;
+
+/// Why there is no hotel, or no longer.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum Trouble {
+    #[error(transparent)]
+    Config(#[from] ConfigError),
+    #[error("{error}")]
+    Database {
+        /// The file that was read, if there was one.
+        file: Option<PathBuf>,
+        error: DatabaseError,
+    },
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    #[error("the hotel cannot listen on {address}: {error}")]
+    Address {
+        address: String,
+        error: io::Error,
+        /// Which settings say where that is.
+        settings: &'static str,
+    },
+    #[error(transparent)]
+    Run(#[from] RunError),
+    #[error("the hotel panicked while it was opening")]
+    Panicked,
+}
+
+impl Trouble {
+    /// What to do about it.
+    pub(crate) fn advice(&self) -> String {
+        match self {
+            Self::Config(_) => format!("Correct {FILE}; example/{FILE} shows how it is written."),
+            Self::Database { file: None, .. } => format!(
+                "There is no {FILE} in this folder, beside the program or above it. \
+                 Copy example/{FILE} there and fill in where the database is."
+            ),
+            Self::Database {
+                file: Some(file), ..
+            } => format!(
+                "Is the database running, and are the db. settings in {} right?",
+                file.display()
+            ),
+            Self::Store(_) => {
+                "The database answers, but not as that of a Polaris hotel should. Is db.database the right one?"
+                    .to_owned()
+            }
+            Self::Address { error, .. } if error.kind() == io::ErrorKind::AddrInUse => {
+                "Something is there already. Is a hotel open in another window?".to_owned()
+            }
+            Self::Address { settings, .. } => {
+                format!("Look at {settings}, in the table emulator_settings first.")
+            }
+            Self::Run(_) | Self::Panicked => "What was reported above may say more.".to_owned(),
+        }
+    }
+}
+
+/// A hotel that only has to be run.
+pub(crate) struct Ready {
+    house: House,
+    store: MySqlStore,
+    doors: Doors,
+    /// Where clients find it.
+    pub(crate) address: SocketAddr,
+    /// The name of its database.
+    pub(crate) database: String,
+    /// The file it was told by.
+    pub(crate) file: Option<PathBuf>,
+}
+
+impl Ready {
+    /// Reads the settings, reaches the database and takes the address.
+    pub(crate) async fn make() -> Result<Self, Trouble> {
+        let (house, store, bind, database, file) = spawn_blocking(prepare)
+            .await
+            .map_err(|_| Trouble::Panicked)??;
+        let (web, address) = listen(&bind, "ws.host and ws.port").await?;
+        let (rcon, _) = listen(&house.rcon.bind, "rcon.host and rcon.port").await?;
+        let doors = Doors {
+            web,
+            rcon: Some(rcon),
+        };
+
+        // Only now, as a hotel that is open at this address has people in it.
+        let store = spawn_blocking(move || store.nobody_is_in().map(|()| store))
+            .await
+            .map_err(|_| Trouble::Panicked)??;
+        Ok(Self {
+            house,
+            store,
+            doors,
+            address,
+            database,
+            file,
+        })
+    }
+
+    /// Runs it until `shutdown` completes.
+    pub(crate) async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), Trouble> {
+        tracing::info!(address = %self.address, "the hotel is open");
+        run(self.doors, self.house, Arc::new(self.store), shutdown).await?;
+        tracing::info!("the hotel is closed");
+        Ok(())
+    }
+}
+
+/// Takes an address, which these settings name.
+async fn listen(bind: &str, settings: &'static str) -> Result<(TcpListener, SocketAddr), Trouble> {
+    let refused = |error| Trouble::Address {
+        address: bind.to_owned(),
+        error,
+        settings,
+    };
+    let listener = TcpListener::bind(bind).await.map_err(refused)?;
+    let address = listener.local_addr().map_err(refused)?;
+    Ok((listener, address))
+}
+
+type Prepared = (House, MySqlStore, String, String, Option<PathBuf>);
+
+/// All of it that waits for the database.
+fn prepare() -> Result<Prepared, Trouble> {
+    let named = env::var_os("POLARIS_CONFIG");
+    let program = env::current_exe().ok();
+    let file = config_file(named, program.as_deref(), Path::is_file);
+    let config = match &file {
+        Some(file) => {
+            tracing::info!(file = %file.display(), "settings are read");
+            Config::read(file, true)?
+        }
+        None => Config::default(),
+    };
+    let access = config.database(|name| env::var(name).ok())?;
+    let name = access.database.clone();
+    let database = Database::connect(&access).map_err(|error| Trouble::Database {
+        file: file.clone(),
+        error,
+    })?;
+    let store = MySqlStore::new(database);
+    let settings = Settings::new(config.settings(store.settings()?));
+    let bind = env::var("POLARIS_BIND").unwrap_or_else(|_| settings.bind());
+    let house = House::new(&settings);
+    if house.keeps_tickets {
+        tracing::warn!("debug_sso is on: a ticket stays good after it has been used");
+    }
+    let store = store.keeping_tickets(house.keeps_tickets);
+    Ok((house, store, bind, name, file))
+}
+
+/// The file that is named, or else the first there is: in the folder the hotel is started from, beside the
+/// program, or a little above it. Whoever double-clicks the program starts it from its own folder.
+fn config_file(
+    named: Option<OsString>,
+    program: Option<&Path>,
+    is_there: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    if let Some(named) = named {
+        return Some(named.into());
+    }
+    let above = program.into_iter().flat_map(Path::ancestors).skip(1);
+    let files = above.take(FOLDERS).map(|folder| folder.join(FILE));
+    std::iter::once(PathBuf::from(FILE))
+        .chain(files)
+        .find(|file| is_there(file))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_is_found_from_wherever_the_program_is_started() {
+        let program = Path::new("/hotel/target/release/polaris");
+        let find = |there: &[&str]| {
+            config_file(None, Some(program), |file| {
+                there.iter().any(|it| Path::new(it) == file)
+            })
+        };
+        let beside = "/hotel/target/release/config.ini";
+        let above = "/hotel/config.ini";
+        assert_eq!(
+            find(&["config.ini", beside, above]).unwrap(),
+            Path::new("config.ini")
+        );
+        assert_eq!(find(&[beside, above]).unwrap(), Path::new(beside));
+        assert_eq!(find(&[above]).unwrap(), Path::new(above));
+        assert_eq!(find(&[]), None);
+    }
+
+    #[test]
+    fn a_file_far_above_the_program_is_somebody_elses() {
+        let program = Path::new("/a/b/c/d/e/polaris");
+        let find = |there: &'static str| {
+            config_file(None, Some(program), move |file| file == Path::new(there))
+        };
+        assert!(find("/a/b/config.ini").is_some());
+        assert_eq!(find("/a/config.ini"), None);
+    }
+
+    #[test]
+    fn a_file_that_is_named_is_read_even_if_it_is_not_there() {
+        let file = config_file(Some("mine.ini".into()), None, |_| false);
+        assert_eq!(file.unwrap(), Path::new("mine.ini"));
+    }
+}

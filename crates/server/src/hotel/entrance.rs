@@ -5,6 +5,14 @@ use polaris_session::{LoginAttempt, Policy, admit};
 
 use super::{Hotel, Message, Moment};
 use crate::account::{Account, Ban, packet as account_packet};
+use crate::achievement;
+use crate::club::Club;
+use crate::club::packet::Occasion;
+use crate::effect::{Closet, packet as effect};
+use crate::friend::Friend;
+use crate::guild::invitation::packet as invitation;
+use crate::moderation;
+use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Stage};
 use crate::store::{Login, StoreError};
@@ -45,6 +53,7 @@ impl Hotel {
         };
 
         session.stage = Stage::Checking;
+        session.ticket = Some(ticket.clone());
         let caller = session.caller.clone();
         self.desk.ask(
             id.get(),
@@ -86,12 +95,10 @@ impl Hotel {
                 session.dismiss();
             }
             Ok(Login::Known(account)) => {
-                if self
-                    .house
-                    .maintenance
-                    .is_some_and(|lowest| account.rank.id < lowest)
-                {
-                    session.send(packet::dismissed(Dismissal::Maintenance));
+                let maintenance = &self.office.maintenance;
+                if !maintenance.lets_in(account.rank.id) {
+                    tracing::info!(user = account.id, "login refused: closed for maintenance");
+                    session.send(maintenance.refused(now.seconds(), &self.house.timezone));
                     session.dismiss();
                     return;
                 }
@@ -112,31 +119,68 @@ impl Hotel {
             }
         }
 
+        let wardrobe = self.wardrobe_of(&account);
         let Some(session) = self.sessions.get_mut(&id) else {
             return;
         };
+        let mut closet = Closet::new(account.effects.clone(), account.rank.effect);
+        let over = closet.end(now.seconds());
         for packet in [
             packet::logged_in(),
             account_packet::home_room(&account, &self.house),
+            effect::all(&closet, now.seconds()),
+            wardrobe,
+            effect::wears(closet.wears()),
             account_packet::permissions(&account, now.seconds()),
             packet::availability(),
             packet::ping(),
             packet::notices(self.house.notices),
             account_packet::achievement_score(&account),
+            crate::furniture::packet::mystery_colours(self.house.mystery_colours),
+            moderation::packet::topics(&self.watch.book),
+            estate::favourites(
+                &account.favourites,
+                self.house.estate.favourites_for(&account.rank),
+            ),
         ] {
             session.send(packet);
         }
         tracing::info!(user, name = account.name, "in");
-        session.stage = Stage::In(Box::new(Guest::new(account)));
+        let mut guest = Guest::new(account);
+        guest.closet = closet;
+        guest.club_told_at = now.seconds();
+        guest.came_at = now.seconds();
+        session.stage = Stage::In(Box::new(guest));
         self.connections.insert(user, id);
         self.census.count_people(self.connections.len());
         self.names.insert(name, id);
 
         let caller = session.caller.clone();
+        self.write_down_ends(user, over);
+        self.await_effects(now);
         self.desk.note(key(user), "who came in", move |store| {
             store.came_in(user, &caller, now.seconds())
         });
+        self.tell_standing(id, Club::Habbo.name(), Occasion::Arrival, now);
+        if self.office.maintenance.is_on {
+            self.tell(id, self.closed_notice(false, now));
+        }
+        self.hand_out_tools(id, now);
+        self.greet_member(id, now);
+        self.tell_friends(id);
         self.read_belongings(id, user, now);
+        self.hold_out_deal(id, now);
+        self.tell(id, achievement::packet::levels(&self.achievements));
+        self.tell_talents(id);
+        self.tell_tracks(id, false, now);
+        self.tell_tasks_at_the_door(id, now);
+        self.tell_tracked_quest(id, now);
+        if let Some(guest) = self.guest(id) {
+            self.tell(id, invitation::count(guest.account.invitations));
+        }
+        self.find_notices(id, user);
+        self.pick_up_where_left(id, now);
+        self.count_arrival(id, now);
     }
 
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.
@@ -149,13 +193,28 @@ impl Hotel {
             return;
         };
         let user = guest.account.id;
+        let seconds = now.seconds().saturating_sub(guest.came_at);
+        if let Some(room) = guest.waits_at {
+            self.leave_bell(id, room);
+        }
+        // Those behind them are told once somebody goes in.
+        self.lines.leave_all(user, 0);
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return;
+        };
+        let Some(guest) = session.guest() else {
+            return;
+        };
         self.names.remove(&guest.account.name.to_lowercase());
+        let who = Friend::new(&guest.account);
+        let friends: Vec<i32> = guest.account.friends.friends.keys().copied().collect();
         session.stage = Stage::Over;
         self.connections.remove(&user);
+        self.tell_these_friends(&friends, &who);
         self.census.count_people(self.connections.len());
         tracing::info!(user, "out");
         self.desk.note(key(user), "who went out", move |store| {
-            store.went_out(user, now.seconds())
+            store.went_out(user, seconds, now.seconds())
         });
     }
 

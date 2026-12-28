@@ -1,29 +1,55 @@
 //! What those who run a room, or the hotel, change about it.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::{Command, Rights};
+use polaris_game::{BotRule, Command, Rights};
 use polaris_net::ConnectionId;
 
 use super::{Hotel, Moment, Outcome, Typist, key, number};
 use crate::account::packet::permissions;
 use crate::command::{Closing, Typed, Vocabulary, packet};
+use crate::craft::Workshop;
 use crate::hotel::Message;
-use crate::knowledge::{Lesson, Subject};
+use crate::knowledge::{Lesson, Stock, Subject};
+use crate::market;
+use crate::recycler::Prizes;
+use crate::shop::{Shop, packet as shop};
 use crate::store::StoreError;
+use crate::talent::Talents;
 
 /// Whoever holds this may close any room.
 const CLOSES_ROOMS: &str = "acc_unload_any_room";
 /// How long a room stays open at least once it has been closed and opened again.
 const BETWEEN_RELOADS: Duration = Duration::from_secs(30);
+/// How long the shop stays as it is at least once it has been read again.
+const BETWEEN_RESTOCKINGS: Duration = Duration::from_secs(5);
 /// How many people can be let into a room.
 const MAX_USERS: std::ops::RangeInclusive<i32> = 1..=9998;
+/// The speed at which rollers do not go at all.
+const STANDSTILL: i32 = -1;
 /// The rank of those whose own is no longer there.
 const FIRST_RANK: i32 = 1;
 
+/// What is said when something cannot be read again.
+const fn failure(subject: Subject) -> (&'static str, &'static str) {
+    match subject {
+        Subject::Texts => (
+            "commands.error.cmd_update_texts.failed",
+            "Failed to update texts!",
+        ),
+        // The emulator says so either way, and goes on with those it has.
+        Subject::Polls => super::polls::READ_AGAIN,
+        _ => (
+            "commands.error.generic",
+            "Something went wrong running that command.",
+        ),
+    }
+}
+
 impl Hotel {
     /// Says how many people fit in the room.
-    pub(super) fn set_max(&mut self, by: &Typist, typed: &Typed) {
+    pub(super) fn set_max(&mut self, by: &Typist, typed: &Typed, now: Moment) {
         if typed.arguments() == 0 {
             self.answer(
                 by,
@@ -46,8 +72,11 @@ impl Hotel {
             return;
         };
         let room = by.room;
-        if let Some(open) = self.open.get_mut(&room) {
-            open.max_users = max;
+        let before = self.open.get_mut(&room).map_or(max, |open| {
+            std::mem::replace(&mut open.record.max_users, max)
+        });
+        if max > before {
+            self.take_turn(room, now);
         }
         self.desk
             .note(key(room), "how many people fit in a room", move |store| {
@@ -59,6 +88,45 @@ impl Hotel {
             "Success! Maximum users in this room changed to %value%.",
             ("%value%", &max.to_string()),
         );
+    }
+
+    /// Says how many cycles the rollers of the room rest between two turns.
+    pub(super) fn set_speed(&mut self, by: &Typist, typed: &Typed) -> Outcome {
+        if by.rights == Rights::None {
+            return Outcome::Said;
+        }
+        let Some(speed) = number(typed.argument(0)) else {
+            self.answer(
+                by,
+                "commands.error.cmd_setspeed.invalid_amount",
+                "Please use a valid number.",
+            );
+            return Outcome::Done;
+        };
+        if speed < STANDSTILL || speed > self.house.slowest_rollers {
+            self.answer(
+                by,
+                "commands.error.cmd_setspeed.bounds",
+                "Please use a number between 0 and 100.",
+            );
+            return Outcome::Done;
+        }
+        let room = by.room;
+        let before = self.open.get_mut(&room).map_or(speed, |open| {
+            std::mem::replace(&mut open.record.roller_speed, speed)
+        });
+        self.tell_room(room, Command::SetRollerSpeed(speed));
+        self.desk
+            .note(key(room), "how fast rollers go in a room", move |store| {
+                store.set_roller_speed(room, speed)
+            });
+        let answer = self.texts.say(
+            "commands.succes.cmd_setspeed",
+            "Succes! Old speed: %oldspeed%. New Speed: %newspeed%.",
+        );
+        let answer = answer.replace("%oldspeed%", &before.to_string());
+        self.notify(by.id, answer.replace("%newspeed%", &speed.to_string()));
+        Outcome::Done
     }
 
     /// Has people walk diagonally in the room, or not any more.
@@ -111,7 +179,7 @@ impl Hotel {
         let is_theirs = self
             .open
             .get(&by.room)
-            .is_some_and(|open| open.owner == by.user);
+            .is_some_and(|open| open.record.owner_id == by.user);
         let closes_any = self
             .guest(by.id)
             .is_some_and(|guest| guest.account.rank.holds(CLOSES_ROOMS));
@@ -128,12 +196,55 @@ impl Hotel {
         self.desk.ask(
             key(by.user),
             move |store| subject.learn(store),
-            move |lesson| Message::Learnt {
-                id,
-                subject,
-                lesson,
-            },
+            move |lesson| Message::Learnt(id, subject, lesson),
         );
+    }
+
+    /// Has the shop read again, but not over and over.
+    pub(super) fn restock(&mut self, by: &Typist, now: Moment) {
+        if self.may_restock(by.id, now) {
+            self.learn(by, Subject::Assortment);
+        }
+    }
+
+    /// Whether the shop may be read again. Whoever wants that is told if it was just now, and otherwise
+    /// it is from now on.
+    pub(in crate::hotel) fn may_restock(&mut self, id: ConnectionId, now: Moment) -> bool {
+        let is_recent = self
+            .restocked_at
+            .is_some_and(|at| now.instant.saturating_duration_since(at) < BETWEEN_RESTOCKINGS);
+        if is_recent {
+            self.notify(
+                id,
+                "The catalog was just updated, please wait a few seconds before running this again."
+                    .to_owned(),
+            );
+        } else {
+            self.restocked_at = Some(now.instant);
+        }
+        !is_recent
+    }
+
+    /// Tells everybody that the shop is not what it was.
+    fn announce_shop(&self) {
+        let care = &self.house.shop;
+        for packet in [
+            shop::renewed(),
+            shop::discount(care),
+            market::packet::settings(&self.house.market),
+            shop::gifts(&self.shop, care),
+            self.recycler_prizes(),
+        ] {
+            self.tell_each(self.everybody(), &packet);
+        }
+    }
+
+    /// The shop has something else from now on, and other things can be made.
+    fn stock_with(&mut self, stock: Stock) {
+        self.shop = Shop::new(stock.assortment, &self.catalogue, &self.house.shop);
+        self.workshop = Workshop::new(stock.recipes, &self.catalogue);
+        self.prizes = Prizes::new(stock.prizes, &self.catalogue);
+        self.announce_shop();
     }
 
     /// Something has been read again, as somebody wanted.
@@ -148,16 +259,7 @@ impl Hotel {
             Ok(lesson) => lesson,
             Err(error) => {
                 tracing::error!(?subject, %error, "it could not be read again");
-                let (text, otherwise) = match subject {
-                    Subject::Texts => (
-                        "commands.error.cmd_update_texts.failed",
-                        "Failed to update texts!",
-                    ),
-                    _ => (
-                        "commands.error.generic",
-                        "Something went wrong running that command.",
-                    ),
-                };
+                let (text, otherwise) = failure(subject);
                 self.notify(id, self.texts.say(text, otherwise));
                 return;
             }
@@ -172,6 +274,7 @@ impl Hotel {
             }
             Lesson::Bubbles(bubbles) => {
                 self.editor.learn_bubbles(bubbles);
+                self.equip_rooms();
                 self.texts.say(
                     "commands.success.cmd_update_chat_bubbles",
                     "Successfully updated chat bubbles",
@@ -180,12 +283,13 @@ impl Hotel {
             Lesson::Texts(texts) => {
                 self.vocabulary = Vocabulary::new(&texts);
                 self.texts = texts;
+                self.equip_rooms();
                 self.texts
                     .say("commands.succes.cmd_update_texts", "Updated texts!")
             }
             Lesson::Menu(menu) => {
                 for &room in self.open.keys() {
-                    self.tell_room(room, Command::ServeFrom(menu.clone()));
+                    self.tell_room(room, Command::RuleBots(BotRule::Serve(menu.clone())));
                 }
                 self.menu = menu;
                 self.texts
@@ -201,9 +305,48 @@ impl Hotel {
                     "Petdata have been refreshed!",
                 )
             }
+            Lesson::Achievements(achievements, talents) => {
+                self.talents = Talents::new(&talents, &achievements, &self.catalogue);
+                self.achievements = achievements;
+                self.texts
+                    .say("commands.succes.cmd_update_achievements.updated", "")
+            }
+            Lesson::Tracks(tracks) => {
+                self.learn_tracks(tracks, now);
+                let count = self.tracks.running(now.seconds()).count();
+                self.texts
+                    .say(
+                        "commands.succes.cmd_update_reward_tracks",
+                        "Reward tracks reloaded (%count% active).",
+                    )
+                    .replace("%count%", &count.to_string())
+            }
+            Lesson::Polls(polls) => self.learn_polls(polls),
+            Lesson::GuildParts(parts) => {
+                self.darkroom.learn(parts.clone());
+                self.guild_parts = parts;
+                // Whoever has typed it is told nothing.
+                return;
+            }
+            Lesson::Directory(directory) => {
+                let heading = self.house.navigator.staff_picks;
+                self.directory = Arc::new(directory.with_picks_under(heading));
+                self.texts.say(
+                    "commands.succes.cmd_update_navigator",
+                    "Navigator succesfully reloaded!",
+                )
+            }
+            Lesson::Assortment(read) => {
+                self.stock_with(*read);
+                self.texts.say(
+                    "commands.succes.cmd_update_catalog",
+                    "Catalogue has been refreshed!",
+                )
+            }
             Lesson::Ranks(ranks) => {
                 let changes = ranks.changes_since(&self.ranks);
                 self.ranks = ranks;
+                self.equip_rooms();
                 let refreshed = self.hand_out_ranks(now);
                 let done = self.texts.say(
                     "commands.succes.cmd_update_permissions",
@@ -213,6 +356,14 @@ impl Hotel {
             }
         };
         self.notify(id, answer);
+    }
+
+    /// Tells the open rooms what is settled about single sorts of furniture, as some of it is no longer what it was.
+    fn equip_rooms(&self) {
+        let gear = self.gear();
+        for &room in self.open.keys() {
+            self.tell_room(room, Command::Equip(gear.clone()));
+        }
     }
 
     /// Has everybody in the hotel hold what their rank does now, and gives back how many they are.
@@ -230,10 +381,14 @@ impl Hotel {
                 .find(guest.account.rank.id)
                 .or_else(|| self.ranks.find(FIRST_RANK));
             if let Some(rank) = rank {
+                guest.closet.give_rank(rank.effect);
                 guest.account.rank = rank.clone();
             }
             let packet = permissions(&guest.account, now.seconds());
             session.send(packet);
+        }
+        for &id in &people {
+            self.refresh_rights(id, now);
         }
         people.len()
     }

@@ -13,7 +13,7 @@ use crate::room::{Room, packet};
 use crate::walking::{Status, Unit};
 
 /// How far below its stack height a seat is sat on.
-const SEAT_DEPTH: f64 = 0.5;
+pub(super) const SEAT_DEPTH: f64 = 0.5;
 
 /// How a way of being taken somewhere goes.
 struct Course {
@@ -45,10 +45,10 @@ const FAST: Course = Course {
 pub(super) const GLOW: i32 = 4;
 
 /// Somebody who is being taken somewhere, or has been a moment ago.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Traveller {
-    /// The pulse from which on they are taken nowhere else until they have landed.
-    is_bound_from: u64,
+    /// Whether they are about to land, and are taken nowhere else until they have.
+    is_bound: bool,
     /// The pulse they glow until.
     glows_until: u64,
 }
@@ -73,14 +73,10 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn send_off(&mut self, who: Who, to: Position, is_fast: bool) {
-        let now = self.wired.clock.now();
-        let bound = self
-            .wired
-            .travellers
-            .get(&who)
-            .map(|traveller| traveller.is_bound_from);
-        if bound.is_some_and(|from| from <= now) || self.unit_of(who).is_none() {
+    pub(super) fn send_off(&mut self, who: Who, to: Position, is_fast: bool) {
+        let traveller = self.wired.travellers.get(&who);
+        let is_bound = traveller.is_some_and(|traveller| traveller.is_bound);
+        if is_bound || self.unit_of(who).is_none() {
             return;
         }
         self.wake(who);
@@ -89,15 +85,18 @@ impl<C: Client> Room<C> {
         let start = self.wired.clock.next_cycle();
         self.glow(who, course.glow, start + course.fade);
         if is_fast && let Some(unit) = self.unit_of_mut(who) {
-            unit.halt();
+            unit.stay();
         }
         let land = start + course.land;
-        if let Some(traveller) = self.wired.travellers.get_mut(&who) {
-            traveller.is_bound_from = traveller.is_bound_from.min(land - PULSES);
-        }
         let to = self.landing(to);
-        self.wired.plan(start + course.halt, Job::Halt(who, to));
-        self.wired.plan(land, Job::Land(who, to));
+        let halt = start + course.halt;
+        self.wired.plan(halt, Job::Halt(who));
+        if !is_fast {
+            self.wired.plan(halt, Job::WalkAhead(who, to));
+        }
+        // What comes of their being as good as there may still have them taken somewhere else.
+        self.wired.plan(land - PULSES, Job::Bind(who));
+        self.wired.plan(land, Job::Land(who, to, is_fast));
     }
 
     /// Has somebody glow until some pulse, unless they do already.
@@ -106,10 +105,7 @@ impl<C: Client> Room<C> {
         let Some(unit) = self.unit_of(who).map(Unit::id) else {
             return;
         };
-        let traveller = self.wired.travellers.entry(who).or_insert(Traveller {
-            is_bound_from: u64::MAX,
-            glows_until: 0,
-        });
+        let traveller = self.wired.travellers.entry(who).or_default();
         if traveller.glows_until <= now {
             traveller.glows_until = until;
             self.wired.plan(until, Job::Fade(who));
@@ -117,44 +113,52 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Somebody is about to land.
+    pub(super) fn bind(&mut self, who: Who) {
+        self.wired.travellers.entry(who).or_default().is_bound = true;
+    }
+
     /// Somebody glows no more, and wears again what they wore.
     pub(super) fn fade(&mut self, who: Who) {
-        let is_bound = |traveller: &Traveller| traveller.is_bound_from != u64::MAX;
-        if !self.wired.travellers.get(&who).is_some_and(is_bound) {
+        let traveller = self.wired.travellers.get(&who);
+        if !traveller.is_some_and(|traveller| traveller.is_bound) {
             self.wired.travellers.remove(&who);
         }
         if let Some(unit) = self.unit_of(who).map(Unit::id) {
-            let worn = self.effect_of(who);
+            let worn = self.bearing_of(who).effect();
             self.tell(packet::effect(unit, worn));
         }
     }
 
-    /// Tells everybody that somebody stands still, for they are about to be gone. What they are taken to
-    /// counts as walked onto from then on.
-    pub(super) fn halt_traveller(&mut self, who: Who, to: Position) {
-        let Some(unit) = self.unit_of_mut(who) else {
+    /// Somebody is about to be gone. What they are taken to counts as walked onto from then on, if they are
+    /// not on it already.
+    pub(super) fn walk_ahead(&mut self, who: Who, to: Position) {
+        let Some(from) = self.unit_of(who).map(Unit::position) else {
             return;
         };
-        let (from, record) = (unit.position(), unit.announce());
-        self.tell(packet::user_status(&[record]));
-
         let arrangement = &self.ground.arrangement;
         let number = |at| arrangement.top(at, None).map(|item| item.item.id);
         if let Some(item) = number(to).filter(|_| from != to)
             && Some(item) != number(from)
         {
             self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
+            self.notice_entry(who, item);
         }
     }
 
-    /// Puts somebody where they have been taken.
-    pub(super) fn land(&mut self, who: Who, to: Position) {
+    /// Puts somebody where they have been taken. If they walk onto what is there only now, they do so even
+    /// if they were on it before.
+    pub(super) fn land(&mut self, who: Who, to: Position, walks_on: bool) {
         if let Some(traveller) = self.wired.travellers.get_mut(&who) {
-            traveller.is_bound_from = u64::MAX;
+            traveller.is_bound = false;
+        }
+        if self.is_stepping_out(who) {
+            return;
         }
         let Some(from) = self.unit_of(who).map(Unit::position) else {
             return;
         };
+        self.thaw_elsewhere(who);
         if let Some(left) = self.ground.arrangement.top(from, None) {
             let left = left.item.id;
             self.happen(Event::new(Cause::WalkedOff, Some(who)).with(left));
@@ -171,7 +175,18 @@ impl<C: Client> Room<C> {
         unit.place(to, height);
         self.ground.occupied.remove(from);
         self.ground.occupied.insert(to);
+        self.free_to_walk(who);
         self.settle_people(&[to]);
+        // Whoever comes to lie in a bed there may be put on another square of it.
+        let is_there = self.unit_of(who).map(Unit::position) == Some(to);
+        let there = self.ground.arrangement.top(to, None);
+        let there = there.filter(|_| is_there);
+        if let Some(item) = there.map(|item| item.item.id).filter(|_| walks_on) {
+            self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
+            self.notice_entry(who, item);
+        }
+        self.tread(who, from, to);
+        self.bring_horses_at_once();
     }
 
     /// The square somebody gets to who is taken to another: that, or one beside it if there is no standing

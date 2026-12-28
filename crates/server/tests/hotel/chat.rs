@@ -3,6 +3,7 @@
 use polaris_protocol::PacketReader;
 use polaris_server::chat::{Bubble, Entry, Word};
 
+use crate::achievements::count;
 use crate::memory::Tables;
 use crate::people::*;
 use crate::world::{Client, World, number};
@@ -30,7 +31,7 @@ async fn ignoring(client: &mut Client) -> (i32, i32) {
 async fn what_somebody_says_is_heard_and_written_down() {
     let world = World::open(careful(), |tables| {
         rooms(tables);
-        with(tables, 2, |two| two.club_until = i64::MAX);
+        with(tables, 2, |two| two.club.until = i64::MAX);
     })
     .await;
     let [mut one, mut two] = together(&world).await;
@@ -274,7 +275,11 @@ async fn a_room_and_everybody_in_it_have_words_of_their_own() {
 
 #[tokio::test]
 async fn somebody_ignored_is_not_heard_until_they_are_again() {
-    let world = World::with(rooms).await;
+    let world = World::with(|tables| {
+        rooms(tables);
+        count(tables, &["SelfModIgnoreSeen"]);
+    })
+    .await;
     let [mut one, mut two] = together(&world).await;
 
     ask_about(&mut one, 1117, 2).await;
@@ -288,6 +293,9 @@ async fn somebody_ignored_is_not_heard_until_they_are_again() {
         one.until(IGNORED).await,
         [0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 77]
     );
+
+    let times = |tables: &Tables| tables.achieved.of(1, "SelfModIgnoreSeen");
+    world.keeps(times, 3).await;
 
     talk(&mut two, "can you hear me?").await;
     heard(&mut two).await;
@@ -343,7 +351,9 @@ async fn a_bubble_is_worn_by_those_who_may() {
         tables.bubbles = vec![Bubble {
             number: 2000,
             permission: String::new(),
-            is_sold: true,
+            sold_by: 1,
+            stirs_furniture: true,
+            gives_way: true,
         }];
         with(tables, 2, |two| {
             two.chat.owned_bubbles = [2000].into();

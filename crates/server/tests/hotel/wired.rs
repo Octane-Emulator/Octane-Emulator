@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use polaris_game::Definition;
 use polaris_game::furniture::Kind;
-use polaris_protocol::PacketReader;
+use polaris_game::{Definition, ItemId, Keeper};
+use polaris_protocol::{PacketReader, PacketWriter};
 use polaris_server::chat::Word;
 use polaris_server::furniture::StoredItem;
 use polaris_server::room::Standing;
@@ -38,6 +38,7 @@ fn boxes(tables: &mut Tables) {
         let mut article = sample::article(id);
         article.definition = Arc::new(Definition {
             kind: Kind::named(behaviour),
+            service: polaris_game::furniture::Service::default(),
             height: 0.5,
             allows_walking: true,
             ..(*article.definition).clone()
@@ -68,7 +69,7 @@ fn set_to(message: &'static str) -> impl FnOnce(&mut Tables) {
 }
 
 /// Sends in a form for a box, once it is long enough after the last.
-async fn set(client: &mut Client, header: u16, id: i32, numbers: &[i32], text: &str) {
+pub(crate) async fn set(client: &mut Client, header: u16, id: i32, numbers: &[i32], text: &str) {
     tokio::time::sleep(Duration::from_millis(210)).await;
     client
         .say(header, |body| {
@@ -157,6 +158,21 @@ async fn a_box_does_what_it_is_set_to_and_still_does_when_the_room_opens_again()
 }
 
 #[tokio::test]
+async fn a_command_sets_wired_off_though_nobody_hears_it() {
+    let world = World::with(|tables| {
+        set_to("have a seat")(tables);
+        let says = tables.furniture.get_mut(&SAYS).unwrap();
+        says.setup = "{\"key\":\"sit\"}".to_owned();
+    })
+    .await;
+    let [_one, mut two] = together(&world).await;
+    talk(&mut two, ":sit").await;
+    assert_eq!(line(&mut two, WHISPER).await.0, "have a seat");
+    talk(&mut two, "ah").await;
+    assert_eq!(heard(&mut two).await, "ah");
+}
+
+#[tokio::test]
 async fn only_those_the_owner_lets_at_the_boxes_are_shown_them() {
     let world = World::with(|tables| {
         set_to("welcome")(tables);
@@ -217,8 +233,8 @@ async fn a_box_that_is_taken_away_forgets_what_it_was_set_to() {
     owner.until(PICKED_UP).await;
     assert_eq!(world.stored(SAYS, 0).await.setup, "");
     talk(&mut owner, "hi").await;
-    let heard = owner.so_far().await;
-    assert!(heard.contains(&TALK) && !heard.contains(&STATES));
+    // A box that goes off lights up before the line is heard.
+    assert!(!owner.before(TALK).await.contains(&STATES));
 }
 
 #[tokio::test]
@@ -262,6 +278,7 @@ async fn clicks_reach_the_boxes() {
         let click = tables.catalogue.first_mut().unwrap();
         click.definition = Arc::new(Definition {
             kind: Kind::named("wf_trg_click_furni"),
+            service: polaris_game::furniture::Service::default(),
             ..(*click.definition).clone()
         });
         let trigger = tables.furniture.get_mut(&SAYS).unwrap();
@@ -277,4 +294,281 @@ async fn clicks_reach_the_boxes() {
     })
     .await;
     assert_eq!(line(&mut two, WHISPER).await.0, "click");
+}
+
+#[tokio::test]
+async fn a_client_hears_of_curves_once_it_says_that_it_understands_them() {
+    const BENT: u16 = 5110;
+    const MOVED: u16 = 3999;
+    const LAMP: i32 = 13;
+    let world = World::with(|tables| {
+        boxes(tables);
+        for (article, behaviour) in [
+            (1, "wf_trg_click_furni"),
+            (2, "wf_act_rel_mov"),
+            (3, "wf_xtra_mov_curve"),
+            (4, "default"),
+        ] {
+            let mut made = sample::article(article);
+            made.definition = Arc::new(Definition {
+                kind: Kind::named(behaviour),
+                height: 0.5,
+                ..(*made.definition).clone()
+            });
+            let others = &mut tables.catalogue;
+            others.retain(|other| other.definition.id != article);
+            tables.catalogue.push(made);
+        }
+        let mut lamp = sample::stored(LAMP, 1);
+        lamp.article = 4;
+        (lamp.place.room, lamp.place.x, lamp.place.y) = (1, 1, 1);
+        tables.furniture.insert(LAMP, lamp);
+
+        let curve = tables.furniture.get_mut(&SPARE).unwrap();
+        (curve.article, curve.place.room) = (3, 1);
+        curve.setup = "{\"curveType\":4,\"intensity\":50}".to_owned();
+        let mut set = |id: i32, setup: String| {
+            tables.furniture.get_mut(&id).unwrap().setup = setup;
+        };
+        set(
+            SAYS,
+            format!("{{\"itemIds\":[{LAMP}],\"furniSource\":100}}"),
+        );
+        set(
+            TELLS,
+            format!(
+                "{{\"horizontalDirection\":1,\"horizontalDistance\":1,\"itemIds\":[{LAMP}],\"furniSource\":100}}"
+            ),
+        );
+    })
+    .await;
+    let [_one, mut two] = together(&world).await;
+    let click = |body: &mut PacketWriter| {
+        body.write_i32(LAMP);
+        body.write_i32(0);
+    };
+    two.say(6002, click).await;
+    two.until(MOVED).await;
+
+    two.say(10029, |body| {
+        body.write_i32(1);
+        body.write_i32(2);
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    two.say(6002, click).await;
+    let bent = two.until(BENT).await;
+    let mut body = PacketReader::new(&bent);
+    let numbers: Vec<i32> = std::iter::from_fn(|| body.read_i32().ok()).collect();
+    assert_eq!(numbers, [1, LAMP, 4, 50, 0, 0]);
+    two.until(MOVED).await;
+}
+
+#[tokio::test]
+async fn a_box_from_the_database_pushes_whoever_says_the_word() {
+    const MOVED: u16 = 3999;
+    let world = World::with(|tables| {
+        set_to("")(tables);
+        let push = tables.catalogue.last_mut().unwrap();
+        push.definition = Arc::new(Definition {
+            kind: Kind::named("wf_act_move_rotate_user"),
+            ..(*push.definition).clone()
+        });
+        // To the right, without a turn.
+        tables.furniture.get_mut(&TELLS).unwrap().setup =
+            "{\"movementDirection\":2,\"rotationDirection\":-1,\"userSource\":0}".to_owned();
+    })
+    .await;
+    let [mut one, mut two] = together(&world).await;
+    talk(&mut one, "hi").await;
+    let moved = two.until(MOVED).await;
+    let mut body = PacketReader::new(&moved);
+    let numbers: Vec<i32> = (0..6).map(|_| body.read_i32().unwrap()).collect();
+    assert_eq!(numbers, [1, 0, 0, 1, 1, 1], "one slides, from the door");
+}
+
+#[tokio::test]
+async fn a_selector_finds_the_members_of_the_group_it_is_set_to() {
+    let world = World::with(|tables| {
+        set_to("member")(tables);
+        let mut article = sample::article(3);
+        article.definition = Arc::new(Definition {
+            kind: Kind::named("wf_slc_users_group"),
+            height: 0.5,
+            ..(*article.definition).clone()
+        });
+        tables.catalogue.retain(|other| other.definition.id != 3);
+        tables.catalogue.push(article);
+        let selector = tables.furniture.get_mut(&SPARE).unwrap();
+        (selector.article, selector.place.room) = (3, 1);
+        tables.furniture.get_mut(&TELLS).unwrap().setup =
+            "{\"message\":\"member\",\"userSource\":200}".to_owned();
+        // It has been left lit, which is not how it begins.
+        tables.furniture.get_mut(&SAYS).unwrap().state = "1".to_owned();
+        with(tables, 2, |account| account.guilds = vec![9]);
+    })
+    .await;
+    let [mut one, mut two] = together(&world).await;
+    tokio::time::sleep(Duration::from_millis(210)).await;
+    one.say(3883, |body| {
+        body.write_i32(SPARE);
+        body.write_i32(1);
+        body.write_i32(1);
+        body.write_string("9").unwrap();
+        body.write_i32(0);
+        // It adds what it finds, and does not leave all but that.
+        body.write_bool(false);
+        body.write_bool(false);
+        for _ in 0..4 {
+            body.write_i32(0);
+        }
+    })
+    .await;
+    one.until(SET).await;
+    stored(&world, SPARE, "9").await;
+
+    one.so_far().await;
+    talk(&mut one, "hi").await;
+    let lit = one.until(STATES).await;
+    let mut body = PacketReader::new(&lit);
+    assert_eq!(body.read_i32().unwrap(), 3);
+    assert_eq!(body.read_i32().unwrap(), SAYS);
+    body.read_i32().unwrap();
+    assert_eq!(body.read_string().unwrap(), "1");
+    assert_eq!(line(&mut two, WHISPER).await.0, "member");
+    assert!(!one.so_far().await.contains(&WHISPER));
+}
+
+/// Has a box behave in another way.
+fn behaves(tables: &mut Tables, id: i32, article: i32, behaviour: &str) {
+    let mut other = sample::article(article);
+    other.definition = Arc::new(Definition {
+        kind: Kind::named(behaviour),
+        height: 0.5,
+        ..(*other.definition).clone()
+    });
+    tables.catalogue.retain(|old| old.definition.id != article);
+    tables.catalogue.push(other);
+    let stored = tables.furniture.get_mut(&id).unwrap();
+    (stored.article, stored.place.room) = (article, 1);
+}
+
+#[tokio::test]
+async fn whoever_a_box_gives_rights_has_them_for_good() {
+    const RIGHTS: u16 = 780;
+    const GIVEN: u16 = 2088;
+    let world = World::with(|tables| {
+        set_to("")(tables);
+        behaves(tables, TELLS, 3, "wf_act_give_var");
+        tables.furniture.get_mut(&TELLS).unwrap().setup =
+            r#"{"internalVariableKey":"@has_rights","targetType":0,"overrideExisting":true}"#
+                .to_owned();
+    })
+    .await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    let mut guest = world.log_in(7).await;
+    guest.go_to(1).await;
+    guest.so_far().await;
+    owner.so_far().await;
+    assert!(!world.change(|tables| tables.standing(1, 7).has_rights));
+
+    talk(&mut guest, "hi").await;
+    assert_eq!(number(&guest.until(RIGHTS).await), 1);
+    owner.until(GIVEN).await;
+    assert!(world.change(|tables| tables.standing(1, 7).has_rights));
+}
+
+#[tokio::test]
+async fn a_variable_is_named_given_and_still_there_when_the_room_opens_again() {
+    const SUM: u16 = 1646;
+    const CHANGED: u16 = 2498;
+    let world = World::with(|tables| {
+        set_to("")(tables);
+        behaves(tables, TELLS, 3, "wf_act_give_var");
+        behaves(tables, SPARE, 4, "wf_var_user");
+        tables.furniture.get_mut(&TELLS).unwrap().setup =
+            format!("{{\"variableItemId\":{SPARE},\"targetType\":0,\"initialValue\":7}}");
+    })
+    .await;
+    let mut owner = world.log_in(1).await;
+    owner.go_to(1).await;
+    owner.say(1735, |_| {}).await;
+    let empty = number(&owner.until(SUM).await);
+
+    // A number goes with it, and it is for good.
+    set(&mut owner, 2310, SPARE, &[10, 1], "points").await;
+    owner.until(SET).await;
+    stored(&world, SPARE, "points").await;
+    owner.say(1735, |_| {}).await;
+    let sum = number(&owner.until(SUM).await);
+    assert_ne!(sum, empty, "there is another on the list");
+    owner.say(1497, |body| body.write_i32(0)).await;
+    let (mut listed, mut is_all) = (0, false);
+    while !is_all {
+        let list = owner.until(CHANGED).await;
+        let mut body = PacketReader::new(&list);
+        assert_eq!(body.read_i32().unwrap(), sum);
+        is_all = body.read_bool().unwrap();
+        let [gone, new, _digest] = [(); 3].map(|()| body.read_i32().unwrap());
+        assert_eq!(gone, 0);
+        if listed == 0 {
+            assert_eq!(body.read_string().unwrap(), format!("user:{SPARE}"));
+        }
+        listed += new;
+    }
+    assert!(listed > 100, "those that are there by themselves are too");
+
+    let held = || world.change(|tables| tables.variables.clone());
+    talk(&mut owner, "hi").await;
+    heard(&mut owner).await;
+    let place = (1, Keeper::Somebody(1), ItemId::new(SPARE));
+    let mut first = held();
+    for _ in 0..500 {
+        if first.contains_key(&place) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        first = held();
+    }
+    assert_eq!(first[&place].number, Some(7));
+
+    // They still have it when they come back, and so do not get it again.
+    owner.go_to(2).await;
+    owner.go_to(1).await;
+    talk(&mut owner, "hi").await;
+    heard(&mut owner).await;
+    owner.go_to(2).await;
+    assert_eq!(held(), first);
+}
+
+#[tokio::test]
+async fn a_message_has_written_into_it_what_a_box_beside_it_says() {
+    const NOTICE: u16 = 1992;
+    let world = World::with(|tables| {
+        set_to("$(who) says $(trigger_text)")(tables);
+        behaves(tables, SPARE, 3, "wf_xtra_text_output_username");
+    })
+    .await;
+    let mut owner = world.log_in(1).await;
+    owner.ask_for_room(1, "").await;
+    owner.until(1840).await;
+    owner.say(2300, |_| {}).await;
+    let notice = owner.until(NOTICE).await;
+    let kind = PacketReader::new(&notice).read_string().unwrap();
+    assert_eq!(kind, "wired.error", "what is said here is read");
+
+    // Nobody can write anything where there is no name for it.
+    set(&mut owner, 1883, SPARE, &[0], "").await;
+    owner.until(NOT_SET).await;
+    set(&mut owner, 1883, SPARE, &[0], "who").await;
+    owner.until(SET).await;
+    stored(&world, SPARE, "\"placeholderName\":\"who\"").await;
+    talk(&mut owner, "hi").await;
+    assert_eq!(line(&mut owner, WHISPER).await.0, "user-1 says hi");
+
+    owner.go_to(2).await;
+    owner.go_to(1).await;
+    talk(&mut owner, "hi").await;
+    assert_eq!(line(&mut owner, WHISPER).await.0, "user-1 says hi");
 }

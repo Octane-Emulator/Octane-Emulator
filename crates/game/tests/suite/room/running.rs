@@ -38,6 +38,8 @@ fn a_newcomer_is_welcomed_once_the_room_has_been_described() {
     let ear = Ear::default();
     room.apply(Command::Enter(Box::new(Arrival {
         welcome: vec![packet::hotel_view().unwrap()],
+        afterword: Vec::new(),
+        poll: None,
         ..arrival(2, 2, &ear)
     })));
 
@@ -479,7 +481,7 @@ fn people_may_share_a_square_where_the_room_lets_them() {
 /// The room where it belongs: owned by a shard and cycled by its clock.
 #[test]
 fn a_room_runs_on_a_shard() {
-    let pool = ShardPool::spawn(ShardConfig {
+    let mut pool = ShardPool::spawn(ShardConfig {
         workers: 1,
         period: Duration::from_millis(10),
         ..ShardConfig::default()

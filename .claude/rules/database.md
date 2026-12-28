@@ -12,6 +12,9 @@ paths:
 There are two schemas. Do not mix them up:
 - **The emulator's**, which the server reads and writes today. Its structure is in
   `crates/server/tests/database/schema.sql`, dumped from a real one. Do not redesign it.
+  `Old_setup/export.sql` is that of a hotel that has run for years, and has to keep working as well. It lacks
+  a few columns and unique keys, has foreign keys, leaves some columns empty (`NULL`) and compares some
+  names by their capitals. `POLARIS_TEST_DB_SCHEMA=old` runs the tests over it; `test-db.sh` does both.
 - **The hotel's own**, in `database/tables/`, not used yet. Its rules are in `docs/DATABASE.md` and are
   held by `crates/server/tests/database/tables.rs`.
 

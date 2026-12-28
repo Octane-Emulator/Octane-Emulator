@@ -2,17 +2,21 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use mysql::{PooledConn, Row, params};
+use mysql::prelude::Queryable;
+use mysql::{PooledConn, Row, TxOpts, params};
 use polaris_game::floor::{Direction, Position};
 use polaris_game::furniture::Owner;
 use polaris_game::room::pet::{
-    Horse, Lodging, Looks, Moods, Needs, Saddle, Species, Teaching, Uses, Vocal,
+    Horse, Lodging, Looks, Moods, Needs, Species, Teaching, Uses, Vocal,
 };
 use polaris_game::walking::Status;
 use polaris_game::{Pet, PetId};
 use polaris_persistence::Prepared;
 
-use super::{Fauna, Whereabouts};
+use super::attire::saddle;
+use super::{Breed, Fauna, Unpacking, Whereabouts};
+use crate::furniture::{StoredItem, table as furniture};
+use crate::shop::till::id_of;
 use crate::store::{Columns, StoreError};
 
 type Conn = Prepared<PooledConn>;
@@ -35,7 +39,7 @@ const MOST_FOUND: i32 = 200;
 /// Pets, with the names of their owners and what there is to the saddles of horses. What they are to
 /// be of follows.
 const PETS: &str = "SELECT p.*, u.username AS owner_name, s.item_name AS saddle_name, \
-        s.customparams AS saddle_look \
+        s.customparams AS saddle_look, s.id AS saddle_article \
     FROM users_pets p \
     JOIN users u ON u.id = p.user_id \
     LEFT JOIN items_base s ON s.id = p.saddle_item_id ";
@@ -64,6 +68,69 @@ pub(crate) fn of_user(conn: &mut Conn, user: i32, fauna: &Fauna) -> Result<Vec<P
     rows.into_iter()
         .map(|row| Ok(lodging(&mut Columns(row), fauna)?.pet))
         .collect()
+}
+
+/// One pet, if there is such a one.
+pub(crate) fn one<C: Queryable>(
+    conn: &mut Prepared<C>,
+    pet: i32,
+    fauna: &Fauna,
+) -> Result<Option<Pet>, StoreError> {
+    let row: Option<Row> = conn.exec_first(format!("{PETS} WHERE p.id = ?"), (pet,))?;
+    row.map(|row| Ok(lodging(&mut Columns(row), fauna)?.pet))
+        .transpose()
+}
+
+/// Has a pet come out of a box, which is gone then, and a piece it lies in. `None` when there is no such box of theirs.
+pub(crate) fn unpack(
+    conn: &mut Conn,
+    unpacking: &Unpacking,
+    fauna: &Fauna,
+) -> Result<Option<(Pet, Option<StoredItem>)>, StoreError> {
+    let Unpacking {
+        item,
+        owner,
+        name,
+        pet,
+        nest,
+        now,
+    } = unpacking;
+    let mut work = conn.transaction(TxOpts::default())?;
+    let gone = work
+        .exec_iter(
+            "DELETE FROM items WHERE id = ? AND user_id = ?",
+            (item, owner),
+        )?
+        .affected_rows();
+    if gone != 1 {
+        work.rollback()?;
+        return Ok(None);
+    }
+    let born = id_of(&work.exec_iter(
+        "INSERT INTO users_pets (user_id, room_id, name, race, type, color, experience, \
+             energy, respect, created) VALUES (?, 0, ?, ?, ?, ?, 0, 100, 0, ?)",
+        (owner, name, pet.breed, pet.species, &pet.colour, now),
+    )?);
+    if let Some(looks) = &pet.looks {
+        work.exec_drop(
+            "UPDATE users_pets SET gnome_data = ? WHERE id = ?",
+            (looks, born),
+        )?;
+    }
+    let Some(born) = one(&mut work, born, fauna)? else {
+        work.rollback()?;
+        return Ok(None);
+    };
+    let mut lies_in = None;
+    if let Some(article) = nest {
+        let nest = id_of(&work.exec_iter(
+            "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, '', '0:0')",
+            (owner, article),
+        )?);
+        lies_in = furniture::one(&mut work, nest)?;
+    }
+    work.commit()?;
+    Ok(Some((born, lies_in)))
 }
 
 /// Where the pets of somebody are that are in a room.
@@ -103,6 +170,9 @@ pub(crate) fn put_away(conn: &mut Conn, pet: &Pet) -> Result<(), StoreError> {
 /// Writes down where in a room a pet is, and how it is.
 pub(crate) fn put(conn: &mut Conn, room: i32, lodging: &Lodging) -> Result<(), StoreError> {
     let pet = &lodging.pet;
+    if let Looks::Horse(horse) = &pet.looks {
+        put_horse(conn, pet, horse)?;
+    }
     Ok(conn.exec_drop(
         "UPDATE users_pets SET room_id = :room, name = :name, experience = :experience, \
              happiness = :happiness, energy = :energy, hunger = :hunger, thirst = :thirst, \
@@ -126,6 +196,24 @@ pub(crate) fn put(conn: &mut Conn, room: i32, lodging: &Lodging) -> Result<(), S
     )?)
 }
 
+/// Writes down how a horse looks. Which saddle it had on last stays known once it is off.
+fn put_horse(conn: &mut Conn, pet: &Pet, horse: &Horse) -> Result<(), StoreError> {
+    let article = horse.saddle.map(|saddle| saddle.article);
+    Ok(conn.exec_drop(
+        "UPDATE users_pets SET race = ?, hair_style = ?, hair_color = ?, saddle = ?, ride = ?, \
+             saddle_item_id = COALESCE(?, saddle_item_id) WHERE id = ?",
+        (
+            pet.breed,
+            horse.mane,
+            horse.mane_colour,
+            if horse.saddle.is_some() { "1" } else { "0" },
+            if horse.is_for_all { "1" } else { "0" },
+            article.filter(|&article| article > 0),
+            pet.id.get(),
+        ),
+    )?)
+}
+
 /// Does away with pets, unless one is in a room.
 pub(crate) fn delete(conn: &mut Conn, pets: &[PetId]) -> Result<(), StoreError> {
     for pet in pets {
@@ -140,12 +228,12 @@ pub(crate) fn delete(conn: &mut Conn, pets: &[PetId]) -> Result<(), StoreError> 
 /// Everything the hotel knows of animals.
 pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
     let mut species = BTreeMap::new();
-    let rows: Vec<(i32, String, String, String)> = conn.exec(
-        "SELECT pet_type, happy_actions, tired_actions, random_actions FROM pet_actions \
-         ORDER BY pet_type, id",
+    let rows: Vec<(i32, String, String, String, Option<String>)> = conn.exec(
+        "SELECT pet_type, happy_actions, tired_actions, random_actions, can_swim FROM pet_actions \
+         ORDER BY pet_type",
         (),
     )?;
-    for (number, happy, sad, any) in rows {
+    for (number, happy, sad, any, swims) in rows {
         let moods = Moods {
             happy: statuses(&happy),
             sad: statuses(&sad),
@@ -156,6 +244,7 @@ pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
             Species {
                 number,
                 moods,
+                swims: swims.as_deref() == Some("1"),
                 ..Species::default()
             },
         );
@@ -163,7 +252,27 @@ pub(crate) fn fauna(conn: &mut Conn) -> Result<Fauna, StoreError> {
     read_tricks(conn, &mut species)?;
     read_vocals(conn, &mut species)?;
     read_uses(conn, &mut species)?;
-    Ok(species.into_values().collect())
+    let fauna: Fauna = species.into_values().collect();
+    Ok(fauna.with_breeds(breeds(conn)?))
+}
+
+/// Every breed that is sold, in order.
+fn breeds(conn: &mut Conn) -> Result<Vec<Breed>, StoreError> {
+    let rows: Vec<Row> = conn.exec(
+        "SELECT race, color_one, color_two, has_color_one, has_color_two, club_only \
+         FROM pet_breeds ORDER BY race, color_one, color_two",
+        (),
+    )?;
+    let breeds = rows.into_iter().map(|row| {
+        let mut row = Columns(row);
+        Ok(Breed {
+            species: row.get("race")?,
+            colours: (row.get("color_one")?, row.get("color_two")?),
+            has_colours: (row.flag("has_color_one")?, row.flag("has_color_two")?),
+            is_for_the_club: row.flag("club_only")?,
+        })
+    });
+    breeds.collect()
 }
 
 /// What an animal is seen doing, by the client's words for it.
@@ -292,6 +401,7 @@ fn looks(row: &mut Columns, species: i32) -> Result<Looks, StoreError> {
     Ok(match species {
         HORSE => {
             let saddle = saddle(
+                row.get_or("saddle_article", 0)?,
                 &row.get_or::<String>("saddle_name", String::new())?,
                 &row.get_or::<String>("saddle_look", String::new())?,
             );
@@ -307,56 +417,11 @@ fn looks(row: &mut Columns, species: i32) -> Result<Looks, StoreError> {
     })
 }
 
-/// The saddle a piece of furniture of this name is. It may say itself how it is drawn, in five
-/// numbers: for which animal, on which layer, which part, in which colours, and how its rider sits.
-fn saddle(name: &str, look: &str) -> Saddle {
-    /// The layer of a horse that a saddle is drawn on.
-    const LAYER: i32 = 4;
-
-    let but_the_animal = look.split_whitespace().skip(1);
-    let numbers: Option<Vec<i32>> = but_the_animal.map(|word| word.parse().ok()).collect();
-    match numbers.as_deref() {
-        Some(&[LAYER, part, palette, effect]) if part > 0 && palette >= 0 && effect > 0 => {
-            Saddle { part, palette }
-        }
-        _ if name.eq_ignore_ascii_case("horse_saddle2") => Saddle {
-            part: 10,
-            palette: 0,
-        },
-        _ => Saddle {
-            part: 9,
-            palette: 0,
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use polaris_game::walking::Status;
 
-    use super::{saddle, statuses};
-
-    #[test]
-    fn a_saddle_says_itself_how_it_is_drawn() {
-        let drawn = |name, look| {
-            let saddle = saddle(name, look);
-            (saddle.part, saddle.palette)
-        };
-        assert_eq!(drawn("horse_saddle1", ""), (9, 0));
-        assert_eq!(drawn("Horse_Saddle2", ""), (10, 0));
-        assert_eq!(drawn("horse_saddle2", " 15 4  12 3 77 "), (12, 3));
-        for unclear in [
-            "15 4 12 3",
-            "15 4 12 3 77 1",
-            "15 3 12 3 77",
-            "15 4 0 3 77",
-            "15 4 12 -1 77",
-            "15 4 12 3 0",
-            "15 4 12 x 3 77",
-        ] {
-            assert_eq!(drawn("horse_saddle2", unclear), (10, 0), "{unclear:?}");
-        }
-    }
+    use super::statuses;
 
     #[test]
     fn what_nobody_can_do_no_pet_does() {

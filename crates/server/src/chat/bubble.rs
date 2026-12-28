@@ -22,6 +22,12 @@ const FOR_EVERYBODY: [i32; 7] = [PLAIN, 3, 4, 5, 6, 7, 23];
 const FOR_THE_CLUB: [i32; 18] = [
     9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 29,
 ];
+/// The client's own bubbles in which furniture does not hear what is said, besides those from [`FIRST_UNHEARD`] on.
+const UNHEARD: [i32; 13] = [8, 9, 10, 24, 25, 26, 28, 29, 32, 33, 35, 36, 38];
+/// Of the client's own bubbles these are the last ones, and furniture hears nothing that is said in any from here on.
+const FIRST_UNHEARD: i32 = 39;
+/// The client's own bubbles that stay as they are, whatever somebody has chosen.
+const STAYS: [i32; 6] = [8, 23, 28, 29, 34, 37];
 /// The bubble of ambassadors.
 const FOR_AMBASSADORS: i32 = 37;
 
@@ -78,8 +84,12 @@ pub struct Bubble {
     pub number: i32,
     /// The permission it takes to be seen in it, or nothing.
     pub permission: String,
-    /// Whether it is sold, and so only for those who have bought it.
-    pub is_sold: bool,
+    /// The offer in the shop that it is, or 0 when it is not sold.
+    pub sold_by: i32,
+    /// Whether furniture that has something to say answers what is said in it.
+    pub stirs_furniture: bool,
+    /// Whether whoever is to speak in it does so in the one they have chosen, if they have.
+    pub gives_way: bool,
 }
 
 /// Every bubble there is.
@@ -116,6 +126,23 @@ impl Bubbles {
         named.map_or_else(|| known.to_string(), |name| (*name).to_owned())
     }
 
+    /// Whether a bubble is sold.
+    #[must_use]
+    pub fn is_sold(&self, bubble: i32) -> bool {
+        let listed = self.listed.get(&bubble);
+        listed.is_some_and(|bubble| bubble.sold_by > 0)
+    }
+
+    /// Which bubble an offer in the shop is, or 0 when it is none.
+    #[must_use]
+    pub fn sold_as(&self, offer: i32) -> i32 {
+        let sold = self
+            .listed
+            .values()
+            .filter(|bubble| bubble.sold_by == offer);
+        sold.map(|bubble| bubble.number).max().unwrap_or(0)
+    }
+
     /// Whether somebody may choose a bubble to talk in.
     #[must_use]
     pub fn may_choose(&self, bubble: i32, account: &Account, now: i64) -> bool {
@@ -125,12 +152,33 @@ impl Bubbles {
         if self.banned.contains(&bubble) {
             return false;
         }
-        if self.listed.get(&bubble).is_some_and(|b| b.is_sold) {
+        if self.listed.get(&bubble).is_some_and(|b| b.sold_by > 0) {
             return account.chat.owned_bubbles.contains(&bubble);
         }
         FOR_EVERYBODY.contains(&bubble)
             || FOR_THE_CLUB.contains(&bubble) && account.is_in_club(now)
             || bubble == FOR_AMBASSADORS && account.rank.holds(AMBASSADOR)
+    }
+
+    /// Whether furniture that has something to say answers what is said in a bubble.
+    #[must_use]
+    pub fn stirs_furniture(&self, bubble: i32) -> bool {
+        match self.listed.get(&bubble) {
+            Some(listed) => listed.stirs_furniture,
+            None => {
+                TEAMS.contains(&bubble)
+                    || (PLAIN..FIRST_UNHEARD).contains(&bubble) && !UNHEARD.contains(&bubble)
+            }
+        }
+    }
+
+    /// Whether somebody who is to speak in a bubble does so in the one they have chosen, if they have.
+    #[must_use]
+    pub fn gives_way(&self, bubble: i32) -> bool {
+        match self.listed.get(&bubble) {
+            Some(listed) => listed.gives_way,
+            None => !TEAMS.contains(&bubble) && !STAYS.contains(&bubble),
+        }
     }
 
     /// The bubble somebody is seen in who asks for this one.
@@ -163,5 +211,30 @@ impl Bubbles {
         let is_known =
             (PLAIN..=LAST_UNLISTED).contains(&bubble) || self.listed.contains_key(&bubble);
         if is_known { bubble } else { PLAIN }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Bubble, Bubbles};
+
+    #[test]
+    fn furniture_hears_what_is_said_in_some_bubbles() {
+        let listed = |number, stirs_furniture| Bubble {
+            number,
+            permission: String::new(),
+            sold_by: 0,
+            stirs_furniture,
+            gives_way: !stirs_furniture,
+        };
+        let bubbles = Bubbles::new([listed(3, false), listed(200, true)], Vec::new());
+        let heard: Vec<i32> = (0..300).filter(|&b| bubbles.stirs_furniture(b)).collect();
+        let right = [
+            0, 1, 2, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 27, 30, 31,
+            34, 37, 130, 131, 132, 133, 200,
+        ];
+        assert_eq!(heard, right);
+        let stays: Vec<i32> = (0..300).filter(|&b| !bubbles.gives_way(b)).collect();
+        assert_eq!(stays, [8, 23, 28, 29, 34, 37, 130, 131, 132, 133, 200]);
     }
 }

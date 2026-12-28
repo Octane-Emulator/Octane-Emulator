@@ -4,8 +4,13 @@ use std::sync::Arc;
 
 use super::Wired;
 use super::event::Event;
+use super::selection::Selection;
+use super::variables::scopes::ScopeId;
 use crate::floor::Position;
-use crate::furniture::wired::{Condition, Effect, Extra, Family, Setup, Tally, Trigger};
+use crate::furniture::wired::{
+    Condition, Curve, Effect, Extra, Family, Physics, Reach, Setup, Shape, Tally, Throw, Trigger,
+    UserSource,
+};
 use crate::furniture::{Arrangement, ItemId};
 
 /// A box in a stack, and what it is set to.
@@ -24,11 +29,51 @@ pub(super) struct Scene {
     pub(super) is_negated: bool,
     /// How many stacks have called one another before it.
     pub(super) depth: u32,
+    /// Which time it is that a stack goes off. No other has the same number.
+    pub(super) firing: u64,
+    /// What the selectors beside it have found.
+    pub(super) selection: Selection,
+    /// Whether they are still looking.
+    pub(super) is_selecting: bool,
+    /// The variables it has with it. Those of what had it go off, until it does.
+    pub(super) scope: Option<ScopeId>,
 }
 
-/// The conditions, the effects and the extras on one square, from the floor up.
+impl Scene {
+    /// A trigger that something has set off by itself.
+    pub(super) fn new(trigger: ItemId, event: Event, firing: u64) -> Self {
+        let depth = event.signal.as_ref().map_or(0, |signal| signal.depth);
+        Self {
+            trigger,
+            scope: event.scope,
+            event,
+            is_called: false,
+            is_negated: false,
+            depth,
+            firing,
+            selection: Selection::default(),
+            is_selecting: false,
+        }
+    }
+
+    /// The same for effects that wait. By the time they go off it is forgotten what a signal had with it, and
+    /// only whoever it was about is left, and which Link something came out of, but for a message and variables.
+    /// What selectors have found is not.
+    pub(super) fn put_off(&self) -> Self {
+        let mut scene = self.clone();
+        scene.event.arrival = None;
+        if let Some(carried) = &mut scene.event.signal {
+            Arc::make_mut(carried).lose_all();
+        }
+        scene
+    }
+}
+
+/// The selectors, the conditions, the effects and the extras on one square, from the floor up. What makes a
+/// variable goes for an extra that says nothing.
 #[derive(Debug, Default)]
 pub(super) struct Stack {
+    pub(super) selectors: Vec<Laid>,
     pub(super) conditions: Vec<Laid>,
     pub(super) effects: Vec<Laid>,
     pub(super) extras: Vec<Laid>,
@@ -48,24 +93,37 @@ impl Stack {
         for (item, setup) in laid {
             let boxes = match setup.kind().family() {
                 Family::Trigger => continue,
+                Family::Selector => &mut stack.selectors,
                 Family::Condition => &mut stack.conditions,
                 Family::Effect => &mut stack.effects,
-                Family::Extra => &mut stack.extras,
+                Family::Extra | Family::Maker => &mut stack.extras,
             };
             boxes.push((item.item.id, Arc::clone(setup)));
         }
         stack
     }
 
-    /// How much work it is.
+    /// Whether it does anything, if only to find something.
+    pub(super) fn acts(&self) -> bool {
+        !(self.effects.is_empty() && self.selectors.is_empty())
+    }
+
+    /// The boxes an effect needs that waits: if one of them is gone by then it does nothing.
+    pub(super) fn essentials(&self) -> Vec<ItemId> {
+        let boxes = self.conditions.iter().chain(&self.effects);
+        boxes.chain(&self.selectors).map(|&(id, _)| id).collect()
+    }
+
+    /// How much work it is, but for what the selectors find.
     pub(super) fn work(&self, depth: u32) -> u32 {
         let effects = self.effects.iter().filter_map(|(_, setup)| effect(setup));
         let effects: u32 = effects
             .map(|effect| if effect.delay.is_some() { 7 } else { 3 })
             .sum();
-        let conditions = u32::try_from(self.conditions.len()).unwrap_or(u32::MAX);
+        let many = |boxes: &[Laid]| u32::try_from(boxes.len()).unwrap_or(u32::MAX);
         effects
-            .saturating_add(conditions)
+            .saturating_add(many(&self.conditions))
+            .saturating_add(many(&self.selectors).saturating_mul(2))
             .saturating_add(1 + depth * 2)
     }
 
@@ -96,6 +154,63 @@ impl Stack {
     pub(super) fn draw(&self) -> Option<(ItemId, (u8, u8))> {
         self.extra(|extra| match *extra {
             Extra::Random { pick, skip } => Some((pick, skip)),
+            _ => None,
+        })
+    }
+
+    /// Whether furniture that is moved is put down where it goes.
+    pub(super) fn is_still(&self) -> bool {
+        self.extra(|extra| matches!(extra, Extra::Still).then_some(()))
+            .is_some()
+    }
+
+    /// How many thousandths of a second it takes furniture to slide somewhere, if an extra says so.
+    pub(super) fn pace(&self) -> Option<u16> {
+        let pace = self.extra(|extra| match *extra {
+            Extra::Pace(pace) => Some(pace),
+            _ => None,
+        });
+        pace.map(|(_, pace)| pace)
+    }
+
+    /// Who goes along with furniture that is moved, if an extra says so, and whether that is anybody on its
+    /// squares.
+    pub(super) fn carries(&self) -> Option<(bool, Reach<UserSource>)> {
+        let carries = self.extra(|extra| match *extra {
+            Extra::Carry { by_square, users } => Some((by_square, users)),
+            _ => None,
+        });
+        carries.map(|(_, carries)| carries)
+    }
+
+    /// What furniture that is moved goes through, and what stops it, if an extra says so.
+    pub(super) fn physics(&self) -> Option<Physics> {
+        let physics = self.extra(|extra| match *extra {
+            Extra::Physics(physics) => Some(physics),
+            _ => None,
+        });
+        physics.map(|(_, physics)| physics)
+    }
+
+    /// Whether an extra says along which curve furniture moves, be it the usual one.
+    pub(super) fn is_curved(&self) -> bool {
+        self.extra(|extra| matches!(extra, Extra::Curve(_)).then_some(()))
+            .is_some()
+    }
+
+    /// The curve furniture moves along, if it does not go as usual.
+    pub(super) fn curve(&self) -> Option<Curve> {
+        let curve = self.extra(|extra| match extra {
+            Extra::Curve(curve) if curve.shape != Shape::Straight => Some(curve.clone()),
+            _ => None,
+        });
+        curve.map(|(_, curve)| curve)
+    }
+
+    /// How furniture is thrown, by each extra that says so.
+    pub(super) fn throws(&self) -> impl Iterator<Item = (ItemId, &Throw)> {
+        self.extras.iter().filter_map(|(id, setup)| match &**setup {
+            Setup::Extra(Extra::Throw(throw)) => Some((*id, throw)),
             _ => None,
         })
     }

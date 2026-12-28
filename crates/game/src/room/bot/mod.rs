@@ -24,9 +24,11 @@ mod speech;
 use std::fmt;
 
 pub use speech::Phrases;
+pub(super) use speech::Utterance;
 
 pub(super) use resident::Resident;
 
+use super::command::BotRule;
 use super::profile::Gender;
 use super::visitor::VisitId;
 use crate::floor::{Direction, Position};
@@ -148,6 +150,16 @@ pub struct BotRules {
     pub serving: Serving,
     /// What bots say and look for in what they are to say, in the words of the hotel.
     pub phrases: Phrases,
+}
+
+impl BotRules {
+    /// Has something go differently from now on.
+    pub(super) fn follow(&mut self, rule: BotRule) {
+        match rule {
+            BotRule::MayWalk(may_walk) => self.may_walk = may_walk,
+            BotRule::Serve(menu) => self.serving.menu = menu,
+        }
+    }
 }
 
 impl Default for BotRules {

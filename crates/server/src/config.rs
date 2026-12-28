@@ -1,0 +1,373 @@
+//! The file that says where the database is, and whatever else the hotel's owner puts there.
+//!
+//! It is written as the reference implementation's `config.ini`, so a hotel keeps the one it has.
+//! `example/config.ini` is one with everything in it.
+
+use std::collections::HashMap;
+use std::fmt;
+use std::io::ErrorKind;
+use std::iter::Peekable;
+use std::path::{Path, PathBuf};
+use std::str::Chars;
+
+use polaris_persistence::{DatabaseConfig, PoolSizes};
+
+/// What the settings that are only for reaching the database begin with.
+const DATABASE: &str = "db.";
+
+/// Why the hotel does not know where its database is.
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    /// The file is there, or ought to be, and cannot be read.
+    #[error("{} cannot be read: {error}", path.display())]
+    File {
+        /// Which file.
+        path: PathBuf,
+        /// What is wrong with it.
+        error: std::io::Error,
+    },
+    /// A setting is no number, or one that is too large.
+    #[error("{name} is no number that can be used: {value:?}")]
+    Number {
+        /// Which setting.
+        name: String,
+        /// What it says.
+        value: String,
+    },
+}
+
+/// What the file says.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Config(HashMap<String, String>);
+
+/// Only the names, as one of the settings is a password.
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(self.0.keys()).finish()
+    }
+}
+
+impl Config {
+    /// Reads the file. One that nobody has asked for by name need not be there.
+    ///
+    /// # Errors
+    ///
+    /// [`ConfigError::File`] when it cannot be read.
+    pub fn read(path: &Path, is_asked_for: bool) -> Result<Self, ConfigError> {
+        match std::fs::read_to_string(path) {
+            Ok(text) => Ok(Self::parse(&text)),
+            Err(error) if error.kind() == ErrorKind::NotFound && !is_asked_for => {
+                Ok(Self::default())
+            }
+            Err(error) => Err(ConfigError::File {
+                path: path.to_owned(),
+                error,
+            }),
+        }
+    }
+
+    /// Takes a file apart as Java does its `.properties`: a name, then `=`, `:` or a blank, then the
+    /// value up to the end of the line, blanks at its end included. A `#` or `!` in front makes a remark,
+    /// and a backslash makes something else of what comes after it.
+    #[must_use]
+    pub fn parse(text: &str) -> Self {
+        // What some editors put in front of everything.
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        let mut settings = HashMap::new();
+        let mut lines = text.lines();
+        while let Some(line) = lines.next() {
+            let line = line.trim_start_matches(is_blank);
+            if line.is_empty() || line.starts_with(['#', '!']) {
+                continue;
+            }
+            let mut line = line.to_owned();
+            while goes_on(&line) {
+                line.pop();
+                let Some(next) = lines.next() else {
+                    break;
+                };
+                line.push_str(next.trim_start_matches(is_blank));
+            }
+
+            let mut signs = line.chars().peekable();
+            let name = unescape(&mut signs, |sign| {
+                is_blank(sign) || matches!(sign, '=' | ':')
+            });
+            while signs.next_if(|&sign| is_blank(sign)).is_some() {}
+            if signs.next_if(|sign| matches!(sign, '=' | ':')).is_some() {
+                while signs.next_if(|&sign| is_blank(sign)).is_some() {}
+            }
+            settings.insert(name, unescape(&mut signs, |_| false));
+        }
+        Self(settings)
+    }
+
+    /// Where the database is: as the environment says, or else the file.
+    ///
+    /// # Errors
+    ///
+    /// [`ConfigError::Number`] when a port or a number of connections is none.
+    pub fn database(
+        &self,
+        environment: impl Fn(&str) -> Option<String>,
+    ) -> Result<DatabaseConfig, ConfigError> {
+        let text = |variable, name, default: &str| {
+            let (_, value) = self.find(&environment, variable, name);
+            value.unwrap_or_else(|| default.to_owned())
+        };
+        let otherwise = DatabaseConfig::default();
+        let port = match self.find(&environment, "POLARIS_DB_PORT", "db.port") {
+            (name, Some(value)) => number(name, &value)?,
+            (_, None) => otherwise.port,
+        };
+        let size = |name, default| {
+            self.0
+                .get(name)
+                .map_or(Ok(default), |value| number(name, value))
+        };
+        Ok(DatabaseConfig {
+            host: text("POLARIS_DB_HOST", "db.hostname", &otherwise.host),
+            port,
+            user: text("POLARIS_DB_USER", "db.username", "polaris"),
+            password: text("POLARIS_DB_PASSWORD", "db.password", ""),
+            database: text("POLARIS_DB_NAME", "db.database", "polaris"),
+            pool: PoolSizes {
+                idle: size("db.pool.minsize", otherwise.pool.idle)?,
+                maximum: size("db.pool.maxsize", otherwise.pool.maximum)?,
+            },
+            ..otherwise
+        })
+    }
+
+    /// The hotel's settings: those the database has, and for the rest those of the file.
+    #[must_use]
+    pub fn settings(self, stored: HashMap<String, String>) -> HashMap<String, String> {
+        let mut settings = self.0;
+        settings.retain(|name, _| !name.starts_with(DATABASE));
+        settings.extend(stored);
+        settings
+    }
+
+    /// A setting, and what it was called where it was found.
+    fn find<'a>(
+        &self,
+        environment: impl Fn(&str) -> Option<String>,
+        variable: &'a str,
+        name: &'a str,
+    ) -> (&'a str, Option<String>) {
+        match environment(variable) {
+            Some(value) => (variable, Some(value)),
+            None => (name, self.0.get(name).cloned()),
+        }
+    }
+}
+
+fn number<T: std::str::FromStr>(name: &str, value: &str) -> Result<T, ConfigError> {
+    value.trim().parse().map_err(|_| ConfigError::Number {
+        name: name.to_owned(),
+        value: value.to_owned(),
+    })
+}
+
+const fn is_blank(sign: char) -> bool {
+    matches!(sign, ' ' | '\t' | '\u{c}')
+}
+
+/// Whether the next line belongs to this one: it ends in a backslash that is not itself escaped.
+fn goes_on(line: &str) -> bool {
+    let before = line.trim_end_matches('\\');
+    line.len().saturating_sub(before.len()) % 2 == 1
+}
+
+/// Reads up to a sign that ends it, which is left where it is.
+fn unescape(signs: &mut Peekable<Chars<'_>>, ends: impl Fn(char) -> bool) -> String {
+    // Java counts in UTF-16, where some signs are two escapes in a row.
+    let mut text: Vec<u16> = Vec::new();
+    while let Some(sign) = signs.next_if(|&sign| !ends(sign)) {
+        let sign = match sign {
+            '\\' => match signs.next() {
+                Some('t') => '\t',
+                Some('n') => '\n',
+                Some('r') => '\r',
+                Some('f') => '\u{c}',
+                Some('u') => {
+                    let digits: String = signs.by_ref().take(4).collect();
+                    text.push(u16::from_str_radix(&digits, 16).unwrap_or(0xfffd));
+                    continue;
+                }
+                Some(other) => other,
+                None => break,
+            },
+            sign => sign,
+        };
+        text.extend_from_slice(sign.encode_utf16(&mut [0; 2]));
+    }
+    String::from_utf16_lossy(&text)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+mod tests {
+    use std::collections::{BTreeSet, HashMap};
+    use std::path::Path;
+
+    use super::{Config, ConfigError};
+    use crate::{House, Settings};
+
+    const EXAMPLE: &str = include_str!("../../../example/config.ini");
+
+    fn value(line: &str) -> (String, String) {
+        let config = Config::parse(line);
+        assert_eq!(config.0.len(), 1, "{line:?}");
+        config.0.into_iter().next().unwrap()
+    }
+
+    #[test]
+    fn a_line_is_read_as_java_reads_it() {
+        for (line, name, says) in [
+            ("a.b=c", "a.b", "c"),
+            ("  a.b = c d ", "a.b", "c d "),
+            ("a:b=c", "a", "b=c"),
+            ("a b", "a", "b"),
+            ("a", "a", ""),
+            ("a=", "a", ""),
+            ("a==b#c", "a", "=b#c"),
+            (r"a=b\\c\d", "a", r"b\cd"),
+            (r"a\ b\==c", "a b=", "c"),
+            (r"a=\u0020\ud83d\ude00", "a", " 😀"),
+            ("a=b\\\n   c", "a", "bc"),
+            ("a=b\\\\\n# c", "a", "b\\"),
+            ("a=é\r\n", "a", "é"),
+            ("\u{feff}a=b", "a", "b"),
+            ("a=1\na=2", "a", "2"),
+        ] {
+            assert_eq!(value(line), (name.to_owned(), says.to_owned()), "{line:?}");
+        }
+        assert_eq!(Config::parse("# a=b\n\n  ! c=d\n"), Config::default());
+    }
+
+    #[test]
+    fn the_environment_goes_before_the_file() {
+        let file = "db.hostname=there\ndb.port=3307 \ndb.username=me\ndb.password=a=b\\\\\n\
+                    db.database=hotel\ndb.pool.minsize=1\ndb.pool.maxsize=2";
+        let config = Config::parse(file);
+        let database = config.database(|_| None).unwrap();
+        assert_eq!((database.host.as_str(), database.port), ("there", 3307));
+        assert_eq!(
+            (database.user.as_str(), database.password.as_str()),
+            ("me", "a=b\\")
+        );
+        assert_eq!(database.database, "hotel");
+        assert_eq!((database.pool.idle, database.pool.maximum), (1, 2));
+
+        let environment = |name: &str| match name {
+            "POLARIS_DB_HOST" => Some("elsewhere".to_owned()),
+            "POLARIS_DB_PORT" => Some("1".to_owned()),
+            _ => None,
+        };
+        let database = config.database(environment).unwrap();
+        assert_eq!((database.host.as_str(), database.port), ("elsewhere", 1));
+        assert_eq!(database.user, "me");
+        assert!(
+            !format!("{config:?}").contains("a=b"),
+            "a password is not shown"
+        );
+    }
+
+    #[test]
+    fn a_port_that_is_none_is_said_to_be() {
+        let error = Config::parse("db.port=many")
+            .database(|_| None)
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "db.port is no number that can be used: \"many\""
+        );
+    }
+
+    #[test]
+    fn a_file_need_only_be_there_when_it_is_asked_for() {
+        let nowhere = Path::new("/nowhere/config.ini");
+        assert_eq!(Config::read(nowhere, false).unwrap(), Config::default());
+        let error = Config::read(nowhere, true).unwrap_err();
+        assert!(matches!(error, ConfigError::File { .. }), "{error}");
+    }
+
+    #[test]
+    fn what_the_database_says_goes_before_the_file() {
+        let config = Config::parse("ws.port=1\nws.host=here\ndb.password=x");
+        let stored = HashMap::from([("ws.port".to_owned(), "2".to_owned())]);
+        let settings = config.settings(stored);
+        assert_eq!(settings["ws.port"], "2");
+        assert_eq!(settings["ws.host"], "here");
+        assert!(!settings.contains_key("db.password"));
+    }
+
+    /// The example with every setting in it that is only a remark.
+    fn whole_example() -> Config {
+        let lines = EXAMPLE.lines().map(|line| match line.strip_prefix('#') {
+            Some(rest) if !rest.starts_with(' ') => rest,
+            _ => line,
+        });
+        Config::parse(&lines.collect::<Vec<_>>().join("\n"))
+    }
+
+    #[test]
+    fn the_example_says_what_holds_without_it() {
+        for config in [Config::parse(EXAMPLE), whole_example()] {
+            let database = config.database(|_| None).unwrap();
+            assert_eq!(database.host, "127.0.0.1");
+            assert_eq!(database.password, "change-me");
+            let settings = Settings::new(config.settings(HashMap::new()));
+            assert_eq!(settings.bind(), Settings::default().bind());
+            let house = format!("{:#?}", House::new(&settings));
+            assert_eq!(house, format!("{:#?}", House::default()));
+        }
+    }
+
+    /// Reads the names out of the source, so that a setting that is added there is missed here.
+    #[test]
+    fn the_example_has_every_setting_there_is_and_no_other() {
+        let sources = [
+            include_str!("house.rs"),
+            include_str!("rcon/care.rs"),
+            include_str!("reception/care.rs"),
+            include_str!("reception/mail.rs"),
+        ];
+        let source: String = sources
+            .iter()
+            .filter_map(|source| source.split("#[cfg(test)]").next())
+            .flat_map(str::split_whitespace)
+            .collect();
+        let asks = [
+            "number(",
+            "number::<u16>(",
+            "flag(",
+            "text(",
+            "numbers(",
+            "seconds(",
+            "millis(settings,",
+            "at_least(settings,",
+            "ceiling(settings,",
+            "cycles(",
+            "list(",
+            "settings.read(",
+        ];
+        let known: BTreeSet<&str> = asks
+            .iter()
+            .flat_map(|ask| {
+                source
+                    .split(&format!("{ask}\""))
+                    .skip(1)
+                    .collect::<Vec<_>>()
+            })
+            .filter_map(|rest| rest.split('"').next())
+            .collect();
+        assert!(known.len() > 80, "{known:?}");
+
+        let mut example = whole_example().0;
+        example.retain(|name, _| !name.starts_with("db."));
+        let found: BTreeSet<&str> = example.keys().map(String::as_str).collect();
+        assert_eq!(found, known);
+    }
+}

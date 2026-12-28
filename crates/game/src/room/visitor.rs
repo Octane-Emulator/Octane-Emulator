@@ -1,17 +1,24 @@
 //! Somebody's visit to a room, from coming in to going out.
 
+use std::sync::Arc;
+
 use polaris_protocol::Packet;
 
 use super::bearing::Bearing;
+use super::building::Tools;
 use super::chat::{Ears, Glance, Presence};
 use super::ground::Ground;
+use super::group::Keys;
 use super::idle::Idleness;
 use super::intent::Intent;
 use super::pet::Words;
+use super::pocket::Pocket;
 use super::profile::Profile;
 use super::rights::Rights;
-use super::wired::{Ration, WiredPass};
+use super::wired::{Ration, Understanding, WiredPass};
 use crate::floor::Position;
+use crate::furniture::ItemId;
+use crate::furniture::wired::Action;
 use crate::walking::{Status, Unit};
 
 /// One visit to one room.
@@ -56,6 +63,8 @@ pub enum Departure {
     Idle,
     /// They were told to leave.
     Kicked,
+    /// A cannon went off in front of them.
+    Blown,
     /// The same user came in again.
     Replaced,
     /// They could not be shown to the others, and so did not come in.
@@ -67,7 +76,7 @@ impl Departure {
     /// then has to be shown the hotel view.
     #[must_use]
     pub const fn shows_hotel_view(self) -> bool {
-        matches!(self, Self::Door | Self::Idle | Self::Kicked)
+        matches!(self, Self::Door | Self::Idle | Self::Kicked | Self::Blown)
     }
 }
 
@@ -90,12 +99,30 @@ pub(super) struct Visitor<C> {
     pub(super) intent: Option<Intent>,
     /// Whom they are looking at for having said something.
     pub(super) glance: Option<Glance>,
+    /// What opens for them that does not for everybody.
+    pub(super) keys: Keys,
     /// What they may do with wired, and it with them.
     pub(super) wired: WiredPass,
+    /// What they did last that wired remembers for a while, and the pulse that was in.
+    pub(super) lately: Option<(Action, u64)>,
+    /// The pulse from which they may give things another colour again.
+    pub(super) colours_at: u64,
+    /// What their client understands of it.
+    pub(super) understands: Understanding,
+    /// What they have in their pocket.
+    pub(super) pocket: Arc<Pocket>,
     /// How many of its messages they have been shown.
     pub(super) ration: Ration,
+    /// The teleporter they came in by, if they did.
+    pub(super) by: Option<ItemId>,
+    /// They are on their way through a teleporter, and walk nowhere.
+    pub(super) is_travelling: bool,
+    /// What they build with.
+    pub(super) tools: Tools,
     /// They leap to where they click, and do not walk there.
     pub(super) leaps: bool,
+    /// Until when they may say nothing in the room, in seconds since 1970.
+    pub(super) muted_until: i64,
     /// How many cycles they have left to walk out of the door, having been told to leave.
     pub(super) cycles_to_go: Option<u32>,
     /// They have stepped onto the door, and are gone at the next cycle.
@@ -103,9 +130,21 @@ pub(super) struct Visitor<C> {
 }
 
 impl<C> Visitor<C> {
+    /// Has them hold these rights, which everybody sees by what they carry.
+    pub(super) fn entitle(&mut self, rights: Rights) {
+        self.rights = rights;
+        let level = rights.level().to_string();
+        self.unit.set_status(Status::FlatControl, level);
+    }
+
+    /// Whether they can be sent anywhere: they are free to walk, and not on their way out.
+    pub(super) const fn may_be_sent(&self) -> bool {
+        self.unit.may_walk() && self.cycles_to_go.is_none() && !self.is_travelling
+    }
+
     /// Sends them to a square they clicked.
     pub(super) fn walk(&mut self, ground: &mut Ground, to: Position) -> Walked {
-        let is_free = self.unit.may_walk() && self.cycles_to_go.is_none();
+        let is_free = self.unit.may_walk() && self.cycles_to_go.is_none() && !self.is_travelling;
         if !is_free {
             return Walked::default();
         }
@@ -135,6 +174,11 @@ impl<C> Visitor<C> {
         self.unit.status(Status::Sit).is_some()
     }
 
+    /// Whether they lie.
+    pub(super) fn is_lying(&self) -> bool {
+        self.unit.status(Status::Lay).is_some()
+    }
+
     /// Lets some cycles go by for somebody who was told to leave.
     pub(super) fn hurry(&mut self, cycles: u32) {
         if let Some(left) = &mut self.cycles_to_go {
@@ -142,12 +186,18 @@ impl<C> Visitor<C> {
         }
     }
 
-    /// Turns them towards a square, unless they are asleep or on their way somewhere.
-    pub(super) fn look(&mut self, at: Position) {
+    /// Turns them towards a square, unless they are asleep or on their way somewhere. Says whether they could.
+    pub(super) fn look(&mut self, at: Position) -> bool {
         let is_moving = self.unit.is_walking() || self.unit.status(Status::Move).is_some();
-        if !is_moving && !self.idleness.is_asleep() {
+        let can = !is_moving
+            && !self.is_lying()
+            && !self.idleness.is_asleep()
+            && self.unit.may_turn()
+            && self.unit.position() != at;
+        if can {
             self.unit.look_at(at);
         }
+        can
     }
 }
 

@@ -1,69 +1,84 @@
 //! `polaris`: a hotel over the database it is pointed at.
 //!
-//! The environment says where that is, and the database everything else:
+//! `config.ini` says where that is, and the database everything else. It is looked for in the folder the
+//! program is started from, beside the program, and in the three folders above that. `example/config.ini` is
+//! one to begin with. The environment goes before the file:
 //!
 //! | Variable | Means | Without it |
 //! |---|---|---|
-//! | `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | where the database is | `127.0.0.1`, `3306` |
-//! | `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | who to be there | `polaris`, nothing |
-//! | `POLARIS_DB_NAME` | which one it is | `polaris` |
+//! | `POLARIS_CONFIG` | the file to read | `config.ini`, if there is one |
+//! | `POLARIS_DB_HOST`, `POLARIS_DB_PORT` | where the database is | `db.hostname` and `db.port`, or `127.0.0.1` and `3306` |
+//! | `POLARIS_DB_USER`, `POLARIS_DB_PASSWORD` | who to be there | `db.username` and `db.password`, or `polaris` and nothing |
+//! | `POLARIS_DB_NAME` | which one it is | `db.database`, or `polaris` |
 //! | `POLARIS_BIND` | the address to listen on | `ws.host` and `ws.port` in the settings |
 //! | `RUST_LOG` | what to report | `info` |
 
 #![forbid(unsafe_code)]
 
-use std::env;
-use std::error::Error;
-use std::sync::Arc;
+mod console;
+mod opening;
 
-use polaris_persistence::{Database, DatabaseConfig};
-use polaris_server::store::MySqlStore;
-use polaris_server::{House, Settings, run};
-use tokio::net::TcpListener;
+use std::env;
+use std::io::{self, IsTerminal};
+use std::process::ExitCode;
+use std::time::Duration;
+
+use tokio::runtime::Runtime;
 use tracing_subscriber::EnvFilter;
 
-fn main() -> Result<(), Box<dyn Error>> {
+use self::console::Console;
+use self::opening::{Ready, Trouble};
+
+fn main() -> ExitCode {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt().with_env_filter(filter).init();
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_ansi(can_show_colours())
+        .init();
 
-    let database = Database::connect(&database()?)?;
-    let store = MySqlStore::new(database);
-    let settings = Settings::new(store.settings()?);
-    let bind = env::var("POLARIS_BIND").unwrap_or_else(|_| settings.bind());
-    let house = House::new(&settings);
-    if house.keeps_tickets {
-        tracing::warn!("debug_sso is on: a ticket stays good after it has been used");
+    let runtime = match Runtime::new() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            tracing::error!(%error, "the program cannot start");
+            return ExitCode::FAILURE;
+        }
+    };
+    // Somebody is watching, or else a service or a script has started it, which would wait for ever.
+    let code = if io::stdin().is_terminal() && io::stdout().is_terminal() {
+        let mut console = Console {
+            out: io::stdout(),
+            lines: console::typed(),
+        };
+        runtime.block_on(console.keep(Ready::make, asked_to_close))
+    } else {
+        match runtime.block_on(run_unwatched()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(trouble) => {
+                tracing::error!("the hotel is not open: {trouble}. {}", trouble.advice());
+                ExitCode::FAILURE
+            }
+        }
+    };
+    // A database that does not answer may still be waited for.
+    runtime.shutdown_timeout(Duration::from_secs(1));
+    code
+}
+
+async fn run_unwatched() -> Result<(), Trouble> {
+    Box::pin(Ready::make().await?.run(asked_to_close())).await
+}
+
+/// Whether whoever reads the reports sees colours, and not the signs that make them.
+fn can_show_colours() -> bool {
+    // A window of its own does not understand them on Windows until it is asked to.
+    #[cfg(windows)]
+    if nu_ansi_term::enable_ansi_support().is_err() {
+        return false;
     }
-    let store = store.keeping_tickets(house.keeps_tickets);
-    store.nobody_is_in()?;
-
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()?;
-    runtime.block_on(async {
-        let listener = TcpListener::bind(&bind).await?;
-        tracing::info!(address = %listener.local_addr()?, "the hotel is open");
-        run(listener, house, Arc::new(store), asked_to_close()).await?;
-        tracing::info!("the hotel is closed");
-        Ok(())
-    })
+    io::stdout().is_terminal() && env::var_os("NO_COLOR").is_none_or(|it| it.is_empty())
 }
 
-fn database() -> Result<DatabaseConfig, Box<dyn Error>> {
-    let var = |name, default: &str| env::var(name).unwrap_or_else(|_| default.to_owned());
-    Ok(DatabaseConfig {
-        host: var("POLARIS_DB_HOST", "127.0.0.1"),
-        port: var("POLARIS_DB_PORT", "3306")
-            .parse()
-            .map_err(|_| "POLARIS_DB_PORT is no port")?,
-        user: var("POLARIS_DB_USER", "polaris"),
-        password: var("POLARIS_DB_PASSWORD", ""),
-        database: var("POLARIS_DB_NAME", "polaris"),
-        ..DatabaseConfig::default()
-    })
-}
-
-/// Completes when somebody presses Ctrl-C, or the system asks the hotel to stop.
+/// Completes when somebody presses Ctrl-C or closes the window, or the system asks the hotel to stop.
 async fn asked_to_close() {
     #[cfg(unix)]
     {
@@ -72,6 +87,20 @@ async fn asked_to_close() {
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => {}
                 _ = terminated.recv() => {}
+            }
+            return;
+        }
+    }
+    #[cfg(windows)]
+    {
+        use tokio::signal::windows::{ctrl_c, ctrl_close, ctrl_shutdown};
+        if let (Ok(mut pressed), Ok(mut closed), Ok(mut shut_down)) =
+            (ctrl_c(), ctrl_close(), ctrl_shutdown())
+        {
+            tokio::select! {
+                _ = pressed.recv() => {}
+                _ = closed.recv() => {}
+                _ = shut_down.recv() => {}
             }
             return;
         }

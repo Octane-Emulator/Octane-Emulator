@@ -8,9 +8,11 @@ use polaris_protocol::{Packet, WriteError};
 
 use super::chat::Line;
 use super::ground::Ground;
+use super::profile::NameStyle;
 use super::visitor::{Client, Departure, VisitId, Visitor};
 use super::{Room, packet};
 use crate::floor::Direction;
+use crate::furniture::wired::Action;
 use crate::walking::Pace;
 
 /// How many squares in front of somebody have to be free for them to lie down.
@@ -55,6 +57,8 @@ pub enum Order {
     Sleep,
     /// Say something that somebody else has written for them, which the whole room hears.
     Recite(Box<Line>),
+    /// The same, as if nobody in particular had said it: how their name is written does not show.
+    Dub(Box<Line>),
     /// Leave the room, by the door if they can get there in time.
     GetOut,
 }
@@ -137,6 +141,7 @@ impl<C> Visitor<C> {
                     .collect()
             }
             Order::Recite(line) => vec![packet::line(&line, unit, &self.profile.name_style)],
+            Order::Dub(line) => vec![packet::line(&line, unit, &NameStyle::default())],
             Order::GetOut => {
                 // Being told again does not give them any longer.
                 self.cycles_to_go.get_or_insert(CYCLES_TO_GO);
@@ -155,6 +160,7 @@ impl<C> Visitor<C> {
     }
 
     fn lie_down(&mut self, ground: &Ground) {
+        self.leave_the_floor(ground);
         // The way they will face once they lie.
         let facing = Direction::from_rotation(i32::from(self.unit.body().rotation() & !1));
         let has_room = (0..LYING_ROOM).all(|offset| {
@@ -169,7 +175,16 @@ impl<C> Visitor<C> {
         }
     }
 
-    fn can_rest(&self, ground: &Ground) -> bool {
+    /// Has them sit no more if they do so on something that is not to sit on. On the bare floor they stay.
+    pub(super) fn leave_the_floor(&mut self, ground: &Ground) {
+        let top = ground.arrangement.top(self.unit.position(), None);
+        if top.is_some_and(|top| !top.item.definition.allows_sitting) {
+            self.unit.leave_the_seat();
+        }
+    }
+
+    /// Whether they could sit or lie down where they are, be there room or not.
+    pub(super) fn can_rest(&self, ground: &Ground) -> bool {
         !self.bearing.is_swimming() && ground.is_dry(self.unit.position())
     }
 }
@@ -178,10 +193,34 @@ impl<C: Client> Room<C> {
     /// Has somebody do something.
     pub(super) fn order(&mut self, visit: VisitId, order: Order) {
         let is_to_go = order == Order::GetOut;
+        let is_not_for_riders = matches!(
+            order,
+            Order::Sit
+                | Order::SitDown
+                | Order::Stand
+                | Order::LieDown
+                | Order::Wear(_)
+                | Order::PutOnOrOff(_)
+                | Order::Go(_)
+                | Order::Leap(_)
+        );
+        if is_not_for_riders && self.rides(visit) {
+            return;
+        }
+        let now = self.wired.now();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
+        let was = (visitor.is_seated(), visitor.is_lying());
         let told = visitor.obey(order, &mut self.ground);
+        // Wired takes no notice of somebody lying down on the floor.
+        match (was, (visitor.is_seated(), visitor.is_lying())) {
+            ((false, _), (true, _)) => visitor.lately = Some((Action::Sit, now)),
+            ((true, _) | (_, true), (false, false)) => {
+                visitor.lately = Some((Action::Stand, now));
+            }
+            _ => {}
+        }
         let has_no_way = visitor.unit.path().count() <= 1;
         for packet in told {
             self.tell(packet);

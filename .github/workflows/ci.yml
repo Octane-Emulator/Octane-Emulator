@@ -61,3 +61,13 @@ jobs:
           POLARIS_TEST_DB_PORT: "3306"
           POLARIS_TEST_DB_USER: root
           POLARIS_TEST_DB_PASSWORD: polaris
+      # The same over the tables of a hotel that has been running for years, which are not quite the same.
+      - name: Database tests over an old hotel's tables
+        run: cargo test -p polaris-server --test database
+        env:
+          POLARIS_TEST_DB_REQUIRED: "1"
+          POLARIS_TEST_DB_SCHEMA: old
+          POLARIS_TEST_DB_HOST: 127.0.0.1
+          POLARIS_TEST_DB_PORT: "3306"
+          POLARIS_TEST_DB_USER: root
+          POLARIS_TEST_DB_PASSWORD: polaris

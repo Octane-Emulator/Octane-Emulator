@@ -3,17 +3,19 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{FloorItem, Kind, Mount, Owner};
+use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner};
+use polaris_game::room::Revision;
 use polaris_game::room::pet::{
     Horse, Lodging, Looks, Needs, PetEntry, PetRules, Saddle, Species, Teaching, Temper, Vocal,
     Words,
 };
 use polaris_game::{
-    Answer, Arrangement, Command, Definition, Direction, Ears, Item, ItemId, Licence, Pet, PetId,
-    Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
+    Answer, Arrangement, BotRule, Command, Definition, Direction, Ears, Goal, Item, ItemId,
+    Licence, Pet, PetId, Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
 };
 use polaris_runtime::{Next, Room as _};
 
+use super::revisions::revision;
 use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
 
 /// Whose room it is.
@@ -29,12 +31,13 @@ const PEN: ItemId = ItemId::new(1);
 const THING: ItemId = ItemId::new(2);
 
 /// The words the tests know, with their numbers. Each is learnt at the first level, but for the last.
-const TRICKS: [(i32, &str); 20] = [
+const TRICKS: [(i32, &str); 21] = [
     (0, "free"),
     (1, "sit"),
     (2, "down"),
     (3, "here"),
     (5, "play dead"),
+    (17, "football"),
     (6, "stay"),
     (7, "follow"),
     (9, "jump"),
@@ -75,7 +78,7 @@ fn species() -> Species {
 }
 
 /// A pet that is content, and has nothing to say of its own accord.
-fn pet(id: i32, owner: u8) -> Pet {
+pub(super) fn pet(id: i32, owner: u8) -> Pet {
     Pet {
         id: PetId::new(id),
         name: if id == REX.get() {
@@ -108,7 +111,7 @@ fn feeling(needs: Needs) -> Pet {
     }
 }
 
-fn standing(pet: Pet, position: Position) -> Lodging {
+pub(super) fn standing(pet: Pet, position: Position) -> Lodging {
     Lodging {
         pet,
         position,
@@ -138,6 +141,7 @@ fn furniture(
         id: id.get(),
         sprite: 10,
         name: behaviour.to_owned(),
+        title: String::new(),
         mount: Mount::Floor,
         width: 1,
         length: 1,
@@ -147,8 +151,11 @@ fn furniture(
         allows_walking: true,
         allows_sitting: false,
         allows_lying: false,
+        is_invisible: false,
         states,
         kind: Kind::named(behaviour),
+        service: polaris_game::furniture::Service::default(),
+        drawing: Drawing::default(),
     };
     FloorItem {
         item: Item {
@@ -162,6 +169,13 @@ fn furniture(
             limited: None,
             rented_for: -1,
             allows_underpass: false,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
+            crest: None,
+            colour: None,
+            video: None,
+            growth: None,
+            chest: None,
         },
         position,
         rotation: Direction::South,
@@ -421,6 +435,41 @@ fn a_pet_goes_home_with_its_owner_unless_it_lives_there() {
 }
 
 #[test]
+fn pets_go_home_from_a_room_that_no_longer_welcomes_them() {
+    let pets = [
+        standing(pet(50, OWNER), at(3, 1)),
+        standing(pet(51, GUEST), at(4, 2)),
+    ];
+    let (mut room, pages) = room_of(settings(), pets, []);
+    let (_, ear) = enter_owner(&mut room, at(1, 1));
+    let (guest, _) = enter(&mut room, GUEST);
+    pages.take_pets();
+    ear.take();
+    let as_it_is = Revision {
+        owner: settings().owner,
+        ..revision()
+    };
+    room.apply(Command::Revise(Box::new(as_it_is.clone())));
+    assert_eq!(pages.take_pets().0, []);
+
+    let revised = Revision {
+        welcomes_pets: false,
+        ..as_it_is
+    };
+    room.apply(Command::Revise(Box::new(revised)));
+    assert_eq!(ear.take(), ["removed 1"]);
+    let (entries, _) = pages.take_pets();
+    assert!(matches!(&entries[..], [PetEntry::MovedOut(pet)] if pet.id == PetId::new(51)));
+
+    place(&mut room, guest, 52, None, Licence::default());
+    let (entries, _) = pages.take_pets();
+    assert!(
+        matches!(entries[..], [PetEntry::Refused(..)]),
+        "{entries:?}"
+    );
+}
+
+#[test]
 fn whoever_has_rights_takes_a_pet_out_and_nobody_takes_too_many() {
     let pets = [
         standing(pet(50, OWNER), at(3, 1)),
@@ -488,7 +537,10 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
     assert_eq!(pages.take_pets().0, [PetEntry::Reached(owner, REX)]);
 
     ear.take();
-    room.apply(Command::PetScratched(REX));
+    pages.take_goals();
+    room.apply(Command::PetScratched(REX, 1));
+    let goals = [Goal::LevelPet, Goal::RespectPet].map(|goal| (OWNER.into(), goal));
+    assert_eq!(pages.take_goals(), goals);
     assert_eq!(
         ear.take(),
         [
@@ -498,6 +550,8 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
             "scratched 1 times"
         ]
     );
+    let feats = pages.take_feats();
+    assert!(feats.contains(&"1 PetLevelUp +1 if here".to_owned()));
     let (entries, _) = pages.take_pets();
     assert!(
         matches!(&entries[..], [PetEntry::Grew(_), PetEntry::Changed(l)]
@@ -590,7 +644,7 @@ fn a_pet_is_looked_at_and_asked_what_it_can_do() {
     let (mut room, _, owner, ear) = playground(pet(50, OWNER), None);
     room.apply(Command::InspectPet(owner, REX, 1_000));
     room.apply(Command::AskPet(owner, REX));
-    assert_eq!(ear.take(), ["about 50", "50 can do 19 of 20"]);
+    assert_eq!(ear.take(), ["about 50", "50 can do 20 of 21"]);
 }
 
 #[test]
@@ -800,6 +854,7 @@ fn a_hungry_pet_eats_until_the_bowl_is_empty() {
     // It has found its way there by itself by now, and has had both portions.
     ticks(&mut room, 60);
     pages.take_pets();
+    assert!(pages.take_goals().contains(&(OWNER.into(), Goal::FeedPet)));
     assert_eq!(
         of_pet(&ear)
             .iter()
@@ -834,6 +889,7 @@ fn eating_is_seen_by_everybody() {
     );
     let (_, furniture) = pages.take_pets();
     assert_eq!(furniture, ["1"], "what is left in it is worth writing down");
+    assert_eq!(pages.take_feats(), ["1 PetFeeding +40 if here"]);
     tick(&mut room);
     assert_eq!(of_pet(&ear), ["0 at 3,2 facing 4 /"], "it has had enough");
 }
@@ -846,9 +902,10 @@ fn a_bowl_of_water_is_drunk_from_and_filled() {
         ..Needs::default()
     });
     let bowl = furniture(THING, "pet_drink", 6, "1", at(3, 2));
-    let (mut room, _, owner, ear) = playground(thirsty, Some(bowl));
+    let (mut room, pages, owner, ear) = playground(thirsty, Some(bowl));
     tell(&mut room, owner, &ear, "Rex drink");
     ticks(&mut room, 4);
+    assert_eq!(pages.take_feats(), ["1 PetFeeding +75 if here"]);
     let heard = of_pet(&ear);
     assert!(heard.contains(&"0 says drinking".to_owned()), "{heard:?}");
     assert!(heard.contains(&"item 2 is 0".to_owned()), "{heard:?}");
@@ -1224,8 +1281,10 @@ fn a_pet_with_a_saddle_does_not_lie_down() {
             mane: 1,
             mane_colour: 1,
             saddle: Some(Saddle {
+                article: 0,
                 part: 9,
                 palette: 0,
+                effect: 77,
             }),
             is_for_all: false,
         }),
@@ -1259,11 +1318,11 @@ fn pets_stroll_unless_something_keeps_them() {
 fn time_stands_still_for_pets_where_bots_may_not_walk() {
     let (mut room, _, owner, ear) = playground(pet(50, OWNER), None);
     tell(&mut room, owner, &ear, "Rex stay");
-    room.apply(Command::AllowBotsToWalk(false));
+    room.apply(Command::RuleBots(BotRule::MayWalk(false)));
     let before = needs(&mut room, owner, &ear);
     ticks(&mut room, 600);
     assert_eq!(needs(&mut room, owner, &ear), before);
-    room.apply(Command::AllowBotsToWalk(true));
+    room.apply(Command::RuleBots(BotRule::MayWalk(true)));
     ticks(&mut room, 600);
     assert_ne!(needs(&mut room, owner, &ear), before);
 }

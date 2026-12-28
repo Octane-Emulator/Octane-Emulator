@@ -2,7 +2,7 @@
 
 use super::arrangement::Arrangement;
 use crate::floor::{Layout, Position, Tile};
-use crate::walking::{Grid, Occupied, Rest, Seat, Surface};
+use crate::walking::{Grid, Occupied, Rest, Seat, Surface, Unit};
 
 /// A room's floor with its furniture, and people standing on it.
 #[derive(Debug, Clone, Copy)]
@@ -10,6 +10,12 @@ pub struct FurnishedFloor<'a> {
     layout: &'a Layout,
     arrangement: &'a Arrangement,
     occupied: &'a Occupied,
+    /// Where there are bots and pets, and no people.
+    figures: &'a [Position],
+    /// A square whoever walks may cross though nobody else may.
+    crossing: Option<Position>,
+    /// Whether they can go onto fences, and if so, over their bars as well.
+    goes_over: Option<bool>,
 }
 
 impl<'a> FurnishedFloor<'a> {
@@ -24,6 +30,25 @@ impl<'a> FurnishedFloor<'a> {
             layout,
             arrangement,
             occupied,
+            figures: &[],
+            crossing: None,
+            goes_over: None,
+        }
+    }
+
+    /// The same, where there are bots and pets on some squares, and no people.
+    #[must_use]
+    pub const fn with_figures(self, figures: &'a [Position]) -> Self {
+        Self { figures, ..self }
+    }
+
+    /// The floor as somebody finds it who may cross a square that nobody else may.
+    #[must_use]
+    pub fn crossed_by(self, unit: &Unit) -> Self {
+        Self {
+            crossing: unit.may_cross(),
+            goes_over: unit.goes_over(),
+            ..self
         }
     }
 }
@@ -45,8 +70,16 @@ impl Grid for FurnishedFloor<'_> {
         self.occupied.contains(position)
     }
 
-    fn may_override(&self, _position: Position) -> bool {
-        false
+    fn is_rest_taken(&self, position: Position) -> bool {
+        self.is_occupied(position) && !self.figures.contains(&position)
+    }
+
+    fn may_override(&self, position: Position) -> bool {
+        self.crossing == Some(position)
+            || self.goes_over.is_some_and(|over_bars| {
+                let fence = self.arrangement.fence(position);
+                fence.is_some_and(|fence| over_bars || !fence.is_bar)
+            })
     }
 
     fn surface(&self, position: Position) -> Surface {

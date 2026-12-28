@@ -3,16 +3,26 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Kind, Mount, Owner};
+use polaris_game::furniture::{Drawing, Kind, Mount, Owner};
 use polaris_game::room::bot::{Bot, BotId, Patter, Trade};
 use polaris_game::room::pet::{Looks, Needs, Pet, PetId, Species};
 use polaris_game::room::profile::{Backdrop, Gender, NameStyle, Pose};
-use polaris_game::{Definition, IdleChoice, Item, ItemId};
+use polaris_game::{Definition, Item, ItemId};
 
-use crate::account::{Account, Preferences, Rank, Respect};
+use crate::account::{Account, Allowance, Preferences, Rank, Respect};
+use crate::achievement::Progress;
 use crate::chat::ChatRecord;
+use crate::club::Membership;
+use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
-use crate::room::{Access, Chat, Model, Moderation, Papers, RoomRecord};
+use crate::navigator::Personal;
+use crate::purse::Purse;
+use crate::quest::Pursuits;
+use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
+use crate::soundboard::Pressers;
+use crate::talent::Standing;
+use crate::task::Efforts;
+use crate::track::Journeys;
 
 /// Somebody called `user-<id>`.
 #[must_use]
@@ -31,25 +41,55 @@ pub fn account(id: i32) -> Account {
             prefix: String::new(),
             prefix_colour: String::new(),
             logs_commands: false,
+            effect: 0,
+            most_rooms: 0,
+            most_favourites: 0,
+            most_friends: 0,
+            sound_pause: 60,
+            allowance: Allowance::default(),
             permissions: BTreeMap::new(),
         },
         home_room: 0,
+        favourites: Vec::new(),
+        clothing: Vec::new(),
+        collected_parts: Vec::new(),
+        recipes: Vec::new(),
+        effects: Vec::new(),
+        badges: Vec::new(),
         has_seen_the_tour: true,
         backdrop: Backdrop::default(),
         pose: Pose::default(),
         name_style: NameStyle::default(),
         favourite_group: None,
+        guilds: Vec::new(),
+        invitations: 0,
+        purse: Purse::default(),
+        space: (0, 0),
         achievement_score: 0,
+        progress: Progress::default(),
+        quests: Pursuits::default(),
+        efforts: Efforts::default(),
+        journeys: Journeys::default(),
+        talents: Standing::default(),
         respect: Respect::default(),
         joined: 0,
         last_here: 0,
-        club_until: 0,
+        club: Membership::default(),
+        builders: Membership::default(),
+        club_gifts: 0,
         may_change_name: false,
         may_trade: true,
+        sanctions: Vec::new(),
+        tool_window: [0; 4],
         has_earned_trading: false,
         is_safety_locked: false,
         preferences: Preferences::default(),
+        navigator: Personal::default(),
         chat: ChatRecord::default(),
+        friends: FriendList {
+            most: 300,
+            ..FriendList::default()
+        },
     }
 }
 
@@ -71,6 +111,7 @@ pub fn room(id: i32) -> RoomRecord {
         is_public: false,
         is_staff_pick: false,
         allows_pets: false,
+        feeds_pets: false,
         silences_pets: false,
         trade_mode: 0,
         group: None,
@@ -86,6 +127,8 @@ pub fn room(id: i32) -> RoomRecord {
             floor: "0.0".to_owned(),
             landscape: "0.0".to_owned(),
         },
+        poll: 0,
+        soundboard: Pressers::Off,
         hides_walls: false,
         wall_thickness: 0,
         floor_thickness: 0,
@@ -94,9 +137,12 @@ pub fn room(id: i32) -> RoomRecord {
         moderation: Moderation::default(),
         allows_walkthrough: true,
         allows_diagonals: true,
+        roller_speed: 4,
         allows_underpass: false,
         leaves_by_door: true,
-        idling: IdleChoice::default(),
+        idling: Idling::default(),
+        is_locked_for_loans: false,
+        timezone: String::new(),
         wired: None,
     }
 }
@@ -110,6 +156,7 @@ pub fn article(id: i32) -> Article {
             id,
             sprite: id.saturating_add(1000),
             name: format!("box-{id}"),
+            title: String::new(),
             mount: Mount::Floor,
             width: 1,
             length: 1,
@@ -119,14 +166,27 @@ pub fn article(id: i32) -> Article {
             allows_walking: false,
             allows_sitting: false,
             allows_lying: false,
+            is_invisible: false,
             states: 2,
             kind: Kind::named("default"),
+            service: polaris_game::furniture::Service::default(),
+            drawing: Drawing::default(),
         }),
+        title: format!("Box {id}"),
         category: Category::Plain,
         is_tradable: true,
         is_recyclable: true,
         is_sellable: true,
         is_stackable: true,
+        is_giftable: true,
+        is_storable: true,
+        is_of_a_guild: false,
+        is_for_pets: false,
+        sort: crate::furniture::Sort::Floor,
+        details: String::new(),
+        effect: 0,
+        effect_on_women: 0,
+        make: crate::furniture::Make::Plain,
     }
 }
 
@@ -144,6 +204,13 @@ pub fn item(id: i32, owner: i32) -> Item {
         limited: None,
         rented_for: -1,
         allows_underpass: false,
+        stage: polaris_game::furniture::Stage::default(),
+        leads_to: None,
+        crest: None,
+        colour: None,
+        video: None,
+        growth: None,
+        chest: None,
     }
 }
 
@@ -164,6 +231,9 @@ pub fn stored(id: i32, owner: i32) -> StoredItem {
             wall: String::new(),
         },
         state: "0".to_owned(),
+        leads_to: None,
+        crest: None,
+        chest: None,
         setup: String::new(),
         limited: None,
         rented_until: None,

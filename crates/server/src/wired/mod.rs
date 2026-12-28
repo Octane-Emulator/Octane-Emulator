@@ -6,6 +6,8 @@
 pub mod form;
 pub mod stored;
 
+pub(crate) mod table;
+
 mod access;
 
 pub use access::{Access, Masks};
@@ -13,22 +15,30 @@ pub use access::{Access, Masks};
 use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
-use polaris_game::furniture::wired::{Form, FormLimits, Message, Setup};
-use polaris_game::{Arrangement, ItemId, Rights, WiredPass};
+use polaris_game::furniture::wired::{
+    Bounty, Form, FormLimits, Message, Notice, Payout, Setup, Speech, StoredRows,
+};
+use polaris_game::{Arrangement, Held, ItemId, Keeper, LinkRules, Rights, Sway, WiredPass};
 
 use crate::account::Account;
 use crate::chat::{Editor, shorten};
 use crate::furniture::StoredItem;
 use crate::room::{RoomRecord, Standing};
 
-/// Whoever holds this may have boxes say anything.
-const ANY_WORD: &str = "acc_superwired";
+/// Whoever holds this may have boxes say anything, and give people whatever there is.
+const SUPERWIRED: &str = "acc_superwired";
 
 /// Whoever holds this is shown out by nobody, boxes included.
 const UNKICKABLE: &str = "acc_unkickable";
 
 /// The first number of the bubbles that are for whoever draws them to give out.
 const FREE_BUBBLES: i32 = 200;
+
+/// Something in a room that has a variable for good, the box that makes it, and what it is.
+pub type Remembered = (Keeper, ItemId, Held);
+
+/// The same with a variable that is a table, and what is in it.
+pub type RememberedTable = (Keeper, ItemId, StoredRows);
 
 /// What holds for boxes.
 #[derive(Debug, Clone)]
@@ -37,10 +47,22 @@ pub struct WiredCare {
     pub limits: FormLimits,
     /// How long what somebody is told may be who is shown out.
     pub farewell_length: usize,
+    /// How long what a bot is made to say may be.
+    pub line_length: usize,
     /// How long a message may be.
     pub message_length: usize,
     /// How many lines it may have.
     pub message_lines: usize,
+    /// How much may go through the Links of a room.
+    pub links: LinkRules,
+    /// How many networks of Links somebody may have.
+    pub networks: usize,
+    /// How many boxes of a room may show what variables are beside whoever has them.
+    pub gauges: usize,
+    /// Whether people deal by contracts only with chests of whoever has the box that has them do so.
+    pub own_chests_only: bool,
+    /// Whether anybody may have boxes give people something, and not only whoever holds a right to.
+    pub anybody_gives: bool,
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who
     /// may.
     pub group_admins: bool,
@@ -55,8 +77,19 @@ impl WiredCare {
         let access = masks.access(standing, is_owner);
         WiredPass {
             may_look: access.inspect,
-            may_set: access.modify,
+            may_set: match (access.modify, is_owner) {
+                (false, _) => Sway::Nothing,
+                (true, false) => Sway::Most,
+                (true, true) => Sway::Everything,
+            },
             is_unkickable: account.rank.holds(UNKICKABLE),
+            bounty: if account.rank.holds(SUPERWIRED) {
+                Bounty::Everything
+            } else if self.anybody_gives {
+                Bounty::Gifts
+            } else {
+                Bounty::Nothing
+            },
         }
     }
 
@@ -70,7 +103,7 @@ impl WiredCare {
         now: i64,
     ) {
         let censor = |text: &str| {
-            if author.rank.holds(ANY_WORD) {
+            if author.rank.holds(SUPERWIRED) {
                 text.to_owned()
             } else {
                 editor.censor(text)
@@ -78,6 +111,11 @@ impl WiredCare {
         };
         form.message = self.clamp(&censor(&form.text));
         form.farewell = censor(shorten(&form.text, self.farewell_length));
+        form.captions = censor(&form.text);
+        form.praise = censor(&Payout::text(&form.text));
+        form.notice = censor(&Notice::words_on_form(&form.text));
+        let line = Speech::on_form(&form.text).1;
+        form.line = censor(shorten(line, self.line_length));
         form.keyword = shorten(&form.text, keyword_length).to_owned();
 
         let bubble = form.numbers.get(1).copied();
@@ -102,6 +140,20 @@ pub(crate) fn texts(stored: &[StoredItem]) -> HashMap<ItemId, String> {
         .collect()
 }
 
+/// What something has of a variable, where the database does not say when it was got or changed. That counts as having
+/// been just now, but for the room, which has always had its own.
+#[must_use]
+pub fn dated(keeper: Keeper, held: Held, now: i64) -> Held {
+    let now = i32::try_from(now).unwrap_or(i32::MAX);
+    let or = |time: i32, otherwise| if time > 0 { time } else { otherwise };
+    let since = or(held.since, now);
+    Held {
+        since: if keeper == Keeper::Room { 0 } else { since },
+        changed: or(held.changed, since),
+        ..held
+    }
+}
+
 /// What the boxes in a room are set to. It takes all of its furniture to know, for some of them say
 /// something about other pieces.
 pub(crate) fn setups(
@@ -116,4 +168,26 @@ pub(crate) fn setups(
         Some((id, stored::read(kind, texts.get(&id)?, arrangement)?))
     });
     boxes.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use polaris_game::{Held, Keeper};
+
+    use super::dated;
+
+    #[test]
+    fn what_has_no_time_was_got_just_now_but_by_the_room() {
+        let held = |since, changed| Held {
+            number: Some(1),
+            since,
+            changed,
+        };
+        let person = Keeper::Somebody(7);
+        assert_eq!(dated(person, held(0, 0), 50), held(50, 50));
+        assert_eq!(dated(person, held(20, -1), 50), held(20, 20));
+        assert_eq!(dated(person, held(20, 30), 50), held(20, 30));
+        assert_eq!(dated(Keeper::Room, held(20, 30), 50), held(0, 30));
+        assert_eq!(dated(Keeper::Room, held(0, 0), 50), held(0, 50));
+    }
 }

@@ -15,16 +15,20 @@
 //!
 //! `tests/golden/furniture_wired.txt` has one as well: the name, and `toggled` if wired puts it in other
 //! states, `left` if it does not, and `wired` if it is wired itself.
+//!
+//! `tests/golden/furniture_restored.txt` has one too: the name, and `restored` if wired puts it back in the
+//! state it was recorded in, `kept` if it does not.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use polaris_game::furniture::{Conduct, FloorItem, Kind, Mount, Owner, Shown, packet};
+use polaris_game::furniture::{Conduct, Drawing, FloorItem, Kind, Mount, Owner, Shown, packet};
 use polaris_game::{Definition, Direction, Item, ItemId, Position};
 use polaris_protocol::PacketReader;
 
 const GOLDEN: &str = include_str!("../../golden/furniture_kinds.txt");
 const WIRED: &str = include_str!("../../golden/furniture_wired.txt");
+const RESTORED: &str = include_str!("../../golden/furniture_restored.txt");
 
 fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
     Item {
@@ -33,6 +37,7 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             id: 1,
             sprite: 1,
             name: "thing".to_owned(),
+            title: String::new(),
             mount: Mount::Floor,
             width: 1,
             length: 1,
@@ -42,17 +47,27 @@ fn item(kind: Kind, allows_walking: bool, states: i32, state: &str) -> Item {
             allows_walking,
             allows_sitting: false,
             allows_lying: false,
+            is_invisible: false,
             states,
             kind,
+            service: polaris_game::furniture::Service::default(),
+            drawing: Drawing::default(),
         }),
         owner: Owner {
             id: 2,
             name: "o".into(),
         },
-        state: state.to_owned(),
+        state: kind.begins_in(state.to_owned()),
         limited: None,
         rented_for: -1,
         allows_underpass: false,
+        stage: polaris_game::furniture::Stage::default(),
+        leads_to: None,
+        crest: None,
+        colour: None,
+        video: None,
+        growth: None,
+        chest: None,
     }
 }
 
@@ -108,13 +123,18 @@ fn line(name: &str, is_known: bool) -> String {
         Conduct::Lift => "lift",
         Conduct::Feed => "feed",
         Conduct::Fill => "fill",
+        // The recording has these for `other`.
+        _ => "of its own",
     };
 
     let (height, extra, _) = told(item(kind, false, 1, "0"));
     let height = if height.is_empty() { "-" } else { &height };
     write!(line, " {height} {extra}").unwrap();
     for state in ["0", "2", "abc", "3:4;1"] {
-        if kind.shown == Shown::Special {
+        if matches!(
+            kind.shown,
+            Shown::Special | Shown::Details(_) | Shown::Gift | Shown::Cracks
+        ) {
             line += " special";
             break;
         }
@@ -138,7 +158,7 @@ fn every_kind_is_what_it_is_in_the_reference_implementation() {
             wrong.push(format!("theirs {theirs}\n  ours {ours}"));
         }
     }
-    assert_eq!(kinds.count(), 603);
+    assert_eq!(kinds.count(), 604);
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -147,9 +167,32 @@ fn wired_leaves_the_same_kinds_alone_as_in_the_reference_implementation() {
     let kinds = WIRED.lines().filter(|line| !line.starts_with('#'));
     let is_wrong = |line: &&str| {
         let (name, theirs) = line.split_once(' ').unwrap();
-        Kind::named(name).resists_wired == (theirs == "toggled")
+        Kind::named(name).yields.to_change != (theirs == "toggled")
     };
     let wrong: Vec<&str> = kinds.clone().filter(is_wrong).collect();
-    assert_eq!(kinds.count(), 603);
+    assert_eq!(kinds.count(), 604);
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn wired_puts_the_same_kinds_back_as_in_the_reference_implementation() {
+    let kinds = RESTORED.lines().filter(|line| !line.starts_with('#'));
+    let is_wrong = |line: &&str| {
+        let (name, theirs) = line.split_once(' ').unwrap();
+        Kind::named(name).yields.to_restoring != (theirs == "restored")
+    };
+    let wrong: Vec<&str> = kinds.clone().filter(is_wrong).collect();
+    assert_eq!(kinds.count(), 604);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_statue_is_known_by_what_it_is_called() {
+    let statue = Kind::named("achievement_resolution");
+    assert_ne!(statue, Kind::named("default"));
+    for name in ["ny2013_res", "ny2013_extrares*2", "xmas_resolution_c24"] {
+        assert_eq!(Kind::of("default", "", name), statue, "{name}");
+    }
+    assert_eq!(Kind::of("", "", "ny2013_rest"), Kind::named("default"));
+    assert_eq!(Kind::of("gate", "", "ny2013_res"), Kind::named("gate"));
 }

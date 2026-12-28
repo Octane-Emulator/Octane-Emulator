@@ -1,13 +1,22 @@
 //! A hotel's database, for one test.
 
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mysql::prelude::Queryable;
 use polaris_persistence::{Database, DatabaseConfig};
 use polaris_server::store::MySqlStore;
 
+/// The tables as the emulator's migrations leave them.
 const SCHEMA: &str = include_str!("schema.sql");
+
+/// Those of a hotel that has been running for years, which has to keep working too. What it has more
+/// than the others is not looked at.
+const OLD_SCHEMA: &str = include_str!("../../../../Old_setup/export.sql");
+
+/// Those of [`SCHEMA`] that the old hotel has not had yet. The server does without them.
+const NOT_THERE_YET: [&str; 1] = ["wired_chest_notifications"];
 
 /// Keeps the databases of two tests in the same run apart.
 static NEXT: AtomicU32 = AtomicU32::new(0);
@@ -17,13 +26,23 @@ pub(crate) struct Fixture {
     server: DatabaseConfig,
     pub(crate) name: String,
     pub(crate) store: MySqlStore,
+    /// Kept open: a recording that is played over runs and asks tens of thousands of things.
+    running: Kept,
+    asking: Kept,
 }
+
+/// A connection, once there has been a need for it.
+type Kept = Mutex<Option<mysql::Conn>>;
 
 impl Fixture {
     /// One with the emulator's tables, and nothing in them.
     pub(crate) fn new() -> Option<Self> {
         let fixture = Self::empty()?;
-        fixture.run(SCHEMA);
+        if std::env::var("POLARIS_TEST_DB_SCHEMA").is_ok_and(|schema| schema == "old") {
+            fixture.run(&old_schema());
+        } else {
+            fixture.run(SCHEMA);
+        }
         Some(fixture)
     }
 
@@ -68,12 +87,31 @@ impl Fixture {
             server,
             name,
             store: MySqlStore::new(database),
+            running: Kept::default(),
+            asking: Kept::default(),
         })
     }
 
+    /// Another way to the same database, for a hotel of its own.
+    pub(crate) fn another_store(&self) -> MySqlStore {
+        let config = DatabaseConfig {
+            database: self.name.clone(),
+            ..self.server.clone()
+        };
+        MySqlStore::new(Database::connect(&config).expect("our database"))
+    }
+
     /// Runs statements, separated by semicolons at the end of a line.
+    ///
+    /// These may name people and rooms there are not, which an old hotel would not take. It is only the
+    /// server that is held to that.
     pub(crate) fn run(&self, sql: &str) {
-        let mut conn = self.conn();
+        let mut conn = self.conn(&self.running);
+        let conn = conn.as_mut().unwrap();
+        conn.query_drop(
+            "SET FOREIGN_KEY_CHECKS = 0, SQL_MODE = CONCAT(@@SQL_MODE, ',NO_AUTO_VALUE_ON_ZERO')",
+        )
+        .unwrap();
         let sql: String = sql
             .lines()
             .filter(|line| !line.starts_with("--"))
@@ -87,19 +125,55 @@ impl Fixture {
 
     /// The first column of the first row, as text.
     pub(crate) fn ask(&self, question: &str) -> String {
-        self.conn()
-            .query_first::<String, _>(question)
+        let mut conn = self.conn(&self.asking);
+        let conn = conn.as_mut().unwrap();
+        conn.query_first::<String, _>(question)
             .unwrap()
             .expect("a row")
     }
 
-    fn conn(&self) -> mysql::Conn {
-        Database::migration_conn(&DatabaseConfig {
-            database: self.name.clone(),
-            ..self.server.clone()
-        })
-        .expect("a connection")
+    /// The same, however long it is.
+    pub(crate) fn ask_long(&self, question: &str) -> String {
+        let mut conn = self.conn(&self.asking);
+        let conn = conn.as_mut().unwrap();
+        conn.query_drop("SET SESSION group_concat_max_len = 1000000")
+            .unwrap();
+        conn.query_first::<String, _>(question)
+            .unwrap()
+            .expect("a row")
     }
+
+    fn conn<'k>(&self, kept: &'k Kept) -> MutexGuard<'k, Option<mysql::Conn>> {
+        let mut kept = kept.lock().unwrap();
+        kept.get_or_insert_with(|| {
+            Database::migration_conn(&DatabaseConfig {
+                database: self.name.clone(),
+                ..self.server.clone()
+            })
+            .expect("a connection")
+        });
+        kept
+    }
+}
+
+/// The tables of [`SCHEMA`], as [`OLD_SCHEMA`] has them.
+fn old_schema() -> String {
+    let old = OLD_SCHEMA.replace('\r', "");
+    let tables = SCHEMA.lines().filter_map(|line| {
+        let name = line.strip_prefix("CREATE TABLE `")?;
+        name.split('`').next()
+    });
+    let mut schema = String::new();
+    for table in tables.filter(|table| !NOT_THERE_YET.contains(table)) {
+        let start = format!("CREATE TABLE IF NOT EXISTS `{table}` (");
+        let from = old
+            .find(&start)
+            .unwrap_or_else(|| panic!("the old hotel has no {table}"));
+        let table = old.get(from..).and_then(|rest| rest.split(";\n").next());
+        schema.push_str(table.expect("the whole table"));
+        schema.push_str(";\n");
+    }
+    schema
 }
 
 impl Drop for Fixture {

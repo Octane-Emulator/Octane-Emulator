@@ -10,6 +10,7 @@ const PERMISSIONS: Header = Header::new(411);
 const PREFERENCES: Header = Header::new(513);
 const ACHIEVEMENT_SCORE: Header = Header::new(1968);
 const PERKS: Header = Header::new(2586);
+const LOOKS_LIKE: Header = Header::new(2429);
 const USER_DATA: Header = Header::new(2725);
 const HOME_ROOM: Header = Header::new(2875);
 
@@ -100,7 +101,7 @@ const ALL_PERKS: [Perk; 14] = [
 ];
 
 /// Whether somebody may trade in this hotel.
-const fn may_trade(account: &Account, house: &House) -> bool {
+pub(crate) const fn may_trade(account: &Account, house: &House) -> bool {
     account.may_trade && (account.has_earned_trading || !house.trading_is_earned)
 }
 
@@ -120,8 +121,26 @@ pub fn home_room(account: &Account, house: &House) -> Result<Packet, WriteError>
         0
     };
 
+    home(account.home_room, start)
+}
+
+/// The room somebody calls home, which is the one to show them now as well.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn home_of(account: &Account) -> Result<Packet, WriteError> {
+    home(account.home_room, account.home_room)
+}
+
+/// The room somebody calls home, and the one to show them now. Either may be 0, for none.
+///
+/// # Errors
+///
+/// None that can happen: the packet is a few bytes long.
+pub fn home(home: i32, start: i32) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(HOME_ROOM);
-    packet.write_i32(account.home_room);
+    packet.write_i32(home);
     packet.write_i32(start);
     Packet::seal(packet)
 }
@@ -202,6 +221,18 @@ pub fn user_data(account: &Account, house: &House) -> Result<Packet, WriteError>
     packet.write_string("")?;
     packet.write_i32(account.respect.replenishes_left);
     packet.write_i32(house.daily_respects);
+    Packet::seal(packet)
+}
+
+/// What somebody looks like now, for themselves.
+///
+/// # Errors
+///
+/// When the figure is longer than a packet can say.
+pub fn looks_like(figure: &str, gender: Gender) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(LOOKS_LIKE);
+    packet.write_string(figure)?;
+    packet.write_string(gender.letter())?;
     Packet::seal(packet)
 }
 

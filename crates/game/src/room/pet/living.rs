@@ -26,6 +26,9 @@ const WONDER_AFTER: u32 = seconds(120);
 /// How long until one does something for no reason, at the least.
 const WHIM_AFTER: u32 = seconds(30);
 
+/// How many seconds one stays where wired has sent it: up to as many as this.
+const LONGEST_PAUSE: usize = 3;
+
 /// Below this a pet says that it is tired, and goes to sleep.
 const TIRED: i32 = 30;
 /// Below this it goes to sleep as soon as it thinks of it.
@@ -38,6 +41,8 @@ pub(super) struct Clock {
     face: u32,
     /// How long it still stands about.
     stand: Countdown,
+    /// Whether wired has sent it somewhere, where it stays a moment once it is there.
+    is_sent: bool,
     needs: Countdown,
     sadder: Countdown,
     loosen: Countdown,
@@ -54,6 +59,7 @@ impl Clock {
         Self {
             face: 0,
             stand: Countdown::of(0),
+            is_sent: false,
             needs: Countdown::of(NEEDS_EVERY),
             sadder: Countdown::of(SADDER_EVERY),
             loosen: Countdown::of(0),
@@ -61,6 +67,13 @@ impl Clock {
             chatter: Countdown::of(0),
             untold: 0,
         }
+    }
+}
+
+impl Clock {
+    /// It does not stroll for the next few seconds.
+    pub(super) const fn stand_about(&mut self) {
+        self.stand = Countdown::of(seconds(3));
     }
 }
 
@@ -109,6 +122,14 @@ impl Companion {
             let pause = u32::try_from(scene.chance.below(30)).unwrap_or_default();
             self.clock.chatter = Countdown::of(seconds(if pause < 3 { 30 } else { pause }));
         }
+    }
+
+    /// Wired sends it somewhere, for which it stops whatever it is seen doing of its own accord.
+    pub(in crate::room) fn is_sent(&mut self) {
+        if self.doing.is_none() {
+            self.loosen();
+        }
+        self.clock.is_sent = true;
     }
 
     /// It has been told something.
@@ -183,6 +204,10 @@ impl Companion {
             self.turn_to(Some(Doing::Free));
         }
 
+        if std::mem::take(&mut self.clock.is_sent) {
+            let pause = u32::try_from(scene.chance.below(LONGEST_PAUSE)).unwrap_or_default();
+            self.clock.stand = Countdown::of(seconds(pause + 1));
+        }
         if self.clock.stand.pass(cycles) && self.may_roam() {
             self.wander(scene);
         }

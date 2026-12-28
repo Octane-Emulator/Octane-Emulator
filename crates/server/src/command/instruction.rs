@@ -2,17 +2,24 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[expect(missing_docs, reason = "each is named after what is typed for it")]
 pub enum Verb {
+    AllowTrading,
     About,
     Afk,
     Alert,
+    Ban,
+    BanAddress,
+    BanEverywhere,
+    BanMachine,
     BlockAlerts,
     Bots,
     ChatColour,
     Commands,
     Coordinates,
+    Credits,
     Dance,
     Diagonal,
     Disconnect,
+    Duckets,
     EjectAll,
     EmptyBots,
     EmptyPets,
@@ -24,28 +31,45 @@ pub enum Verb {
     HotelAlert,
     HotelAlertLink,
     Lie,
+    MassCredits,
+    MassDuckets,
+    MassPoints,
     Moonwalk,
+    Multi,
     Mute,
     MuteBots,
     MutePets,
+    Pay,
     PetInfo,
     PickAll,
     Ping,
+    Points,
+    PromoteDeal,
     Pull,
     Push,
+    Redeem,
     ReloadRoom,
+    GiveCollectible,
+    TrackPoints,
     RoomAlert,
+    RoomCredits,
     RoomDance,
+    RoomDuckets,
     RoomEffect,
     RoomItem,
     RoomKick,
     RoomMute,
+    RoomPoints,
     SayAll,
     Say,
+    SellRoom,
     SetMax,
+    SetPoll,
+    SetSpeed,
     ShoutAll,
     Shout,
     Shutdown,
+    Maintenance,
     Sit,
     SitDown,
     SoftKick,
@@ -57,14 +81,26 @@ pub enum Verb {
     SummonRank,
     SuperPull,
     Teleport,
+    Unban,
     UnloadRoom,
     Unmute,
+    UpdateAchievements,
     UpdateBots,
     UpdateBubbles,
+    UpdateCatalogue,
+    UpdateGuildParts,
+    UpdateNavigator,
     UpdatePermissions,
     UpdatePetData,
+    UpdatePolls,
+    UpdateTracks,
     UpdateTexts,
     UpdateWordFilter,
+    UpdatePlaylists,
+    UpdateSoundboard,
+    AddPlaylist,
+    UserInfo,
+    WordQuiz,
 }
 
 /// Something that can be typed, and who may.
@@ -112,7 +148,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 63] = [
+pub(super) static ALL: [Instruction; 99] = [
     anybody(
         Verb::About,
         None,
@@ -126,6 +162,38 @@ pub(super) static ALL: [Instruction; 63] = [
         "AfkCommand",
     ),
     permitted!(Alert, "cmd_alert", "alert;warning", "AlertCommand"),
+    permitted!(Ban, "cmd_ban", "ban", "BanCommand"),
+    permitted!(
+        BanAddress,
+        "cmd_ip_ban",
+        "ipban;banip;ip_ban;ban_ip",
+        "IPBanCommand"
+    ),
+    permitted!(
+        BanMachine,
+        "cmd_machine_ban",
+        "machineban;banmachine;banmac;macban",
+        "MachineBanCommand"
+    ),
+    permitted!(
+        BanEverywhere,
+        "cmd_super_ban",
+        "superban;megaban",
+        "SuperbanCommand"
+    ),
+    permitted!(Unban, "cmd_unban", "unban", "UnbanCommand"),
+    permitted!(
+        UserInfo,
+        "cmd_userinfo",
+        "userinfo;user_info",
+        "UserInfoCommand"
+    ),
+    permitted!(
+        AllowTrading,
+        "cmd_allow_trading",
+        "tradelock;blocktrading;disabletrade",
+        "AllowTradingCommand"
+    ),
     permitted!(
         BlockAlerts,
         "cmd_blockalert",
@@ -146,6 +214,7 @@ pub(super) static ALL: [Instruction; 63] = [
         "coords;cordinates;coordinates;position",
         "CoordsCommand"
     ),
+    permitted!(Credits, "cmd_credits", "credits;coins", "CreditsCommand"),
     permitted!(Dance, "cmd_dance", "dance", "DanceCommand"),
     permitted!(
         Diagonal,
@@ -211,6 +280,24 @@ pub(super) static ALL: [Instruction; 63] = [
         "LayCommand",
     ),
     permitted!(
+        MassCredits,
+        "cmd_masscredits",
+        "mass_credits;masscredits",
+        "MassCreditsCommand"
+    ),
+    permitted!(
+        MassDuckets,
+        "cmd_massduckets",
+        "mass_duckets;massduckets;mass_pixels;masspixels",
+        "MassPixelsCommand"
+    ),
+    permitted!(
+        MassPoints,
+        "cmd_masspoints",
+        "mass_points;masspoints",
+        "MassPointsCommand"
+    ),
+    permitted!(
         Moonwalk,
         "cmd_moonwalk",
         "moonwalk;mj;moon_walk",
@@ -229,6 +316,13 @@ pub(super) static ALL: [Instruction; 63] = [
         "mutepets;ignorepets;mute_pets;ignore_pets",
         "MutePetsCommand",
     ),
+    Instruction {
+        verb: Verb::Pay,
+        permission: Some("cmd_pay"),
+        words_text: Some("essentials.cmd_pay.keys"),
+        words: "pay;transfer",
+        logged_as: "PayCommand",
+    },
     permitted!(
         PetInfo,
         "cmd_pet_info",
@@ -241,9 +335,19 @@ pub(super) static ALL: [Instruction; 63] = [
         "pickall;pickupall",
         "PickallCommand"
     ),
+    permitted!(Multi, "cmd_multi", "multi", "MultiCommand"),
     permitted!(Ping, "cmd_ping", "ping", "PingCommand"),
+    permitted!(Duckets, "cmd_duckets", "pixels;duckets", "PixelCommand"),
+    permitted!(Points, "cmd_points", "diamonds;points", "PointsCommand"),
+    permitted!(
+        PromoteDeal,
+        "cmd_promote_offer",
+        "promoteoffer;promotetargetoffer;promote_offer",
+        "PromoteTargetOfferCommand"
+    ),
     permitted!(Pull, "cmd_pull", "pull", "PullCommand"),
     permitted!(Push, "cmd_push", "push", "PushCommand"),
+    permitted!(Redeem, "cmd_redeem", "redeem;exchange", "RedeemCommand"),
     permitted!(
         ReloadRoom,
         "cmd_reload_room",
@@ -251,10 +355,34 @@ pub(super) static ALL: [Instruction; 63] = [
         "ReloadRoomCommand"
     ),
     permitted!(
+        GiveCollectible,
+        "cmd_give_collectible",
+        "givecollectible;givenft",
+        "GiveCollectibleCommand"
+    ),
+    permitted!(
+        TrackPoints,
+        "cmd_reward_points",
+        "rewardpoints;rtpoints",
+        "RewardTrackPointsCommand"
+    ),
+    permitted!(
         RoomAlert,
         "cmd_roomalert",
         "roomalert;room_alert;ra",
         "RoomAlertCommand"
+    ),
+    permitted!(
+        SellRoom,
+        "cmd_bundle",
+        "bundle;roombundle",
+        "RoomBundleCommand"
+    ),
+    permitted!(
+        RoomCredits,
+        "cmd_roomcredits",
+        "roomcredits;room_credits;roomcoins;room_coins",
+        "RoomCreditsCommand"
     ),
     permitted!(
         RoomDance,
@@ -286,9 +414,33 @@ pub(super) static ALL: [Instruction; 63] = [
         "roommute;room_mute",
         "RoomMuteCommand"
     ),
+    permitted!(
+        RoomDuckets,
+        "cmd_roompixels",
+        "roompixels;room_pixels;roomduckets;room_duckets",
+        "RoomPixelsCommand"
+    ),
+    permitted!(
+        RoomPoints,
+        "cmd_roompoints",
+        "roompoints;room_points",
+        "RoomPointsCommand"
+    ),
     permitted!(SayAll, "cmd_say_all", "sayall;say_all", "SayAllCommand"),
     permitted!(Say, "cmd_say", "say;makesay", "SayCommand"),
     permitted!(SetMax, "cmd_setmax", "setmax;set_max", "SetMaxCommand"),
+    permitted!(
+        SetPoll,
+        "cmd_set_poll",
+        "setpoll;set_poll",
+        "SetPollCommand"
+    ),
+    permitted!(
+        SetSpeed,
+        "cmd_setspeed",
+        "speed;setspeed",
+        "SetSpeedCommand"
+    ),
     permitted!(
         ShoutAll,
         "cmd_shout_all",
@@ -296,6 +448,12 @@ pub(super) static ALL: [Instruction; 63] = [
         "ShoutAllCommand"
     ),
     permitted!(Shout, "cmd_shout", "makeshout", "ShoutCommand"),
+    permitted!(
+        Maintenance,
+        "cmd_maintenance",
+        "maintenance;maintenancemode",
+        "MaintenanceCommand"
+    ),
     permitted!(Shutdown, "cmd_shutdown", "stop;shutdown", "ShutdownCommand"),
     anybody(
         Verb::Sit,
@@ -345,10 +503,34 @@ pub(super) static ALL: [Instruction; 63] = [
     ),
     permitted!(Unmute, "cmd_unmute", "unmute", "UnmuteCommand"),
     permitted!(
+        UpdateAchievements,
+        "cmd_update_achievements",
+        "uach;update_achievements",
+        "UpdateAchievementsCommand"
+    ),
+    permitted!(
         UpdateBots,
         "cmd_update_bots",
         "update_bots;updatebots",
         "UpdateBotsCommand"
+    ),
+    permitted!(
+        UpdateCatalogue,
+        "cmd_update_catalogue",
+        "reload_catalogue;reload_cata;update_catalogue;update_cata;update_catalog;update_shop",
+        "UpdateCatalogCommand"
+    ),
+    permitted!(
+        UpdateGuildParts,
+        "cmd_update_guildparts",
+        "update_guildparts;update_guild_parts",
+        "UpdateGuildPartsCommand"
+    ),
+    permitted!(
+        UpdateNavigator,
+        "cmd_update_navigator",
+        "update_navigator;update_nav",
+        "UpdateNavigatorCommand"
     ),
     permitted!(
         UpdatePermissions,
@@ -363,10 +545,46 @@ pub(super) static ALL: [Instruction; 63] = [
         "UpdatePetDataCommand"
     ),
     permitted!(
+        UpdatePolls,
+        "cmd_update_polls",
+        "update_polls;reload_polls",
+        "UpdatePollsCommand"
+    ),
+    permitted!(
+        UpdateTracks,
+        "cmd_update_reward_tracks",
+        "reloadrewards;updaterewards;update_reward_tracks",
+        "UpdateRewardTracksCommand"
+    ),
+    permitted!(
         UpdateTexts,
         "cmd_update_texts",
         "update_texts;reload_texts",
         "UpdateTextsCommand"
+    ),
+    permitted!(
+        WordQuiz,
+        "cmd_word_quiz",
+        "wordquiz;quiz",
+        "WordQuizCommand"
+    ),
+    permitted!(
+        UpdatePlaylists,
+        "cmd_update_youtube_playlists",
+        "update_youtube;update_youtube_playlists",
+        "UpdateYoutubePlaylistsCommand"
+    ),
+    permitted!(
+        UpdateSoundboard,
+        "cmd_update_soundboard",
+        "update_soundboard;reload_soundboard",
+        "UpdateSoundboardCommand"
+    ),
+    permitted!(
+        AddPlaylist,
+        "cmd_add_youtube_playlist",
+        "add_youtube;add_playlist;add_youtube_playlist",
+        "AddYoutubePlaylistCommand"
     ),
     Instruction {
         verb: Verb::UpdateWordFilter,

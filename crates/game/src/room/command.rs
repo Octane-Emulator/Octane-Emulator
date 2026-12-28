@@ -1,21 +1,41 @@
 //! What can be asked of a room.
 
+use std::fmt;
 use std::sync::Arc;
 
 use polaris_protocol::Packet;
 
+use super::adorning::Adorning;
+use super::altar::Craft;
 use super::bot::{Bot, BotId, Briefing, Lesson, Serve};
+use super::building::{ExactSpot, Level, Tool};
 use super::chat::{Ears, Line, Presence};
+use super::chests::ChestCommand;
+use super::chore::Handling;
+use super::colouring::Reach;
+use super::curios::Endowment;
+use super::dimming::Dimming;
+use super::group::Keys;
+use super::journey::Lead;
+use super::letting::Lease;
+use super::music::{Disc, MusicOrder};
+use super::mystery::Pair;
 use super::order::{Order, Shove};
-use super::pet::{Pet, PetId, Species, Words};
-use super::profile::Profile;
+use super::pads::Pad;
+use super::pet::{Grooming, Pet, PetId, Species, Words};
+use super::pocket::Pocket;
+use super::profile::{Gender, Group, GroupRole, Introduction, Profile};
+use super::revision::Revision;
 use super::rights::{Licence, Rights};
+use super::screens::ScreenOrder;
+use super::snares::Gear;
+use super::spending::{End, Unpacked};
+use super::sticking::Writing;
 use super::survey::Question;
 use super::visitor::VisitId;
-use super::wired::WiredPass;
+use super::wired::{Understanding, WiredCommand, WiredPass};
 use crate::floor::{Direction, Position};
-use crate::furniture::wired::{Family, Form};
-use crate::furniture::{Item, ItemId, WallPlace};
+use crate::furniture::{Crest, Engraving, Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
 /// Somebody about to come in.
@@ -34,17 +54,43 @@ pub struct Arrival<C> {
     pub ears: Ears,
     /// Their own words for what pets can do.
     pub words: Words,
+    /// What opens for them that does not for everybody.
+    pub keys: Keys,
     /// What they may do with wired, and it with them.
     pub wired: WiredPass,
+    /// What their client understands of what wired does.
+    pub understands: Understanding,
+    /// What they have in their pocket, which the hotel goes on counting.
+    pub pocket: Arc<Pocket>,
     /// The effect they wear, by the client's number. Zero is none.
     pub effect: i32,
+    /// How many seconds it lasts yet, or zero for as long as they have no other.
+    pub effect_for: i32,
+    /// Until when they may say nothing in the room, in seconds since 1970. Nobody is kept from it here: only
+    /// wired goes by it.
+    pub muted_until: i64,
     /// How fast they walk.
     pub pace: Pace,
+    /// The teleporter they come by. If it is not there they come by the door.
+    pub by: Option<ItemId>,
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,
+    /// The poll they are asked to take part in, if there is one.
+    pub poll: Option<Packet>,
+    /// What they alone are sent after everything else about the room.
+    pub afterword: Vec<Packet>,
     /// How to reach them.
     pub client: C,
+}
+
+/// Something that goes for all bots of a room.
+#[derive(Debug, Clone)]
+pub enum BotRule {
+    /// Whether they may walk, and pets do anything.
+    MayWalk(bool),
+    /// What barkeepers have.
+    Serve(Arc<[Serve]>),
 }
 
 /// Where something new is meant to go in a room.
@@ -56,6 +102,26 @@ pub enum Placement {
     Wall(WallPlace),
 }
 
+/// What somebody gives something up for, which not everything will do for.
+pub struct Purpose(Box<dyn FnOnce(&Item) -> bool + Send>);
+
+impl Purpose {
+    /// One that takes what this is true of. It must not wait: the whole room does.
+    pub fn new(takes: impl FnOnce(&Item) -> bool + Send + 'static) -> Self {
+        Self(Box::new(takes))
+    }
+
+    pub(super) fn takes(self, item: &Item) -> bool {
+        (self.0)(item)
+    }
+}
+
+impl fmt::Debug for Purpose {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Purpose").finish_non_exhaustive()
+    }
+}
+
 /// What can be asked of a room. One that names a visit that is over is ignored.
 #[derive(Debug)]
 pub enum Command<C> {
@@ -64,6 +130,8 @@ pub enum Command<C> {
     /// Somebody goes, to another room or out of the hotel. Their client is not shown the hotel view:
     /// whoever asks knows where they are going.
     Leave(VisitId),
+    /// Somebody may say nothing in the room until then, in seconds since 1970, or may again if that has been.
+    Mute(VisitId, i64),
     /// Somebody clicked a square to walk there.
     Walk(VisitId, Position),
     /// Somebody clicked a square to look at it.
@@ -79,28 +147,160 @@ pub enum Command<C> {
     Hear(VisitId, Box<Ears>),
     /// The hotel has something to tell somebody, to be shown to them alone in a bubble of their own.
     Notify(VisitId, String),
+    /// The same, in a bubble that looks like this.
+    NotifyIn(VisitId, String, i32),
+    /// This is different about somebody from now on.
+    Introduce(VisitId, Introduction),
     /// Somebody puts something of theirs in the room. The [`Ledger`](super::Ledger) says what became
     /// of it, unless the room is gone before it could be put there.
     Place(VisitId, Box<Item>, Placement),
     /// Somebody moves something on the floor, or turns it.
     Move(VisitId, ItemId, Position, Direction),
+    /// Somebody builds with something else from now on. Who may is for whoever asks to know.
+    Build(VisitId, Tool),
+    /// Somebody sets how high things are placed on a tile that says so.
+    SetLevel(VisitId, ItemId, Level),
+    /// Somebody puts something that is on the floor exactly somewhere.
+    PutAt(VisitId, ItemId, ExactSpot),
+    /// Somebody wants to rent something of theirs for longer, or, if this is so, to have it for good. It is
+    /// answered with [`Entry::RentAsked`](super::Entry::RentAsked).
+    AskRent(VisitId, ItemId, bool),
+    /// Something is rented for so many seconds from now on, or, below zero, not any more.
+    Rent(ItemId, i32),
+    /// Somebody does something with furniture that shows more than a number.
+    Adorn(VisitId, ItemId, Adorning),
     /// Somebody moves something on a wall.
     MoveOnWall(VisitId, ItemId, WallPlace),
     /// Somebody picks something up.
     PickUp(VisitId, ItemId),
+    /// Somebody gives up something of theirs for good, if it is what they can give up for this.
+    GiveUp(VisitId, ItemId, Purpose),
+    /// Somebody opens a gift of theirs. The box may take its time to burst.
+    Unwrap(VisitId, ItemId),
+    /// Says who is awake, by [`Entry::Awake`](super::Entry::Awake) with the same number.
+    CountAwake(u32),
+    /// Looks for whoever goes by a number in the room, who is not who asks, and says what both are to
+    /// it: [`Entry::Met`](super::Entry::Met).
+    Meet(VisitId, i32),
+    /// Has the clients see that somebody is trading, or is not any more.
+    Trade(VisitId, bool),
     /// Somebody uses something.
     Use(VisitId, ItemId),
     /// Somebody clicks something, whether they may use it or not.
     Click(VisitId, ItemId),
-    /// Somebody wants to know what a box is set to.
-    OpenBox(VisitId, ItemId),
-    /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
-    SetBox(VisitId, ItemId, Family, Option<Box<Form>>),
+    /// Somebody does something with a piece of furniture other than using it.
+    Handle(VisitId, ItemId, Handling),
+    /// Somebody sticks a note on a wall. The room answers with [`Entry::Placed`](super::Entry::Placed) or
+    /// [`Entry::Refused`](super::Entry::Refused).
+    Stick(VisitId, Box<Item>, WallPlace),
+    /// Somebody writes on a note.
+    WriteNote(VisitId, ItemId, Box<Writing>),
+    /// Somebody reads a note.
+    ReadNote(VisitId, ItemId),
+    /// Somebody tears off a note or a photo.
+    TearOff(VisitId, ItemId),
+    /// Somebody does something with the dimmer of the room.
+    Dim(VisitId, Dimming),
+    /// Something that is [broken](super::Entry::Broken) is empty, and goes or is whole again. This was in it, if it is to
+    /// appear in the room.
+    BreakUp(ItemId, Option<Box<Item>>),
+    /// Somebody uses up something of theirs. The room answers with [`Entry::UsedUp`](super::Entry::UsedUp), if they may.
+    UseUp(VisitId, ItemId, End),
+    /// Somebody wants something of the jukebox.
+    Music(VisitId, MusicOrder),
+    /// Somebody wants something of a screen.
+    Screen(VisitId, ItemId, ScreenOrder),
+    /// Everybody is asked this, for so many seconds.
+    Quiz(String, u16),
+    /// Somebody says yes or no to what everybody is asked.
+    Vote(VisitId, bool),
+    /// Somebody has pressed a pad of the soundboard, and everybody hears it.
+    Press(VisitId, Box<Pad>),
+    /// These discs are in a jukebox that has come into the room.
+    LoadDiscs(ItemId, Vec<Disc>),
+    /// Somebody uses something, and says which of the things it does. It matters to a jukebox only, which plays from that
+    /// disc on.
+    UseAt(VisitId, ItemId, i32),
+    /// Somebody gives something another colour: how much red, green and blue there is in it.
+    Recolour(VisitId, ItemId, Reach, [i32; 3]),
+    /// Somebody wants something at a table that things are made on. The room answers with
+    /// [`Entry::AtAltar`](super::Entry::AtAltar).
+    AtAltar(VisitId, ItemId, Box<Craft>),
+    /// Somebody wants to know who rents a space. The room answers with [`Entry::SpaceAsked`](super::Entry::SpaceAsked).
+    AskSpace(VisitId, ItemId),
+    /// Somebody wants to rent a space. The room answers with [`Entry::SpaceWanted`](super::Entry::SpaceWanted).
+    WantSpace(VisitId, ItemId),
+    /// Somebody ends the rent of a space, if they may.
+    CancelSpace(VisitId, ItemId),
+    /// Somebody has paid for a space, and rents it from now on.
+    LetSpace(ItemId, Lease),
+    /// This is on a statue from now on, for what somebody has promised.
+    Promise(ItemId, Box<Engraving>),
+    /// Somebody has this written on a trophy of theirs, which says who they are and when it was as well.
+    Engrave(VisitId, ItemId, String),
+    /// Somebody does not wait any longer for whoever has to open a box with them.
+    CancelMystery(VisitId),
+    /// The hotel has seen to a box that was [unlocked](super::Entry::Unlocked). If this is so both have what was in it,
+    /// and otherwise nothing has happened.
+    Unlocked(Pair, bool),
+    /// The hotel has seen to something that was [used up](super::Entry::UsedUp). If this is so it is gone, and otherwise it
+    /// stays what it was.
+    Spent(ItemId, bool),
+    /// The hotel has seen to something that was given up [for something else](super::End). It is gone, and everybody
+    /// sees this.
+    Reveal(ItemId, Vec<Packet>),
+    /// Somebody looks like this from now on.
+    Appear(VisitId, String, Gender),
+    /// Somebody wants to know something about whoever goes by a number in the room, who may be themselves. If there is
+    /// such a person the room answers with [`Entry::Identified`](super::Entry::Identified).
+    Identify(VisitId, i32),
+    /// Somebody has an effect from now on, and wears it.
+    Endow(VisitId, Endowment),
+    /// A box that was [opened](super::Entry::UsedUp) is empty: this was in it.
+    Unpack(ItemId, Box<Unpacked>),
+    /// Where a teleporter leads that somebody is in, as the room has [asked](super::Entry::Boarded).
+    Lead(VisitId, Lead),
+    /// Somebody wants two teleporters to lead to each other.
+    Relink(VisitId, ItemId, ItemId),
+    /// They do, from now on.
+    Link(VisitId, ItemId, ItemId),
+    /// These teleporters lead nowhere any more, if they are here.
+    Unlink(Vec<ItemId>),
+    /// The room is where this group is at home from now on, or no group if it is zero.
+    BelongTo(i32),
+    /// Something is asked of its wired.
+    Wired(WiredCommand),
+    /// Something is asked of its chests.
+    Chests(ChestCommand),
     /// Somebody clears the room of furniture. If it is theirs, everything goes back to its owner, and
     /// otherwise only what they own themselves. Notes on the wall stay.
     PickAll(VisitId),
     /// Somebody clears the room of what is not their own, if it is their room or their group's.
     EjectAll(VisitId),
+    /// Everything that is in the room goes back to its owners, but for notes on the wall.
+    ReturnAll,
+    /// Everything of a user's that is in the room goes back to them, but for notes on the wall. They need
+    /// not be there.
+    ReturnTo(i32),
+    /// What somebody may do in the room is something else from now on.
+    Entitle(VisitId, Rights, WiredPass),
+    /// Somebody shows another group with their name from now on, or none, and the room hears of it if
+    /// that is so.
+    Wear(VisitId, Option<Group>, bool),
+    /// Somebody has this many points for what they have achieved from now on, and everybody sees it. They are told this
+    /// first, if there is something: which badges they wear by then.
+    Honour(VisitId, i32, Option<Packet>),
+    /// A group has come to be called something else, or has another badge.
+    KnowGroup(Group),
+    /// The furniture of a group comes to look like this, and everybody sees it at once if that is so.
+    Dress(Arc<Crest>, bool),
+    /// Something else opens for somebody from now on, and these are the groups they are in.
+    HandKeys(VisitId, Keys, Vec<i32>),
+    /// Somebody is something else in the group of the room from now on, and everybody hears of it if
+    /// that is so.
+    Enrol(VisitId, GroupRole, bool),
+    /// Somebody's client understands more of what wired does, or less.
+    Understand(VisitId, Understanding),
     /// Somebody is made to do something.
     Order(VisitId, Order),
     /// Somebody makes somebody else go somewhere: the first the second.
@@ -109,6 +309,10 @@ pub enum Command<C> {
     Survey(VisitId, Question),
     /// Whether people may walk diagonally from now on.
     AllowDiagonals(bool),
+    /// How many cycles rollers rest from now on, or `-1` for them to stand still.
+    SetRollerSpeed(i32),
+    /// The owner has changed how the room is set up.
+    Revise(Box<Revision>),
     /// Somebody puts a bot of theirs in the room. The [`Ledger`](super::Ledger) says what became of
     /// it, as for furniture.
     PlaceBot(VisitId, Box<Bot>, Position, Licence),
@@ -122,10 +326,10 @@ pub enum Command<C> {
     Teach(VisitId, BotId, Box<Lesson>),
     /// The hotel has found out for a doorman who has called.
     Brief(Box<Briefing>),
-    /// Whether bots may walk from now on, and pets do anything.
-    AllowBotsToWalk(bool),
-    /// What barkeepers have from now on.
-    ServeFrom(Arc<[Serve]>),
+    /// Something about bots goes differently from now on.
+    RuleBots(BotRule),
+    /// What is settled about furniture that people step onto is something else from now on.
+    Equip(Arc<Gear>),
     /// Somebody puts a pet of theirs in the room, on a square or wherever there is space beside them.
     /// The [`Ledger`](super::Ledger) says what became of it, as for furniture.
     PlacePet(VisitId, Box<Pet>, Option<Position>, Licence),
@@ -136,15 +340,21 @@ pub enum Command<C> {
     /// Somebody goes to scratch a pet. The [`Ledger`](super::Ledger) hears when they are there.
     ScratchPet(VisitId, PetId),
     /// Somebody has scratched a pet, and may.
-    PetScratched(PetId),
+    PetScratched(PetId, i32),
     /// Somebody goes to give a pet what they hold.
     GivePet(VisitId, PetId),
+    /// Somebody puts away what they hold.
+    PutAway(VisitId),
+    /// Somebody goes up to somebody, to give them what they hold.
+    HandTo(VisitId, i32),
     /// Somebody wants to know how a pet is, at some time in seconds since 1970.
     InspectPet(VisitId, PetId, i64),
     /// Somebody wants to know what a pet can do.
     AskPet(VisitId, PetId),
     /// Somebody calls a pet something else, by a name the hotel has nothing against.
     RenamePet(VisitId, PetId, String),
+    /// Somebody does something with a horse.
+    Groom(VisitId, PetId, Grooming),
     /// Somebody has other words for what pets can do from now on.
     NameTricks(VisitId, Words),
     /// The kinds of animals there are, which have changed.

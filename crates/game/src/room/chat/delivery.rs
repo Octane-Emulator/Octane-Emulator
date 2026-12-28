@@ -2,6 +2,7 @@
 
 use polaris_protocol::Packet;
 
+use super::furniture::Tent;
 use super::{Ears, Emotion, Line, Presence, Voice, mask};
 use crate::floor::{Direction, Position};
 use crate::room::profile::NameStyle;
@@ -10,8 +11,9 @@ use crate::room::wired::{Cause, Event, Who};
 use crate::room::{Rights, Room, packet};
 use crate::walking::Status;
 
-/// How many cycles somebody looks at whoever has said something: five seconds.
-const GLANCE_CYCLES: u32 = 10;
+/// How many cycles somebody looks at whoever has said something. It is five seconds, and whoever speaks does so
+/// between two cycles, so that the first of them does not take all of its time.
+const GLANCE_CYCLES: u32 = 11;
 
 /// The bubble the hotel's notices are shown in.
 const NOTICE_BUBBLE: i32 = 1;
@@ -66,6 +68,10 @@ struct Spoken {
 impl<C: Client> Room<C> {
     /// Somebody says something.
     pub(in crate::room) fn say(&mut self, visit: VisitId, mut line: Line) {
+        let is_silenced = |speaker: &Visitor<C>| self.is_silenced(speaker, line.voice);
+        if self.visitor(visit).is_some_and(is_silenced) {
+            return;
+        }
         if let Voice::Whisper(to) = line.voice
             && !self.visitors.iter().any(|v| v.profile.id == to)
         {
@@ -76,13 +82,13 @@ impl<C: Client> Room<C> {
             return;
         }
 
+        if let Some(bubble) = self.team_bubble(visit) {
+            line.bubble = bubble;
+        }
+
         // Bots are asked for things in words the room may not like.
         let said = line.text.clone();
-        let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;
-        if !self.visitor(visit).is_some_and(is_unfiltered) {
-            let banned = &self.settings.chat.banned_words;
-            line.text = mask::censor(&line.text, banned).into_owned();
-        }
+        line.text = self.censored(visit, line.text);
         let heard = line.text.clone();
         line.text
             .truncate(line.text.trim_end_matches(is_space).len());
@@ -90,34 +96,81 @@ impl<C: Client> Room<C> {
             line.text.push(' ');
         }
 
+        // Wired may take them out of the tent they have said it in.
+        let is_whispered = matches!(line.voice, Voice::Whisper(_));
+        let tent = self.tent_of(visit).filter(|_| !is_whispered);
+        let stirs = line.stirs.filter(|_| !is_whispered);
         // Wired does not hear what is whispered.
-        if !matches!(line.voice, Voice::Whisper(_))
+        if !is_whispered
             && self.wired.waits_for(Cause::Said)
-            && self.happen(Event::said(Who::Visitor(visit), &heard))
+            && self.answer(&Event::said(
+                Who::Visitor(visit),
+                &heard,
+                line.voice,
+                line.bubble,
+            ))
         {
             self.keep_to_oneself(visit, line);
+            self.answer_signals();
             self.overhear(visit, &said);
             self.command_pets(visit, &said);
+            stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
             return;
         }
-        let Some(speaker) = self.visitor(visit) else {
+        let is_heard = self.utter(visit, line, tent.as_ref());
+        self.answer_signals();
+        if is_heard {
+            self.overhear(visit, &said);
+            self.command_pets(visit, &said);
+            stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
+        }
+    }
+
+    /// Has wired hear a line that nobody else does.
+    pub(in crate::room) fn say_to_wired(&mut self, visit: VisitId, text: &str) {
+        let is_silenced = |speaker: &Visitor<C>| self.is_silenced(speaker, Voice::Talk);
+        if self.visitor(visit).is_none_or(is_silenced) || !self.wired.waits_for(Cause::Said) {
             return;
+        }
+        let text = self.censored(visit, text.to_owned());
+        self.answer(&Event::uttered(Who::Visitor(visit), &text));
+        self.answer_signals();
+    }
+
+    /// What somebody says, without the words that the room does not want from them.
+    fn censored(&self, visit: VisitId, text: String) -> String {
+        let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;
+        if self.visitor(visit).is_some_and(is_unfiltered) {
+            return text;
+        }
+        mask::censor(&text, &self.settings.chat.banned_words).into_owned()
+    }
+
+    /// Lets everybody hear a line who can. Says whether bots and pets may hear it as well.
+    fn utter(&mut self, visit: VisitId, line: Line, tent: Option<&Tent>) -> bool {
+        let Some(speaker) = self.visitor(visit) else {
+            return false;
         };
         let Some(spoken) = self.put_into_packets(speaker, &line) else {
-            return;
+            return false;
         };
         let mut hearers = Vec::new();
         for (index, listener) in self.visitors.iter().enumerate() {
-            if self.reaches(speaker, listener, line.voice)
+            let is_outside = tent.is_some_and(|tent| !tent.contains(&listener.unit.position()));
+            if !is_outside
+                && self.reaches(speaker, listener, line.voice)
                 && !listener.ears.are_shut_to(speaker.profile.id)
             {
                 self.deliver(speaker, listener, &line, &spoken);
                 hearers.push(index);
             }
         }
+        if let Some(tent) = tent {
+            self.tell_of_tent(speaker, &line, tent);
+        }
         if let Voice::Whisper(to) = line.voice {
             self.repeat_whisper(speaker, to, line);
-            return;
+            return false;
         }
 
         let from = speaker.unit.position();
@@ -127,8 +180,7 @@ impl<C: Client> Room<C> {
                 hearer.glance_at(from);
             }
         }
-        self.overhear(visit, &said);
-        self.command_pets(visit, &said);
+        true
     }
 
     /// Shows a line to whoever has said it and nobody else, for wired has heard it and wants no others to.
@@ -161,6 +213,11 @@ impl<C: Client> Room<C> {
 
     /// The hotel tells somebody something in a bubble of their own.
     pub(in crate::room) fn notify(&self, visit: VisitId, text: String) {
+        self.notify_in(visit, text, NOTICE_BUBBLE);
+    }
+
+    /// The same, in one that looks like this.
+    pub(in crate::room) fn notify_in(&self, visit: VisitId, text: String, bubble: i32) {
         let Some(visitor) = self.visitor(visit) else {
             return;
         };
@@ -168,8 +225,9 @@ impl<C: Client> Room<C> {
             voice: Voice::Whisper(visitor.profile.id),
             text,
             emotion: Emotion::None,
-            bubble: NOTICE_BUBBLE,
+            bubble,
             colour: String::new(),
+            stirs: None,
         };
         let packet = packet::line(&notice, visitor.unit.id(), &NameStyle::default());
         self.tell_one(visit, packet);

@@ -10,11 +10,50 @@
     clippy::indexing_slicing
 )]
 
+mod achievements;
 mod bots;
+mod building;
+mod bundles;
+mod buying;
+mod camera;
 mod chat;
+mod chests;
+mod clothing;
+mod club;
 mod commands;
+mod contracts;
+mod craft;
+mod deals;
+mod door;
+mod estate;
+mod facings;
+mod friends;
+mod gates;
+mod gifts;
+mod guilds;
+mod handouts;
+mod housekeeping;
 mod inventory;
+mod market;
+mod moderation;
+mod money;
+mod moves;
+mod navigator;
+mod notes;
 mod pets;
+mod polls;
+mod promises;
+mod quests;
+mod recycler;
+mod regime;
+mod screen;
+mod settings;
+mod soundboard;
+mod talents;
+mod tasks;
+mod tracks;
+mod trade;
+mod variables;
 mod wired;
 
 use std::collections::HashMap;
@@ -25,6 +64,7 @@ use polaris_game::room::profile::Gender;
 use polaris_protocol::Packet;
 use polaris_server::account::packet as account_packet;
 use polaris_server::account::{Account, Ban, Grant, Preferences, Privacy, Rank, Respect, Volumes};
+use polaris_server::club::Membership;
 use polaris_server::room::packet::{self as room_packet, Occasion, Refusal};
 use polaris_server::room::{
     Access, Chat, GroupRank, Moderation, Papers, RoomGroup, RoomRecord, Standing,
@@ -170,7 +210,10 @@ fn account(line: &mut Fields) -> (Account, House) {
         gender,
         motto: line.text(),
         achievement_score: line.read(),
-        club_until: if line.read() { NOW + 1 } else { NOW },
+        club: Membership {
+            until: if line.read() { NOW + 1 } else { NOW },
+            ..Membership::default()
+        },
         may_trade: line.read(),
         may_change_name: line.read(),
         is_safety_locked: line.read(),
@@ -391,6 +434,8 @@ fn a_room_is_described_the_same() {
             entering: it.entering,
             asked: it.asked,
             people: it.people,
+            is_muted: false,
+            kicks_by: None,
             standing: it.standing,
             rights: it.rights,
             timezone: "Europe/Rome",
@@ -470,7 +515,7 @@ fn rights_echoes_and_doors_are_told_the_same() {
     }
     for mut line in lines("door") {
         let room = line.read();
-        line.compare("open", &room_packet::doorbell_done(room).unwrap());
+        line.compare("open", &room_packet::doorbell_done(room, "").unwrap());
         line.compare("shut", &room_packet::nobody_answered(room).unwrap());
     }
 }

@@ -38,6 +38,8 @@ pub struct Standing {
     pub is_friend: bool,
     /// They have liked the room.
     pub has_voted: bool,
+    /// They have answered the room's poll, or do not want to.
+    pub has_answered: bool,
 }
 
 impl Standing {
@@ -59,6 +61,12 @@ impl Standing {
             Rights::None
         };
         given.max(through_group)
+    }
+
+    /// Whether they may still like the room: it is not their own, and they have not yet.
+    #[must_use]
+    pub const fn may_like(self) -> bool {
+        !self.is_owner && !self.has_voted
     }
 
     /// What the others in the room see them as in its group.

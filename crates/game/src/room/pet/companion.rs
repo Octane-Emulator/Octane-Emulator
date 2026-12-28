@@ -2,16 +2,20 @@
 
 use super::living::Clock;
 use super::obeying::Memory;
+use super::species::{GNOME, LEPRECHAUN};
 use super::{Condition, Lodging, Pet, PetEntry, PetId, Vocal, packet};
 use crate::floor::{Direction, Position, height};
 use crate::furniture::ItemId;
 use crate::room::Entry;
-use crate::room::Room;
+use crate::room::adorning::Objection;
+use crate::room::bearing::Bearing;
 use crate::room::chance::Chance;
 use crate::room::clock::Countdown;
+use crate::room::goal::Goal;
 use crate::room::ground::Ground;
 use crate::room::visitor::{Client, VisitId};
-use crate::walking::{Status, StatusRecord, Unit};
+use crate::room::{Room, Who};
+use crate::walking::{Bond, Status, Unit};
 
 /// What a pet is busy with. Until it is done it goes nowhere of its own accord, but for the few things
 /// that [leave it free](Doing::leaves_free).
@@ -32,10 +36,14 @@ pub(super) enum Doing {
     Jumping,
     Speaking,
     Playing,
+    /// Running after a ball, which is this one once it has picked it.
+    PlayingFootball(Option<ItemId>),
     /// Sleeping in a nest.
     Nesting,
     Eating,
     Waving,
+    /// It has somebody on it.
+    Carrying,
 }
 
 /// On which side of somebody a pet walks behind them.
@@ -80,9 +88,11 @@ impl Doing {
             Self::Jumping => "JUMP",
             Self::Speaking => "SPEAK",
             Self::Playing => "PLAY",
+            Self::PlayingFootball(_) => "PLAY_FOOTBALL",
             Self::Nesting => "NEST",
             Self::Eating => "EAT",
             Self::Waving => "WAVE",
+            Self::Carrying => "RIDE",
         }
     }
 }
@@ -117,6 +127,12 @@ pub(super) enum News {
     Learnt(i32),
     /// It has come to its next level.
     Grew,
+    /// It has eaten so much.
+    Fed(i32),
+    /// It has drunk so much.
+    Drank(i32),
+    /// It would be one too many that plays football, as whoever asked it hears.
+    IsOneTooMany(VisitId),
     /// It has changed the state of a piece of furniture.
     Used(ItemId),
 }
@@ -132,6 +148,8 @@ pub(super) struct Scene<'a> {
     pub(super) people: &'a [Person],
     /// Whether pets may stroll about.
     pub(super) may_stroll: bool,
+    /// How many pets play football.
+    pub(super) footballers: usize,
     pub(super) news: Vec<News>,
 }
 
@@ -141,6 +159,8 @@ pub(in crate::room) struct Companion {
     pub(in crate::room) pet: Pet,
     pub(in crate::room) unit: Unit,
     pub(super) doing: Option<Doing>,
+    /// Who is on it.
+    pub(in crate::room) rider: Option<VisitId>,
     /// The furniture it has just come to, and is about to use.
     pub(super) arriving: Option<ItemId>,
     /// The furniture it is using.
@@ -148,7 +168,9 @@ pub(in crate::room) struct Companion {
     /// What is to come of what it does, and when.
     pub(super) later: Vec<(Countdown, Later)>,
     /// It has been told to say nothing of its own accord.
-    pub(super) is_silent: bool,
+    pub(in crate::room) is_silent: bool,
+    /// What wired has it wear and hold.
+    pub(in crate::room) bearing: Bearing,
     pub(super) clock: Clock,
     pub(super) memory: Memory,
 }
@@ -159,10 +181,12 @@ impl Companion {
             pet,
             unit,
             doing: None,
+            rider: None,
             arriving: None,
             using: None,
             later: Vec::new(),
             is_silent: false,
+            bearing: Bearing::default(),
             clock: Clock::start(),
             memory: Memory::default(),
         }
@@ -189,6 +213,20 @@ impl Companion {
     /// Whether it is free to go where it likes.
     pub(super) fn may_roam(&self) -> bool {
         self.doing.is_none_or(Doing::leaves_free)
+    }
+
+    /// Has it stay where it is for a moment.
+    pub(super) fn wait(&mut self) {
+        self.unit.stop();
+        self.clock.stand_about();
+    }
+
+    /// It has nobody on it any more, and may do what it likes.
+    pub(super) fn set_free(&mut self) {
+        self.rider = None;
+        self.unit.set_bond(Bond::None);
+        self.unit.stop();
+        self.turn_to(Some(Doing::Free));
     }
 
     /// Whether there are squares ahead of it. One that has been stopped on its way is not going
@@ -269,14 +307,17 @@ impl Companion {
 }
 
 impl<C: Client> Room<C> {
-    /// Every pet's turn: it lives on, and takes a step. Adds what the clients have to hear of where
-    /// they are.
-    pub(in crate::room) fn run_pets(&mut self, cycles: u32, records: &mut Vec<StatusRecord>) {
+    /// Every pet's turn: it lives on, and takes a step. Adds those of whom the clients have to
+    /// hear.
+    pub(in crate::room) fn run_pets(&mut self, cycles: u32, moved: &mut Vec<Who>) {
         if self.companions.is_empty() {
             return;
         }
         let people = self.people();
         let may_stroll = !self.ground.arrangement.keeps_pets();
+        self.wait_for_riders();
+        self.have_pets_play();
+        let footballers = self.footballers();
         let mut heard = Vec::new();
         for companion in &mut self.companions {
             let mut scene = Scene {
@@ -284,11 +325,15 @@ impl<C: Client> Room<C> {
                 chance: &mut self.chance,
                 people: &people,
                 may_stroll,
+                footballers,
                 news: Vec::new(),
             };
+            if companion.rider.is_some() {
+                continue;
+            }
             companion.live(cycles, &mut scene);
             if companion.step(&mut scene) {
-                records.push(companion.unit.announce());
+                moved.push(Who::Pet(companion.pet.id));
             }
             heard.extend(scene.news.into_iter().map(|news| (companion.pet.id, news)));
         }
@@ -304,6 +349,7 @@ impl<C: Client> Room<C> {
         what: impl FnOnce(&mut Companion, &mut Scene<'_>),
     ) {
         let people = self.people();
+        let footballers = self.footballers();
         let may_stroll = !self.ground.arrangement.keeps_pets();
         let Some(companion) = self.companions.iter_mut().find(|c| c.pet.id == id) else {
             return;
@@ -313,6 +359,7 @@ impl<C: Client> Room<C> {
             chance: &mut self.chance,
             people: &people,
             may_stroll,
+            footballers,
             news: Vec::new(),
         };
         what(companion, &mut scene);
@@ -321,7 +368,7 @@ impl<C: Client> Room<C> {
         }
     }
 
-    pub(super) fn companion(&self, id: PetId) -> Option<&Companion> {
+    pub(in crate::room) fn companion(&self, id: PetId) -> Option<&Companion> {
         self.companions.iter().find(|c| c.pet.id == id)
     }
 
@@ -330,6 +377,23 @@ impl<C: Client> Room<C> {
             .iter()
             .map(|v| (v.visit, v.unit.position(), v.unit.body()))
             .collect()
+    }
+
+    /// The owner of a gnome or a leprechaun gets further with it. Whether it is either.
+    pub(super) fn feat_of_dwarf(
+        &self,
+        pet: &Pet,
+        gnome: &'static str,
+        leprechaun: &'static str,
+        times: i32,
+    ) -> bool {
+        let name = match pet.species.number {
+            GNOME => gnome,
+            LEPRECHAUN => leprechaun,
+            _ => return false,
+        };
+        self.feat_if_here(pet.owner.id, name, times);
+        true
     }
 
     /// Tells the room, and the hotel, what a pet has done.
@@ -345,6 +409,20 @@ impl<C: Client> Room<C> {
                 self.tell(packet::grown(id, unit, pet.level()));
                 let lodging = Box::new(companion.lodging());
                 self.ledger.enter(Entry::Pet(PetEntry::Grew(lodging)));
+                self.feat_if_here(pet.owner.id, "PetLevelUp", 1);
+                self.feat_of_dwarf(pet, "GnomeLevelUp", "LeprechaunLevelUp", 1);
+                self.strive_for(pet.owner.id, Goal::LevelPet);
+            }
+            News::Fed(amount) => {
+                self.strive_for(pet.owner.id, Goal::FeedPet);
+                if !self.feat_of_dwarf(pet, "GnomeFeeding", "LeprechaunFeeding", amount) {
+                    self.feat_if_here(pet.owner.id, "PetFeeding", amount);
+                }
+            }
+            News::Drank(amount) => self.feat_if_here(pet.owner.id, "PetFeeding", amount),
+            News::IsOneTooMany(visit) => {
+                self.ledger
+                    .enter(Entry::Objected(visit, Objection::PetsPlayAlready));
             }
             News::Used(item) => self.tell_of_fixture(item),
         }

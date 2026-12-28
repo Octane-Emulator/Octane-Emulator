@@ -127,7 +127,7 @@ fn ticks_of(seen: &[Event], room: i32) -> usize {
 
 #[test]
 fn routes_a_room_to_the_worker_its_id_selects() {
-    let pool: ShardPool<Recorder> = ShardPool::spawn(brisk(4)).unwrap();
+    let mut pool: ShardPool<Recorder> = ShardPool::spawn(brisk(4)).unwrap();
 
     assert_eq!(pool.workers(), 4);
     assert_eq!(pool.worker_of(RoomId::new(0)), 0);
@@ -141,7 +141,7 @@ fn routes_a_room_to_the_worker_its_id_selects() {
 /// `Math.floorMod` in the reference implementation: a negative id still lands on a real worker.
 #[test]
 fn a_negative_room_id_still_lands_on_a_worker() {
-    let pool: ShardPool<Recorder> = ShardPool::spawn(brisk(4)).unwrap();
+    let mut pool: ShardPool<Recorder> = ShardPool::spawn(brisk(4)).unwrap();
 
     for id in -10..0 {
         let worker = pool.worker_of(RoomId::new(id));
@@ -190,7 +190,7 @@ fn refuses_an_impossible_configuration() {
 #[test]
 fn cycles_a_room_it_owns() {
     let log = log();
-    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    let mut pool = ShardPool::spawn(brisk(1)).unwrap();
     pool.insert(Recorder::new(1, &log)).unwrap();
 
     let seen = wait_until(&log, "three cycles", |seen| ticks_of(seen, 1) >= 3);
@@ -204,7 +204,7 @@ fn cycles_a_room_it_owns() {
 #[test]
 fn delivers_commands_to_a_room_in_order() {
     let log = log();
-    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    let mut pool = ShardPool::spawn(brisk(1)).unwrap();
     pool.insert(Recorder::new(1, &log)).unwrap();
 
     for n in 0..5 {
@@ -241,7 +241,7 @@ fn delivers_commands_to_a_room_in_order() {
 #[test]
 fn a_removed_room_stops_cycling() {
     let log = log();
-    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    let mut pool = ShardPool::spawn(brisk(1)).unwrap();
     pool.insert(Recorder::new(1, &log)).unwrap();
     wait_until(&log, "the room to start", |seen| ticks_of(seen, 1) >= 1);
 
@@ -263,7 +263,7 @@ fn a_removed_room_stops_cycling() {
 #[test]
 fn a_room_that_asks_to_close_is_dropped() {
     let log = log();
-    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    let mut pool = ShardPool::spawn(brisk(1)).unwrap();
     pool.insert(Recorder::closing_after(1, 1, &log)).unwrap();
     pool.insert(Recorder::new(2, &log)).unwrap();
 
@@ -290,7 +290,7 @@ fn a_room_that_asks_to_close_is_dropped() {
 #[test]
 fn a_command_for_an_unknown_room_is_dropped() {
     let log = log();
-    let pool: ShardPool<Recorder> = ShardPool::spawn(brisk(1)).unwrap();
+    let mut pool: ShardPool<Recorder> = ShardPool::spawn(brisk(1)).unwrap();
 
     pool.send(RoomId::new(404), "into the void".to_owned())
         .unwrap();
@@ -310,7 +310,7 @@ fn a_command_for_an_unknown_room_is_dropped() {
 #[test]
 fn a_room_that_panics_does_not_stop_the_room_beside_it() {
     let log = log();
-    let pool = ShardPool::spawn(brisk(1)).unwrap();
+    let mut pool = ShardPool::spawn(brisk(1)).unwrap();
     pool.insert(Recorder::panicking(1, &log)).unwrap();
     pool.insert(Recorder::new(2, &log)).unwrap();
 
@@ -358,9 +358,96 @@ fn dropping_the_pool_stops_the_workers() {
 #[test]
 fn reports_the_configuration_it_runs() {
     let config = brisk(3);
-    let pool: ShardPool<Recorder> = ShardPool::spawn(config).unwrap();
+    let mut pool: ShardPool<Recorder> = ShardPool::spawn(config).unwrap();
 
     assert_eq!(pool.config().workers, 3);
     assert_eq!(pool.config().period, Duration::from_millis(15));
+    assert_eq!(pool.shutdown(), 0);
+}
+
+/// A room that has something to do between its cycles once it has been told to.
+struct Prompt {
+    log: Log,
+    /// How long after the cycle began it has something to do.
+    due: Option<Duration>,
+    panics: bool,
+}
+
+impl Room for Prompt {
+    type Command = Duration;
+
+    fn id(&self) -> RoomId {
+        RoomId::new(1)
+    }
+
+    fn reach(&mut self, into_cycle: Duration) {
+        if self.due.is_some_and(|due| due <= into_cycle) {
+            self.due = None;
+            let done = Event::Applied(1, "done".to_owned());
+            self.log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push(done);
+            assert!(!self.panics, "this room panics on purpose");
+        }
+    }
+
+    fn due(&self) -> Option<Duration> {
+        self.due
+    }
+
+    fn apply(&mut self, due: Self::Command) {
+        self.due = Some(due);
+    }
+
+    fn tick(&mut self, tick: Tick) -> Next {
+        let mut log = self
+            .log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        log.push(Event::Ticked(1, tick.count));
+        Next::Run
+    }
+}
+
+/// A worker with one such room, whose cycles are so far apart that a test sees none but the first.
+fn prompt(panics: bool) -> (ShardPool<Prompt>, Log) {
+    let log = log();
+    let pool = ShardPool::spawn(ShardConfig {
+        period: Duration::from_secs(30),
+        ..brisk(1)
+    })
+    .unwrap();
+    pool.insert(Prompt {
+        log: Arc::clone(&log),
+        due: None,
+        panics,
+    })
+    .unwrap();
+    (pool, log)
+}
+
+#[test]
+fn a_room_is_woken_between_its_cycles_for_what_is_due_then() {
+    let (mut pool, log) = prompt(false);
+    let asked = Instant::now();
+    pool.send(RoomId::new(1), Duration::from_millis(60))
+        .unwrap();
+    let done = Event::Applied(1, "done".to_owned());
+    let seen = wait_until(&log, "what was due", |seen| seen.contains(&done));
+    assert_eq!(seen, [done], "and no cycle has begun for it");
+    assert!(asked.elapsed() < Duration::from_secs(1));
+    assert_eq!(pool.shutdown(), 0);
+}
+
+#[test]
+fn a_room_that_panics_when_it_is_woken_is_removed() {
+    let (mut pool, log) = prompt(true);
+    pool.send(RoomId::new(1), Duration::ZERO).unwrap();
+    wait_until(&log, "what was due", |seen| !seen.is_empty());
+    // It is gone, so nobody does this any more.
+    pool.send(RoomId::new(1), Duration::ZERO).unwrap();
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(events(&log).len(), 1);
     assert_eq!(pool.shutdown(), 0);
 }

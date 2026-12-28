@@ -3,13 +3,45 @@
 use std::time::Duration;
 
 use polaris_game::furniture::WallPlace;
-use polaris_game::furniture::wired::{Family, Form};
 use polaris_game::room::pet::Words;
-use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
+use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, PromiseWish};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::activity;
+use super::badges::{self, BadgeRequest};
+use super::camera::{self, CameraRequest};
+use super::chest::{self, ChestRequest};
+use super::club::{self, ClubRequest};
+use super::collectibles::{self, CollectibleRequest};
+use super::door::DoorRequest;
+use super::effects::EffectRequest;
+use super::estate::{self, EstateRequest};
+use super::forums::{self, ForumRequest};
+use super::friends::{self, FriendRequest};
+use super::furniture::{self, FurnitureRequest};
+use super::guilds::{self, GuildRequest};
+use super::horses::HorseRequest;
+use super::housekeeping::{self, HousekeepingRequest};
+use super::invitations::{self, InvitationRequest};
+use super::letters::{self, LetterRequest};
+use super::market::{self, MarketRequest};
+use super::moderation::{self, ModerationRequest};
+use super::money::MoneyRequest;
+use super::music::MusicRequest;
+use super::navigator::{self, NavigatorRequest};
+use super::polls::{self, PollRequest};
+use super::promises;
+use super::quests::QuestRequest;
+use super::regime::{self, RegimeRequest};
+use super::screens::ScreenRequest;
+use super::shop::{self, ShopRequest};
+use super::soundboard::{self, SoundRequest};
+use super::talents::{self, TalentRequest};
+use super::tracks::{self, TrackRequest};
+use super::trade::TradeRequest;
+use super::wheel::{self, WheelRequest};
+use super::wired::{self, WiredRequest};
 use crate::chat::{Said, Tone};
-use crate::wired::form;
 
 const USE_FLOOR_ITEM: Header = Header::new(99);
 const PONG_ASKED: Header = Header::new(295);
@@ -18,24 +50,22 @@ const MOVE_WALL_ITEM: Header = Header::new(168);
 const USE_WALL_ITEM: Header = Header::new(210);
 const MOVE_ITEM: Header = Header::new(248);
 const USER_DATA: Header = Header::new(357);
-const OPEN_BOX: Header = Header::new(768);
+const UNWRAP: Header = Header::new(3558);
 const CHOOSE_BUBBLE: Header = Header::new(1030);
 const IGNORE_IN_ROOM: Header = Header::new(1117);
 const PLACE_ITEM: Header = Header::new(1258);
 const TALK: Header = Header::new(1314);
 const STOP_TYPING: Header = Header::new(1474);
 const WHISPER: Header = Header::new(1543);
-const SET_TRIGGER: Header = Header::new(1520);
 const PLACE_BOT: Header = Header::new(1592);
 const PICK_UP_PET: Header = Header::new(1581);
 const START_TYPING: Header = Header::new(1597);
-const SET_EXTRA: Header = Header::new(1883);
 const BOT_SETTING: Header = Header::new(1986);
 const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
+const ACHIEVEMENTS: Header = Header::new(219);
 const ASK_PET: Header = Header::new(2161);
 const ROOM_DATA: Header = Header::new(2230);
-const SET_EFFECT: Header = Header::new(2281);
 const ROOM_FLOOR: Header = Header::new(2300);
 const LOAD_ROOM: Header = Header::new(2312);
 const LOG_IN: Header = Header::new(2419);
@@ -48,7 +78,6 @@ const INSPECT_PET: Header = Header::new(2934);
 const PETS: Header = Header::new(3095);
 const INVENTORY: Header = Header::new(3150);
 const SCRATCH_PET: Header = Header::new(3202);
-const SET_CONDITION: Header = Header::new(3203);
 const LOOK: Header = Header::new(3301);
 const IGNORE: Header = Header::new(3314);
 const WALK: Header = Header::new(3320);
@@ -86,23 +115,52 @@ const COLOUR_LENGTH: usize = 32;
 /// How soon a client may ask the same thing again. What comes sooner is not heard: a double click
 /// is one click.
 #[must_use]
-pub(crate) const fn pause_after(header: Header) -> Option<Duration> {
+pub(crate) fn pause_after(header: Header) -> Option<Duration> {
     match header {
         USE_FLOOR_ITEM | USE_WALL_ITEM | PLACE_ITEM | PICK_UP => Some(Duration::from_millis(100)),
-        TEACH_BOT | SET_TRIGGER | SET_EFFECT | SET_CONDITION | SET_EXTRA => {
-            Some(Duration::from_millis(200))
-        }
-        OPEN_BOX => Some(Duration::from_millis(250)),
+        TEACH_BOT => Some(Duration::from_millis(200)),
         INVENTORY | INVENTORY_FROM_OUTSIDE | LET_PET_GO | NAME_TRICKS => {
             Some(Duration::from_millis(500))
         }
         RENAME_PET | FIND_PETS => Some(Duration::from_secs(1)),
-        _ => None,
+        _ => first([
+            navigator::pause_after(header),
+            moderation::pause_after(header),
+            regime::pause_after(header),
+            wired::pause_after(header),
+            badges::pause_after(header),
+            friends::pause_after(header),
+            letters::pause_after(header),
+            estate::pause_after(header),
+            furniture::pause_after(header),
+            shop::pause_after(header),
+            club::pause_after(header),
+            guilds::pause_after(header),
+            invitations::pause_after(header),
+            forums::pause_after(header),
+            housekeeping::pause_after(header),
+            chest::pause_after(header),
+            activity::pause_after(header),
+            talents::pause_after(header),
+            promises::pause_after(header),
+            tracks::pause_after(header),
+            camera::pause_after(header),
+            market::pause_after(header),
+            collectibles::pause_after(header),
+            soundboard::pause_after(header),
+            polls::pause_after(header),
+            wheel::pause_after(header),
+        ]),
     }
 }
 
+/// The first pause there is.
+fn first<const COUNT: usize>(pauses: [Option<Duration>; COUNT]) -> Option<Duration> {
+    pauses.into_iter().flatten().next()
+}
+
 /// A square that is on no floor.
-const NOWHERE: Position = Position::new(u16::MAX, u16::MAX);
+pub(super) const NOWHERE: Position = Position::new(u16::MAX, u16::MAX);
 
 /// The square a client means nothing by.
 const CORNER: Position = Position::new(0, 0);
@@ -151,13 +209,15 @@ pub enum Request {
     /// Somebody takes something out of the room.
     PickUp(ItemId),
     /// Somebody uses something.
-    Use(ItemId),
+    Use(ItemId, i32),
     /// Somebody has clicked something, whether they may use it or not.
     Click(ItemId),
-    /// Somebody wants to know what a wired box is set to.
-    OpenBox(ItemId),
-    /// Somebody sets a wired box, with a form for one of some family. `None` is no form at all.
-    SetBox(ItemId, Family, Option<Form>),
+    /// Somebody opens a gift.
+    Unwrap(ItemId),
+    /// It wants to know what there is to achieve, and how far somebody is.
+    Achievements,
+    /// Somebody has seen or done something in it that counts for these.
+    Did(Vec<&'static str>),
     /// It wants to know what bots somebody has that are in no room.
     Bots,
     /// Somebody puts a bot of theirs in the room. `None` is no square that any floor has.
@@ -210,6 +270,72 @@ pub enum Request {
     ChooseBubble(i32, Option<i32>),
     /// It is going back to the front of the hotel.
     LeaveRoom,
+    /// It asks something about rooms as things to have.
+    Estate(EstateRequest),
+    /// Something asked of a piece of furniture.
+    Furniture(FurnitureRequest),
+    /// Something about songs, or the jukebox of a room.
+    Music(MusicRequest),
+    /// Something of a screen with videos.
+    Screen(ItemId, ScreenRequest),
+    /// Something about the effects somebody has.
+    Effect(EffectRequest),
+    /// Something about a horse.
+    Horse(PetId, HorseRequest),
+    /// Something at the door of a room.
+    Door(DoorRequest),
+    /// Something about friends.
+    Friends(FriendRequest),
+    /// Something about what friends write to each other.
+    Letters(LetterRequest),
+    /// Something for, or by, those who look after the hotel.
+    Moderation(ModerationRequest),
+    /// Something of the staff's own window.
+    Housekeeping(HousekeepingRequest),
+    /// It asks something about who may do what in a room.
+    Regime(RegimeRequest),
+    /// It asks something about wired.
+    Wired(WiredRequest),
+    /// Something about a trade.
+    Trade(TradeRequest),
+    /// Somebody wants something with a chest.
+    Chest(ChestRequest),
+    /// Something about the shop.
+    Shop(ShopRequest),
+    /// Something about groups.
+    Guild(GuildRequest),
+    /// Something about the forums of groups.
+    Forum(ForumRequest),
+    /// Something about joining groups.
+    Invitation(InvitationRequest),
+    /// It wants to know what somebody becomes in the hotel.
+    Talent(TalentRequest),
+    /// It wants something with the promise on a statue.
+    Promise(ItemId, PromiseWish),
+    /// Something about quests.
+    Quest(QuestRequest),
+    /// Something about the camera.
+    Camera(CameraRequest),
+    /// Something about collectibles.
+    Collectible(CollectibleRequest),
+    /// Something about the wheel of fortune.
+    Wheel(WheelRequest),
+    /// Something about a poll.
+    Poll(PollRequest),
+    /// Something about the soundboard.
+    Sound(SoundRequest),
+    /// Something about the marketplace.
+    Market(MarketRequest),
+    /// Something about reward tracks.
+    Track(TrackRequest),
+    /// Something of the clubs.
+    Club(ClubRequest),
+    /// Something about money.
+    Money(MoneyRequest),
+    /// About badges.
+    Badges(BadgeRequest),
+    /// It wants something for its navigator.
+    Navigator(NavigatorRequest),
     /// It is going.
     Disconnect,
 }
@@ -269,15 +395,12 @@ impl Request {
                 Self::PickUp(ItemId::new(body.read_i32()?))
             }
             // Which state the client expects it to get follows. It gets the one that comes next.
-            USE_FLOOR_ITEM | USE_WALL_ITEM => Self::Use(ItemId::new(body.read_i32()?)),
+            USE_FLOOR_ITEM | USE_WALL_ITEM => use_of(&mut body)?,
             // What follows is for things that do something else for each way they are clicked. The
             // client has the number of what is on a wall negated.
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
-            OPEN_BOX => Self::OpenBox(ItemId::new(body.read_i32()?)),
-            SET_TRIGGER => form(&mut body, Family::Trigger)?,
-            SET_EFFECT => form(&mut body, Family::Effect)?,
-            SET_CONDITION => form(&mut body, Family::Condition)?,
-            SET_EXTRA => form(&mut body, Family::Extra)?,
+            UNWRAP => Self::Unwrap(ItemId::new(body.read_i32()?)),
+            ACHIEVEMENTS => Self::Achievements,
             BOTS => Self::Bots,
             PLACE_BOT => Self::PlaceBot(bot(&mut body)?, position(&mut body)?),
             MOVE_BOT => Self::MoveBot(
@@ -331,15 +454,113 @@ impl Request {
             }
             LEAVE_ROOM => Self::LeaveRoom,
             DISCONNECT => Self::Disconnect,
-            _ => return Ok(None),
+            _ => return elsewhere(header, &mut body),
         }))
     }
 }
 
-/// A form for a wired box, after which box it is for.
-fn form(body: &mut PacketReader<'_>, family: Family) -> Result<Request, ReadError> {
-    let item = ItemId::new(body.read_i32()?);
-    Ok(Request::SetBox(item, family, form::read(body, family)))
+/// Reads a request that is in another file, with those like it.
+fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
+    if let Some(request) = NavigatorRequest::read(header, body)? {
+        return Ok(Some(Request::Navigator(request)));
+    }
+    if let Some((item, wish)) = promises::read(header, body)? {
+        return Ok(Some(Request::Promise(item, wish)));
+    }
+    if let Some(request) = TalentRequest::read(header, body)? {
+        return Ok(Some(Request::Talent(request)));
+    }
+    if let Some(request) = TrackRequest::read(header, body)? {
+        return Ok(Some(Request::Track(request)));
+    }
+    if let Some(request) = CameraRequest::read(header, body)? {
+        return Ok(Some(Request::Camera(request)));
+    }
+    if let Some(request) = CollectibleRequest::read(header, body)? {
+        return Ok(Some(Request::Collectible(request)));
+    }
+    if let Some(request) = WheelRequest::read(header, body)? {
+        return Ok(Some(Request::Wheel(request)));
+    }
+    if let Some(request) = PollRequest::read(header, body)? {
+        return Ok(Some(Request::Poll(request)));
+    }
+    if let Some(request) = SoundRequest::read(header, body)? {
+        return Ok(Some(Request::Sound(request)));
+    }
+    if let Some(request) = MarketRequest::read(header, body)? {
+        return Ok(Some(Request::Market(request)));
+    }
+    if let Some(request) = QuestRequest::read(header, body)? {
+        return Ok(Some(Request::Quest(request)));
+    }
+    if let Some(names) = activity::read(header, body)? {
+        return Ok(Some(Request::Did(names)));
+    }
+    if let Some(request) = DoorRequest::read(header, body)? {
+        return Ok(Some(Request::Door(request)));
+    }
+    if let Some(request) = ForumRequest::read(header, body)? {
+        return Ok(Some(Request::Forum(request)));
+    }
+    if let Some(request) = InvitationRequest::read(header, body)? {
+        return Ok(Some(Request::Invitation(request)));
+    }
+    if let Some((screen, request)) = ScreenRequest::read(header, body)? {
+        return Ok(Some(Request::Screen(screen, request)));
+    }
+    if let Some((horse, request)) = HorseRequest::read(header, body)? {
+        return Ok(Some(Request::Horse(horse, request)));
+    }
+    if let Some(request) = EffectRequest::read(header, body)? {
+        return Ok(Some(Request::Effect(request)));
+    }
+    if let Some(request) = MusicRequest::read(header, body)? {
+        return Ok(Some(Request::Music(request)));
+    }
+    if let Some(request) = FurnitureRequest::read(header, body)? {
+        return Ok(Some(Request::Furniture(request)));
+    }
+    if let Some(request) = GuildRequest::read(header, body)? {
+        return Ok(Some(Request::Guild(request)));
+    }
+    if let Some(request) = ModerationRequest::read(header, body)? {
+        return Ok(Some(Request::Moderation(request)));
+    }
+    if let Some(request) = HousekeepingRequest::read(header, body)? {
+        return Ok(Some(Request::Housekeeping(request)));
+    }
+    if let Some(request) = RegimeRequest::read(header, body)? {
+        return Ok(Some(Request::Regime(request)));
+    }
+    if let Some(request) = ChestRequest::read(header, body)? {
+        return Ok(Some(Request::Chest(request)));
+    }
+    if let Some(request) = WiredRequest::read(header, body)? {
+        return Ok(Some(Request::Wired(request)));
+    }
+    if let Some(request) = FriendRequest::read(header, body)? {
+        return Ok(Some(Request::Friends(request)));
+    }
+    if let Some(request) = LetterRequest::read(header, body)? {
+        return Ok(Some(Request::Letters(request)));
+    }
+    if let Some(request) = TradeRequest::read(header, body)? {
+        return Ok(Some(Request::Trade(request)));
+    }
+    if let Some(request) = ClubRequest::read(header, body)? {
+        return Ok(Some(Request::Club(request)));
+    }
+    if let Some(request) = ShopRequest::read(header, body)? {
+        return Ok(Some(Request::Shop(request)));
+    }
+    if let Some(request) = BadgeRequest::read(header, body)? {
+        return Ok(Some(Request::Badges(request)));
+    }
+    if let Some(request) = MoneyRequest::read(header, body)? {
+        return Ok(Some(Request::Money(request)));
+    }
+    Ok(EstateRequest::read(header, body)?.map(Request::Estate))
 }
 
 /// Something said, of which the words come first, and in them, for some, whom it is said to.
@@ -362,7 +583,7 @@ fn said(
     }))
 }
 
-fn position(body: &mut PacketReader<'_>) -> Result<Option<Position>, ReadError> {
+pub(super) fn position(body: &mut PacketReader<'_>) -> Result<Option<Position>, ReadError> {
     let (x, y) = (body.read_i32()?, body.read_i32()?);
     Ok(u16::try_from(x)
         .ok()
@@ -402,14 +623,20 @@ fn placement(text: &str) -> (ItemId, Option<Placement>) {
     (ItemId::new(item), at)
 }
 
+/// Somebody uses something. Which of the things it does they want follows, which matters to a jukebox.
+fn use_of(body: &mut PacketReader<'_>) -> Result<Request, ReadError> {
+    let item = ItemId::new(body.read_i32()?);
+    Ok(Request::Use(item, body.read_i32().unwrap_or(0)))
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use polaris_game::furniture::WallPlace;
-    use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
+    use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Understanding};
     use polaris_protocol::{Header, PacketWriter, frame};
 
-    use super::{NOWHERE, Request};
+    use super::{NOWHERE, Request, WiredRequest};
     use crate::chat::{Said, Tone};
 
     /// Reads a packet with this body, as a client would have sent it.
@@ -455,6 +682,25 @@ mod tests {
                 password: String::new()
             })
         );
+    }
+
+    #[test]
+    fn a_client_says_what_it_understands_of_wired() {
+        let said = |version, things| {
+            let request = read(10029, |body| {
+                body.write_i32(version);
+                body.write_i32(things);
+            });
+            request.unwrap()
+        };
+        let understands =
+            |bends, jumps| Request::Wired(WiredRequest::Understand(Understanding { bends, jumps }));
+        assert_eq!(said(1, 7), understands(true, true));
+        assert_eq!(said(1, 2), understands(true, false));
+        assert_eq!(said(2, 5), understands(false, true));
+        for (version, things) in [(0, 7), (-1, 7), (1, 0), (1, -1)] {
+            assert_eq!(said(version, things), understands(false, false));
+        }
     }
 
     #[test]

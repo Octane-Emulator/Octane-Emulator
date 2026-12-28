@@ -26,6 +26,8 @@ pub struct Profile {
     pub favourite_group: Option<Group>,
     /// Their place in the group the room belongs to.
     pub group_role: GroupRole,
+    /// The numbers of all the groups they are in.
+    pub groups: Vec<i32>,
     /// Their achievement score.
     pub achievement_score: i32,
     /// Their place on the leaderboard of badges, if they are on it.
@@ -39,6 +41,17 @@ pub enum Gender {
     Male,
     /// `F`.
     Female,
+}
+
+impl Gender {
+    /// The letter it goes by.
+    #[must_use]
+    pub const fn letter(self) -> &'static str {
+        match self {
+            Self::Male => "M",
+            Self::Female => "F",
+        }
+    }
 }
 
 /// What a profile picture is dressed up with, each by its number; zero is nothing.
@@ -77,6 +90,17 @@ impl Default for Pose {
     }
 }
 
+/// What is different about somebody. The rest stays as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Introduction {
+    /// What they say about themselves.
+    pub motto: Option<String>,
+    /// What they look like.
+    pub figure: Option<String>,
+    /// How many points they have for what they have achieved. By itself nobody is told of that.
+    pub achievement_score: Option<i32>,
+}
+
 /// What a name is dressed up with. Empty texts are nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NameStyle {
@@ -111,12 +135,16 @@ impl Default for NameStyle {
 }
 
 /// A group, as shown with a user.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Group {
     /// The group's id.
     pub id: i32,
     /// Its name; empty for a group that has been deleted since.
     pub name: String,
+    /// The code of its badge.
+    pub badge: String,
+    /// Who may join it, by the client's number for that.
+    pub state: i32,
 }
 
 /// Somebody's place in the group a room belongs to.

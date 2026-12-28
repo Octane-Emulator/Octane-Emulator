@@ -3,18 +3,36 @@
 use std::sync::Arc;
 
 use polaris_game::furniture::wired::{
-    Aspects, Beat, BoxKind, Check, Condition, Deed, Delay, Effect, Extra, Family, Form,
-    FurniSource, Keyword, Looks, Matching, Message, Picks, Quantifier, Setup, Snapshot, Tally,
-    Trigger, UserSource, Watch,
+    Aspects, Beat, Bounty, BoxKind, Check, Condition, Deed, Delay, Effect, Extra, Family, Form,
+    FurniSource, Holder, Keyword, Lasting, Looks, Maker, Matching, Message, Picks, Quantifier,
+    Setup, Snapshot, Tally, Trigger, UserSource, Watch,
 };
-use polaris_game::furniture::{FloorItem, Kind, Mount, Owner};
+use polaris_game::furniture::{Drawing, FloorItem, Kind, Mount, Owner, WallPlace};
 use polaris_game::{
     Arrangement, Census, Command, Definition, Direction, Entry, Item, ItemId, Placement, Position,
-    Rights, Room, Settings, VisitId, Voice, WiredPass,
+    Rights, Room, Settings, Sway, VisitId, Voice, WiredCommand, WiredPass, WiredRules,
 };
 use polaris_runtime::Room as _;
 
-use super::stage::{Ear, Pages, arrival, at, enter, furnished, line, settle, tick};
+mod aliases;
+mod bots;
+mod chests;
+mod commons;
+mod contracts;
+mod facts;
+mod finding;
+mod gauges;
+mod links;
+mod moves;
+mod people;
+mod riders;
+mod signals;
+mod surroundings;
+mod tables;
+mod variables;
+mod wording;
+
+use super::stage::{Ear, Pages, arrival, at, enter, line, numbered, settle, tick};
 
 const OWNER: u8 = 1;
 
@@ -34,6 +52,7 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 id: if states == 1 { 1 } else { 2 },
                 sprite: 1,
                 name: "thing".to_owned(),
+                title: format!("Thing {id}"),
                 mount: Mount::Floor,
                 width: 1,
                 length: 1,
@@ -43,14 +62,24 @@ fn piece(id: i32, kind: &str, states: i32, position: Position, z: f64) -> FloorI
                 allows_walking: true,
                 allows_sitting: false,
                 allows_lying: false,
+                is_invisible: false,
                 states,
                 kind: Kind::named(kind),
+                service: polaris_game::furniture::Service::default(),
+                drawing: Drawing::default(),
             }),
             owner: owner(),
             state: "0".to_owned(),
             limited: None,
             rented_for: -1,
             allows_underpass: false,
+            stage: polaris_game::furniture::Stage::default(),
+            leads_to: None,
+            crest: None,
+            colour: None,
+            video: None,
+            growth: None,
+            chest: None,
         },
         position,
         rotation: Direction::North,
@@ -112,6 +141,17 @@ fn tells(text: &str) -> Deed {
     }
 }
 
+/// A box that makes a variable which goes with an occasion, and has a number.
+fn makes_for_a_stack() -> Setup {
+    Setup::Maker(Maker {
+        table: None,
+        of: Holder::Context,
+        name: "number".to_owned(),
+        has_value: true,
+        lasts: Lasting::Visit,
+    })
+}
+
 fn calls(ids: &[i32], is_negative: bool) -> Setup {
     effect(Deed::Call {
         picks: picked(ids),
@@ -147,6 +187,7 @@ fn behaviour(setup: &Setup) -> &'static str {
             Setup::Trigger(Trigger::Every(..)) => "wf_trg_periodically",
             Setup::Trigger(Trigger::At(..)) => "wf_trg_at_given_time",
             Setup::Trigger(Trigger::Enters(_)) => "wf_trg_enter_room",
+            Setup::Trigger(Trigger::Collides) => "wf_trg_collision",
             _ => "wf_trg_leave_room",
         },
         _ => "wf_act_toggle_state",
@@ -162,11 +203,39 @@ struct Stage {
 
 impl Stage {
     fn with(stacks: &[&[Setup]]) -> Self {
+        let lamp = piece(LAMP, "default", 3, FURNITURE, 0.1);
+        let carpet = piece(CARPET, "default", 1, FURNITURE, 0.0);
+        Self::around(vec![lamp, carpet], stacks)
+    }
+
+    /// The same with other furniture.
+    fn around(floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+        Self::by(WiredRules::default(), floor, stacks)
+    }
+
+    /// The same where other things hold for wired.
+    fn by(wired: WiredRules, floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+        let settings = Settings {
+            owner: owner(),
+            wired,
+            ..Settings::default()
+        };
+        Self::opened(settings, floor, stacks)
+    }
+
+    /// The same where other things hold altogether.
+    fn opened(settings: Settings, floor: Vec<FloorItem>, stacks: &[&[Setup]]) -> Self {
+        Self::numbered(1, settings, floor, stacks)
+    }
+
+    /// The same in a room with another number.
+    fn numbered(
+        room: i32,
+        settings: Settings,
+        mut floor: Vec<FloorItem>,
+        stacks: &[&[Setup]],
+    ) -> Self {
         let places = [STACK, at(4, 1), at(4, 2), at(3, 2)];
-        let mut floor = vec![
-            piece(LAMP, "default", 3, FURNITURE, 0.1),
-            piece(CARPET, "default", 1, FURNITURE, 0.0),
-        ];
         let mut setups = Vec::new();
         for ((stack, position), first) in stacks.iter().zip(places).zip([10, 20, 30, 40]) {
             for ((setup, id), z) in stack.iter().zip(first..).zip([0.0, 0.5, 1.0, 1.5, 2.0]) {
@@ -182,11 +251,7 @@ impl Stage {
         let census = Census::default();
         census.count_people(7);
         census.count_rooms(3);
-        let settings = Settings {
-            owner: owner(),
-            ..Settings::default()
-        };
-        let (room, pages) = furnished(settings, Arrangement::new(floor, [], false));
+        let (room, pages) = numbered(room, settings, Arrangement::new(floor, [], false));
         Self {
             room: room.with_wired(setups, Arc::new(census)),
             pages,
@@ -200,8 +265,9 @@ impl Stage {
         arrival.rights = Rights::Owner;
         arrival.wired = WiredPass {
             may_look: true,
-            may_set: true,
+            may_set: Sway::Everything,
             is_unkickable: false,
+            bounty: Bounty::Nothing,
         };
         self.room.apply(Command::Enter(Box::new(arrival)));
         ear.take();
@@ -242,7 +308,7 @@ fn saying_the_word_turns_the_lamp_on() {
 
     stage.say(visit, "More LIGHT please");
     // Two boxes light up with the lamp, and the line is heard after that.
-    let told = ["10=1 1=1 11=1", "0 says More LIGHT please"];
+    let told = ["1=1 10=1 11=1", "0 says More LIGHT please"];
     assert_eq!(news(&ear), told);
     let entered = stage.pages.take_all();
     assert!(
@@ -258,7 +324,19 @@ fn saying_the_word_turns_the_lamp_on() {
     assert_eq!(news(&ear), ["1=2", "0 says light"]);
     assert_eq!(stage.ticks(1, &ear), [Vec::<String>::new()]);
     stage.say(visit, "light");
-    assert_eq!(news(&ear), ["10=0 1=0 11=0", "0 says light"]);
+    assert_eq!(news(&ear), ["1=0 10=0 11=0", "0 says light"]);
+}
+
+#[test]
+fn wired_does_not_undo_a_promise() {
+    let mut statue = piece(LAMP, "achievement_resolution", 3, FURNITURE, 0.0);
+    statue.item.state = "1\tACH_1\tuser 1\t27-12-2026\t0".to_owned();
+    let mut stage = Stage::around(vec![statue], &[&[says("go"), toggles(&[LAMP])]]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    stage.say(visit, "go");
+    assert_eq!(news(&ear), ["10=1 11=1", "0 says go"]);
+    let entered = stage.pages.take_all();
+    assert!(entered.is_empty(), "{entered:?}");
 }
 
 #[test]
@@ -341,7 +419,7 @@ fn conditions_say_which_effects_go_off() {
     settle(&mut stage.room, visit, FURNITURE);
     ear.take();
     stage.say(visit, "go");
-    assert_eq!(news(&ear), ["10=0 11=1 1=1 12=1", "0 says go"]);
+    assert_eq!(news(&ear), ["1=1 10=0 11=1 12=1", "0 says go"]);
 }
 
 #[test]
@@ -368,7 +446,7 @@ fn an_extra_can_make_do_with_some_of_the_conditions() {
         let mut stage = Stage::with(&[&[says("go"), never(), always(), rule, toggles(&[LAMP])]]);
         let (visit, ear) = enter(&mut stage.room, 2);
         stage.say(visit, "go");
-        news(&ear)[0].contains(" 1=1")
+        news(&ear)[0].starts_with("1=1 ")
     };
     assert!(goes_off(rule(Tally::Some, 1, picked(&[]))));
     assert!(goes_off(rule(Tally::Exactly, 1, picked(&[]))));
@@ -442,7 +520,7 @@ fn effects_wait_as_long_as_they_are_set_to() {
     let expected: [&[&str]; 5] = [
         &["0 whispers soon"],
         &[],
-        &["1=1"],
+        &["item 1 is 1"],
         &[],
         &["0 whispers late, user 2"],
     ];
@@ -453,7 +531,33 @@ fn effects_wait_as_long_as_they_are_set_to() {
     stage.room.apply(Command::Leave(visit));
     let (_, other) = enter(&mut stage.room, 3);
     let heard = stage.ticks(5, &other).concat();
-    assert_eq!(heard, ["1=2"]);
+    assert_eq!(heard, ["item 1 is 2"]);
+}
+
+#[test]
+fn a_switch_has_wired_stand_still_and_what_waits_waits_on() {
+    let lamp = piece(LAMP, "default", 3, FURNITURE, 0.1);
+    let switch = piece(9, "wf_conf_wired_disable", 2, at(4, 0), 0.0);
+    let stack = [says("go"), after(2, toggle(&[LAMP]))];
+    let mut stage = Stage::around(vec![lamp, switch], &[&stack]);
+    let (visit, ear) = super::building::enter(&mut stage.room, 2, Rights::Given);
+    stage.say(visit, "go");
+    stage.ticks(1, &ear);
+
+    let switch = || Command::Use(visit, ItemId::new(9));
+    stage.room.apply(switch());
+    stage.say(visit, "go");
+    let heard = stage.ticks(6, &ear).concat();
+    assert!(
+        !heard.iter().any(|word| word.contains("item 1 ")),
+        "{heard:?}"
+    );
+
+    stage.room.apply(switch());
+    ear.take();
+    let expected: [&[&str]; 3] = [&[], &["item 1 is 1"], &[]];
+    let heard = stage.ticks(3, &ear);
+    assert_eq!(heard, expected, "what was said meanwhile was not heard");
 }
 
 #[test]
@@ -465,7 +569,7 @@ fn a_stack_calls_others_and_there_is_an_end_to_it() {
     let (visit, ear) = enter(&mut stage.room, 2);
     stage.say(visit, "go");
     // The trigger that is called does not light up, and each effect goes off once.
-    assert_eq!(news(&ear), ["10=1 1=1 21=1 22=1 11=1", "0 says go"]);
+    assert_eq!(news(&ear), ["1=1 10=1 21=1 22=1 11=1", "0 says go"]);
 }
 
 #[test]
@@ -481,7 +585,7 @@ fn calling_otherwise_does_what_would_not_be_done() {
     ]);
     let (visit, ear) = enter(&mut stage.room, 2);
     stage.say(visit, "go");
-    let told = "10=1 1=1 22=1 12=1";
+    let told = "1=1 10=1 22=1 12=1";
     assert_eq!(news(&ear), [told, "0 says go"]);
 }
 
@@ -506,7 +610,8 @@ fn what_wired_changes_sets_off_wired_and_there_is_an_end_to_that_too() {
     let (owner, ear) = stage.enter_owner();
     stage.say(owner, "go");
     // Each effect goes off once at a time, so the lamp goes round twice and no further.
-    assert_eq!(news(&ear), ["10=1 1=2 11=1 20=1 21=1", "0 says go"]);
+    let told = ["1=1 10=1 11=1", "1=2 20=1 21=1", "0 says go"];
+    assert_eq!(news(&ear), told, "what comes of it is told by itself");
 
     stage.ticks(1, &ear);
     stage.room.apply(Command::Use(owner, ItemId::new(LAMP)));
@@ -514,7 +619,7 @@ fn what_wired_changes_sets_off_wired_and_there_is_an_end_to_that_too() {
     assert_eq!(heard[0], "item 1 is 0");
     assert_eq!(heard[1], "30=1 31=1", "only for what somebody does");
     assert_eq!(heard[2], "0 whispers somebody did that");
-    assert_eq!(heard[3], "20=0 1=1 21=0");
+    assert_eq!(heard[3], "1=1 20=0 21=0");
 }
 
 #[test]
@@ -647,28 +752,38 @@ fn whoever_is_taken_away_glows_and_is_there_in_a_while() {
 
 #[test]
 fn wired_shows_people_out_but_not_the_owner() {
-    let kick = effect(Deed::Kick {
-        users: UserSource::Trigger,
-        message: "bye".to_owned(),
-    });
-    let mut stage = Stage::with(&[&[says("out"), kick]]);
+    let kick = |message: &str| {
+        effect(Deed::Kick {
+            users: UserSource::Trigger,
+            message: message.to_owned(),
+        })
+    };
+    let mut stage = Stage::with(&[&[says("out"), kick("bye")], &[says("off"), kick("")]]);
     let (owner, own) = stage.enter_owner();
     settle(&mut stage.room, owner, at(1, 0));
     own.take();
     stage.say(owner, "out");
     assert_eq!(
         news(&own),
-        ["10=1 11=1", "0 whispers I'm the room owner", "0 says out"]
+        ["0 whispers I'm the room owner", "10=1 11=1", "0 says out"]
     );
 
     let (guest, ear) = enter(&mut stage.room, 2);
     stage.say(guest, "out");
     let heard = news(&ear);
-    assert_eq!(heard[0], "1 wears 4");
-    assert_eq!(heard[1], "1 whispers bye");
+    assert_eq!(heard[..2], ["1 whispers bye", "1 wears 4"]);
     let gone = stage.ticks(5, &ear);
     assert_eq!(gone[3], [""; 0]);
     assert_eq!(gone[4], ["hotel view", "left: Kicked"]);
+
+    let (guest, ear) = enter(&mut stage.room, 2);
+    stage.say(guest, "off");
+    let heard = news(&ear);
+    assert_eq!(
+        heard[..2],
+        ["2 whispers ", "2 wears 4"],
+        "or nothing at all"
+    );
 }
 
 #[test]
@@ -687,7 +802,7 @@ fn coming_and_going_are_noticed_by_name() {
     let (other, _) = enter(&mut stage.room, 3);
     assert_eq!(news(&ear), ["users: 1"], "nobody has asked after them");
     stage.room.apply(Command::Leave(other));
-    assert_eq!(news(&ear), ["20=1 1=1 21=1", "removed 1"]);
+    assert_eq!(news(&ear), ["1=1 20=1 21=1", "removed 1"]);
 }
 
 #[test]
@@ -700,7 +815,7 @@ fn clicks_count_whoever_may_use_what_is_clicked() {
     stage.room.apply(Command::Click(visit, ItemId::new(999)));
     assert_eq!(ear.take(), [""; 0]);
     stage.room.apply(Command::Click(visit, ItemId::new(LAMP)));
-    assert_eq!(news(&ear), ["10=1 1=1 11=1"]);
+    assert_eq!(news(&ear), ["1=1 10=1 11=1"]);
 
     // Nobody sets it off more than five times a second.
     for _ in 0..9 {
@@ -775,14 +890,16 @@ fn boxes_are_opened_and_set_by_those_who_may() {
     let [trigger, effect] = [10, 11].map(ItemId::new);
 
     stage.room.apply(Command::Use(guest, trigger));
-    stage.room.apply(Command::OpenBox(guest, trigger));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(guest, trigger).into());
     let form = Form {
         keyword: "dark".to_owned(),
         numbers: vec![0, 0, 0],
         ..Form::default()
     };
     let set = |visit, id, family, form: Option<&Form>| {
-        Command::SetBox(visit, id, family, form.cloned().map(Box::new))
+        WiredCommand::SetBox(visit, id, family, form.cloned().map(Box::new)).into()
     };
     let boxed = Some(&form);
     stage
@@ -792,8 +909,12 @@ fn boxes_are_opened_and_set_by_those_who_may() {
     assert_eq!(ear.take(), [""; 0]);
 
     stage.room.apply(Command::Use(owner, effect));
-    assert_eq!(ear.take(), ["box 11 with [1, 2]: ", "11=1"]);
-    stage.room.apply(Command::OpenBox(owner, trigger));
+    assert_eq!(ear.take(), ["box 11 with [1, 2]: "]);
+    let lit = stage.ticks(1, &ear);
+    assert_eq!(lit, [["11=1"]], "the box they use lights up a little later");
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(owner, trigger).into());
     assert_eq!(
         ear.take(),
         ["box 10 with []: light"],
@@ -811,7 +932,7 @@ fn boxes_are_opened_and_set_by_those_who_may() {
     stage.say(owner, "light");
     assert_eq!(news(&ear), ["0 says light"]);
     stage.say(owner, "dark");
-    assert_eq!(news(&ear)[0], "10=1 1=1");
+    assert_eq!(news(&ear)[0], "1=1 10=1 11=0");
 
     stage
         .room
@@ -839,14 +960,18 @@ fn only_a_message_next_to_what_hears_can_quote() {
         ..polaris_game::Ears::default()
     };
     let mut open = |id| {
-        stage.room.apply(Command::OpenBox(owner, ItemId::new(id)));
+        stage
+            .room
+            .apply(WiredCommand::OpenBox(owner, ItemId::new(id)).into());
         ear.take().remove(0)
     };
     assert_eq!(open(11), "box 11 with []: yes?, and may quote");
     assert_eq!(open(21), "box 21 with []: off!, and may quote");
     assert_eq!(open(30), "box 30 with []: alone");
     stage.room.apply(Command::Hear(owner, Box::new(ears)));
-    stage.room.apply(Command::OpenBox(owner, ItemId::new(11)));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(owner, ItemId::new(11)).into());
     assert_eq!(ear.take(), ["box 11 with []: yes?, and may quote"]);
 }
 
@@ -858,7 +983,9 @@ fn what_is_picked_up_is_forgotten() {
 
     stage.room.apply(Command::PickUp(owner, lamp));
     ear.take();
-    stage.room.apply(Command::OpenBox(owner, effect));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(owner, effect).into());
     assert_eq!(ear.take(), ["box 11 with [2]: "]);
 
     stage.room.apply(Command::PickUp(owner, trigger));
@@ -873,6 +1000,41 @@ fn what_is_picked_up_is_forgotten() {
         .room
         .apply(Command::Place(owner, Box::new(again), place));
     assert_eq!(news(&ear), ["put down 10", "may open 10"]);
-    stage.room.apply(Command::OpenBox(owner, trigger));
+    stage
+        .room
+        .apply(WiredCommand::OpenBox(owner, trigger).into());
     assert_eq!(ear.take(), ["box 10 with []: "], "nobody has set it");
+}
+
+#[test]
+fn a_word_puts_the_dimmer_out() {
+    let mut stage = Stage::with(&[&[says("dark"), effect(Deed::Dim)]]);
+    let (visit, ear) = stage.enter_owner();
+    stage.say(visit, "dark");
+    assert_eq!(news(&ear), ["10=1 11=1", "0 says dark"], "there is none");
+
+    let mut dimmer = piece(5, "dimmer", 1, FURNITURE, 0.0).item;
+    let mut definition = (*dimmer.definition).clone();
+    definition.mount = Mount::Wall;
+    dimmer.definition = Arc::new(definition);
+    let wall = WallPlace::parse(":w=1,1 l=1,1 l").unwrap();
+    let place = Placement::Wall(wall);
+    stage
+        .room
+        .apply(Command::Place(visit, Box::new(dimmer), place));
+    stage.ticks(1, &ear);
+    stage.pages.take_all();
+
+    stage.say(visit, "dark");
+    let out = "1,2,2,#000000,255";
+    let heard = news(&ear);
+    assert!(
+        heard.contains(&format!("5 hangs there, {out}")),
+        "{heard:?}"
+    );
+    let entered = stage.pages.take_all();
+    assert!(
+        matches!(&entered[..], [Entry::Changed(record)] if record.state == out),
+        "{entered:?}"
+    );
 }
