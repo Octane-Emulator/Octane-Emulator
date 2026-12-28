@@ -19,7 +19,7 @@ mod ticket;
 pub use evidence::highlight;
 pub use handbook::{Handbook, Handling, Heading, Manual, Preset, Step, Topic};
 pub use measure::{Measure, Origin, Penalty, until};
-pub use ticket::{Condition, Kind, Ticket};
+pub use ticket::{Appeal, Condition, Kind, Ticket};
 
 /// The longest message a moderator may send somebody, in the client's way of counting.
 pub const LONGEST_MESSAGE: usize = 1000;
@@ -33,6 +33,8 @@ pub struct WatchCare {
     pub reports_forgery: bool,
     /// The page with the hotel's rules, or nothing.
     pub rules: String,
+    /// Whether the client shows them its own page with the rules once somebody has read a warning.
+    pub opens_rules: bool,
     /// What the hotel calls those who come to it.
     pub what_people_are: String,
 }

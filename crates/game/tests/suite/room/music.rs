@@ -95,6 +95,18 @@ fn the_discs_play_one_after_the_other_and_again() {
 }
 
 #[test]
+fn it_counts_for_how_many_minutes_somebody_has_music_play() {
+    let (mut room, pages, one, _) = hall(Settings::default(), None);
+    room.apply(Command::UseAt(one, ItemId::new(5), 0));
+    for _ in 0..250 {
+        tick(&mut room);
+    }
+    let (two, _) = enter(&mut room, 2, Rights::Given);
+    room.apply(Command::UseAt(two, ItemId::new(5), 0));
+    assert_eq!(pages.take_feats(), ["1 MusicPlayer +2"]);
+}
+
+#[test]
 fn a_disc_is_played_from_its_place_if_there_is_one() {
     let (mut room, _, one, ear) = hall(Settings::default(), None);
     for place in [2, -1] {

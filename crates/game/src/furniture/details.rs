@@ -7,6 +7,8 @@ use polaris_protocol::{PacketWriter, WriteError};
 
 use super::packet::length;
 use super::parcel::rarity;
+use super::promise::Engraving;
+use crate::wall_clock::now;
 
 /// What says that a state is made up of names and what each stands for, a list of texts, one text with a
 /// number, or a list of numbers.
@@ -24,6 +26,8 @@ pub enum Details {
     Badge,
     /// Clothes, for whom they are and what they are called.
     Mannequin,
+    /// The clothes of a team, for men and for women.
+    Kits,
     /// Clothes that are still packed.
     Clothing,
     /// How rare the plant is that grows from it.
@@ -40,6 +44,8 @@ pub enum Details {
     Plant,
     /// Who rents it, if somebody does.
     Tenant,
+    /// What somebody has promised to achieve, and what became of it.
+    Promise,
     /// Settings with a name each.
     Values(Values),
 }
@@ -64,6 +70,18 @@ pub enum Values {
     /// The part of the room it hides, and whether it does.
     HiddenArea,
 }
+
+/// The settings of what hides a part of the room, in the order they are told.
+const HIDDEN_AREA: [&str; 8] = [
+    "state",
+    "rootX",
+    "rootY",
+    "width",
+    "length",
+    "invisibility",
+    "wallItems",
+    "invert",
+];
 
 /// The one setting of what leads to a room.
 const LINK: &str = "internalLink";
@@ -436,6 +454,28 @@ impl Toner {
         self.colour
     }
 
+    /// What the emulator takes it for on photos while it is on: red, green and blue.
+    ///
+    /// It has a library work that out which wants parts from nought to one and gets them from nought to 255. So the hue
+    /// is always that of red, and what is too much of one colour runs over into the next.
+    pub(crate) fn on_photos(self) -> Option<[u8; 3]> {
+        if self.is_on != 1 {
+            return None;
+        }
+        let [_, fullness, brightness] = self.colour;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "it is cut off at the largest number there is"
+        )]
+        let part = |of: f32| (of * 255.0 + 0.5) as i32;
+        #[expect(clippy::cast_precision_loss, reason = "the emulator loses it as well")]
+        let (fullness, brightness) = (fullness as f32, brightness as f32);
+        let (red, rest) = (part(brightness), part(brightness * (1.0 - fullness)));
+        let [_, red, green, blue] =
+            (red.wrapping_shl(16) | rest.wrapping_shl(8) | rest).to_be_bytes();
+        Some([red, green, blue])
+    }
+
     /// The same, but on if it was off and the other way round.
     pub(crate) fn switched(self) -> Self {
         Self {
@@ -644,6 +684,14 @@ pub(super) fn write(
             }
             _ => listed(packet, &["0", "", "", "", "", ""]),
         },
+        Details::Promise => {
+            let promise = Engraving::read(state).at(now());
+            let outcome = promise.outcome.to_string();
+            let Engraving {
+                badge, owner, date, ..
+            } = &promise;
+            listed(packet, &[&outcome, badge, owner, date])
+        }
         Details::Colour => {
             let (state, colour) = coloured(state);
             let colour = colour.map(|colour| colour.map(|part| part.to_string()));
@@ -655,6 +703,11 @@ pub(super) fn write(
                 None => named(packet, &[("state", state)]),
             }
         }
+        Details::Kits => {
+            let kits = Kits::read(state);
+            packet.write_i32(limited);
+            packet.write_string(&format!("{},{}", kits.men, kits.women))
+        }
         Details::Votes => count(packet, Votes::read(state), limited),
         // In a room it says how long it has, which is not in its state.
         Details::Plant => {
@@ -664,21 +717,10 @@ pub(super) fn write(
         Details::Tenant => named(packet, tenant(state).as_slice()),
         Details::Video => named(packet, &[("THUMBNAIL_URL", state)]),
         Details::Values(Values::HiddenArea) => {
-            /// In the order they are told.
-            const ALL: [&str; 8] = [
-                "state",
-                "rootX",
-                "rootY",
-                "width",
-                "length",
-                "invisibility",
-                "wallItems",
-                "invert",
-            ];
             let settings = Values::HiddenArea.read(state);
             packet.write_i32(NUMBERED | limited);
-            packet.write_i32(length(ALL.len()));
-            for name in ALL {
+            packet.write_i32(length(HIDDEN_AREA.len()));
+            for name in HIDDEN_AREA {
                 packet.write_i32(settings.number(name));
             }
             Ok(())
@@ -690,6 +732,88 @@ pub(super) fn write(
             named(packet, &all)
         }
     }
+}
+
+/// The clothes of a team.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Kits<'a> {
+    /// What men wear.
+    pub(crate) men: &'a str,
+    /// What women wear.
+    pub(crate) women: &'a str,
+}
+
+impl<'a> Kits<'a> {
+    pub(crate) fn read(state: &'a str) -> Self {
+        let mut kits = state.split(';');
+        Self {
+            men: kits.next().unwrap_or_default(),
+            women: kits.next().unwrap_or_default(),
+        }
+    }
+
+    /// The state with one of the two.
+    pub(crate) fn state(self) -> String {
+        format!("{};{}", self.men, self.women)
+    }
+}
+
+/// The parts of a figure that go with a kit, and those of somebody's own that stay.
+const KIT: [&str; 7] = ["ca", "cc", "ch", "cp", "lg", "sh", "wa"];
+const OWN: [&str; 6] = ["ea", "fa", "ha", "hd", "he", "hr"];
+
+/// The parts of a figure that are one of these, in the order the emulator has them, which is that of a hash map.
+fn parts_of(figure: &str, which: &[&str]) -> Vec<String> {
+    /// How many parts there are room for in the beginning. It is twice as much once three quarters are taken.
+    const ROOM: u32 = 16;
+    let mut parts: Vec<(&str, &str)> = Vec::new();
+    for part in figure.split('.') {
+        let (sort, rest) = part.split_once('-').unwrap_or((part, ""));
+        match parts.iter_mut().find(|(known, _)| *known == sort) {
+            Some((_, known)) => *known = rest,
+            None => parts.push((sort, rest)),
+        }
+    }
+    let mut room = ROOM;
+    while u32::try_from(parts.len()).unwrap_or(u32::MAX) > room - room.div_euclid(4) {
+        room = room.saturating_mul(2);
+    }
+    parts.sort_by_key(|(sort, _)| {
+        let hash = sort.encode_utf16().fold(0_u32, |hash, letter| {
+            hash.wrapping_mul(31).wrapping_add(u32::from(letter))
+        });
+        (hash ^ (hash >> 16)).rem_euclid(room)
+    });
+    let parts = parts.into_iter().filter(|(sort, _)| which.contains(sort));
+    parts.map(|(sort, rest)| format!("{sort}-{rest}")).collect()
+}
+
+/// What somebody looks like in a kit: they have their own head, and nothing on but what the kit has.
+pub(crate) fn kitted(figure: &str, kit: &str) -> String {
+    let mut parts = parts_of(figure, &OWN);
+    parts.extend(parts_of(kit, &KIT));
+    parts.join(".")
+}
+
+/// What somebody looks like in a kit who keeps on what it has nothing in place of. `None` when there is nothing in it.
+pub(crate) fn kitted_over(figure: &str, kit: &str) -> Option<String> {
+    fn sort(part: &str) -> &str {
+        part.split('-').next().unwrap_or_default()
+    }
+    let mut worn: Vec<&str> = Vec::new();
+    for part in kit.split('.').filter(|part| KIT.contains(&sort(part))) {
+        if worn.iter().all(|known| sort(known) != sort(part)) {
+            worn.push(part);
+        }
+    }
+    if worn.is_empty() {
+        return None;
+    }
+    let is_kept =
+        |part: &&str| !part.is_empty() && worn.iter().all(|taken| sort(taken) != sort(part));
+    let mut look: Vec<&str> = figure.split('.').filter(is_kept).collect();
+    look.extend(&worn);
+    Some(look.join("."))
 }
 
 /// What somebody looks like in the clothes of a mannequin: what they wear of what it does not have, with all that it
@@ -737,7 +861,55 @@ pub(crate) fn clothes_of(figure: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Mannequin, Toner, Values, Votes, clothes_of, dressed, host_of};
+    use super::{
+        Kits, Mannequin, Toner, Values, Votes, clothes_of, dressed, host_of, kitted, kitted_over,
+    };
+
+    /// The colours are those of the emulator's own library.
+    #[test]
+    fn the_colour_behind_a_photo_runs_over() {
+        for (fullness, brightness, colour) in [
+            (126, 126, [0xf7, 0xb7, 0x87]),
+            (1, 0, [0; 3]),
+            (0, 1, [0xff; 3]),
+            (200, 1, [0xff, 0xf9, 0xc8]),
+            (255, 255, [0xfb, 0xfb, 0x02]),
+            (7, 200, [0xff, 0xf5, 0xb1]),
+        ] {
+            let toner = Toner::read(&format!("1:9:{fullness}:{brightness}"));
+            assert_eq!(toner.on_photos(), Some(colour), "{fullness} {brightness}");
+        }
+        assert_eq!(Toner::read("0:1:1:1").on_photos(), None);
+        assert_eq!(Toner::read("").on_photos(), None);
+    }
+
+    #[test]
+    fn a_kit_takes_the_place_of_all_that_somebody_wears_or_of_what_it_has() {
+        let look = "hr-1-2.hd-3-4.ch-5-6.lg-7-8.ha-1";
+        let kit = Kits::read("ch-9-9.hd-9-9.sh-8;lg-1").men;
+        // The order is that of the hash map the emulator puts the parts in.
+        assert_eq!(kitted(look, kit), "ha-1.hr-1-2.hd-3-4.ch-9-9.sh-8");
+        let all = "hd-180-1.hr-100-61.he-1.ea-2.fa-3.ha-4.ch-1.ca-1.cc-1.cp-1.lg-1.wa-1.sh-1";
+        assert_eq!(
+            kitted(all, "sh-1.wa-2.lg-3.cp-4.cc-5.ca-6.ch-7"),
+            "hr-100-61.ha-4.fa-3.hd-180-1.ea-2.he-1.cc-5.sh-1.ch-7.wa-2.lg-3.cp-4.ca-6"
+        );
+        assert_eq!(
+            kitted(
+                "fa-3.ha-4.hr-1.he-1.ea-2.hd",
+                "ca-6.cp-4.ch-7.cc-5.sh-1.lg-3.wa-2.zz-1.ab-1.hd-1.hr-1.he-1.ea-1.fa-1.ha-1"
+            ),
+            "ha-4.hr-1.fa-3.ea-2.hd-.he-1.cc-5.ch-7.wa-2.cp-4.sh-1.lg-3.ca-6"
+        );
+        assert_eq!(kitted("hd-180-1.hd-9", ""), "hd-9");
+        let over = kitted_over(look, kit);
+        assert_eq!(
+            over.as_deref(),
+            Some("hr-1-2.hd-3-4.lg-7-8.ha-1.ch-9-9.sh-8")
+        );
+        assert_eq!(kitted_over(look, "hd-1"), None);
+        assert_eq!(Kits::read("a").state(), "a;");
+    }
 
     #[test]
     fn a_mannequin_dresses_somebody_and_leaves_their_head() {

@@ -1,7 +1,7 @@
 //! What people say, and whom they do not want to hear.
 
 use polaris_game::room::packet::{Ignoring, ignoring};
-use polaris_game::{Command, Echoes, Emotion, Line, Rights, Talker, Voice, WiredCommand};
+use polaris_game::{Command, Echoes, Emotion, Goal, Line, Rights, Talker, Voice, WiredCommand};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -17,6 +17,9 @@ const NEVER_MUTED: &str = "acc_nomute";
 const NEVER_FLOODS: &str = "acc_chat_no_flood";
 /// Whoever holds this is not ignored, unless the hotel lets its staff be.
 const NOT_IGNORED: &str = "acc_unignorable";
+
+/// What it counts for to ignore somebody.
+const IGNORES: &str = "SelfModIgnoreSeen";
 
 impl Hotel {
     /// Somebody says something in the room they are in.
@@ -72,6 +75,15 @@ impl Hotel {
             self.write_down_said(entry);
             return;
         }
+        // Whoever is in too much of a hurry has said nothing at all.
+        if !self.has_paused(id, now) {
+            self.write_down_said(entry);
+            return;
+        }
+        // It counts when somebody is there to hear it, whatever becomes of it.
+        if self.open.get(&room).is_some_and(|open| open.crowd > 1) {
+            self.strive(entry.from, Goal::Talk, now);
+        }
         if self.is_hushed(id) {
             self.write_down_said(entry);
             self.act(id, Command::SayNothing);
@@ -86,7 +98,7 @@ impl Hotel {
         }
 
         let verdict = self.pace(id, wording.text.is_empty(), now);
-        if verdict == Some(Verdict::Said)
+        if verdict == Verdict::Said
             && !matches!(voice, Voice::Whisper(_))
             && let Some(typed) = Typed::read(&entry.text)
             && let Some(instruction) = self.vocabulary.meaning(typed.word())
@@ -111,9 +123,8 @@ impl Hotel {
             stirs,
         };
         match verdict {
-            Some(Verdict::Said) => self.act(id, |visit| Command::Say(visit, Box::new(line))),
-            Some(Verdict::Dropped | Verdict::Muted(_)) => self.act(id, Command::SayNothing),
-            None => {}
+            Verdict::Said => self.act(id, |visit| Command::Say(visit, Box::new(line))),
+            Verdict::Dropped | Verdict::Muted(_) => self.act(id, Command::SayNothing),
         }
     }
 
@@ -129,7 +140,7 @@ impl Hotel {
 
     /// Whether somebody is in a room where only those with rights may say something, and is not one
     /// of them.
-    fn is_hushed(&self, id: ConnectionId) -> bool {
+    pub(super) fn is_hushed(&self, id: ConnectionId) -> bool {
         self.guest(id).is_some_and(|guest| {
             guest.stay().is_some_and(|stay| {
                 stay.rights == Rights::None
@@ -139,7 +150,7 @@ impl Hotel {
     }
 
     /// For how many seconds more somebody may say nothing in the room they are in, if they may not.
-    fn hushed_for(&self, id: ConnectionId, now: Moment) -> Option<i32> {
+    pub(super) fn hushed_for(&self, id: ConnectionId, now: Moment) -> Option<i32> {
         let left = self.room_mute_left(id, now)?;
         let may_speak = self
             .guest(id)
@@ -200,16 +211,29 @@ impl Hotel {
         }
     }
 
+    /// Whether somebody has waited after their last line, as they have to. If they have, this one counts.
+    fn has_paused(&mut self, id: ConnectionId, now: Moment) -> bool {
+        let session = self.sessions.get_mut(&id);
+        let guest = session.and_then(Session::guest);
+        guest.is_some_and(|guest| {
+            let rules = &self.house.chat.flood;
+            guest.pace.has_paused(rules, now.instant)
+        })
+    }
+
     /// What becomes of a line, given how much somebody has been saying. They are muted for it if it
-    /// is too much. `None` when they have not even waited, and the room is to take no notice.
-    fn pace(&mut self, id: ConnectionId, is_empty: bool, now: Moment) -> Option<Verdict> {
-        let session = self.sessions.get_mut(&id)?;
-        let guest = session.guest()?;
+    /// is too much.
+    fn pace(&mut self, id: ConnectionId, is_empty: bool, now: Moment) -> Verdict {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return Verdict::Dropped;
+        };
+        let Some(guest) = session.guest() else {
+            return Verdict::Dropped;
+        };
         let rules = &self.house.chat.flood;
-        if !guest.pace.has_paused(rules, now.instant) {
-            return None;
-        }
-        let stay = *guest.stay()?;
+        let Some(stay) = guest.stay().copied() else {
+            return Verdict::Dropped;
+        };
         let verdict = if is_empty {
             Verdict::Dropped
         } else if guest.account.rank.holds(NEVER_FLOODS) {
@@ -222,7 +246,7 @@ impl Hotel {
         if let Verdict::Muted(seconds) = verdict {
             mute(session, &self.desk, seconds, now);
         }
-        Some(verdict)
+        verdict
     }
 
     /// Whoever in a room is called this, however it is written.
@@ -272,7 +296,7 @@ impl Hotel {
         let (told, no_longer) = match guest.account.chat.ignore(other) {
             Ignored::Already => {
                 session.send(ignoring(other, Ignoring::Begun));
-                return;
+                return self.achieve_once(id, IGNORES);
             }
             Ignored::Newly => (Ignoring::Begun, None),
             Ignored::InPlaceOf(first) => (Ignoring::BegunInPlaceOfAnother, Some(first)),
@@ -282,10 +306,11 @@ impl Hotel {
             store.ignore(user, other, no_longer)
         });
         self.prick_ears(id);
+        self.achieve_once(id, IGNORES);
     }
 
     /// Whether somebody may be ignored. Of those who are not in the hotel nothing is known, so they may.
-    fn may_be_ignored(&mut self, user: i32) -> bool {
+    pub(super) fn may_be_ignored(&mut self, user: i32) -> bool {
         let guest = self
             .connections
             .get(&user)

@@ -15,11 +15,19 @@ const NEW: Header = Header::new(2493);
 ///
 /// [`WriteError`] when its code is too long to send.
 pub fn new(badge: &NewBadge) -> Result<Packet, WriteError> {
+    from(badge, "")
+}
+
+/// The same, from somebody.
+///
+/// # Errors
+///
+/// [`WriteError`] when its code or their name is too long to send.
+pub fn from(badge: &NewBadge, giver: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(NEW);
     packet.write_i32(badge.id);
     packet.write_string(&badge.code)?;
-    // Who gave it to them.
-    packet.write_string("")?;
+    packet.write_string(giver)?;
     write_owners(&mut packet, badge.owners.max(1));
     Packet::seal(packet)
 }
@@ -73,7 +81,7 @@ fn write_owners(packet: &mut PacketWriter, owners: i32) {
 }
 
 /// How rare a badge is that this many have, as the client counts it.
-const fn rarity(owners: i32) -> i32 {
+pub(crate) const fn rarity(owners: i32) -> i32 {
     match owners {
         1 => 6,
         2..=3 => 5,

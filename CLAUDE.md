@@ -24,7 +24,7 @@ emulator is using: it marks everybody offline on start.
 
 Crates, lowest first; one may only depend on those before it:
 `protocol` (frames, reader, writer) → `runtime` (shards, room cycle) → `net` (WebSocket) → `session`
-(who may connect) → `game` (rooms) → `persistence` (pool, migrations) → `badge` → `server` (joins all).
+(who may connect) → `game` (rooms) → `persistence` (pool, migrations) → `badge` → `photo` → `server` (joins all).
 
 A feature usually touches both `game` and `server`:
 

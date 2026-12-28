@@ -10,7 +10,7 @@ use std::sync::Arc;
 use polaris_persistence::{Database, DatabaseError};
 use polaris_server::config::{Config, ConfigError};
 use polaris_server::store::{MySqlStore, StoreError};
-use polaris_server::{House, RunError, Settings, run};
+use polaris_server::{Doors, House, RunError, Settings, run};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
 
@@ -34,7 +34,12 @@ pub(crate) enum Trouble {
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error("the hotel cannot listen on {address}: {error}")]
-    Address { address: String, error: io::Error },
+    Address {
+        address: String,
+        error: io::Error,
+        /// Which settings say where that is.
+        settings: &'static str,
+    },
     #[error(transparent)]
     Run(#[from] RunError),
     #[error("the hotel panicked while it was opening")]
@@ -63,8 +68,8 @@ impl Trouble {
             Self::Address { error, .. } if error.kind() == io::ErrorKind::AddrInUse => {
                 "Something is there already. Is a hotel open in another window?".to_owned()
             }
-            Self::Address { .. } => {
-                "Look at ws.host and ws.port, in the table emulator_settings first.".to_owned()
+            Self::Address { settings, .. } => {
+                format!("Look at {settings}, in the table emulator_settings first.")
             }
             Self::Run(_) | Self::Panicked => "What was reported above may say more.".to_owned(),
         }
@@ -75,7 +80,7 @@ impl Trouble {
 pub(crate) struct Ready {
     house: House,
     store: MySqlStore,
-    listener: TcpListener,
+    doors: Doors,
     /// Where clients find it.
     pub(crate) address: SocketAddr,
     /// The name of its database.
@@ -90,12 +95,12 @@ impl Ready {
         let (house, store, bind, database, file) = spawn_blocking(prepare)
             .await
             .map_err(|_| Trouble::Panicked)??;
-        let refused = |error| Trouble::Address {
-            address: bind.clone(),
-            error,
+        let (web, address) = listen(&bind, "ws.host and ws.port").await?;
+        let (rcon, _) = listen(&house.rcon.bind, "rcon.host and rcon.port").await?;
+        let doors = Doors {
+            web,
+            rcon: Some(rcon),
         };
-        let listener = TcpListener::bind(&bind).await.map_err(refused)?;
-        let address = listener.local_addr().map_err(refused)?;
 
         // Only now, as a hotel that is open at this address has people in it.
         let store = spawn_blocking(move || store.nobody_is_in().map(|()| store))
@@ -104,7 +109,7 @@ impl Ready {
         Ok(Self {
             house,
             store,
-            listener,
+            doors,
             address,
             database,
             file,
@@ -114,10 +119,22 @@ impl Ready {
     /// Runs it until `shutdown` completes.
     pub(crate) async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), Trouble> {
         tracing::info!(address = %self.address, "the hotel is open");
-        run(self.listener, self.house, Arc::new(self.store), shutdown).await?;
+        run(self.doors, self.house, Arc::new(self.store), shutdown).await?;
         tracing::info!("the hotel is closed");
         Ok(())
     }
+}
+
+/// Takes an address, which these settings name.
+async fn listen(bind: &str, settings: &'static str) -> Result<(TcpListener, SocketAddr), Trouble> {
+    let refused = |error| Trouble::Address {
+        address: bind.to_owned(),
+        error,
+        settings,
+    };
+    let listener = TcpListener::bind(bind).await.map_err(refused)?;
+    let address = listener.local_addr().map_err(refused)?;
+    Ok((listener, address))
 }
 
 type Prepared = (House, MySqlStore, String, String, Option<PathBuf>);

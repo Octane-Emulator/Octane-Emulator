@@ -11,35 +11,54 @@
     clippy::print_stderr
 )]
 
+mod achievements;
 mod bots;
 mod bundles;
 mod buying;
+mod camera;
 mod clothing;
 mod club;
+mod collectibles;
+mod collectibles_golden;
 mod cracking;
+mod crafting;
 mod effects;
 mod estate;
 mod fixture;
 mod friends;
+mod games;
 mod guilds;
+mod handouts;
 mod housekeeping;
 mod letters;
 mod letting;
 mod mannequins;
+mod market;
 mod moderation;
 mod money;
 mod music;
 mod navigator;
+mod papers;
 mod pets;
 mod plants;
-mod prizes;
+mod polls;
+mod promises;
+mod quests;
+mod rcon;
 mod reception;
+mod recycler;
 mod regime;
 mod renting;
 mod settings;
 mod shop;
+mod soundboard;
+mod soundboard_golden;
 mod tables;
+mod talents;
+mod tasks;
+mod tracks;
 mod trading;
+mod wheel;
 mod wired;
 
 use std::sync::Barrier;
@@ -212,6 +231,18 @@ fn an_account_is_read_whole() {
 }
 
 /// Websites leave the settings to the hotel.
+#[test]
+fn an_account_has_the_recipes_somebody_has_found() {
+    let Some(hotel) = Fixture::new() else { return };
+    hotel.run(PEOPLE);
+    hotel.run("INSERT INTO users_recipes (user_id, recipe) VALUES (7, 12), (8, 3), (7, 4);\n");
+    let ticket = ticket("Ticket-7");
+    let Login::Known(account) = hotel.store.redeem(&ticket, &caller(), NOW).unwrap() else {
+        panic!("they are not known");
+    };
+    assert_eq!(account.recipes, [4, 12]);
+}
+
 #[test]
 fn an_account_without_settings_gets_them() {
     let Some(hotel) = Fixture::new() else { return };
@@ -421,8 +452,13 @@ fn coming_and_going_is_written_down() {
         "it is not forgotten"
     );
     hotel.store.is_on_machine(7, "another").unwrap();
-    hotel.store.went_out(7, 300).unwrap();
+    hotel.store.went_out(7, 90, 300).unwrap();
     assert_eq!(user(), "0 200 300 203.0.113.7 another");
+    let settings = "SELECT CONCAT_WS(' ', online_time, login_streak) \
+         FROM users_settings WHERE user_id = 7";
+    hotel.store.went_out(7, 30, 300).unwrap();
+    hotel.store.keep_days(7, 4).unwrap();
+    assert_eq!(hotel.ask(settings), "120 4");
 
     hotel.store.came_in(7, &caller(), 400).unwrap();
     hotel.store.nobody_is_in().unwrap();
@@ -565,6 +601,7 @@ INSERT INTO guilds_members (guild_id, user_id, level_id)
             is_blocked: true,
             is_friend: true,
             has_voted: true,
+            has_answered: false,
         }
     );
     assert_eq!(standing(8), Standing::default(), "all of it is elsewhere");

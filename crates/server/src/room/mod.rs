@@ -7,6 +7,7 @@ pub mod estate;
 pub mod line;
 pub mod packet;
 pub mod regime;
+pub mod replica;
 pub mod settings;
 
 pub(crate) mod door;
@@ -15,5 +16,5 @@ mod record;
 mod standing;
 pub(crate) mod table;
 
-pub use record::{Access, Chat, Idling, Model, Moderation, Papers, RoomGroup, RoomRecord};
+pub use record::{Access, Chat, Idling, Model, Moderation, Papers, RoomGroup, RoomRecord, Surface};
 pub use standing::{GroupRank, Standing};

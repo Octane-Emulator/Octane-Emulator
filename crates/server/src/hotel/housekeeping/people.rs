@@ -8,13 +8,13 @@ use super::super::sanctions::Verdict;
 use super::super::{Hotel, Moment, chat};
 use super::{Act, FAILED, INVALID, NOBODY, NOT_HERE, Operator, TOO_HIGH, TOO_LONG, Task};
 use crate::account::packet as account_packet;
-use crate::badge;
 use crate::command::packet::alert;
 use crate::furniture::packet::{BADGE, things_are_new};
 use crate::housekeeping::records::{RankChange, RankTerm};
 use crate::housekeeping::{
     Citizen, KEYS, LONGEST_NAME, LONGEST_REASON, Target, fits, normal, on_one_line, packet, seconds,
 };
+use crate::market;
 use crate::moderation::records::Reach;
 use crate::purse::Currency;
 use crate::room::regime::UNKICKABLE;
@@ -327,6 +327,7 @@ impl Hotel {
                     Some(until) => Some(RankTerm {
                         until,
                         then: store.rank_to_return_to(user)?.unwrap_or(before),
+                        why: "housekeeping",
                     }),
                     None => None,
                 };
@@ -351,7 +352,13 @@ impl Hotel {
     }
 
     /// Somebody has another rank from now on, and is told if they are here.
-    fn give_rank(&mut self, user: i32, rank: i32, badge: Option<&NewBadge>, now: Moment) {
+    pub(in crate::hotel) fn give_rank(
+        &mut self,
+        user: i32,
+        rank: i32,
+        badge: Option<&NewBadge>,
+        now: Moment,
+    ) {
         let Some(&id) = self.connections.get(&user) else {
             return;
         };
@@ -366,12 +373,11 @@ impl Hotel {
         let before = std::mem::replace(&mut guest.account.rank, rank);
         let has_lost_one = guest.lose_badge(&before.badge);
         if let Some(badge) = badge {
-            guest.gain_badge(badge.into());
             let received = self.texts.say(
                 "commands.generic.cmd_badge.received",
                 "Yahoooo! You've received a badge!",
             );
-            self.tell(id, badge::packet::new(badge));
+            self.badge_here(id, badge, "");
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }
@@ -387,7 +393,9 @@ impl Hotel {
         let care = &self.house.shop;
         self.tell(id, shop::renewed());
         self.tell(id, shop::discount(care));
+        self.tell(id, market::packet::settings(&self.house.market));
         self.tell(id, shop::gifts(&self.shop, care));
+        self.tell(id, self.recycler_prizes());
         let told = self
             .texts
             .say("commands.generic.cmd_give_rank.new_rank", "");

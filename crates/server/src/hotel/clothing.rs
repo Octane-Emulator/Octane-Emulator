@@ -26,10 +26,7 @@ impl Hotel {
     /// Shows somebody which clothing that is sold they may wear.
     pub(super) fn show_wardrobe(&self, id: ConnectionId) {
         if let Some(guest) = self.guest(id) {
-            self.tell(
-                id,
-                packet::wardrobe(&self.clothing, &guest.account.clothing),
-            );
+            self.tell(id, self.wardrobe_of(&guest.account));
         }
     }
 

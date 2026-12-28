@@ -13,6 +13,7 @@ use polaris_server::shop::{
     Assortment, ShopCare, StoredEdition, StoredOffer, StoredPage, Wrapping,
 };
 
+use crate::achievements::count;
 use crate::memory::Tables;
 use crate::people::*;
 use crate::world::{Client, World, number};
@@ -208,6 +209,7 @@ async fn put_down(client: &mut Client, item: i32, x: i32) {
 async fn somebody_gives_a_chair_that_another_unwraps() {
     let world = World::open(quick(), |tables| {
         shop(tables);
+        count(tables, &["GiftGiver", "GiftReceiver"]);
         tables.rooms.get_mut(&2).unwrap().owner_id = 2;
     })
     .await;
@@ -230,6 +232,11 @@ async fn somebody_gives_a_chair_that_another_unwraps() {
         );
     });
     let gift: StoredItem = world.change(|tables| tables.furniture[&2].clone());
+    let far = |tables: &Tables| {
+        [(1, "GiftGiver"), (2, "GiftReceiver"), (1, "GiftReceiver")]
+            .map(|(user, name)| tables.achieved.of(user, name))
+    };
+    world.keeps(far, [1, 1, 0]).await;
     let card = Gift::read(&gift.state);
     assert_eq!((gift.article, gift.owner, card.look()), (4, 2, 3010));
     assert_eq!(
@@ -338,7 +345,11 @@ async fn whoever_has_blocked_somebody_gets_nothing_from_them() {
 
 #[tokio::test]
 async fn time_in_the_club_can_be_given() {
-    let world = World::open(quick(), shop).await;
+    let world = World::open(quick(), |tables| {
+        shop(tables);
+        count(tables, &["GiftGiver", "GiftReceiver"]);
+    })
+    .await;
     let mut giver = world.log_in(1).await;
     let mut other = world.log_in(2).await;
     giver.so_far().await;
@@ -357,6 +368,10 @@ async fn time_in_the_club_can_be_given() {
         assert!(tables.memberships[&2].is_open);
         assert!(!tables.memberships.contains_key(&1));
     });
+    let far = |tables: &Tables| {
+        [(1, "GiftGiver"), (2, "GiftReceiver")].map(|(user, name)| tables.achieved.of(user, name))
+    };
+    world.keeps(far, [1, 0]).await;
 }
 
 #[tokio::test]

@@ -4,11 +4,14 @@ use std::time::Duration;
 
 use polaris_game::furniture::WallPlace;
 use polaris_game::room::pet::Words;
-use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
+use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, PromiseWish};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::activity;
 use super::badges::{self, BadgeRequest};
+use super::camera::{self, CameraRequest};
 use super::club::{self, ClubRequest};
+use super::collectibles::{self, CollectibleRequest};
 use super::door::DoorRequest;
 use super::effects::EffectRequest;
 use super::estate::{self, EstateRequest};
@@ -20,14 +23,22 @@ use super::horses::HorseRequest;
 use super::housekeeping::{self, HousekeepingRequest};
 use super::invitations::{self, InvitationRequest};
 use super::letters::{self, LetterRequest};
+use super::market::{self, MarketRequest};
 use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
 use super::music::MusicRequest;
 use super::navigator::{self, NavigatorRequest};
+use super::polls::{self, PollRequest};
+use super::promises;
+use super::quests::QuestRequest;
 use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
+use super::soundboard::{self, SoundRequest};
+use super::talents::{self, TalentRequest};
+use super::tracks::{self, TrackRequest};
 use super::trade::TradeRequest;
+use super::wheel::{self, WheelRequest};
 use super::wired::{self, WiredRequest};
 use crate::chat::{Said, Tone};
 
@@ -51,6 +62,7 @@ const START_TYPING: Header = Header::new(1597);
 const BOT_SETTING: Header = Header::new(1986);
 const STOP_IGNORING: Header = Header::new(2061);
 const SHOUT: Header = Header::new(2085);
+const ACHIEVEMENTS: Header = Header::new(219);
 const ASK_PET: Header = Header::new(2161);
 const ROOM_DATA: Header = Header::new(2230);
 const ROOM_FLOOR: Header = Header::new(2300);
@@ -126,6 +138,16 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             invitations::pause_after(header),
             forums::pause_after(header),
             housekeeping::pause_after(header),
+            activity::pause_after(header),
+            talents::pause_after(header),
+            promises::pause_after(header),
+            tracks::pause_after(header),
+            camera::pause_after(header),
+            market::pause_after(header),
+            collectibles::pause_after(header),
+            soundboard::pause_after(header),
+            polls::pause_after(header),
+            wheel::pause_after(header),
         ]),
     }
 }
@@ -190,6 +212,10 @@ pub enum Request {
     Click(ItemId),
     /// Somebody opens a gift.
     Unwrap(ItemId),
+    /// It wants to know what there is to achieve, and how far somebody is.
+    Achievements,
+    /// Somebody has seen or done something in it that counts for these.
+    Did(Vec<&'static str>),
     /// It wants to know what bots somebody has that are in no room.
     Bots,
     /// Somebody puts a bot of theirs in the room. `None` is no square that any floor has.
@@ -278,6 +304,26 @@ pub enum Request {
     Forum(ForumRequest),
     /// Something about joining groups.
     Invitation(InvitationRequest),
+    /// It wants to know what somebody becomes in the hotel.
+    Talent(TalentRequest),
+    /// It wants something with the promise on a statue.
+    Promise(ItemId, PromiseWish),
+    /// Something about quests.
+    Quest(QuestRequest),
+    /// Something about the camera.
+    Camera(CameraRequest),
+    /// Something about collectibles.
+    Collectible(CollectibleRequest),
+    /// Something about the wheel of fortune.
+    Wheel(WheelRequest),
+    /// Something about a poll.
+    Poll(PollRequest),
+    /// Something about the soundboard.
+    Sound(SoundRequest),
+    /// Something about the marketplace.
+    Market(MarketRequest),
+    /// Something about reward tracks.
+    Track(TrackRequest),
     /// Something of the clubs.
     Club(ClubRequest),
     /// Something about money.
@@ -350,6 +396,7 @@ impl Request {
             // client has the number of what is on a wall negated.
             CLICK => Self::Click(ItemId::new(body.read_i32()?.checked_abs().unwrap_or(0))),
             UNWRAP => Self::Unwrap(ItemId::new(body.read_i32()?)),
+            ACHIEVEMENTS => Self::Achievements,
             BOTS => Self::Bots,
             PLACE_BOT => Self::PlaceBot(bot(&mut body)?, position(&mut body)?),
             MOVE_BOT => Self::MoveBot(
@@ -412,6 +459,39 @@ impl Request {
 fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = NavigatorRequest::read(header, body)? {
         return Ok(Some(Request::Navigator(request)));
+    }
+    if let Some((item, wish)) = promises::read(header, body)? {
+        return Ok(Some(Request::Promise(item, wish)));
+    }
+    if let Some(request) = TalentRequest::read(header, body)? {
+        return Ok(Some(Request::Talent(request)));
+    }
+    if let Some(request) = TrackRequest::read(header, body)? {
+        return Ok(Some(Request::Track(request)));
+    }
+    if let Some(request) = CameraRequest::read(header, body)? {
+        return Ok(Some(Request::Camera(request)));
+    }
+    if let Some(request) = CollectibleRequest::read(header, body)? {
+        return Ok(Some(Request::Collectible(request)));
+    }
+    if let Some(request) = WheelRequest::read(header, body)? {
+        return Ok(Some(Request::Wheel(request)));
+    }
+    if let Some(request) = PollRequest::read(header, body)? {
+        return Ok(Some(Request::Poll(request)));
+    }
+    if let Some(request) = SoundRequest::read(header, body)? {
+        return Ok(Some(Request::Sound(request)));
+    }
+    if let Some(request) = MarketRequest::read(header, body)? {
+        return Ok(Some(Request::Market(request)));
+    }
+    if let Some(request) = QuestRequest::read(header, body)? {
+        return Ok(Some(Request::Quest(request)));
+    }
+    if let Some(names) = activity::read(header, body)? {
+        return Ok(Some(Request::Did(names)));
     }
     if let Some(request) = DoorRequest::read(header, body)? {
         return Ok(Some(Request::Door(request)));

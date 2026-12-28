@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
+use polaris_game::Goal;
 use polaris_net::ConnectionId;
 
 use super::chat::mute;
@@ -192,7 +193,7 @@ impl Hotel {
         is_too_fast
     }
 
-    fn is_muted(&self, id: ConnectionId, now: Moment) -> bool {
+    pub(super) fn is_muted(&self, id: ConnectionId, now: Moment) -> bool {
         self.guest(id)
             .is_none_or(|guest| guest.account.chat.mute_left(now.seconds()) > 0)
     }
@@ -237,6 +238,7 @@ impl Hotel {
         let Some(from) = self.user_on(id) else {
             return;
         };
+        self.strive(from, Goal::WriteToFriend, now);
         let mut text = typed.clone();
         if self.house.friends.filters {
             text = self.reword(id, &typed, now);
@@ -338,6 +340,8 @@ impl Hotel {
         };
         let mut asked = HashSet::new();
         let mut missed = Vec::new();
+        let mut is_heard = false;
+        let user = guest.account.id;
         for &friend in friends {
             if !asked.insert(friend) || friend <= 0 || !guest.account.friends.has(friend) {
                 continue;
@@ -347,9 +351,15 @@ impl Hotel {
                     .is_some_and(|guest| !guest.account.preferences.privacy.blocks_room_invites)
             });
             match there {
-                Some(there) => self.tell(there, post::invited(guest.account.id, text)),
+                Some(there) => {
+                    self.tell(there, post::invited(user, text));
+                    is_heard = true;
+                }
                 None => missed.push(friend),
             }
+        }
+        if is_heard {
+            self.strive(user, Goal::InviteFriends, now);
         }
         if !missed.is_empty() {
             self.tell(id, post::not_invited(&missed));

@@ -28,6 +28,8 @@ pub struct Survey {
     pub bots: Vec<(BotId, String)>,
     /// The pets in the room, and how they are.
     pub pets: Vec<Condition>,
+    /// Whether everybody is being asked something.
+    pub is_quizzed: bool,
 }
 
 /// What somebody is told who has asked.
@@ -90,6 +92,7 @@ impl<C: Client> Room<C> {
                 .map(|resident| (resident.bot.id, resident.bot.name.clone()))
                 .collect(),
             pets: self.companions.iter().map(Companion::condition).collect(),
+            is_quizzed: self.is_quizzed(),
         };
         match (question.report)(&survey) {
             Answer::Packets(packets) => {

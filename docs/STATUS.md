@@ -1,25 +1,25 @@
 # State of the works
 
-What of the Polaris emulator is here, and what is not. The reference is its `dev` branch at `7dcb420`.
+What of the Polaris emulator is here, and what is not. The reference is its `dev` branch at `404e846`.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 
 ## In short
 
 The core is finished, and so is most of what happens in a room and of what is around the rooms: friends, money, the
-shop, trading, guilds and moderation. The rest of wired, games, achievements and quests are still to be done. It is
+shop, trading, guilds and moderation. The rest of wired and of games are still to be done. It is
 a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 331 | 719 | 46% |
+| Requests of a client that are read | 434 | 719 | 60% |
 | `:commands` | 72 | 145 | 50% |
 | Wired boxes | 176 | 327 | 54% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2034 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2448 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -33,22 +33,32 @@ There are 2034 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Logging in on a web page | making an account, a forgotten password, changing name, password or address, Turnstile | |
 | 🟡 | Sessions | logging in with a ticket, limits for each visitor | taking up a session after a lost connection |
 | ✅ | Database access | the pool, the migrations, both structures there are | |
-| 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue | word filter, wallpaper, promotions |
+| 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue, wallpaper, floors and landscapes | word filter, promotions |
 | 🟡 | Navigator | searching, categories, favourites, saved searches | the lists older clients ask for, staff picks |
 | ✅ | Walking | finding the way, sitting, lying | |
-| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, chests and keys to press for wired, seeds, and what is achieved with furniture |
+| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, chests and keys to press for wired, and seeds |
 | 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions |
 | 🟡 | Commands | 72 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
 | 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding | breeding, monster plants |
 | 🟡 | Wired | see below | see below |
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
-| 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading | marketplace, the builders' club's own shop |
+| 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens | the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
-| 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | reporting photos |
-| ⬜ | Games: Battle Banzai, Freeze, football | | |
-| ⬜ | Achievements, quests, reward tracks | | |
-| ⬜ | Camera, crafting, collectibles, soundboard, polls and the rest | | |
+| 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | guardians and helpers |
+| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |
+| 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |
+| 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | what counts for things that are not here yet |
+| 🟡 | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | habbicons as a reward, the boxes of wired |
+| ✅ | Camera | photos that clients or the hotel draw: taking, buying and publishing them, the competition, reporting them, pictures of rooms for the navigator | |
+| ✅ | Crafting | making things by their recipes, finding out secret ones, what can only be made so often | |
+| ✅ | The recycler | giving furniture for a box, what that costs and how long one waits, prizes that are furniture or bubbles, opening the boxes | |
+| ✅ | Collectibles | buying them, sets and levels with their rewards, boxes, relics and stamps, emeralds for furniture, whole looks, clothing, passing them on, `:givecollectible` | |
+| ✅ | Soundboard | pads and who may press them, pauses, changing and ordering them, `:update_soundboard` | |
+| ✅ | Polls | asking them in a room, answers, badges, `:setpoll`, and `:wordquiz` for a whole room | |
+| ✅ | Wheel of fortune | spinning, buying spins, prizes, the last winners, changing what is on it | |
+| 🟡 | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements, furniture, presents, pets, bots, copied rooms, places in guilds and the like | promoting rooms, reading again, housekeeping, typing commands |
+| ⬜ | The rest | habbicons | |
 
 ## Wired
 
@@ -85,8 +95,7 @@ Still to come, in this order:
 ## What comes next
 
 1. The rest of wired, as above
-2. The rest of furniture, and then games
-3. Quests, achievements, camera, marketplace, crafting and what else there is
+2. Habbicons and what else there is
 
 ## More
 

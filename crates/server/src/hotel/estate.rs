@@ -6,7 +6,7 @@ use std::sync::Arc;
 use polaris_game::furniture::Nature;
 use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::PetEntry;
-use polaris_game::{Item, Rights};
+use polaris_game::{Goal, Item, Rights};
 use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
 
@@ -66,6 +66,8 @@ impl Hotel {
             }
             EstateRequest::ForgetFavourite(room) => self.forget_favourite(id, room),
             EstateRequest::Like(points) => self.like(id, points),
+            EstateRequest::HangPaper(item) => self.hang_paper(id, item),
+            EstateRequest::StripPaper(surface) => self.strip_paper(id, surface),
         }
     }
 
@@ -144,16 +146,19 @@ impl Hotel {
                     has_to_choose: granted.has_to_choose,
                 })
             },
-            move |founding| Message::RoomFounded { id, founding, most },
+            move |founding| Message::RoomFounded {
+                id,
+                founding: (founding, most),
+            },
         );
     }
 
     /// It is known what became of a wish for a room.
     pub(super) fn room_founded(
-        &self,
+        &mut self,
         id: ConnectionId,
-        founding: Result<Founding, StoreError>,
-        most: i32,
+        (founding, most): (Result<Founding, StoreError>, i32),
+        now: Moment,
     ) {
         match founding {
             Ok(Founding::Founded {
@@ -161,6 +166,9 @@ impl Hotel {
                 name,
                 has_to_choose,
             }) => {
+                if let Some(user) = self.user_on(id) {
+                    self.strive(user, Goal::CreateRoom, now);
+                }
                 self.tell(id, packet::created(room, &name));
                 if has_to_choose {
                     self.tell(id, packet::choose_category());
@@ -244,7 +252,10 @@ impl Hotel {
                 .err();
                 Ok(cleared)
             },
-            move |cleared| Message::RoomDeleted { room, cleared },
+            move |cleared| Message::RoomDeleted {
+                room,
+                cleared: Box::new(cleared),
+            },
         );
     }
 

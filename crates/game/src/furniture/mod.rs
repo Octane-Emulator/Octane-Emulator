@@ -19,6 +19,7 @@ pub mod wired;
 mod arrangement;
 mod crest;
 mod definition;
+mod dial;
 mod dimmer;
 mod facing;
 mod furnished;
@@ -26,12 +27,14 @@ mod gift;
 mod item;
 mod kind;
 mod parcel;
+mod promise;
 mod service;
 mod totem;
 
 pub use arrangement::Arrangement;
 pub use crest::{Crest, CrestLook};
-pub use definition::{Definition, Mount};
+pub use definition::{Definition, MYSTERY_BOX, Mount, RECYCLER_BOX};
+pub use dial::Dial;
 pub use dimmer::{Light, Lights};
 pub use facing::{Drawing, Facings};
 pub use furnished::FurnishedFloor;
@@ -40,9 +43,11 @@ pub use item::{
     FloorItem, Growth, Item, ItemId, Limited, Owner, Record, Spot, Stage, WallItem, WallPlace,
 };
 pub use kind::{
-    Conduct, Crackable, Footing, Gate, Goods, Helper, Kind, Nature, Noticed, PetFixture, Reach,
-    Rule, Shown, Teleporter, Tread, Usage, Yields,
+    Banzai, Clock, Conduct, Crackable, Football, Footing, Freeze, Gate, Goods, Helper, Kind,
+    Nature, Noticed, PetFixture, Reach, Rink, Rule, Shown, Tag, TeamColour, Teleporter, Tread,
+    Usage, Yields,
 };
 pub use parcel::{Figure, Parcel, rarity, seeded};
+pub use promise::Engraving;
 pub use service::{Cracks, Membership, Service, Shuffle};
 pub use totem::{Totem, effect as totem_effect, next_head, set_on};

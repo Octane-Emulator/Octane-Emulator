@@ -7,11 +7,13 @@ use tracing::error;
 
 use super::command::{Placement, Purpose};
 use super::curios::LOADED;
+use super::goal::Goal;
 use super::intent::Act;
 use super::ledger::Entry;
 use super::letting::VACANT;
 use super::neighbours::{DRY, floats};
 use super::pet::is_filled;
+use super::promising::renewed;
 use super::rights::Rights;
 use super::visitor::{Client, VisitId};
 use super::wired::{Cause, DARK, Event, Who, is_box};
@@ -21,8 +23,8 @@ use crate::furniture::details::{Details, Values};
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::wired::Action;
 use crate::furniture::{
-    Conduct, FloorItem, Item, ItemId, Nature, Shown, Stage, Teleporter, Totem, WallItem, WallPlace,
-    packet,
+    Conduct, FloorItem, Football, Item, ItemId, Nature, Shown, Stage, Teleporter, Totem, WallItem,
+    WallPlace, packet,
 };
 use crate::walking::{Occupied, Status};
 
@@ -67,6 +69,8 @@ impl<C: Client> Room<C> {
             if let Some(why) = why {
                 self.refuse(visit, why);
             }
+        } else {
+            self.strive(visit, Goal::PlaceFurniture);
         }
     }
 
@@ -98,6 +102,7 @@ impl<C: Client> Room<C> {
         if item.definition.kind.conduct == Conduct::Explode {
             LOADED.clone_into(&mut item.state);
         }
+        self.set_up(&mut item);
         let placed = FloorItem {
             item,
             position,
@@ -127,6 +132,7 @@ impl<C: Client> Room<C> {
         if is_box(&placed.item) {
             self.offer_box(visit, placed.item.id);
         }
+        self.count_furniture(&placed.item);
         Ok(())
     }
 
@@ -155,6 +161,9 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.hang(placed);
         if is_dimmer {
             self.light_anew(id);
+        }
+        if let Some(hung) = self.ground.arrangement.wall_item(id) {
+            self.count_furniture(&hung.item);
         }
         Ok(())
     }
@@ -218,6 +227,12 @@ impl<C: Client> Room<C> {
         self.moved_from_under(&moving, &moved);
         self.close_area(&moving);
         self.rollers.rest(id);
+        if moving.position != position {
+            self.strive(visit, Goal::MoveFurniture);
+        }
+        if moving.rotation != rotation {
+            self.strive(visit, Goal::RotateFurniture);
+        }
     }
 
     /// Hangs something on a wall somewhere else.
@@ -229,10 +244,14 @@ impl<C: Client> Room<C> {
         let Some(mut item) = self.ground.arrangement.wall_item(id).cloned() else {
             return;
         };
+        let has_moved = item.place != place;
         item.place = place;
         self.tell(packet::wall_item_changed(&item));
         self.ledger.enter(Entry::Changed((&item).into()));
         self.ground.arrangement.hang(item);
+        if has_moved {
+            self.strive(visit, Goal::MoveFurniture);
+        }
     }
 
     /// Takes something out of the room, for its owner.
@@ -285,7 +304,11 @@ impl<C: Client> Room<C> {
 
     /// Takes something out of the room, for everybody to see.
     pub(super) fn take_out(&mut self, id: ItemId) -> Option<Item> {
-        self.remove(id, packet::floor_item_removed)
+        let mut item = self.remove(id, packet::floor_item_removed)?;
+        if let Some(state) = renewed(&item) {
+            item.state = state;
+        }
+        Some(item)
     }
 
     /// Takes something out of the room that goes to nobody.
@@ -309,6 +332,7 @@ impl<C: Client> Room<C> {
         self.spending.retain(|&other| other != id);
         self.stop_work(id);
         self.take_fence_down(id);
+        self.take_out_of_play(id);
         if let Some(mut taken) = self.ground.arrangement.take(id) {
             self.stir(&taken.item);
             if floats(&taken.item) {
@@ -393,6 +417,7 @@ impl<C: Client> Room<C> {
                 self.rollers.forget(id);
                 self.cracked.retain(|cracked| cracked.item != id);
                 self.stop_work(id);
+                self.take_out_of_play(id);
                 if let Some(mut item) = self.ground.arrangement.take(id) {
                     squares.extend(item.footprint());
                     self.taken_from_under(&item);
@@ -443,11 +468,20 @@ impl<C: Client> Room<C> {
 
     /// Somebody uses something, and says which of the things it does.
     pub(super) fn use_at(&mut self, visit: VisitId, id: ItemId, place: i32) {
+        let before = self.condition_of(id);
+        self.use_there(visit, id, place);
+        if before.is_some() && self.condition_of(id) != before {
+            self.strive(visit, Goal::UseFurniture);
+        }
+    }
+
+    fn use_there(&mut self, visit: VisitId, id: ItemId, place: i32) {
         let item = self.ground.arrangement.item(id);
-        if item.is_some_and(|item| item.definition.kind.nature == Nature::Jukebox) {
-            self.use_jukebox(visit, id, place);
-        } else {
-            self.use_item(visit, id);
+        match item.map(|item| item.definition.kind.nature) {
+            Some(Nature::Jukebox) => self.use_jukebox(visit, id, place),
+            Some(Nature::Clock(_)) => self.use_clock(visit, id, place),
+            Some(Nature::Football(Football::Board(_))) => self.use_board(visit, id, place),
+            _ => self.use_item(visit, id),
         }
     }
 
@@ -515,6 +549,8 @@ impl<C: Client> Room<C> {
         if has_rights && let Some(used) = self.ground.arrangement.floor_item(id).cloned() {
             self.use_floor_item(visit, used);
         }
+        self.hit(visit, id);
+        self.throw_at(visit, id);
         if conduct == Some(Conduct::PressFromAfar) {
             self.press_from_afar(visit, id);
         }

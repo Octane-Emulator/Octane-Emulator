@@ -7,6 +7,7 @@ use polaris_server::account::Grant;
 use polaris_server::room::{GroupRank, RoomGroup};
 use polaris_server::sample;
 
+use crate::achievements::count;
 use crate::estate::some_rooms;
 use crate::memory::Tables;
 use crate::world::{Client, World, number};
@@ -242,6 +243,7 @@ async fn people_are_shown_out_by_whom_the_room_leaves_it_to() {
         some_rooms(tables);
         tables.standing(1, 7).has_rights = true;
         holding(tables, 9, "acc_unkickable");
+        count(tables, &["SelfModKickSeen"]);
     })
     .await;
     let [mut owner, mut helper, mut guest, mut staff] = gathered(&world, [1, 7, 8, 9]).await;
@@ -260,6 +262,8 @@ async fn people_are_shown_out_by_whom_the_room_leaves_it_to() {
     ask(&mut owner, 1320, &[8]).await;
     assert_eq!(number(&guest.until(ERROR).await), 4008);
     guest.until(FRONT).await;
+    let kicks = |tables: &Tables| [1, 7].map(|user| tables.achieved.of(user, "SelfModKickSeen"));
+    world.keeps(kicks, [1, 0]).await;
     // They may come back.
     as_people_do().await;
     guest.go_to(1).await;
@@ -270,13 +274,19 @@ async fn people_are_shown_out_by_whom_the_room_leaves_it_to() {
 
 #[tokio::test]
 async fn whoever_is_banned_is_gone_and_stays_out_until_they_are_let_in() {
-    let world = World::with(some_rooms).await;
+    let looks = ["SelfModDoorModeSeen", "SelfModChatHearRangeSeen"];
+    let world = World::with(|tables| {
+        some_rooms(tables);
+        count(tables, &looks);
+    })
+    .await;
     let [mut owner, mut guest] = gathered(&world, [1, 7]).await;
     ask(&mut owner, 2267, &[1]).await;
     ban(&mut guest, 1, 1, HOUR).await;
     ban(&mut owner, 7, 2, HOUR).await;
     ban(&mut owner, 7, 1, "RWUAM_BAN_USER_YEAR").await;
-    assert_eq!(owner.so_far().await, [0; 0], "nobody is banned");
+    let heard = owner.so_far().await;
+    assert!(!heard.contains(&BANNED), "nobody is banned");
     assert_eq!(guest.so_far().await, [0; 0]);
 
     ban(&mut owner, 7, 1, HOUR).await;
@@ -288,6 +298,8 @@ async fn whoever_is_banned_is_gone_and_stays_out_until_they_are_let_in() {
     assert_eq!(number(&guest.until(REFUSED).await), 4);
     ask(&mut owner, 2267, &[1]).await;
     assert_eq!(people(&owner.until(BANNED).await), named(&[7]));
+    let looked = |tables: &Tables| looks.map(|name| tables.achieved.of(1, name));
+    world.keeps(looked, [2, 2]).await;
 
     ask(&mut owner, 992, &[7, 1]).await;
     assert_eq!(about(&owner.until(PARDONED).await), (1, 7));
@@ -343,6 +355,7 @@ async fn those_who_are_away_are_banned_as_far_as_they_can_be() {
 async fn whoever_is_muted_in_a_room_is_not_heard_there() {
     let world = World::with(|tables| {
         some_rooms(tables);
+        count(tables, &["SelfModMuteSeen"]);
         holding(tables, 9, "acc_ambassador");
         tables.ranks = polaris_server::account::Ranks::new(
             [1, 7].map(|id| polaris_server::account::Rank {
@@ -363,6 +376,8 @@ async fn whoever_is_muted_in_a_room_is_not_heard_there() {
     assert_eq!(guest.so_far().await, [0; 0]);
 
     ask(&mut owner, 3485, &[7, 1, 5]).await;
+    let mutes = |tables: &Tables| [1, 7].map(|user| tables.achieved.of(user, "SelfModMuteSeen"));
+    world.keeps(mutes, [1, 0]).await;
     assert_eq!(number(&guest.until(SILENT_FOR).await), 300);
     talk(&mut guest, "hello").await;
     let left = number(&guest.until(SILENT_FOR).await);

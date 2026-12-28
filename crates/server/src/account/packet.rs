@@ -10,6 +10,7 @@ const PERMISSIONS: Header = Header::new(411);
 const PREFERENCES: Header = Header::new(513);
 const ACHIEVEMENT_SCORE: Header = Header::new(1968);
 const PERKS: Header = Header::new(2586);
+const LOOKS_LIKE: Header = Header::new(2429);
 const USER_DATA: Header = Header::new(2725);
 const HOME_ROOM: Header = Header::new(2875);
 
@@ -220,6 +221,18 @@ pub fn user_data(account: &Account, house: &House) -> Result<Packet, WriteError>
     packet.write_string("")?;
     packet.write_i32(account.respect.replenishes_left);
     packet.write_i32(house.daily_respects);
+    Packet::seal(packet)
+}
+
+/// What somebody looks like now, for themselves.
+///
+/// # Errors
+///
+/// When the figure is longer than a packet can say.
+pub fn looks_like(figure: &str, gender: Gender) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(LOOKS_LIKE);
+    packet.write_string(figure)?;
+    packet.write_string(gender.letter())?;
     Packet::seal(packet)
 }
 

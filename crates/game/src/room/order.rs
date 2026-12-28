@@ -8,6 +8,7 @@ use polaris_protocol::{Packet, WriteError};
 
 use super::chat::Line;
 use super::ground::Ground;
+use super::profile::NameStyle;
 use super::visitor::{Client, Departure, VisitId, Visitor};
 use super::{Room, packet};
 use crate::floor::Direction;
@@ -56,6 +57,8 @@ pub enum Order {
     Sleep,
     /// Say something that somebody else has written for them, which the whole room hears.
     Recite(Box<Line>),
+    /// The same, as if nobody in particular had said it: how their name is written does not show.
+    Dub(Box<Line>),
     /// Leave the room, by the door if they can get there in time.
     GetOut,
 }
@@ -138,6 +141,7 @@ impl<C> Visitor<C> {
                     .collect()
             }
             Order::Recite(line) => vec![packet::line(&line, unit, &self.profile.name_style)],
+            Order::Dub(line) => vec![packet::line(&line, unit, &NameStyle::default())],
             Order::GetOut => {
                 // Being told again does not give them any longer.
                 self.cycles_to_go.get_or_insert(CYCLES_TO_GO);

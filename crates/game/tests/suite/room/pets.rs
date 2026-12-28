@@ -10,8 +10,8 @@ use polaris_game::room::pet::{
     Words,
 };
 use polaris_game::{
-    Answer, Arrangement, Command, Definition, Direction, Ears, Item, ItemId, Licence, Pet, PetId,
-    Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
+    Answer, Arrangement, BotRule, Command, Definition, Direction, Ears, Goal, Item, ItemId,
+    Licence, Pet, PetId, Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
 };
 use polaris_runtime::{Next, Room as _};
 
@@ -31,12 +31,13 @@ const PEN: ItemId = ItemId::new(1);
 const THING: ItemId = ItemId::new(2);
 
 /// The words the tests know, with their numbers. Each is learnt at the first level, but for the last.
-const TRICKS: [(i32, &str); 20] = [
+const TRICKS: [(i32, &str); 21] = [
     (0, "free"),
     (1, "sit"),
     (2, "down"),
     (3, "here"),
     (5, "play dead"),
+    (17, "football"),
     (6, "stay"),
     (7, "follow"),
     (9, "jump"),
@@ -535,7 +536,10 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
     assert_eq!(pages.take_pets().0, [PetEntry::Reached(owner, REX)]);
 
     ear.take();
-    room.apply(Command::PetScratched(REX));
+    pages.take_goals();
+    room.apply(Command::PetScratched(REX, 1));
+    let goals = [Goal::LevelPet, Goal::RespectPet].map(|goal| (OWNER.into(), goal));
+    assert_eq!(pages.take_goals(), goals);
     assert_eq!(
         ear.take(),
         [
@@ -545,6 +549,8 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
             "scratched 1 times"
         ]
     );
+    let feats = pages.take_feats();
+    assert!(feats.contains(&"1 PetLevelUp +1 if here".to_owned()));
     let (entries, _) = pages.take_pets();
     assert!(
         matches!(&entries[..], [PetEntry::Grew(_), PetEntry::Changed(l)]
@@ -637,7 +643,7 @@ fn a_pet_is_looked_at_and_asked_what_it_can_do() {
     let (mut room, _, owner, ear) = playground(pet(50, OWNER), None);
     room.apply(Command::InspectPet(owner, REX, 1_000));
     room.apply(Command::AskPet(owner, REX));
-    assert_eq!(ear.take(), ["about 50", "50 can do 19 of 20"]);
+    assert_eq!(ear.take(), ["about 50", "50 can do 20 of 21"]);
 }
 
 #[test]
@@ -847,6 +853,7 @@ fn a_hungry_pet_eats_until_the_bowl_is_empty() {
     // It has found its way there by itself by now, and has had both portions.
     ticks(&mut room, 60);
     pages.take_pets();
+    assert!(pages.take_goals().contains(&(OWNER.into(), Goal::FeedPet)));
     assert_eq!(
         of_pet(&ear)
             .iter()
@@ -881,6 +888,7 @@ fn eating_is_seen_by_everybody() {
     );
     let (_, furniture) = pages.take_pets();
     assert_eq!(furniture, ["1"], "what is left in it is worth writing down");
+    assert_eq!(pages.take_feats(), ["1 PetFeeding +40 if here"]);
     tick(&mut room);
     assert_eq!(of_pet(&ear), ["0 at 3,2 facing 4 /"], "it has had enough");
 }
@@ -893,9 +901,10 @@ fn a_bowl_of_water_is_drunk_from_and_filled() {
         ..Needs::default()
     });
     let bowl = furniture(THING, "pet_drink", 6, "1", at(3, 2));
-    let (mut room, _, owner, ear) = playground(thirsty, Some(bowl));
+    let (mut room, pages, owner, ear) = playground(thirsty, Some(bowl));
     tell(&mut room, owner, &ear, "Rex drink");
     ticks(&mut room, 4);
+    assert_eq!(pages.take_feats(), ["1 PetFeeding +75 if here"]);
     let heard = of_pet(&ear);
     assert!(heard.contains(&"0 says drinking".to_owned()), "{heard:?}");
     assert!(heard.contains(&"item 2 is 0".to_owned()), "{heard:?}");
@@ -1308,11 +1317,11 @@ fn pets_stroll_unless_something_keeps_them() {
 fn time_stands_still_for_pets_where_bots_may_not_walk() {
     let (mut room, _, owner, ear) = playground(pet(50, OWNER), None);
     tell(&mut room, owner, &ear, "Rex stay");
-    room.apply(Command::AllowBotsToWalk(false));
+    room.apply(Command::RuleBots(BotRule::MayWalk(false)));
     let before = needs(&mut room, owner, &ear);
     ticks(&mut room, 600);
     assert_eq!(needs(&mut room, owner, &ear), before);
-    room.apply(Command::AllowBotsToWalk(true));
+    room.apply(Command::RuleBots(BotRule::MayWalk(true)));
     ticks(&mut room, 600);
     assert_ne!(needs(&mut room, owner, &ear), before);
 }

@@ -12,6 +12,7 @@ const FOUND: Header = Header::new(973);
 const LIMITS: Header = Header::new(1605);
 const ASKS: Header = Header::new(2219);
 const CHANGED: Header = Header::new(2800);
+const ACTIVITY: Header = Header::new(3082);
 const CANNOT_FOLLOW: Header = Header::new(3048);
 const FRIENDS: Header = Header::new(3130);
 
@@ -103,6 +104,32 @@ pub fn friends(friends: &[Shown<'_>]) -> Vec<Result<Packet, WriteError>> {
         Packet::seal(packet)
     };
     chunks.into_iter().enumerate().map(part).collect()
+}
+
+/// A friend has got to a level of an achievement, which this is the badge for.
+///
+/// # Errors
+///
+/// [`WriteError`] when the code of that is too long to send.
+pub fn achieved(friend: i32, badge: &str) -> Result<Packet, WriteError> {
+    does(friend, 1, badge)
+}
+
+/// A friend has completed a quest, which goes by the names of its campaign and its own with a dot between.
+///
+/// # Errors
+///
+/// [`WriteError`] when those are too long to send.
+pub fn completed_quest(friend: i32, quest: &str) -> Result<Packet, WriteError> {
+    does(friend, 2, quest)
+}
+
+fn does(friend: i32, kind: i32, what: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(ACTIVITY);
+    packet.write_string(&friend.to_string())?;
+    packet.write_i32(kind);
+    packet.write_string(what)?;
+    Packet::seal(packet)
 }
 
 /// Something has become of these friends, or of the headings they are under.

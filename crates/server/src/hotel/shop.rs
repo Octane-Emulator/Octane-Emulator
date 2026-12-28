@@ -37,6 +37,7 @@ impl Hotel {
         let user = guest.account.id;
         let care = &self.house.shop;
         match request {
+            ShopRequest::Recycler(request) => self.use_recycler(id, request, now),
             ShopRequest::Index(shop) => self.show_index(id, shop, now),
             ShopRequest::Open { page, first, shop } => self.open_page(id, page, first, shop, now),
             ShopRequest::Find(offer) => {

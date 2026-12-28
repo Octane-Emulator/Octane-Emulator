@@ -7,27 +7,27 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**331 of 719** headers a client may send are read.
+**434 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
-| rooms/items | 34 | 55 | ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions, ChestSaveSettings and 15 more |
+| rooms/items | 36 | 55 | ChestClose, ChestOpen, ChestRequestLog, ChestSaveNotifications, ChestSaveOptions, ChestSaveSettings and 13 more |
 | wired | 16 | 49 | GetWiredContractContents, UpdateWiredContract, WiredAddonShareSynchronize, WiredApplySetConditions, WiredArrayInspectionRequest, WiredArrayInspectionUpdate and 27 more |
-| users | 10 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 29 more |
+| users | 12 | 45 | AddCustomWordFilterWord, BlockUser, ChangeEmail, ChangeInfostandBg, ChangeNameCheckUsername, ConfirmChangeName and 27 more |
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
-| modtool | 32 | 33 | ReportPhoto |
-| catalog | 24 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer, RequestMarketplaceConfig |
+| modtool | 33 | 33 |  |
+| catalog | 25 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer |
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 19 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserGiveRespect, RoomUserSign and 1 more |
 | friends | 24 | 25 | RequestFriends |
-| rooms | 19 | 25 | RequestRoomWordFilter, RoomPlacePaint, RoomRemoveBackground, RoomRemovePaint, RoomStaffPick, RoomWordFilterModify |
-| collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
+| rooms | 22 | 25 | RequestRoomWordFilter, RoomStaffPick, RoomWordFilterModify |
+| collectibles | 23 | 23 |  |
 | rooms/pets | 14 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, PetSupplement, PetSupplement, StopBreeding and 1 more |
-| catalog/marketplace | 0 | 17 | BuyItem, BuyMarketplaceTokens, BuyNftMarketplaceOffer, CancelAllOwnItems, ClearOwnHistory, GetPrivateMarketplaceOffers and 11 more |
+| catalog/marketplace | 17 | 17 |  |
 | catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
 | hotelview | 1 | 14 | GetIsBadgeRequestFulfilled, HotelViewClaimBadge, HotelViewData, HotelViewLandingRequest, HotelViewLandingResetVotes, HotelViewLandingSave and 7 more |
-| quests | 0 | 14 | AcceptQuest, ActivateQuest, CancelDailyQuest, ClaimDailyTask, ClaimRewardTrackPrize, GetDailyQuest and 8 more |
+| quests | 14 | 14 |  |
 | guilds/forums | 12 | 12 |  |
 | guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
 | inventory | 6 | 10 | RequestInventoryBadgeDelete, RequestInventoryItemsDelete, UnseenResetCategory, UnseenResetItems |
@@ -39,16 +39,16 @@ for, such as wired, games and what happens by the clock.
 | catalog/catalogadmin/studio | 0 | 7 | CatalogStudioDocumentApply, CatalogStudioDocumentDryRun, CatalogStudioExport, CatalogStudioLoadHistory, CatalogStudioOpenSession, CatalogStudioUndo and 1 more |
 | communitygoals | 0 | 7 | CommunityGoalVote, GetCommunityGoalEarnedPrizes, GetCommunityGoalHallOfFame, HotelViewConcurrentUsersButton, HotelViewRequestCommunityGoal, HotelViewRequestConcurrentUsers and 1 more |
 | handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |
-| quests/admin | 0 | 7 | DeleteRewardTrackEntity, GetRewardTrackAdminData, SaveRewardTrack, SaveRewardTrackPrize, SaveRewardTrackTask, SaveRewardTrackTexts and 1 more |
+| quests/admin | 7 | 7 |  |
 | rooms/bots | 5 | 7 | BotDialogueChoose, BotDialogueOpen |
-| soundboard | 0 | 7 | SoundboardCatalogReorder, SoundboardCatalogRequest, SoundboardCatalogUpsert, SoundboardPlay, SoundboardRequestSettings, SoundboardSaveVolume and 1 more |
-| camera | 0 | 6 | CameraPublishToWeb, CameraPurchase, CameraRoomPicture, CameraRoomThumbnail, PhotoCompetition, RequestCameraConfiguration |
+| soundboard | 7 | 7 |  |
+| camera | 6 | 6 |  |
 | inventory/prefixes | 0 | 6 | DeletePrefix, PurchaseCatalogPrefix, PurchasePrefix, RequestUserPrefixes, SetActivePrefix, SetDisplayOrder |
-| crafting | 0 | 5 | CraftingAddRecipe, CraftingCraftItem, CraftingCraftSecret, RequestCraftingRecipes, RequestCraftingRecipesAvailable |
+| crafting | 5 | 5 |  |
 | rooms/items/jukebox | 5 | 5 |  |
-| wheel | 0 | 5 | WheelAdminGetPrizes, WheelAdminSavePrizes, WheelBuySpin, WheelOpen, WheelSpin |
-| catalog/recycler | 1 | 4 | Recycle, ReloadRecycler, RequestRecyclerLogic |
-| helper | 3 | 4 | RequestTalentTrack |
+| wheel | 5 | 5 |  |
+| catalog/recycler | 4 | 4 |  |
+| helper | 4 | 4 |  |
 | mentions | 0 | 4 | DeleteMention, MarkMentionsRead, RequestMentions, RequestMentionsPage |
 | rooms/promotions | 0 | 4 | BuyRoomPromotion, CancelRoomPromotion, RequestPromotionRooms, UpdateRoomPromotion |
 | traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |
@@ -59,12 +59,12 @@ for, such as wired, games and what happens by the clock.
 | guardians | 0 | 3 | GuardianAcceptRequest, GuardianNoUpdatesWanted, GuardianVote |
 | inventory/nickicons | 0 | 3 | PurchaseNickIcon, RequestUserNickIcons, SetActiveNickIcon |
 | inventory/pets | 1 | 3 | GetPetRetirementPrice, RetirePet |
-| polls | 0 | 3 | AnswerPoll, CancelPoll, GetPollData |
+| polls | 3 | 3 |  |
 | rooms/items/rentable | 3 | 3 |  |
 | rooms/items/rentablespace | 3 | 3 |  |
 | rooms/items/youtube | 3 | 3 |  |
 | rooms/youtube | 0 | 3 | YouTubeRoomPlay, YouTubeRoomSettings, YouTubeRoomWatching |
-| unknown | 0 | 3 | RequestResolution, ResetResolutionAchievement, UnknownEvent1 |
+| unknown | 2 | 3 | UnknownEvent1 |
 | ambassadors | 0 | 2 | AmbassadorAlertCommand, AmbassadorVisitCommand |
 | catalog/specialitems | 0 | 2 | ClaimFreeProduct, RequestHasClaimedProduct |
 | discord | 0 | 2 | GetDiscordPreferences, UpdateDiscordPreferences |
@@ -74,7 +74,7 @@ for, such as wired, games and what happens by the clock.
 | rooms/raidprotection | 0 | 2 | GetRaidProtectionSettings, SaveRaidProtectionSettings |
 | translation | 0 | 2 | TranslationLanguagesRequest, TranslationTextRequest |
 | users/namechange | 0 | 2 | BuyNameChange, GetNameChangeOffer |
-| achievements | 0 | 1 | RequestAchievements |
+| achievements | 1 | 1 |  |
 | hotlooks | 0 | 1 | GetHotLooks |
 | notifications | 0 | 1 | ActivateNotifications |
 | plugins | 0 | 1 | PluginChannelAction |

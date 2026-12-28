@@ -11,29 +11,36 @@ mod columns;
 mod desk;
 mod mysql;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::net::IpAddr;
 
 use polaris_game::furniture::wired::SharedId;
 use polaris_game::furniture::{Lights, Record};
 use polaris_game::room::bot::{Bot, BotId, Lodger, Serve};
 use polaris_game::room::pet::{Lodging, Pet, PetId};
-use polaris_game::{Item, ItemId, Plant, VariableEntry};
+use polaris_game::room::profile::Gender;
+use polaris_game::{Item, ItemId, Plant, Results, VariableEntry};
 use polaris_session::Ticket;
 
 pub(crate) use self::columns::{Columns, escaped};
 pub use self::desk::Desk;
 pub use self::mysql::MySqlStore;
 use crate::account::{Account, Ban, Ranks};
+use crate::achievement::{Achievement, Advance, Due, Step};
 use crate::badge::records::BadgeRecords;
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
+use crate::camera::{Exposure, Purchase};
 use crate::chat::{Bubble, Entry, Word};
 use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
 use crate::club::{Choice, Joined, Joining, Limits};
+use crate::collectible::{
+    Collector, Gains, Handover, Outfit, Product, Relic, StampOffer, Way, WornOutfit,
+};
 use crate::command;
 use crate::commons::{NeighbourRoom, SharedValue};
+use crate::craft::{Made, Making, Recipes};
 use crate::effect::{Gift as EffectGift, Given};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
@@ -43,23 +50,40 @@ use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
+use crate::handout::records::PrizeRecords;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::link::{Endpoint, Networks};
+use crate::market::{
+    CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
+    Recall, Search, Stats, Upshot,
+};
 use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
-use crate::prize::records::PrizeRecords;
-use crate::purse::{Booking, Verdict};
+use crate::poll::{Earned, Finish, Polls, Reply};
+use crate::prize::Present;
+use crate::promise::{Kept, Look, Seen};
+use crate::purse::{Booked, Booking, Currency, Verdict};
+use crate::quest::{self, Completion, Pursuit, Quest};
+use crate::rcon::bounty::BountyRecords;
+use crate::rcon::records::RconRecords;
 use crate::reception::records::ReceptionRecords;
+use crate::recycler::{Exchange, Exchanged, Opened, Prize};
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
-use crate::room::{RoomRecord, Standing};
+use crate::room::{RoomRecord, Standing, Surface};
 use crate::shop::{
-    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Struck, Unwrapped,
+    Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
 };
+use crate::soundboard::{PadDraft, PadVerdict, Pressers, Sound};
+use crate::talent::{Climb, Rewards, StoredLevel};
+use crate::task::{Effort, OnDay, Task};
+use crate::track::edit::Edit;
+use crate::track::{Paid, Times, Track};
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
+use crate::wheel::{Balance, Slice, Spin, Wheel, Winner};
 use crate::wired::{Remembered, RememberedTable};
 
 /// Where somebody is calling from.
@@ -117,6 +141,8 @@ pub trait Store:
     + ReceptionRecords
     + BadgeRecords
     + PrizeRecords
+    + RconRecords
+    + BountyRecords
     + Send
     + Sync
     + 'static
@@ -135,6 +161,342 @@ pub trait Store:
     /// [`StoreError`] when the database cannot say.
     fn ban(&self, user: i32, caller: &Caller, now: i64) -> Result<Option<Ban>, StoreError>;
 
+    /// Everything there is to achieve.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn achievements(&self) -> Result<Vec<Achievement>, StoreError>;
+
+    /// Gets somebody further with an achievement, and gives them all that comes of it, or does nothing. `None` when
+    /// it comes to nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn achieve(
+        &self,
+        user: i32,
+        achievement: &Achievement,
+        due: Due,
+    ) -> Result<Option<Advance>, StoreError>;
+
+    /// What people can become by what they achieve, lowest level first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn talents(&self) -> Result<Vec<StoredLevel>, StoreError>;
+
+    /// Rewards somebody for the levels they have got to, or does nothing. `None` when they are not at the level that was
+    /// thought.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError>;
+
+    /// What is on a statue that somebody looks at, once it is written down what they promise on it or have kept.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn see_promise(&self, look: &Look) -> Result<Seen, StoreError>;
+
+    /// Forgets the promise on a statue that is still to be kept, and says whether there was one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn take_back_promise(&self, item: i32) -> Result<bool, StoreError>;
+
+    /// A user has got to a level of an achievement: which promises they have kept by that at this time.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_promises(&self, reached: (i32, i32, i32), now: i64) -> Result<Vec<Kept>, StoreError>;
+
+    /// Writes down what is on a statue that is in no open room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn engrave(&self, item: i32, state: &str) -> Result<(), StoreError>;
+
+    /// Somebody else has a statue from now on, and nothing is promised on it any more. It has this on it, if that is
+    /// something else.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn hand_on_promise(&self, item: i32, state: Option<&str>) -> Result<(), StoreError>;
+
+    /// The quests there are.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn quests(&self) -> Result<Vec<Quest>, StoreError>;
+
+    /// Writes down how far a user is with a quest.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError>;
+
+    /// Writes down that somebody has completed a quest, and gives them what there is for it. `None` when they cannot be paid.
+    /// Nothing is changed then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then either.
+    fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError>;
+
+    /// The tasks of the day there are.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn tasks(&self) -> Result<Vec<Task>, StoreError>;
+
+    /// Writes down how far a user is with a task of some day.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_task(&self, user: i32, at: OnDay, how: Effort, now: i64) -> Result<(), StoreError>;
+
+    /// Writes down that somebody has taken the reward for a task, and gives it to them. `None` when they cannot have it.
+    /// Nothing is changed then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then either.
+    fn claim_task(
+        &self,
+        present: &Present,
+        effort: (OnDay, Effort),
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError>;
+
+    /// The reward tracks there are, those that are not on as well.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn tracks(&self) -> Result<Vec<Track>, StoreError>;
+
+    /// How many people have taken each prize, by its track and what it goes by there.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn prizes_taken(&self) -> Result<BTreeMap<(String, String), i32>, StoreError>;
+
+    /// Writes down how many points a user has on a track, and whether they have paid for more of it. Nobody loses that.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_points(
+        &self,
+        user: i32,
+        track: &str,
+        points: i32,
+        has_paid: bool,
+    ) -> Result<(), StoreError>;
+
+    /// Writes down how often a user has done a task of a track.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_times(&self, user: i32, task: (&str, &str), times: Times) -> Result<(), StoreError>;
+
+    /// Gives somebody a prize of a track. `None` when they have had it, or cannot have it. Nothing is changed then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then either.
+    fn claim_prize(
+        &self,
+        present: &Present,
+        prize: (&str, &str),
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError>;
+
+    /// Takes what more of a track costs from somebody and lets them have it, with these points for it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn upgrade_track(
+        &self,
+        user: i32,
+        track: &str,
+        price: &[Booking],
+        points: i32,
+    ) -> Result<Paid, StoreError>;
+
+    /// Gives somebody the photo they have taken and takes what it costs. `None` when they cannot pay for it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn buy_photo(&self, purchase: &Purchase) -> Result<Option<Receipt>, StoreError>;
+
+    /// Shows a photo to everybody and takes what that costs. `None` when whoever took it cannot pay for it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn publish_photo(
+        &self,
+        photo: &Exposure,
+        price: &[Booking],
+    ) -> Result<Option<Vec<Booked>>, StoreError>;
+
+    /// Enters a photo into the competition, unless as many of theirs as this have been since yesterday. Says whether it is
+    /// in it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn enter_photo(&self, photo: &Exposure, most: i32) -> Result<bool, StoreError>;
+
+    /// What somebody has put up for sale and has not been paid for.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn offers_of(&self, user: i32) -> Result<Vec<Offer>, StoreError>;
+
+    /// Everything that is for sale and is looked for, by the cheapest of each sort.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn search_market(
+        &self,
+        search: &Search,
+        care: &MarketCare,
+        now: i64,
+    ) -> Result<Vec<Lot>, StoreError>;
+
+    /// How furniture that looks like this sells, and if it is a poster, how this one does.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn market_stats(&self, sprite: i32, poster: &str, now: i64) -> Result<Stats, StoreError>;
+
+    /// How a collectible sells, which can be bought for so many seconds.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn collectible_stats(&self, name: &str, window: i64, now: i64) -> Result<Stats, StoreError>;
+
+    /// Somebody buys something that is up for sale: it is theirs and they have paid, or neither.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn buy_offer(&self, errand: &Errand) -> Result<Upshot, StoreError>;
+
+    /// Somebody buys the cheapest collectible of a sort, and its seller is paid, or nothing of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn buy_collectible(&self, errand: &CollectibleErrand) -> Result<CollectibleUpshot, StoreError>;
+
+    /// Puts things up for sale, each on its own. Says which offer each of those is that are for sale now.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database is not there. Nothing is for sale then.
+    fn post_offers(&self, posting: &Posting) -> Result<Vec<(i32, i32)>, StoreError>;
+
+    /// Gives somebody back what they had put up for sale, each on its own.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database is not there. Nothing is given back then.
+    fn take_back(&self, user: i32, offers: &[i32]) -> Result<Vec<(i32, Recall)>, StoreError>;
+
+    /// Pays somebody for what they have sold, all of it or nothing. `None` when that cannot be.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn collect_sales(
+        &self,
+        user: i32,
+        offers: &[i32],
+        earned: (Currency, i32),
+    ) -> Result<Option<Booked>, StoreError>;
+
+    /// How many things somebody may still put up for sale, where that costs tokens.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn market_tokens(&self, user: i32) -> Result<i32, StoreError>;
+
+    /// Somebody buys this many tokens for so many credits. Says how many they have now, and what is left of their
+    /// credits unless it cost nothing. `None` when they cannot pay for it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn buy_market_tokens(
+        &self,
+        user: i32,
+        price: i32,
+        batch: i32,
+    ) -> Result<Option<(i32, Option<Booked>)>, StoreError>;
+
+    /// What is offered to somebody alone, the latest first.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn private_offers(&self, user: i32, now: i64) -> Result<Vec<PrivateOffer>, StoreError>;
+
+    /// A copy of a piece of furniture, if there is such a one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn copy(&self, item: i32) -> Result<Option<StoredItem>, StoreError>;
+
+    /// Changes something about a track, at this time in thousandths of a second. Says whether a task is another one from now
+    /// on. What people have done for the one before is forgotten then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn edit_track(&self, edit: &Edit, now: i64) -> Result<bool, StoreError>;
+
+    /// Has what was done for somebody who is away wait for them.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_by(&self, user: i32, achievement: &Achievement, step: Step) -> Result<(), StoreError>;
+
+    /// Notes on how many days in a row somebody has come.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_days(&self, user: i32, days: i32) -> Result<(), StoreError>;
+
     /// Notes that somebody has come in, and from where.
     ///
     /// # Errors
@@ -149,12 +511,12 @@ pub trait Store:
     /// [`StoreError`] when the database does not take it.
     fn is_on_machine(&self, user: i32, machine: &str) -> Result<(), StoreError>;
 
-    /// Notes that somebody has gone.
+    /// Notes that somebody has gone, who was here for this many seconds.
     ///
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn went_out(&self, user: i32, now: i64) -> Result<(), StoreError>;
+    fn went_out(&self, user: i32, seconds: i64, now: i64) -> Result<(), StoreError>;
 
     /// A room, and what this user is to it.
     ///
@@ -266,6 +628,13 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn keep_plant(&self, plant: ItemId, is: Option<Plant>) -> Result<(), StoreError>;
+
+    /// Writes down what everybody has scored in a round of a game.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError>;
 
     /// Which playlists there are, each with the number of the sort of screen, or of the one screen, it is for.
     ///
@@ -513,6 +882,255 @@ pub trait Store:
     ///
     /// [`StoreError`] when it is not done.
     fn redeem_clothing(&self, user: i32, cloth: i32, item: i32) -> Result<bool, StoreError>;
+
+    /// What can be made out of furniture, and on which table.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn recipes(&self) -> Result<Recipes, StoreError>;
+
+    /// What there is to win from the recycler, each with its level.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn recycler_prizes(&self) -> Result<Vec<(i32, Prize)>, StoreError>;
+
+    /// Takes what somebody gives the recycler and gives them a box for it, or nothing of it. `None` when they do not have it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn recycle(&self, exchange: &Exchange) -> Result<Option<Exchanged>, StoreError>;
+
+    /// Opens a box of the recycler that is somebody's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn open_box(&self, gift: i32, user: i32, now: i64) -> Result<Opened, StoreError>;
+
+    /// Every collectible product there is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn collectible_products(&self) -> Result<Vec<Product>, StoreError>;
+
+    /// Everything there is to know to see what somebody has collected.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn collector(&self, user: i32) -> Result<Collector, StoreError>;
+
+    /// Somebody has this score for their collectibles now. Says which is the highest they ever had.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn raise_score(&self, user: i32, score: i32) -> Result<i32, StoreError>;
+
+    /// Somebody comes by collectibles, and, if this is so, by what they stand for as well, or by nothing of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn collect(
+        &self,
+        user: i32,
+        way: &Way,
+        delivers: bool,
+        now: i64,
+    ) -> Result<Option<Gains>, StoreError>;
+
+    /// Which furniture can be made into collectibles.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn relics(&self) -> Result<Vec<Relic>, StoreError>;
+
+    /// Which stamps can be bought.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn stamp_offers(&self) -> Result<Vec<StampOffer>, StoreError>;
+
+    /// Somebody buys so many stamps. `None` when they do not have what those cost, and otherwise what the books say of that
+    /// and how many stamps they have.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn buy_stamps(
+        &self,
+        user: i32,
+        amount: i32,
+        booking: Option<&Booking>,
+    ) -> Result<Option<(Option<Booked>, i32)>, StoreError>;
+
+    /// The first passes all their collectibles on to the second. `None` when they do not have what that costs.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn pass_collectibles_on(
+        &self,
+        users: (i32, i32),
+        booking: Option<&Booking>,
+    ) -> Result<Option<Handover>, StoreError>;
+
+    /// Which looks somebody has as collectibles.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn outfits(&self, user: i32) -> Result<Vec<Outfit>, StoreError>;
+
+    /// The last of them that somebody has put on, though they may look like something else by now.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn outfit(&self, user: i32) -> Result<Option<WornOutfit>, StoreError>;
+
+    /// Somebody who looks like this puts one of them on. `None` when they do not have it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn put_on(
+        &self,
+        user: i32,
+        token: i64,
+        look: (&str, Gender),
+        now: i64,
+    ) -> Result<Option<Outfit>, StoreError>;
+
+    /// The wheel of fortune.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn wheel(&self) -> Result<Wheel, StoreError>;
+
+    /// How often somebody can spin the wheel on this day, where each day begins with `free` times for nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn wheel_balance(&self, user: i32, day: i32, free: i32) -> Result<Balance, StoreError>;
+
+    /// Somebody spins the wheel and gets what is there for it. Nothing when they cannot. Beside it, how often they still can.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down. Then they have not spun.
+    fn spin_wheel(&self, spin: &Spin) -> Result<(Balance, Option<Receipt>), StoreError>;
+
+    /// Somebody has won something at the wheel.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn note_winner(&self, user: i32, winner: &Winner, now: i64) -> Result<(), StoreError>;
+
+    /// Somebody pays to spin the wheel once more. Nothing when they cannot. Beside it, how often they can.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn buy_spin(
+        &self,
+        booking: &Booking,
+        day: i32,
+        free: i32,
+    ) -> Result<(Balance, Option<Booked>), StoreError>;
+
+    /// Has these on the wheel in this order and nothing else, and says how they are known from then on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down. Then the wheel is as it was.
+    fn put_slices(&self, slices: &[Slice]) -> Result<Vec<Slice>, StoreError>;
+
+    /// Every poll there is.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn polls(&self) -> Result<Polls, StoreError>;
+
+    /// Somebody answers a question of a poll, and gets what there is for that once they have answered all of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn answer_poll(
+        &self,
+        user: i32,
+        reply: &Reply,
+        finish: Option<&Finish>,
+    ) -> Result<Option<Earned>, StoreError>;
+
+    /// Somebody does not want to take part in a poll.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn decline_poll(&self, user: i32, poll: i32) -> Result<(), StoreError>;
+
+    /// Whoever comes into this room is asked this poll from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn set_poll(&self, room: i32, poll: i32) -> Result<(), StoreError>;
+
+    /// Every pad of the soundboard, in order.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say, or there are more than there may be.
+    fn sounds(&self) -> Result<Vec<Sound>, StoreError>;
+
+    /// Somebody changes a pad or makes one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn put_sound(&self, staff: i32, draft: &PadDraft) -> Result<PadVerdict, StoreError>;
+
+    /// Somebody wants the pads in this order.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError>;
+
+    /// These may press pads in a room from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError>;
+
+    /// Somebody wants to hear pads this loud, in percent.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn set_sound_volume(&self, user: i32, volume: i32) -> Result<(), StoreError>;
+
+    /// Uses up what something is made of and gives somebody what comes of it, or nothing of it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn make(&self, making: &Making) -> Result<Made, StoreError>;
 
     /// Somebody has an effect from now on, unless they had it, and what it was in is gone.
     ///
@@ -1239,6 +1857,19 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError>;
+
+    /// Puts a paper on something in a room. If a piece of furniture is used up by that, it comes with whose it is, and
+    /// nothing is done unless it is there and theirs. Says whether it is done.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn put_paper(
+        &self,
+        room: i32,
+        paper: (Surface, &str),
+        spent: Option<(i32, i32)>,
+    ) -> Result<bool, StoreError>;
 
     /// Notes how many people there are in a room, which websites like to show.
     ///

@@ -3,8 +3,6 @@
 //! Whoever rents one has no rights in the room, but may put things of theirs in it, and move and use them there. When
 //! the rent is over they have those back. A space knows by its state who rents it, and until when.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use super::Room;
 use super::ledger::Entry;
 use super::rights::Rights;
@@ -12,6 +10,7 @@ use super::visitor::{Client, VisitId};
 use super::wired::Who;
 use crate::floor::Position;
 use crate::furniture::{FloorItem, Item, ItemId, Nature};
+pub(super) use crate::wall_clock::now;
 
 /// The state of a space that nobody rents.
 pub(super) const VACANT: &str = "0:0";
@@ -76,12 +75,6 @@ fn price(name: &str) -> i32 {
         Some(width.wrapping_mul(length).wrapping_mul(10))
     });
     size.unwrap_or(PRICE)
-}
-
-/// How many seconds it is since 1970.
-pub(super) fn now() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
 }
 
 /// Who rents something, if it is a space.

@@ -190,6 +190,10 @@ impl<C: Client> Room<C> {
             self.flash(id);
             return;
         }
+        if matches!(definition.kind.nature, Nature::Clock(_)) {
+            self.start_clock_by_wired(id);
+            return;
+        }
         if definition.kind.conduct == Conduct::SetPace {
             self.turn_dial(id, backwards, true);
             self.happen(Event::new(Cause::Changed, who).with(id).by_wired());

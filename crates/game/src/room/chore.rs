@@ -6,6 +6,7 @@
 use super::Room;
 use super::clock::{Countdown, seconds};
 use super::curios::LOADED;
+use super::goal::Goal;
 use super::intent::Act;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId};
@@ -369,6 +370,9 @@ impl<C: Client> Room<C> {
         let hands_out = &definition.service.hands_out;
         let what = self.chance.pick(hands_out).copied().unwrap_or(0);
         self.give(who, goods, what, None);
+        if goods == Goods::Held {
+            self.strive_as(who, Goal::GrabHandItem);
+        }
         if has_states {
             self.ground.arrangement.set_state(id, WORKING.to_owned());
             self.show_anew(id);

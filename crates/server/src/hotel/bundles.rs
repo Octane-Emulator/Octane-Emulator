@@ -4,7 +4,6 @@ use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, buying};
-use crate::badge;
 use crate::bundle::{ForSale, Sale, Sold, packet};
 use crate::furniture::Sort;
 use crate::purse::Currency;
@@ -218,10 +217,7 @@ impl Hotel {
             "Yahoooo! You've received a badge!",
         );
         for badge in badges {
-            if let Some(guest) = self.guest_mut(id) {
-                guest.gain_badge(badge.into());
-            }
-            self.tell(id, badge::packet::new(badge));
+            self.badge_here(id, badge, "");
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }
     }
