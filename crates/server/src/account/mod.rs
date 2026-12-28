@@ -18,6 +18,7 @@ use crate::friend::FriendList;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
 use crate::purse::Purse;
+use crate::quest::Pursuits;
 use crate::talent::Standing;
 pub use rank::{Allowance, Grant, Rank};
 pub use ranks::Ranks;
@@ -74,6 +75,8 @@ pub struct Account {
     pub progress: Progress,
     /// What they have become by that.
     pub talents: Standing,
+    /// How far they are with quests.
+    pub quests: Pursuits,
     /// Their respects.
     pub respect: Respect,
     /// When they first came to the hotel, in seconds since 1970.

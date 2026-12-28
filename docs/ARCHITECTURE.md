@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 834 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 840 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1003 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1017 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -401,7 +401,7 @@ with a wish is not answered at all, since a client would not have let it be aske
 | A room whose group is gone | cannot be deleted | can be |
 | A room without any floor plan | can be deleted | cannot be: it is not a room to this hotel |
 
-Not here yet: quests and plugins that hear of a new room.
+Not here yet: plugins that hear of a new room.
 
 ## How a room is set
 
@@ -504,8 +504,7 @@ looked for in small letters: a database whose `users` table tells those from cap
 | A new heading | the client is told after the database has it, on its own thread | the same, but others may be told of the heading as number 0 in between |
 | A search that nobody has made lately | that thread waits for the database | the hotel goes on, and the answer comes when it is there |
 
-Not here yet: what the friend bar shows them doing, relationships on a profile,
-and the quests for having friends.
+Not here yet: what the friend bar shows them doing beside achievements and quests, and relationships on a profile.
 
 ## What friends write to each other
 
@@ -532,8 +531,8 @@ mutes does so for what is written to friends, and not for what is said in a room
 | Somebody comes in just as a line is kept for them | either they hear it at once or it is kept | the same, but decided once the line is in its conversation |
 | A line in the log | is written some time later, with others | at once |
 
-Not here yet: pictures of a collection (type 4), which are refused as if nobody had any; reporting a conversation
-(2950); and the quests for writing and inviting.
+Not here yet: pictures of a collection (type 4), which are refused as if nobody had any; and reporting a conversation
+(2950).
 
 ## Money
 
@@ -819,6 +818,39 @@ Not here yet: what is counted for things that are not here themselves, which are
 the filter of a room, paper on walls and floors, respect between people, monster plants, crafting, the recycler, the camera, guides and
 their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
+
+## Quests
+
+A quest is something to do so many times, for a reward. `quest/` has what holds for them and no more: which one of a campaign is next, what
+is open today, what clients are shown. `hotel/quests.rs` is what comes of it. They are read from `quests` when the hotel opens, and how far
+somebody is comes with their account, from `users_quests`.
+
+**Somebody is on one quest at a time**, and only that one counts. A campaign goes on with the first quest they have not completed; what has
+ended is skipped, and what has not started has to be waited for. Those of the day are in no campaign, and start over after midnight in
+Greenwich. Whether the time of a quest is over is looked at when its client asks something and when something counts, and not by a clock.
+
+**A room says what somebody does, and not what for.** It enters an `Entry::Strove` with one of the `Goal`s (`room/goal.rs` in `game`), and
+`Hotel::strive` sees whether they are on a quest for it. What happens outside rooms calls `strive` itself. The database has both names a
+goal goes by, the emulator's and that of official clients. A quest whose goal nobody knows is left out.
+
+**What there is for a quest is given in one transaction** with writing down that it is completed. Members of the club get twice the duckets.
+
+Some of what counts is less than one would think, as in the emulator: talking when somebody else is in the room, be it a command, nothing at
+all or a line that a mute keeps from being heard; using something if that changes it, but not dice; an arrow if it leads to another room,
+and a hopper never; a drink from furniture that gives one to whoever is beside it, and not from a machine one walks up to.
+
+| | The emulator | Here |
+|---|---|---|
+| The reward for a quest | is given beside writing it down, and can be lost without the other | both are done or neither |
+| Somebody who cannot be paid | has completed it | is still on it |
+| How far somebody is cannot be read | they are shown nothing done, and can take nothing | they do not get in, as with the rest of their account |
+| A database without `starts_at` and `ends_at` | has them added by a migration | has quests that are always there |
+
+The packets are held to what the emulator's own manager answers, for people who are at different points. What counts was read from the Java and tested.
+
+Not here yet: the tasks of the day (`DailyTask`), tracks with rewards and the window to change those; what counts for things that are not
+here themselves, which are dancing, waving, respect between people, changing one's motto, looks and badges, habbicons, pictures, and what
+is put down from the builders' club; the boxes and variables of wired for quests; and reading quests again while the hotel is open.
 
 ## Looking after the hotel
 
@@ -1549,8 +1581,7 @@ fence, as those squares count as taken there too; that is so in the emulator. Ri
 and tested, not compared with the emulator's own classes.
 
 Not here yet: breeding and monster plants, which are left alone in the database; what is fed to
-pets and what they retire to; swimming; the quests that come of looking after
-them; toys that only pets can walk on; and buying one, as there is no shop.
+pets and what they retire to; swimming; toys that only pets can walk on; and buying one, as there is no shop.
 
 ## Wired
 

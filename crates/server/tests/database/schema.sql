@@ -1785,3 +1785,38 @@ CREATE TABLE `youtube_playlists` (
   `order` int(11) NOT NULL,
   UNIQUE KEY `item_id` (`item_id`,`playlist_id`,`order`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `quests` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `campaign_code` varchar(64) NOT NULL,
+  `code` varchar(64) NOT NULL,
+  `chain_code` varchar(64) NOT NULL DEFAULT '',
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `goal_type` varchar(32) NOT NULL,
+  `goal_data` varchar(255) NOT NULL DEFAULT '',
+  `goal_count` int(11) NOT NULL DEFAULT 1,
+  `reward_type` int(11) NOT NULL DEFAULT 0,
+  `reward_amount` int(11) NOT NULL DEFAULT 0,
+  `reward_badge` varchar(32) NOT NULL DEFAULT '',
+  `easy` tinyint(1) NOT NULL DEFAULT 1,
+  `daily` tinyint(1) NOT NULL DEFAULT 0,
+  `seasonal_seconds` int(11) NOT NULL DEFAULT 0,
+  `wait_seconds` int(11) NOT NULL DEFAULT 0,
+  `catalog_page_name` varchar(64) NOT NULL DEFAULT '',
+  `image_version` varchar(16) NOT NULL DEFAULT '1',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `starts_at` int(11) NOT NULL DEFAULT 0,
+  `ends_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `campaign_code` (`campaign_code`,`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_quests` (
+  `user_id` int(11) NOT NULL,
+  `quest_id` int(11) NOT NULL,
+  `progress` int(11) NOT NULL DEFAULT 0,
+  `accepted` tinyint(1) NOT NULL DEFAULT 0,
+  `accepted_at` int(11) NOT NULL DEFAULT 0,
+  `completed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`quest_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

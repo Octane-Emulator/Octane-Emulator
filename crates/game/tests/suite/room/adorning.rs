@@ -3,8 +3,8 @@
 use polaris_game::furniture::placing::Limits;
 use polaris_game::furniture::{FloorItem, Item, ItemId};
 use polaris_game::{
-    Adorning, Arrangement, Command, Direction, Entry, Objection, Position, Rights, Room, Settings,
-    VisitId,
+    Adorning, Arrangement, Command, Direction, Entry, Goal, Objection, Position, Rights, Room,
+    Settings, VisitId,
 };
 
 use polaris_runtime::Room as _;
@@ -144,6 +144,8 @@ fn two_people_lock_something_together() {
     room.apply(Command::Adorn(one, THING, vow(true)));
     let names = "1\tuser 1\tuser 2\thd-180-1\thd-180-1\t3-4-2026";
     assert_eq!(kept(&pages), [names]);
+    let locked = [1, 2].map(|user| (user, Goal::CloseLoveLock));
+    assert!(pages.take_goals().ends_with(&locked));
     let told = ["item 5: 1", "heights have changed", "5 is done"];
     assert_eq!(ear.take(), told);
     assert_eq!(other_ear.take(), told);

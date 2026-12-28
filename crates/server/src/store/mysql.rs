@@ -37,6 +37,7 @@ use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table a
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
 use crate::promise::{Kept, Look, Seen, table as promises};
 use crate::purse::{Booking, Verdict, table as money};
+use crate::quest::{self, Completion, Pursuit, Quest, table as quests};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
@@ -214,6 +215,18 @@ impl Store for MySqlStore {
 
     fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError> {
         talents::climb(&mut self.database.conn()?, climb)
+    }
+
+    fn quests(&self) -> Result<Vec<Quest>, StoreError> {
+        quests::all(&mut self.database.conn()?)
+    }
+
+    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
+        quests::keep(&mut self.database.conn()?, user, quest, how)
+    }
+
+    fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError> {
+        quests::complete(&mut self.database.conn()?, done)
     }
 
     fn see_promise(&self, look: &Look) -> Result<Seen, StoreError> {

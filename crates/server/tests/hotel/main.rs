@@ -59,6 +59,8 @@ mod pets;
 mod plants;
 mod promise_memory;
 mod promises;
+mod quest_memory;
+mod quests;
 mod reception;
 mod reception_memory;
 mod regime;

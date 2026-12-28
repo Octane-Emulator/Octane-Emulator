@@ -35,6 +35,7 @@ mod navigator;
 mod pets;
 mod plants;
 mod promises;
+mod quests;
 mod reception;
 mod regime;
 mod renting;

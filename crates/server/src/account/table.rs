@@ -20,6 +20,7 @@ use crate::moderation::records::Sanction;
 use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
 use crate::purse::{Purse, table as money};
+use crate::quest::{Pursuits, table as quests};
 use crate::room::estate::table as estate;
 use crate::store::{Caller, Columns, StoreError};
 use crate::talent::Standing;
@@ -145,6 +146,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
                 row.get_or("online_time", 0)?,
             ),
         )?,
+        quests: quests::of(conn, user)?,
         sanctions: moderation::sanctions(conn, user)?,
     };
     account(&mut row, known).map(Some)
@@ -287,6 +289,7 @@ struct Known {
     /// The groups they are in, and how many they were asked to join.
     guilds: (Vec<i32>, i32),
     progress: Progress,
+    quests: Pursuits,
     /// What was done to them.
     sanctions: Vec<Sanction>,
 }
@@ -304,6 +307,7 @@ fn account(
         clubs: [club, builders],
         guilds: (guilds, invitations),
         progress,
+        quests,
         sanctions,
     }: Known,
 ) -> Result<Account, StoreError> {
@@ -343,6 +347,7 @@ fn account(
         space: (row.get("rent_space_id")?, row.get("rent_space_endtime")?),
         achievement_score: row.get("achievement_score")?,
         progress,
+        quests,
         talents: Standing {
             citizen: row.get("talent_track_citizenship_level")?,
             helper: row.get("talent_track_helpers_level")?,

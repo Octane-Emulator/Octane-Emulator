@@ -87,7 +87,7 @@ impl<C: Client> Room<C> {
         self.set_out(visit, id, Step::Hop(Hop::Before), TAKES_AFTER);
     }
 
-    pub(super) fn is_hopper(&self, id: ItemId) -> bool {
+    pub(in crate::room) fn is_hopper(&self, id: ItemId) -> bool {
         self.teleporter_of(id).is_some_and(Teleporter::is_hopper)
     }
 

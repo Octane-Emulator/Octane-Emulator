@@ -7,6 +7,7 @@ use tracing::error;
 
 use super::command::{Placement, Purpose};
 use super::curios::LOADED;
+use super::goal::Goal;
 use super::intent::Act;
 use super::ledger::Entry;
 use super::letting::VACANT;
@@ -68,6 +69,8 @@ impl<C: Client> Room<C> {
             if let Some(why) = why {
                 self.refuse(visit, why);
             }
+        } else {
+            self.strive(visit, Goal::PlaceFurniture);
         }
     }
 
@@ -224,6 +227,12 @@ impl<C: Client> Room<C> {
         self.moved_from_under(&moving, &moved);
         self.close_area(&moving);
         self.rollers.rest(id);
+        if moving.position != position {
+            self.strive(visit, Goal::MoveFurniture);
+        }
+        if moving.rotation != rotation {
+            self.strive(visit, Goal::RotateFurniture);
+        }
     }
 
     /// Hangs something on a wall somewhere else.
@@ -235,10 +244,14 @@ impl<C: Client> Room<C> {
         let Some(mut item) = self.ground.arrangement.wall_item(id).cloned() else {
             return;
         };
+        let has_moved = item.place != place;
         item.place = place;
         self.tell(packet::wall_item_changed(&item));
         self.ledger.enter(Entry::Changed((&item).into()));
         self.ground.arrangement.hang(item);
+        if has_moved {
+            self.strive(visit, Goal::MoveFurniture);
+        }
     }
 
     /// Takes something out of the room, for its owner.
@@ -455,6 +468,14 @@ impl<C: Client> Room<C> {
 
     /// Somebody uses something, and says which of the things it does.
     pub(super) fn use_at(&mut self, visit: VisitId, id: ItemId, place: i32) {
+        let before = self.condition_of(id);
+        self.use_there(visit, id, place);
+        if before.is_some() && self.condition_of(id) != before {
+            self.strive(visit, Goal::UseFurniture);
+        }
+    }
+
+    fn use_there(&mut self, visit: VisitId, id: ItemId, place: i32) {
         let item = self.ground.arrangement.item(id);
         match item.map(|item| item.definition.kind.nature) {
             Some(Nature::Jukebox) => self.use_jukebox(visit, id, place),

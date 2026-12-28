@@ -373,16 +373,21 @@ impl House {
                 rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
                 favourites: settings.number("hotel.rooms.max.favorite", 30),
             },
-            friends: FriendCare {
-                most: settings.number("hotel.users.max.friends", 300),
-                most_in_club: settings.number("hotel.users.max.friends.hc", 1100),
-                results: settings.number("hotel.messenger.search.maxresults", 0),
-                filters: settings.flag("hotel.wordfilter.messenger", false),
-                keeps_log: settings.flag("save.private.chats", false),
-                tells_achievements: settings.flag("hotel.friendbar.activity.enabled", true)
-                    && settings.flag("hotel.friendbar.activity.achievements", true),
-            },
+            friends: friends(settings),
         }
+    }
+}
+
+fn friends(settings: &Settings) -> FriendCare {
+    let tells = settings.flag("hotel.friendbar.activity.enabled", true);
+    FriendCare {
+        most: settings.number("hotel.users.max.friends", 300),
+        most_in_club: settings.number("hotel.users.max.friends.hc", 1100),
+        results: settings.number("hotel.messenger.search.maxresults", 0),
+        filters: settings.flag("hotel.wordfilter.messenger", false),
+        keeps_log: settings.flag("save.private.chats", false),
+        tells_achievements: tells && settings.flag("hotel.friendbar.activity.achievements", true),
+        tells_quests: tells && settings.flag("hotel.friendbar.activity.quests", true),
     }
 }
 

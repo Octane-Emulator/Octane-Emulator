@@ -81,7 +81,7 @@ fn page(id: i32, layout: &str) -> StoredPage {
 }
 
 /// One of every sort of thing, each under the number of its offer. Of 9 there are two.
-fn shop(tables: &mut Tables) {
+pub(crate) fn shop(tables: &mut Tables) {
     rooms(tables);
     let floor = |id, name, make| called(id, name, Sort::Floor, make);
     tables.catalogue = vec![
@@ -165,7 +165,7 @@ fn shop(tables: &mut Tables) {
 }
 
 /// A hotel in which nobody has to wait before they buy more.
-fn quick() -> House {
+pub(crate) fn quick() -> House {
     House {
         shop: ShopCare {
             pause: 0,
@@ -176,7 +176,7 @@ fn quick() -> House {
     }
 }
 
-async fn buy(client: &mut Client, page: i32, offer: i32, text: &str, amount: i32) {
+pub(crate) async fn buy(client: &mut Client, page: i32, offer: i32, text: &str, amount: i32) {
     // The same is not heard twice within so long.
     tokio::time::sleep(Duration::from_millis(260)).await;
     client

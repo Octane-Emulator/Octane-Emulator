@@ -57,6 +57,7 @@ pub mod navigator;
 pub mod pet;
 pub mod promise;
 pub mod purse;
+pub mod quest;
 pub mod reception;
 pub mod room;
 #[doc(hidden)]

@@ -10,8 +10,8 @@ use polaris_game::room::pet::{
     Words,
 };
 use polaris_game::{
-    Answer, Arrangement, BotRule, Command, Definition, Direction, Ears, Item, ItemId, Licence, Pet,
-    PetId, Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
+    Answer, Arrangement, BotRule, Command, Definition, Direction, Ears, Goal, Item, ItemId,
+    Licence, Pet, PetId, Position, Question, Rights, Room, Settings, Status, VisitId, Voice,
 };
 use polaris_runtime::{Next, Room as _};
 
@@ -536,7 +536,10 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
     assert_eq!(pages.take_pets().0, [PetEntry::Reached(owner, REX)]);
 
     ear.take();
+    pages.take_goals();
     room.apply(Command::PetScratched(REX, 1));
+    let goals = [Goal::LevelPet, Goal::RespectPet].map(|goal| (OWNER.into(), goal));
+    assert_eq!(pages.take_goals(), goals);
     assert_eq!(
         ear.take(),
         [
@@ -850,6 +853,7 @@ fn a_hungry_pet_eats_until_the_bowl_is_empty() {
     // It has found its way there by itself by now, and has had both portions.
     ticks(&mut room, 60);
     pages.take_pets();
+    assert!(pages.take_goals().contains(&(OWNER.into(), Goal::FeedPet)));
     assert_eq!(
         of_pet(&ear)
             .iter()

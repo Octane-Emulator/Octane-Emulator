@@ -20,7 +20,12 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Achievements, with what counts for them, citizens and helpers (`talent/`), and promises on statues (`promise/`). "Achievements" in
+Quests (`quest/`, `hotel/quests.rs`): campaigns, those of a season and of the day. "Quests" in ARCHITECTURE.md says how it works.
+`Hotel::strive(user, goal, now)` is where everything comes together that somebody does, and a room says it by an `Entry::Strove`: whatever is ported
+next calls these where the emulator calls `QuestProgressEvents`. The tasks of the day and the tracks with rewards hear of the same
+goals, so they belong in `strive` as well.
+
+Before that achievements, with what counts for them, citizens and helpers (`talent/`), and promises on statues (`promise/`). "Achievements" in
 ARCHITECTURE.md says how it works and what does not count yet. `Hotel::achieve(user, name, step)` counts what somebody has done, and a
 room says it by an `Entry::Feat`: whatever is ported next calls these where the emulator calls
 `AchievementManager.progressAchievement`. The boxes of wired that give achievements are for whoever does wired.
@@ -127,6 +132,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `achievements.txt`: `POLARIS_ACHIEVEMENTS_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `talents.txt`: the same with `POLARIS_TALENTS_GOLDEN`.
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
+- `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 - `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.
@@ -153,7 +159,9 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, emeralds for collectibles, and
    checking sold clothing for changing one's looks.
-3. What is left: quests, camera, marketplace, crafting and so on.
+3. The tasks of the day, the tracks with rewards, and the window to change those (`DailyTaskManager`, `RewardTrackManager` and
+   `messages/incoming/quests/admin` in the Java).
+4. What is left: camera, marketplace, crafting and so on.
 
 ## Watch out for
 

@@ -17,6 +17,7 @@ use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::navigator::Personal;
 use crate::purse::Purse;
+use crate::quest::Pursuits;
 use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
 use crate::talent::Standing;
 
@@ -59,6 +60,7 @@ pub fn account(id: i32) -> Account {
         space: (0, 0),
         achievement_score: 0,
         progress: Progress::default(),
+        quests: Pursuits::default(),
         talents: Standing::default(),
         respect: Respect::default(),
         joined: 0,

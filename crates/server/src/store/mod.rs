@@ -51,6 +51,7 @@ use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booking, Verdict};
+use crate::quest::{self, Completion, Pursuit, Quest};
 use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
@@ -204,6 +205,28 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn hand_on_promise(&self, item: i32, state: Option<&str>) -> Result<(), StoreError>;
+
+    /// The quests there are.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn quests(&self) -> Result<Vec<Quest>, StoreError>;
+
+    /// Writes down how far a user is with a quest.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError>;
+
+    /// Writes down that somebody has completed a quest, and gives them what there is for it. `None` when they cannot be paid.
+    /// Nothing is changed then.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then either.
+    fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError>;
 
     /// Has what was done for somebody who is away wait for them.
     ///

@@ -112,10 +112,23 @@ pub fn friends(friends: &[Shown<'_>]) -> Vec<Result<Packet, WriteError>> {
 ///
 /// [`WriteError`] when the code of that is too long to send.
 pub fn achieved(friend: i32, badge: &str) -> Result<Packet, WriteError> {
+    does(friend, 1, badge)
+}
+
+/// A friend has completed a quest, which goes by the names of its campaign and its own with a dot between.
+///
+/// # Errors
+///
+/// [`WriteError`] when those are too long to send.
+pub fn completed_quest(friend: i32, quest: &str) -> Result<Packet, WriteError> {
+    does(friend, 2, quest)
+}
+
+fn does(friend: i32, kind: i32, what: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(ACTIVITY);
     packet.write_string(&friend.to_string())?;
-    packet.write_i32(1);
-    packet.write_string(badge)?;
+    packet.write_i32(kind);
+    packet.write_string(what)?;
     Packet::seal(packet)
 }
 

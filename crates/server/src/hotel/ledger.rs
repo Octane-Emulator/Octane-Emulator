@@ -57,6 +57,7 @@ impl Hotel {
             Entry::TouchedPole(visit) => self.explain_pole(visit),
             Entry::Dressed(visit, figure) => self.dressed(visit, figure),
             Entry::Feat(feat) => self.did(&feat),
+            Entry::Strove(user, goal) => self.strive(user, goal, now),
             Entry::PromiseAsked(visit, item, name, wish) => {
                 self.promise_asked(room, (visit, item, name), wish, now);
             }
@@ -203,6 +204,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Objected(..)
         | Entry::KickWars(_)
         | Entry::Feat(_)
+        | Entry::Strove(..)
         | Entry::PromiseAsked(..)
         | Entry::Skated(..)
         | Entry::Unwrapped(..)

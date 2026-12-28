@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**335 of 719** headers a client may send are read.
+**344 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -27,7 +27,7 @@ for, such as wired, games and what happens by the clock.
 | catalog/marketplace | 0 | 17 | BuyItem, BuyMarketplaceTokens, BuyNftMarketplaceOffer, CancelAllOwnItems, ClearOwnHistory, GetPrivateMarketplaceOffers and 11 more |
 | catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
 | hotelview | 1 | 14 | GetIsBadgeRequestFulfilled, HotelViewClaimBadge, HotelViewData, HotelViewLandingRequest, HotelViewLandingResetVotes, HotelViewLandingSave and 7 more |
-| quests | 0 | 14 | AcceptQuest, ActivateQuest, CancelDailyQuest, ClaimDailyTask, ClaimRewardTrackPrize, GetDailyQuest and 8 more |
+| quests | 9 | 14 | ClaimDailyTask, ClaimRewardTrackPrize, GetDailyTasks, GetRewardTracks, PurchaseRewardTrackPremium |
 | guilds/forums | 12 | 12 |  |
 | guides | 0 | 11 | GuideCancelHelpRequest, GuideCloseHelpRequest, GuideHandleHelpRequest, GuideInviteUser, GuideRecommendHelper, GuideReportHelper and 5 more |
 | inventory | 5 | 10 | RequestInventoryBadgeDelete, RequestInventoryBadges, RequestInventoryItemsDelete, UnseenResetCategory, UnseenResetItems |

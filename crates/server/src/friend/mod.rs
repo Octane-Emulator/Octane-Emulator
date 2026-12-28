@@ -33,6 +33,10 @@ const HEADING_LENGTH: usize = 25;
 
 /// What holds for friends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a setting of its own"
+)]
 pub struct FriendCare {
     /// How many somebody may have.
     pub most: i32,
@@ -46,6 +50,8 @@ pub struct FriendCare {
     pub keeps_log: bool,
     /// Whether they hear of what each other achieve.
     pub tells_achievements: bool,
+    /// Whether they hear of the quests each other complete.
+    pub tells_quests: bool,
 }
 
 /// A friend, as somebody has them in their list.

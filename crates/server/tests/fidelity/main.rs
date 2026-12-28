@@ -36,6 +36,7 @@ mod navigator;
 mod notes;
 mod pets;
 mod promises;
+mod quests;
 mod regime;
 mod settings;
 mod talents;

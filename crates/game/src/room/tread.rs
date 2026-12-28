@@ -1,5 +1,6 @@
 //! What comes of stepping onto furniture and off it: plates go down, pools have people swim.
 
+use super::goal::Goal;
 use super::visitor::Client;
 use super::wired::{Cause, Event, Who};
 use super::{Room, packet};
@@ -7,6 +8,9 @@ use crate::floor::Position;
 use crate::furniture::{Arrangement, Conduct, FloorItem, Gate, Goods, ItemId, Nature, Tread};
 use crate::room::profile::Gender;
 use crate::walking::Status;
+
+/// The effect that somebody has who swims.
+const SWIMS: i32 = 29;
 
 /// The effect somebody comes to have who steps off something, which is that of what lies under it. `None` when
 /// nothing changes: it has no effect on them, or both have the same on men or on women.
@@ -121,6 +125,9 @@ impl<C: Client> Room<C> {
         let effect = gender.map_or(0, |gender| definition.service.effect_on(gender));
         if effect > 0 && !is_machine && self.effect_of(who) != effect {
             self.give(who, Goods::Effect, effect, None);
+            if effect == SWIMS {
+                self.strive_as(who, Goal::Swim);
+            }
         }
         if is_water {
             self.swim(who, true);

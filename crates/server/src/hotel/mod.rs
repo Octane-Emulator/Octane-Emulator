@@ -48,6 +48,7 @@ mod notes;
 mod parcels;
 mod pets;
 mod promises;
+mod quests;
 mod reception;
 mod regime;
 mod renting;
@@ -99,6 +100,7 @@ use crate::music::Songs;
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
 use crate::purse::Verdict;
+use crate::quest::Quests;
 use crate::reception::Enquiry;
 use crate::room::door::PasswordTries;
 use crate::room::estate::Founding;
@@ -284,10 +286,8 @@ pub enum Message {
     RoomFounded {
         /// The connection of whoever wants it.
         id: ConnectionId,
-        /// What became of it.
-        founding: Result<Founding, StoreError>,
-        /// How many rooms they may have.
-        most: i32,
+        /// What became of it, and how many rooms they may have.
+        founding: (Result<Founding, StoreError>, i32),
     },
     /// A room has been deleted, if it could be, and what was in it is back with its owners.
     RoomDeleted {
@@ -544,6 +544,8 @@ pub struct Hotel {
     achievements: Achievements,
     /// What people become by that.
     talents: Talents,
+    /// The quests there are.
+    quests: Arc<Quests>,
     /// For how many seconds people have skated since that last counted for this.
     skated: HashMap<(i32, &'static str), i32>,
     /// When it is next counted how long everybody has been here.
@@ -689,6 +691,7 @@ impl Hotel {
                 &knowledge.achievements,
                 &knowledge.catalogue,
             ),
+            quests: Arc::new(knowledge.quests),
             catalogue: Arc::new(knowledge.catalogue),
             songs: Arc::new(knowledge.songs),
             playlists: Arc::default(),
@@ -854,7 +857,7 @@ impl Hotel {
                 self.meeting_place_found(id, is_told, room);
             }
             Message::RoomsCounted { id, count, most } => self.rooms_counted(id, count, most),
-            Message::RoomFounded { id, founding, most } => self.room_founded(id, founding, most),
+            Message::RoomFounded { id, founding } => self.room_founded(id, founding, now),
             Message::RoomDeleted { room, cleared } => self.room_deleted(room, cleared, now),
             Message::RoomChanged {
                 id,
@@ -987,11 +990,8 @@ impl Hotel {
     }
 
     fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
-        let may_ask = self
-            .sessions
-            .get_mut(&id)
-            .is_some_and(|session| session.may_ask(header, now.instant));
-        if !may_ask {
+        let session = self.sessions.get_mut(&id);
+        if session.is_none_or(|session| !session.may_ask(header, now.instant)) {
             return;
         }
         let Some(request) = understand(id, header, body) else {
@@ -1076,6 +1076,7 @@ impl Hotel {
             Request::Forum(request) => self.see_to_forums(id, request, now),
             Request::Talent(request) => self.see_to_talents(id, &request, now),
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
+            Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),
             Request::Moderation(request) => self.look_after(id, request, now),
             Request::Housekeeping(request) => self.keep_house(id, request, now),

@@ -15,6 +15,7 @@ mod feats;
 mod football;
 mod games;
 mod gates;
+mod goals;
 mod heavy;
 mod honours;
 mod hoppers;

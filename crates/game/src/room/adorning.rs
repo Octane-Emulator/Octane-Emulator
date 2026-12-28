@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::Room;
+use super::goal::Goal;
 use super::ledger::Entry;
 use super::packet as room_packet;
 use super::promising::PromiseWish;
@@ -453,6 +454,9 @@ impl<C: Client> Room<C> {
         self.adorn_with(id, state.join("\t"));
         for visit in pair {
             self.tell_one(visit, room_packet::lock_is_done(id));
+        }
+        for visit in pair {
+            self.strive(visit, Goal::CloseLoveLock);
         }
     }
 }

@@ -15,6 +15,7 @@ use crate::moderation::{Manual, Ticket};
 use crate::music::Songs;
 use crate::navigator::Directory;
 use crate::pet::Fauna;
+use crate::quest::Quests;
 use crate::shop::Assortment;
 use crate::store::{Store, StoreError};
 use crate::talent::StoredLevel;
@@ -32,6 +33,8 @@ pub struct Knowledge {
     pub achievements: Achievements,
     /// What people become by that.
     pub talents: Vec<StoredLevel>,
+    /// The quests there are.
+    pub quests: Quests,
     /// The words it does not want to read.
     pub words: Vec<Word>,
     /// The speech bubbles it has listed.
@@ -69,6 +72,7 @@ impl Knowledge {
             clothing: store.clothing()?.into_iter().collect(),
             achievements: store.achievements()?.into_iter().collect(),
             talents: store.talents()?,
+            quests: store.quests()?.into_iter().collect(),
             words: store.words()?,
             bubbles: store.bubbles()?,
             texts: Texts(store.texts()?),

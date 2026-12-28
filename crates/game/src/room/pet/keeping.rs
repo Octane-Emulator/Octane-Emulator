@@ -9,6 +9,7 @@ use super::{Lodging, Looks, Pet, PetEntry, PetId, Species, Vocal};
 use crate::floor::{Direction, Position, Tile};
 use crate::furniture::Rule;
 use crate::room::feat::Step;
+use crate::room::goal::Goal;
 use crate::room::intent::Act;
 use crate::room::ledger::Entry;
 use crate::room::rights::{Licence, Rights};
@@ -268,6 +269,7 @@ impl<C: Client> Room<C> {
         if let Some(companion) = self.companion(id) {
             let pet = &companion.pet;
             self.tell(pet_packet::scratched(pet));
+            self.strive_for(by, Goal::RespectPet);
             self.feat(by, "PetRespectGiver", Step::By(1));
             self.feat_if_here(pet.owner.id, "PetRespectReceiver", 1);
             let giver = match pet.species.number {

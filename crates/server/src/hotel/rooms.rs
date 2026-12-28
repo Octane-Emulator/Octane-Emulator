@@ -151,7 +151,7 @@ pub(super) struct Visit {
 #[derive(Debug)]
 pub(super) struct OpenRoom {
     /// How many visits it has.
-    crowd: i32,
+    pub(super) crowd: i32,
     /// Who has rung its bell and is not answered yet.
     pub(super) ringers: Vec<i32>,
     /// How it is set, and how many have liked it.

@@ -61,12 +61,18 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Ask who is looked up before something counts.** The emulator gives some achievements to a user it has to find in the hotel first, and
   others to a number, which waits for them. The names say nothing of which it is; the call does.
 
+- **A file that says when something is counted is better than its name.** "Find a hand item" is not counted for a machine that hands out
+  drinks, and "use a teleporter" not for an arrow in the same room. Search for every place that names the goal, and test those that
+  do not count too.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes
   about ten minutes, and the next piece can be begun meanwhile. Push when both are through.
 - **Clippy is not all of it.** A public doc comment that links to something private only fails in the documentation step
   of `check.sh`.
+- **Name a setting where it is read.** A test looks for `settings.flag("…")` and its like in the source and holds `example/config.ini` to it. A
+  helper that is given the name hides it.
 - **Format before editing by script.** `cargo fmt` moves lines, and a replacement that looks for the old ones stops halfway. Look
   at what was changed before going on.
 - **Golden files are the owner's to upload.** Make the answers with the emulator's classes, keep them elsewhere, and hand

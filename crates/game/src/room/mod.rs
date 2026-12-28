@@ -51,6 +51,7 @@ mod furnishing;
 mod games;
 mod gate;
 mod gift;
+mod goal;
 mod ground;
 mod group;
 mod handing;
@@ -101,6 +102,7 @@ pub use curios::Endowment;
 pub use dimming::Dimming;
 pub use feat::{Feat, FeatRules, Step};
 pub use games::{BanzaiRules, FreezeRules, Results, Score};
+pub use goal::Goal;
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
@@ -440,6 +442,14 @@ impl<C: Client> Room<C> {
             Cause::Entered,
             Some(Who::Visitor(arrival.visit)),
         ));
+        if user != self.settings.owner.id {
+            self.strive_for(user, Goal::VisitRoom);
+        }
+        if let Some((by, _)) = landing
+            && !self.is_hopper(by)
+        {
+            self.strive_for(user, Goal::UseTeleporter);
+        }
     }
 
     /// Where people come in, how high they stand there, and which way they face.

@@ -8,10 +8,11 @@ use std::time::{Duration, Instant};
 
 use polaris_game::{Command, Feat, Step};
 use polaris_net::ConnectionId;
+use polaris_protocol::{Packet, WriteError};
 
 use super::entrance::key;
 use super::talents::Climbed;
-use super::{Hotel, Message, Moment, promises};
+use super::{Hotel, Message, Moment, promises, quests};
 use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Advance, Badge, Due, packet};
 use crate::friend::packet as friend_packet;
@@ -36,6 +37,8 @@ pub enum News {
     Climbed(Climbed),
     /// Something is known of what somebody has promised.
     Promise(promises::News),
+    /// Somebody was to be rewarded for a quest.
+    Quest(quests::Completed),
 }
 
 /// Somebody was to get further.
@@ -163,6 +166,7 @@ impl Hotel {
             News::Achieved(achieved) => self.achieved(achieved, now),
             News::Climbed(climbed) => self.climbed(climbed, now),
             News::Promise(news) => self.promises_moved(news, now),
+            News::Quest(completed) => self.quest_completed(completed, now),
         }
     }
 
@@ -234,7 +238,9 @@ impl Hotel {
         for level in &advance.levels {
             self.tell(id, packet::reached(achievement, level, badge));
         }
-        self.tell_friends_of_badge(id, &badge.code);
+        self.tell_friends_of(id, self.house.friends.tells_achievements, |user| {
+            friend_packet::achieved(user, &badge.code)
+        });
         if let Some((room, visit)) = stay {
             let wears = (!badge.worn.is_empty()).then(|| packet::worn(user, &badge.worn));
             let wears = wears.and_then(|packet| match packet {
@@ -248,14 +254,19 @@ impl Hotel {
         }
     }
 
-    /// Tells the friends of somebody who are here what they have achieved, unless they do not let it be known that they
-    /// are here themselves.
-    fn tell_friends_of_badge(&self, id: ConnectionId, badge: &str) {
+    /// Tells the friends of somebody who are here what they have done, if they hear of that in this hotel, unless they do
+    /// not let it be known that they are here themselves.
+    pub(super) fn tell_friends_of(
+        &self,
+        id: ConnectionId,
+        is_told: bool,
+        what: impl Fn(i32) -> Result<Packet, WriteError>,
+    ) {
         let Some(guest) = self.guest(id) else {
             return;
         };
         let account = &guest.account;
-        if !self.house.friends.tells_achievements || account.preferences.privacy.hides_online {
+        if !is_told || account.preferences.privacy.hides_online {
             return;
         }
         let user = account.id;
@@ -270,7 +281,7 @@ impl Hotel {
                     && !chat.blocked.contains(&user)
             });
             if hears {
-                self.tell(at, friend_packet::achieved(user, badge));
+                self.tell(at, what(user));
             }
         }
     }

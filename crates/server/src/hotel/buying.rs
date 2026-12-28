@@ -6,9 +6,9 @@
 use std::hash::{BuildHasher, RandomState};
 use std::time::{Duration, Instant};
 
-use polaris_game::Step;
 use polaris_game::room::pet::packet as pet_packet;
 use polaris_game::room::pet::packet::NameFault;
+use polaris_game::{Goal, Step};
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
@@ -19,7 +19,7 @@ use crate::bot::packet as bot_packet;
 use crate::command::packet::{alert, closing};
 use crate::date::DateFormat;
 use crate::furniture::packet::{BADGE, BOT, FURNITURE, PET, out_of_date, things_are_new};
-use crate::furniture::{Article, Make};
+use crate::furniture::{Article, Make, Sort};
 use crate::pet::packet as breeds;
 use crate::purse::Currency;
 use crate::session::Wish;
@@ -595,6 +595,14 @@ impl Hotel {
         let refusal = match outcome {
             Ok(Outcome::Done(receipt)) => {
                 self.hand_over(order, *receipt, now);
+                let sold = self.shop.offer(Wing::Normal, order.offer);
+                let has_furniture = sold.is_some_and(|sold| {
+                    self.articles_of(sold)
+                        .any(|one| matches!(one.sort, Sort::Floor | Sort::Wall))
+                });
+                if has_furniture {
+                    self.strive(order.user, Goal::BuyFurniture, now);
+                }
                 return true;
             }
             Ok(Outcome::Refused(refusal)) => refusal,

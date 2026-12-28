@@ -7,7 +7,7 @@ What of the Polaris emulator is here, and what is not. The reference is its `dev
 ## In short
 
 The core is finished, and so is most of what happens in a room and of what is around the rooms: friends, money, the
-shop, trading, guilds and moderation. The rest of wired and of games, and quests, are still to be done. It is
+shop, trading, guilds and moderation. The rest of wired and of games, and what is around quests, are still to be done. It is
 a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
@@ -19,7 +19,7 @@ a hotel to try things out in, and not one to open.
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2061 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2081 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -48,7 +48,7 @@ There are 2061 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | reporting photos |
 | 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates | the boxes of wired for games |
 | 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |
-| ⬜ | Quests, reward tracks | | |
+| 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | tasks of the day, tracks with rewards, what counts for things that are not here yet |
 | ⬜ | Camera, crafting, collectibles, soundboard, polls and the rest | | |
 
 ## Wired
@@ -85,7 +85,7 @@ Still to come, in this order:
 ## What comes next
 
 1. The rest of wired, as above
-2. The rest of achievements, quests, camera, marketplace, crafting and what else there is
+2. Tasks of the day and tracks with rewards, camera, marketplace, crafting and what else there is
 
 ## More
 

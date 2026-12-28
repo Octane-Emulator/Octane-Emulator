@@ -1,7 +1,7 @@
 //! What people say, and whom they do not want to hear.
 
 use polaris_game::room::packet::{Ignoring, ignoring};
-use polaris_game::{Command, Echoes, Emotion, Line, Rights, Talker, Voice};
+use polaris_game::{Command, Echoes, Emotion, Goal, Line, Rights, Talker, Voice};
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -75,6 +75,15 @@ impl Hotel {
             self.write_down_said(entry);
             return;
         }
+        // Whoever is in too much of a hurry has said nothing at all.
+        if !self.has_paused(id, now) {
+            self.write_down_said(entry);
+            return;
+        }
+        // It counts when somebody is there to hear it, whatever becomes of it.
+        if self.open.get(&room).is_some_and(|open| open.crowd > 1) {
+            self.strive(entry.from, Goal::Talk, now);
+        }
         if self.is_hushed(id) {
             self.write_down_said(entry);
             self.act(id, Command::SayNothing);
@@ -89,7 +98,7 @@ impl Hotel {
         }
 
         let verdict = self.pace(id, wording.text.is_empty(), now);
-        if verdict == Some(Verdict::Said)
+        if verdict == Verdict::Said
             && !matches!(voice, Voice::Whisper(_))
             && let Some(typed) = Typed::read(&entry.text)
             && let Some(instruction) = self.vocabulary.meaning(typed.word())
@@ -111,9 +120,8 @@ impl Hotel {
             stirs,
         };
         match verdict {
-            Some(Verdict::Said) => self.act(id, |visit| Command::Say(visit, Box::new(line))),
-            Some(Verdict::Dropped | Verdict::Muted(_)) => self.act(id, Command::SayNothing),
-            None => {}
+            Verdict::Said => self.act(id, |visit| Command::Say(visit, Box::new(line))),
+            Verdict::Dropped | Verdict::Muted(_) => self.act(id, Command::SayNothing),
         }
     }
 
@@ -200,16 +208,29 @@ impl Hotel {
         }
     }
 
+    /// Whether somebody has waited after their last line, as they have to. If they have, this one counts.
+    fn has_paused(&mut self, id: ConnectionId, now: Moment) -> bool {
+        let session = self.sessions.get_mut(&id);
+        let guest = session.and_then(Session::guest);
+        guest.is_some_and(|guest| {
+            let rules = &self.house.chat.flood;
+            guest.pace.has_paused(rules, now.instant)
+        })
+    }
+
     /// What becomes of a line, given how much somebody has been saying. They are muted for it if it
-    /// is too much. `None` when they have not even waited, and the room is to take no notice.
-    fn pace(&mut self, id: ConnectionId, is_empty: bool, now: Moment) -> Option<Verdict> {
-        let session = self.sessions.get_mut(&id)?;
-        let guest = session.guest()?;
+    /// is too much.
+    fn pace(&mut self, id: ConnectionId, is_empty: bool, now: Moment) -> Verdict {
+        let Some(session) = self.sessions.get_mut(&id) else {
+            return Verdict::Dropped;
+        };
+        let Some(guest) = session.guest() else {
+            return Verdict::Dropped;
+        };
         let rules = &self.house.chat.flood;
-        if !guest.pace.has_paused(rules, now.instant) {
-            return None;
-        }
-        let stay = *guest.stay()?;
+        let Some(stay) = guest.stay().copied() else {
+            return Verdict::Dropped;
+        };
         let verdict = if is_empty {
             Verdict::Dropped
         } else if guest.account.rank.holds(NEVER_FLOODS) {
@@ -222,7 +243,7 @@ impl Hotel {
         if let Verdict::Muted(seconds) = verdict {
             mute(session, &self.desk, seconds, now);
         }
-        Some(verdict)
+        verdict
     }
 
     /// Whoever in a room is called this, however it is written.

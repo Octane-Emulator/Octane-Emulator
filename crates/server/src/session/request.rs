@@ -25,6 +25,7 @@ use super::money::MoneyRequest;
 use super::music::MusicRequest;
 use super::navigator::{self, NavigatorRequest};
 use super::promises;
+use super::quests::QuestRequest;
 use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
@@ -291,6 +292,8 @@ pub enum Request {
     Talent(TalentRequest),
     /// It wants something with the promise on a statue.
     Promise(ItemId, PromiseWish),
+    /// Something about quests.
+    Quest(QuestRequest),
     /// Something of the clubs.
     Club(ClubRequest),
     /// Something about money.
@@ -430,6 +433,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = TalentRequest::read(header, body)? {
         return Ok(Some(Request::Talent(request)));
+    }
+    if let Some(request) = QuestRequest::read(header, body)? {
+        return Ok(Some(Request::Quest(request)));
     }
     if let Some(names) = activity::read(header, body)? {
         return Ok(Some(Request::Did(names)));

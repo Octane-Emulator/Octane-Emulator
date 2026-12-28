@@ -105,7 +105,7 @@ impl Pages {
 impl Ledger for Pages {
     fn enter(&self, entry: Entry) {
         // What counts for somebody has tests of its own.
-        if !matches!(entry, Entry::Feat(_)) {
+        if !matches!(entry, Entry::Feat(_) | Entry::Strove(..)) {
             self.0.lock().unwrap().push(entry);
         }
     }

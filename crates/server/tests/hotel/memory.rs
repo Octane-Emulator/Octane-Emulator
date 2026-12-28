@@ -43,6 +43,7 @@ use polaris_server::navigator::{
 use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
 use polaris_server::promise::{Kept, Look, Seen};
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
+use polaris_server::quest::{self, Completion, Pursuit, Quest};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing};
@@ -60,6 +61,7 @@ use polaris_session::Ticket;
 
 use crate::achievement_memory::Achieved;
 use crate::promise_memory::Promises;
+use crate::quest_memory::Kept as KeptQuests;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
 #[derive(Debug, Default)]
@@ -71,6 +73,7 @@ pub(crate) struct Memory {
 pub(crate) struct Tables {
     /// What there is to achieve, and who has.
     pub(crate) promises: Promises,
+    pub(crate) quests: KeptQuests,
     pub(crate) achieved: Achieved,
     /// What web pages ask about.
     pub(crate) reception: crate::reception_memory::Desk,
@@ -388,7 +391,7 @@ impl Tables {
         }
     }
 
-    fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
+    pub(crate) fn book_money(&mut self, bookings: &[Booking]) -> Verdict {
         let mut lines = Vec::new();
         let before = self.money.clone();
         for (index, booking) in bookings.iter().enumerate() {
@@ -588,6 +591,19 @@ impl Store for Memory {
 
     fn talents(&self) -> Result<Vec<StoredLevel>, StoreError> {
         Ok(self.tables()?.achieved.talents.clone())
+    }
+
+    fn quests(&self) -> Result<Vec<Quest>, StoreError> {
+        Ok(self.tables()?.quests.all.clone())
+    }
+
+    fn keep_quest(&self, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
+        self.tables()?.quests.pursuits.insert((user, quest), how);
+        Ok(())
+    }
+
+    fn complete_quest(&self, done: &Completion) -> Result<Option<quest::Rewards>, StoreError> {
+        Ok(self.tables()?.complete_quest(done))
     }
 
     fn see_promise(&self, look: &Look) -> Result<Seen, StoreError> {

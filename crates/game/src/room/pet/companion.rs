@@ -11,6 +11,7 @@ use crate::room::adorning::Objection;
 use crate::room::bearing::Bearing;
 use crate::room::chance::Chance;
 use crate::room::clock::Countdown;
+use crate::room::goal::Goal;
 use crate::room::ground::Ground;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::{Room, Who};
@@ -410,8 +411,10 @@ impl<C: Client> Room<C> {
                 self.ledger.enter(Entry::Pet(PetEntry::Grew(lodging)));
                 self.feat_if_here(pet.owner.id, "PetLevelUp", 1);
                 self.feat_of_dwarf(pet, "GnomeLevelUp", "LeprechaunLevelUp", 1);
+                self.strive_for(pet.owner.id, Goal::LevelPet);
             }
             News::Fed(amount) => {
+                self.strive_for(pet.owner.id, Goal::FeedPet);
                 if !self.feat_of_dwarf(pet, "GnomeFeeding", "LeprechaunFeeding", amount) {
                     self.feat_if_here(pet.owner.id, "PetFeeding", amount);
                 }
