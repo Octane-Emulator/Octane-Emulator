@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1191 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1203 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -845,6 +845,29 @@ What is read from the tables, every packet, what thousands of answers leave in t
 asked one thing after another. The commands were read from the Java and tested over a real connection.
 
 Not here yet: reading polls again over RCON. Nobody has tried it in a real client.
+
+## The wheel of fortune
+
+A window in which somebody spins a wheel: `wheel.free_spins_per_day` times for nothing each day (of UTC), and otherwise with spins they have won, or bought for `wheel.spin_cost`. [`wheel/`](../crates/server/src/wheel/mod.rs) has
+what is on it and what each slice gives, and [`hotel/wheel.rs`](../crates/server/src/hotel/wheel.rs) what is done with it. Those for nothing go first, and are not kept until the next day. Of the others somebody keeps 10,000 at most.
+A slice gives credits, another currency, furniture, a badge, more spins or nothing, and the wheel stops at it as often as it weighs beside the others. The last fifty who have spun are shown to everybody, whatever they got.
+
+Whoever has `acc_wheeladmin` changes what is on it. What they take off stays in `wheel_prizes`, with `enabled` 0. They can do so with `wheel.enabled` at 0 as well, when nobody can spin.
+
+How often somebody can spin is in the database alone and looked up each time, so whatever a website writes there counts at once.
+
+| | The emulator | Here |
+|---|---|---|
+| A spin and what it gives | are written down one after the other | are one transaction: what cannot be written down has not been spun for |
+| A new wheel of which one slice cannot be written down | has the others | is not there, and the old one stays |
+| How often somebody can spin | is kept in memory until they leave | is looked up |
+| A slice that gives points of currency -1 | gives credits, and the client hears of 0 of a currency -1 | gives credits, and the client hears of those |
+| How many have a badge that is written in other letters somewhere | leaves them out | counts them |
+
+Every request, all that comes of it for the client, and what thousands of them leave in the database are held to the emulator's own classes, with their wallets and inventories, in both structures of the database. By which slice
+the wheel stops is up to chance there: it was read from the Java and tested by itself.
+
+Not here yet: giving spins and reading the slices again over RCON. Nobody has tried it in a real client.
 
 ## Rooms for sale
 

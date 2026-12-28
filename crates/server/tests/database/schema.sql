@@ -2194,3 +2194,34 @@ CREATE TABLE `polls` (
   `reward_badge` varchar(10) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `wheel_prizes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `type` varchar(16) NOT NULL DEFAULT 'nothing',
+  `value` varchar(64) NOT NULL DEFAULT '',
+  `amount` int(11) NOT NULL DEFAULT 1,
+  `points_type` int(11) NOT NULL DEFAULT 5,
+  `weight` int(11) NOT NULL DEFAULT 1,
+  `label` varchar(64) NOT NULL DEFAULT '',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `wheel_recent_wins` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `username` varchar(64) NOT NULL DEFAULT '',
+  `look` varchar(255) NOT NULL DEFAULT '',
+  `prize_label` varchar(64) NOT NULL DEFAULT '',
+  `won_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `wheel_user_state` (
+  `user_id` int(11) NOT NULL,
+  `free_spins` int(11) NOT NULL DEFAULT 0,
+  `extra_spins` int(11) NOT NULL DEFAULT 0,
+  `last_reset` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;

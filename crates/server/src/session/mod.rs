@@ -37,6 +37,7 @@ mod soundboard;
 mod talents;
 mod tracks;
 mod trade;
+mod wheel;
 mod wired;
 
 use std::collections::{HashMap, HashSet};
@@ -82,6 +83,7 @@ pub use soundboard::SoundRequest;
 pub use talents::TalentRequest;
 pub use tracks::TrackRequest;
 pub use trade::TradeRequest;
+pub use wheel::WheelRequest;
 pub use wired::WiredRequest;
 
 use crate::account::Account;

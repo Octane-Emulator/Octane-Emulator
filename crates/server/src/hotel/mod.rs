@@ -73,6 +73,7 @@ mod tickets;
 mod tracks;
 mod trade;
 mod voucher;
+mod wheel;
 mod wired;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -133,6 +134,7 @@ use crate::task::Tasks;
 use crate::track::Tracks;
 use crate::trade::Trade;
 use crate::voucher::Tries;
+use crate::wheel::Wheel;
 pub use belongings::Belongings;
 pub use command::Trader;
 pub use estate::Cleared;
@@ -641,6 +643,8 @@ pub struct Hotel {
     workshop: Workshop,
     /// What there is to win from the recycler.
     prizes: Prizes,
+    /// The wheel of fortune.
+    wheel: Wheel,
     /// The polls there are.
     polls: Polls,
     /// The pads of the soundboard, and who has to wait before they press another.
@@ -736,6 +740,7 @@ impl Hotel {
             tracks: knowledge.tracks,
             workshop: Workshop::new(knowledge.recipes, &knowledge.catalogue),
             prizes: Prizes::new(knowledge.prizes, &knowledge.catalogue),
+            wheel: knowledge.wheel,
             polls: knowledge.polls,
             soundboard: Soundboard::new(knowledge.sounds),
             recycles_at: HashMap::new(),
@@ -1037,10 +1042,20 @@ impl Hotel {
         }
     }
 
+    /// What a client asks, if it may ask that again by now.
+    fn asked(
+        &mut self,
+        id: ConnectionId,
+        header: Header,
+        body: &[u8],
+        now: Moment,
+    ) -> Option<Request> {
+        let may_ask = self.sessions.get_mut(&id)?.may_ask(header, now.instant);
+        may_ask.then(|| understand(id, header, body)).flatten()
+    }
+
     fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
-        let session = self.sessions.get_mut(&id);
-        let may_ask = session.is_some_and(|session| session.may_ask(header, now.instant));
-        let Some(request) = may_ask.then(|| understand(id, header, body)).flatten() else {
+        let Some(request) = self.asked(id, header, body, now) else {
             return;
         };
         match request {
@@ -1121,6 +1136,7 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Wheel(request) => self.use_wheel(id, request, now),
             Request::Poll(request) => self.use_polls(id, request),
             Request::Sound(request) => self.use_soundboard(id, request, now),
             Request::Market(request) => self.use_market(id, request, now),

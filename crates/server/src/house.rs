@@ -46,6 +46,7 @@ use crate::shop::{Discount, ShopCare};
 use crate::soundboard::{FolderCare, LONGEST_PAUSE};
 use crate::trade::TradeCare;
 use crate::video::YouTube;
+use crate::wheel::WheelCare;
 use crate::wired::WiredCare;
 
 /// The settings, by their names. One that is missing or cannot be read has its default.
@@ -278,6 +279,8 @@ pub struct House {
     pub money: MoneyCare,
     /// How its shop is run.
     pub shop: ShopCare,
+    /// How the wheel of fortune is run.
+    pub wheel: WheelCare,
     /// How the recycler is run.
     pub recycler: RecyclerCare,
     /// Where sounds for the soundboard are found.
@@ -325,6 +328,7 @@ impl House {
             has_talents: settings.flag("hotel.talenttrack.enabled", false),
             trading_is_earned: trading_is_earned(settings),
             shop: shop(settings),
+            wheel: wheel(settings),
             recycler: recycler(settings),
             sounds: sounds(settings),
             guilds: guilds(settings),
@@ -643,6 +647,15 @@ fn sounds(settings: &Settings) -> FolderCare {
         pause: settings
             .number("soundboard.sync.cooldown.seconds", 0)
             .clamp(0, LONGEST_PAUSE),
+    }
+}
+
+fn wheel(settings: &Settings) -> WheelCare {
+    WheelCare {
+        is_on: settings.flag("wheel.enabled", true),
+        free: settings.number("wheel.free_spins_per_day", 1),
+        costs: settings.number("wheel.spin_cost", 50),
+        currency: Currency::new(settings.number("wheel.spin_cost_type", 5)),
     }
 }
 

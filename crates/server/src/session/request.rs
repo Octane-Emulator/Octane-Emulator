@@ -37,6 +37,7 @@ use super::soundboard::{self, SoundRequest};
 use super::talents::{self, TalentRequest};
 use super::tracks::{self, TrackRequest};
 use super::trade::TradeRequest;
+use super::wheel::{self, WheelRequest};
 use super::wired::{self, WiredRequest};
 use crate::chat::{Said, Tone};
 
@@ -144,6 +145,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             collectibles::pause_after(header),
             soundboard::pause_after(header),
             polls::pause_after(header),
+            wheel::pause_after(header),
         ]),
     }
 }
@@ -310,6 +312,8 @@ pub enum Request {
     Camera(CameraRequest),
     /// Something about collectibles.
     Collectible(CollectibleRequest),
+    /// Something about the wheel of fortune.
+    Wheel(WheelRequest),
     /// Something about a poll.
     Poll(PollRequest),
     /// Something about the soundboard.
@@ -466,6 +470,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = CollectibleRequest::read(header, body)? {
         return Ok(Some(Request::Collectible(request)));
+    }
+    if let Some(request) = WheelRequest::read(header, body)? {
+        return Ok(Some(Request::Wheel(request)));
     }
     if let Some(request) = PollRequest::read(header, body)? {
         return Ok(Some(Request::Poll(request)));

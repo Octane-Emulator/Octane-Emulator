@@ -73,6 +73,7 @@ use polaris_server::track::edit::Edit;
 use polaris_server::track::{Paid, Times, Track};
 use polaris_server::trade::Deal;
 use polaris_server::voucher::{Redeemed, Redemption, Validity, Voucher};
+use polaris_server::wheel::{Balance as Turns, Gift as Won, Slice, Spin, Wheel, Winner};
 use polaris_server::wired::{Remembered, RememberedTable};
 use polaris_session::Ticket;
 
@@ -196,6 +197,9 @@ pub(crate) struct Tables {
     pub(crate) sound_log: Vec<(i32, String)>,
     /// How loud people want to hear them.
     pub(crate) sound_volumes: HashMap<i32, i32>,
+    /// The wheel of fortune, and for whom it was which day last, with how often they can spin for nothing and otherwise.
+    pub(crate) wheel: Wheel,
+    pub(crate) spins: HashMap<i32, (i32, i32, i32)>,
     /// The polls there are, what they ask, and what users have said to which question of which.
     pub(crate) polls: Vec<Poll>,
     pub(crate) poll_questions: Vec<StoredQuestion>,
@@ -436,6 +440,17 @@ impl Tables {
                 self.shelter(pet.clone(), 0, 0, 0);
                 receipt.pets.push(pet);
             }
+        }
+    }
+
+    pub(crate) fn turns(&mut self, user: i32, day: i32, free: i32) -> Turns {
+        let kept = self.spins.entry(user).or_insert((day, free, 0));
+        if kept.0 != day {
+            (kept.0, kept.1) = (day, free);
+        }
+        Turns {
+            free: kept.1,
+            extra: kept.2,
         }
     }
 
@@ -1573,6 +1588,69 @@ impl Store for Memory {
 
     fn recipes(&self) -> Result<Recipes, StoreError> {
         Ok(self.tables()?.recipes.clone())
+    }
+
+    fn wheel(&self) -> Result<Wheel, StoreError> {
+        Ok(self.tables()?.wheel.clone())
+    }
+
+    fn wheel_balance(&self, user: i32, day: i32, free: i32) -> Result<Turns, StoreError> {
+        Ok(self.tables()?.turns(user, day, free))
+    }
+
+    fn spin_wheel(&self, spin: &Spin) -> Result<(Turns, Option<Receipt>), StoreError> {
+        let mut tables = self.tables()?;
+        let mut turns = tables.turns(spin.user, spin.day, spin.free);
+        if turns.free > 0 {
+            turns.free -= 1;
+        } else if turns.extra > 0 {
+            turns.extra -= 1;
+        } else {
+            return Ok((turns, None));
+        }
+        let mut receipt = Receipt::default();
+        match &spin.gift {
+            Won::Spins(more) => turns.extra += more,
+            Won::Present(present) => receipt = tables.give(present).unwrap(),
+        }
+        let kept = (spin.day, turns.free, turns.extra);
+        tables.spins.insert(spin.user, kept);
+        Ok((turns, Some(receipt)))
+    }
+
+    fn note_winner(&self, _: i32, winner: &Winner, _: i64) -> Result<(), StoreError> {
+        self.tables()?.wheel.won(winner.clone());
+        Ok(())
+    }
+
+    fn buy_spin(
+        &self,
+        booking: &Booking,
+        day: i32,
+        free: i32,
+    ) -> Result<(Turns, Option<Booked>), StoreError> {
+        let mut tables = self.tables()?;
+        let mut turns = tables.turns(booking.user, day, free);
+        let Verdict::Done(lines) = tables.book_money(std::slice::from_ref(booking)) else {
+            return Ok((turns, None));
+        };
+        turns.extra += 1;
+        let kept = (day, turns.free, turns.extra);
+        tables.spins.insert(booking.user, kept);
+        Ok((turns, lines.first().copied()))
+    }
+
+    fn put_slices(&self, slices: &[Slice]) -> Result<Vec<Slice>, StoreError> {
+        let mut tables = self.tables()?;
+        let slices: Vec<Slice> = (100..)
+            .zip(slices)
+            .map(|(new, slice)| Slice {
+                id: if slice.id > 0 { slice.id } else { new },
+                ..slice.clone()
+            })
+            .collect();
+        tables.wheel.slices.clone_from(&slices);
+        Ok(slices)
     }
 
     fn polls(&self) -> Result<Polls, StoreError> {

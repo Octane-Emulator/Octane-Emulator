@@ -68,6 +68,7 @@ use crate::track::{Paid, Times, Track, table as tracks};
 use crate::trade::{self, Deal};
 use crate::video::table as video;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher, table as vouchers};
+use crate::wheel::{Balance, Slice, Spin, Wheel, Winner, table as wheel};
 use crate::wired::{Remembered, RememberedTable, table as wired};
 
 /// Answers from the hotel's database.
@@ -693,6 +694,35 @@ impl Store for MySqlStore {
         now: i64,
     ) -> Result<Option<Outfit>, StoreError> {
         collectibles::wear(&mut self.database.conn()?, user, token, look, now)
+    }
+
+    fn wheel(&self) -> Result<Wheel, StoreError> {
+        wheel::wheel(&mut self.database.conn()?)
+    }
+
+    fn wheel_balance(&self, user: i32, day: i32, free: i32) -> Result<Balance, StoreError> {
+        wheel::balance(&mut self.database.conn()?, user, day, free)
+    }
+
+    fn spin_wheel(&self, spin: &Spin) -> Result<(Balance, Option<Receipt>), StoreError> {
+        wheel::spin(&mut self.database.conn()?, spin)
+    }
+
+    fn note_winner(&self, user: i32, winner: &Winner, now: i64) -> Result<(), StoreError> {
+        wheel::note_winner(&mut self.database.conn()?, user, winner, now)
+    }
+
+    fn buy_spin(
+        &self,
+        booking: &Booking,
+        day: i32,
+        free: i32,
+    ) -> Result<(Balance, Option<Booked>), StoreError> {
+        wheel::buy(&mut self.database.conn()?, booking, day, free)
+    }
+
+    fn put_slices(&self, slices: &[Slice]) -> Result<Vec<Slice>, StoreError> {
+        wheel::put(&mut self.database.conn()?, slices)
     }
 
     fn polls(&self) -> Result<Polls, StoreError> {

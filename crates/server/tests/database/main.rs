@@ -56,6 +56,7 @@ mod talents;
 mod tasks;
 mod tracks;
 mod trading;
+mod wheel;
 mod wired;
 
 use std::sync::Barrier;

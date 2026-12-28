@@ -81,6 +81,7 @@ pub mod track;
 pub mod trade;
 pub mod video;
 pub mod voucher;
+pub mod wheel;
 pub mod wired;
 
 pub use hotel::Hotel;

@@ -79,6 +79,7 @@ use crate::track::edit::Edit;
 use crate::track::{Paid, Times, Track};
 use crate::trade::Deal;
 use crate::voucher::{Redeemed, Redemption, Validity, Voucher};
+use crate::wheel::{Balance, Slice, Spin, Wheel, Winner};
 use crate::wired::{Remembered, RememberedTable};
 
 /// Where somebody is calling from.
@@ -1000,6 +1001,53 @@ pub trait Store:
         look: (&str, Gender),
         now: i64,
     ) -> Result<Option<Outfit>, StoreError>;
+
+    /// The wheel of fortune.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn wheel(&self) -> Result<Wheel, StoreError>;
+
+    /// How often somebody can spin the wheel on this day, where each day begins with `free` times for nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn wheel_balance(&self, user: i32, day: i32, free: i32) -> Result<Balance, StoreError>;
+
+    /// Somebody spins the wheel and gets what is there for it. Nothing when they cannot. Beside it, how often they still can.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down. Then they have not spun.
+    fn spin_wheel(&self, spin: &Spin) -> Result<(Balance, Option<Receipt>), StoreError>;
+
+    /// Somebody has won something at the wheel.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn note_winner(&self, user: i32, winner: &Winner, now: i64) -> Result<(), StoreError>;
+
+    /// Somebody pays to spin the wheel once more. Nothing when they cannot. Beside it, how often they can.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down.
+    fn buy_spin(
+        &self,
+        booking: &Booking,
+        day: i32,
+        free: i32,
+    ) -> Result<(Balance, Option<Booked>), StoreError>;
+
+    /// Has these on the wheel in this order and nothing else, and says how they are known from then on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not written down. Then the wheel is as it was.
+    fn put_slices(&self, slices: &[Slice]) -> Result<Vec<Slice>, StoreError>;
 
     /// Every poll there is.
     ///

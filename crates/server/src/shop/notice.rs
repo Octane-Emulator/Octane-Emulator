@@ -125,11 +125,19 @@ pub fn done() -> Result<Packet, WriteError> {
 ///
 /// [`WriteError`] when its code is too long to send.
 pub fn badge(badge: &NewBadge) -> Result<Packet, WriteError> {
+    badge_from(badge, "")
+}
+
+/// The same, from somebody.
+///
+/// # Errors
+///
+/// [`WriteError`] when its code or their name is too long to send.
+pub fn badge_from(badge: &NewBadge, giver: &str) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(BADGE);
     packet.write_i32(badge.id);
     packet.write_string(&badge.code)?;
-    // Who gave it to them.
-    packet.write_string("")?;
+    packet.write_string(giver)?;
     let owners = badge.owners.max(1);
     packet.write_i32(owners);
     packet.write_i32(rarity(owners));

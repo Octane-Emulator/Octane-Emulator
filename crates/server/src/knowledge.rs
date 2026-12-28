@@ -25,6 +25,7 @@ use crate::store::{Store, StoreError};
 use crate::talent::StoredLevel;
 use crate::task::Tasks;
 use crate::track::{Track, Tracks};
+use crate::wheel::Wheel;
 
 /// Everything the hotel has to know before anybody comes in.
 #[derive(Debug, Default)]
@@ -39,6 +40,8 @@ pub struct Knowledge {
     pub recipes: Recipes,
     /// What there is to win from the recycler, each with its level.
     pub prizes: Vec<(i32, Prize)>,
+    /// The wheel of fortune.
+    pub wheel: Wheel,
     /// The polls there are.
     pub polls: Polls,
     /// The pads of the soundboard.
@@ -94,6 +97,10 @@ impl Knowledge {
             sounds: store.sounds().unwrap_or_else(|error| {
                 tracing::error!(%error, "it is not known which sounds there are");
                 Vec::new()
+            }),
+            wheel: store.wheel().unwrap_or_else(|error| {
+                tracing::error!(%error, "it is not known what is on the wheel of fortune");
+                Wheel::default()
             }),
             polls: store.polls().unwrap_or_else(|error| {
                 tracing::error!(%error, "it is not known which polls there are");
