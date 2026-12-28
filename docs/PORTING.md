@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**543 of 719** headers a client may send are read.
+**546 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -54,7 +54,7 @@ for, such as wired, games and what happens by the clock.
 | traxeditor | 0 | 4 | TraxEditorBuySong, TraxEditorDeleteSong, TraxEditorRequestSongs, TraxEditorSaveSong |
 | wiredofficial | 0 | 4 | CinematicSpeechCompleted, GetWiredGroups, SkipCameraControl, WiredContextMenuClick |
 | wiredui | 0 | 4 | WiredUIClose, WiredUIGetConfiguration, WiredUIInput, WiredUIUpdateConfiguration |
-| earnings | 0 | 3 | ClaimAllEarningsRewards, ClaimEarningsReward, RequestEarningsCenter |
+| earnings | 3 | 3 |  |
 | floorplaneditor | 3 | 3 |  |
 | guardians | 0 | 3 | GuardianAcceptRequest, GuardianNoUpdatesWanted, GuardianVote |
 | inventory/nickicons | 3 | 3 |  |

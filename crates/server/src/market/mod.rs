@@ -280,6 +280,11 @@ pub struct Offer {
 }
 
 impl Offer {
+    /// Whether it is sold, and the seller is still to be paid for it.
+    pub(crate) const fn is_owed(&self) -> bool {
+        matches!(self.state, State::Sold) && !self.ware.is_collectible
+    }
+
     /// How many seconds it can still be bought.
     #[must_use]
     pub fn seconds_left(&self, care: &MarketCare, now: i64) -> i64 {
@@ -365,6 +370,28 @@ impl Stall {
             .collect();
         self.busy.extend(held.iter().map(|offer| offer.id));
         held
+    }
+
+    /// What they have sold and have not been paid for, and how much that is. Leaves out those it is busy with.
+    pub(crate) fn owed(&self) -> (Vec<i32>, i32) {
+        let owed = self.offers.values().filter(|offer| offer.is_owed());
+        let owed: Vec<i32> = owed
+            .filter(|offer| !self.busy.contains(&offer.id))
+            .map(|offer| offer.id)
+            .collect();
+        let price = self.price_of(&owed);
+        (owed, price)
+    }
+
+    /// How much these are, taken together. One for less than nothing makes it nothing.
+    pub(crate) fn price_of(&self, offers: &[i32]) -> i32 {
+        let prices = offers.iter().filter_map(|offer| self.offers.get(offer));
+        let price: Option<i64> = prices
+            .map(|offer| (offer.price >= 0).then(|| i64::from(offer.price)))
+            .sum();
+        price
+            .and_then(|price| i32::try_from(price).ok())
+            .unwrap_or(0)
     }
 
     /// The database is done with one, which is gone for good or is not.

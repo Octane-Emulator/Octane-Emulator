@@ -279,6 +279,7 @@ pub(crate) struct Tables {
     pub(crate) mentions: Vec<(i32, polaris_server::mention::Mention)>,
     pub(crate) lobby: crate::front_memory::Lobby,
     pub(crate) calendars: crate::calendar_memory::Calendars,
+    pub(crate) earnings: crate::earnings_memory::Earnings,
     /// People who are not in the hotel, to be named.
     pub(crate) absent: Vec<(i32, String)>,
     /// The habbicons there are, and who has which.

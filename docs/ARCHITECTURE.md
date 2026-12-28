@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1379 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1383 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -662,8 +662,7 @@ its code, and what it is good for is given in one transaction with the line that
 | Somebody whose club time was written off before it was over | has been in it until it was written off | counts as having been in it to the end |
 
 Not here yet: anything that comes of being in the builders' club, whose offers are shown and not sold; clothes that are
-only for the club, which stay on when it is over; the badge for being in it; the window for what
-people have earned, in which a payday waits when `earnings.enabled` is on.
+only for the club, which stay on when it is over; the badge for being in it.
 
 ## Gifts
 
@@ -733,7 +732,7 @@ A search for nothing in particular is answered from memory for a minute, until s
 
 What is told, the commission, what the hotel keeps, and what is found for 607 questions over the same rows are held to the emulator's own classes, over both structures of the database.
 
-Not here yet: the notice about what somebody has earned in the window for earnings. Nobody has tried any of it in a real client.
+Nobody has tried any of it in a real client.
 
 ## Crafting
 
@@ -1089,7 +1088,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
 Not here yet: what is counted for things that are not here themselves, which are `:happyhour`, monster plants, guides and
-their quiz; the earnings somebody can collect; the boxes of wired that
+their quiz; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
 ### What people look like and say of themselves
@@ -1268,6 +1267,29 @@ written down in one transaction. A door that stays closed is answered as well, w
 
 In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Not
 here yet: that somebody is in the builders' club is only written down. Nobody has tried it in a real client.
+
+### What people have earned
+
+The window for earnings ([`earnings/`](../crates/server/src/earnings/mod.rs)) has twelve rows. Some hold what the hotel owes somebody: what they
+have sold on the marketplace, paydays of the club, and the credits wired gives them. Two are opened by getting further: every so many points for
+achievements, and every level of a talent. The rest give what the settings say, once in so many seconds. A row says whether it can be collected,
+when it can be again, and what is in it. What somebody collects is written down and handed over in one transaction. Somebody in the hotel is told at
+once when a sale, a payday, their score or their level puts something in a row.
+
+The window asks the database in a question of its own ([`hotel/earnings.rs`](../crates/server/src/hotel/earnings.rs)), so the hotel's thread waits for nothing.
+
+`golden/earnings.txt` holds 852 answers of the emulator's own classes, in 60 hotels with settings by chance, over both structures of the database.
+
+What looks odd and is the emulator's: the step from a score of nothing counts as one; a row says after it was collected how it stands then; a payday in
+a currency there is not is collected and gives nothing; a badge is given once however many steps there are.
+
+| | The emulator | Here |
+|---|---|---|
+| A reward that cannot be given | stays written down as collected, for somebody to look into | is not written down, so it can be collected once it can be given |
+| Sales the database is busy with | can be collected twice at once | are left out until it is done |
+| Whether there is something new after a change | is worked out on the spot | is asked of the database, and told after that |
+
+Not here yet: wired putting credits into a row, which comes with wired. Nobody has tried it in a real client.
 
 ### What people throw away
 

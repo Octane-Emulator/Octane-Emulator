@@ -72,6 +72,12 @@ impl Standing {
         }
     }
 
+    /// The higher of the two.
+    #[must_use]
+    pub fn highest(self) -> i32 {
+        self.citizen.max(self.helper)
+    }
+
     /// Puts them at a level.
     pub const fn put(&mut self, track: Track, level: i32) {
         match track {

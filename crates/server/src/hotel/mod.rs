@@ -29,6 +29,7 @@ mod deals;
 mod discarding;
 mod door;
 mod drawing;
+mod earnings;
 mod effects;
 mod entrance;
 mod estate;
@@ -1175,6 +1176,7 @@ impl Hotel {
             Request::Habbicon(request) => self.use_habbicons(id, request, now),
             Request::Mention(request) => self.look_up_mentions(id, request, now),
             Request::Front(request) => self.attend_front(id, request, now),
+            Request::Earnings(request) => self.attend_earnings(id, request, now),
             Request::Calendar(request) => self.attend_calendar(id, request, now),
             Request::Newcomer(request) => self.help_newcomer(id, request, now),
             Request::Profile(request) => self.look_at(id, request),

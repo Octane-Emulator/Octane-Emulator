@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::str::FromStr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use polaris_game::furniture::placing::Limits as FurnitureLimits;
@@ -30,6 +31,7 @@ use crate::club::ClubCare;
 use crate::club::payday::Payday;
 use crate::collectible::CollectorCare;
 use crate::date::DateFormat;
+use crate::earnings::EarningsCare;
 use crate::event::EventCare;
 use crate::friend::FriendCare;
 use crate::front::FrontCare;
@@ -216,6 +218,8 @@ pub struct House {
     pub mentions: MentionCare,
     /// What people see who are in no room, and what everybody works for.
     pub front: Box<FrontCare>,
+    /// The window in which people collect what they have earned.
+    pub earnings: Arc<EarningsCare>,
     /// The calendar with doors.
     pub calendar: CalendarCare,
     /// What clients are told of how things are here when they come in.
@@ -415,6 +419,7 @@ impl House {
             newcomers: NewcomerCare::read(settings),
             mentions: MentionCare::read(settings),
             front: Box::new(FrontCare::read(settings)),
+            earnings: Arc::new(EarningsCare::read(settings)),
             calendar: CalendarCare::read(settings),
             customs: Customs::read(settings),
             furniture: furniture_limits(settings),
@@ -460,13 +465,7 @@ impl House {
             drawings: drawings(settings),
             navigator: navigator_care(settings),
             money: money_care(settings),
-            reserved_tags: settings
-                .text("hotel.room.tags.staff", "")
-                .split(';')
-                .map(trim)
-                .filter(|tag| !tag.is_empty())
-                .map(str::to_owned)
-                .collect(),
+            reserved_tags: reserved_tags(settings),
             estate: estate(settings),
             friends: friends(settings),
             tracks_grace: tracks_grace(settings),
@@ -1177,6 +1176,13 @@ fn payday(settings: &Settings) -> Payday {
             && settings.flag("earnings.hc_payday.enabled", true)
             && settings.flag("earnings.hc_payday.native.enabled", true),
     }
+}
+
+/// The tags of rooms that only staff can use.
+fn reserved_tags(settings: &Settings) -> Vec<String> {
+    let tags = settings.text("hotel.room.tags.staff", "");
+    let tags = tags.split(';').map(trim).filter(|tag| !tag.is_empty());
+    tags.map(str::to_owned).collect()
 }
 
 /// Whether trading has to be earned, which it can only be where people become something.

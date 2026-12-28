@@ -15,6 +15,7 @@ use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Due, Step};
 use crate::clothing::packet::redeemed;
 use crate::club::{Bill, Club, Joined, Joining};
+use crate::earnings::Category;
 use crate::finery::packet;
 use crate::finery::records::Adornment;
 use crate::finery::rules::{Refusal, from_shop};
@@ -247,9 +248,10 @@ impl Hotel {
         let Some(guest) = self.guest_called(user) else {
             return;
         };
-        guest.account.achievement_score = score;
+        let before = std::mem::replace(&mut guest.account.achievement_score, score);
         let packet = achievement_score(&guest.account);
         self.tell(id, packet);
+        self.tell_of_step(user, Category::Achievements, (before, score));
         let news = Introduction {
             achievement_score: Some(score),
             ..Introduction::default()

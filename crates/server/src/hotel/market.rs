@@ -12,6 +12,7 @@ use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
 use crate::command::packet::alert;
+use crate::earnings::Category;
 use crate::furniture::Article;
 use crate::furniture::packet::{item_removed, out_of_date};
 use crate::market::packet::{self, Bought, MaySell, Offered, Posted};
@@ -675,6 +676,7 @@ impl Hotel {
                 self.shelf.change();
                 if let Some(seller) = self.guest_called(sale.seller) {
                     seller.stall.sell(offer, at);
+                    self.tell_of_earnings(sale.seller, Category::Marketplace, now);
                 }
                 if let Some(id) = id {
                     let price = sale.price.saturating_neg();
@@ -915,9 +917,7 @@ impl Hotel {
             return;
         };
         let user = guest.account.id;
-        let held = guest
-            .stall
-            .hold(|offer| offer.state == State::Sold && !offer.ware.is_collectible);
+        let held = guest.stall.hold(Offer::is_owed);
         let offers: Vec<i32> = held.iter().map(|offer| offer.id).collect();
         let amount: i64 = held.iter().map(|offer| i64::from(offer.price)).sum();
         let is_sound = held.iter().all(|offer| offer.price >= 0);
@@ -942,7 +942,7 @@ impl Hotel {
         );
     }
 
-    fn sales_collected(
+    pub(super) fn sales_collected(
         &mut self,
         id: ConnectionId,
         offers: &[i32],

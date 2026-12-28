@@ -45,6 +45,7 @@ pub mod commons;
 pub mod config;
 pub mod craft;
 pub mod date;
+pub mod earnings;
 pub mod effect;
 pub mod event;
 pub mod finery;

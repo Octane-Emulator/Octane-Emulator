@@ -9,6 +9,7 @@ use polaris_net::ConnectionId;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment, achievements};
 use crate::club::{Bill, Club, Joining};
+use crate::earnings::Category;
 use crate::furniture::packet::{items_are_new, out_of_date};
 use crate::purse::Currency;
 use crate::session::TalentRequest;
@@ -181,8 +182,12 @@ impl Hotel {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
+        let before = guest.account.talents.highest();
         guest.account.talents.put(climb.track, climb.to);
+        let step = (before, guest.account.talents.highest());
+        let user = guest.account.id;
         guest.account.has_earned_trading |= climb.lets_trade;
+        self.tell_of_step(user, Category::Levels, step);
         if let (Some(joining), Some(membership)) = (&climb.joining, rewards.club) {
             self.let_in(id, joining, membership, now);
         }

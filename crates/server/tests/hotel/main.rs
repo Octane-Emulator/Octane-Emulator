@@ -36,6 +36,8 @@ mod deals;
 mod discarding;
 mod door;
 mod drawing;
+mod earnings;
+mod earnings_memory;
 mod echoes;
 mod effects;
 mod entrance;
