@@ -19,6 +19,7 @@ mod finery;
 mod inquiry;
 mod money;
 mod order;
+mod permissions;
 mod pets;
 mod polls;
 mod running;
@@ -296,6 +297,7 @@ impl Hotel {
             Verb::RoomGift => self.send_gift_to_many(by, typed, Many::Room),
             Verb::Subscription => self.change_club_of(by, typed),
 
+            Verb::Perm => self.see_to_permissions(by, typed, now),
             Verb::Mimic => self.mimic(by, typed),
             Verb::Faceless => return self.lose_face(by),
             Verb::Habnam => return self.dance_habnam(by, now),

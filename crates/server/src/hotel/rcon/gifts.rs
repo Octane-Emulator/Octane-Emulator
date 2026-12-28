@@ -462,7 +462,7 @@ impl Hotel {
                     term: Some(RankTerm {
                         until,
                         then,
-                        why: ORIGIN,
+                        why: ORIGIN.to_owned(),
                     }),
                     badges,
                     at,

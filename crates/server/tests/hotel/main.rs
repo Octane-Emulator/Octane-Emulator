@@ -104,6 +104,8 @@ mod nursery_memory;
 mod papers;
 mod parcels;
 mod people;
+mod permission_memory;
+mod permissions;
 mod pets;
 mod plants;
 mod polls;

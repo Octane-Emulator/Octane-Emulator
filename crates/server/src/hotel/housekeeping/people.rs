@@ -335,7 +335,7 @@ impl Hotel {
                     Some(until) => Some(RankTerm {
                         until,
                         then: store.rank_to_return_to(user)?.unwrap_or(before),
-                        why: "housekeeping",
+                        why: "housekeeping".to_owned(),
                     }),
                     None => None,
                 };
@@ -377,8 +377,7 @@ impl Hotel {
         let Some(guest) = self.guest_mut(id) else {
             return;
         };
-        guest.closet.give_rank(rank.effect);
-        guest.account.rank = rank;
+        guest.hold(&rank);
         if let Some(badge) = badge {
             let received = self.texts.say(
                 "commands.generic.cmd_badge.received",

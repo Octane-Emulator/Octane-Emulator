@@ -160,7 +160,7 @@ impl Store for MySqlStore {
         if let Some(ban) = accounts::ban(&mut conn, user, caller, now)? {
             return Ok(Login::Banned(ban));
         }
-        let mut account = accounts::find(&mut conn, user)?;
+        let mut account = accounts::find(&mut conn, user, now)?;
         if let Some(account) = &mut account {
             // It is no reason to keep somebody out.
             account.icons = habbicons::album(&mut conn, user)

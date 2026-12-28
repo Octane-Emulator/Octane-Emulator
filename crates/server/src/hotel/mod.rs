@@ -72,6 +72,7 @@ mod notes;
 mod nursery;
 mod papers;
 mod parcels;
+mod permissions;
 mod pets;
 mod polls;
 mod prizes;
@@ -723,6 +724,8 @@ pub struct Hotel {
     rents_at: Instant,
     /// When the next effect of somebody is over.
     effects_at: Option<Instant>,
+    /// When something is to be done about what people may do whatever their rank says.
+    owning: permissions::Owning,
     /// Everybody who trades.
     trades: Vec<Trade>,
     /// When everybody is next given what for.
@@ -840,6 +843,7 @@ impl Hotel {
             opened_at: Instant::now(),
             cleans_at: after(BETWEEN_CLEANINGS),
             effects_at: None,
+            owning: permissions::Owning::new(Instant::now()),
             rents_at: after(renting::BETWEEN_LOOKS),
             closes_at: None,
             raffles: HashMap::new(),
@@ -865,6 +869,7 @@ impl Hotel {
                     self.clean_up(Moment::now());
                     self.collect_rents(Moment::now());
                     self.end_effects(Moment::now());
+                    self.tend_permissions(Moment::now());
                     self.pay_out(Moment::now());
                     self.draw_lots(Moment::now());
                     self.close_clubs(Moment::now());
@@ -917,6 +922,7 @@ impl Hotel {
             .chain([self.cleans_at, self.rents_at, self.counts_time_at])
             .chain([self.lobby.wakes_at()])
             .chain(self.effects_at)
+            .chain(self.owning.wakes_at())
             .chain(self.clubs_at)
             .chain(self.events_at)
             .chain(self.day_ends_at)

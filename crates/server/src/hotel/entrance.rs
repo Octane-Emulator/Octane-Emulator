@@ -164,6 +164,7 @@ impl Hotel {
             session.send(packet);
         }
         tracing::info!(user, name = account.name, "in");
+        let own = account.own.clone();
         let mut guest = Guest::new(account);
         guest.closet = closet;
         guest.club_told_at = now.seconds();
@@ -176,6 +177,7 @@ impl Hotel {
         let caller = session.caller.clone();
         self.write_down_ends(user, over);
         self.await_effects(now);
+        self.await_ends(&own, now);
         self.desk.note(key(user), "who came in", move |store| {
             store.came_in(user, &caller, now.seconds())
         });

@@ -29,14 +29,14 @@ pub struct RankChange {
 }
 
 /// For how long somebody has a rank.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RankTerm {
     /// Until when, in seconds since 1970.
     pub until: i64,
     /// Which rank they have after that.
     pub then: i32,
     /// Why, in a word.
-    pub why: &'static str,
+    pub why: String,
 }
 
 /// A permission as it is in the database.

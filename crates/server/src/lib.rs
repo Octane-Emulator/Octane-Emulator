@@ -78,6 +78,7 @@ pub mod naming;
 pub mod navigator;
 pub mod newcomer;
 mod order;
+pub mod permission;
 pub mod pet;
 pub mod poll;
 pub mod prize;

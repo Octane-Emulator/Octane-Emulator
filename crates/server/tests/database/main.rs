@@ -55,6 +55,7 @@ mod newcomers;
 mod nursery;
 mod older;
 mod papers;
+mod permissions;
 mod pets;
 mod plants;
 mod polls;

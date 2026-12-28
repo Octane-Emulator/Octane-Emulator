@@ -46,6 +46,7 @@ mod naming;
 mod navigator;
 mod newcomers;
 mod notes;
+mod permissions;
 mod pets;
 mod polls;
 mod profile;

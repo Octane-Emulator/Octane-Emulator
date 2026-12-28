@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::permission::Own;
+
 /// How far a rank holds a permission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grant {
@@ -60,6 +62,15 @@ pub struct Rank {
 }
 
 impl Rank {
+    /// The same rank with what somebody has of their own over it.
+    #[must_use]
+    pub fn with(&self, own: &[Own]) -> Self {
+        let mut rank = self.clone();
+        let own = own.iter().map(|own| (own.key.clone(), own.grant));
+        rank.permissions.extend(own);
+        rank
+    }
+
     /// Whether the rank holds a permission everywhere.
     #[must_use]
     pub fn holds(&self, permission: &str) -> bool {

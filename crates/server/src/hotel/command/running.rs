@@ -542,8 +542,7 @@ impl Hotel {
                 .find(guest.account.rank.id)
                 .or_else(|| self.ranks.find(FIRST_RANK));
             if let Some(rank) = rank {
-                guest.closet.give_rank(rank.effect);
-                guest.account.rank = rank.clone();
+                guest.hold(rank);
             }
             let packet = permissions(&guest.account, now.seconds());
             session.send(packet);

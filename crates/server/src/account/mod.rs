@@ -19,6 +19,7 @@ use crate::habbicon::Album;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
 use crate::newcomer::Tour;
+use crate::permission::Own;
 use crate::profile::{Flourish, Setting};
 use crate::purse::Purse;
 use crate::quest::Pursuits;
@@ -48,8 +49,10 @@ pub struct Account {
     pub figure: String,
     /// Which of the two the figure is drawn as.
     pub gender: Gender,
-    /// What they may do.
+    /// What they may do: what their rank says, with what they have of their own over it.
     pub rank: Rank,
+    /// What they may do or not whatever their rank says, by the names of the permissions.
+    pub own: Vec<Own>,
     /// The room they call home, or 0.
     pub home_room: i32,
     /// The rooms they like to come back to.

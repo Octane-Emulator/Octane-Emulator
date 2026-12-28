@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-What staff type to look otherwise, lead others and copy rooms (`hotel/command/disguising.rs`, `copying.rs`), and to give badges, ranks and presents (`bestowing.rs`).
+`:perm`, and permissions somebody has of their own (`permission/`, `hotel/permissions.rs`).
+
+Before that what staff type to look otherwise, lead others and copy rooms (`hotel/command/disguising.rs`, `copying.rs`), and to give badges, ranks and presents (`bestowing.rs`).
 
 Before that monster plants and the rest of this list. Monster plants, nests to breed in and pets that retire (`room/pet/` in `game`, `pet/nursery.rs` and `hotel/nursery.rs` in `server`), guides and guardians (`guide/`), competitions between rooms (`contest/`), making songs (`composer/`), the hub of games (`arcade/`), videos in a room (`cinema/`), translations (`translation/`), raids on rooms (`raid/`), the small windows (`sundry/`), the window for earnings (`earnings/`), the calendar (`calendar/`), the lists of older clients (`navigator/older.rs`), the front of the hotel (`front/`) and goals for everybody (`goal/`), naming people in chat (`mention/`), habbicons (`habbicon/`), throwing things away, what there is for people who are new (`newcomer/`), taking another name (`naming/`), the window about somebody, blocking and preferences (`profile/`), texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
 
@@ -189,6 +191,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `contests.txt`: `POLARIS_CONTESTS_GOLDEN`, for `--test database contests -- --ignored`.
 - `composing.txt`: `POLARIS_COMPOSING_GOLDEN`, for `--test database composing -- --ignored`.
 - `talk.txt`: `POLARIS_TALK_GOLDEN`, for `--test fidelity talk -- --ignored`.
+- `perms.txt`: `POLARIS_PERMS_GOLDEN`, for `--test fidelity permissions -- --ignored`.
 - `raids.txt`: `POLARIS_RAIDS_GOLDEN`, for `--test fidelity raid -- --ignored`.
 - `sundry.txt`: `POLARIS_SUNDRY_GOLDEN`, for `--test fidelity small_things -- --ignored` and, with a database, `--test database small_things -- --ignored`.
 - `earnings.txt`: `POLARIS_EARNINGS_GOLDEN`, for `--test database what_people_have_earned -- --ignored`, with a database.

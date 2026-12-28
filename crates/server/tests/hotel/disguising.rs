@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use polaris_game::room::pet::Species;
 use polaris_game::room::profile::Gender;
+use polaris_protocol::PacketReader;
 use polaris_server::account::{Rank, Ranks};
 use polaris_server::clothing::Cloth;
 use polaris_server::sample;
@@ -66,6 +67,23 @@ async fn typed(client: &mut Client, exchange: &[(&str, &str)]) {
     }
 }
 
+/// What the hotel tells somebody with this header, and what it says in their ear. That goes by way of their room, so
+/// either may come first.
+async fn both(client: &mut Client, header: u16) -> (Vec<u8>, String) {
+    let (mut told, mut said) = (None, None);
+    while told.is_none() || said.is_none() {
+        let (kind, body) = client.next().await.unwrap();
+        if kind == header {
+            told = Some(body);
+        } else if kind == WHISPER {
+            let mut body = PacketReader::new(&body);
+            body.read_i32().unwrap();
+            said = Some(body.read_string().unwrap().into_owned());
+        }
+    }
+    (told.unwrap(), said.unwrap())
+}
+
 /// What somebody hears of themselves in the bubble they talk in.
 async fn own(client: &mut Client, line_typed: &str, answer: &str) {
     talk(client, line_typed).await;
@@ -99,9 +117,8 @@ async fn somebody_comes_to_look_like_another() {
     let world = World::with(hotel).await;
     let [mut one, mut two] = together(&world).await;
     talk(&mut one, ":copy user-2").await;
-    // What the room says comes by way of the room, and may be later than what the hotel does.
-    one.until(USER_DATA).await;
-    told(&mut one, "You copied user-2 her look!").await;
+    let (_, answer) = both(&mut one, USER_DATA).await;
+    assert_eq!(answer, "You copied user-2 her look!");
     let looks = two.until(LOOKS).await;
     assert!(String::from_utf8_lossy(&looks).contains("hd-600-1.ch-20-2"));
     let kept = |tables: &Tables| {
@@ -212,8 +229,8 @@ async fn a_room_is_copied_and_kept_for_newcomers() {
     let world = World::with(hotel).await;
     let [mut one, _two] = together(&world).await;
     talk(&mut one, ":copyroom").await;
-    let made = number(&one.until(FORWARD).await);
-    let (copied, _) = line(&mut one, WHISPER).await;
+    let (made, copied) = both(&mut one, FORWARD).await;
+    let made = number(&made);
     let end = "(2 furni, 1 bots).";
     assert!(copied.starts_with("Room copied as room ") && copied.ends_with(end));
     assert_eq!(

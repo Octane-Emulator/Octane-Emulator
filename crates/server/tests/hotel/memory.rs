@@ -362,6 +362,10 @@ pub(crate) struct Tables {
     pub(crate) said: Vec<Line>,
     /// The permissions there are, as housekeeping reads them.
     pub(crate) permissions: Vec<Permission>,
+    /// What people may do whatever their rank says.
+    pub(crate) own_permissions: Vec<(i32, polaris_server::permission::Own)>,
+    /// What was done to that, the oldest first.
+    pub(crate) permission_deeds: Vec<polaris_server::permission::Deed>,
     /// Who has a rank for a while, until when, and which they have after that.
     pub(crate) temporary_ranks: BTreeMap<i32, (i64, i32)>,
     /// What else moderators had written down.

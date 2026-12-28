@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1463 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1471 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -2183,7 +2183,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 139 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 140 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 
@@ -2239,7 +2239,18 @@ How that works:
   they fit in; the emulator sends one for each sort of box, also when it has none.
 - `:copyroom` and `:setroom_template` do all or nothing, in one transaction. What is limited is left out of a copy.
 
-Not here yet, and said aloud until then: `:perm` and `:profileimage`, `:pickallbc`, and what has unwritten parts read anew. `:test` and `:debugload` are for
+**Somebody may have a value of their own for a permission**, for good or until some time, and it comes before that of their rank (`permission/`,
+`hotel/permissions.rs`). `:perm` sets, takes away and lists them, says why somebody may do something, lists what was done and lends a rank for a while. The rank
+an account holds is that of the hotel with their own values laid over it, so whatever asks a rank need not know of them. What `:perm` explains was compared
+with a recording (`perms.txt`), with three differences:
+
+| The emulator | Here |
+|---|---|
+| tells a client that a value is over within a minute after it is | tells it when it is over |
+| reads somebody's values again when they are asked for and more than five minutes old | reads those of everybody in the hotel again every five minutes, and tells them when a website has changed one |
+| sends permissions in the order of its hash table, and those somebody has only themselves last | sends them all by name |
+
+Not here yet, and said aloud until then: `:profileimage`, `:pickallbc`, and what has unwritten parts read anew. `:test` and `:debugload` are for
 those who write the emulator and stay out.
 
 ## Bots

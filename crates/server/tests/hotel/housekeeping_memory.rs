@@ -143,7 +143,7 @@ impl HousekeepingRecords for Memory {
     fn set_rank(&self, change: &RankChange) -> Result<Option<NewBadge>, StoreError> {
         let mut tables = self.tables()?;
         tables.ranks_of.insert(change.user, change.rank);
-        match change.term {
+        match &change.term {
             Some(term) => {
                 let term = (term.until, term.then);
                 tables.temporary_ranks.insert(change.user, term);

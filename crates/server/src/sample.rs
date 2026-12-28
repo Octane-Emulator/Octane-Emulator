@@ -51,6 +51,7 @@ pub fn account(id: i32) -> Account {
             allowance: Allowance::default(),
             permissions: BTreeMap::new(),
         },
+        own: Vec::new(),
         home_room: 0,
         favourites: Vec::new(),
         clothing: Vec::new(),

@@ -23,6 +23,7 @@ use crate::moderation::records::Sanction;
 use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
 use crate::newcomer::Tour;
+use crate::permission::{Own, table as permission};
 use crate::profile::table::setting;
 use crate::purse::{Purse, table as money};
 use crate::quest::{Pursuits, table as quests};
@@ -119,7 +120,7 @@ pub(crate) fn add_settings(conn: &mut Conn, user: i32) -> Result<(), StoreError>
 }
 
 /// Everything about a user that the hotel needs while they are in it.
-pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreError> {
+pub(crate) fn find(conn: &mut Conn, user: i32, now: i64) -> Result<Option<Account>, StoreError> {
     let mut found = row(conn, user)?;
     let is_new = found.is_none();
     if is_new {
@@ -131,7 +132,14 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         return Ok(None);
     };
     let mut row = Columns(row);
-    let rank = rank(conn, &mut row)?;
+    // It is no reason to keep somebody out.
+    let own = permission::own(conn, &[user], now)
+        .inspect_err(
+            |error| tracing::error!(user, %error, "what they may do of their own is not read"),
+        )
+        .unwrap_or_default();
+    let own: Vec<Own> = own.into_iter().map(|(_, own)| own).collect();
+    let rank = rank(conn, &mut row)?.with(&own);
     let chat = chat::record(conn, user, row.get("mute_end_timestamp")?)?;
     let navigator = navigator::personal(conn, user)?;
     let favourites = estate::favourites(conn, user)?;
@@ -150,6 +158,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
     let known = Known {
         purse,
         rank,
+        own,
         favourites,
         wardrobe,
         recipes: crafts::found_by(conn, user)?,
@@ -312,6 +321,7 @@ struct Wardrobe {
 struct Known {
     purse: Purse,
     rank: Rank,
+    own: Vec<Own>,
     favourites: Vec<i32>,
     wardrobe: Wardrobe,
     /// The recipes they have found out.
@@ -337,6 +347,7 @@ fn account(
     Known {
         purse,
         rank,
+        own,
         favourites,
         wardrobe:
             Wardrobe {
@@ -370,6 +381,7 @@ fn account(
             Gender::Male
         },
         rank,
+        own,
         home_room: row.get("home_room")?,
         favourites,
         clothing,
