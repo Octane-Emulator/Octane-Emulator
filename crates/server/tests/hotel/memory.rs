@@ -275,6 +275,8 @@ pub(crate) struct Tables {
     pub(crate) finery_offers: polaris_server::finery::Offers,
     /// What there is of people who are new.
     pub(crate) newcomers: crate::newcomer_memory::Newcomers,
+    /// The habbicons there are, and who has which.
+    pub(crate) habbicons: crate::habbicon_memory::Habbicons,
     /// What people are called.
     pub(crate) called: Vec<(i32, String)>,
     /// When they last took another name.
@@ -453,6 +455,10 @@ impl Tables {
                     code: code.clone(),
                     owners: 1,
                 });
+            }
+            Good::Habbicon { id, is_sold } => {
+                let change = self.give_habbicon(order.user, *id, *is_sold);
+                receipt.icons = change.ok().map(Box::new);
             }
             Good::Effect(effect) => receipt.effects.push(*effect),
             Good::Bot { name, .. } => {
@@ -1032,6 +1038,11 @@ impl Store for Memory {
                 && tables.badges.contains(&(order.user, code.clone()))
             {
                 return Ok(Outcome::Refused(Refusal::HasBadge));
+            }
+            if let Good::Habbicon { id, is_sold } = good
+                && tables.album_of(order.user).gift(*id, *is_sold).is_err()
+            {
+                return Ok(Outcome::Refused(Refusal::Impossible));
             }
         }
         let (credits, points) = order.charge();
@@ -2631,7 +2642,7 @@ impl Store for Memory {
             id: i32::try_from(tables.letters.len()).unwrap() + 1,
             conversation,
             from: draft.from,
-            kind: 0,
+            kind: draft.kind,
             text: draft.text.clone(),
             extra: draft.extra.clone().unwrap_or_default(),
             at: now,

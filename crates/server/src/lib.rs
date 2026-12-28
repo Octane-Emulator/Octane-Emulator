@@ -51,6 +51,7 @@ pub mod friend;
 pub mod furniture;
 pub mod games;
 pub mod guild;
+pub mod habbicon;
 pub mod hotel;
 pub mod house;
 pub mod housekeeping;

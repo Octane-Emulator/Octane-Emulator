@@ -18,6 +18,7 @@ use crate::club::{Bill, Club, Joined, Joining};
 use crate::finery::packet;
 use crate::finery::records::Adornment;
 use crate::finery::rules::{Refusal, from_shop};
+use crate::habbicon;
 use crate::housekeeping::records::{RankChange, RankTerm};
 use crate::purse::Currency;
 use crate::rcon::gift::{Gift, Named};
@@ -111,6 +112,7 @@ impl Hotel {
             Gift::Level { achievement, level } => {
                 self.bring_to_level(by, user, &achievement, level);
             }
+            Gift::Habbicon(icon) => self.give_habbicon(by, user, icon),
             Gift::Clothing(cloth) => self.hang_clothing(by, user, cloth),
             Gift::Prefix(offer) => self.send_prefix(by, user, offer),
             Gift::NickIcon(icon) => self.send_nick_icon(by, user, icon),
@@ -154,6 +156,27 @@ impl Hotel {
                 let is_here = is_here || hotel.here(user).is_some();
                 then(hotel, done, now);
                 Reply::done_to(is_here)
+            },
+        );
+    }
+
+    fn give_habbicon(&self, by: Waiting, user: i32, icon: i32) {
+        let parcel = Parcel::new(by, user, "failed to give habbicon");
+        self.hand_from_site(
+            parcel,
+            move |store| {
+                Ok(store.give_icon(user, icon)?.map_err(|refusal| {
+                    Reply::refused(if refusal == habbicon::Refusal::Already {
+                        "habbicon already owned"
+                    } else {
+                        "habbicon not found"
+                    })
+                }))
+            },
+            move |hotel, change, _| {
+                if let Some(id) = hotel.here(user) {
+                    hotel.publish_icons(id, change);
+                }
             },
         );
     }

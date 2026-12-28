@@ -57,6 +57,7 @@ pub fn account(id: i32) -> Account {
         collected_parts: Vec::new(),
         recipes: Vec::new(),
         effects: Vec::new(),
+        icons: None,
         tour: Tour::left(true, 1, true),
         is_new: false,
         backdrop: Backdrop::default(),

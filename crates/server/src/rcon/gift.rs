@@ -78,6 +78,8 @@ pub enum Gift {
         /// Which level, or 0 for the next.
         level: i32,
     },
+    /// A habbicon.
+    Habbicon(i32),
     /// Clothing.
     Clothing(i32),
     /// The text of this offer, for before their name.
@@ -266,6 +268,7 @@ pub(super) fn read(
         "givebadge" => badges(data),
         "givechatstyle" => number(data, "style_id", "invalid chat style").map(Gift::Bubble),
         "giveeffect" => effect(data),
+        "givehabbicon" => number(data, "habbicon_id", "invalid habbicon").map(Gift::Habbicon),
         "givemarketplacetokens" => amount(data, most.tokens).map(Gift::Tokens),
         "givenickicon" => nick_icon(data),
         "giveprefix" => number(data, "prefix_id", "invalid prefix").map(Gift::Prefix),

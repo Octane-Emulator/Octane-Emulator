@@ -12,11 +12,11 @@ use crate::effect::{Closet, packet as effect};
 use crate::friend::Friend;
 use crate::guild::invitation::packet as invitation;
 use crate::moderation;
-use crate::newcomer;
 use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Stage};
 use crate::store::{Login, StoreError};
+use crate::{habbicon, newcomer};
 
 /// A user, as a key at the desk. What is asked for a connection has keys of its own, and the two may
 /// meet: they then only wait for each other.
@@ -109,7 +109,7 @@ impl Hotel {
     }
 
     /// Somebody is let in. Were they in already, somewhere else, they are not any more.
-    fn check_in(&mut self, id: ConnectionId, account: Account, now: Moment) {
+    fn check_in(&mut self, id: ConnectionId, mut account: Account, now: Moment) {
         let user = account.id;
         let name = account.name.to_lowercase();
         if let Some(&earlier) = self.connections.get(&user) {
@@ -126,11 +126,20 @@ impl Hotel {
         };
         let mut closet = Closet::new(account.effects.clone(), account.rank.effect);
         let over = closet.end(now.seconds());
+        let icons = account.icons.take();
+        let icons = icons.as_deref().map(|album| {
+            let new = habbicon::packet::unseen(album);
+            [Some(habbicon::packet::own(album)), new]
+        });
         for packet in [
             packet::logged_in(),
             account_packet::home_room(&account, &self.house),
             effect::all(&closet, now.seconds()),
             wardrobe,
+        ]
+        .into_iter()
+        .chain(icons.into_iter().flatten().flatten())
+        .chain([
             effect::wears(closet.wears()),
             newcomer::packet::novelty(self.house.newcomers.novelty(
                 account.joined,
@@ -148,7 +157,7 @@ impl Hotel {
                 &account.favourites,
                 self.house.estate.favourites_for(&account.rank),
             ),
-        ] {
+        ]) {
             session.send(packet);
         }
         tracing::info!(user, name = account.name, "in");

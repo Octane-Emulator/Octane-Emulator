@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1345 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1351 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -924,7 +924,7 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 
 `giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
 
-Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; `stress*`, which is for measuring; and the
+Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; `stress*`, which is for measuring; and the
 same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale
@@ -1205,6 +1205,23 @@ the codes the ranks have.
 | How many people have a badge | as it was up to a minute ago | as it is |
 | A badge that is thrown away | is gone for a client before it is in the database | is gone for both, or for neither |
 
+### Habbicons
+
+[`habbicon/`](../crates/server/src/habbicon/mod.rs) has the small pictures people collect. The hotel does not remember who has which: it reads
+all of them for somebody whenever that is asked for, so that what a website changes counts at once. `Album` says how they
+stand with each, and what comes of buying, claiming and liking one. A reward can be claimed once the rest of its collection is theirs. Somebody
+gets one from the shop, a task, a reward track or the website as well, holds it up for the room, and sends it to a friend.
+
+`golden/habbicons.txt` holds 1,560 deeds in 60 hotels, done by the emulator's own service on a database. The same deeds on both structures of the
+database come to the same, packet for packet.
+
+| | The emulator | Here |
+|---|---|---|
+| A habbicon as a prize that cannot be written down | is lost, and the prize counts as taken | leaves the prize to be taken again |
+| What somebody types to a friend that has nothing but blanks around a number | the hotel takes any digits Unicode has | only plain digits are a number |
+
+Not here yet: that wired hears of one that is held up, which belongs to wired.
+
 ### What people throw away
 
 Furniture goes from an inventory by as many pieces as a client shows in one pile, up to a thousand, or not at all: a poster only with others of
@@ -1242,7 +1259,7 @@ and a hopper never; a drink from furniture that gives one to whoever is beside i
 The packets are held to what the emulator's own manager answers, for people who are at different points. What counts was read from the Java and tested.
 
 Not here yet: what counts for things that are not
-here themselves, which are changing one's motto, looks and badges, habbicons, pictures, and what
+here themselves, which are changing one's motto, looks and badges, pictures, and what
 is put down from the builders' club; and the boxes and variables of wired for quests.
 
 ## Tasks of the day and reward tracks
@@ -1276,7 +1293,7 @@ and what is taken away is forgotten by all. `:reloadrewards` reads the tracks ag
 
 The packets are held to what the emulator's own managers answer, with each kind of reward there is and for people who are at different points.
 
-Not here yet: rewards that are habbicons, which are shown and cannot be taken; giving points from outside the hotel, which waits for its remote control;
+Not here yet: giving points from outside the hotel, which waits for its remote control;
 and the boxes and variables of wired for tasks and tracks.
 
 ## The camera

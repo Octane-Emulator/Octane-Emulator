@@ -376,6 +376,7 @@ fn account(
         collected_parts,
         recipes,
         effects,
+        icons: None,
         tour: Tour::left(
             row.flag("nux")?,
             row.get_or("nux_step", 1)?,

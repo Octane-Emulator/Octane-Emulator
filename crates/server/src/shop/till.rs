@@ -16,7 +16,7 @@ use crate::pet::Fauna;
 use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::store::StoreError;
-use crate::{bot, furniture, pet};
+use crate::{bot, furniture, habbicon, pet};
 
 type Work<'a> = Prepared<Transaction<'a>>;
 
@@ -502,6 +502,18 @@ fn hand_over(
         }
         Good::Badge(code) => {
             receipt.badges.extend(award(work, order.user, code)?);
+        }
+        Good::Habbicon { id, is_sold } => {
+            match habbicon::table::give_within(work, order.user, *id, *is_sold)? {
+                Ok(change) => receipt.icons = Some(Box::new(change)),
+                Err(_) if *is_sold => return Ok(false),
+                Err(refusal) => tracing::warn!(
+                    user = order.user,
+                    icon = id,
+                    ?refusal,
+                    "a habbicon is not given"
+                ),
+            }
         }
         Good::Effect(effect) => receipt
             .effects

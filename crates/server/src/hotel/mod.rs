@@ -39,6 +39,7 @@ mod furniture;
 mod gestures;
 mod gifts;
 mod guilds;
+mod habbicons;
 mod horses;
 mod housekeeping;
 mod insignia;
@@ -1157,6 +1158,7 @@ impl Hotel {
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
             Request::Looks(request) => self.change_looks(id, request, now),
             Request::Naming(request) => self.name_anew(id, request, now),
+            Request::Habbicon(request) => self.use_habbicons(id, request, now),
             Request::Newcomer(request) => self.help_newcomer(id, request, now),
             Request::Profile(request) => self.look_at(id, request),
             Request::Finery(request) => self.dress_name(id, request),

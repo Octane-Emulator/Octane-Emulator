@@ -42,6 +42,17 @@ pub enum Draw {
     Lost,
 }
 
+/// Somebody does not get what they wanted, for the reason with this number.
+///
+/// # Errors
+///
+/// Never.
+pub fn not_bought(number: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(FAILED);
+    packet.write_i32(number);
+    Packet::seal(packet)
+}
+
 /// Somebody does not get what they wanted to buy.
 ///
 /// # Errors

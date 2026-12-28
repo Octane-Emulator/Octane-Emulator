@@ -745,7 +745,7 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
 
 impl Order {
     /// Every name of something the hotel can be asked to do.
-    pub const KEYS: [&'static str; 64] = [
+    pub const KEYS: [&'static str; 65] = [
         "alertuser",
         "banuser",
         "changeroomowner",
@@ -767,6 +767,7 @@ impl Order {
         "giveeffect",
         "givefurni",
         "givegroupmembership",
+        "givehabbicon",
         "givemarketplacetokens",
         "givenickicon",
         "givepet",

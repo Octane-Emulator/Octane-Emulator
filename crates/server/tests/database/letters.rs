@@ -19,6 +19,7 @@ fn hotel_with_people() -> Option<Fixture> {
 fn draft(from: i32, text: &str) -> Draft {
     Draft {
         from,
+        kind: 0,
         text: text.to_owned(),
         extra: None,
     }

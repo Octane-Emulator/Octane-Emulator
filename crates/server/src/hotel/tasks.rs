@@ -97,11 +97,6 @@ impl Hotel {
             Prize::Money(currency) if currency.get() == 0 && is_member => {
                 reward.amount = reward.amount.saturating_mul(2);
             }
-            // The hotel does not have these yet. It waits for them.
-            Prize::Habbicon(_) => {
-                tracing::warn!(task = task.id, "nobody can be given a habbicon yet");
-                return;
-            }
             _ => {}
         }
         let known = (&*self.catalogue, &self.fauna);

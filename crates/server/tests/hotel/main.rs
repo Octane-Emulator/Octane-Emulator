@@ -53,6 +53,8 @@ mod gestures;
 mod gifts;
 mod guild_memory;
 mod guilds;
+mod habbicon_memory;
+mod habbicons;
 mod homes;
 mod horses;
 mod housekeeping;

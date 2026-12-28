@@ -288,7 +288,8 @@ impl Reward {
             }),
             Prize::Pet(pet) => present.goods.extend(pet.goods(catalogue, fauna)),
             Prize::Unknown => {}
-            Prize::Habbicon(_) | Prize::Unreadable => return None,
+            Prize::Habbicon(id) => present.goods.push(Good::Habbicon { id, is_sold: false }),
+            Prize::Unreadable => return None,
         }
         Some(present)
     }

@@ -10,7 +10,10 @@ use crate::shop::{Receipt, notice};
 
 impl Hotel {
     /// Somebody has all of this from now on.
-    pub(super) fn hand_present(&mut self, id: ConnectionId, receipt: Receipt, now: Moment) {
+    pub(super) fn hand_present(&mut self, id: ConnectionId, mut receipt: Receipt, now: Moment) {
+        if let Some(change) = receipt.icons.take() {
+            self.publish_icons(id, *change);
+        }
         let items = self.catalogue.items(receipt.furniture, now.seconds());
         self.studio.show(items.iter().map(|item| &item.definition));
         let Some(guest) = self.guest_mut(id) else {

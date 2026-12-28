@@ -44,6 +44,7 @@ const USER_REMOVED: Header = Header::new(2661);
 const WHISPER: Header = Header::new(2704);
 const HEIGHT_MAP: Header = Header::new(2753);
 const LEVEL: Header = Header::new(2816);
+const HABBICON: Header = Header::new(9410);
 const LOCK_BEGINS: Header = Header::new(3753);
 const LOCK_IS_AGREED: Header = Header::new(382);
 const LOCK_IS_DONE: Header = Header::new(770);
@@ -755,6 +756,15 @@ pub fn user_idle(unit: i32, asleep: bool) -> Result<Packet, WriteError> {
 /// None that can happen: the packet is of one size.
 pub fn dance(unit: i32, dance: i32) -> Result<Packet, WriteError> {
     numbers(DANCE, &[unit, dance])
+}
+
+/// A unit holds up a habbicon.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of one size.
+pub fn habbicon(unit: i32, icon: i32) -> Result<Packet, WriteError> {
+    numbers(HABBICON, &[unit, icon])
 }
 
 /// A unit wears an effect, or none if it is zero.

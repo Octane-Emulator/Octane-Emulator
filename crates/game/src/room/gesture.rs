@@ -36,6 +36,8 @@ pub enum Gesture {
     Sign(u8),
     /// They stop where they are, and sit down, or get up.
     Settle(bool),
+    /// They hold up this habbicon, which is a picture that everybody sees for a moment.
+    HoldUp(i32),
 }
 
 /// What makes a room one for shows, where only who is on the stage is respected, and only before an audience.
@@ -69,13 +71,19 @@ impl<C: Client> Room<C> {
     /// Somebody does something.
     pub(super) fn gesture(&mut self, visit: VisitId, gesture: Gesture) {
         match gesture {
-            Gesture::Act(DOZE) | Gesture::Settle(_) => {}
+            Gesture::Act(DOZE) | Gesture::Settle(_) | Gesture::HoldUp(_) => {}
             _ => self.has_stirred(visit),
         }
         match gesture {
             Gesture::Dance(dance) => self.dance(visit, dance),
             Gesture::Act(action) => self.act_out(visit, action),
             Gesture::Sign(sign) => self.hold_up(visit, sign),
+            Gesture::HoldUp(icon) => {
+                let visitor = self.visitors.iter().find(|v| v.visit == visit);
+                if let Some(unit) = visitor.map(|visitor| visitor.unit.id()) {
+                    self.tell(packet::habbicon(unit, icon));
+                }
+            }
             Gesture::Settle(sits) => {
                 self.order(visit, if sits { Order::SitDown } else { Order::GetUp });
                 self.has_stirred(visit);

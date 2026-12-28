@@ -52,6 +52,7 @@ use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
+use crate::habbicon::records::HabbiconRecords;
 use crate::house::House;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::insignia::records::InsigniaRecords;
@@ -157,6 +158,7 @@ pub trait Store:
     + FineryRecords
     + NamingRecords
     + NewcomerRecords
+    + HabbiconRecords
     + ProfileRecords
     + LooksRecords
     + PlanRecords

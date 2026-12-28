@@ -332,8 +332,9 @@ async fn nobody_reads_or_writes_where_they_are_not() {
         ((0, 0), 0, "hi", 1),
         ((3, 0), 0, " ", 1),
         ((3, 0), 1, "hi", 1),
-        ((3, 0), 4, "12", 6),
+        ((3, 0), 4, "12", 1),
         ((3, 0), 4, "x", 1),
+        ((1, 0), 4, "x", 6),
     ];
     for (number, (to, kind, text, why)) in (1..).zip(attempts) {
         send(&mut one, to, (number, kind), text, "").await;

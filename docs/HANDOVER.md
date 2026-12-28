@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-What there is for people who are new (`newcomer/`), taking another name (`naming/`), the window about somebody, blocking and preferences (`profile/`), texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
+Habbicons (`habbicon/`), throwing things away, what there is for people who are new (`newcomer/`), taking another name (`naming/`), the window about somebody, blocking and preferences (`profile/`), texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
 
 Before that the floor plan editor (`room/drawing.rs`, `room/redrawing.rs` in both crates, `hotel/drawing.rs`).
 
@@ -181,6 +181,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
 - `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
+- `habbicons.txt`: `POLARIS_HABBICONS_GOLDEN`, for `--test database habbicons_are -- --ignored`, with a database.
 - `newcomers.txt`: `POLARIS_NEWCOMERS_GOLDEN`, for `--test fidelity newcomers_are -- --ignored`.
 - `namings.txt`: `POLARIS_NAMINGS_GOLDEN`, for `--test fidelity names_are_judged -- --ignored`.
 - `portraits.txt`: `POLARIS_PORTRAITS_GOLDEN`, for `--test fidelity people_are_told -- --ignored`.
@@ -231,7 +232,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, and
    checking sold clothing for changing one's looks.
-3. What is left: habbicons and so on.
+3. What is left, as PORTING.md counts it.
 
 ## Watch out for
 

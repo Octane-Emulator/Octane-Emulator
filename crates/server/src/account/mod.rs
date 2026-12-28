@@ -15,6 +15,7 @@ use crate::chat::ChatRecord;
 use crate::club::Membership;
 use crate::effect::Owned;
 use crate::friend::FriendList;
+use crate::habbicon::Album;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
 use crate::newcomer::Tour;
@@ -61,6 +62,8 @@ pub struct Account {
     pub recipes: Vec<i32>,
     /// The effects they have.
     pub effects: Vec<Owned>,
+    /// The habbicons they had when they came in, if that could be read.
+    pub icons: Option<Box<Album>>,
     /// How far they are with the tour a new user gets.
     pub tour: Tour,
     /// Whether they are here for the first time.

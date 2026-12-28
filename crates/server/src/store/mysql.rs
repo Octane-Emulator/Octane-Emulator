@@ -40,6 +40,7 @@ use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
 use crate::games::table as games;
+use crate::habbicon::table as habbicons;
 use crate::house::{House, Settings};
 use crate::link::{Endpoint, Networks, table as link};
 use crate::market::{
@@ -159,7 +160,14 @@ impl Store for MySqlStore {
         if let Some(ban) = accounts::ban(&mut conn, user, caller, now)? {
             return Ok(Login::Banned(ban));
         }
-        let account = accounts::find(&mut conn, user)?;
+        let mut account = accounts::find(&mut conn, user)?;
+        if let Some(account) = &mut account {
+            // It is no reason to keep somebody out.
+            account.icons = habbicons::album(&mut conn, user)
+                .inspect_err(|error| tracing::error!(user, %error, "habbicons cannot be read"))
+                .ok()
+                .map(Box::new);
+        }
         Ok(account.map_or(Login::UnknownTicket, |account| {
             Login::Known(Box::new(account))
         }))

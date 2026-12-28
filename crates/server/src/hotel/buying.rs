@@ -446,6 +446,28 @@ impl Hotel {
         order.edition.is_some()
     }
 
+    /// Somebody has bought a habbicon, and hears what they have left even if it cost nothing.
+    fn hand_over_icon(
+        &mut self,
+        id: ConnectionId,
+        offer: i32,
+        (change, receipt): (crate::habbicon::Change, Receipt),
+        now: Moment,
+    ) {
+        if let Some(guest) = self.guest_mut(id) {
+            for (currency, _, line) in &receipt.paid {
+                guest.account.purse.settle(*currency, line);
+            }
+        }
+        self.publish_icons(id, change);
+        self.tell_all_money(id, true, true);
+        let offer = self.shop.offer(Wing::Normal, offer);
+        let bought = offer.map_or_else(notice::done, |offer| {
+            notice::bought(self.counter(now), offer)
+        });
+        self.tell(id, bought);
+    }
+
     /// What somebody is about to buy, or to get for nothing. `None` when they cannot, and have been
     /// told.
     pub(super) fn made_out(
@@ -471,7 +493,11 @@ impl Hotel {
         if record.is_for_the_club && !is_in_club {
             return refuse(Setback::ForTheClub);
         }
-        let bubble = self.editor.bubbles.sold_as(record.id);
+        let bubble = if record.icon > 0 {
+            0
+        } else {
+            self.editor.bubbles.sold_as(record.id)
+        };
         if self.shop.is_sold_out(offer) {
             self.tell(id, notice::sold_out());
             return None;
@@ -497,7 +523,9 @@ impl Hotel {
             self.tell(id, notice::too_poor(lacks.0, lacks.1, record.currency));
             return None;
         }
-        // Icons of somebody's own are not here yet.
+        if record.icon > 0 && (amount != 1 || offer.is_limited()) {
+            return refuse(Setback::Forbidden);
+        }
         let engraved =
             |text: &str| self.engraving(&account.name, &self.censored(text, account), now);
         let buyer = Buyer {
@@ -513,7 +541,7 @@ impl Hotel {
             songs: &self.songs,
         };
         let packed = pack(offer, amount, (&self.catalogue, &self.fauna), &buyer);
-        let Some((way, goods)) = packed.filter(|_| record.icon <= 0) else {
+        let Some((way, goods)) = packed else {
             tracing::info!(offer = record.id, "not sold: what is in it cannot be made");
             return refuse(Setback::Failure);
         };
@@ -662,10 +690,13 @@ impl Hotel {
     }
 
     /// Gives somebody what they have bought, and tells them.
-    pub(super) fn hand_over(&mut self, order: &Order, receipt: Receipt, now: Moment) {
+    pub(super) fn hand_over(&mut self, order: &Order, mut receipt: Receipt, now: Moment) {
         let Some(&id) = self.connections.get(&order.user) else {
             return;
         };
+        if let Some(change) = receipt.icons.take() {
+            return self.hand_over_icon(id, order.offer, (*change, receipt), now);
+        }
         let new = [
             (
                 FURNITURE,
