@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The marketplace (`market/`), with collectibles, private offers and tokens. "The marketplace" in ARCHITECTURE.md says how it works.
+Wallpaper, floors and landscapes (`hotel/papers.rs`). "Papers" in ARCHITECTURE.md says how it works.
+
+Before that the marketplace (`market/`), with collectibles, private offers and tokens. "The marketplace" in ARCHITECTURE.md says how it works.
 
 Before that the camera (`camera/`), and drawing photos (`crates/photo`, `camera/darkroom.rs`). "The camera" in ARCHITECTURE.md says how it works.
 
@@ -171,7 +173,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, emeralds for collectibles, and
    checking sold clothing for changing one's looks.
-3. What is left: wallpaper, crafting and so on.
+3. What is left: crafting and so on.
 
 ## Watch out for
 

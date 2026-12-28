@@ -1,10 +1,11 @@
 //! Rooms, and what somebody is to one.
 
-use mysql::{PooledConn, params};
+use mysql::{PooledConn, TxOpts, params};
 use polaris_persistence::Prepared;
 
 use super::{
     Access, Chat, GroupRank, Idling, Model, Moderation, Papers, RoomGroup, RoomRecord, Standing,
+    Surface,
 };
 use crate::bot::Visitor;
 use crate::store::{Columns, StoreError};
@@ -70,6 +71,37 @@ pub(crate) fn allow_diagonals(
 }
 
 /// Writes down how fast rollers go in a room.
+/// Puts a paper on something in a room. If a piece of furniture is used up by that, whose it is goes with it, and nothing
+/// is done unless it is there and theirs. Says whether it is done.
+pub(crate) fn put_paper(
+    conn: &mut Conn,
+    room: i32,
+    (surface, paper): (Surface, &str),
+    spent: Option<(i32, i32)>,
+) -> Result<bool, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    if let Some((item, owner)) = spent {
+        let gone = work
+            .exec_iter(
+                "DELETE FROM items WHERE id = ? AND user_id = ?",
+                (item, owner),
+            )?
+            .affected_rows();
+        if gone != 1 {
+            work.rollback()?;
+            return Ok(false);
+        }
+    }
+    let sql = match surface {
+        Surface::Wall => "UPDATE rooms SET paper_wall = ? WHERE id = ?",
+        Surface::Floor => "UPDATE rooms SET paper_floor = ? WHERE id = ?",
+        Surface::Landscape => "UPDATE rooms SET paper_landscape = ? WHERE id = ?",
+    };
+    work.exec_drop(sql, (paper, room))?;
+    work.commit()?;
+    Ok(true)
+}
+
 pub(crate) fn set_roller_speed(conn: &mut Conn, room: i32, speed: i32) -> Result<(), StoreError> {
     Ok(conn.exec_drop(
         "UPDATE rooms SET roller_speed = ? WHERE id = ?",

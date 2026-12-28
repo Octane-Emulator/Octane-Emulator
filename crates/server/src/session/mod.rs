@@ -80,7 +80,7 @@ use crate::chat::Pace;
 use crate::effect::Closet;
 use crate::inventory::Inventory;
 use crate::market::Stall;
-use crate::room::{RoomRecord, Standing};
+use crate::room::{RoomRecord, Standing, Surface};
 use crate::store::Caller;
 
 /// A connection, from when it opened until it has closed.
@@ -240,15 +240,21 @@ impl Place {
     pub(crate) fn revise(&mut self, revised: &RoomRecord) {
         match self {
             Self::AtDoor(at) | Self::AtOpening(at) if at.0.id == revised.id => {
-                // It may have been liked since.
-                let score = at.0.score;
-                at.0.clone_from(revised);
-                at.0.score = score;
+                at.0.revise(revised);
             }
             Self::Inside(stay) if stay.room == revised.id => {
                 stay.protection = revised.chat.protection;
             }
             _ => {}
+        }
+    }
+
+    /// Has whoever is at the door of a room find this paper in it.
+    pub(crate) fn put_paper(&mut self, room: i32, surface: Surface, paper: &str) {
+        if let Self::AtDoor(at) | Self::AtOpening(at) = self
+            && at.0.id == room
+        {
+            at.0.papers.put(surface, paper.to_owned());
         }
     }
 }

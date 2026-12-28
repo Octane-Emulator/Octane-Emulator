@@ -57,6 +57,7 @@ mod music;
 mod mystery;
 mod navigator;
 mod notes;
+mod papers;
 mod parcels;
 mod people;
 mod pets;

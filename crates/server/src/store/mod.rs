@@ -61,7 +61,7 @@ use crate::quest::{self, Completion, Pursuit, Quest};
 use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
-use crate::room::{RoomRecord, Standing};
+use crate::room::{RoomRecord, Standing, Surface};
 use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
 };
@@ -1591,6 +1591,19 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it.
     fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError>;
+
+    /// Puts a paper on something in a room. If a piece of furniture is used up by that, it comes with whose it is, and
+    /// nothing is done unless it is there and theirs. Says whether it is done.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn put_paper(
+        &self,
+        room: i32,
+        paper: (Surface, &str),
+        spent: Option<(i32, i32)>,
+    ) -> Result<bool, StoreError>;
 
     /// Notes how many people there are in a room, which websites like to show.
     ///

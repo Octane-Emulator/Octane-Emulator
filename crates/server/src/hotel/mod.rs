@@ -47,6 +47,7 @@ mod music;
 mod mystery;
 mod navigator;
 mod notes;
+mod papers;
 mod parcels;
 mod pets;
 mod prizes;
@@ -483,6 +484,8 @@ pub enum Message {
     },
     /// Something the hotel knows has been read again, as somebody asked: what, and what it says now.
     Learnt(ConnectionId, Subject, Result<Lesson, StoreError>),
+    /// A paper was to be put up or taken off.
+    Papered(Box<papers::Papering>, Result<bool, StoreError>),
     /// The hotel is to close.
     Close,
 }
@@ -923,6 +926,7 @@ impl Hotel {
                 discs,
             } => self.discs_found(room, jukebox, discs),
             Message::Mystery(news) => self.mystery_moved(news, now),
+            Message::Papered(what, done) => self.papered(*what, done),
             Message::Redeemed(what, done) => self.clothing_redeemed(&what, done),
             Message::Gift(news) => self.gift_moved(*news, now),
             Message::Club(news) => self.club_moved(*news, now),

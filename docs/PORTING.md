@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**381 of 719** headers a client may send are read.
+**384 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -21,7 +21,7 @@ for, such as wired, games and what happens by the clock.
 | navigator | 15 | 29 | ConvertGlobalRoomId, RequestHighestScoreRooms, RequestMyRooms, RequestPopularRooms, RequestPublicRooms, RequestTags and 8 more |
 | rooms/users | 19 | 26 | ClickUser, RequestRoomUserTags, RoomUserAction, RoomUserDance, RoomUserGiveRespect, RoomUserSign and 1 more |
 | friends | 24 | 25 | RequestFriends |
-| rooms | 19 | 25 | RequestRoomWordFilter, RoomPlacePaint, RoomRemoveBackground, RoomRemovePaint, RoomStaffPick, RoomWordFilterModify |
+| rooms | 22 | 25 | RequestRoomWordFilter, RoomStaffPick, RoomWordFilterModify |
 | collectibles | 0 | 23 | ClaimCollectibleRewards, ClaimCollectionBonus, ClaimCollectionReward, GetCollectibleCollections, GetCollectibleRewardClaims, GetCollectibleShop and 17 more |
 | rooms/pets | 14 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, PetSupplement, PetSupplement, StopBreeding and 1 more |
 | catalog/marketplace | 17 | 17 |  |

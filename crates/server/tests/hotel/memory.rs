@@ -52,7 +52,7 @@ use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::quest::{self, Completion, Pursuit, Quest};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
-use polaris_server::room::{Access, RoomRecord, Standing};
+use polaris_server::room::{Access, RoomRecord, Standing, Surface};
 use polaris_server::sample;
 use polaris_server::shop::{
     Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
@@ -2347,6 +2347,28 @@ impl Store for Memory {
         tables.rooms.get_mut(&room).unwrap().allows_diagonals = are_allowed;
         Ok(())
     }
+    fn put_paper(
+        &self,
+        room: i32,
+        (surface, paper): (Surface, &str),
+        spent: Option<(i32, i32)>,
+    ) -> Result<bool, StoreError> {
+        let mut tables = self.tables()?;
+        if paper == "refused" {
+            return Err(StoreError::Panicked);
+        }
+        if let Some((item, owner)) = spent {
+            let is_theirs = |item: &StoredItem| item.owner == owner;
+            if !tables.furniture.get(&item).is_some_and(is_theirs) {
+                return Ok(false);
+            }
+            tables.furniture.remove(&item);
+        }
+        let room = tables.rooms.get_mut(&room).unwrap();
+        room.papers.put(surface, paper.to_owned());
+        Ok(true)
+    }
+
     fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
         self.tables()?.rooms.get_mut(&room).unwrap().roller_speed = speed;
         Ok(())

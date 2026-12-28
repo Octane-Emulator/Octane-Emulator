@@ -26,6 +26,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 
 ## The database
 
+- **Look how much a column holds.** A room has five characters for its wallpaper, in both structures, and what is longer is an error. Whatever is used up
+  for it has to be in the same transaction, or it is gone for nothing.
 - **Try every query on both structures.** The older one lacks columns and keys, and has `NULL` where the newer has a value.
   A column without a default there fails on an insert that leaves it out.
 - **Change numbers in the database by how much, not to how much** where two things may write to them, and say in the `WHERE`

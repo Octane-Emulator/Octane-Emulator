@@ -852,10 +852,7 @@ impl Hotel {
         let Some(open) = self.open.get_mut(&room.id) else {
             return false;
         };
-        // It may have been liked since.
-        let score = open.record.score;
-        open.record.clone_from(room);
-        open.record.score = score;
+        open.record.revise(room);
         open.closing.is_none()
     }
 

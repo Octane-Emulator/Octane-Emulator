@@ -34,6 +34,7 @@ mod moderation;
 mod money;
 mod music;
 mod navigator;
+mod papers;
 mod pets;
 mod plants;
 mod promises;

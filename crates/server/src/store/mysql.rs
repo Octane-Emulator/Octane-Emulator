@@ -47,7 +47,7 @@ use crate::quest::{self, Completion, Pursuit, Quest, table as quests};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
-use crate::room::{RoomRecord, Standing, table as rooms};
+use crate::room::{RoomRecord, Standing, Surface, table as rooms};
 use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
     table as shop, till,
@@ -996,6 +996,15 @@ impl Store for MySqlStore {
     }
     fn set_roller_speed(&self, room: i32, speed: i32) -> Result<(), StoreError> {
         rooms::set_roller_speed(&mut self.database.conn()?, room, speed)
+    }
+
+    fn put_paper(
+        &self,
+        room: i32,
+        paper: (Surface, &str),
+        spent: Option<(i32, i32)>,
+    ) -> Result<bool, StoreError> {
+        rooms::put_paper(&mut self.database.conn()?, room, paper, spent)
     }
 
     fn count_people(&self, room: i32, people: i32) -> Result<(), StoreError> {

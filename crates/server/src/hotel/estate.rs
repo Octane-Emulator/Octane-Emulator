@@ -66,6 +66,8 @@ impl Hotel {
             }
             EstateRequest::ForgetFavourite(room) => self.forget_favourite(id, room),
             EstateRequest::Like(points) => self.like(id, points),
+            EstateRequest::HangPaper(item) => self.hang_paper(id, item),
+            EstateRequest::StripPaper(surface) => self.strip_paper(id, surface),
         }
     }
 

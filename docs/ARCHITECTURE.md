@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1099 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1106 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -430,6 +430,22 @@ once something on it changes; and turning pets away sends home all but the owner
 | Whoever did nothing for longer than the new time | never falls asleep | falls asleep at once |
 
 Whether the pets of others may eat is kept and shown, and does nothing in the emulator either.
+
+### Papers
+
+Wallpaper, floors and what is outside the window are furniture until they are put up ([`papers.rs`](../crates/server/src/hotel/papers.rs)). Then the room has
+them in its record, the piece is gone, and everybody in the room sees it. Whoever has rights in a room may put them up and take them off, and what is taken off does not come back.
+A room without a paper says `0.0`, but clients that are in it are told the number of what they show in a new room (`201`, `111`), as the emulator does.
+
+| | The emulator | Here |
+|---|---|---|
+| Putting a paper up | shows it, and saves the room and takes the piece away later | shows it once the room has it and the piece is gone, both in one transaction |
+| A paper whose number is longer than the five characters a room has for it | is used up and shown, and not saved | stays with whoever has it |
+| A piece that is not theirs any more in the database | is put up all the same | is taken out of their inventory, and nothing is put up |
+
+The packet is held to the emulator's own class. The rest was read from the Java and tested over a real connection and in both structures of the database.
+
+Not here yet: the mode in which owners try their own room as a guest, in which they may not put anything up. Nobody has tried it in a real client.
 
 ## Who may do what in a room
 
@@ -967,7 +983,7 @@ wall that ends has only its first drawing; and `overlay` adds up.
 
 What clients are told, what the furniture says, who took it, what is done with what a client sends, and the small photo are held to the emulator's own classes. So are photos the hotel draws.
 
-Not here yet: changing wallpapers, so a photo has the one that was there when the room opened. Nobody has looked at a photo in a real client yet.
+Nobody has looked at a photo in a real client yet.
 
 ## Looking after the hotel
 
