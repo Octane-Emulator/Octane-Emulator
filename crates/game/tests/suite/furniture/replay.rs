@@ -195,6 +195,7 @@ impl Stage {
                 effect_for: 0,
                 pace: Pace::Walk,
                 welcome: Vec::new(),
+                afterword: Vec::new(),
                 client: ear.clone(),
             })));
         }

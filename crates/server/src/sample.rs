@@ -19,6 +19,7 @@ use crate::navigator::Personal;
 use crate::purse::Purse;
 use crate::quest::Pursuits;
 use crate::room::{Access, Chat, Idling, Model, Moderation, Papers, RoomRecord};
+use crate::soundboard::Pressers;
 use crate::talent::Standing;
 use crate::task::Efforts;
 use crate::track::Journeys;
@@ -44,6 +45,7 @@ pub fn account(id: i32) -> Account {
             most_rooms: 0,
             most_favourites: 0,
             most_friends: 0,
+            sound_pause: 60,
             allowance: Allowance::default(),
             permissions: BTreeMap::new(),
         },
@@ -124,6 +126,7 @@ pub fn room(id: i32) -> RoomRecord {
             floor: "0.0".to_owned(),
             landscape: "0.0".to_owned(),
         },
+        soundboard: Pressers::Off,
         hides_walls: false,
         wall_thickness: 0,
         floor_thickness: 0,

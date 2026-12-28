@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1159 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1179 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -802,6 +802,30 @@ What is found in the database, what comes of doing hundreds of these things afte
 tested over a real connection.
 
 Not here yet: giving collectibles over RCON. Nobody has tried it in a real client.
+
+## The soundboard
+
+Pads that everybody in a room hears. The owner says whether a room has them, for everybody or only for those with rights. [`soundboard/`](../crates/server/src/soundboard/mod.rs) has the pads and who may press which when, and
+[`hotel/soundboard.rs`](../crates/server/src/hotel/soundboard.rs) what is done with them. Whoever comes in is told of the pads for their rank, and so is everybody in a room with them once the pads or who may press them change.
+
+Somebody waits between any two pads for as long as their rank says (`soundboard_cooldown_seconds` of `permission_ranks`, a minute where it says less than nothing), and before the same pad again for as long as that one says, but
+never less than a second. Whoever is muted, or in a room that is, hears that the pad cannot be pressed.
+
+Whoever has `acc_soundboard_manage` changes the pads and their order, of which there may be 500. Each change is written down in `logs_soundboard` with how it was before and after, in the same transaction.
+
+`:update_soundboard` goes through a folder (`soundboard.sync.*`, [`folder.rs`](../crates/server/src/soundboard/folder.rs)): sounds in it are given names the client can find, are added to the client's list, `SoundData.json`,
+and get a pad each. The list is written anew only when something is added, with what it was kept beside it.
+
+| | The emulator | Here |
+|---|---|---|
+| How loud somebody wants the pads | is kept when they leave | is written down at once |
+| A `SoundData.json` that is almost JSON | is read as far as that goes | is refused, and nothing is touched |
+| A number in that file | is written back as it was spelled | is written back as the number it is: 1.5 for 1.50 |
+
+Which addresses and names will do, what files are called and what becomes of a folder, who may press what when, every packet, and what hundreds of changes leave in the database and its log are held to the emulator's own
+classes, the last in both structures of the database. The rest was read from the Java and tested over a real connection.
+
+Not here yet: going through the folder over RCON. Nobody has tried it in a real client.
 
 ## Rooms for sale
 

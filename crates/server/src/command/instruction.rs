@@ -95,6 +95,7 @@ pub enum Verb {
     UpdateTexts,
     UpdateWordFilter,
     UpdatePlaylists,
+    UpdateSoundboard,
     AddPlaylist,
     UserInfo,
 }
@@ -144,7 +145,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 95] = [
+pub(super) static ALL: [Instruction; 96] = [
     anybody(
         Verb::About,
         None,
@@ -551,6 +552,12 @@ pub(super) static ALL: [Instruction; 95] = [
         "cmd_update_youtube_playlists",
         "update_youtube;update_youtube_playlists",
         "UpdateYoutubePlaylistsCommand"
+    ),
+    permitted!(
+        UpdateSoundboard,
+        "cmd_update_soundboard",
+        "update_soundboard;reload_soundboard",
+        "UpdateSoundboardCommand"
     ),
     permitted!(
         AddPlaylist,

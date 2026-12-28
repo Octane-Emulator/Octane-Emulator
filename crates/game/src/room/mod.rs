@@ -64,6 +64,7 @@ mod music;
 mod mystery;
 mod neighbours;
 mod order;
+mod pads;
 mod passage;
 mod plants;
 mod promising;
@@ -113,6 +114,7 @@ pub use letting::{Lease, Space};
 pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
+pub use pads::Pad;
 pub use plants::{Plant, PlantRules};
 pub use profile::Profile;
 pub use promising::PromiseWish;
@@ -434,6 +436,11 @@ impl<C: Client> Room<C> {
         }
         self.describe_to_newcomer(&arrival.welcome);
         self.tell_badges();
+        if let Some(newcomer) = self.visitors.last() {
+            for packet in &arrival.afterword {
+                newcomer.client.send(packet);
+            }
+        }
         self.meet_owner(arrival.visit);
         self.greet(user);
         let who = Who::Visitor(arrival.visit);
@@ -905,6 +912,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Endow(visit, endowment) => self.endow(visit, endowment),
             Command::Music(visit, order) => self.order_music(visit, order),
             Command::Screen(visit, screen, order) => self.order_screen(visit, screen, order),
+            Command::Press(visit, pad) => self.play_pad(visit, &pad),
             Command::LoadDiscs(jukebox, discs) => self.load_discs(jukebox, discs),
             Command::UseAt(visit, item, place) => self.use_at(visit, item, place),
             Command::Recolour(visit, item, reach, to) => self.recolour(visit, item, reach, to),

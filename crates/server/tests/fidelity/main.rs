@@ -44,6 +44,7 @@ mod recycler;
 mod regime;
 mod screen;
 mod settings;
+mod soundboard;
 mod talents;
 mod tasks;
 mod tracks;

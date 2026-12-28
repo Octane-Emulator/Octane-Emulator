@@ -72,6 +72,7 @@ pub mod sample;
 pub mod server;
 pub mod session;
 pub mod shop;
+pub mod soundboard;
 pub mod store;
 pub mod talent;
 pub mod task;

@@ -8,6 +8,7 @@ use super::{
     Surface,
 };
 use crate::bot::Visitor;
+use crate::soundboard::Pressers;
 use crate::store::{Columns, StoreError};
 use crate::wired::Masks;
 
@@ -241,6 +242,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
             floor: row.get_or("paper_floor", NO_PAPER.to_owned())?,
             landscape: row.get_or("paper_landscape", NO_PAPER.to_owned())?,
         },
+        soundboard: Pressers::of(row.get_or("soundboard_enabled", 0)?),
         hides_walls: row.flag("allow_hidewall")?,
         wall_thickness: row.get("thickness_wall")?,
         floor_thickness: row.get("thickness_floor")?,

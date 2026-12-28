@@ -36,6 +36,7 @@ const RANK: &str = "r.id AS rank_id, r.rank_name, r.level AS rank_level, r.badge
      r.prefix AS rank_prefix, r.prefix_color AS rank_prefix_colour, \
      r.log_commands AS rank_logs_commands, r.room_effect AS rank_effect, r.max_rooms AS rank_rooms, \
      r.max_favourite_rooms AS rank_favourites, r.max_friends AS rank_friends, \
+     COALESCE(r.soundboard_cooldown_seconds, -1) AS rank_sound_pause, \
      COALESCE(r.auto_credits_amount, 0) AS rank_credits, \
      COALESCE(r.auto_pixels_amount, 0) AS rank_duckets, \
      COALESCE(r.auto_points_amount, 0) AS rank_points, \
@@ -209,6 +210,7 @@ fn rank(conn: &mut Conn, row: &mut Columns) -> Result<Rank, StoreError> {
         most_rooms: row.get("rank_rooms")?,
         most_favourites: row.get("rank_favourites")?,
         most_friends: row.get("rank_friends")?,
+        sound_pause: row.get("rank_sound_pause")?,
         allowance: Allowance {
             credits: row.get("rank_credits")?,
             duckets: row.get("rank_duckets")?,

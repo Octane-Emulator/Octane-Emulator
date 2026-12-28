@@ -43,6 +43,7 @@ use crate::reception::care::Secret;
 use crate::recycler::RecyclerCare;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
+use crate::soundboard::{FolderCare, LONGEST_PAUSE};
 use crate::trade::TradeCare;
 use crate::video::YouTube;
 use crate::wired::WiredCare;
@@ -279,6 +280,8 @@ pub struct House {
     pub shop: ShopCare,
     /// How the recycler is run.
     pub recycler: RecyclerCare,
+    /// Where sounds for the soundboard are found.
+    pub sounds: FolderCare,
     /// How groups are gone about.
     pub guilds: GuildCare,
     /// How it is looked after.
@@ -323,6 +326,7 @@ impl House {
             trading_is_earned: trading_is_earned(settings),
             shop: shop(settings),
             recycler: recycler(settings),
+            sounds: sounds(settings),
             guilds: guilds(settings),
             watch: watch(settings),
             club: club(settings),
@@ -628,6 +632,18 @@ fn talkers(settings: &Settings) -> BTreeMap<String, TalkManner> {
         (manner.lines > 0).then(|| (name.to_owned(), manner))
     });
     talkers.collect()
+}
+
+fn sounds(settings: &Settings) -> FolderCare {
+    FolderCare {
+        sounds: trim(&settings.text("soundboard.sync.sounds.path", "")).to_owned(),
+        manifest: trim(&settings.text("soundboard.sync.manifest.path", "")).to_owned(),
+        category: settings.text("soundboard.sync.category", ""),
+        rank: settings.number("soundboard.sync.min_rank", 1).max(1),
+        pause: settings
+            .number("soundboard.sync.cooldown.seconds", 0)
+            .clamp(0, LONGEST_PAUSE),
+    }
 }
 
 fn recycler(settings: &Settings) -> RecyclerCare {

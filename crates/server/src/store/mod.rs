@@ -71,6 +71,7 @@ use crate::room::{RoomRecord, Standing, Surface};
 use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
 };
+use crate::soundboard::{PadDraft, PadVerdict, Pressers, Sound};
 use crate::talent::{Climb, Rewards, StoredLevel};
 use crate::task::{Effort, OnDay, Task};
 use crate::track::edit::Edit;
@@ -998,6 +999,41 @@ pub trait Store:
         look: (&str, Gender),
         now: i64,
     ) -> Result<Option<Outfit>, StoreError>;
+
+    /// Every pad of the soundboard, in order.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say, or there are more than there may be.
+    fn sounds(&self) -> Result<Vec<Sound>, StoreError>;
+
+    /// Somebody changes a pad or makes one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn put_sound(&self, staff: i32, draft: &PadDraft) -> Result<PadVerdict, StoreError>;
+
+    /// Somebody wants the pads in this order.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError>;
+
+    /// These may press pads in a room from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError>;
+
+    /// Somebody wants to hear pads this loud, in percent.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn set_sound_volume(&self, user: i32, volume: i32) -> Result<(), StoreError>;
 
     /// Uses up what something is made of and gives somebody what comes of it, or nothing of it.
     ///

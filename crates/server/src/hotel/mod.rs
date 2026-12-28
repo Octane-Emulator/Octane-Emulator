@@ -64,6 +64,7 @@ mod sanctions;
 mod screens;
 mod settings;
 mod shop;
+mod soundboard;
 mod talents;
 mod tasks;
 mod teleporters;
@@ -123,6 +124,7 @@ use crate::room::occupant::Occupant;
 use crate::room::regime::Named;
 use crate::session::{Guest, Latency, Request, Session, packet};
 use crate::shop::Shop;
+use crate::soundboard::Soundboard;
 use crate::store::{Desk, Login, Store, StoreError};
 use crate::talent::Talents;
 use crate::task::Tasks;
@@ -637,6 +639,8 @@ pub struct Hotel {
     workshop: Workshop,
     /// What there is to win from the recycler.
     prizes: Prizes,
+    /// The pads of the soundboard, and who has to wait before they press another.
+    soundboard: Soundboard,
     /// When who can use that again, in seconds since 1970.
     recycles_at: HashMap<i32, i64>,
     /// Who was asked of late to join which group.
@@ -728,6 +732,7 @@ impl Hotel {
             tracks: knowledge.tracks,
             workshop: Workshop::new(knowledge.recipes, &knowledge.catalogue),
             prizes: Prizes::new(knowledge.prizes, &knowledge.catalogue),
+            soundboard: Soundboard::new(knowledge.sounds),
             recycles_at: HashMap::new(),
             catalogue: Arc::new(knowledge.catalogue),
             songs: Arc::new(knowledge.songs),
@@ -1029,13 +1034,10 @@ impl Hotel {
 
     fn packet(&mut self, id: ConnectionId, header: Header, body: &[u8], now: Moment) {
         let session = self.sessions.get_mut(&id);
-        if session.is_none_or(|session| !session.may_ask(header, now.instant)) {
-            return;
-        }
-        let Some(request) = understand(id, header, body) else {
+        let may_ask = session.is_some_and(|session| session.may_ask(header, now.instant));
+        let Some(request) = may_ask.then(|| understand(id, header, body)).flatten() else {
             return;
         };
-
         match request {
             Request::Release(release) => self.is_of_release(id, release),
             Request::Echo(number) => self.tell(id, packet::echo(number)),
@@ -1114,6 +1116,7 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Sound(request) => self.use_soundboard(id, request, now),
             Request::Market(request) => self.use_market(id, request, now),
             Request::Camera(request) => self.use_camera(id, request, now),
             Request::Track(request) => self.see_to_tracks(id, request, now),

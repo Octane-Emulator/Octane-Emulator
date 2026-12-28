@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**416 of 719** headers a client may send are read.
+**423 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -41,7 +41,7 @@ for, such as wired, games and what happens by the clock.
 | handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |
 | quests/admin | 7 | 7 |  |
 | rooms/bots | 5 | 7 | BotDialogueChoose, BotDialogueOpen |
-| soundboard | 0 | 7 | SoundboardCatalogReorder, SoundboardCatalogRequest, SoundboardCatalogUpsert, SoundboardPlay, SoundboardRequestSettings, SoundboardSaveVolume and 1 more |
+| soundboard | 7 | 7 |  |
 | camera | 6 | 6 |  |
 | inventory/prefixes | 0 | 6 | DeletePrefix, PurchaseCatalogPrefix, PurchasePrefix, RequestUserPrefixes, SetActivePrefix, SetDisplayOrder |
 | crafting | 5 | 5 |  |

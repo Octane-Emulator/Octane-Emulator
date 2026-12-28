@@ -742,6 +742,7 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         effect_for: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),
+        afterword: Vec::new(),
         client: client.clone(),
     }
 }

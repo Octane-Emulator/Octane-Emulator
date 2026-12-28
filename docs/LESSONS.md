@@ -85,6 +85,9 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Compare whole things after that, in hundreds, and look at one.** The last mistake in drawing photos was six points in one of 200. And a picture has to be
   looked at once, as two empty ones are the same as well.
 
+- **When a list of packets no longer fits, look up the order first.** The tests that name everything a client is sent on its way into a room failed over
+  the soundboard's packet, and they were right: it had to come after the furniture and the badges (`sendRoomExtras`), not before them.
+
 ## Working on it
 
 - **Check the commit, not the folder.** Run `check.sh` and `test-db.sh` on a commit in a worktree of its own, side by side. That takes

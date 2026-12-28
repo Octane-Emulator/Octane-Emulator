@@ -2,6 +2,7 @@
 
 use polaris_game::IdleChoice;
 
+use crate::soundboard::Pressers;
 use crate::wired::Masks;
 
 /// Who a room is open to.
@@ -99,11 +100,11 @@ pub struct Papers {
 
 impl RoomRecord {
     /// Sets the room as this one is, but for what has its own way of changing and may have done so since: how many like it,
-    /// and its papers.
+    /// its papers, and who may press pads in it.
     pub(crate) fn revise(&mut self, revised: &Self) {
-        let (score, papers) = (self.score, self.papers.clone());
+        let (score, papers, soundboard) = (self.score, self.papers.clone(), self.soundboard);
         self.clone_from(revised);
-        (self.score, self.papers) = (score, papers);
+        (self.score, self.papers, self.soundboard) = (score, papers, soundboard);
     }
 }
 
@@ -282,6 +283,8 @@ pub struct RoomRecord {
     pub model: Model,
     /// Its papers.
     pub papers: Papers,
+    /// Who may press pads of the soundboard in it.
+    pub soundboard: Pressers,
     /// Whether the walls are not drawn.
     pub hides_walls: bool,
     /// How thick the walls are, from -2 to 1.

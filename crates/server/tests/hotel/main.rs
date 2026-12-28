@@ -78,6 +78,7 @@ mod rooms;
 mod screens;
 mod settings;
 mod shop;
+mod soundboard;
 mod task_memory;
 mod tasks;
 mod track_memory;

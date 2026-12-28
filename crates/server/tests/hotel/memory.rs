@@ -64,6 +64,7 @@ use polaris_server::shop::{
     Addressee, Assortment, Bargain, Dealings, Good, NewBadge, Order, Outcome, Parcel, Receipt,
     Refusal, StoredOffer, StoredPage, Struck, Unwrapped,
 };
+use polaris_server::soundboard::{PadDraft, PadRefusal, PadVerdict, Pressers, Sound};
 use polaris_server::store::{Caller, Login, Store, StoreError};
 use polaris_server::talent::{Climb, Rewards, StoredLevel};
 use polaris_server::task::{Effort, OnDay, Task};
@@ -189,6 +190,11 @@ pub(crate) struct Tables {
     /// The clothing that is sold as furniture.
     pub(crate) clothing: Vec<Cloth>,
     /// What can be made out of furniture.
+    pub(crate) sounds: Vec<Sound>,
+    /// What was done to pads, by whom.
+    pub(crate) sound_log: Vec<(i32, String)>,
+    /// How loud people want to hear them.
+    pub(crate) sound_volumes: HashMap<i32, i32>,
     pub(crate) recipes: Recipes,
     /// What there is to win from the recycler, and what is in which box of it.
     pub(crate) prizes: Vec<(i32, Prize)>,
@@ -1557,6 +1563,68 @@ impl Store for Memory {
 
     fn recipes(&self) -> Result<Recipes, StoreError> {
         Ok(self.tables()?.recipes.clone())
+    }
+
+    fn sounds(&self) -> Result<Vec<Sound>, StoreError> {
+        let mut sounds = self.tables()?.sounds.clone();
+        sounds.sort_by_key(|sound| (sound.place, sound.id));
+        Ok(sounds)
+    }
+
+    fn put_sound(&self, staff: i32, draft: &PadDraft) -> Result<PadVerdict, StoreError> {
+        let mut tables = self.tables()?;
+        let last = tables.sounds.iter().map(|sound| sound.place).max();
+        let id = if draft.id == 0 {
+            let id = i32::try_from(tables.sounds.len()).unwrap() + 1;
+            tables.sounds.push(Sound {
+                id,
+                place: last.unwrap_or(0) + 10,
+                ..Sound::default()
+            });
+            id
+        } else {
+            draft.id
+        };
+        let Some(sound) = tables.sounds.iter_mut().find(|sound| sound.id == id) else {
+            return Ok(Err(PadRefusal::Unknown));
+        };
+        *sound = Sound {
+            id,
+            name: draft.name.clone(),
+            classname: draft.classname.clone(),
+            url: draft.url.clone(),
+            is_on: draft.is_on,
+            place: sound.place,
+            rank: draft.rank,
+            pause: if draft.pause < 0 {
+                sound.pause
+            } else {
+                draft.pause
+            },
+        };
+        tables.sound_log.push((staff, draft.name.clone()));
+        Ok(Ok(id))
+    }
+
+    fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        for (at, id) in (1..).zip(ids) {
+            let sound = tables.sounds.iter_mut().find(|sound| sound.id == *id);
+            sound.unwrap().place = at * 10;
+        }
+        tables.sound_log.push((staff, format!("{ids:?}")));
+        Ok(())
+    }
+
+    fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        tables.rooms.get_mut(&room).unwrap().soundboard = openness;
+        Ok(())
+    }
+
+    fn set_sound_volume(&self, user: i32, volume: i32) -> Result<(), StoreError> {
+        self.tables()?.sound_volumes.insert(user, volume);
+        Ok(())
     }
 
     fn recycler_prizes(&self) -> Result<Vec<(i32, Prize)>, StoreError> {

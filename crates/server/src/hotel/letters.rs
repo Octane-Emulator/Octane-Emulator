@@ -193,7 +193,7 @@ impl Hotel {
         is_too_fast
     }
 
-    fn is_muted(&self, id: ConnectionId, now: Moment) -> bool {
+    pub(super) fn is_muted(&self, id: ConnectionId, now: Moment) -> bool {
         self.guest(id)
             .is_none_or(|guest| guest.account.chat.mute_left(now.seconds()) > 0)
     }

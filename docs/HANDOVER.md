@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Collectibles (`collectible/`, `hotel/collectibles.rs`). "Collectibles" in ARCHITECTURE.md says how it works.
+The soundboard (`soundboard/`, `hotel/soundboard.rs`). "The soundboard" in ARCHITECTURE.md says how it works.
+
+Before that collectibles (`collectible/`, `hotel/collectibles.rs`). "Collectibles" in ARCHITECTURE.md says how it works.
 
 Before that the recycler (`recycler/`, `hotel/recycler.rs`). "The recycler" in ARCHITECTURE.md says how it works.
 
@@ -152,6 +154,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `sounds.txt`: `POLARIS_SOUNDS_GOLDEN`, for `--test fidelity soundboard -- --ignored` and `--test database pads_are_kept -- --ignored`.
 - `collect.txt`: `POLARIS_COLLECT_GOLDEN`, and it is a database test: `--test database collectibles_come -- --ignored`.
 - `recycler.txt`: the same with `POLARIS_RECYCLER_GOLDEN`.
 - `craft.txt`: the same with `POLARIS_CRAFT_GOLDEN`.
@@ -185,7 +188,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, and
    checking sold clothing for changing one's looks.
-3. What is left: the soundboard, polls and so on.
+3. What is left: polls and so on.
 
 ## Watch out for
 

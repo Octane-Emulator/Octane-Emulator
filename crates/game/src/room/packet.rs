@@ -7,6 +7,7 @@ use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::bot::{Bot, BotId};
 use super::chat::{Line, Voice};
+use super::pads::Pad;
 use super::profile::{Gender, Group, GroupRole, NameStyle, Profile};
 use crate::floor::{Layout, Position, height};
 use crate::furniture::ItemId;
@@ -57,6 +58,7 @@ const MYSTERY_WAITS: Header = Header::new(3201);
 const BUBBLE: Header = Header::new(1992);
 const LEAPT: Header = Header::new(3207);
 const FAVOURITE_GROUP: Header = Header::new(3403);
+const PAD_PRESSED: Header = Header::new(9406);
 
 /// The kind of unit a record describes: a user, as opposed to a pet or a bot.
 const KIND_USER: i32 = 1;
@@ -548,6 +550,23 @@ pub fn leave_a_note(note: Option<ItemId>) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(LEAVE_A_NOTE, 8);
     packet.write_i32(note.map_or(COMMANDS, ItemId::get));
     packet.write_string("")?;
+    Packet::seal(packet)
+}
+
+/// Somebody has pressed a pad of the soundboard: which user, who they are in the room, and what they are called.
+///
+/// # Errors
+///
+/// [`WriteError`] when a text in it is too long.
+pub fn pad_pressed(pad: &Pad, user: i32, unit: i32, name: &str) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(PAD_PRESSED);
+    packet.write_i32(pad.id);
+    packet.write_string(&pad.url)?;
+    packet.write_string(&pad.name)?;
+    packet.write_i32(user);
+    packet.write_i32(unit);
+    packet.write_string(name)?;
+    packet.write_string(&pad.classname)?;
     Packet::seal(packet)
 }
 

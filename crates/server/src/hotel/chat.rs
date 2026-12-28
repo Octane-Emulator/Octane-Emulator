@@ -137,7 +137,7 @@ impl Hotel {
 
     /// Whether somebody is in a room where only those with rights may say something, and is not one
     /// of them.
-    fn is_hushed(&self, id: ConnectionId) -> bool {
+    pub(super) fn is_hushed(&self, id: ConnectionId) -> bool {
         self.guest(id).is_some_and(|guest| {
             guest.stay().is_some_and(|stay| {
                 stay.rights == Rights::None
@@ -147,7 +147,7 @@ impl Hotel {
     }
 
     /// For how many seconds more somebody may say nothing in the room they are in, if they may not.
-    fn hushed_for(&self, id: ConnectionId, now: Moment) -> Option<i32> {
+    pub(super) fn hushed_for(&self, id: ConnectionId, now: Moment) -> Option<i32> {
         let left = self.room_mute_left(id, now)?;
         let may_speak = self
             .guest(id)

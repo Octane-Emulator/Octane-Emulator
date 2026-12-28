@@ -2140,3 +2140,29 @@ CREATE TABLE `users_collector_stats` (
   `mint_tokens` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `logs_soundboard` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `staff_user_id` int(11) NOT NULL,
+  `action` varchar(16) NOT NULL,
+  `sound_id` int(11) DEFAULT NULL,
+  `before_snapshot` mediumtext DEFAULT NULL,
+  `after_snapshot` mediumtext DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_logs_soundboard_staff_created` (`staff_user_id`,`created_at`),
+  KEY `idx_logs_soundboard_sound_created` (`sound_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `soundboard_sounds` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) NOT NULL DEFAULT '',
+  `classname` varchar(64) DEFAULT NULL,
+  `url` varchar(255) NOT NULL DEFAULT '',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `min_rank` int(11) NOT NULL DEFAULT 1,
+  `cooldown_seconds` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_soundboard_sounds_classname` (`classname`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;

@@ -48,6 +48,8 @@ mod regime;
 mod renting;
 mod settings;
 mod shop;
+mod soundboard;
+mod soundboard_golden;
 mod tables;
 mod talents;
 mod tasks;

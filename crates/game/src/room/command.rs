@@ -20,6 +20,7 @@ use super::letting::Lease;
 use super::music::{Disc, MusicOrder};
 use super::mystery::Pair;
 use super::order::{Order, Shove};
+use super::pads::Pad;
 use super::pet::{Grooming, Pet, PetId, Species, Words};
 use super::profile::{Gender, Group, GroupRole, Profile};
 use super::revision::Revision;
@@ -71,6 +72,8 @@ pub struct Arrival<C> {
     /// What they alone are sent once the room has been described to them, such as what they may do in
     /// it. The room hands it on because only the room knows when that is.
     pub welcome: Vec<Packet>,
+    /// What they alone are sent after everything else about the room.
+    pub afterword: Vec<Packet>,
     /// How to reach them.
     pub client: C,
 }
@@ -199,6 +202,8 @@ pub enum Command<C> {
     Music(VisitId, MusicOrder),
     /// Somebody wants something of a screen.
     Screen(VisitId, ItemId, ScreenOrder),
+    /// Somebody has pressed a pad of the soundboard, and everybody hears it.
+    Press(VisitId, Box<Pad>),
     /// These discs are in a jukebox that has come into the room.
     LoadDiscs(ItemId, Vec<Disc>),
     /// Somebody uses something, and says which of the things it does. It matters to a jukebox only, which plays from that

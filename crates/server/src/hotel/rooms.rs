@@ -41,6 +41,7 @@ use crate::room::regime::{self, Named};
 use crate::room::settings::SettingsForm;
 use crate::room::{RoomRecord, Standing};
 use crate::session::{Invitation, Place, Session, Stage, Stay};
+use crate::soundboard::Soundboard;
 use crate::store::{Desk, StoreError};
 use crate::wired::{self, Remembered, RememberedTable};
 
@@ -673,6 +674,7 @@ impl Hotel {
                 Pace::Walk
             },
             welcome: welcome(&room, standing, &guest.account, &self.house, open, now),
+            afterword: afterword(&self.soundboard, &guest.account, open),
             client: Occupant::new(visit, outbound, self.inbox.clone()),
         };
         self.tell_room(room.id, Command::Enter(Box::new(arrival)));
@@ -1077,6 +1079,12 @@ fn settings(
         wired: WiredRules::default(),
         seed: 0,
     }
+}
+
+/// What somebody is sent once they know the rest of a room.
+fn afterword(soundboard: &Soundboard, account: &Account, open: &OpenRoom) -> Vec<Packet> {
+    let pads = soundboard.settings_for(&account.rank, open.record.soundboard);
+    pads.into_iter().collect()
 }
 
 /// What somebody is told once the room has been described to them.

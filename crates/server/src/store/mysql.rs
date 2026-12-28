@@ -59,6 +59,7 @@ use crate::shop::{
     Addressee, Assortment, Bargain, Dealings, Order, Outcome, Parcel, Receipt, Struck, Unwrapped,
     table as shop, till,
 };
+use crate::soundboard::{PadDraft, PadVerdict, Pressers, Sound, table as soundboard};
 use crate::talent::{Climb, Rewards, StoredLevel, table as talents};
 use crate::task::{Effort, OnDay, Task, table as tasks};
 use crate::track::edit::Edit;
@@ -691,6 +692,26 @@ impl Store for MySqlStore {
         now: i64,
     ) -> Result<Option<Outfit>, StoreError> {
         collectibles::wear(&mut self.database.conn()?, user, token, look, now)
+    }
+
+    fn sounds(&self) -> Result<Vec<Sound>, StoreError> {
+        soundboard::all(&mut self.database.conn()?)
+    }
+
+    fn put_sound(&self, staff: i32, draft: &PadDraft) -> Result<PadVerdict, StoreError> {
+        soundboard::put(&mut self.database.conn()?, staff, draft)
+    }
+
+    fn order_sounds(&self, staff: i32, ids: &[i32]) -> Result<(), StoreError> {
+        soundboard::order(&mut self.database.conn()?, staff, ids)
+    }
+
+    fn open_soundboard(&self, room: i32, openness: Pressers) -> Result<(), StoreError> {
+        soundboard::open(&mut self.database.conn()?, room, openness)
+    }
+
+    fn set_sound_volume(&self, user: i32, volume: i32) -> Result<(), StoreError> {
+        soundboard::set_volume(&mut self.database.conn()?, user, volume)
     }
 
     fn make(&self, making: &Making) -> Result<Made, StoreError> {

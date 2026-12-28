@@ -19,6 +19,7 @@ use crate::pet::Fauna;
 use crate::quest::Quests;
 use crate::recycler::Prize;
 use crate::shop::Assortment;
+use crate::soundboard::Sound;
 use crate::store::{Store, StoreError};
 use crate::talent::StoredLevel;
 use crate::task::Tasks;
@@ -37,6 +38,8 @@ pub struct Knowledge {
     pub recipes: Recipes,
     /// What there is to win from the recycler, each with its level.
     pub prizes: Vec<(i32, Prize)>,
+    /// The pads of the soundboard.
+    pub sounds: Vec<Sound>,
     /// What there is to achieve.
     pub achievements: Achievements,
     /// What people become by that.
@@ -84,6 +87,11 @@ impl Knowledge {
             clothing: store.clothing()?.into_iter().collect(),
             recipes: store.recipes()?,
             prizes: store.recycler_prizes()?,
+            // A hotel can do without.
+            sounds: store.sounds().unwrap_or_else(|error| {
+                tracing::error!(%error, "it is not known which sounds there are");
+                Vec::new()
+            }),
             achievements: store.achievements()?.into_iter().collect(),
             talents: store.talents()?,
             quests: store.quests()?.into_iter().collect(),

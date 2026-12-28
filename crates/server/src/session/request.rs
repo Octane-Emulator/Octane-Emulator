@@ -32,6 +32,7 @@ use super::quests::QuestRequest;
 use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
+use super::soundboard::{self, SoundRequest};
 use super::talents::{self, TalentRequest};
 use super::tracks::{self, TrackRequest};
 use super::trade::TradeRequest;
@@ -140,6 +141,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             camera::pause_after(header),
             market::pause_after(header),
             collectibles::pause_after(header),
+            soundboard::pause_after(header),
         ]),
     }
 }
@@ -306,6 +308,8 @@ pub enum Request {
     Camera(CameraRequest),
     /// Something about collectibles.
     Collectible(CollectibleRequest),
+    /// Something about the soundboard.
+    Sound(SoundRequest),
     /// Something about the marketplace.
     Market(MarketRequest),
     /// Something about reward tracks.
@@ -458,6 +462,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = CollectibleRequest::read(header, body)? {
         return Ok(Some(Request::Collectible(request)));
+    }
+    if let Some(request) = SoundRequest::read(header, body)? {
+        return Ok(Some(Request::Sound(request)));
     }
     if let Some(request) = MarketRequest::read(header, body)? {
         return Ok(Some(Request::Market(request)));
