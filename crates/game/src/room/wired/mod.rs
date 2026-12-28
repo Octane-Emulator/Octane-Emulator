@@ -943,7 +943,7 @@ impl<C: Client> Room<C> {
     }
 
     /// The same, where it can be changed.
-    fn bearing_of_mut(&mut self, who: Who) -> Option<&mut Bearing> {
+    pub(super) fn bearing_of_mut(&mut self, who: Who) -> Option<&mut Bearing> {
         match who {
             Who::Visitor(visit) => {
                 let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);

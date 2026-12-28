@@ -12,7 +12,7 @@ use polaris_runtime::{Next, Room as _};
 use super::building::{enter, item};
 use super::stage::{Ear, Pages, at, furnished, line, tick};
 
-const CLOCK: ItemId = ItemId::new(1);
+pub(super) const CLOCK: ItemId = ItemId::new(1);
 const RED_GATE: ItemId = ItemId::new(2);
 const BLUE_GATE: ItemId = ItemId::new(3);
 const COUNTER: ItemId = ItemId::new(4);
@@ -24,10 +24,10 @@ const TILE: i32 = 20;
 const NOTHING: [&str; 0] = [];
 
 /// What people ask of a clock.
-const START: i32 = 1;
+pub(super) const START: i32 = 1;
 const SET: i32 = 2;
 
-fn thing(kind: &str, id: ItemId, position: Position, state: &str) -> FloorItem {
+pub(super) fn thing(kind: &str, id: ItemId, position: Position, state: &str) -> FloorItem {
     let mut item = item(kind, id, state);
     let definition = Arc::make_mut(&mut item.definition);
     definition.height = 0.0;
@@ -47,7 +47,7 @@ fn tile(number: i32, position: Position) -> FloorItem {
     thing("battlebanzai_tile", id, position, "0")
 }
 
-fn clock(state: &str) -> FloorItem {
+pub(super) fn clock(state: &str) -> FloorItem {
     thing("game_timer", CLOCK, at(0, 2), state)
 }
 
@@ -68,7 +68,7 @@ fn field() -> impl Iterator<Item = FloorItem> {
     (0..).zip(squares).map(|(number, at)| tile(number, at))
 }
 
-fn room_with(things: Vec<FloorItem>) -> (Room<Ear>, Pages) {
+pub(super) fn room_with(things: Vec<FloorItem>) -> (Room<Ear>, Pages) {
     let settings = Settings {
         idling: None,
         ..Settings::default()
@@ -77,7 +77,7 @@ fn room_with(things: Vec<FloorItem>) -> (Room<Ear>, Pages) {
 }
 
 /// Everything until the next cycle, and that, as a worker has a room do it.
-fn cycle(room: &mut Room<Ear>) {
+pub(super) fn cycle(room: &mut Room<Ear>) {
     while let Some(due) = room.due() {
         room.reach(due);
     }
@@ -85,7 +85,7 @@ fn cycle(room: &mut Room<Ear>) {
 }
 
 /// What somebody hears in so many cycles, but for how high things stand and where people are.
-fn hear(room: &mut Room<Ear>, ear: &Ear, cycles: usize) -> Vec<String> {
+pub(super) fn hear(room: &mut Room<Ear>, ear: &Ear, cycles: usize) -> Vec<String> {
     for _ in 0..cycles {
         cycle(room);
     }
@@ -95,12 +95,12 @@ fn hear(room: &mut Room<Ear>, ear: &Ear, cycles: usize) -> Vec<String> {
         .collect()
 }
 
-fn use_clock(room: &mut Room<Ear>, visit: VisitId, what: i32) {
+pub(super) fn use_clock(room: &mut Room<Ear>, visit: VisitId, what: i32) {
     room.apply(Command::UseAt(visit, CLOCK, what));
 }
 
 /// Walks somebody over these squares, one after the other.
-fn walk(room: &mut Room<Ear>, visit: VisitId, squares: &[(u16, u16)]) {
+pub(super) fn walk(room: &mut Room<Ear>, visit: VisitId, squares: &[(u16, u16)]) {
     for &(x, y) in squares {
         room.apply(Command::Walk(visit, at(x, y)));
         cycle(room);
@@ -109,7 +109,7 @@ fn walk(room: &mut Room<Ear>, visit: VisitId, squares: &[(u16, u16)]) {
 }
 
 /// What was written down of scores.
-fn results(pages: &Pages) -> Vec<Results> {
+pub(super) fn results(pages: &Pages) -> Vec<Results> {
     let entries = pages.take_all().into_iter();
     let results = entries.filter_map(|entry| match entry {
         Entry::Scored(results) => Some(results),

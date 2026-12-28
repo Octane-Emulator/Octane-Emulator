@@ -24,6 +24,8 @@ pub enum Footing {
     Never,
     /// While it is open, which is when its state is `1`.
     WhenOpen,
+    /// Once it has been blown to pieces, which is when its state is anything but nothing or `0`.
+    WhenBroken,
     /// While the game it leads into is not being played. The room says so by its [stage](super::Stage::Open).
     BetweenGames,
 }
@@ -304,6 +306,8 @@ pub enum Nature {
     Clock(Clock),
     /// Battle Banzai is played with it or on it.
     Banzai(Banzai),
+    /// Freeze is played with it or on it.
+    Freeze(Freeze),
     /// A wired box, or `None` for one that does nothing here yet.
     Wired(Option<BoxKind>),
 }
@@ -379,6 +383,41 @@ impl Banzai {
             "sphere" => Self::Sphere,
             "random_teleport" => Self::Teleporter,
             "puck" => Self::Puck,
+            name => {
+                let (what, colour) = name.split_once('_')?;
+                let colour = TeamColour::named(colour)?;
+                match what {
+                    "gate" => Self::Gate(colour),
+                    "counter" => Self::Counter(colour),
+                    _ => return None,
+                }
+            }
+        })
+    }
+}
+
+/// A piece of furniture of Freeze.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Freeze {
+    /// A tile of the field, which people throw snowballs onto.
+    Tile,
+    /// It is in the way until a snowball breaks it, and may have something in it that helps.
+    Block,
+    /// Where people are taken who are out.
+    Exit,
+    /// Whoever steps onto it is in a team, or in none any more.
+    Gate(TeamColour),
+    /// It shows the score of a team.
+    Counter(TeamColour),
+}
+
+impl Freeze {
+    /// What a behaviour stands for, without what they all begin with.
+    fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "tile" => Self::Tile,
+            "block" => Self::Block,
+            "exit" => Self::Exit,
             name => {
                 let (what, colour) = name.split_once('_')?;
                 let colour = TeamColour::named(colour)?;
@@ -490,6 +529,9 @@ impl Nature {
     fn of(behaviour: &str) -> Option<Self> {
         if let Some(name) = behaviour.strip_prefix("battlebanzai_") {
             return Banzai::named(name).map(Self::Banzai);
+        }
+        if let Some(name) = behaviour.strip_prefix("freeze_") {
+            return Freeze::named(name).map(Self::Freeze);
         }
         Some(match behaviour {
             "game_timer" => Self::Clock(Clock::Down),
@@ -823,7 +865,7 @@ impl Kind {
             return "0".to_owned();
         }
         match self.nature {
-            Nature::Banzai(_) => "0".to_owned(),
+            Nature::Banzai(_) | Nature::Freeze(_) => "0".to_owned(),
             Nature::Clock(clock) => Dial::begun(clock, &saved).text(),
             _ => saved,
         }
@@ -1258,30 +1300,40 @@ fn games(behaviour: &str) -> Option<Kind> {
             footing: Footing::Always,
             ..PLAIN
         },
-        "football" | "freeze_exit" | "freeze_tile" | "rebug_football" => hidden(FLAT),
+        "football" | "rebug_football" => hidden(FLAT),
         "battlebanzai_random_teleport"
         | "battlebanzai_sphere"
         | "battlebanzai_tile"
         | "bunnyrun_field"
+        | "freeze_exit"
+        | "freeze_tile"
         | "icetag_field"
         | "rollerskate_field" => FLAT,
         "bunnyrun_pole" | "icetag_pole" => SOLID,
-        "freeze_block" => hidden(SOLID),
+        "freeze_block" => Kind {
+            footing: Footing::WhenBroken,
+            ..PLAIN
+        },
         "game_timer" | "game_upcounter" => Kind {
             shown: Shown::BeforeTab,
             ..SOLID
         },
-        name if name.starts_with("battlebanzai_gate_") => Kind {
-            footing: Footing::BetweenGames,
-            ..IDLE
-        },
-        name if name.starts_with("battlebanzai_counter_") => SOLID,
-        name if ["football_counter_", "freeze_counter_", "freeze_gate_"]
+        name if ["battlebanzai_gate_", "freeze_gate_"]
             .iter()
             .any(|start| name.starts_with(start)) =>
         {
-            hidden(SOLID)
+            Kind {
+                footing: Footing::BetweenGames,
+                ..IDLE
+            }
         }
+        name if ["battlebanzai_counter_", "freeze_counter_"]
+            .iter()
+            .any(|start| name.starts_with(start)) =>
+        {
+            SOLID
+        }
+        name if name.starts_with("football_counter_") => hidden(SOLID),
         name if name.starts_with("football_goal_") => IDLE,
         _ => return None,
     })

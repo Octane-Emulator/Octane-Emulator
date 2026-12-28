@@ -72,7 +72,7 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 785 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 796 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
 | `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 953 tests |
@@ -1230,7 +1230,7 @@ Not here yet: what is achieved by jumping over fences; `hotel.users.clothingvali
 `room/games/` of `game` has the games people play in teams. What they have in common is in `mod.rs` and `side.rs`: who is in which
 team, what they have scored, and whether a round is going on. Clocks (`clock.rs`) begin and end the rounds of every game a room
 has. Battle Banzai is in `banzai.rs`, what a team closes in on the field in `field.rs`, the puck in `ball.rs` and its teleporters
-in `hop.rs`.
+in `hop.rs`. Freeze is in `freeze.rs`, and what somebody has who plays it, such as lives and snowballs, in `fighter.rs`.
 
 **A room can be woken between its cycles.** A puck takes a step every 150 ms, and a cycle is 500 ms. `room/timetable.rs` holds
 what a room is to do at which thousandth of a second. A worker asks a room when the next thing is due (`Room::due`), and wakes it
@@ -1245,12 +1245,16 @@ written into `room_game_scores` once a round is over.
 |---|---|---|
 | A puck with nowhere to go | is asked where it goes until the thread gives up | lies still where it is |
 | The tiles of Battle Banzai | are gone through by a pool of threads, whose size and queue are settings | are gone through at once; those settings are not read |
+| A score that is not of a player, but of the room | is that of Battle Banzai once a clock has been started, even where Freeze is played | the same |
+| A setting for Freeze that is not in the database | is nothing, so that nobody stays frozen | is what the emulator's own database has |
+| Somebody who is out in Freeze and goes to another room at once | loses the effect they have there | keeps it |
+| The squares a snowball bursts over | come in any order | from the middle outwards, one way after the other |
 | What is planned for a clock, a round or a puck | is a task each in the hotel's scheduler | is on the timetable of the room, and gone with it |
 
 All of this was read from the Java and tested, not compared with the emulator's own classes, and nobody has played it in a client.
 
-Not here yet: Freeze, football, and the fields for tag, ice and roller skates; what is achieved by playing (`GamePlayed`,
-`GameAuthorExperience`, `GamePlayerExperience`, `BattleBallPlayer`, `BattleBallWinner`, `BattleBallTilesLocked`). The boxes of wired for
+Not here yet: football, and the fields for tag, ice and roller skates; what is achieved by playing (`GamePlayed`,
+`GameAuthorExperience`, `GamePlayerExperience`, `BattleBallPlayer`, `BattleBallWinner`, `BattleBallTilesLocked`, `FreezePlayer`, `FreezeWinner`, `FreezePowerUp`, `EsA`). The boxes of wired for
 games are for whoever does the next part of wired: those that put people in teams, give them points and set clocks, those
 that go off when a round begins or ends, somebody scores or a clock comes to a time, the game that wired has of its own,
 and the boards with the best scores. A clock begins a round in `begin_games`, ends it in `end_games`, and wired reads and

@@ -114,7 +114,7 @@ impl<C: Client> Room<C> {
             }
             Target::Lasting(Keeper::Room) => {
                 let before = self.fact_of_room(name);
-                if scored_by(name).is_some_and(|team| self.set_team_total(team, number)) {
+                if scored_by(name).is_some_and(|team| self.set_team_total(None, team, number)) {
                     let after = self.fact_of_room(name);
                     self.tell_of_fact(None, None, name, before, after);
                 }
@@ -231,7 +231,7 @@ impl<C: Client> Room<C> {
             "@team_score" => match who {
                 Who::Visitor(visit) => {
                     let team = self.team_of(visit);
-                    team.is_some_and(|team| self.set_team_total(team, number))
+                    team.is_some_and(|team| self.set_team_total(Some(visit), team, number))
                 }
                 Who::Bot(_) | Who::Pet(_) => false,
             },

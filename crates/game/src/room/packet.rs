@@ -28,6 +28,7 @@ const EFFECT: Header = Header::new(1167);
 const FLOOR_MODEL: Header = Header::new(1301);
 const TALK: Header = Header::new(1446);
 const IS_PLAYING: Header = Header::new(448);
+const LIVES: Header = Header::new(2324);
 const HAND_ITEM: Header = Header::new(1474);
 const HANDED: Header = Header::new(354);
 const BOT_SETTING: Header = Header::new(1618);
@@ -695,6 +696,18 @@ pub fn leapt(
 pub fn is_playing(is_playing: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::with_capacity(IS_PLAYING, 1);
     packet.write_bool(is_playing);
+    Packet::seal(packet)
+}
+
+/// How many lives somebody has left in Freeze.
+///
+/// # Errors
+///
+/// None that can happen: the packet is of two numbers.
+pub fn lives(unit: i32, lives: i32) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::with_capacity(LIVES, 8);
+    packet.write_i32(unit);
+    packet.write_i32(lives);
     Packet::seal(packet)
 }
 

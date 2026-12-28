@@ -128,24 +128,25 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn let_walk(&mut self, who: Who) {
-        if let Some(unit) = self.unit_of_mut(who) {
-            unit.allow_walking(true);
-        }
-    }
-
     /// Puts somebody on a square, facing any way.
     fn come_to(&mut self, who: Who, at: Position) {
         let rotation = i32::try_from(self.chance.below(8)).unwrap_or_default();
+        if let Some(unit) = self.unit_of_mut(who) {
+            unit.turn_to(Direction::from_rotation(rotation));
+        }
         let height = self.ground.layout.tile(at).map(|tile| tile.stack_height());
+        self.bring_somebody_to(who, at, height.unwrap_or_default());
+    }
+
+    /// Has somebody be on a square at once, this high.
+    pub(super) fn bring_somebody_to(&mut self, who: Who, at: Position, height: f64) {
         let now = self.wired.now();
         self.thaw_elsewhere(who);
         let Some(unit) = self.unit_of_mut(who) else {
             return;
         };
         let from = unit.position();
-        unit.turn_to(Direction::from_rotation(rotation));
-        unit.place(at, height.unwrap_or_default());
+        unit.place(at, height);
         let record = unit.report(now);
         self.ground.occupied.remove(from);
         self.ground.occupied.insert(at);

@@ -175,6 +175,7 @@ impl Item {
             Footing::Always => true,
             Footing::Never => false,
             Footing::WhenOpen => self.state == OPEN,
+            Footing::WhenBroken => !matches!(self.state.as_str(), "" | "0"),
             Footing::BetweenGames => self.stage == Stage::Open,
         }
     }

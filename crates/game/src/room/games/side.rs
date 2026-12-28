@@ -68,6 +68,8 @@ pub(super) struct Match {
     /// When the last round began, in seconds since 1970.
     began: i32,
     pub(super) teams: BTreeMap<TeamColour, Team>,
+    /// Whether the room has it: since somebody came through one of its gates, or a clock was started.
+    pub(super) is_known: bool,
 }
 
 impl Match {
@@ -91,6 +93,7 @@ impl Match {
     }
 
     pub(super) fn join(&mut self, visit: VisitId, user: i32, colour: TeamColour) {
+        self.is_known = true;
         let team = self.teams.entry(colour).or_default();
         team.members.push(Player {
             visit,
@@ -127,6 +130,11 @@ impl Match {
     pub(super) fn begin(&mut self, now: i32) {
         self.phase = Phase::Running;
         self.began = now;
+        self.reset();
+    }
+
+    /// Everybody has scored nothing.
+    pub(super) fn reset(&mut self) {
         self.teams.values_mut().for_each(Team::reset);
     }
 

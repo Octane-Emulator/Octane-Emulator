@@ -36,6 +36,7 @@ mod ruling;
 mod running;
 mod screens;
 mod snares;
+mod snowballs;
 mod spending;
 mod stage;
 mod teleporters;

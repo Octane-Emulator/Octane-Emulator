@@ -495,6 +495,10 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             let plays = body.read_bool().unwrap();
             format!("you {}", if plays { "play" } else { "play no more" })
         }
+        2324 => {
+            let unit = body.read_i32().unwrap();
+            format!("{unit} has {} lives", body.read_i32().unwrap())
+        }
         2547 => {
             let id = body.read_string().unwrap().into_owned();
             body.read_i32().unwrap();

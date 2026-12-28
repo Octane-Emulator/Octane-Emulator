@@ -60,10 +60,10 @@ impl<C: Client> Room<C> {
     /// The score of a team of the game the room has, or how many are in it.
     fn fact_of_team(&self, name: &str) -> Option<i32> {
         if let Some(colour) = scored_by(name) {
-            return Some(self.standing(colour).0);
+            return Some(self.standing(None, colour).0);
         }
         let colour = team(name.strip_suffix("_size")?)?;
-        i32::try_from(self.standing(colour).1).ok()
+        i32::try_from(self.standing(None, colour).1).ok()
     }
 
     fn fact_of_time(&self, name: &str) -> Option<i32> {

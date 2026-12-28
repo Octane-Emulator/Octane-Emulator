@@ -97,7 +97,7 @@ pub use command::{Arrival, Command, Placement, Purpose};
 pub use cracking::Broken;
 pub use curios::Endowment;
 pub use dimming::Dimming;
-pub use games::{BanzaiRules, Results, Score};
+pub use games::{BanzaiRules, FreezeRules, Results, Score};
 pub use group::Keys;
 pub use idle::{IdleChoice, IdleRules};
 pub use journey::Lead;
@@ -183,6 +183,8 @@ pub struct Settings {
     pub plants: PlantRules,
     /// What tiles are worth in Battle Banzai.
     pub banzai: BanzaiRules,
+    /// What is settled about Freeze.
+    pub freeze: FreezeRules,
     /// How it is lit.
     pub lights: Lights,
     /// What holds for its chat.
@@ -219,6 +221,7 @@ impl Default for Settings {
             music: MusicRules::default(),
             plants: PlantRules::default(),
             banzai: BanzaiRules::default(),
+            freeze: FreezeRules::default(),
             lights: Lights::default(),
             chat: ChatRules::default(),
             bots: BotRules::default(),
@@ -348,7 +351,8 @@ impl<C: Client> Room<C> {
             empty_cycles: 0,
         };
         room.settle_water();
-        room.open_banzai_gates();
+        room.open_gates(games::Sport::Banzai);
+        room.open_gates(games::Sport::Freeze);
         room
     }
 

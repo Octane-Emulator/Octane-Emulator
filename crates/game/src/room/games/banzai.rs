@@ -8,10 +8,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::Task;
 use super::field::closed_in;
 use super::side::{Match, Phase};
-use crate::furniture::{Banzai, Item, ItemId, Nature, Stage, TeamColour, packet};
+use super::{Sport, Task};
+use crate::furniture::{Banzai, ItemId, Nature, TeamColour, packet};
 use crate::room::ledger::Entry;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::wired::Who;
@@ -20,18 +20,12 @@ use crate::room::{Room, packet as room_packet};
 /// The name the emulator writes scores down under.
 const NAME: &str = "polaris.hotel.games.battlebanzai.BattleBanzaiGame";
 
-/// The effect of a team is this and its number.
-const EFFECT: i32 = 32;
-
-/// The most that a gate shows to be in a team.
-const SHOWN_AT_MOST: usize = 5;
-
 /// How often the tiles of whoever has won go off or on again, and how long it takes until they do.
 const FLICKERS: u32 = 10;
 const FLICKERS_EVERY: u64 = 500;
 
 /// What somebody does who has won: they wave.
-const WAVE: i32 = 1;
+pub(super) const WAVE: i32 = 1;
 
 /// The state of a tile nobody has while a round goes on, and while none does.
 const OPEN: &str = "1";
@@ -95,69 +89,10 @@ fn is_sphere(nature: Nature) -> bool {
     nature == Nature::Banzai(Banzai::Sphere)
 }
 
-fn is_gate(nature: Nature) -> bool {
-    matches!(nature, Nature::Banzai(Banzai::Gate(_)))
-}
-
 impl<C: Client> Room<C> {
-    pub(super) fn set_up_banzai(&self, item: &mut Item, piece: Banzai) {
-        let is_on = self.games.banzai.game.is_on();
-        match piece {
-            Banzai::Tile if is_on => OPEN.clone_into(&mut item.state),
-            Banzai::Gate(_) if !is_on => item.stage = Stage::Open,
-            _ => {}
-        }
-    }
-
-    /// Opens the gates, or bars them, by whether a round goes on.
-    pub(in crate::room) fn open_banzai_gates(&mut self) {
-        let is_on = self.games.banzai.game.is_on();
-        let stage = if is_on { Stage::Untouched } else { Stage::Open };
-        let gates = self.pieces(is_gate);
-        let mut squares = Vec::new();
-        for id in gates {
-            self.ground.arrangement.set_stage(id, stage);
-            let gate = self.ground.arrangement.floor_item(id);
-            squares.extend(gate.map(|gate| gate.position));
-        }
-        self.tell_heights(&squares);
-    }
-
     fn show_on_spheres(&mut self, state: i32) {
         for sphere in self.pieces(is_sphere) {
             self.put_in(sphere, state.to_string());
-        }
-    }
-
-    /// Somebody has stepped onto a gate. They are in its team from then on, or in none if they were in one.
-    pub(super) fn pass_banzai_gate(&mut self, who: Who, gate: ItemId, colour: TeamColour) {
-        if let Who::Visitor(visit) = who {
-            if self.games.banzai.game.team_of(visit).is_some() {
-                self.discharge(visit);
-            } else {
-                self.enlist(visit, colour, EFFECT + colour.number());
-            }
-        }
-        self.count_at_gate(gate, colour);
-    }
-
-    /// Has a gate show how many are in its team.
-    fn count_at_gate(&mut self, gate: ItemId, colour: TeamColour) {
-        let (_, members) = self.standing(colour);
-        let state = members.min(SHOWN_AT_MOST).to_string();
-        self.ground.arrangement.set_state(gate, state);
-        self.show_anew(gate);
-    }
-
-    /// Has all gates show how many are in their teams.
-    pub(super) fn count_banzai_players(&mut self) {
-        for gate in self.pieces(is_gate) {
-            let item = self.ground.arrangement.item(gate);
-            if let Some(Nature::Banzai(Banzai::Gate(colour))) =
-                item.map(|item| item.definition.kind.nature)
-            {
-                self.count_at_gate(gate, colour);
-            }
         }
     }
 
@@ -182,7 +117,7 @@ impl<C: Client> Room<C> {
         banzai.game.begin(now);
         let round = banzai.round;
         self.show_on_spheres(1);
-        self.open_banzai_gates();
+        self.open_gates(Sport::Banzai);
         self.timetable.plan(0, Task::Banzai(round));
     }
 
@@ -267,7 +202,7 @@ impl<C: Client> Room<C> {
 
     pub(super) fn stop_banzai(&mut self) {
         self.games.banzai.game.phase = Phase::Idle;
-        self.open_banzai_gates();
+        self.open_gates(Sport::Banzai);
         for tile in self.games.banzai.tiles.clone() {
             let item = self.ground.arrangement.item(tile);
             if item.is_some_and(|item| item.state == OPEN) {
@@ -392,7 +327,7 @@ impl<C: Client> Room<C> {
 
     /// Has the counters of a team show what it has scored.
     fn count_score(&mut self, colour: TeamColour) {
-        let (score, _) = self.standing(colour);
+        let (score, _) = self.standing_in(Sport::Banzai, colour);
         for counter in self.pieces(|n| n == Nature::Banzai(Banzai::Counter(colour))) {
             let shown = self.ground.arrangement.item(counter);
             let shown = shown.and_then(|item| item.state.parse::<i32>().ok());

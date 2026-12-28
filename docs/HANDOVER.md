@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The first part of games: clocks, teams and Battle Banzai (`room/games/` in `game`), and rooms that are woken between their cycles
+Games in teams: clocks, Battle Banzai and Freeze (`room/games/` in `game`), and rooms that are woken between their cycles
 (`room/timetable.rs`, `Room::due` and `Room::reach` in `runtime`). "Games" in ARCHITECTURE.md says how it works.
 
 Before that the rest of furniture that stands on its own. What each piece does and where it differs is in "Furniture" and "Pets" of
@@ -101,9 +101,8 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Games, a part at a time. Freeze is next, then football, then tag on grass, ice and roller skates. Each is another `Match` in `Games`
-beside `banzai`: `team_of`, `standing`, `begin_games`, `end_games` and `pause_games` in `room/games/mod.rs` go over all of
-them. A football rolls as the puck does (`ball.rs`), but at other paces.
+Games, a part at a time. Football is next, then tag on grass, ice and roller skates. What is played in teams is a `Sport` in
+`room/games/mod.rs`, which says what goes for all of them; the game that wired has of its own would be another. A football rolls as the puck does (`ball.rs`), but at other paces.
 
 Wired, a block at a time and each in a pull request of its own. The next is variables that stand for others or are drawn
 beside who has them. After them bots, games and scores, rewards and chests, and the creator

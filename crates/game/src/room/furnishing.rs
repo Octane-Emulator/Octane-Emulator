@@ -519,6 +519,7 @@ impl<C: Client> Room<C> {
             self.use_floor_item(visit, used);
         }
         self.hit(visit, id);
+        self.throw_at(visit, id);
         if conduct == Some(Conduct::PressFromAfar) {
             self.press_from_afar(visit, id);
         }

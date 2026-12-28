@@ -1040,6 +1040,7 @@ fn settings(
         music: house.music,
         plants: house.plants,
         banzai: house.banzai,
+        freeze: house.freeze,
         // It comes with what is in it.
         lights: Lights::default(),
         chat: ChatRules {
