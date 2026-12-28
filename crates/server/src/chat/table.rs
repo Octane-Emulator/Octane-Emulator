@@ -3,17 +3,42 @@
 use mysql::{PooledConn, Row};
 use polaris_persistence::Prepared;
 
+use super::records::WordRecords;
+use super::words::{add_own, own_word};
 use super::{Bubble, ChatRecord, Entry, Word};
-use crate::store::{Columns, StoreError};
+use crate::store::{Columns, MySqlStore, StoreError};
 
 type Conn = Prepared<PooledConn>;
 
-/// How many words somebody may mask for themselves, and how long each may be.
-const MOST_MASKED: usize = 100;
-const LONGEST_MASKED: usize = 25;
-
 /// How much of a line the log holds.
 const LOGGED_LENGTH: usize = 255;
+
+impl WordRecords for MySqlStore {
+    fn ban_word(&self, room: i32, word: &str, is_banned: bool) -> Result<(), StoreError> {
+        let query = if is_banned {
+            "INSERT IGNORE INTO room_wordfilter (room_id, word) VALUES (?, ?)"
+        } else {
+            "DELETE FROM room_wordfilter WHERE room_id = ? AND word = ?"
+        };
+        Ok(self.conn()?.exec_drop(query, (room, word))?)
+    }
+
+    fn mask_word(&self, user: i32, word: &str, is_masked: bool) -> Result<(), StoreError> {
+        let query = if is_masked {
+            "INSERT IGNORE INTO users_wordfilter (user_id, word) VALUES (?, ?)"
+        } else {
+            "DELETE FROM users_wordfilter WHERE user_id = ? AND word = ?"
+        };
+        Ok(self.conn()?.exec_drop(query, (user, word))?)
+    }
+
+    fn pick_room(&self, room: i32, is_picked: bool) -> Result<(), StoreError> {
+        Ok(self.conn()?.exec_drop(
+            "UPDATE rooms SET is_staff_picked = ? WHERE id = ?",
+            (if is_picked { "1" } else { "0" }, room),
+        )?)
+    }
+}
 
 /// The words of the hotel's filter. Those that only count in a name's prefix are left out.
 pub(crate) fn words(conn: &mut Conn) -> Result<Vec<Word>, StoreError> {
@@ -72,6 +97,10 @@ pub(crate) fn record(
         "SELECT word FROM users_wordfilter WHERE user_id = ?",
         (user,),
     )?;
+    let mut masked_words = Vec::new();
+    for word in masked.iter().filter_map(|word| own_word(word)) {
+        add_own(&mut masked_words, &word);
+    }
     let blocked: Vec<i32> = conn.exec(
         "SELECT target_id FROM users_blocked WHERE user_id = ?",
         (user,),
@@ -87,24 +116,9 @@ pub(crate) fn record(
             (user,),
         )?,
         blocked: blocked.into_iter().collect(),
-        masked_words: masked
-            .iter()
-            .filter_map(|word| masked_word(word))
-            .take(MOST_MASKED)
-            .collect(),
+        masked_words,
         owned_bubbles: owned.into_iter().collect(),
     })
-}
-
-/// A word somebody has masked, as it is looked for, if there is anything left of it.
-fn masked_word(word: &str) -> Option<String> {
-    let word: String = word
-        .trim()
-        .to_lowercase()
-        .chars()
-        .take(LONGEST_MASKED)
-        .collect();
-    (!word.is_empty()).then_some(word)
 }
 
 /// Writes down that somebody ignores somebody else, and perhaps another no longer.
@@ -171,12 +185,12 @@ pub(crate) fn log(conn: &mut Conn, entry: &Entry) -> Result<(), StoreError> {
 
 #[cfg(test)]
 mod tests {
-    use super::masked_word;
+    use super::own_word;
 
     #[test]
     fn a_masked_word_is_kept_as_it_is_looked_for() {
-        assert_eq!(masked_word("  ÉTÉ ").as_deref(), Some("été"));
-        assert_eq!(masked_word(&"x".repeat(40)), Some("x".repeat(25)));
-        assert_eq!(masked_word("  "), None);
+        assert_eq!(own_word("  ÉTÉ ").as_deref(), Some("été"));
+        assert_eq!(own_word(&"x".repeat(40)), Some("x".repeat(25)));
+        assert_eq!(own_word("  "), None);
     }
 }

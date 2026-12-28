@@ -988,6 +988,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::ScratchPet(visit, pet) => self.approach_pet(visit, pet, Act::Scratch(pet)),
             Command::PetScratched(pet, by) => self.scratch_pet(pet, by),
             Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
+            Command::BanWords(words) => self.settings.chat.banned_words = words,
             Command::PutAway(visit) => self.put_away(visit),
             Command::Gesture(visit, gesture) => self.gesture(visit, gesture),
             Command::WantToRespect(visit, user) => self.want_to_respect(visit, user),

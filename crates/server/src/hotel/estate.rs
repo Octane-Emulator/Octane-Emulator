@@ -61,6 +61,7 @@ impl Hotel {
             }
             EstateRequest::Set(form) => self.look_up(id, form.room, Lookup::Set(form), now),
             EstateRequest::SetHome(room) => self.set_home(id, room),
+            EstateRequest::Pick(room) => self.pick_room(id, room, now),
             EstateRequest::ToggleFavourite(room) => {
                 self.look_up(id, room, Lookup::Favourite, now);
             }

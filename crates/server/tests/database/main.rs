@@ -61,6 +61,7 @@ mod tracks;
 mod trading;
 mod wheel;
 mod wired;
+mod words;
 
 use std::sync::Barrier;
 

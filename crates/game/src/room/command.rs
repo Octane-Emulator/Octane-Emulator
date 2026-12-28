@@ -339,6 +339,8 @@ pub enum Command<C> {
     PetScratched(PetId, i32),
     /// Somebody goes to give a pet what they hold.
     GivePet(VisitId, PetId),
+    /// Nobody says these words in the room from now on, and people may say all others.
+    BanWords(Vec<String>),
     /// Somebody puts away what they hold.
     PutAway(VisitId),
     /// Somebody does something for the others to see.

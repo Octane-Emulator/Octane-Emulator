@@ -17,6 +17,7 @@ const DELETE_ROOM: Header = Header::new(532);
 const CLASSIFY_ROOM: Header = Header::new(1265);
 const SET_HOME: Header = Header::new(1740);
 const SET_ROOM: Header = Header::new(1969);
+const PICK: Header = Header::new(1918);
 const COUNT_ROOMS: Header = Header::new(2128);
 const CREATE_ROOM: Header = Header::new(2752);
 const SHOW_SETTINGS: Header = Header::new(3129);
@@ -57,6 +58,8 @@ pub enum EstateRequest {
     Set(Box<SettingsForm>),
     /// Somebody wants to call a room home.
     SetHome(i32),
+    /// Somebody of the staff picks a room to be seen, or no longer.
+    Pick(i32),
     /// Somebody makes a room one of their favourites, or no longer.
     ToggleFavourite(i32),
     /// Somebody no longer wants a room among their favourites.
@@ -77,6 +80,7 @@ impl EstateRequest {
     ) -> Result<Option<Self>, ReadError> {
         Ok(Some(match header {
             COUNT_ROOMS => Self::MayCreate,
+            PICK => Self::Pick(body.read_i32()?),
             HANG_PAPER => Self::HangPaper(ItemId::new(body.read_i32()?)),
             STRIP_LANDSCAPE => Self::StripPaper(Some(Surface::Landscape)),
             // What is outside the window is asked about in the other way.

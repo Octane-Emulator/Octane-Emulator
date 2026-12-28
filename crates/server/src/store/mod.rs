@@ -30,6 +30,7 @@ use crate::achievement::{Achievement, Advance, Due, Step};
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
 use crate::camera::{Exposure, Purchase};
+use crate::chat::records::WordRecords;
 use crate::chat::{Bubble, Entry, Word};
 use crate::clothing::Cloth;
 use crate::club::payday::{Payday, Payment};
@@ -143,6 +144,7 @@ pub trait Store:
     + RconRecords
     + BountyRecords
     + EventRecords
+    + WordRecords
     + RespectRecords
     + Send
     + Sync

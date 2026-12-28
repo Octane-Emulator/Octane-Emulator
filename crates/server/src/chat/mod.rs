@@ -11,6 +11,8 @@
 //! - [`ChatRecord`] is what stays with an account: whom they ignore, and until when they are muted.
 
 pub mod packet;
+pub mod records;
+pub mod words;
 
 mod bubble;
 mod editor;

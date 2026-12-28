@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Dancing, waving, signs, votes and respect (`room/gesture.rs`, `respect/`, `hotel/gestures.rs`). "Dancing, waving, signs and respect" in ARCHITECTURE.md says how they work. Requests about pets moved to `session/pets.rs`.
+The words of a room and one's own, and picks of the staff (`chat/words.rs`, `hotel/words.rs`); see "Chat" in ARCHITECTURE.md.
+
+Before that dancing, waving, signs, votes and respect (`room/gesture.rs`, `respect/`, `hotel/gestures.rs`). "Dancing, waving, signs and respect" in ARCHITECTURE.md says how they work. Requests about pets moved to `session/pets.rs`.
 
 Before that events in rooms, which the emulator calls promotions (`event/`, `hotel/events.rs`), and `giveroomad`. "Events in rooms" in ARCHITECTURE.md says how they work.
 
@@ -175,6 +177,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
 - `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
+- `words.txt`: `POLARIS_WORDS_GOLDEN`, for `--test fidelity words_are -- --ignored`.
 - `gestures.txt`: `POLARIS_GESTURES_GOLDEN`, for `--test fidelity gestures -- --ignored`.
 - `rcon_desk.txt`: `POLARIS_RCON_DESK_GOLDEN`, for `--test database a_website_does_what -- --ignored`.
 - `rcon_homes.txt`: `POLARIS_RCON_HOMES_GOLDEN`, for `--test database a_website_gives_people_rooms -- --ignored`.

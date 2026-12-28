@@ -41,6 +41,7 @@ use super::tracks::{self, TrackRequest};
 use super::trade::TradeRequest;
 use super::wheel::{self, WheelRequest};
 use super::wired::{self, WiredRequest};
+use super::words::WordRequest;
 use crate::chat::{Said, Tone};
 
 const USE_FLOOR_ITEM: Header = Header::new(99);
@@ -214,6 +215,8 @@ pub enum Request {
     BotSetting(BotId, i32),
     /// Somebody changes something about a bot, by the client's number for it, to this.
     TeachBot(BotId, i32, String),
+    /// Something about words that are filtered.
+    Words(WordRequest),
     /// Something about pets.
     Pet(PetRequest),
     /// Somebody says something.
@@ -462,6 +465,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
 fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = PetRequest::read(header, body)? {
         return Ok(Some(Request::Pet(request)));
+    }
+    if let Some(request) = WordRequest::read(header, body)? {
+        return Ok(Some(Request::Words(request)));
     }
     if let Some(request) = GestureRequest::read(header, body)? {
         return Ok(Some(Request::Gesture(request)));

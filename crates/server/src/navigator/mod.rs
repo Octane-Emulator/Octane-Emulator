@@ -207,6 +207,16 @@ impl Directory {
         self
     }
 
+    /// Lists a room under one of the hotel's headings, or no longer.
+    pub(crate) fn pick(&mut self, heading: i32, room: i32, is_picked: bool) {
+        if let Some(heading) = self.publics.iter_mut().find(|public| public.id == heading) {
+            heading.rooms.retain(|&other| other != room);
+            if is_picked {
+                heading.rooms.push(room);
+            }
+        }
+    }
+
     /// The categories somebody of this rank sees, in the order the client has them.
     #[must_use]
     pub fn categories_for(&self, rank: i32) -> Vec<&Category> {

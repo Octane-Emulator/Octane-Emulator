@@ -86,6 +86,12 @@ pub enum Lookup {
     Favourite,
     /// To change what an event in it is called and what is said of that.
     ChangeEvent(String, String),
+    /// To show what nobody says in it.
+    BannedWords,
+    /// To have nobody say this word in it, or let people.
+    BanWord(String, bool),
+    /// To have it be one of those that staff pick, or no longer.
+    Pick,
     /// To show who has rights in it, or is banned from it.
     Roll(Roll),
 }
@@ -169,6 +175,8 @@ pub(super) struct OpenRoom {
     pub(super) lets_bots_walk: bool,
     /// Whether only those with rights may say something.
     pub(super) is_muted: bool,
+    /// What nobody says in it.
+    pub(super) banned_words: Vec<String>,
     /// Whether nobody may take photos in it for now.
     pub(super) forbids_photos: bool,
     /// The colour behind it on photos.
@@ -297,6 +305,11 @@ impl Hotel {
             Lookup::ChangeEvent(title, text) => {
                 self.change_event(id, (&room, standing), (&title, &text), now);
             }
+            Lookup::BannedWords => self.list_banned_words(id, &room, standing),
+            Lookup::BanWord(word, is_banned) => {
+                self.ban_word(id, (&room, standing), (word, is_banned), now);
+            }
+            Lookup::Pick => self.room_picked(id, (room, standing), now),
             Lookup::Favourite => self.toggle_favourite(id, room.id),
             Lookup::Roll(roll) => self.show_roll(id, (&room, standing), roll, now),
             // Seen to above.
@@ -708,6 +721,7 @@ impl Hotel {
             }
         };
         interior.arrangement.allow_underpass(room.allows_underpass);
+        let banned_words = interior.banned_words.clone();
         let running = Room::new(
             RoomId::new(room.id),
             layout,
@@ -743,6 +757,7 @@ impl Hotel {
                 allows_diagonals: room.allows_diagonals,
                 lets_bots_walk: true,
                 is_muted: self.office.mutes.contains_key(&room.id),
+                banned_words,
                 forbids_photos: false,
                 background: [0; 3],
                 kicks_by: None,

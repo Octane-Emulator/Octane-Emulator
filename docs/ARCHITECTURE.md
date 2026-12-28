@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1299 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1305 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1085,8 +1085,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
-Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
-the filter of a room, monster plants, guides and
+Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, monster plants, guides and
 their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
@@ -1796,8 +1795,18 @@ whisper to staff outside who may read it. A whisper goes as far as ever. Furnitu
 says one of its lines when somebody talks near it, as if they had said it themselves. In which bubbles it hears people is in
 `chat_bubbles`; what it says is in the hotel's texts and how much there is of it in the settings, both by its name.
 
+**The words of a room and one's own** ([`words.rs`](../crates/server/src/hotel/words.rs)) can be changed while people talk. The owner of a room
+says what nobody says in it, up to 200 words, and is answered nothing; whoever has rights sees them. Everybody has 100 of their own, which only
+they do not read. A word has 25 letters at most, and one's own is trimmed twice, once before it is told and once before it is kept.
+`golden/words.txt` holds 1,214 answers of the emulator's own handlers to words of every kind.
+
+| | The emulator | Here |
+|---|---|---|
+| The words of a room, when its owner looks | in the order of a hash set | in the order of the database, and new ones last |
+| A word of which the 25th letter is half an emoji | has a question mark in its place when it is told | ends before it |
+
 Not here yet: mentions; the notice to staff that a
-reported word raises; and changing the words of a room or one's own.
+reported word raises.
 
 ## Commands
 

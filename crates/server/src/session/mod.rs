@@ -42,6 +42,7 @@ mod tracks;
 mod trade;
 mod wheel;
 mod wired;
+mod words;
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -92,6 +93,7 @@ pub use tracks::TrackRequest;
 pub use trade::TradeRequest;
 pub use wheel::WheelRequest;
 pub use wired::WiredRequest;
+pub use words::WordRequest;
 
 use crate::account::Account;
 use crate::camera::Album;

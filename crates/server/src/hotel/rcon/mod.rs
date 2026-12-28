@@ -105,7 +105,7 @@ impl Hotel {
     }
 
     /// The connection of somebody, if they are in the hotel.
-    fn here(&self, user: i32) -> Option<ConnectionId> {
+    pub(in crate::hotel) fn here(&self, user: i32) -> Option<ConnectionId> {
         self.connections.get(&user).copied()
     }
 

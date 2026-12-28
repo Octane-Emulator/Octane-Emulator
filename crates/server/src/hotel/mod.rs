@@ -78,6 +78,7 @@ mod trade;
 mod voucher;
 mod wheel;
 mod wired;
+mod words;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -1139,6 +1140,7 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Words(request) => self.filter_words(id, request, now),
             Request::Gesture(request) => self.gesture(id, request, now),
             Request::Event(request) => self.see_to_events(id, request, now),
             Request::Wheel(request) => self.use_wheel(id, request, now),
