@@ -8,6 +8,7 @@
 //! a box that nobody has set.
 
 mod alias;
+mod bot;
 mod finding;
 mod gauge;
 mod link;
@@ -398,7 +399,7 @@ pub fn read(kind: BoxKind, text: &str, arrangement: &Arrangement) -> Option<Setu
             .then(|| {
                 if shared::has_own_text(kind) {
                     Ok(Text::default())
-                } else if link::has_own_text(kind) {
+                } else if link::has_own_text(kind) || bot::has_own_text(kind) {
                     link::common(text)
                 } else {
                     serde_json::from_str(text)
@@ -445,7 +446,8 @@ pub fn write(setup: &Setup) -> String {
     }
     let own = link::write(setup).or_else(|| shared::write(setup));
     let own = own.or_else(|| alias::write(setup));
-    if let Some(text) = own.or_else(|| gauge::write(setup)) {
+    let own = own.or_else(|| gauge::write(setup));
+    if let Some(text) = own.or_else(|| bot::write(setup)) {
         return text.unwrap_or_default();
     }
     let text = match setup {
@@ -668,6 +670,8 @@ impl Source<'_> {
             TriggerKind::Enters => Trigger::Enters(self.name()),
             TriggerKind::Leaves => Trigger::Leaves(self.name()),
             TriggerKind::Collides => Trigger::Collides,
+            TriggerKind::BotArrives => self.arrival(),
+            TriggerKind::BotMeets => self.meeting(),
             TriggerKind::Signalled => Trigger::Signalled(self.listening()),
             TriggerKind::Varied => Trigger::Varied(self.varied()),
             TriggerKind::Message => Trigger::Message(self.letter_box()),
@@ -700,6 +704,7 @@ impl Source<'_> {
             | EffectKind::Tabulate
             | EffectKind::Message
             | EffectKind::Frame => ("", 0),
+            EffectKind::Cue(kind) => (bot::old_delay(kind, self.old), LONGEST_DELAY),
             // These were their delay and nothing else.
             EffectKind::ResetTimers | EffectKind::Dim => (self.old, LONGEST_DELAY),
             // These were nothing without something to say.
@@ -734,7 +739,10 @@ impl Source<'_> {
         } else {
             LONGEST_DELAY
         };
-        let least = if matches!(kind, EffectKind::Message | EffectKind::Frame) {
+        let least = if matches!(
+            kind,
+            EffectKind::Message | EffectKind::Frame | EffectKind::Cue(_)
+        ) {
             0
         } else {
             i32::MIN
@@ -848,6 +856,7 @@ impl Source<'_> {
             EffectKind::ResetTimers => Deed::ResetTimers,
             EffectKind::Message => Deed::Message(self.letter()),
             EffectKind::Frame => Deed::Frame(self.frame()),
+            EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind))),
             EffectKind::Dim => Deed::Dim,
             EffectKind::Say | EffectKind::SayOtherwise => Deed::Say {
                 message: self.message(),
@@ -1524,9 +1533,12 @@ impl Text {
                 ..Self::default()
             },
             // The others have texts of their own.
-            Trigger::Collides | Trigger::Varied(_) | Trigger::Message(_) | Trigger::Frame(_) => {
-                Self::default()
-            }
+            Trigger::Collides
+            | Trigger::BotArrives { .. }
+            | Trigger::BotMeets(_)
+            | Trigger::Varied(_)
+            | Trigger::Message(_)
+            | Trigger::Frame(_) => Self::default(),
             Trigger::Signalled(listening) => Self::of_listening(listening),
         }
     }
@@ -1548,7 +1560,8 @@ impl Text {
             | Deed::Change { .. }
             | Deed::Tabulate(_)
             | Deed::Message(_)
-            | Deed::Frame(_) => Self::default(),
+            | Deed::Frame(_)
+            | Deed::Cue(_) => Self::default(),
             Deed::Say { message, .. } => Self::of_message(message),
             Deed::Teleport {
                 picks,

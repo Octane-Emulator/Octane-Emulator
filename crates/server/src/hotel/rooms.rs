@@ -16,9 +16,9 @@ use polaris_game::room::packet::hotel_view;
 use polaris_game::room::pet::{Lodging, PetRules};
 use polaris_game::{
     Arrangement, Arrival, ChatRules, Command, Departure, Gear, ItemId, Jukebox, Layout, Loan,
-    Needs, Pace, Plant, RollerRules, Room, Rules, Settings, Step, VisitId, WiredRules,
+    Needs, Pace, Plant, Rights, RollerRules, Room, Rules, Settings, Step, VisitId, WiredRules,
 };
-use polaris_net::ConnectionId;
+use polaris_net::{ConnectionId, Outbound};
 use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::RoomId;
 
@@ -28,7 +28,7 @@ use super::ledger::{Books, MOVABLES};
 use super::music::{discs, jukebox_in};
 use super::regime::{Amendment, Roll};
 use super::{Hotel, Message, Moment, command};
-use crate::account::Account;
+use crate::account::{Account, Rank};
 use crate::chat::{self, packet as chat_packet};
 use crate::command::packet::forward;
 use crate::commons;
@@ -430,7 +430,7 @@ impl Hotel {
         for paper in packet::papers(&room.papers) {
             session.send(paper);
         }
-        if rights == polaris_game::Rights::Owner {
+        if rights == Rights::Owner {
             session.send(packet::is_owner());
         }
         session.send(packet::rights(rights));
@@ -606,15 +606,7 @@ impl Hotel {
         };
         let rights = standing.rights(&room, &guest.account.rank);
         if rights != expected {
-            let may_build = may_build_high(&guest.account.rank, rights);
-            let news = [
-                packet::rights(rights),
-                packet::build_height(may_build, self.house.building),
-            ];
-            for packet in news.into_iter().flatten() {
-                // One that cannot be written to is closing, and says so by itself.
-                let _ = outbound.send(&packet);
-            }
+            tell_rights(&outbound, &guest.account.rank, rights, self.house.building);
         }
         self.next_visit = self.next_visit.wrapping_add(1);
         let visit = VisitId::new(self.next_visit);
@@ -665,6 +657,7 @@ impl Hotel {
             keys: guest.account.keys(now.seconds()),
             wired: self.house.wired.pass(&room, standing, &guest.account),
             understands: guest.understands,
+            pocket: guest.account.purse.pocket(self.house.money.primary),
             effect: worn.map_or(guest.effect, |worn| worn.effect),
             effect_for: worn.map_or(0, |worn| worn.left(now.seconds())),
             muted_until: open.mutes.get(&user).copied().unwrap_or_default(),
@@ -1010,6 +1003,18 @@ pub(super) fn write_down_exit(desk: &Desk, visit: Visit, now: Moment) {
     desk.note(key(visit.room), "who left a room", move |store| {
         store.left(visit.room, visit.user, visit.since, now.seconds())
     });
+}
+
+/// Tells a client that has the room up already what its user may do there after all.
+fn tell_rights(outbound: &Outbound, rank: &Rank, rights: Rights, heights: (i32, i32)) {
+    let news = [
+        packet::rights(rights),
+        packet::build_height(may_build_high(rank, rights), heights),
+    ];
+    for packet in news.into_iter().flatten() {
+        // One that cannot be written to is closing, and says so by itself.
+        let _ = outbound.send(&packet);
+    }
 }
 
 /// Has the database take down how many people are in a room.

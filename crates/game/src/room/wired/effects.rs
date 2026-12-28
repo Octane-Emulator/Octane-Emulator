@@ -11,6 +11,7 @@ use crate::furniture::{Conduct, Item, ItemId, Nature, packet as furniture_packet
 use crate::room::adorning::switched;
 use crate::room::chat::{Emotion, Line, Voice};
 use crate::room::ledger::Entry;
+use crate::room::packet::Balloon;
 use crate::room::profile::NameStyle;
 use crate::room::visitor::{Client, VisitId};
 use crate::room::{Room, packet};
@@ -145,13 +146,7 @@ impl<C: Client> Room<C> {
                 let manner = self.manner_of(id, scene);
                 self.step_together(&manner, &furniture, *way);
             }
-            Deed::Join { picks, side, gap } => {
-                let beside = self.furniture_for(picks, scene);
-                if let Some(item) = scene.event.item {
-                    let manner = self.manner_of(id, scene);
-                    self.join(id, &manner, item, &beside, *side, *gap);
-                }
-            }
+            Deed::Join { picks, side, gap } => self.join_to(scene, id, picks, *side, *gap),
             Deed::Give { .. } | Deed::Take(_) | Deed::Change { .. } | Deed::Tabulate(_) => {
                 return self.deal_with_variables(scene, id, deed);
             }
@@ -164,8 +159,17 @@ impl<C: Client> Room<C> {
             | Deed::Bring { .. }
             | Deed::PutOn { .. }
             | Deed::Gather { .. } => self.deal_with_people(scene, id, deed),
+            Deed::Cue(cue) => self.act_out(scene, cue),
         }
         true
+    }
+
+    fn join_to(&mut self, scene: &Scene, id: ItemId, picks: &Picks, side: i32, gap: u8) {
+        let beside = self.furniture_for(picks, scene);
+        if let Some(item) = scene.event.item {
+            let manner = self.manner_of(id, scene);
+            self.join(id, &manner, item, &beside, side, gap);
+        }
     }
 
     fn raise_from(&mut self, scene: &Scene, id: ItemId, picks: &Picks, lift: Lift) {
@@ -360,7 +364,15 @@ impl<C: Client> Room<C> {
             colour: String::new(),
             stirs: None,
         };
-        let packet = packet::line_as_wide(&line, reader.unit.id(), &NameStyle::default(), width);
+        let packet = packet::line_in(
+            &line,
+            reader.unit.id(),
+            &NameStyle::default(),
+            Balloon {
+                width,
+                is_anonymous: false,
+            },
+        );
         let packet = self.sound(packet)?;
         Some(Words::Message(visit, packet))
     }

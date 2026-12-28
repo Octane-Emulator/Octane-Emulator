@@ -102,7 +102,10 @@ impl<C: Client> Room<C> {
 
     fn settle_people_found(&self, selector: &Selector, found: Vec<Who>, scene: &mut Scene) {
         let people = &mut scene.selection.people;
+        // Bots and pets are in no group, nor among those who are not in one.
+        let is_about_groups = matches!(selector.seeks, Sought::Members { .. });
         let all = self.persons().into_iter().map(|person| person.who);
+        let all = all.filter(|who| !is_about_groups || matches!(who, Who::Visitor(_)));
         people.set(selector.settle(distinct(found), all, people.these()));
     }
 
@@ -338,7 +341,12 @@ impl<C: Client> Room<C> {
         let one = |at: Option<Position>| at.into_iter().collect();
         let places: Vec<Position> = match around.around {
             Source::People(UserSource::Trigger) => one(actor().or_else(of_item)),
-            Source::People(UserSource::Signal | UserSource::Clicked) => {
+            Source::People(users @ (UserSource::Signal | UserSource::Clicked)) => {
+                // Whom a bot has got to is as good as whom somebody has clicked.
+                let target = scene.event.target.filter(|_| users == UserSource::Clicked);
+                if let Some(target) = target.and_then(|who| self.unit_of(who)) {
+                    return vec![target.position()];
+                }
                 let people = scene.selection.people.these().iter();
                 let places = people.filter_map(|&who| self.unit_of(who));
                 let places: Vec<Position> = places.map(Unit::position).collect();

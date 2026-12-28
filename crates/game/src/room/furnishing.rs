@@ -802,7 +802,8 @@ impl<C: Client> Room<C> {
                 self.ground.settle(unit);
                 records.extend(unit.report(now));
                 if unit.status(Status::Sit).is_some() && !was_seated {
-                    stopped.extend(bearing.stop_dancing(unit.id()));
+                    let packet = bearing.stop_dancing(unit.id());
+                    stopped.extend(packet.map(|packet| (who, packet)));
                     settled.push((who, Action::Sit));
                 } else if unit.status(Status::Lay).is_some() && !was_lying {
                     settled.push((who, Action::Lie));
@@ -825,8 +826,11 @@ impl<C: Client> Room<C> {
                 visitor.lately = Some((action, now));
             }
         }
-        for packet in stopped {
+        for (who, packet) in stopped {
             self.tell(packet);
+            if let Who::Bot(bot) = who {
+                self.write_down(bot);
+            }
         }
         if !records.is_empty() {
             self.tell(room_packet::user_status(&records));

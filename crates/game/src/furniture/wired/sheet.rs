@@ -3,6 +3,7 @@
 //! The layouts are the reference implementation's, checked byte for byte against what it sends.
 
 mod alias;
+mod bot;
 mod gauge;
 mod link;
 mod shared;
@@ -13,6 +14,7 @@ use std::collections::BTreeSet;
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::bot::ActKind;
 use super::form::Fault;
 use super::kind::{BoxKind, EffectKind, Family, PICKS};
 use super::push::{Being, Push};
@@ -362,7 +364,12 @@ fn choices(packet: &mut PacketWriter, kind: BoxKind) {
 fn places(packet: &mut PacketWriter, kind: BoxKind, around: &Around<'_>) -> Result<(), WriteError> {
     let is_message = matches!(
         kind,
-        BoxKind::Effect(EffectKind::Say | EffectKind::SayOtherwise | EffectKind::Message)
+        BoxKind::Effect(
+            EffectKind::Say
+                | EffectKind::SayOtherwise
+                | EffectKind::Message
+                | EffectKind::Cue(ActKind::Speak | ActKind::Address)
+        )
     );
     if !is_message {
         packet.write_i32(0);
@@ -513,6 +520,8 @@ impl Sheet {
             }
             Trigger::Enters(name) | Trigger::Leaves(name) => Self::written(name),
             Trigger::Collides => Self::default(),
+            Trigger::BotArrives { bots, picks } => Self::of_awaited_bots(bots, Some(picks)),
+            Trigger::BotMeets(bots) => Self::of_awaited_bots(bots, None),
             // How many send to it is not for the box to say.
             Trigger::Signalled(listening) => {
                 Self::with(&listening.antennas).and(&[listening.channel, 0, MOST_SENDERS])
@@ -533,6 +542,7 @@ impl Sheet {
             Deed::ResetTimers | Deed::Dim => Self::default(),
             Deed::Message(letter) => Self::of_letter(letter),
             Deed::Frame(frame) => Self::of_frame(frame),
+            Deed::Cue(cue) => Self::of_cue(cue),
             Deed::Say { message, .. } => Self::written(&message.text).about(message.users).and(&[
                 message.to_everybody.into(),
                 message.bubble,

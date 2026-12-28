@@ -67,6 +67,7 @@ mod order;
 mod pads;
 mod passage;
 mod plants;
+mod pocket;
 mod promising;
 mod quizzing;
 mod renting;
@@ -117,6 +118,7 @@ pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
 pub use pads::Pad;
 pub use plants::{Plant, PlantRules};
+pub use pocket::Pocket;
 pub use profile::Profile;
 pub use promising::PromiseWish;
 pub use revision::Revision;
@@ -143,7 +145,7 @@ use crate::furniture::{
 use crate::room::gate::Caller;
 use crate::walking::{Rules, Status, StatusRecord, Unit};
 use bearing::Bearing;
-use bot::{BotRules, Resident};
+use bot::{BotId, BotRules, Resident};
 use chance::Chance;
 use clock::Countdown;
 use ground::Ground;
@@ -404,6 +406,7 @@ impl<C: Client> Room<C> {
             lately: None,
             colours_at: 0,
             understands: arrival.understands,
+            pocket: arrival.pocket,
             ration: Ration::default(),
             tools: building::Tools::default(),
             leaps: false,
@@ -563,10 +566,27 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Keeps in mind where there are bots and pets and no people. Whoever wants to sit down where one does goes there as if
+    /// it was free, as far as they get.
+    fn note_figures(&mut self) {
+        let bots = self
+            .residents
+            .iter()
+            .map(|resident| resident.unit.position());
+        let pets = self
+            .companions
+            .iter()
+            .map(|companion| companion.unit.position());
+        let is_free_of_people =
+            |at: &Position| self.visitors.iter().all(|v| v.unit.position() != *at);
+        self.ground.figures = bots.chain(pets).filter(is_free_of_people).collect();
+    }
+
     fn walk(&mut self, visit: VisitId, to: Position) {
         if self.is_frozen(visit) {
             return;
         }
+        self.note_figures();
         let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
             return;
         };
@@ -609,10 +629,11 @@ impl<C: Client> Room<C> {
     }
 
     /// Everybody's turn: they grow idle, then take a step. Gives back of whom the clients have
-    /// to hear.
-    fn take_turns(&mut self, cycles: u32) -> Vec<Who> {
+    /// to hear, and what bots are about to say.
+    fn take_turns(&mut self, cycles: u32) -> (Vec<Who>, Vec<(BotId, String)>) {
         self.carry_out_intents();
         self.run_passages();
+        self.note_figures();
         let has_doorstop = self.rules(Rule::DoorStop);
         let mut news = Vec::new();
         let mut moved = Vec::new();
@@ -681,7 +702,7 @@ impl<C: Client> Room<C> {
         for packet in news {
             self.tell(packet);
         }
-        self.run_bots(cycles, &mut moved);
+        let lines = self.run_bots(cycles, &mut moved);
         // Where bots stay where they are, time stands still for pets.
         if self.settings.bots.may_walk {
             self.run_pets(cycles, &mut moved);
@@ -691,7 +712,7 @@ impl<C: Client> Room<C> {
             self.write_down_pets();
         }
         self.wired.have_stepped();
-        moved
+        (moved, lines)
     }
 
     /// Tells everybody where some people are now. Wired may have moved them since they took a step, and then
@@ -1018,8 +1039,9 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_journeys(cycles);
         self.run_fences(cycles);
         let before = self.whereabouts_now();
-        let mut moved = self.take_turns(cycles);
+        let (mut moved, lines) = self.take_turns(cycles);
         self.notice_steps(&before);
+        self.have_bots_talk(cycles, lines);
         self.turn_rollers(&mut moved);
         if let Some(rules) = self.settings.idling {
             self.show_out(Departure::Idle, |visitor| {

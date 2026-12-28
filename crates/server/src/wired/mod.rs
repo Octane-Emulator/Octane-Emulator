@@ -15,7 +15,9 @@ pub use access::{Access, Masks};
 use std::collections::HashMap;
 
 use polaris_game::furniture::Nature;
-use polaris_game::furniture::wired::{Form, FormLimits, Message, Notice, Setup, StoredRows};
+use polaris_game::furniture::wired::{
+    Form, FormLimits, Message, Notice, Setup, Speech, StoredRows,
+};
 use polaris_game::{Arrangement, Held, ItemId, Keeper, LinkRules, Rights, Sway, WiredPass};
 
 use crate::account::Account;
@@ -45,6 +47,8 @@ pub struct WiredCare {
     pub limits: FormLimits,
     /// How long what somebody is told may be who is shown out.
     pub farewell_length: usize,
+    /// How long what a bot is made to say may be.
+    pub line_length: usize,
     /// How long a message may be.
     pub message_length: usize,
     /// How many lines it may have.
@@ -98,6 +102,8 @@ impl WiredCare {
         form.farewell = censor(shorten(&form.text, self.farewell_length));
         form.captions = censor(&form.text);
         form.notice = censor(&Notice::words_on_form(&form.text));
+        let line = Speech::on_form(&form.text).1;
+        form.line = censor(shorten(line, self.line_length));
         form.keyword = shorten(&form.text, keyword_length).to_owned();
 
         let bubble = form.numbers.get(1).copied();

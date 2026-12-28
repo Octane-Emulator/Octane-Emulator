@@ -11,6 +11,9 @@ pub(crate) mod table;
 mod worth;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use polaris_game::Pocket;
 
 pub use care::{MoneyCare, Payout, Source};
 pub use worth::{Worth, whole};
@@ -55,8 +58,21 @@ struct Balance {
 }
 
 /// What somebody has of each currency.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Purse(BTreeMap<Currency, Balance>);
+#[derive(Debug, Clone, Default)]
+pub struct Purse {
+    balances: BTreeMap<Currency, Balance>,
+    /// What rooms go by who say what they have, and the currency they mean by points.
+    pocket: Option<(Currency, Arc<Pocket>)>,
+}
+
+/// Two are the same if the same is in them, whoever looks.
+impl PartialEq for Purse {
+    fn eq(&self, other: &Self) -> bool {
+        self.balances == other.balances
+    }
+}
+
+impl Eq for Purse {}
 
 impl Purse {
     /// A purse with this much of each of these in it. Nobody has less than nothing.
@@ -66,28 +82,49 @@ impl Purse {
             line: 0,
         };
         let amounts = amounts.into_iter();
-        Self(
-            amounts
+        Self {
+            balances: amounts
                 .map(|(currency, amount)| (currency, balance(amount)))
                 .collect(),
-        )
+            pocket: None,
+        }
+    }
+
+    /// What a room goes by to say how much is in it, now and as long as they are there. By points it means this
+    /// currency.
+    pub fn pocket(&mut self, points: Currency) -> Arc<Pocket> {
+        let (_, pocket) = self.pocket.get_or_insert_with(|| (points, Arc::default()));
+        let pocket = Arc::clone(pocket);
+        self.count_out();
+        pocket
+    }
+
+    fn count_out(&self) {
+        if let Some((points, pocket)) = &self.pocket {
+            pocket.count_credits(self.amount(Currency::CREDITS));
+            pocket.count_duckets(self.amount(Currency::DUCKETS));
+            pocket.count_points(self.amount(*points));
+        }
     }
 
     /// How much there is in it.
     #[must_use]
     pub fn amount(&self, currency: Currency) -> i32 {
-        self.0.get(&currency).map_or(0, |balance| balance.amount)
+        self.balances
+            .get(&currency)
+            .map_or(0, |balance| balance.amount)
     }
 
     /// Takes over what the books say. What two clerks have written down may be heard of the other way
     /// round, and then the later of the two stands.
     pub fn settle(&mut self, currency: Currency, booked: &Booked) {
-        let balance = self.0.entry(currency).or_default();
+        let balance = self.balances.entry(currency).or_default();
         if booked.line > balance.line {
             *balance = Balance {
                 amount: booked.after,
                 line: booked.line,
             };
+            self.count_out();
         }
     }
 }
@@ -349,6 +386,20 @@ mod tests {
         assert_eq!(purse.amount(Currency::CREDITS), 30);
         purse.settle(Currency::DUCKETS, &Booked { after: 5, line: 1 });
         assert_eq!(purse.amount(Currency::DUCKETS), 5);
+    }
+
+    #[test]
+    fn a_pocket_has_in_it_what_the_purse_has_now() {
+        let amounts = [(Currency::CREDITS, 10), (Currency::DIAMONDS, 3)];
+        let mut purse = Purse::new(amounts);
+        let pocket = purse.pocket(Currency::DIAMONDS);
+        let there = || (pocket.credits(), pocket.duckets(), pocket.points());
+        assert_eq!(there(), (10, 0, 3));
+
+        purse.settle(Currency::DUCKETS, &Booked { after: 7, line: 1 });
+        purse.settle(Currency::DIAMONDS, &Booked { after: 4, line: 2 });
+        assert_eq!(there(), (10, 7, 4));
+        assert_eq!(purse.pocket(Currency::DIAMONDS).points(), 4);
     }
 
     #[test]

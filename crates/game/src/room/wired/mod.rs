@@ -44,6 +44,7 @@
 //! beyond them does not happen.
 
 mod bidding;
+mod bots;
 pub(super) mod clock;
 mod command;
 mod conditions;
@@ -79,6 +80,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use bots::{Delivery as Carrying, Tail};
 use clock::Clock;
 pub use command::WiredCommand;
 pub(super) use event::{Cause, Event, Who};
@@ -116,7 +118,7 @@ use crate::walking::Unit;
 /// How many things may wait for their turn while others are seen to.
 const MOST_WAITING: usize = 1_000;
 
-/// How many things may be planned for later.
+/// How many effects may be planned for later.
 const MOST_PLANNED: usize = 1_000;
 
 /// What holds for the wired of a room.
@@ -250,6 +252,8 @@ enum Job {
     Halt(Who),
     /// What is where they are taken to counts as walked onto, though they are not there yet.
     WalkAhead(Who, Position),
+    /// They are about to be there, and are taken nowhere else any more.
+    Bind(Who),
     /// They are there. Whether they have walked onto what is there is only said now.
     Land(Who, Position, bool),
     /// What nothing holds up falls.
@@ -268,6 +272,19 @@ enum Job {
     WalkOn(Departing),
     /// Somebody is let go who was held where they were.
     Thaw(VisitId),
+    /// A bot that brings somebody something looks where they are.
+    Deliver(Carrying),
+    /// One that goes after somebody does.
+    Tail(Tail),
+}
+
+/// What wired makes of something that is said.
+#[derive(Debug, Clone, Copy, Default)]
+struct Hearing {
+    /// Whether signals wait until it has been heard.
+    keeps_signals: bool,
+    /// Whether a stack has gone off for it that keeps it from being heard.
+    is_hushed: bool,
 }
 
 /// The wired of a room.
@@ -283,6 +300,8 @@ pub(super) struct Wired {
     links: Links,
     /// What is being done because something has come out of a Link.
     errand: Option<Errand>,
+    /// The line that is being answered.
+    line: Hearing,
     /// What is planned, by the pulse it is due in and then the order it was planned in.
     planned: BTreeMap<(u64, u64), Job>,
     next_plan: u64,
@@ -340,6 +359,7 @@ impl Wired {
             reception: Reception::default(),
             links: Links::default(),
             errand: None,
+            line: Hearing::default(),
             planned: BTreeMap::new(),
             next_plan: 0,
             waiting: VecDeque::new(),
@@ -511,11 +531,14 @@ impl Wired {
         }
     }
 
-    /// Plans something for a pulse. There is an end to how much can be, but whoever is on their way
+    /// Plans something for a pulse. There is an end to how many effects can be, but whoever is on their way
     /// somewhere always gets there.
     fn plan(&mut self, due: u64, job: Job) {
         if matches!(job, Job::Act(..)) && self.planned.len() >= MOST_PLANNED {
-            return;
+            let is_effect = |job: &&Job| matches!(job, Job::Act(..));
+            if self.planned.values().filter(is_effect).count() >= MOST_PLANNED {
+                return;
+            }
         }
         self.planned.insert((due, self.next_plan), job);
         self.next_plan += 1;
@@ -572,19 +595,47 @@ impl<C: Client> Room<C> {
     }
 
     /// Somebody has said something. Says whether nobody else is to hear it, which is settled before anything comes
-    /// of it.
+    /// of it. What the signals come to that it has stacks send is for [after](Self::answer_signals) it has been heard.
     pub(super) fn answer(&mut self, line: &Event) -> bool {
         if self.rules(Rule::WiredStop) {
             return false;
         }
-        self.wired.news.answers(true);
+        self.wired.line.keeps_signals = true;
         let is_hidden = self.see_to(|room| {
             let is_hidden = room.hides(line);
             room.set_off(line);
             is_hidden
         });
-        self.wired.news.answers(false);
+        self.wired.line.keeps_signals = false;
         is_hidden
+    }
+
+    /// A line has been heard, or has not. Sees to the signals that it had stacks send.
+    pub(super) fn answer_signals(&mut self) {
+        if !self.wired.is_busy && !self.wired.waiting.is_empty() {
+            self.see_to(|_| ());
+        }
+    }
+
+    /// The same for a line of a bot. Nobody settles beforehand whether others hear that: all that comes of it has before
+    /// they do, in the middle of anything else that is being seen to, and only then is it known.
+    pub(super) fn answer_bot(&mut self, line: &Event) -> bool {
+        if self.rules(Rule::WiredStop) {
+            return false;
+        }
+        let before = std::mem::replace(
+            &mut self.wired.line,
+            Hearing {
+                keeps_signals: !self.wired.is_busy,
+                is_hushed: false,
+            },
+        );
+        if self.wired.is_busy {
+            self.interject(line);
+        } else {
+            self.see_to(|room| room.set_off(line));
+        }
+        std::mem::replace(&mut self.wired.line, before).is_hushed
     }
 
     /// Whether any trigger keeps a line from being heard.
@@ -613,18 +664,27 @@ impl<C: Client> Room<C> {
         self.wired.is_prompt = false;
         self.wired.is_late = false;
         self.wired.nesting = 1;
+        let mut signals = VecDeque::new();
         while let Some(event) = self.wired.waiting.pop_front() {
-            if event.signal.is_some() {
-                self.wired.news.is_signalled(true);
+            if event.signal.is_none() {
+                self.set_off(&event);
+            } else if self.wired.line.keeps_signals {
+                signals.push_back(event);
+            } else {
                 self.see_through(|room| {
                     room.set_off(&event);
                 });
-                self.wired.news.is_signalled(false);
-            } else {
-                self.set_off(&event);
             }
         }
+        self.wired.waiting = signals;
         self.wired.is_busy = false;
+        if !self.wired.waiting.is_empty() {
+            // They bring along what there is yet.
+            if self.wired.has_news() {
+                self.tell_news();
+            }
+            return outcome;
+        }
         self.wired.reception.forget_chains();
         self.wired.scopes.clear();
         if self.wired.has_news() {
@@ -771,6 +831,7 @@ impl<C: Client> Room<C> {
             }
             Job::Halt(who) => self.tell_where(who),
             Job::WalkAhead(who, to) => self.walk_ahead(who, to),
+            Job::Bind(who) => self.bind(who),
             Job::Land(who, to, walks_on) => self.land(who, to, walks_on),
             Job::Fall => self.have_fall(),
             Job::Fade(who) => self.fade(who),
@@ -782,6 +843,8 @@ impl<C: Client> Room<C> {
             Job::ShowResting(who, at) => self.show_resting(who, at),
             Job::WalkOn(departing) => self.walk_on(departing),
             Job::Thaw(visit) => self.thaw(visit),
+            Job::Deliver(delivery) => self.go_on_delivering(delivery),
+            Job::Tail(tail) => self.go_on_tailing(tail),
         }
     }
 
@@ -852,6 +915,43 @@ impl<C: Client> Room<C> {
                 });
             if let Some(item) = item.filter(|_| !is_silent) {
                 self.happen(Event::new(cause, Some(who)).with(item));
+                if cause == Cause::WalkedOn {
+                    self.notice_entry(who, item);
+                }
+            }
+        }
+    }
+
+    /// Somebody has walked onto something. A bot has got somewhere with that, and nobody dances on what one sits or lies
+    /// on.
+    pub(super) fn notice_entry(&mut self, who: Who, item: ItemId) {
+        if matches!(who, Who::Bot(_)) {
+            self.happen(Event::new(Cause::Arrived, Some(who)).with(item));
+        }
+        let item = self.ground.arrangement.item(item);
+        let is_for_rest =
+            item.is_some_and(|item| item.definition.allows_sitting || item.definition.allows_lying);
+        if is_for_rest {
+            self.stop_dancing(who);
+        }
+    }
+
+    fn stop_dancing(&mut self, who: Who) {
+        let packet = match who {
+            Who::Visitor(visit) => {
+                let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);
+                visitor.and_then(|visitor| visitor.bearing.stop_dancing(visitor.unit.id()))
+            }
+            Who::Bot(bot) => {
+                let resident = self.residents.iter_mut().find(|r| r.bot.id == bot);
+                resident.and_then(|resident| resident.bearing.stop_dancing(resident.unit.id()))
+            }
+            Who::Pet(_) => None,
+        };
+        if let Some(packet) = packet {
+            self.tell(packet);
+            if let Who::Bot(bot) = who {
+                self.write_down(bot);
             }
         }
     }

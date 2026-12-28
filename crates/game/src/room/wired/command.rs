@@ -11,6 +11,8 @@ use crate::room::{Command, Room};
 /// Something for the wired in a room to do.
 #[derive(Debug)]
 pub enum WiredCommand {
+    /// What somebody said was a command, which has been carried out. Nobody sees the line, but wired hears it.
+    HearCommand(VisitId, String),
     /// Somebody wants to know what a box is set to.
     OpenBox(VisitId, ItemId),
     /// Somebody sets a box, with a form for one of some family, or one that could not be made out.
@@ -51,6 +53,7 @@ impl<C: Client> Room<C> {
     /// Does what is asked of the wired in the room.
     pub(in crate::room) fn see_to_wired(&mut self, command: WiredCommand) {
         match command {
+            WiredCommand::HearCommand(visit, text) => self.say_to_wired(visit, &text),
             WiredCommand::OpenBox(visit, item) => self.open_box(visit, item),
             WiredCommand::SetBox(visit, item, family, form) => {
                 self.set_box(visit, item, family, form);

@@ -1,6 +1,7 @@
 //! Reading a form somebody has filled in to set a box.
 
 mod alias;
+mod bot;
 mod gauge;
 mod link;
 mod selector;
@@ -13,6 +14,7 @@ mod wording;
 pub use table::{Holdings, TableFault};
 pub use terms::Terms;
 
+use super::bot::CueFault;
 use super::flight::{Curve, Shape, Throw};
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
 use super::letters::length;
@@ -82,6 +84,8 @@ pub struct Form {
     pub captions: String,
     /// What was typed after a name, as messages may have it in them.
     pub notice: String,
+    /// What was typed after a name, as a bot may say it in this hotel.
+    pub line: String,
     /// The speech bubble that was chosen for a message, or another if it was not theirs to choose.
     pub bubble: i32,
 }
@@ -93,6 +97,8 @@ pub struct FormLimits {
     pub picks: usize,
     /// How long an effect may wait, in half seconds.
     pub delay: i32,
+    /// How long the name of a bot may be on one, in the client's units.
+    pub names: usize,
     /// How many variables of each sort a room may remember for good.
     pub lasting: Lastings,
     /// How much there may be of tables.
@@ -125,6 +131,7 @@ impl Default for FormLimits {
         Self {
             picks: 20,
             delay: LONGEST_DELAY,
+            names: 100,
             lasting: Lastings::default(),
             tables: TableLimits::default(),
         }
@@ -180,6 +187,8 @@ pub enum Fault {
     Insert(InsertFault),
     /// Something about Links.
     Link(LinkFault),
+    /// Something about what bots or pets are to do.
+    Cue(CueFault),
     /// More was typed for what numbers are called than there is room for.
     TooManyCaptions,
     /// That is about the column of a table, and there is no such number for one.
@@ -274,6 +283,7 @@ impl Fault {
             }
             Self::Insert(fault) => fault.text().to_owned(),
             Self::Link(fault) => fault.text().to_owned(),
+            Self::Cue(fault) => fault.text().to_owned(),
             Self::Column => "Array connector field is invalid.".to_owned(),
             Self::NoColumn => "Array connector field is not present on this stack.".to_owned(),
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
@@ -352,7 +362,7 @@ impl Form {
             kind,
             picks: made_out(&self.picks, kind, arrangement),
             second_picks: made_out(&self.second_picks, kind, arrangement),
-            furni_sources: self.checked_sources(before)?,
+            furni_sources: self.checked_sources(before, terms)?,
         };
         match kind {
             BoxKind::Trigger(kind) => reading.trigger(kind, terms).map(Setup::Trigger),
@@ -397,7 +407,7 @@ impl Form {
 
     /// The sources of furniture, one for each lot the box is about, if they are all allowed. One that
     /// is not is let through where it is what the box was set to already.
-    fn checked_sources(&self, before: &Setup) -> Result<Vec<i32>, Fault> {
+    fn checked_sources(&self, before: &Setup, terms: &Terms<'_>) -> Result<Vec<i32>, Fault> {
         let lots = before.kind().traits().furni;
         let mut sources = self.furni_sources.clone();
         if !lots.is_empty() {
@@ -412,19 +422,20 @@ impl Form {
             }
         }
 
-        // Nothing here brings along somebody who was walked up to or clicked.
+        // Only a trigger on the same square brings along somebody a bot has got to, and none here somebody who was
+        // clicked.
+        let has_met = before.kind() == BoxKind::Trigger(TriggerKind::BotMeets) || terms.has_met();
         let people = before.kind().traits().people.len();
         let users = self
             .user_sources
             .iter()
             .take(if people == 0 { usize::MAX } else { people });
-        let is_absent = |&source: &i32| {
-            matches!(
-                UserSource::of(source),
-                Some(UserSource::Reached | UserSource::Clicked)
-            )
+        let is_absent = |source: &i32| match UserSource::of(*source) {
+            Some(UserSource::Reached) => !has_met,
+            Some(UserSource::Clicked) => true,
+            _ => false,
         };
-        if users.copied().any(|source| is_absent(&source)) {
+        if users.into_iter().any(is_absent) {
             return Err(Fault::UserSource);
         }
         Ok(sources)
@@ -609,6 +620,11 @@ impl Reading<'_> {
             TriggerKind::Enters => Trigger::Enters(self.form.text.clone()),
             TriggerKind::Leaves => Trigger::Leaves(self.form.text.clone()),
             TriggerKind::Collides => Trigger::Collides,
+            TriggerKind::BotArrives => Trigger::BotArrives {
+                bots: self.awaited_bots(),
+                picks: self.furni_from(self.trigger_source()),
+            },
+            TriggerKind::BotMeets => Trigger::BotMeets(self.awaited_bots()),
             TriggerKind::Signalled => Trigger::Signalled(self.listening()?),
             TriggerKind::Varied => Trigger::Varied(self.varied(terms)?),
             TriggerKind::Message => Trigger::Message(self.links()?),
@@ -741,6 +757,7 @@ impl Reading<'_> {
             EffectKind::Take => self.take(terms)?,
             EffectKind::Change => self.change(terms)?,
             EffectKind::Tabulate => Deed::Tabulate(Box::new(self.upkeep(terms)?)),
+            EffectKind::Cue(kind) => Deed::Cue(Box::new(self.cue(kind, terms)?)),
         })
     }
 

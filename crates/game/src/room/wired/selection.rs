@@ -253,16 +253,31 @@ impl<C: Client> Room<C> {
     /// The furniture that the selectors beside a trigger find because of something that has happened, or
     /// nothing if none of them looks for any.
     pub(super) fn found_beside(&mut self, trigger: ItemId, event: &Event) -> Vec<ItemId> {
+        let scene = self.looked_beside(trigger, event);
+        let found = scene
+            .as_ref()
+            .and_then(|scene| scene.selection.furni.sought());
+        found.map(<[ItemId]>::to_vec).unwrap_or_default()
+    }
+
+    /// The people they find, or nobody if none of them looks for any.
+    pub(super) fn people_beside(&mut self, trigger: ItemId, event: &Event) -> Vec<Who> {
+        let scene = self.looked_beside(trigger, event);
+        let found = scene
+            .as_ref()
+            .and_then(|scene| scene.selection.people.sought());
+        found.map(<[Who]>::to_vec).unwrap_or_default()
+    }
+
+    /// What happens as the selectors beside a trigger see it that have looked.
+    fn looked_beside(&mut self, trigger: ItemId, event: &Event) -> Option<Scene> {
         let arrangement = &self.ground.arrangement;
-        let Some(lies) = arrangement.floor_item(trigger) else {
-            return Vec::new();
-        };
+        let lies = arrangement.floor_item(trigger)?;
         let stack = Stack::at(lies.position, arrangement, &self.wired);
         let mut scene = Scene::new(trigger, event.clone(), 0);
         self.have_looked(&stack.selectors, &mut scene, &mut Search::default());
         self.sift(&stack, &mut scene);
-        let found = scene.selection.furni.sought();
-        found.map(<[ItemId]>::to_vec).unwrap_or_default()
+        Some(scene)
     }
 
     /// The furniture that the selectors beside the trigger of a stack find now, whatever they have found before.

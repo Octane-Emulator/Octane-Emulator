@@ -88,11 +88,7 @@ impl<C: Client> Room<C> {
 
         // Bots are asked for things in words the room may not like.
         let said = line.text.clone();
-        let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;
-        if !self.visitor(visit).is_some_and(is_unfiltered) {
-            let banned = &self.settings.chat.banned_words;
-            line.text = mask::censor(&line.text, banned).into_owned();
-        }
+        line.text = self.censored(visit, line.text);
         let heard = line.text.clone();
         line.text
             .truncate(line.text.trim_end_matches(is_space).len());
@@ -115,19 +111,39 @@ impl<C: Client> Room<C> {
             ))
         {
             self.keep_to_oneself(visit, line);
-            self.tell_replies();
+            self.answer_signals();
             self.overhear(visit, &said);
             self.command_pets(visit, &said);
             stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
             return;
         }
         let is_heard = self.utter(visit, line, tent.as_ref());
-        self.tell_replies();
+        self.answer_signals();
         if is_heard {
             self.overhear(visit, &said);
             self.command_pets(visit, &said);
             stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
         }
+    }
+
+    /// Has wired hear a line that nobody else does.
+    pub(in crate::room) fn say_to_wired(&mut self, visit: VisitId, text: &str) {
+        let is_silenced = |speaker: &Visitor<C>| self.is_silenced(speaker, Voice::Talk);
+        if self.visitor(visit).is_none_or(is_silenced) || !self.wired.waits_for(Cause::Said) {
+            return;
+        }
+        let text = self.censored(visit, text.to_owned());
+        self.answer(&Event::uttered(Who::Visitor(visit), &text));
+        self.answer_signals();
+    }
+
+    /// What somebody says, without the words that the room does not want from them.
+    fn censored(&self, visit: VisitId, text: String) -> String {
+        let is_unfiltered = |speaker: &Visitor<C>| speaker.presence.is_unfiltered;
+        if self.visitor(visit).is_some_and(is_unfiltered) {
+            return text;
+        }
+        mask::censor(&text, &self.settings.chat.banned_words).into_owned()
     }
 
     /// Lets everybody hear a line who can. Says whether bots and pets may hear it as well.

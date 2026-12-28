@@ -45,10 +45,10 @@ const FAST: Course = Course {
 pub(super) const GLOW: i32 = 4;
 
 /// Somebody who is being taken somewhere, or has been a moment ago.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Traveller {
-    /// The pulse from which on they are taken nowhere else until they have landed.
-    is_bound_from: u64,
+    /// Whether they are about to land, and are taken nowhere else until they have.
+    is_bound: bool,
     /// The pulse they glow until.
     glows_until: u64,
 }
@@ -74,13 +74,9 @@ impl<C: Client> Room<C> {
     }
 
     pub(super) fn send_off(&mut self, who: Who, to: Position, is_fast: bool) {
-        let now = self.wired.clock.now();
-        let bound = self
-            .wired
-            .travellers
-            .get(&who)
-            .map(|traveller| traveller.is_bound_from);
-        if bound.is_some_and(|from| from <= now) || self.unit_of(who).is_none() {
+        let traveller = self.wired.travellers.get(&who);
+        let is_bound = traveller.is_some_and(|traveller| traveller.is_bound);
+        if is_bound || self.unit_of(who).is_none() {
             return;
         }
         self.wake(who);
@@ -92,15 +88,14 @@ impl<C: Client> Room<C> {
             unit.stay();
         }
         let land = start + course.land;
-        if let Some(traveller) = self.wired.travellers.get_mut(&who) {
-            traveller.is_bound_from = traveller.is_bound_from.min(land - PULSES);
-        }
         let to = self.landing(to);
         let halt = start + course.halt;
         self.wired.plan(halt, Job::Halt(who));
         if !is_fast {
             self.wired.plan(halt, Job::WalkAhead(who, to));
         }
+        // What comes of their being as good as there may still have them taken somewhere else.
+        self.wired.plan(land - PULSES, Job::Bind(who));
         self.wired.plan(land, Job::Land(who, to, is_fast));
     }
 
@@ -110,10 +105,7 @@ impl<C: Client> Room<C> {
         let Some(unit) = self.unit_of(who).map(Unit::id) else {
             return;
         };
-        let traveller = self.wired.travellers.entry(who).or_insert(Traveller {
-            is_bound_from: u64::MAX,
-            glows_until: 0,
-        });
+        let traveller = self.wired.travellers.entry(who).or_default();
         if traveller.glows_until <= now {
             traveller.glows_until = until;
             self.wired.plan(until, Job::Fade(who));
@@ -121,10 +113,15 @@ impl<C: Client> Room<C> {
         }
     }
 
+    /// Somebody is about to land.
+    pub(super) fn bind(&mut self, who: Who) {
+        self.wired.travellers.entry(who).or_default().is_bound = true;
+    }
+
     /// Somebody glows no more, and wears again what they wore.
     pub(super) fn fade(&mut self, who: Who) {
-        let is_bound = |traveller: &Traveller| traveller.is_bound_from != u64::MAX;
-        if !self.wired.travellers.get(&who).is_some_and(is_bound) {
+        let traveller = self.wired.travellers.get(&who);
+        if !traveller.is_some_and(|traveller| traveller.is_bound) {
             self.wired.travellers.remove(&who);
         }
         if let Some(unit) = self.unit_of(who).map(Unit::id) {
@@ -145,6 +142,7 @@ impl<C: Client> Room<C> {
             && Some(item) != number(from)
         {
             self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
+            self.notice_entry(who, item);
         }
     }
 
@@ -152,7 +150,7 @@ impl<C: Client> Room<C> {
     /// if they were on it before.
     pub(super) fn land(&mut self, who: Who, to: Position, walks_on: bool) {
         if let Some(traveller) = self.wired.travellers.get_mut(&who) {
-            traveller.is_bound_from = u64::MAX;
+            traveller.is_bound = false;
         }
         if self.is_stepping_out(who) {
             return;
@@ -185,6 +183,7 @@ impl<C: Client> Room<C> {
         let there = there.filter(|_| is_there);
         if let Some(item) = there.map(|item| item.item.id).filter(|_| walks_on) {
             self.happen(Event::new(Cause::WalkedOn, Some(who)).with(item));
+            self.notice_entry(who, item);
         }
         self.tread(who, from, to);
         self.bring_horses_at_once();

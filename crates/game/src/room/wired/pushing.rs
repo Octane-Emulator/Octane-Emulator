@@ -623,6 +623,7 @@ impl<C: Client> Room<C> {
 
     /// Has somebody set off for a square, whether they like it or not.
     pub(super) fn have_walk(&mut self, who: Who, to: Position) {
+        self.note_figures();
         let unit = match who {
             Who::Visitor(visit) => {
                 let visitor = self.visitors.iter_mut().find(|v| v.visit == visit);

@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 880 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 913 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1263 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1267 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1405,7 +1405,6 @@ Where this differs from the emulator, on purpose:
 | Order of turns in a cycle | a hash map's | the order people came in |
 | Clicks over the limit of fifteen a second | the last is kept and answered in place of the next one, so the unit goes to the older of the two | the last is kept and answered at the next cycle |
 | Being asleep | a flag, and also a number of cycles that ignores the room's own setting | one flag, which is what the clients were told |
-| Clicking a seat that a bot or a pet is on | somebody walks up next to it and stops there | they stay where they are, as when a person is on it |
 | Leaving by the door | 500 ms after the step | at the next cycle, which is the same 500 ms without a second clock |
 | A model with an uneven row, `the_den` | the client is told the floor is 15 wide where it is 16, and reads it out of step | the true width |
 
@@ -1820,8 +1819,7 @@ hundred things to say, sent by clients that mean well and by others. Beyond that
 | A "yes" to a doorman with nobody to tell of | is answered with a list of 0 visits | is not answered |
 | Dates by the pattern hotels come with, `yyyy-mm-dd HH:mm` | have the minute in place of the month, by the clock of the machine | have the month, by the clock of the hotel |
 
-Not here yet: Frank, who has a conversation to hold and stands about like any other bot; bots that wired
-has talk, walk or follow somebody; and buying one, as there is no shop.
+Not here yet: Frank, who has a conversation to hold and stands about like any other bot; and buying one, as there is no shop.
 
 ## Pets
 
@@ -2082,6 +2080,18 @@ changes, and that after what it moves and toggles, however the boxes lie on each
 are the same. `order.rs` has the rules. In a stack that goes in order, those with the same delay go off
 together, and what a signal had along is gone for those that wait.
 
+**Bots and pets do what wired says** (`room/wired/bots.rs`). Bots are taken or walk to furniture, talk to everybody or to
+somebody, bring people something to hold, go after them, put on other clothes and dance. Pets walk to furniture they can get to.
+Whom that is about goes by a name, or by what selectors and signals have found. Whatever a bot is about to say, wired hears
+first, be it a line of its own, a greeting, or one that wired has it say, and may keep it to itself. Only what a doorman
+has to tell it does not hear, as in the emulator. Two triggers wait for bots:
+one for a bot that steps onto furniture, and one for a bot that gets to somebody, whom the other boxes on that square can then be
+about. A barkeeper gets to people as well.
+
+**What comes of a line's signals follows the line.** Whether others hear a line is settled first, and what it does at once comes
+before they do. The signals that it has stacks send wait until it has been heard. Those that time
+has sent do not: they arrive at once. A line that is a command nobody hears but wired.
+
 **What is for good is written down at once.** The room enters it in its ledger whenever it changes, and gets it
 back when it opens again. Everything of a room is read together then, also what people have who are not there.
 
@@ -2102,15 +2112,15 @@ hold what every behaviour is to wired. `wired_moves.txt` is 168 rooms at random,
 with a bot beside them, and set off what moves furniture: where all of it goes, who goes along, and every packet about
 it. It was recorded so that three things do not come up in it, because the emulator and this are known to differ
 there: pieces that reach equally high, clicks on the square of a bot, and something happening in the very moment
-somebody gets to where furniture has taken them. The first two are in the tables of furniture and of running rooms,
+somebody gets to where furniture has taken them. The first is in the table of furniture, the second is the same by now, and
 the third is below. `wired_throws.txt` is 201 more with groups, curves, throws and furniture that faces only some
 ways. In it no large piece faces a direction in between, for the same reason. `wired_selectors.txt` holds the boxes
 that find, filter, count and signal, and `wired_finds.txt` 224 rooms in which they do: what lights up, what is said to
 whom, and how all of the furniture is after each click. It says nothing of how antennas are written down, which the
 emulator does at one time and not at another. `wired_pushes.txt` is 141 rooms in which people are pushed, held,
 seated, put on furniture and followed by it. A room ends in it where two pieces reach equally high, nobody is told to
-walk to a seat, on which a bot might be, and nobody is told to lie down where there is a bed; all three are in the
-tables of furniture, running rooms and commands. `wired_values.txt` is 102 rooms full of variables: who has which
+walk to a seat, on which a bot might be, and nobody is told to lie down where there is a bed. The first and the last are in
+the tables of furniture and commands, and the second is the same by now. `wired_values.txt` is 102 rooms full of variables: who has which
 after every click, what the boxes show, and the list of them that a client is given. `wired_facts.txt` is 93 in which
 boxes go by what there is to know of everything: every packet about states, movements, people and what they hold is in
 it by itself and in its order, with furniture that falls, throws and selectors that go by variables, and signals among
@@ -2125,7 +2135,9 @@ make tables and those that have to do with them, and `wired_lists.txt` 43 rooms 
 every click. Nothing is shuffled there, and no box with levels or times lies beside one that makes a table. `wired_aliases.txt`
 holds the boxes that have variables go by other names or show them, and those that go by such a name, and `wired_gauges.txt` 38
 rooms with them, in which some of those boxes are picked up as well: what is on either client's screen after every click,
-whichever packets that took. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
+whichever packets that took. `wired_bots.txt` holds the boxes that have bots and pets do something and those that wait for
+bots, and `wired_casts.txt` 53 rooms with up to three bots and a pet in which they do. A room ends in it where the emulator has
+drawn lots, so whoever is followed there is so at the end of a corridor, with one square beside them. The emulator takes boxes and furniture out of hash sets, so when it was recorded they
 were put in the order of their numbers there as well. Beyond that, two clients did the same 59 things in both hotels
 and were told the same, but for the order within one packet, and this:
 
@@ -2200,6 +2212,13 @@ and were told the same, but for the order within one packet, and this:
 | A box that shows a variable and is set again | has every client forget what the others show, until that changes | leaves the others as they are |
 | What shows a variable | is told a quarter of a second after it was last | is in every cycle, and once before that when somebody does something |
 | A form of the first kind for what shows a variable, if it is refused | is kept until the hotel is started again | changes nothing |
+| A line of a bot that has a stack send a signal | is heard by nobody, though nothing keeps it from being | is heard, like anybody's |
+| A bot that is told to bring people more while it is on its way with five things | brings all of it | forgets about the first of them |
+| Pets that look for a way to furniture | try every piece, for 25 milliseconds each | do so until wired has done as much as it may in that second |
+| Several bots by one name | do what they are told in the order of a hash map | do in the order of their numbers |
+| A selector that goes by where somebody is, on a trigger for stepping onto something | goes by the square they come from | goes by the one they step onto, as conditions do |
+| Where a box finds its bots or pets, by a number that stands for nothing | is kept, and nobody is found there | is by their name |
+| A box under one of the names its kind had before | has a form of its own number, which no client knows | has the form of its kind |
 | A variable in the row of a frame | is written down as it was sent, be it by a number alone or an old name | is by the name it has now |
 
 The box that switches the dimmer came later, and was compared with what the emulator's class writes for it.
@@ -2207,7 +2226,7 @@ The box that switches the dimmer came later, and was compared with what the emul
 Not here yet: what variables say of chests, clocks, and of a throw on its way; what they say of trades, plants that grow, furniture in colours and hidden parts of a room, which are here by now
 but are not read for them yet; and how much one can see through something, which wired can set. Looking into variables and tables in the creator tools, and having them copied with a room. The button that has
 other rooms look at a shared variable again, for they always know how it is. Having people walk to furniture for a scene,
-which comes with the creator tools; showing a variable to whoever is on the same team, or in the colour of that; finding whoever has just made some gesture; what bots, games,
+which comes with the creator tools; showing a variable to whoever is on the same team, or in the colour of that; finding whoever has just made some gesture; what games,
 scores, rewards and chests do; names in messages for lists; hiding the boxes of a room; and the menu for who may look into
 them, which goes by what the database says.
 

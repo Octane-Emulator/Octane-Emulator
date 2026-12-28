@@ -3,7 +3,9 @@
 use super::event::{Cause, Event, Who};
 use super::wording::Caught;
 use crate::furniture::ItemId;
-use crate::furniture::wired::{FurniSource, Keyword, Matching, Picks, Trigger, Watch};
+use crate::furniture::wired::{
+    Cast, CastSource, FurniSource, Keyword, Matching, Picks, Trigger, Watch,
+};
 use crate::room::Room;
 use crate::room::visitor::Client;
 
@@ -21,6 +23,8 @@ impl Trigger {
             Self::Enters(_) => Cause::Entered,
             Self::Leaves(_) => Cause::Left,
             Self::Collides => Cause::Collided,
+            Self::BotArrives { .. } => Cause::Arrived,
+            Self::BotMeets(_) => Cause::Met,
             Self::Signalled(_) => Cause::Signalled,
             Self::Varied(_) => Cause::Varied,
             Self::Message(_) => Cause::Message,
@@ -82,6 +86,10 @@ impl<C: Client> Room<C> {
     fn is_awaited(&mut self, id: ItemId, trigger: &Trigger, event: &Event) -> bool {
         match trigger {
             Trigger::WalksOn(picks) | Trigger::WalksOff(picks) => self.is_at(id, picks, event),
+            Trigger::BotArrives { bots, picks } => {
+                self.is_awaited_bot(id, bots, event) && self.is_at(id, picks, event)
+            }
+            Trigger::BotMeets(bots) => self.is_awaited_bot(id, bots, event),
             Trigger::Clicks(picks) => match picks.source {
                 FurniSource::Trigger | FurniSource::SecondPicks => event.item == Some(id),
                 FurniSource::Picked => event.item.is_some_and(|item| picks.items.contains(&item)),
@@ -119,14 +127,27 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Whether it is somebody whose words count who has said something.
+    /// Whether it is somebody whose words count who has said something. Those of a bot do unless they have to be the
+    /// owner's.
     fn may_say(&self, keyword: &Keyword, event: &Event) -> bool {
-        let Some(Who::Visitor(visit)) = event.who else {
-            return false;
+        let speaker = match event.who {
+            Some(Who::Visitor(visit)) => self.visitor(visit),
+            Some(Who::Bot(_) | Who::Pet(_)) => None,
+            None => return false,
         };
-        let speaker = self.visitor(visit);
         let is_owner = speaker.is_some_and(|who| who.profile.id == self.settings.owner.id);
         is_owner || !keyword.by_owner
+    }
+
+    /// Whether it is one of the bots a trigger waits for that has got somewhere.
+    fn is_awaited_bot(&mut self, id: ItemId, bots: &Cast, event: &Event) -> bool {
+        let Some(who @ Who::Bot(bot)) = event.who else {
+            return false;
+        };
+        match bots.source {
+            CastSource::Named => self.bots_called(&bots.name).contains(&bot),
+            CastSource::Among(_) => self.people_beside(id, event).contains(&who),
+        }
     }
 
     /// Whether it happened to some of these, or to what shares a square with some of them: whoever walks

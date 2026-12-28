@@ -334,7 +334,8 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn let_walk(&mut self, who: Who) {
+    /// Somebody who was kept where they are can walk again.
+    pub(in crate::room) fn let_walk(&mut self, who: Who) {
         if let Some(unit) = self.unit_of_mut(who) {
             unit.allow_walking(true);
         }

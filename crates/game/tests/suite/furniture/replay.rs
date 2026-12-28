@@ -190,6 +190,7 @@ impl Stage {
                 keys: polaris_game::Keys::default(),
                 wired: polaris_game::WiredPass::default(),
                 understands: polaris_game::Understanding::default(),
+                pocket: Arc::default(),
                 muted_until: 0,
                 effect: 0,
                 effect_for: 0,

@@ -91,7 +91,11 @@ impl<C: Client> Room<C> {
             .enter(Entry::Bot(BotEntry::MovedIn(visit, lodger.clone())));
         self.tell(packet::effect(unit, lodger.bot.effect));
         if let Some(greeting) = self.chance.pick(&self.settings.bots.greetings).cloned() {
-            self.speak(id, greeting);
+            self.speak_up(id, greeting);
+        }
+        let top = self.ground.arrangement.top(at, None);
+        if let Some(piece) = top.map(|piece| piece.item.id) {
+            self.cross(Who::Bot(id), at, None, Some(piece));
         }
     }
 
@@ -270,7 +274,34 @@ impl<C: Client> Room<C> {
         }
     }
 
-    fn write_down(&self, id: BotId) {
+    /// Has a bot of the room's owner put on other clothes. Any other stays the way its own owner has dressed it.
+    pub(in crate::room) fn dress_bot(&mut self, id: BotId, figure: &str) {
+        let owner = self.settings.owner.id;
+        let resident = self.residents.iter_mut().find(|r| r.bot.id == id);
+        if let Some(resident) = resident.filter(|resident| resident.bot.owner.id == owner) {
+            let is_other = resident.bot.figure != figure;
+            figure.clone_into(&mut resident.bot.figure);
+            self.show_bot(id);
+            if is_other {
+                self.write_down(id);
+            }
+        }
+    }
+
+    /// Has a bot dance, or stop.
+    pub(in crate::room) fn have_dance(&mut self, id: BotId, dance: i32) {
+        if let Some(resident) = self.residents.iter_mut().find(|r| r.bot.id == id) {
+            let is_other = resident.bearing.dancing() != dance;
+            let packet = resident.bearing.dance(resident.unit.id(), dance);
+            self.tell(packet);
+            if is_other {
+                self.write_down(id);
+            }
+        }
+    }
+
+    /// Writes down where a bot is and how, for when the room opens again.
+    pub(in crate::room) fn write_down(&self, id: BotId) {
         if let Some(resident) = self.resident(id) {
             let lodger = Box::new(resident.lodger());
             self.ledger.enter(Entry::Bot(BotEntry::Changed(lodger)));
