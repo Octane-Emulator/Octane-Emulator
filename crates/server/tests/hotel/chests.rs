@@ -16,27 +16,27 @@ use crate::people::*;
 use crate::world::{Client, World, number};
 
 /// The chests of user 1 in room 1: one for coins, and one for furniture.
-const COINS: i32 = 20;
-const FURNITURE: i32 = 21;
+pub(crate) const COINS: i32 = 20;
+pub(crate) const FURNITURE: i32 = 21;
 
 const OBJECTION: u16 = 156;
-const REMOVED: u16 = 159;
-const OUT_OF_DATE: u16 = 3151;
+pub(crate) const REMOVED: u16 = 159;
+pub(crate) const OUT_OF_DATE: u16 = 3151;
 const PIECES: u16 = 9322;
 const MOVED: u16 = 9323;
 const OPENED: u16 = 9327;
 const LOG: u16 = 9328;
 const DETAILS: u16 = 9330;
-const COUNTER_OPENED: u16 = 9331;
-const COUNTER: u16 = 9332;
-const COUNTER_CLOSED: u16 = 9333;
-const DONE: u16 = 9334;
+pub(crate) const COUNTER_OPENED: u16 = 9331;
+pub(crate) const COUNTER: u16 = 9332;
+pub(crate) const COUNTER_CLOSED: u16 = 9333;
+pub(crate) const DONE: u16 = 9334;
 const UPGRADED: u16 = 9335;
 const NOTICE_OF_CHEST: u16 = 9336;
 const COINS_IN_IT: u16 = 9337;
-const SETTLED: u16 = 9339;
-const REFUSED: u16 = 9346;
-const CREDITS: u16 = 3475;
+pub(crate) const SETTLED: u16 = 9339;
+pub(crate) const REFUSED: u16 = 9346;
+pub(crate) const CREDITS: u16 = 3475;
 
 /// What everybody may do with a chest that is for everybody.
 const FOR_ALL: &str = r#"{"accessOpen":true,"accessDonate":true,"notifyDonation":true,
@@ -45,7 +45,7 @@ const FOR_ALL: &str = r#"{"accessOpen":true,"accessDonate":true,"notifyDonation"
 /// What a chest is set to that only wired may do something with.
 const FOR_WIRED: &str = r#"{"wiredEnabled":true,"notifyWired":true,"name":"box"}"#;
 
-fn piece(id: i32, article: i32) -> StoredPiece {
+pub(crate) fn piece(id: i32, article: i32) -> StoredPiece {
     StoredPiece {
         id,
         batch: 7,
@@ -55,7 +55,7 @@ fn piece(id: i32, article: i32) -> StoredPiece {
     }
 }
 
-fn article(tables: &mut Tables, id: i32, name: &str) {
+pub(crate) fn article(tables: &mut Tables, id: i32, name: &str) {
     let mut article = sample::article(id);
     article.definition = Arc::new(Definition {
         kind: Kind::named(if name.starts_with("wf_") {
@@ -72,7 +72,7 @@ fn article(tables: &mut Tables, id: i32, name: &str) {
 
 /// The usual rooms, with both chests set like this in the first. There are 300 coins in the one, and furniture 31 to 33 in
 /// the other. Users 1 and 2 have some to put in, and so many credits.
-fn chests(settings: &'static str) -> impl FnOnce(&mut Tables) {
+pub(crate) fn chests(settings: &'static str) -> impl FnOnce(&mut Tables) {
     move |tables| {
         rooms(tables);
         article(tables, 1, "chair");
@@ -109,9 +109,10 @@ fn chests(settings: &'static str) -> impl FnOnce(&mut Tables) {
     }
 }
 
-fn house() -> House {
+pub(crate) fn house() -> House {
     House {
         chests: ChestCare {
+            needs_trading_owner: false,
             is_for_its_owner: true,
             price: (30, 1),
         },
@@ -120,7 +121,7 @@ fn house() -> House {
 }
 
 /// Asks something of a chest, once it is long enough after the last time.
-async fn ask(client: &mut Client, header: u16, numbers: &[i32]) {
+pub(crate) async fn ask(client: &mut Client, header: u16, numbers: &[i32]) {
     client
         .say(header, |body| {
             for &number in numbers {
@@ -130,7 +131,7 @@ async fn ask(client: &mut Client, header: u16, numbers: &[i32]) {
         .await;
 }
 
-async fn offer(client: &mut Client, items: &[i32]) {
+pub(crate) async fn offer(client: &mut Client, items: &[i32]) {
     client
         .say(9335, |body| {
             body.write_bool(false);
@@ -142,12 +143,12 @@ async fn offer(client: &mut Client, items: &[i32]) {
         .await;
 }
 
-async fn agree(client: &mut Client, is_for_good: bool) {
+pub(crate) async fn agree(client: &mut Client, is_for_good: bool) {
     client.say(9336, |body| body.write_bool(is_for_good)).await;
 }
 
 /// Has a client know what they have, without which nothing can be done with it.
-async fn look_through(client: &mut Client) {
+pub(crate) async fn look_through(client: &mut Client) {
     client.say(3150, |_| {}).await;
     client.until(994).await;
 }
@@ -167,7 +168,7 @@ async fn put_in(client: &mut Client, chest: i32, items: &[i32]) {
 }
 
 /// What the next packet of this kind has at its start.
-async fn numbers<const N: usize>(client: &mut Client, header: u16) -> [i32; N] {
+pub(crate) async fn numbers<const N: usize>(client: &mut Client, header: u16) -> [i32; N] {
     let body = client.until(header).await;
     let mut body = PacketReader::new(&body);
     std::array::from_fn(|_| body.read_i32().unwrap())
@@ -192,12 +193,12 @@ fn read_notice(body: &[u8]) -> (i32, i32, String, i32, i32) {
     )
 }
 
-fn pieces_in(tables: &Tables) -> Vec<i32> {
+pub(crate) fn pieces_in(tables: &Tables) -> Vec<i32> {
     let chest = tables.furniture[&FURNITURE].chest.as_ref().unwrap();
     chest.furniture.iter().map(|piece| piece.id).collect()
 }
 
-fn coins_in(tables: &Tables) -> i32 {
+pub(crate) fn coins_in(tables: &Tables) -> i32 {
     tables.furniture[&COINS].chest.as_ref().unwrap().coins
 }
 
@@ -480,7 +481,7 @@ async fn a_chest_that_is_shut_is_its_owners() {
 }
 
 /// Lays a box in room 1 beside the chests.
-fn lay(tables: &mut Tables, id: i32, behaviour: &str, setup: &str) {
+pub(crate) fn lay(tables: &mut Tables, id: i32, behaviour: &str, setup: &str) {
     article(tables, id, behaviour);
     let mut item = sample::stored(id, 1);
     (item.article, item.place.room) = (id, 1);

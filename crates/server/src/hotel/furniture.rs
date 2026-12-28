@@ -299,6 +299,8 @@ impl Hotel {
             | Entry::Chest(..)
             | Entry::ChestSet(_)
             | Entry::ChestGave(..)
+            | Entry::Proposed(..)
+            | Entry::Withdrawn(..)
             | Entry::ChestsAsked(..)
             | Entry::Bot(_)
             | Entry::Pet(_) => {}

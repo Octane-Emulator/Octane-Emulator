@@ -27,6 +27,10 @@ const LIMITED_FLAG: i32 = 256;
 /// The part of an inventory that seeds are in.
 const SEEDS: i32 = 19;
 
+/// Those that posters are in, and most other things.
+const POSTER: i32 = 6;
+const ANY: i32 = 1;
+
 /// What has been done with a chest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Settled<'a> {
@@ -134,6 +138,15 @@ fn write_stowed(packet: &mut PacketWriter, stowed: &Stowed) -> Result<(), WriteE
     packet.write_string(&stowed.poster)?;
     packet.write_bool(stowed.is_stackable);
     packet.write_i32(stowed.category);
+    write_details(packet, stowed)?;
+    if !stowed.is_wall {
+        packet.write_i32(stowed.state.parse().unwrap_or(0));
+    }
+    Ok(())
+}
+
+/// The state of something in a chest, as clients have it.
+fn write_details(packet: &mut PacketWriter, stowed: &Stowed) -> Result<(), WriteError> {
     let limited = stowed.limited.map_or(0, |_| LIMITED_FLAG);
     if stowed.category == SEEDS {
         packet.write_i32(limited | 1);
@@ -147,6 +160,27 @@ fn write_stowed(packet: &mut PacketWriter, stowed: &Stowed) -> Result<(), WriteE
     if let Some(limited) = stowed.limited {
         packet.write_i32(limited.number);
         packet.write_i32(limited.of);
+    }
+    Ok(())
+}
+
+/// Something out of a chest that somebody gets if they deal.
+///
+/// # Errors
+///
+/// [`WriteError`] when its state is too long to send.
+pub fn write_dealt(packet: &mut PacketWriter, stowed: &Stowed) -> Result<(), WriteError> {
+    packet.write_i32(stowed.id);
+    packet.write_string(if stowed.is_wall { "I" } else { "S" })?;
+    packet.write_i32(stowed.id);
+    packet.write_i32(stowed.sprite);
+    let is_poster = stowed.is_wall && !stowed.poster.is_empty();
+    packet.write_i32(if is_poster { POSTER } else { ANY });
+    packet.write_bool(stowed.is_stackable && stowed.limited.is_none());
+    write_details(packet, stowed)?;
+    // When it was made: day, month and year.
+    for _ in 0..3 {
+        packet.write_i32(0);
     }
     if !stowed.is_wall {
         packet.write_i32(stowed.state.parse().unwrap_or(0));

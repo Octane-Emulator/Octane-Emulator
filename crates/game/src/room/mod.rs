@@ -92,7 +92,7 @@ pub use building::{ExactSpot, Level, Tool};
 pub use chat::{ChatRules, Ears, Echoes, Emotion, Line, Presence, Talker, Voice};
 pub use chests::{
     ChestCall, ChestCommand, ChestDeed, ChestGift, ChestInsight, ChestQuestion, ChestShare,
-    ChestWish, Moved, Wanted,
+    ChestWish, Due, Invitation, Moved, Reason as GiftReason, Wanted,
 };
 pub use chore::Handling;
 pub use colouring::Reach as ColourReach;
@@ -109,7 +109,7 @@ pub use music::{Disc, Jukebox, MusicOrder, MusicRules};
 pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
 pub use plants::{Plant, PlantRules};
-pub use pocket::{Pinned, Pocket};
+pub use pocket::{Coming, Ongoing, Pinned, Pocket};
 pub use profile::Profile;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
@@ -122,7 +122,7 @@ pub use survey::{Answer, Question, Survey};
 pub use visitor::{Client, Departure, VisitId};
 pub use wired::{
     Census, Delivery, Errand, Held, Keeper, LinkRules, LinkStanding, LinkWish, Loan, Needs,
-    SharedNews, Shipment, Sway, TableEntry, Told, Understanding, VariableEntry, WiredCommand,
+    SharedNews, Shipment, Sway, TableEntry, Told, Understanding, VariableEntry, Who, WiredCommand,
     WiredPass, WiredRules,
 };
 
@@ -144,7 +144,7 @@ use idle::Idleness;
 use intent::Act;
 use pet::{Companion, PetRules, WRITE_DOWN_EVERY};
 use visitor::{Clicks, Visitor};
-use wired::{Cause, Event, Ration, Who, Wired};
+use wired::{Cause, Event, Ration, Wired};
 
 /// How many cycles a room stays open with nobody in it: half a minute.
 const EMPTY_CYCLES: u32 = 60;

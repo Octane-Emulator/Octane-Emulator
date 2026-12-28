@@ -1,7 +1,7 @@
 //! What the database is asked about chests.
 
 use super::ledger::{Details, Line, Overview, Query};
-use super::{Emptied, Emptying, Enlarging, Filling, Notice, Page};
+use super::{Emptied, Emptying, Enlarging, Filling, Notice, Page, Settlement};
 use crate::purse::Verdict;
 use crate::store::StoreError;
 
@@ -28,6 +28,21 @@ pub trait ChestRecords {
     ///
     /// [`StoreError`] when the database does not take it.
     fn empty_chests(&self, emptying: &Emptying) -> Result<Option<Emptied>, StoreError>;
+
+    /// Has everything change hands that is to when somebody deals by a contract, and says what has come of each part of it that
+    /// comes out of chests. `None` when any of it cannot.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn settle_deal(&self, settlement: &Settlement) -> Result<Option<Vec<Emptied>>, StoreError>;
+
+    /// Whether all of these may trade. `is_earned` says whether they have to have earned that. Whoever there is no word of may.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn may_all_trade(&self, users: &[i32], is_earned: bool, now: i64) -> Result<bool, StoreError>;
 
     /// Makes a chest larger, and has its owner pay for it.
     ///

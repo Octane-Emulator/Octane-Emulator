@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use polaris_game::furniture::chest::{Chest, Inside, Seeds, Stowed};
 use polaris_game::furniture::details::{Details, coloured};
+use polaris_game::furniture::wired::contract::{Ware, Wares};
 use polaris_game::furniture::{
     Crest, FloorItem, Limited, Mount, Nature, Owner, Shown, WallItem, WallPlace, rarity, seeded,
 };
@@ -128,6 +129,8 @@ pub struct Catalogue {
     articles: HashMap<i32, Article>,
     /// What the hotel says about chests.
     chests: ChestCare,
+    /// What the rooms have to know of all of it.
+    wares: Arc<Wares>,
 }
 
 /// Where a stored copy is.
@@ -181,10 +184,22 @@ pub struct StoredItem {
 impl FromIterator<Article> for Catalogue {
     fn from_iter<T: IntoIterator<Item = Article>>(articles: T) -> Self {
         let articles = articles.into_iter();
+        let articles: HashMap<i32, Article> = articles
+            .map(|article| (article.definition.id, article))
+            .collect();
+        let wares = articles.iter().map(|(&id, article)| {
+            let definition = &article.definition;
+            let is_chest = matches!(definition.kind.nature, Nature::Chest(_));
+            let ware = Ware {
+                is_wall: definition.mount == Mount::Wall,
+                sprite: definition.sprite,
+                is_fit: article.is_tradable && article.is_storable && !is_chest,
+            };
+            (id, ware)
+        });
         Self {
-            articles: articles
-                .map(|article| (article.definition.id, article))
-                .collect(),
+            wares: Arc::new(wares.collect()),
+            articles,
             chests: ChestCare::default(),
         }
     }
@@ -203,6 +218,12 @@ impl Catalogue {
     pub const fn with_chests(mut self, chests: ChestCare) -> Self {
         self.chests = chests;
         self
+    }
+
+    /// What the rooms have to know of all of it.
+    #[must_use]
+    pub fn wares(&self) -> Arc<Wares> {
+        Arc::clone(&self.wares)
     }
 
     /// The chest that a copy is, if it is one.

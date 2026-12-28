@@ -1,4 +1,4 @@
-//! What somebody puts before a chest to have it put in.
+//! What somebody puts before chests, be it to have it put in or because a contract asks for it.
 //!
 //! They put it on the counter, agree to it, and say so once more a moment later. Only then does it go in. Until then it is
 //! theirs, but can go nowhere else.
@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 
 use polaris_game::furniture::Mount;
 use polaris_game::furniture::chest::{Chest, Keeps, Refusal};
-use polaris_game::{Item, ItemId};
+use polaris_game::furniture::wired::contract::{Bargain, Offered, Proposal, Repeats, Tally};
+use polaris_game::{Due, Item, ItemId, Ongoing, VisitId};
 
 use crate::furniture::Article;
 
@@ -19,7 +20,10 @@ pub const MOST_OFFERED: usize = 1_500;
 /// Of how many kinds.
 const MOST_KINDS: usize = 9;
 
-/// How long somebody has for it.
+/// The article that every poster is a copy of.
+const POSTER: &str = "poster";
+
+/// How long somebody has to fill a chest.
 pub const TIME: Duration = Duration::from_secs(300);
 
 /// How long they have to look at it before they can say that they mean it.
@@ -34,6 +38,12 @@ pub enum Mistake {
     TooMuch,
     /// There are too many kinds of things on it.
     TooManyKinds,
+    /// Everything that a contract asks for is there.
+    Enough,
+    /// A contract does not ask for it, or not for so much.
+    NotAsked,
+    /// The chests do not have what a contract gives for it.
+    NothingForIt,
     /// There is no more room in the chest.
     NoRoom,
 }
@@ -46,6 +56,9 @@ impl Mistake {
             Self::Unfit => 0,
             Self::TooMuch => 1,
             Self::TooManyKinds => 2,
+            Self::Enough => 4,
+            Self::NotAsked => 5,
+            Self::NothingForIt => 6,
             Self::NoRoom => 9,
         }
     }
@@ -53,7 +66,7 @@ impl Mistake {
     /// Whether whatever else they put there goes the same way.
     #[must_use]
     pub const fn is_final(self) -> bool {
-        matches!(self, Self::TooMuch | Self::NoRoom)
+        matches!(self, Self::TooMuch | Self::NoRoom | Self::Enough)
     }
 }
 
@@ -84,13 +97,40 @@ impl Offer {
         let definition = &item.definition;
         let kind = if !article.is_stackable || item.limited.is_some() {
             Kind::Only(item.id)
-        } else if definition.mount == Mount::Wall && definition.name == "poster" {
+        } else if definition.mount == Mount::Wall && definition.name == POSTER {
             Kind::Like(definition.id, item.state.clone())
         } else {
             Kind::Like(definition.id, String::new())
         };
         Self { item, coins, kind }
     }
+
+    /// What a contract sees in it.
+    #[must_use]
+    pub fn offered(&self) -> Offered {
+        let definition = &self.item.definition;
+        let is_wall = definition.mount == Mount::Wall;
+        let is_poster = is_wall && definition.name == POSTER;
+        Offered {
+            is_wall,
+            article: definition.id,
+            poster: if is_poster {
+                self.item.state.clone()
+            } else {
+                String::new()
+            },
+            coins: self.coins,
+        }
+    }
+}
+
+/// What a counter is for.
+#[derive(Debug, Clone)]
+pub enum Aim {
+    /// All that is on it goes into a chest, which is somebody's.
+    Fill(Arc<Chest>, i32),
+    /// Somebody deals by a contract, on a visit to a room.
+    Deal(VisitId, Box<Proposal>),
 }
 
 /// A counter, and who stands at it.
@@ -102,16 +142,16 @@ pub struct Counter {
     pub name: String,
     /// The room they are in.
     pub room: i32,
-    /// The chest.
-    pub chest: Arc<Chest>,
-    /// Whose the chest is.
-    pub owner: i32,
+    /// What it is for.
+    pub aim: Aim,
     /// What is on it.
     pub offers: Vec<Offer>,
     /// Of which kinds.
     kinds: HashSet<Kind>,
-    /// Until when they have time.
-    pub lapses_at: Instant,
+    /// Since when they stand there, in seconds since 1970.
+    pub since: i64,
+    /// Until when they have time, if there is an end to it.
+    pub lapses_at: Option<Instant>,
     /// When they agreed to what is on it, if they do.
     agreed_at: Option<Instant>,
 }
@@ -123,26 +163,179 @@ pub fn is_kept(item: &Item, article: &Article) -> bool {
 }
 
 impl Counter {
-    /// An empty one.
+    /// An empty one before a chest.
     #[must_use]
     pub fn new((user, name): (i32, String), room: i32, chest: Arc<Chest>, now: Instant) -> Self {
+        let owner = chest.stands().map_or(0, |spot| spot.owner);
         Self {
             user,
             name,
             room,
-            owner: chest.stands().map_or(0, |spot| spot.owner),
-            chest,
+            aim: Aim::Fill(chest, owner),
             offers: Vec::new(),
             kinds: HashSet::new(),
-            lapses_at: now.checked_add(TIME).unwrap_or(now),
+            since: 0,
+            lapses_at: now.checked_add(TIME),
             agreed_at: None,
         }
+    }
+
+    /// An empty one for somebody who is to deal by a contract.
+    #[must_use]
+    pub fn dealing(
+        (user, name): (i32, String),
+        (room, visit): (i32, VisitId),
+        proposal: Box<Proposal>,
+        now: Instant,
+    ) -> Self {
+        let time = proposal
+            .seconds
+            .map(|time| Duration::from_secs(time.into()));
+        Self {
+            user,
+            name,
+            room,
+            lapses_at: time.and_then(|time| now.checked_add(time)),
+            aim: Aim::Deal(visit, proposal),
+            offers: Vec::new(),
+            kinds: HashSet::new(),
+            since: 0,
+            agreed_at: None,
+        }
+    }
+
+    /// By what somebody deals, if it is for that, and on which visit.
+    #[must_use]
+    pub const fn deal(&self) -> Option<(VisitId, &Proposal)> {
+        match &self.aim {
+            Aim::Deal(visit, proposal) => Some((*visit, proposal)),
+            Aim::Fill(..) => None,
+        }
+    }
+
+    /// What they give and get, if there is anything that they have to give.
+    fn bargain(&self) -> Option<&Bargain> {
+        self.deal()?.1.bargain.as_ref()
     }
 
     /// Whether it is for coins.
     #[must_use]
     pub fn is_for_coins(&self) -> bool {
-        self.chest.size.keeps == Keeps::Coins
+        matches!(&self.aim, Aim::Fill(chest, _) if chest.size.keeps == Keeps::Coins)
+    }
+
+    /// Everything that can be put on it at most, if a contract says so.
+    #[must_use]
+    pub fn asked(&self) -> Option<Bargain> {
+        let (_, proposal) = self.deal()?;
+        let bargain = proposal.bargain.as_ref()?;
+        Some(bargain.times(proposal.times.most()))
+    }
+
+    fn offered(&self) -> Vec<Offered> {
+        self.offers.iter().map(Offer::offered).collect()
+    }
+
+    /// How much of that is on it.
+    #[must_use]
+    pub fn tally<'a>(&self, asked: &'a Bargain) -> Tally<'a> {
+        let mut tally = Tally::of(asked);
+        for offered in self.offered() {
+            tally.add(&offered);
+        }
+        tally
+    }
+
+    /// How many times what a contract asks for is there.
+    fn times_there(&self) -> i32 {
+        let Some((_, proposal)) = self.deal() else {
+            return 0;
+        };
+        let Some(bargain) = &proposal.bargain else {
+            return 0;
+        };
+        let most = proposal.times.most();
+        match proposal.times.repeats() {
+            Repeats::Any => bargain.exactly(most, &self.offered()),
+            Repeats::Once | Repeats::Fixed => bargain.covered(most, &self.offered()),
+        }
+    }
+
+    /// How many times they have what a contract gives, if they mean it.
+    #[must_use]
+    pub fn times(&self) -> i32 {
+        match self.deal() {
+            Some((_, proposal)) if proposal.times.repeats() == Repeats::Any => {
+                self.times_there().max(1)
+            }
+            Some((_, proposal)) => proposal.times.most(),
+            None => 1,
+        }
+    }
+
+    /// What they get for it.
+    #[must_use]
+    pub fn due(&self) -> Due {
+        let bargain = self.bargain().map(|bargain| bargain.times(self.times()));
+        bargain.map_or_else(Due::default, |bargain| Due::of(&bargain.returns))
+    }
+
+    /// Whether they can agree to what is on it, as far as that goes.
+    #[must_use]
+    pub fn is_enough(&self) -> bool {
+        let Some(bargain) = self.bargain() else {
+            return !self.offers.is_empty();
+        };
+        self.tally(&bargain.times(self.times())).is_exact()
+    }
+
+    /// How many times a client says that it is enough.
+    #[must_use]
+    pub fn times_shown(&self, is_enough: bool) -> i32 {
+        match self.deal() {
+            Some((_, proposal))
+                if proposal.bargain.is_some() && proposal.times.repeats() != Repeats::Once =>
+            {
+                self.times_there()
+            }
+            _ => is_enough.into(),
+        }
+    }
+
+    /// The chests by which they deal, as far as they can be used now, and whose each is.
+    #[must_use]
+    pub fn usable(&self) -> Vec<(Arc<Chest>, i32)> {
+        let Some((_, proposal)) = self.deal() else {
+            return Vec::new();
+        };
+        let chests = proposal.chests.iter().filter_map(|chest| {
+            let spot = chest.stands().filter(|spot| spot.room == self.room)?;
+            let is_usable = chest.answers_wired() && !chest.is_locked();
+            is_usable.then(|| (Arc::clone(chest), spot.owner))
+        });
+        chests.collect()
+    }
+
+    /// Whether the chests have what they get for it.
+    #[must_use]
+    pub fn is_covered(&self) -> bool {
+        let chests = self.usable();
+        let chests = chests.iter().map(|(chest, _)| chest);
+        self.bargain().is_none() || self.due().is_in(chests)
+    }
+
+    /// What somebody deals by, for the rooms.
+    #[must_use]
+    pub fn ongoing(&self) -> Ongoing {
+        Ongoing {
+            contract: self
+                .deal()
+                .map_or(0, |(_, proposal)| proposal.contract.get()),
+            since: i32::try_from(self.since).unwrap_or(i32::MAX),
+            is_open: self.is_open(),
+            can_agree: self.is_enough() && self.is_covered(),
+            times: self.times(),
+        }
     }
 
     /// How many coins all that is on it is worth.
@@ -152,12 +345,12 @@ impl Counter {
         coins.fold(0, i32::saturating_add)
     }
 
-    /// Whether something can go on it as well.
+    /// Whether something can go on it as well. `tally` is how much is on it of what a contract asks for, if it is for that.
     ///
     /// # Errors
     ///
     /// Why it cannot.
-    pub fn takes(&self, offer: &Offer) -> Result<(), Mistake> {
+    pub fn takes(&self, offer: &Offer, tally: Option<&Tally<'_>>) -> Result<(), Mistake> {
         let is_for_coins = self.is_for_coins();
         if is_for_coins && offer.coins <= 0 {
             return Err(Mistake::Unfit);
@@ -168,15 +361,21 @@ impl Counter {
         if self.kinds.len() >= MOST_KINDS && !self.kinds.contains(&offer.kind) {
             return Err(Mistake::TooManyKinds);
         }
-        let amount = if is_for_coins {
-            self.coins().saturating_add(offer.coins)
-        } else {
-            i32::try_from(self.offers.len().saturating_add(1)).unwrap_or(i32::MAX)
-        };
-        if amount > self.chest.space() {
-            return Err(Mistake::NoRoom);
+        if let Aim::Fill(chest, _) = &self.aim {
+            let amount = if is_for_coins {
+                self.coins().saturating_add(offer.coins)
+            } else {
+                i32::try_from(self.offers.len().saturating_add(1)).unwrap_or(i32::MAX)
+            };
+            if amount > chest.space() {
+                return Err(Mistake::NoRoom);
+            }
         }
-        Ok(())
+        match tally {
+            Some(tally) if tally.is_exact() => Err(Mistake::Enough),
+            Some(tally) if !tally.takes(&offer.offered()) => Err(Mistake::NotAsked),
+            _ => Ok(()),
+        }
     }
 
     /// Puts something on it, once they have not agreed yet.
@@ -205,9 +404,16 @@ impl Counter {
         back
     }
 
-    /// They agree to what is on it.
+    /// They agree to what is on it, if that is what is asked for.
     pub fn agree(&mut self, now: Instant) {
-        self.agreed_at.get_or_insert(now);
+        if self.bargain().is_none() || self.is_enough() {
+            self.agreed_at.get_or_insert(now);
+        }
+    }
+
+    /// They do not agree any more.
+    pub const fn disagree(&mut self) {
+        self.agreed_at = None;
     }
 
     /// Whether they mean it, if they say so now.
@@ -220,35 +426,43 @@ impl Counter {
         if now.saturating_duration_since(agreed_at) < PAUSE {
             return Err(Refusal::TooFast);
         }
-        if now >= self.lapses_at {
+        if self.lapses_at.is_some_and(|lapses_at| now >= lapses_at) {
             return Err(Refusal::TooLate);
         }
-        if self
-            .chest
-            .stands()
-            .is_none_or(|spot| spot.room != self.room)
-        {
+        let chest = match &self.aim {
+            Aim::Fill(chest, _) => chest,
+            Aim::Deal(_, proposal) => {
+                return if self.is_enough() {
+                    Ok(())
+                } else if proposal.bargain.is_none() {
+                    Err(Refusal::Empty)
+                } else {
+                    Err(Refusal::TooLittle)
+                };
+            }
+        };
+        if chest.stands().is_none_or(|spot| spot.room != self.room) {
             return Err(Refusal::ChestGone);
         }
         if self.offers.is_empty() {
             return Err(Refusal::Empty);
         }
         let has_room = if self.is_for_coins() {
-            self.coins() <= self.chest.space()
+            self.coins() <= chest.space()
         } else {
-            self.chest.space() > 0
+            chest.space() > 0
         };
         if has_room { Ok(()) } else { Err(Refusal::Full) }
     }
 
-    /// As much of what is on it as there is room for in the chest, and what is left over.
+    /// As much of what is on it as there is room for in a chest, and what is left over.
     #[must_use]
-    pub fn split(&self) -> (Vec<Offer>, Vec<Offer>) {
+    pub fn split(&self, chest: &Chest) -> (Vec<Offer>, Vec<Offer>) {
         let mut offers = self.offers.clone();
         let room = if self.is_for_coins() {
             offers.len()
         } else {
-            usize::try_from(self.chest.space()).unwrap_or(0)
+            usize::try_from(chest.space()).unwrap_or(0)
         };
         let left = offers.split_off(room.min(offers.len()));
         (offers, left)
@@ -265,7 +479,7 @@ mod tests {
     use polaris_game::furniture::chest::{Chest, Inside, Keeps, Refusal, Seeds, Size, Spot};
     use polaris_game::{Definition, ItemId};
 
-    use super::{Counter, Mistake, Offer, TIME};
+    use super::{Aim, Counter, Mistake, Offer, TIME};
     use crate::sample;
 
     fn counter(keeps: Keeps, room: i32, now: Instant) -> Counter {
@@ -274,7 +488,11 @@ mod tests {
             is_starter: false,
         };
         let mut inside = Inside {
-            stands: Some(Spot { room: 3, owner: 8 }),
+            stands: Some(Spot {
+                room: 3,
+                owner: 8,
+                name: "Zoe".into(),
+            }),
             ..Inside::default()
         };
         inside.care.keeps_at_most = Some(room);
@@ -305,33 +523,39 @@ mod tests {
         let mut counter = counter(Keeps::Furniture, 100, Instant::now());
         for (id, state) in (1..).zip(["1", "1", "2", "3", "4", "5", "6", "7"]) {
             let offer = offer(id, 4, state, 0);
-            counter.takes(&offer).unwrap();
+            counter.takes(&offer, None).unwrap();
             counter.put(offer);
         }
         for id in 20..22 {
             counter.put(offer(id, 0, "", 0));
         }
         assert_eq!(
-            counter.takes(&offer(30, 0, "", 0)),
+            counter.takes(&offer(30, 0, "", 0), None),
             Err(Mistake::TooManyKinds)
         );
         assert_eq!(
-            counter.takes(&offer(30, 4, "8", 0)),
+            counter.takes(&offer(30, 4, "8", 0), None),
             Err(Mistake::TooManyKinds)
         );
-        assert_eq!(counter.takes(&offer(30, 4, "7", 0)), Ok(()));
+        assert_eq!(counter.takes(&offer(30, 4, "7", 0), None), Ok(()));
     }
 
     #[test]
     fn there_is_room_for_so_many_coins() {
         let mut counter = counter(Keeps::Coins, 100, Instant::now());
-        assert_eq!(counter.takes(&offer(1, 4, "", 0)), Err(Mistake::Unfit));
+        assert_eq!(
+            counter.takes(&offer(1, 4, "", 0), None),
+            Err(Mistake::Unfit)
+        );
         for id in 1..3 {
             let offer = offer(id, 4, "", 50);
-            counter.takes(&offer).unwrap();
+            counter.takes(&offer, None).unwrap();
             counter.put(offer);
         }
-        assert_eq!(counter.takes(&offer(3, 4, "", 1)), Err(Mistake::NoRoom));
+        assert_eq!(
+            counter.takes(&offer(3, 4, "", 1), None),
+            Err(Mistake::NoRoom)
+        );
         assert_eq!(counter.coins(), 100);
     }
 
@@ -349,7 +573,10 @@ mod tests {
         assert_eq!(counter.confirm(after(2_500)), Ok(()));
         assert_eq!(counter.confirm(now + TIME), Err(Refusal::TooLate));
 
-        let (goes_in, left) = counter.split();
+        let Aim::Fill(chest, _) = counter.aim.clone() else {
+            return;
+        };
+        let (goes_in, left) = counter.split(&chest);
         assert_eq!((goes_in.len(), left.len()), (1, 1));
 
         assert_eq!(counter.take_back(&[ItemId::new(9)]).len(), 0);

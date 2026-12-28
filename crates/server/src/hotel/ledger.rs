@@ -102,7 +102,11 @@ impl Hotel {
             Entry::Granted(visit, boon) => self.endow_from_box(visit, boon),
             Entry::PrizesChanged(item) => self.handouts.void(item),
             Entry::Chest(visit, call) => self.chest_called(room, visit, *call, now),
-            Entry::ChestGave(visit, gift) => self.chest_gave(room, visit, *gift),
+            Entry::ChestGave(visit, gift) => self.chest_gave(room, visit, *gift, now),
+            Entry::Proposed(visit, invitation) => self.proposed(room, visit, invitation, now),
+            Entry::Withdrawn(visit, withdrawal) => {
+                self.withdrawn(room, visit, withdrawal, now);
+            }
             Entry::ChestsAsked(visit, question, insight) => {
                 self.chests_asked(room, visit, question, insight, now);
             }
@@ -177,6 +181,8 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Declared(..)
         | Entry::Consulted(..)
         | Entry::Granted(..)
+        | Entry::Proposed(..)
+        | Entry::Withdrawn(..)
         | Entry::Raffled(..)
         | Entry::Chest(..)
         | Entry::ChestGave(..)

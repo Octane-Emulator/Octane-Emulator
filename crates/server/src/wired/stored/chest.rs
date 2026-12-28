@@ -166,7 +166,7 @@ pub(super) const fn has_own_text(kind: BoxKind) -> bool {
 }
 
 /// Where furniture comes from, by a number that may not be there or may be none there is.
-fn source(number: Option<i32>, usual: FurniSource) -> FurniSource {
+pub(super) fn source(number: Option<i32>, usual: FurniSource) -> FurniSource {
     number.and_then(FurniSource::of).unwrap_or(usual)
 }
 

@@ -8,17 +8,19 @@ use std::sync::Arc;
 use polaris_game::furniture::chest::{
     self, Alert, Chest, Entry as Line, Keeps, Refusal, Settled, Stowed, Watch, sum_up,
 };
+use polaris_game::furniture::wired::contract::{Outcome, Totals};
 use polaris_game::{
     ChestCall, ChestCommand, ChestDeed, ChestGift, ChestInsight, ChestQuestion, ChestShare,
-    ChestWish, Command, Item, ItemId, Moved, VisitId, Wanted,
+    ChestWish, Coming, Command, GiftReason, Item, ItemId, Moved, Ongoing, VisitId, Wanted, Who,
 };
 use polaris_net::ConnectionId;
 
+use super::contracts::{Deal, Kept, Settling, Vouched};
 use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Message, Moment};
 use crate::account::packet::may_trade;
-use crate::chest::counter::{Counter, Offer, is_kept};
+use crate::chest::counter::{Aim, Counter, Offer, is_kept};
 use crate::chest::ledger::{self, Deed, Details, Overview, Query, write_goods};
 use crate::chest::{Emptied, Emptying, Enlarging, Filling, Notice, Page, Part, packet, settings};
 use crate::command::packet::alert;
@@ -38,8 +40,9 @@ const GONE: i32 = 4;
 const TOO_FEW_CREDITS: i32 = 5;
 const TOO_FEW_DIAMONDS: i32 = 6;
 
-/// How a box gives something out of a chest, by the client's number for it.
+/// How wired gives something out of a chest, by the client's numbers for it.
 const BY_BOX: i32 = 1;
+const BY_CONTRACT: i32 = 3;
 
 /// The names of the texts that say what is wrong with what a chest is to be called.
 const BAD_NAME: &str = "wiredfurni.error.unacceptable_chest_name";
@@ -50,8 +53,10 @@ const BAD_DESCRIPTION: &str = "wiredfurni.error.unacceptable_chest_desc";
 pub enum News {
     /// Something is in there, or not.
     Filled {
-        /// Who puts it there, and what.
+        /// Who puts it there, and what else they do not.
         counter: Box<Counter>,
+        /// The chest, and whose it is.
+        into: (Arc<Chest>, i32),
         /// What of it is on its way, and for how much there is no room left meanwhile.
         offers: Vec<Offer>,
         /// How much that is.
@@ -65,8 +70,15 @@ pub enum News {
     Emptied {
         /// Who gets what.
         outing: Box<Outing>,
-        /// What of it they have.
-        emptied: Result<Option<Emptied>, StoreError>,
+        /// What of it they have, or why they do not.
+        emptied: Result<Result<Emptied, Refusal>, StoreError>,
+    },
+    /// Somebody has dealt by a contract, or not.
+    Dealt {
+        /// Everything about it.
+        deal: Box<Deal>,
+        /// What has come of it, or why nothing has.
+        settled: Result<Result<Vec<Emptied>, Refusal>, StoreError>,
     },
     /// A chest is larger, or not.
     Enlarged {
@@ -108,19 +120,52 @@ pub struct Outing {
     room: i32,
     /// What, and out of which chest.
     parts: Vec<ChestShare>,
-    /// If a box gives it to them, what they are told with it, whether that is shown at once, and what the box is.
-    gift: Option<(String, bool, String)>,
+    /// If wired gives it to them, how it does.
+    gift: Option<Giving>,
+}
+
+/// How wired gives somebody something.
+#[derive(Debug)]
+struct Giving {
+    /// Whom triggers hear of it about, if anybody.
+    by: Option<Who>,
+    /// The owners who may have to be allowed to trade.
+    owners: Vec<i32>,
+    /// What they are told with it.
+    text: String,
+    /// Whether that is shown at once.
+    is_shown: bool,
+    /// What gives it, and how much of it, for whoever reads what was done.
+    about: String,
+    /// What gives it.
+    why: GiftReason,
+    /// How many times they get it.
+    times: i32,
+    /// It is on its way until this is gone.
+    _coming: Coming,
+    /// Whether triggers do not hear of it, or, if a contract says so, not of nothing coming of it.
+    is_quiet: bool,
 }
 
 impl Outing {
-    /// What a box gives somebody.
+    /// What wired gives somebody.
     fn of_gift(user: i32, room: i32, gift: ChestGift) -> Self {
         Self {
             user,
             name: gift.name,
             room,
             parts: gift.parts,
-            gift: Some((gift.text, gift.is_shown, gift.about)),
+            gift: Some(Giving {
+                by: gift.by,
+                owners: gift.owners,
+                _coming: gift.coming,
+                text: gift.text,
+                is_shown: gift.is_shown,
+                about: gift.about,
+                why: gift.why,
+                times: gift.times,
+                is_quiet: gift.is_quiet,
+            }),
         }
     }
 
@@ -150,50 +195,77 @@ impl Outing {
 
     /// What becomes of each chest.
     fn movements(&self, key: i64) -> impl Iterator<Item = Movement> {
-        let deed = self.gift.as_ref().map(|(_, _, about)| Deed {
+        let deed = self.gift.as_ref().map(|giving| Deed {
             key,
-            method: BY_BOX,
-            about: about.clone(),
+            method: match giving.why {
+                GiftReason::Box(_) => BY_BOX,
+                GiftReason::Contract(_) => BY_CONTRACT,
+            },
+            about: giving.about.clone(),
         });
-        self.parts.iter().map(move |part| {
-            let amount = match part.chest.size.keeps {
-                Keeps::Coins => part.coins,
-                Keeps::Furniture => i32::try_from(part.furniture.len()).unwrap_or(i32::MAX),
-            };
-            Movement {
-                room: self.room,
-                chest: Arc::clone(&part.chest),
-                owner: part.owner,
-                user: self.user,
-                name: self.name.clone(),
-                amount: amount.saturating_neg(),
-                after: part.left,
-                goods: write_goods(&part.furniture),
-                part_of: deed.clone(),
-                moved: Moved {
-                    out: part.furniture.iter().map(|stowed| stowed.id).collect(),
-                    into: Vec::new(),
-                },
-            }
+        self.parts.iter().map(move |part| Movement {
+            room: self.room,
+            chest: Arc::clone(&part.chest),
+            owner: part.owner,
+            user: self.user,
+            name: self.name.clone(),
+            amount: amount_of(part).saturating_neg(),
+            after: part.left,
+            goods: write_goods(&part.furniture),
+            by: if deed.is_some() {
+                Hand::Wired
+            } else {
+                Hand::Theirs
+            },
+            part_of: deed.clone(),
+            moved: take_out(&part.furniture),
         })
     }
 }
 
+/// How much comes out of a chest.
+pub(super) fn amount_of(part: &ChestShare) -> i32 {
+    match part.chest.size.keeps {
+        Keeps::Coins => part.coins,
+        Keeps::Furniture => i32::try_from(part.furniture.len()).unwrap_or(i32::MAX),
+    }
+}
+
+/// This is not in a chest any more.
+pub(super) fn take_out(furniture: &[Stowed]) -> Moved {
+    Moved {
+        out: furniture.iter().map(|stowed| stowed.id).collect(),
+        into: Vec::new(),
+    }
+}
+
+/// By whose hand something goes into a chest or comes out of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Hand {
+    /// By that of whoever puts it in or gets it.
+    Theirs,
+    /// Wired gives it to them.
+    Wired,
+    /// It is passed on to the owner, as there is no room for it.
+    Nobody,
+}
+
 /// Something that has gone into a chest, or come out of it.
-struct Movement {
-    room: i32,
-    chest: Arc<Chest>,
-    owner: i32,
-    user: i32,
-    name: String,
+pub(super) struct Movement {
+    pub(super) room: i32,
+    pub(super) chest: Arc<Chest>,
+    pub(super) owner: i32,
+    pub(super) user: i32,
+    pub(super) name: String,
     /// How much went in, or, below zero, came out.
-    amount: i32,
+    pub(super) amount: i32,
     /// How much there was then. By now more may have come out for somebody else.
-    after: i32,
-    goods: String,
-    /// The transaction it was a part of, if a box has done it.
-    part_of: Option<Deed>,
-    moved: Moved,
+    pub(super) after: i32,
+    pub(super) goods: String,
+    /// The transaction it was a part of, if it was of one.
+    pub(super) part_of: Option<Deed>,
+    pub(super) by: Hand,
+    pub(super) moved: Moved,
 }
 
 impl Movement {
@@ -206,7 +278,7 @@ impl Movement {
             user: self.user,
             name: self.name.clone(),
             amount: self.amount,
-            is_by_wired: self.part_of.is_some(),
+            is_by_wired: self.by != Hand::Theirs,
             goods: self.goods.clone(),
             at: now,
             part_of: self.part_of.clone(),
@@ -224,11 +296,14 @@ impl Movement {
 
     /// What the owner of the chest wants to be told of it, if that is so at all.
     fn notices(&self) -> Vec<Notice> {
+        if self.by == Hand::Nobody {
+            return Vec::new();
+        }
         let much = self.amount.saturating_abs();
         let capacity = self.chest.capacity();
         let before = self.after.saturating_sub(self.amount);
         let nobody = String::new;
-        let done = if self.part_of.is_some() {
+        let done = if self.by == Hand::Wired {
             Some((Alert::ByWired, nobody(), much))
         } else if self.user == self.owner {
             None
@@ -274,7 +349,7 @@ fn taken_out(user: i32, chest: ItemId, coins: i32) -> Booking {
 }
 
 /// A chest as it is to be written down.
-fn page(chest: &Chest) -> Page {
+pub(super) fn page(chest: &Chest) -> Page {
     let inside = chest.inside();
     Page {
         chest: chest.id,
@@ -380,15 +455,29 @@ impl Hotel {
         if let Some(refusal) = refusal {
             return self.tell(id, chest::refused(refusal));
         }
+        let user = guest.account.id;
+        if matches!(call.deed, ChestDeed::Fill)
+            && let Some(settling) = self.settling_of(user)
+        {
+            return settling.keep(Kept::Chest(room, visit, call));
+        }
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
         match call.deed {
             // They may have left before the room had heard of it.
             ChestDeed::Fill if self.whereabouts(id) != Some((room, visit)) => {}
+            ChestDeed::Fill if self.is_dealing(guest.account.id) => {
+                self.tell(id, chest::refused(Refusal::Busy));
+            }
             ChestDeed::Fill => {
                 let who = (guest.account.id, guest.account.name.clone());
                 let counter = Counter::new(who, room, call.chest, now.instant);
-                self.open_counter(id, counter);
+                self.open_counter(id, counter, now);
             }
-            ChestDeed::Take(what) => self.take_from_chest(id, room, call.chest, call.owner, &what),
+            ChestDeed::Take(what) => {
+                self.take_from_chest(id, room, (call.chest, call.owner), &what, now);
+            }
             ChestDeed::Enlarge(_) => {}
         }
     }
@@ -398,9 +487,9 @@ impl Hotel {
         &self,
         id: ConnectionId,
         room: i32,
-        chest: Arc<Chest>,
-        owner: i32,
+        (chest, owner): (Arc<Chest>, i32),
         what: &Wanted,
+        now: Moment,
     ) {
         let Some(guest) = self.guest(id) else {
             return;
@@ -432,7 +521,7 @@ impl Hotel {
             return;
         }
         let left = chest.amount();
-        self.empty_chests(Outing {
+        let outing = Outing {
             user: guest.account.id,
             name: guest.account.name.clone(),
             room,
@@ -444,15 +533,16 @@ impl Hotel {
                 left,
             }],
             gift: None,
-        });
+        };
+        self.empty_chests(outing, now);
     }
 
-    /// A box gives somebody what was in chests.
-    pub(super) fn chest_gave(&self, room: i32, visit: VisitId, gift: ChestGift) {
+    /// Wired gives somebody what was in chests.
+    pub(super) fn chest_gave(&self, room: i32, visit: VisitId, gift: ChestGift, now: Moment) {
         let user = self.visits.get(&visit).map(|visit| visit.user);
         let outing = Outing::of_gift(user.unwrap_or_default(), room, gift);
         if user.is_some() {
-            self.empty_chests(outing);
+            self.empty_chests(outing, now);
         } else {
             self.put_back(&outing);
         }
@@ -461,8 +551,7 @@ impl Hotel {
     /// Nobody gets anything: it is in the chests again.
     fn put_back(&self, outing: &Outing) {
         for part in &outing.parts {
-            part.chest.put_coins(part.coins);
-            part.chest.put(part.furniture.iter().cloned());
+            part.put_back();
             let ids = part.furniture.iter().map(|stowed| stowed.id);
             let moved = Moved {
                 out: ids.collect(),
@@ -476,10 +565,11 @@ impl Hotel {
     pub(super) fn chest_gave_last(&mut self, room: i32, user: i32, gift: ChestGift, now: Moment) {
         let outing = Outing::of_gift(user, room, gift);
         let emptying = outing.emptying();
+        let vouched = self.vouched_for(&outing, now);
         let movements: Vec<Movement> = outing.movements(self.next_batch(now)).collect();
         self.desk
             .note(MOVABLES, "what comes out of chests", move |store| {
-                if store.empty_chests(&emptying)?.is_none() {
+                if !vouched.hold(store)? || store.empty_chests(&emptying)?.is_none() {
                     return Ok(());
                 }
                 let at = now.seconds();
@@ -496,11 +586,25 @@ impl Hotel {
             });
     }
 
-    fn empty_chests(&self, outing: Outing) {
+    /// The owners who have to be allowed to trade for somebody to get this.
+    fn vouched_for(&self, outing: &Outing, now: Moment) -> Vouched {
+        let owners = outing.gift.as_ref().map(|giving| &*giving.owners);
+        let owners = owners.unwrap_or_default().iter();
+        self.vouched(owners.copied(), now)
+    }
+
+    fn empty_chests(&self, outing: Outing, now: Moment) {
         let emptying = outing.emptying();
+        let vouched = self.vouched_for(&outing, now);
         self.desk.ask(
             MOVABLES,
-            move |store| store.empty_chests(&emptying),
+            move |store| {
+                if !vouched.hold(store)? {
+                    return Ok(Err(Refusal::OwnerMayNotTrade));
+                }
+                let emptied = store.empty_chests(&emptying)?;
+                Ok(emptied.ok_or(Refusal::FundsGone))
+            },
             move |emptied| {
                 Message::Chest(Box::new(News::Emptied {
                     outing: Box::new(outing),
@@ -515,18 +619,21 @@ impl Hotel {
         match news {
             News::Filled {
                 counter,
+                into,
                 offers,
                 amount,
                 batch,
                 filled,
             } => {
-                counter.chest.expect(amount.saturating_neg());
+                into.0.expect(amount.saturating_neg());
                 let ids = filled.unwrap_or_else(|error| {
                     tracing::error!(user = counter.user, %error, "nothing goes into a chest");
                     Vec::new()
                 });
-                self.chest_filled(&counter, offers, batch, &ids, now);
+                self.chest_filled(&counter, into, (offers, batch), &ids, now);
+                self.end_settling(counter.user, now);
             }
+            News::Dealt { deal, settled } => self.dealt(*deal, settled, now),
             News::Emptied { outing, emptied } => self.chest_emptied(&outing, emptied, now),
             News::Enlarged {
                 user,
@@ -573,13 +680,13 @@ impl Hotel {
     fn chest_emptied(
         &mut self,
         outing: &Outing,
-        emptied: Result<Option<Emptied>, StoreError>,
+        emptied: Result<Result<Emptied, Refusal>, StoreError>,
         now: Moment,
     ) {
         let user = outing.user;
         let coins = outing.coins();
         let emptied = match emptied {
-            Ok(Some(emptied)) => emptied,
+            Ok(Ok(emptied)) => emptied,
             refused => {
                 tracing::error!(user, ?refused, "nothing comes out of a chest");
                 self.put_back(outing);
@@ -590,51 +697,90 @@ impl Hotel {
                 {
                     pocket.settle_money(Currency::CREDITS.get(), coins, None);
                 }
+                if let Some(giving) = &outing.gift {
+                    let why = refused.ok().and_then(Result::err);
+                    self.gift_kept(outing, giving, why.unwrap_or(Refusal::FundsGone));
+                }
                 return;
             }
         };
-        if let Some(line) = &emptied.line {
-            if let Some(guest) = self.guest_called(user) {
-                let purse = &mut guest.account.purse;
-                if outing.gift.is_some() {
-                    purse.settle_gift(Currency::CREDITS, line, coins);
-                } else {
-                    purse.settle(Currency::CREDITS, line);
-                }
-            }
+        if outing.gift.is_some()
+            && let Some(line) = &emptied.line
+            && let Some(guest) = self.guest_called(user)
+        {
+            guest
+                .account
+                .purse
+                .settle_gift(Currency::CREDITS, line, coins);
             self.tell_balance(user, Currency::CREDITS, coins);
+            self.hand_out_of_chest(user, emptied, now);
+        } else {
+            self.pay_out_of_chest(user, emptied, coins, now);
         }
-        self.hand_out_of_chest(user, emptied, now);
 
         let key = self.next_batch(now);
         for movement in outing.movements(key) {
             self.note_movement(movement, now);
         }
-        let Some(&id) = self.connections.get(&user) else {
+        let id = self.connections.get(&user).copied();
+        let Some(giving) = &outing.gift else {
+            if let Some(id) = id {
+                self.tell(id, chest::settled(Settled::TakenOut));
+            }
             return;
         };
-        match &outing.gift {
-            Some((text, is_shown, _)) => {
-                let furniture = outing.parts.iter().flat_map(|part| &part.furniture);
-                let given = sum_up(coins, furniture);
-                self.tell(
-                    id,
-                    chest::settled(Settled::Rewarded(&given, text, *is_shown)),
-                );
-            }
-            None => self.tell(id, chest::settled(Settled::TakenOut)),
+        let furniture = outing.parts.iter().flat_map(|part| &part.furniture);
+        let given = sum_up(coins, furniture);
+        if let Some(id) = id {
+            let rewarded = Settled::Rewarded(&given, &giving.text, giving.is_shown);
+            self.tell(id, chest::settled(rewarded));
         }
+        let totals = Totals::new(giving.times, (0, 0), &given);
+        self.gift_concluded(outing, giving, Outcome::Done(totals));
+    }
+
+    /// Wired does not give somebody anything after all.
+    fn gift_kept(&self, outing: &Outing, giving: &Giving, why: Refusal) {
+        if matches!(giving.why, GiftReason::Contract(_))
+            && let Some(&id) = self.connections.get(&outing.user)
+        {
+            self.tell(id, chest::refused(why));
+        }
+        self.gift_concluded(outing, giving, Outcome::Failed(why));
+    }
+
+    /// Triggers of the room hear of it, unless they are not to.
+    fn gift_concluded(&self, outing: &Outing, giving: &Giving, outcome: Outcome) {
+        // There is an end to what a contract gives, and to how much of it is on its way, so triggers can hear of that.
+        let is_heard = matches!(
+            (giving.why, outcome),
+            (GiftReason::Contract(_), Outcome::Done(_))
+        );
+        if is_heard || !giving.is_quiet {
+            self.conclude(outing.room, giving.by, giving.why.item(), outcome);
+        }
+    }
+
+    /// Somebody has coins and furniture out of chests, by this line in the books.
+    pub(super) fn pay_out_of_chest(
+        &mut self,
+        user: i32,
+        emptied: Emptied,
+        coins: i32,
+        now: Moment,
+    ) {
+        if let Some(line) = &emptied.line {
+            if let Some(guest) = self.guest_called(user) {
+                guest.account.purse.settle(Currency::CREDITS, line);
+            }
+            self.tell_balance(user, Currency::CREDITS, coins);
+        }
+        self.hand_out_of_chest(user, emptied, now);
     }
 
     /// A chest is gone, and whoever it belonged to has what was in it.
     fn chest_released(&mut self, owner: i32, emptied: Emptied, now: Moment) {
-        if let Some(line) = &emptied.line {
-            if let Some(guest) = self.guest_called(owner) {
-                guest.account.purse.settle(Currency::CREDITS, line);
-            }
-            self.tell_balance(owner, Currency::CREDITS, 0);
-        }
-        self.hand_out_of_chest(owner, emptied, now);
+        self.pay_out_of_chest(owner, emptied, 0, now);
     }
 
     fn hand_out_of_chest(&mut self, user: i32, emptied: Emptied, now: Moment) {
@@ -653,7 +799,7 @@ impl Hotel {
     }
 
     /// Something has gone into a chest or come out of it, which is written down, and which people are told of.
-    fn note_movement(&self, movement: Movement, now: Moment) {
+    pub(super) fn note_movement(&self, movement: Movement, now: Moment) {
         movement.note(now);
         let line = movement.line(now.seconds());
         self.desk
@@ -669,7 +815,7 @@ impl Hotel {
         }
     }
 
-    fn show_chest_moved(&self, room: i32, chest: &Chest, moved: Moved) {
+    pub(super) fn show_chest_moved(&self, room: i32, chest: &Chest, moved: Moved) {
         self.tell_room(room, Command::Chests(ChestCommand::Moved(chest.id, moved)));
     }
 
@@ -844,26 +990,45 @@ impl Hotel {
 
 /// Putting something in.
 impl Hotel {
-    fn counter_of(&mut self, id: ConnectionId) -> Option<&mut Counter> {
+    pub(super) fn counter_of(&mut self, id: ConnectionId) -> Option<&mut Counter> {
         let user = self.guest(id)?.account.id;
         self.counters
             .iter_mut()
             .find(|counter| counter.user == user)
     }
 
-    fn open_counter(&mut self, id: ConnectionId, counter: Counter) {
-        let before = self.clear_counter(id);
-        let told = packet::opened(&counter, before.is_some());
+    /// Whether somebody deals by a contract.
+    fn is_dealing(&self, user: i32) -> bool {
+        let mut counters = self.counters.iter();
+        counters.any(|counter| counter.user == user && counter.deal().is_some())
+    }
+
+    pub(super) fn open_counter(&mut self, id: ConnectionId, mut counter: Counter, now: Moment) {
+        let is_waiting = self.is_waiting_for_a_deal(counter.user);
+        let replaces_another = self.clear_counter(id).is_some() || is_waiting;
+        counter.since = now.seconds();
+        let told = packet::opened(&counter, replaces_another);
         self.counters.push(counter);
         self.tell(id, told);
         self.show_counter(id);
     }
 
     fn show_counter(&mut self, id: ConnectionId) {
+        self.look_over_deal(id);
         let catalogue = Arc::clone(&self.catalogue);
         if let Some(counter) = self.counter_of(id) {
             let told = packet::counter(counter, &catalogue);
+            let ongoing = counter.ongoing();
             self.tell(id, told);
+            self.note_ongoing(id, Some(ongoing));
+        }
+    }
+
+    /// The rooms can say what somebody deals by, or puts into a chest.
+    fn note_ongoing(&mut self, id: ConnectionId, ongoing: Option<Ongoing>) {
+        let guest = self.guest_mut(id);
+        if let Some(pocket) = guest.and_then(|guest| guest.account.purse.shown_in()) {
+            pocket.deal_by(ongoing);
         }
     }
 
@@ -887,6 +1052,8 @@ impl Hotel {
         else {
             return;
         };
+        let asked = counter.asked();
+        let mut tally = asked.as_ref().map(|asked| counter.tally(asked));
         let (mut mistake, mut has_changed) = (None, false);
         for &item in items {
             let offer = guest.furniture.find(item).and_then(|item| {
@@ -896,10 +1063,13 @@ impl Hotel {
             });
             let taken = offer
                 .ok_or(crate::chest::counter::Mistake::Unfit)
-                .and_then(|offer| counter.takes(&offer).map(|()| offer));
+                .and_then(|offer| counter.takes(&offer, tally.as_ref()).map(|()| offer));
             match taken {
                 Ok(offer) => {
                     if counter.is_open() && guest.furniture.discard(item).is_some() {
+                        if let Some(tally) = &mut tally {
+                            tally.add(&offer.offered());
+                        }
                         counter.put(offer);
                         has_changed = true;
                     }
@@ -931,7 +1101,7 @@ impl Hotel {
     }
 
     /// Somebody has again what they had put on a counter.
-    fn hand_back_offers(&mut self, id: ConnectionId, offers: Vec<Offer>) {
+    pub(super) fn hand_back_offers(&mut self, id: ConnectionId, offers: Vec<Offer>) {
         if offers.is_empty() {
             return;
         }
@@ -944,7 +1114,7 @@ impl Hotel {
     }
 
     /// Whoever is on a connection stands at no counter any more, and has what was on it.
-    fn clear_counter(&mut self, id: ConnectionId) -> Option<Counter> {
+    pub(super) fn clear_counter(&mut self, id: ConnectionId) -> Option<Counter> {
         let user = self.guest(id)?.account.id;
         let place = self
             .counters
@@ -952,22 +1122,35 @@ impl Hotel {
             .position(|counter| counter.user == user)?;
         let mut counter = self.counters.swap_remove(place);
         self.hand_back_offers(id, std::mem::take(&mut counter.offers));
+        self.note_ongoing(id, None);
         Some(counter)
     }
 
-    /// Nothing goes into a chest after all.
+    /// Nothing goes into a chest after all, and nothing comes of a deal.
     pub(super) fn close_counter(&mut self, id: ConnectionId, why: Refusal) {
-        if self.clear_counter(id).is_some() {
-            self.tell(id, packet::closed(why));
+        self.close_counter_for(id, why, false);
+    }
+
+    /// The same, and whether triggers do not hear of it.
+    pub(super) fn close_counter_for(&mut self, id: ConnectionId, why: Refusal, is_quiet: bool) {
+        let Some(counter) = self.clear_counter(id) else {
+            return;
+        };
+        self.tell(id, packet::closed(why));
+        if let Some((visit, proposal)) = counter.deal().filter(|_| !is_quiet) {
+            let outcome = Outcome::Failed(why);
+            let who = Some(Who::Visitor(visit));
+            self.conclude(counter.room, who, proposal.contract, outcome);
         }
     }
 
     /// Whoever has taken too long is told so.
     pub(super) fn close_counters(&mut self, now: Moment) {
-        let late = self
-            .counters
-            .iter()
-            .filter(|counter| counter.lapses_at <= now.instant);
+        let is_late = |counter: &Counter| {
+            let lapses_at = counter.lapses_at;
+            lapses_at.is_some_and(|lapses_at| lapses_at <= now.instant)
+        };
+        let late = self.counters.iter().filter(|counter| is_late(counter));
         let late: Vec<ConnectionId> = late
             .filter_map(|counter| self.connections.get(&counter.user).copied())
             .collect();
@@ -975,11 +1158,10 @@ impl Hotel {
             self.close_counter(id, Refusal::TooLate);
         }
         // Nobody is left to be told.
-        self.counters
-            .retain(|counter| counter.lapses_at > now.instant);
+        self.counters.retain(|counter| !is_late(counter));
     }
 
-    /// Somebody means it. What is on the counter goes into the chest, as far as there is room.
+    /// Somebody means it. What is on the counter goes into the chest, as far as there is room, or changes hands.
     fn fill_chest(&mut self, id: ConnectionId, now: Moment) {
         let may = self
             .guest(id)
@@ -995,11 +1177,13 @@ impl Hotel {
         if let Err(why) = verdict {
             return self.close_counter(id, why);
         }
+        let Aim::Fill(chest, owner) = &counter.aim else {
+            return self.settle_deal(id, now);
+        };
         // It may have been moved, and be somebody else's by now.
-        if let Some(spot) = counter.chest.stands() {
-            counter.owner = spot.owner;
-        }
-        let (offers, left) = counter.split();
+        let owner = chest.stands().map_or(*owner, |spot| spot.owner);
+        let into = (Arc::clone(chest), owner);
+        let (offers, left) = counter.split(&into.0);
         // Those stay on the counter that go in, for now it is nobody's.
         counter.offers = left;
         let Some(mut counter) = self.leave_counter(id) else {
@@ -1016,10 +1200,11 @@ impl Hotel {
         } else {
             i32::try_from(offers.len()).unwrap_or(i32::MAX)
         };
-        counter.chest.expect(amount);
+        into.0.expect(amount);
+        self.settling.push(Settling::of(counter.user));
         let batch = self.next_batch(now);
         let filling = Filling {
-            page: page(&counter.chest),
+            page: page(&into.0),
             user: counter.user,
             items: offers.iter().map(|offer| offer.item.id.get()).collect(),
             coins: if is_for_coins { coins } else { 0 },
@@ -1031,6 +1216,7 @@ impl Hotel {
             move |filled| {
                 Message::Chest(Box::new(News::Filled {
                     counter: Box::new(counter),
+                    into,
                     offers,
                     amount,
                     batch,
@@ -1041,12 +1227,13 @@ impl Hotel {
     }
 
     /// Takes away the counter of whoever is on a connection, with what is on it.
-    fn leave_counter(&mut self, id: ConnectionId) -> Option<Counter> {
+    pub(super) fn leave_counter(&mut self, id: ConnectionId) -> Option<Counter> {
         let user = self.guest(id)?.account.id;
         let place = self
             .counters
             .iter()
             .position(|counter| counter.user == user)?;
+        self.note_ongoing(id, None);
         Some(self.counters.swap_remove(place))
     }
 
@@ -1054,8 +1241,8 @@ impl Hotel {
     fn chest_filled(
         &mut self,
         counter: &Counter,
-        offers: Vec<Offer>,
-        batch: i64,
+        (chest, owner): (Arc<Chest>, i32),
+        (offers, batch): (Vec<Offer>, i64),
         ids: &[i32],
         now: Moment,
     ) {
@@ -1070,7 +1257,6 @@ impl Hotel {
             }
             return;
         }
-        let chest = &counter.chest;
         let mut into = Vec::new();
         let amount = if counter.is_for_coins() {
             let coins = gone.iter().map(|offer| offer.coins);
@@ -1095,14 +1281,15 @@ impl Hotel {
         }
         let movement = Movement {
             room: counter.room,
-            chest: Arc::clone(chest),
-            owner: counter.owner,
+            owner,
             user: counter.user,
             name: counter.name.clone(),
             amount,
             after: chest.amount(),
+            chest,
             goods: write_goods(&into),
             part_of: None,
+            by: Hand::Theirs,
             moved: Moved {
                 out: Vec::new(),
                 into,
@@ -1118,7 +1305,7 @@ impl Hotel {
 
     /// A number for what goes into a chest together, or comes out of several. Whatever does later has a larger one, also
     /// after the hotel was closed.
-    fn next_batch(&mut self, now: Moment) -> i64 {
+    pub(super) fn next_batch(&mut self, now: Moment) -> i64 {
         let next = self.last_batch.saturating_add(1);
         self.last_batch = next.max(now.millis.saturating_mul(1_000));
         self.last_batch

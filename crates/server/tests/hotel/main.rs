@@ -22,6 +22,7 @@ mod club;
 mod colouring;
 mod commands;
 mod commons;
+mod contracts;
 mod cracking;
 mod deals;
 mod door;

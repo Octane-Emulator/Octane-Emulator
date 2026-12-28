@@ -2,11 +2,12 @@
 //! those of a room.
 
 use polaris_game::ItemId;
-use polaris_game::furniture::chest::Refusal;
+use polaris_game::furniture::chest::{Refusal, write_dealt, write_terms};
+use polaris_game::furniture::wired::contract::{Layout, Proposal, Repeats};
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
 use super::Notice;
-use super::counter::{Counter, Mistake, TIME};
+use super::counter::{Aim, Counter, Mistake, TIME};
 use super::ledger::{Details, Goods, Overview, Summary};
 use crate::date::DateFormat;
 use crate::furniture::Catalogue;
@@ -21,6 +22,12 @@ const DONE: Header = Header::new(9334);
 const NOTICE: Header = Header::new(9336);
 const MISTAKE: Header = Header::new(9347);
 
+/// What can go on a counter, by the client's numbers.
+const COINS_ONLY: i32 = 0;
+const FURNITURE_ONLY: i32 = 1;
+const ANYTHING: i32 = 2;
+const WHAT_IT_SAYS: i32 = 4;
+
 /// Somebody may put something in a chest. This says as well whether they were about to put something in another.
 ///
 /// # Errors
@@ -28,19 +35,59 @@ const MISTAKE: Header = Header::new(9347);
 /// Never.
 pub fn opened(counter: &Counter, replaces_another: bool) -> Result<Packet, WriteError> {
     let mut packet = PacketWriter::new(OPENED);
-    // Whether it takes anything but coins.
-    packet.write_i32(i32::from(!counter.is_for_coins()));
-    // What they get for it, and how that is laid out.
-    packet.write_string("")?;
-    packet.write_string("generic")?;
+    let (is_deal, seconds) = match &counter.aim {
+        Aim::Fill(..) => {
+            packet.write_i32(if counter.is_for_coins() {
+                COINS_ONLY
+            } else {
+                FURNITURE_ONLY
+            });
+            // What they get for it, and how that is laid out.
+            packet.write_string("")?;
+            packet.write_string(Layout::Generic.name())?;
+            (false, i32::try_from(TIME.as_secs()).unwrap_or(i32::MAX))
+        }
+        Aim::Deal(_, proposal) => {
+            write_proposal(&mut packet, proposal)?;
+            let seconds = proposal.seconds.unwrap_or_default();
+            (true, i32::try_from(seconds).unwrap_or(i32::MAX))
+        }
+    };
     // Whether they are shown at once what it is that they have to give.
-    packet.write_bool(false);
+    packet.write_bool(is_deal);
     packet.write_bool(replaces_another);
-    packet.write_i32(i32::try_from(TIME.as_secs()).unwrap_or(i32::MAX));
+    packet.write_i32(seconds);
     Packet::seal(packet)
 }
 
-/// What they have put on the counter. What is not in the catalogue any more is left out.
+fn write_proposal(packet: &mut PacketWriter, proposal: &Proposal) -> Result<(), WriteError> {
+    let bargain = proposal.bargain.as_ref();
+    packet.write_i32(bargain.map_or(ANYTHING, |_| WHAT_IT_SAYS));
+    packet.write_string(&proposal.text)?;
+    packet.write_string(proposal.layout.name())?;
+    let Some(bargain) = bargain else {
+        return Ok(());
+    };
+    packet.write_bool(!bargain.prices.is_empty());
+    if !bargain.prices.is_empty() {
+        packet.write_i32(length(bargain.prices.len()));
+        for price in &bargain.prices {
+            write_terms(packet, price)?;
+        }
+    }
+    packet.write_bool(!bargain.returns.is_empty());
+    if !bargain.returns.is_empty() {
+        write_terms(packet, &bargain.returns)?;
+    }
+    let repeats = proposal.times.repeats();
+    packet.write_i32(repeats.number());
+    if repeats != Repeats::Once {
+        packet.write_i32(proposal.times.most());
+    }
+    Ok(())
+}
+
+/// What they have put on the counter, and what they get for it. What is not in the catalogue any more is left out.
 ///
 /// # Errors
 ///
@@ -60,12 +107,23 @@ pub fn counter(counter: &Counter, catalogue: &Catalogue) -> Result<Packet, Write
     }
     packet.write_i32(count);
     packet.write_i32(counter.coins());
-    // The other side is a chest, and gives nothing.
-    for _ in 0..4 {
-        packet.write_i32(0);
+    // The other side are the chests, which are nobody.
+    packet.write_i32(0);
+    let due = counter.due();
+    let shown = counter
+        .deal()
+        .map(|(_, proposal)| due.preview(&proposal.chests))
+        .unwrap_or_default();
+    let many = length(shown.len());
+    packet.write_i32(many);
+    for stowed in &shown {
+        write_dealt(&mut packet, stowed)?;
     }
-    packet.write_bool(count > 0);
-    packet.write_i32(i32::from(count > 0));
+    packet.write_i32(many);
+    packet.write_i32(due.coins());
+    let is_enough = counter.is_enough() && counter.is_covered();
+    packet.write_bool(is_enough);
+    packet.write_i32(counter.times_shown(is_enough));
     Packet::seal(packet)
 }
 

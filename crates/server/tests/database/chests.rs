@@ -11,7 +11,7 @@ use polaris_protocol::Packet;
 use polaris_server::chest::ledger::{Deed, Line, Query};
 use polaris_server::chest::records::ChestRecords;
 use polaris_server::chest::{
-    Emptying, Enlarging, Filling, Notice, Page, Part, StoredChest, StoredPiece, packet,
+    Emptying, Enlarging, Filling, Notice, Page, Part, Settlement, StoredChest, StoredPiece, packet,
 };
 use polaris_server::furniture::StoredItem;
 use polaris_server::purse::{Booking, Currency, Verdict};
@@ -395,4 +395,77 @@ fn what_is_done_is_written_down() {
     let details = hotel.store.chest_details(9, summary.id).unwrap().unwrap();
     assert_eq!(details.out[0].count, 4);
     assert_eq!(hotel.store.chest_details(8, summary.id).unwrap(), None);
+}
+
+#[test]
+fn everything_changes_hands_at_once_or_nothing_does() {
+    let Some(hotel) = hotel_with_chests() else {
+        return;
+    };
+    let store = &hotel.store;
+    // User 1 gives two chairs and something that is worth 50 coins, of which 20 go to user 2, as one of the chairs does.
+    let settlement = |coins_out: i32| Settlement {
+        fillings: vec![
+            filling(FURNITURE, &[60, 61], 0),
+            filling(COINS, &[64], 45),
+            filling(COINS, &[], 5),
+        ],
+        emptyings: vec![
+            emptying(COINS, 1, &[], coins_out),
+            emptying(FURNITURE, 2, &[61], 0),
+            emptying(COINS, 2, &[], 20),
+        ],
+    };
+    let state = || {
+        let left = "SELECT CONCAT_WS(':', \
+            (SELECT GROUP_CONCAT(id, '=', user_id ORDER BY id) FROM items WHERE id >= 60), \
+            (SELECT GROUP_CONCAT(id) FROM wired_chest_items), \
+            (SELECT SUM(coins) FROM wired_chests), \
+            (SELECT GROUP_CONCAT(credits ORDER BY id) FROM users))";
+        hotel.ask(left)
+    };
+    let before = state();
+    let settled = store.settle_deal(&settlement(31)).unwrap();
+    assert_eq!(settled, None, "there are 50 coins and no more");
+    let mut settlement = settlement(30);
+    settlement.fillings[0].items.push(63);
+    let settled = store.settle_deal(&settlement).unwrap();
+    assert_eq!(settled, None, "one of them is somebody else's");
+    assert_eq!(state(), before);
+
+    settlement.fillings[0].items.pop();
+    let settled = store.settle_deal(&settlement).unwrap().unwrap();
+    let balances = settled.iter().map(|got| got.line.map(|line| line.after));
+    assert_eq!(balances.collect::<Vec<_>>(), [Some(130), None, Some(25)]);
+    let items = settled.iter().flat_map(|got| &got.items);
+    let items: Vec<(i32, i32)> = items.map(|item| (item.id, item.owner)).collect();
+    assert_eq!(items, [(61, 2)]);
+    assert_eq!(state(), "61=2,62=1,63=2:60:0:130,25");
+}
+
+#[test]
+fn some_are_kept_from_trading() {
+    let Some(hotel) = hotel_with_chests() else {
+        return;
+    };
+    let store = &hotel.store;
+    let may = |users: &[i32], is_earned| store.may_all_trade(users, is_earned, NOW).unwrap();
+    hotel.run("UPDATE users_settings SET can_trade = '1', perk_trade = '0';\n");
+    assert!(may(&[], true));
+    assert!(may(&[1, 2, 99], false));
+    assert!(!may(&[1, 2], true), "nobody has earned it");
+    hotel.run("UPDATE users_settings SET perk_trade = '1' WHERE user_id = 2;\n");
+    assert!(may(&[2], true) && !may(&[2, 1], true));
+    hotel.run("UPDATE users_settings SET can_trade = '0' WHERE user_id = 1;\n");
+    assert!(!may(&[2, 1], false));
+    // For how long somebody may not says more than whether they may.
+    let lock = |user: i32, until: i64| {
+        hotel.run(&format!(
+            "INSERT INTO sanctions (habbo_id, trade_locked_until) VALUES ({user}, {until});\n"
+        ));
+    };
+    lock(1, NOW - 1);
+    assert!(may(&[2, 1], false));
+    lock(2, NOW + 5);
+    assert!(!may(&[2], false));
 }

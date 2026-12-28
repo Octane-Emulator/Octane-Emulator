@@ -36,7 +36,7 @@ There are 2104 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Rooms | going in and out, making, setting and deleting them, rights, kicks, bans, mutes, the doorbell and the queue | word filter, wallpaper, promotions |
 | 🟡 | Navigator | searching, categories, favourites, saved searches | the lists older clients ask for, staff picks |
 | ✅ | Walking | finding the way, sitting, lying | |
-| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, contracts and keys to press for wired, seeds, and what is achieved with furniture |
+| 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games and keys to press for wired, seeds, and what is achieved with furniture |
 | 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions |
 | 🟡 | Commands | 72 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
@@ -54,10 +54,10 @@ There are 2104 tests. Those named `fidelity` hold the Rust to what the emulator'
 
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
-| 🟡 | Triggers | 20 | 45 |
-| 🟡 | Effects | 59 | 123 |
+| 🟡 | Triggers | 22 | 45 |
+| 🟡 | Effects | 61 | 123 |
 | 🟡 | Conditions | 41 | 90 |
-| 🟡 | Extras | 41 | 49 |
+| 🟡 | Extras | 45 | 49 |
 | ✅ | Selectors | 20 | 20 |
 
 The engine is done: stacks, order, delays, limits, being set in the client and being kept in the database. So is
@@ -75,13 +75,12 @@ and the texts of one another. A variable can be a whole table of numbers, whose 
 mark. It can go by another name, or be whichever one is called for, and bars, numbers and icons beside people and furniture
 show what it is. Bots walk, talk, dance, bring things and go after people as boxes tell them, and pets walk to furniture.
 People get badges, money, respect and prizes out of boxes, and conditions ask what they have. Chests keep coins and
-furniture, which boxes give away and count.
+furniture, which boxes give away and count, and people deal with them by contracts.
 
 Still to come, in this order:
 
-1. contracts
-2. games and scores
-3. the creator tools
+1. games and scores
+2. the creator tools
 
 ## What comes next
 

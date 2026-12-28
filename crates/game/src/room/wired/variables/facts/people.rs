@@ -2,6 +2,7 @@
 
 use super::{packed, rounded};
 use crate::furniture::ItemId;
+use crate::room::Ongoing;
 use crate::room::Room;
 use crate::room::bot::Resident;
 use crate::room::pet::{Companion, Looks, TOP_LEVEL};
@@ -95,8 +96,15 @@ impl<C: Client> Room<C> {
             "@index" | "@type" | "@level" | "@achievement_score" | "@position_x"
             | "@position_y" | "@position" | "@direction" | "@altitude" => true,
             "@gender" => !matches!(who, Who::Pet(_)),
-            "@is_hc" | "@has_rights" | "@is_group_admin" | "@is_owner" | "@is_muted"
-            | "@is_frozen" | "@is_idle" => number() == Some(1),
+            "@is_hc"
+            | "@has_rights"
+            | "@is_group_admin"
+            | "@is_owner"
+            | "@is_muted"
+            | "@is_frozen"
+            | "@is_idle"
+            | "@transaction.in_trade"
+            | "@transaction.can_accept" => number() == Some(1),
             "@effect_id" | "@dance" | "@handitem_id" | "@favourite_group_id" => {
                 number().is_some_and(|number| number > 0)
             }
@@ -175,8 +183,26 @@ impl<C: Client> Room<C> {
                 let rider = horse.rider.and_then(|visit| self.visitor(visit));
                 Some(rider.map_or(0, |rider| rider.profile.id))
             }
-            _ => person.companion.and_then(|pet| fact_of_pet(pet, name)),
+            _ => match name.strip_prefix("@transaction.") {
+                Some(name) => fact_of_deal(visitor?.pocket.deal(), name),
+                None => person.companion.and_then(|pet| fact_of_pet(pet, name)),
+            },
         }
+    }
+}
+
+/// The number of something about what somebody is dealing by.
+fn fact_of_deal(deal: Option<Ongoing>, name: &str) -> Option<i32> {
+    const OPEN: i32 = 1;
+    const AGREED: i32 = 2;
+    match name {
+        "in_trade" => Some(deal.is_some().into()),
+        "can_accept" => Some(deal.is_some_and(|deal| deal.can_agree).into()),
+        "start_time" => Some(deal?.since),
+        "contract_id" => Some(deal?.contract),
+        "state" => Some(if deal?.is_open { OPEN } else { AGREED }),
+        "current_multiplier" => Some(deal?.times),
+        _ => None,
     }
 }
 

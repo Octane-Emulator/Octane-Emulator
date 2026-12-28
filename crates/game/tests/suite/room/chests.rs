@@ -451,7 +451,11 @@ fn a_chest_locks_when_its_owner_leaves() {
 fn a_chest_that_is_put_down_is_out_and_locked_if_wired_has_a_use_for_it() {
     let mut place = Place::new();
     let (one, _) = place.enter(1, Rights::Owner, NOTHING);
-    let stands = Some(Spot { room: 1, owner: 1 });
+    let stands = Some(Spot {
+        room: 1,
+        owner: 1,
+        name: "user 1".into(),
+    });
     assert_eq!(place.chests[0].stands(), stands);
     place.chests[0].inside_mut().care.answers_wired = true;
     place.wish(one, COINS, ChestWish::Look);
@@ -462,7 +466,7 @@ fn a_chest_that_is_put_down_is_out_and_locked_if_wired_has_a_use_for_it() {
     };
     {
         let inside = place.chests[0].inside();
-        assert_eq!((inside.stands, inside.is_looked_into), (None, false));
+        assert_eq!((&inside.stands, inside.is_looked_into), (&None, false));
     }
     let spot = Command::Place(
         one,

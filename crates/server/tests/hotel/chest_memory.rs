@@ -1,10 +1,12 @@
 //! The questions about chests, answered from memory.
 
+use std::time::Duration;
+
 use polaris_game::ItemId;
 use polaris_server::chest::ledger::{Details, Line, Overview, Query, put_together};
 use polaris_server::chest::records::ChestRecords;
 use polaris_server::chest::{
-    Emptied, Emptying, Enlarging, Filling, Notice, Page, StoredChest, StoredPiece,
+    Emptied, Emptying, Enlarging, Filling, Notice, Page, Settlement, StoredChest, StoredPiece,
 };
 use polaris_server::purse::Verdict;
 use polaris_server::sample;
@@ -19,6 +21,10 @@ pub(crate) struct Chests {
     pub(crate) lines: Vec<Line>,
     /// What is kept for whom.
     pub(crate) notices: Vec<(i32, Notice)>,
+    /// Who may not trade.
+    pub(crate) kept_from_trading: Vec<i32>,
+    /// How long it takes to have everything change hands.
+    pub(crate) slow_to_settle: Duration,
     /// How often one was written down.
     pub(crate) times_kept: usize,
 }
@@ -94,6 +100,32 @@ impl ChestRecords for Memory {
             }
         }
         Ok(Some(emptied))
+    }
+
+    fn settle_deal(&self, settlement: &Settlement) -> Result<Option<Vec<Emptied>>, StoreError> {
+        let slow = self.tables()?.chests.slow_to_settle;
+        std::thread::sleep(slow);
+        let before = self.tables()?.furniture.clone();
+        for filling in &settlement.fillings {
+            if self.fill_chest(filling)?.len() != filling.items.len() {
+                self.tables()?.furniture = before;
+                return Ok(None);
+            }
+        }
+        let mut settled = Vec::new();
+        for emptying in &settlement.emptyings {
+            let Some(emptied) = self.empty_chests(emptying)? else {
+                self.tables()?.furniture = before;
+                return Ok(None);
+            };
+            settled.push(emptied);
+        }
+        Ok(Some(settled))
+    }
+
+    fn may_all_trade(&self, users: &[i32], _: bool, _: i64) -> Result<bool, StoreError> {
+        let kept_from_it = &self.tables()?.chests.kept_from_trading;
+        Ok(!users.iter().any(|user| kept_from_it.contains(user)))
     }
 
     fn enlarge_chest(&self, enlarging: &Enlarging) -> Result<Verdict, StoreError> {

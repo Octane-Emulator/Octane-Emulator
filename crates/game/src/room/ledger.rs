@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::adorning::Objection;
 use super::bot::BotEntry;
-use super::chests::{ChestCall, ChestGift, ChestInsight, ChestQuestion};
+use super::chests::{ChestCall, ChestGift, ChestInsight, ChestQuestion, Invitation};
 use super::cracking::Broken;
 use super::curios::Endowment;
 use super::letting::Space;
@@ -16,6 +16,7 @@ use super::spending::End;
 use super::visitor::VisitId;
 use super::wired::{LinkStanding, LinkWish, Needs, SharedNews, Shipment, VariableEntry};
 use crate::furniture::chest::Chest;
+use crate::furniture::wired::contract::Withdrawal;
 use crate::furniture::wired::{Boon, Family, Form, Offer, Raffle, Setup};
 use crate::furniture::{Item, ItemId, Lights, Record};
 
@@ -154,6 +155,11 @@ pub enum Entry {
     /// Somebody opens a box, or sends in a form for one of some family, that has something on it which the other rooms of
     /// the owner offer. The room is to be told with [`WiredCommand::Consult`](super::WiredCommand::Consult) what that is.
     Consulted(VisitId, ItemId, Option<(Family, Box<Form>)>),
+    /// Somebody is to deal by a contract. Nothing says that if anything was to be in place of what they were dealing by, it
+    /// has come.
+    Proposed(VisitId, Option<Box<Invitation>>),
+    /// They are to stop.
+    Withdrawn(VisitId, Withdrawal),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

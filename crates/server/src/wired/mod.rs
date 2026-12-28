@@ -59,6 +59,8 @@ pub struct WiredCare {
     pub networks: usize,
     /// How many boxes of a room may show what variables are beside whoever has them.
     pub gauges: usize,
+    /// Whether people deal by contracts only with chests of whoever has the box that has them do so.
+    pub own_chests_only: bool,
     /// Whether anybody may have boxes give people something, and not only whoever holds a right to.
     pub anybody_gives: bool,
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who

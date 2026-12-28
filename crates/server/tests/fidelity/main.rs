@@ -19,6 +19,7 @@ mod chests;
 mod clothing;
 mod club;
 mod commands;
+mod contracts;
 mod deals;
 mod door;
 mod estate;

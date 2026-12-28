@@ -18,6 +18,7 @@ mod aliases;
 mod bots;
 mod chests;
 mod commons;
+mod contracts;
 mod facts;
 mod finding;
 mod gauges;

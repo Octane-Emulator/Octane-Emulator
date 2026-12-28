@@ -3,8 +3,10 @@
 use std::sync::Arc;
 
 use crate::furniture::ItemId;
+use crate::furniture::wired::contract::{Draft, Outcome};
 use crate::furniture::wired::{Family, Form, Neighbour, Offer, Raffle};
 use crate::room::visitor::{Client, VisitId};
+use crate::room::wired::event::Who;
 use crate::room::wired::{Delivery, LinkWish, Loan, SharedNews};
 use crate::room::{Command, Room};
 
@@ -41,6 +43,13 @@ pub enum WiredCommand {
     ConnectLinks(i32, Vec<ItemId>),
     /// Something comes out of a Link.
     Deliver(Box<Delivery>),
+    /// Somebody's client opens its own window for a contract, and asks what is in there.
+    ShowContract(VisitId, ItemId),
+    /// Somebody changes a contract in that window.
+    SetContract(VisitId, Box<Draft>),
+    /// Something has come of a contract, or of what a box gives, or nothing has. This is whom triggers are to hear of it about,
+    /// if anybody.
+    Conclude(Option<Who>, ItemId, Outcome),
     /// Somebody has won something out of a box, which was set to this.
     CountPrize(ItemId, Box<Raffle>),
 }
@@ -72,6 +81,9 @@ impl<C: Client> Room<C> {
             WiredCommand::WishForLink(visit, link, wish) => self.wish_for_link(visit, link, wish),
             WiredCommand::ConnectLinks(owner, links) => self.connect_links(owner, links),
             WiredCommand::Deliver(delivery) => self.receive(&delivery),
+            WiredCommand::ShowContract(visit, contract) => self.show_contract(visit, contract),
+            WiredCommand::SetContract(visit, draft) => self.set_contract(visit, &draft),
+            WiredCommand::Conclude(who, item, outcome) => self.conclude(who, item, outcome),
         }
     }
 }

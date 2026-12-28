@@ -560,6 +560,7 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
             );
             format!("box {id} asks for a name{which}")
         }
+        9348 => format!("contract {} is to be set", body.read_i32().unwrap()),
         1924 => format!("horse {} looks otherwise", body.read_i32().unwrap()),
         9319 | 9322 | 9323 | 9327 | 9335 | 9337 | 9338 | 9346 => of_chest(header, body),
         other => of_gauges(other, body),

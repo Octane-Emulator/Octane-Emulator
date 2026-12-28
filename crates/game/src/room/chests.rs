@@ -9,13 +9,15 @@ use std::sync::Arc;
 
 use super::Room;
 use super::ledger::Entry;
+use super::pocket::Coming;
 use super::rights::Rights;
 use super::visitor::{Client, VisitId};
-use super::wired::{Sway, WiredPass};
+use super::wired::{Sway, Who, WiredPass};
 use crate::furniture::ItemId;
 use crate::furniture::chest::{
-    self, Alerts, Chest, Keeps, Lid, Lock, Plan, Refusal, Spot, Stowed, appearance,
+    self, Alerts, Chest, Keeps, Lid, Lock, Plan, Refusal, Sort, Spot, Stowed, Term, appearance,
 };
+use crate::furniture::wired::contract::Proposal;
 
 /// What somebody is told who may not look into a chest.
 const SHUT: &str = "wiredfurni.error.can_not_open_chest";
@@ -123,6 +125,229 @@ pub struct ChestGift {
     pub is_shown: bool,
     /// What gives it, and how much of it, for whoever reads what was done.
     pub about: String,
+    /// Why they get it.
+    pub why: Reason,
+    /// How many times they get what they would get once.
+    pub times: i32,
+    /// Whom triggers hear of it about, if anybody.
+    pub by: Option<Who>,
+    /// Whether triggers do not hear of it. If a contract says so, that is only so if nothing comes of it.
+    pub is_quiet: bool,
+    /// The owners of all chests it could have come out of, if a contract says so.
+    pub owners: Vec<i32>,
+    /// It is on its way until this is gone.
+    pub coming: Coming,
+}
+
+/// Somebody is to deal by a contract.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Invitation {
+    /// By what.
+    pub proposal: Proposal,
+    /// Who has set it off, if anybody. Triggers hear of it about them if it does not come to dealing.
+    pub by: Option<Who>,
+    /// Whether they do not hear of it then.
+    pub is_quiet: bool,
+}
+
+/// Why wired gives somebody something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reason {
+    /// An effect does so by itself.
+    Box(ItemId),
+    /// A contract says so, and asks for nothing.
+    Contract(ItemId),
+}
+
+impl Reason {
+    /// The effect or the contract.
+    #[must_use]
+    pub const fn item(self) -> ItemId {
+        match self {
+            Self::Box(id) | Self::Contract(id) => id,
+        }
+    }
+}
+
+/// How much of what is to come out of chests.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Due {
+    coins: i32,
+    furniture: Vec<(Sort, i32)>,
+}
+
+/// How many pieces that somebody would get are shown at most.
+const MOST_SHOWN: usize = 1_000;
+
+/// What of it has not been found yet.
+struct Missing {
+    coins: i32,
+    furniture: Vec<(Sort, i32)>,
+}
+
+impl Missing {
+    /// The place of what a piece would do for, among what is missing. If it is a poster, that one comes before any poster.
+    fn place(&self, stowed: &Stowed) -> Option<usize> {
+        let would_do =
+            |&(_, (sort, amount)): &(usize, &(Sort, i32))| *amount > 0 && stowed.is_of(sort);
+        let places = || self.furniture.iter().enumerate().filter(would_do);
+        let named = places().find(|(_, (sort, _))| !sort.poster.is_empty());
+        named.or_else(|| places().next()).map(|(place, _)| place)
+    }
+
+    /// Finds a piece, and says for what it would do.
+    fn find(&mut self, stowed: &Stowed) -> Option<usize> {
+        let place = self.place(stowed)?;
+        let (_, amount) = self.furniture.get_mut(place)?;
+        *amount = amount.saturating_sub(1);
+        Some(place)
+    }
+
+    fn is_all_there(&self) -> bool {
+        self.coins <= 0 && self.is_furniture_there()
+    }
+
+    fn is_furniture_there(&self) -> bool {
+        self.furniture.iter().all(|(_, amount)| *amount <= 0)
+    }
+}
+
+impl Due {
+    /// All of this together.
+    #[must_use]
+    pub fn of(terms: &[Term]) -> Self {
+        let mut due = Self::default();
+        for term in terms {
+            match term {
+                Term::Coins(amount) => due.coins = due.coins.saturating_add(*amount),
+                Term::Furniture(sort, amount) => {
+                    let mut known = due.furniture.iter_mut();
+                    match known.find(|(known, _)| known == sort) {
+                        Some((_, known)) => *known = known.saturating_add(*amount),
+                        None => due.furniture.push((sort.clone(), *amount)),
+                    }
+                }
+            }
+        }
+        due
+    }
+
+    /// All of it.
+    #[must_use]
+    pub fn terms(&self) -> Vec<Term> {
+        let coins = (self.coins > 0).then_some(Term::Coins(self.coins));
+        let furniture = self.furniture.iter();
+        let furniture = furniture.map(|(sort, amount)| Term::Furniture(sort.clone(), *amount));
+        coins.into_iter().chain(furniture).collect()
+    }
+
+    /// Whether there is nothing to come out.
+    #[must_use]
+    pub fn is_nothing(&self) -> bool {
+        self.missing().is_all_there()
+    }
+
+    /// How many coins.
+    #[must_use]
+    pub const fn coins(&self) -> i32 {
+        self.coins
+    }
+
+    fn missing(&self) -> Missing {
+        Missing {
+            coins: self.coins,
+            furniture: self.furniture.clone(),
+        }
+    }
+
+    /// Whether all of it is in some chests. By the time it is to come out it may not be any more.
+    #[must_use]
+    pub fn is_in<'a>(&self, chests: impl IntoIterator<Item = &'a Arc<Chest>>) -> bool {
+        let mut missing = self.missing();
+        for chest in chests {
+            let inside = chest.inside();
+            match chest.size.keeps {
+                Keeps::Coins => missing.coins = missing.coins.saturating_sub(inside.coins),
+                Keeps::Furniture => {
+                    for stowed in &inside.furniture {
+                        if missing.is_furniture_there() {
+                            break;
+                        }
+                        missing.find(stowed);
+                    }
+                }
+            }
+        }
+        missing.is_all_there()
+    }
+
+    /// The furniture that would come out of chests, in the order in which it is said what does, and only the first of it if there
+    /// is very much.
+    #[must_use]
+    pub fn preview<'a>(&self, chests: impl IntoIterator<Item = &'a Arc<Chest>>) -> Vec<Stowed> {
+        let mut missing = self.missing();
+        let mut shown = Vec::new();
+        for chest in chests {
+            for stowed in &chest.inside().furniture {
+                if missing.is_furniture_there() || shown.len() >= MOST_SHOWN {
+                    break;
+                }
+                if let Some(place) = missing.find(stowed) {
+                    shown.push((place, stowed.clone()));
+                }
+            }
+        }
+        shown.sort_by_key(|(place, _)| *place);
+        shown.into_iter().map(|(_, stowed)| stowed).collect()
+    }
+
+    /// Takes all of it out of chests, one after the other, beginning with what has been in each for longest. These are whose each
+    /// is. `None` if there is not enough, and then all of it stays in there.
+    #[must_use]
+    pub fn take_from(&self, chests: &[(Arc<Chest>, i32)]) -> Option<Vec<ChestShare>> {
+        // Others would find the chests empty while it is taken out in vain.
+        if !self.is_in(chests.iter().map(|(chest, _)| chest)) {
+            return None;
+        }
+        let mut missing = self.missing();
+        let mut shares = Vec::new();
+        for (chest, owner) in chests {
+            let (coins, furniture) = match chest.size.keeps {
+                Keeps::Coins => (chest.take_coins(missing.coins), Vec::new()),
+                Keeps::Furniture if missing.is_furniture_there() => continue,
+                Keeps::Furniture => {
+                    let is_wanted = |stowed: &Stowed| missing.find(stowed).is_some();
+                    (0, chest.take(usize::MAX, is_wanted))
+                }
+            };
+            missing.coins = missing.coins.saturating_sub(coins);
+            if coins > 0 || !furniture.is_empty() {
+                shares.push(ChestShare {
+                    chest: Arc::clone(chest),
+                    owner: *owner,
+                    coins,
+                    furniture,
+                    left: chest.amount(),
+                });
+            }
+        }
+        if missing.is_all_there() {
+            return Some(shares);
+        }
+        // Somebody has been faster.
+        for share in shares {
+            share.put_back();
+        }
+        None
+    }
+}
+
+impl ChestShare {
+    /// Puts it into the chest again.
+    pub fn put_back(&self) {
+        self.chest.put_coins(self.coins);
+        self.chest.put(self.furniture.iter().cloned());
+    }
 }
 
 /// What comes out of one chest.
@@ -540,6 +765,7 @@ impl<C: Client> Room<C> {
         chest.inside_mut().stands = Some(Spot {
             room: self.id.get(),
             owner: item.owner.id,
+            name: Arc::clone(&item.owner.name),
         });
         Some(Arc::clone(chest))
     }

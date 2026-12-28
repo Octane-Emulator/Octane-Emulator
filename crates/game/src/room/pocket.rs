@@ -1,7 +1,7 @@
 //! What somebody has with them, as far as a room asks for it.
 
 use std::collections::BTreeMap;
-use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use crate::furniture::wired::{Boon, is_same};
 
@@ -33,6 +33,50 @@ struct Kept {
     /// The badges they are being given, and those that are being taken from them.
     on_their_way: Vec<(String, Way)>,
     trading: Trading,
+    /// What they are dealing by, if they are.
+    deal: Option<Ongoing>,
+    /// How many gifts out of chests are on their way to them.
+    gifts: u8,
+}
+
+/// How many gifts out of chests somebody can have on their way. What gives them more, faster than the database can answer, does
+/// nothing.
+const MOST_GIFTS: u8 = 32;
+
+/// A gift out of chests on its way to somebody, until this and every copy of it is gone.
+#[derive(Debug, Clone)]
+pub struct Coming(Arc<OnItsWay>);
+
+/// What says that one is.
+#[derive(Debug)]
+struct OnItsWay(Arc<Pocket>);
+
+impl PartialEq for Coming {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Drop for OnItsWay {
+    fn drop(&mut self) {
+        let gifts = &mut self.0.kept_mut().gifts;
+        *gifts = gifts.saturating_sub(1);
+    }
+}
+
+/// What somebody is dealing by, or what they are putting into a chest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ongoing {
+    /// The number of the contract, or zero if there is none.
+    pub contract: i32,
+    /// Since when, in seconds since 1970.
+    pub since: i32,
+    /// Whether they may still offer something else, as they have not agreed.
+    pub is_open: bool,
+    /// Whether they can agree.
+    pub can_agree: bool,
+    /// How many times they would have it.
+    pub times: i32,
 }
 
 /// Whether somebody may trade.
@@ -142,6 +186,26 @@ impl Pocket {
     /// They have earned the right to trade, or have not and would have to.
     pub fn earn_trading(&self, is_earned: bool) {
         self.kept_mut().trading.is_earned = is_earned;
+    }
+
+    /// They are to get something out of chests. `None` if there is so much on its way that they get nothing more for now.
+    pub(super) fn expect_gift(self: &Arc<Self>) -> Option<Coming> {
+        let gifts = &mut self.kept_mut().gifts;
+        if *gifts >= MOST_GIFTS {
+            return None;
+        }
+        *gifts = gifts.saturating_add(1);
+        Some(Coming(Arc::new(OnItsWay(Arc::clone(self)))))
+    }
+
+    /// What they are dealing by.
+    pub fn deal(&self) -> Option<Ongoing> {
+        self.kept().deal
+    }
+
+    /// They are dealing by this now, or by nothing.
+    pub fn deal_by(&self, deal: Option<Ongoing>) {
+        self.kept_mut().deal = deal;
     }
 
     /// They have these badges now, and no others.

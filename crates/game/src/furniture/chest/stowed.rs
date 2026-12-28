@@ -57,6 +57,13 @@ impl Stowed {
             && (!self.is_wall || self.poster == other.poster)
     }
 
+    /// Whether it is of a sort. Any poster is of one that names none.
+    #[must_use]
+    pub fn is_of(&self, sort: &Sort) -> bool {
+        (self.is_wall, self.article) == (sort.is_wall, sort.article)
+            && (!self.is_wall || sort.poster.is_empty() || self.poster == sort.poster)
+    }
+
     /// What sort of thing it is.
     #[must_use]
     pub fn sort(&self) -> Sort {

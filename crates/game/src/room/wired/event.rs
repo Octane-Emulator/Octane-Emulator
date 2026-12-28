@@ -8,6 +8,7 @@ use super::variables::Varied;
 use super::variables::scopes::ScopeId;
 use super::wording::Glossary;
 use crate::furniture::ItemId;
+use crate::furniture::wired::contract::Outcome;
 use crate::room::bot::BotId;
 use crate::room::chat::Voice;
 use crate::room::pet::PetId;
@@ -48,13 +49,20 @@ pub(in crate::room) enum Cause {
     Message,
     /// A frame has.
     Frame,
+    /// Something has come of a deal.
+    Dealt,
+    /// Nothing has.
+    Undealt,
 }
 
 /// Somebody in the room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(in crate::room) enum Who {
+pub enum Who {
+    /// A visitor.
     Visitor(VisitId),
+    /// A bot.
     Bot(BotId),
+    /// A pet.
     Pet(PetId),
 }
 
@@ -78,6 +86,8 @@ pub(in crate::room) struct Event {
     pub(super) arrival: Option<Arc<Arrival>>,
     /// What has become of a variable, if that is what happened.
     pub(super) varied: Option<Varied>,
+    /// What has come of a deal, if that is what happened.
+    pub(super) outcome: Option<Outcome>,
     /// The variables of the stack that did it, if those it sets off have them too.
     pub(super) scope: Option<ScopeId>,
     /// What stands for some names in the messages of those it sets off, if a stack did it.
@@ -99,6 +109,7 @@ impl Event {
             signal: None,
             arrival: None,
             varied: None,
+            outcome: None,
             scope: None,
             glossary: Glossary::default(),
             is_by_wired: false,
@@ -143,6 +154,11 @@ impl Event {
             signal: Some(carried),
             ..Self::new(Cause::Signalled, who)
         }
+    }
+
+    /// Whether something has come of a deal, or nothing.
+    pub(super) const fn is_of_a_deal(&self) -> bool {
+        matches!(self.cause, Cause::Dealt | Cause::Undealt)
     }
 
     /// The same, as something that wired did.
