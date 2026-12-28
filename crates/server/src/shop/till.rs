@@ -11,6 +11,7 @@ use super::purchase::{
     Effect, ForumWay, Good, GuildMark, NewBadge, Order, Outcome, Receipt, Refusal, Way,
 };
 use crate::chat::shorten;
+use crate::furniture::StoredItem;
 use crate::pet::Fauna;
 use crate::purse::table::book_within;
 use crate::purse::{Booked, Booking, Currency, Verdict};
@@ -262,6 +263,34 @@ fn give_within(
         return impossible;
     }
     let contents = receipt.furniture.iter().map(|item| item.id).collect();
+    receipt.furniture = wrap(work, parcel, contents)?;
+    Ok(Outcome::Done(Box::new(receipt)))
+}
+
+/// Gives somebody a box with a copy of this in it, or with nothing but what the card says. Whose what is in it is
+/// comes out when it is opened.
+pub(crate) fn present(
+    conn: &mut Prepared<PooledConn>,
+    article: Option<i32>,
+    parcel: &Parcel,
+) -> Result<Vec<StoredItem>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let within = article.map(|article| {
+        let state = begun(&mut work, article, "")?;
+        write_item(&mut work, (NOBODY, article), &state, "0:0")
+    });
+    let within = within.transpose()?;
+    let given = wrap(&mut work, parcel, within.into_iter().collect())?;
+    work.commit()?;
+    Ok(given)
+}
+
+/// Puts these into a box for somebody.
+fn wrap(
+    work: &mut Work<'_>,
+    parcel: &Parcel,
+    contents: Vec<i32>,
+) -> Result<Vec<StoredItem>, StoreError> {
     let card = Gift {
         contents: Some(contents),
         ..parcel.card.clone()
@@ -274,8 +303,7 @@ fn give_within(
             shorten(&card.write(), LONGEST_STATE),
         ),
     )?);
-    receipt.furniture = furniture::table::one(work, parcel)?.into_iter().collect();
-    Ok(Outcome::Done(Box::new(receipt)))
+    Ok(furniture::table::one(work, parcel)?.into_iter().collect())
 }
 
 /// Who somebody is that is to get a gift: they themselves, whether they want nothing of `sender`, and
@@ -523,7 +551,6 @@ pub(crate) fn id_of<P: mysql::prelude::Protocol>(
     i32::try_from(id).unwrap_or_default()
 }
 
-/// Makes a copy of a piece for somebody, and says its number.
 /// Whether somebody may have furniture of a group they are in, which may be gone by now.
 fn may_have(work: &mut Work<'_>, user: i32, mark: GuildMark) -> Result<bool, StoreError> {
     let guild: Option<(i32, bool)> = work.exec_first(
@@ -547,6 +574,32 @@ fn mark_as_of(work: &mut Work<'_>, item: i32, mark: GuildMark) -> Result<(), Sto
     Ok(())
 }
 
+/// The state a new copy begins in: in the first colour it comes in, if it comes in any and nothing is said of it.
+fn begun(work: &mut Work<'_>, article: i32, state: &str) -> Result<String, StoreError> {
+    if !state.is_empty() {
+        return Ok(state.to_owned());
+    }
+    let coloured: Option<String> = work.exec_first(
+        "SELECT item_name FROM items_base WHERE id = ? AND interaction_type = 'recolorable'",
+        (article,),
+    )?;
+    Ok(coloured.map_or_else(String::new, |name| furniture::coloured(&name, "")))
+}
+
+/// Writes down a new copy of a piece, and says its number.
+fn write_item(
+    work: &mut Work<'_>,
+    (owner, article): (i32, i32),
+    state: &str,
+    limited: &str,
+) -> Result<i32, StoreError> {
+    Ok(id_of(&work.exec_iter(
+        "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, ?)",
+        (owner, article, shorten(state, LONGEST_STATE), limited),
+    )?))
+}
+
+/// Makes a copy of a piece for somebody, and says its number.
 fn furnish(
     work: &mut Work<'_>,
     (order, owner): (&Order, i32),
@@ -557,10 +610,8 @@ fn furnish(
         || "0:0".to_owned(),
         |edition| format!("{}:{}", edition.of, edition.number),
     );
-    let item = id_of(&work.exec_iter(
-        "INSERT INTO items (user_id, item_id, extra_data, limited_data) VALUES (?, ?, ?, ?)",
-        (owner, article, state, limited),
-    )?);
+    let state = begun(work, article, state)?;
+    let item = write_item(work, (owner, article), &state, &limited)?;
     if let Some(until) = order.rented_until {
         work.exec_drop("UPDATE items SET expires = ? WHERE id = ?", (until, item))?;
     }

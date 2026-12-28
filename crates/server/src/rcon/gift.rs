@@ -2,6 +2,7 @@
 
 use super::data::Data;
 use super::order::{Order, granted, is_plain};
+use super::thing::{self, Thing};
 use super::{RconCare, Reply};
 use crate::club::Club;
 use crate::soundboard::folder::{is_blank, strip};
@@ -85,6 +86,8 @@ pub enum Gift {
         /// How many seconds. -1 is all that is left.
         seconds: i32,
     },
+    /// Something for their inventory.
+    Thing(Thing),
 }
 
 fn badges(data: &mut Data<'_>) -> Result<Gift, Reply> {
@@ -136,7 +139,7 @@ fn track_points(data: &mut Data<'_>, most: i32) -> Result<Gift, Reply> {
 }
 
 /// Something with a name, if that is one.
-fn name(written: Option<String>) -> Option<Named> {
+pub(super) fn name(written: Option<String>) -> Option<Named> {
     let written = written.filter(|name| !is_blank(name))?;
     Some(Named::Name(strip(&written).to_owned()))
 }
@@ -255,7 +258,7 @@ pub(super) fn read(
         "givewheelspins" => amount(data, most.spins).map(Gift::Spins),
         "modifysubscription" => club(data),
         "progressachievement" => progress(data, most.progress),
-        _ => return None,
+        key => thing::read(key, data, care)?.map(Gift::Thing),
     };
     Some(gift.map(|gift| Order::Give { user, gift }))
 }

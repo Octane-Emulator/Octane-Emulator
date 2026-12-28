@@ -1,6 +1,6 @@
 //! What a website's gifts ask, in the database.
 
-use mysql::TxOpts;
+use mysql::{TxOpts, params};
 
 use super::bounty::{BountyRecords, Lent};
 use crate::account::table::add_settings;
@@ -8,8 +8,9 @@ use crate::achievement::Achievement;
 use crate::club::table::membership;
 use crate::club::{Club, Membership};
 use crate::effect::Owned;
-use crate::shop::NewBadge;
-use crate::shop::till;
+use crate::furniture::StoredItem;
+use crate::pet::Fauna;
+use crate::shop::{Good, NewBadge, Parcel, Receipt, till};
 use crate::store::{MySqlStore, StoreError};
 use crate::wheel::MOST_SPINS;
 
@@ -131,6 +132,41 @@ impl BountyRecords for MySqlStore {
              ON DUPLICATE KEY UPDATE tokens = LEAST(2147483647, tokens + VALUES(tokens))",
             (user, tokens),
         )?)
+    }
+
+    fn hand_goods(
+        &self,
+        user: i32,
+        goods: &[Good],
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        let mut conn = self.conn()?;
+        let mut work = conn.transaction(TxOpts::default())?;
+        let mut receipt = Receipt::default();
+        if !till::grant_within(&mut work, user, goods, fauna, (&mut receipt, now))? {
+            work.rollback()?;
+            return Ok(None);
+        }
+        work.commit()?;
+        Ok(Some(receipt))
+    }
+
+    fn kept(&self, user: i32) -> Result<(usize, usize), StoreError> {
+        let kept: Option<(usize, usize)> = self.conn()?.exec_first(
+            "SELECT (SELECT COUNT(*) FROM users_pets WHERE user_id = :user AND room_id = 0), \
+                 (SELECT COUNT(*) FROM bots WHERE user_id = :user AND room_id = 0)",
+            params! { user },
+        )?;
+        Ok(kept.unwrap_or_default())
+    }
+
+    fn send_present(
+        &self,
+        article: Option<i32>,
+        parcel: &Parcel,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        till::present(&mut self.conn()?, article, parcel)
     }
 
     fn lent_rank(&self, user: i32) -> Result<Option<Lent>, StoreError> {

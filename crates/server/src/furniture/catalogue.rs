@@ -14,6 +14,24 @@ use super::{Category, Make};
 /// Furniture that stands for money, which nobody sells for money.
 const MONEY_NAMES: [&str; 4] = ["CF_", "CFC_", "PF_", "DF_"];
 
+/// The behaviours of what is for pets.
+const FOR_PETS: [&str; 9] = [
+    "breeding_nest",
+    "monsterplant_seed",
+    "nest",
+    "obstacle",
+    "pet_drink",
+    "pet_food",
+    "pet_toy",
+    "pet_trampoline",
+    "pet_tree",
+];
+
+/// Whether what behaves like this is for pets.
+pub(super) fn is_for_pets(behaviour: &str) -> bool {
+    FOR_PETS.contains(&behaviour)
+}
+
 /// A piece of furniture as a hotel has it: what a room has to know of it, and what may be done with
 /// a copy of it outside one.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +58,8 @@ pub struct Article {
     pub is_giftable: bool,
     /// Whether it is made for a guild.
     pub is_of_a_guild: bool,
+    /// Whether it is something for pets.
+    pub is_for_pets: bool,
     /// What sort of thing it is.
     pub sort: Sort,
     /// What else there is to know of it, such as which poster it is.

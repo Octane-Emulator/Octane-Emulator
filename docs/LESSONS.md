@@ -91,11 +91,12 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
 - **Compare what other subjects made as well.** The packet of a badge had been in use for months with two of its levels swapped. No golden file had a badge
   that two people had, until that of polls. Where a number is looked up by ranges, a test names both ends of each.
 - **Look at everything in one query.** A test that opened a connection for each of nine tables after each of thousands of steps used up all ports of the machine, and
-  then every test failed with "server disconnected", not only that one. That passes after a minute.
+  then every test failed with "server disconnected", not only that one. That passes after a minute. The `Fixture` keeps its connection open since, for as many recordings as there are.
 - **Play a recording against the whole server.** For RCON the emulator got thousands of odd requests at a real database, and the hotel gets the same ones. That found what reading had missed five times over: what Java calls blank, a row
   that is written twice, somebody without settings who got another look all the same.
 - **Looking can change something.** To ask how often somebody can spin the wheel begins their new day. Asking that after giving spins to somebody who is away took their first day from them; the recording showed it. Before calling a
   function that only seems to read, see what it writes.
+- **What a new thing begins as is decided in one place.** In the emulator every new copy of a piece goes through `ItemManager.insertItem`, which also gives a piece that comes in colours its first one. Reading only what calls it does not show that.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

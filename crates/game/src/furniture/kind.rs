@@ -895,34 +895,45 @@ const VARIANTS: [(&str, &str); 1] = [("wf_act_move_group_step", "wf_act_move_fur
 impl Kind {
     /// The kind of a piece of furniture, by the name of its behaviour and what it is called itself.
     ///
-    /// A piece that is listed as `default` may be known by its public name, for wired, or by its
-    /// item name.
+    /// A piece that is listed as `default` may be known by its public name, for wired, or by either of its names.
     #[must_use]
     pub fn of(behaviour: &str, public_name: &str, item_name: &str) -> Self {
+        match Self::behaviour(behaviour, public_name, item_name).as_str() {
+            "" | "default" => PLAIN,
+            behaviour => Self::named(behaviour),
+        }
+    }
+
+    /// The name of the behaviour that a piece has, whatever it is listed with. See [`of`](Self::of).
+    #[must_use]
+    pub fn behaviour(behaviour: &str, public_name: &str, item_name: &str) -> String {
         let mut behaviour = behaviour.trim().to_ascii_lowercase();
         let item_name = item_name.trim().to_ascii_lowercase();
         if VARIANTS.contains(&(item_name.as_str(), behaviour.as_str())) {
             behaviour.clone_from(&item_name);
         }
         if !matches!(behaviour.as_str(), "" | "default") {
-            return Self::named(&behaviour);
+            return behaviour;
         }
 
         let public_name = public_name.trim().to_ascii_lowercase();
-        if public_name.starts_with("wf_") {
-            let kind = Self::named(&public_name);
-            if kind != PLAIN {
-                return kind;
-            }
+        if public_name.starts_with("wf_") && Self::named(&public_name) != PLAIN {
+            return public_name;
         }
 
-        let without_colour = item_name.split('*').next().unwrap_or_default();
-        [item_name.as_str(), without_colour]
+        let with_and_without_colour = |name: &'_ str| {
+            [
+                name.to_owned(),
+                name.split('*').next().unwrap_or_default().to_owned(),
+            ]
+        };
+        [&item_name, &public_name]
             .into_iter()
-            .flat_map(|name| BY_ITEM_NAME.iter().filter(move |(_, is_it)| is_it(name)))
-            .map(|(behaviour, _)| Self::named(behaviour))
+            .flat_map(|name| with_and_without_colour(name))
+            .flat_map(|name| BY_ITEM_NAME.iter().filter(move |(_, is_it)| is_it(&name)))
+            .map(|&(behaviour, _)| behaviour.to_owned())
             .next()
-            .unwrap_or(PLAIN)
+            .unwrap_or(behaviour)
     }
 
     /// Whether its state only says what it is busy with, or who is on it, and is worth nothing once the

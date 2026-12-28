@@ -116,7 +116,9 @@ impl Tables {
     ) -> Option<Gains> {
         let mut gains = Gains::default();
         gains.tokens = match way {
-            Way::Given(code) => self.cabinet.mint(user, code).into_iter().collect(),
+            Way::Given(code) | Way::Sent(code) => {
+                self.cabinet.mint(user, code).into_iter().collect()
+            }
             Way::Bought(code, booking) => {
                 let line = self.charge(Some(booking))?.pop()?;
                 gains

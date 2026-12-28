@@ -1,6 +1,7 @@
 //! What the settings say of RCON.
 
 use std::net::IpAddr;
+use std::ops::RangeInclusive;
 use std::time::Duration;
 
 use crate::house::Settings;
@@ -40,6 +41,8 @@ pub struct Most {
     pub temporary_rank: i32,
     /// How many seconds in a club.
     pub club: i32,
+    /// Copies of furniture.
+    pub furniture: i32,
 }
 
 /// What the settings say of it.
@@ -69,6 +72,10 @@ pub struct RconCare {
     pub most_score: i32,
     /// Where the pictures are that are shown large and are named without an address.
     pub popup_folder: String,
+    /// How long the name of a bot may be.
+    pub bot_name: usize,
+    /// How long the name of a pet may be.
+    pub pet_name: RangeInclusive<usize>,
 }
 
 /// The name of something that is asked, as it is told apart from others.
@@ -115,6 +122,7 @@ impl Most {
                 1,
                 31_536_000,
             ),
+            furniture: ceiling(settings, "rcon.givefurni.max_amount", 100),
         }
     }
 }
@@ -162,6 +170,10 @@ impl RconCare {
                 10_000,
             ),
             popup_folder: settings.text("hotel.epic_popup.folder", "notifications/"),
+            // There is room for no more where it is kept.
+            bot_name: settings.number("hotel.bot.max.namelength", 15).min(25),
+            pet_name: settings.number("hotel.pets.name.length.min", 3)
+                ..=settings.number("hotel.pets.name.length.max", 15),
         }
     }
 

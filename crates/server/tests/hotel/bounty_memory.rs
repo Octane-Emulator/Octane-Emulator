@@ -3,11 +3,47 @@
 use polaris_server::achievement::Achievement;
 use polaris_server::club::{Club, Membership};
 use polaris_server::effect::Owned;
+use polaris_server::furniture::StoredItem;
+use polaris_server::pet::Fauna;
+use polaris_server::purse::Currency;
 use polaris_server::rcon::bounty::{BountyRecords, Lent};
-use polaris_server::shop::NewBadge;
-use polaris_server::store::StoreError;
+use polaris_server::shop::{Good, NewBadge, Order, Outcome, Parcel, Receipt, Way};
+use polaris_server::store::{Store as _, StoreError};
 
 use crate::memory::Memory;
+
+fn plain_copy(article: i32) -> Good {
+    Good::Furniture {
+        article,
+        state: String::new(),
+        badge: None,
+        is_pair: false,
+        is_hopper: false,
+        guild: None,
+    }
+}
+
+fn free_order(user: i32, goods: &[Good], now: i64) -> Order {
+    Order {
+        user,
+        offer: 0,
+        name: String::new(),
+        amount: 1,
+        way: Way::Mixed,
+        goods: goods.to_vec(),
+        is_single: false,
+        credits: 0,
+        points: 0,
+        currency: Currency::CREDITS,
+        is_spared: (false, false),
+        is_free: true,
+        edition: None,
+        daily: None,
+        rented_until: None,
+        bubble: 0,
+        now,
+    }
+}
 
 impl Memory {
     /// Notes this down, and says whether it was not noted before.
@@ -84,6 +120,39 @@ impl BountyRecords for Memory {
 
     fn give_tokens(&self, user: i32, tokens: i32) -> Result<(), StoreError> {
         self.hand(user, &format!("{tokens} tokens")).map(drop)
+    }
+
+    fn hand_goods(
+        &self,
+        user: i32,
+        goods: &[Good],
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError> {
+        let order = free_order(user, goods, now);
+        let Outcome::Done(mut receipt) = self.buy(&order, fauna)? else {
+            return Ok(None);
+        };
+        receipt.paid.clear();
+        Ok(Some(*receipt))
+    }
+
+    fn kept(&self, user: i32) -> Result<(usize, usize), StoreError> {
+        let pets = self.pets_of(user, &Fauna::default())?;
+        Ok((pets.len(), self.bots_of(user)?.len()))
+    }
+
+    fn send_present(
+        &self,
+        article: Option<i32>,
+        parcel: &Parcel,
+    ) -> Result<Vec<StoredItem>, StoreError> {
+        let goods: Vec<Good> = article.map(plain_copy).into_iter().collect();
+        let order = free_order(parcel.to, &goods, 0);
+        let Outcome::Done(receipt) = self.give(&order, parcel, &Fauna::default())? else {
+            return Ok(Vec::new());
+        };
+        Ok(receipt.furniture)
     }
 
     fn lent_rank(&self, user: i32) -> Result<Option<Lent>, StoreError> {

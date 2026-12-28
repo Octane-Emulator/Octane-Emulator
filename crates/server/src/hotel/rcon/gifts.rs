@@ -26,10 +26,10 @@ use crate::wheel::day;
 const LONGEST_RANK: i32 = 31_536_000;
 
 /// What the database is asked for a website: something, or what the website is told instead.
-type Asked<T> = Result<Result<T, Reply>, StoreError>;
+pub(super) type Asked<T> = Result<Result<T, Reply>, StoreError>;
 
 /// All there is to somebody getting something: who, which desk it is for, and what is said if it fails.
-struct Parcel {
+pub(super) struct Parcel {
     by: Waiting,
     user: i32,
     key: u64,
@@ -43,6 +43,14 @@ impl Parcel {
             user,
             key: key(user),
             failure,
+        }
+    }
+
+    /// The same of something that can go from hand to hand.
+    pub(super) fn of_things(by: Waiting, user: i32, failure: &'static str) -> Self {
+        Self {
+            key: MOVABLES,
+            ..Self::new(by, user, failure)
         }
     }
 }
@@ -108,12 +116,13 @@ impl Hotel {
             Gift::Club { club, seconds, .. } => {
                 self.shorten_club_for(by, user, (club, seconds), now);
             }
+            Gift::Thing(thing) => self.give_thing(by, user, thing, now),
         }
     }
 
     /// Has the database give somebody something, if there is such a user. What there is to do for them in the hotel
     /// comes after that.
-    fn hand_from_site<T: Send + 'static>(
+    pub(super) fn hand_from_site<T: Send + 'static>(
         &self,
         parcel: Parcel,
         work: impl FnOnce(&dyn Store) -> Asked<T> + Send + 'static,
@@ -312,10 +321,8 @@ impl Hotel {
         let is_here = self.here(user).is_some();
         // Whoever comes in meanwhile is told of them once.
         let times = if is_here { count } else { 1 };
-        let mut parcel = Parcel::new(by, user, "failed to give effect");
-        parcel.key = MOVABLES;
         self.hand_from_site(
-            parcel,
+            Parcel::of_things(by, user, "failed to give effect"),
             move |store| store.give_effects(user, effect, count, is_here).map(Ok),
             move |hotel, owned, _| {
                 let Some(guest) = hotel.guest_called(user) else {

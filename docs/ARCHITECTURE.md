@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1244 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1254 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -801,7 +801,7 @@ somebody who claims the reward of one level gets those of all.
 What is found in the database, what comes of doing hundreds of these things after one another and all packets are held to the emulator's own classes, in both structures of the database. The rest was read from the Java and
 tested over a real connection.
 
-Not here yet: giving collectibles over RCON. Nobody has tried it in a real client.
+Nobody has tried it in a real client.
 
 ## The soundboard
 
@@ -879,9 +879,9 @@ sees it at once, and of whoever is not only the database is changed.
 
 What comes with an order is read as leniently as the emulator does it: a number may be a text and the other way round, and of several things that are wrong the one is said whose field comes first in the alphabet.
 
-These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `forwarduser`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givechatstyle`,
-`givecredits`, `giveeffect`, `givemarketplacetokens`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroomrights`, `givetemporaryrank`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `ignoreuser`,
-`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser` and `updateuser`.
+These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `forwarduser`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
+`givecredits`, `giveeffect`, `givefurni`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `ignoreuser`,
+`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `sendgift`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser` and `updateuser`.
 
 | | The emulator | Here |
 |---|---|---|
@@ -889,6 +889,8 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | `giveeffect` and `giveachievementscore` for somebody who is there | are written down when they leave | are written down at once |
 | `givewheelspins` for somebody who comes in while it is written down | tells their client | they see it when they go to the wheel |
 | `modifysubscription` with `BUILDERS_CLUB` for somebody who is there | tells their client how they stand | is only written down, as the builders' club is not here yet |
+| `givecollectible` when the token can be written down and what it stands for cannot | gives the token, and says `offline, item failed` | gives neither, and says that it failed |
+| `sendgift` when the box that is drawn is a piece that comes in colours | writes the colour over the present, which is lost | keeps the present |
 | `updateuser` with nothing (`null`) for a look | changes the rest and says that it failed | says that it failed, and has changed nothing |
 | `modticket` with more than the database holds | says that it is done, and the call is only there until the hotel closes | keeps as much as fits |
 | Somebody who connects and does not say anything whole | may stay | is let go after 30 seconds |
@@ -897,10 +899,12 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | A number that is taken as a text | stays as it was written | is written as short as it can be: `1e2` is `100.0` |
 | `RCON_HOST`, `RCON_PORT`, `RCON_ALLOWED` and `RCON_SECRET` of the environment | go before the settings | are not looked at |
 
-Over 4,000 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
+Over 6,000 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
 stood in for there. What people see who are in the hotel was read from the Java and tested over real connections, and so was how often somebody may ask.
 
-Not here yet: giving furniture, pets, bots, rooms, guilds and collectibles; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
+Furniture is given as plain single copies, whatever it is: a teleporter comes without the other one. That is how the emulator does it.
+
+Not here yet: giving rooms, places in a guild and promotions of a room; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
 same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale

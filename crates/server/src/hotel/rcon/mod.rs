@@ -4,6 +4,7 @@ mod gifts;
 mod people;
 mod rooms;
 mod telling;
+mod things;
 
 use polaris_net::ConnectionId;
 

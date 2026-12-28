@@ -219,6 +219,26 @@ async fn a_website_gives_people_what_the_emulator_gives_them() {
     assert!(count > 1800, "{count}");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "waits for the emulator's answers in golden/rcon_things.txt, which its owner uploads"]
+async fn a_website_gives_people_things_as_the_emulator_does() {
+    let Some(hotel) = Fixture::new() else { return };
+    let golden = golden("POLARIS_RCON_THINGS_GOLDEN", "rcon_things.txt");
+    for text in [
+        "error.cmd_gift.not_a_number",
+        "error.cmd_gift.not_found",
+        "error.cmd_gift.user_not_found",
+        "succes.cmd_gift",
+    ] {
+        hotel.run(&format!(
+            "INSERT INTO emulator_texts (`key`, `value`) \
+             VALUES ('commands.{text}', 'commands.{text} %username% %itemid% %itemname%')"
+        ));
+    }
+    let count = play(&hotel, &golden).await;
+    assert!(count > 1800, "{count}");
+}
+
 #[test]
 fn what_a_website_changes_is_written_down() {
     let Some(hotel) = Fixture::new() else { return };

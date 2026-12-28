@@ -428,11 +428,8 @@ impl Hotel {
         }
     }
 
-    /// Somebody has got a gift. If they are in the hotel they hear of it.
-    fn deliver(&mut self, parcel: &Parcel, gift: Vec<StoredItem>, now: Moment) {
-        let Some(&id) = self.connections.get(&parcel.to) else {
-            return;
-        };
+    /// Puts all of this with what somebody has, and tells them once.
+    pub(super) fn pocket(&mut self, id: ConnectionId, gift: Vec<StoredItem>, now: Moment) {
         let new: Vec<ItemId> = gift.iter().map(|item| ItemId::new(item.id)).collect();
         let items = self.catalogue.items(gift, now.seconds());
         self.studio.show(items.iter().map(|item| &item.definition));
@@ -443,6 +440,14 @@ impl Hotel {
             }
         }
         self.tell(id, furniture_packet::out_of_date());
+    }
+
+    /// Somebody has got a gift. If they are in the hotel they hear of it.
+    fn deliver(&mut self, parcel: &Parcel, gift: Vec<StoredItem>, now: Moment) {
+        let Some(&id) = self.connections.get(&parcel.to) else {
+            return;
+        };
+        self.pocket(id, gift, now);
         let text = if parcel.card.is_signed {
             let text = self
                 .texts

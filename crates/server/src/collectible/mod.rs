@@ -17,7 +17,7 @@ use crate::purse::{Booked, Booking, Currency};
 use crate::shop::Receipt;
 
 /// The longest code of a product or name of a set.
-const LONGEST_CODE: usize = 64;
+pub(crate) const LONGEST_CODE: usize = 64;
 /// How much of what somebody wears is told.
 const MOST_WORN: usize = 16;
 /// What an outfit is of when nothing says so.
@@ -699,6 +699,8 @@ pub enum Way {
     Box(i32, i32),
     /// Somebody is given one of this product by the staff.
     Given(String),
+    /// Somebody is given one of this product by the hotel's website.
+    Sent(String),
 }
 
 /// What somebody has come by.

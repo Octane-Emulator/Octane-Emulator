@@ -3,7 +3,9 @@
 use crate::achievement::Achievement;
 use crate::club::{Club, Membership};
 use crate::effect::Owned;
-use crate::shop::NewBadge;
+use crate::furniture::StoredItem;
+use crate::pet::Fauna;
+use crate::shop::{Good, NewBadge, Parcel, Receipt};
 use crate::store::StoreError;
 
 /// A rank somebody has for a while.
@@ -82,6 +84,37 @@ pub trait BountyRecords {
     ///
     /// [`StoreError`] when the database does not take it.
     fn give_tokens(&self, user: i32, tokens: i32) -> Result<(), StoreError>;
+
+    /// Gives somebody all of this, or nothing if there is something among it that cannot be made.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn hand_goods(
+        &self,
+        user: i32,
+        goods: &[Good],
+        fauna: &Fauna,
+        now: i64,
+    ) -> Result<Option<Receipt>, StoreError>;
+
+    /// How many pets and how many bots somebody has that are in no room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn kept(&self, user: i32) -> Result<(usize, usize), StoreError>;
+
+    /// Gives somebody a box with a copy of a piece of furniture in it, or with none. Gives back the box.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn send_present(
+        &self,
+        article: Option<i32>,
+        parcel: &Parcel,
+    ) -> Result<Vec<StoredItem>, StoreError>;
 
     /// The rank somebody has for a while, if that is so.
     ///

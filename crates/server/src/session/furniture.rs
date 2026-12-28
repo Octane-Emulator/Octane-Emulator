@@ -58,7 +58,7 @@ const COMMANDS: i32 = -1234;
 
 /// Whether something is a figure: parts of two or three letters and some numbers, with a point between each and the
 /// next.
-fn is_figure(text: &str) -> bool {
+pub(crate) fn is_figure(text: &str) -> bool {
     const LONGEST: usize = 512;
     let is_part = |part: &str| {
         let mut pieces = part.split('-');

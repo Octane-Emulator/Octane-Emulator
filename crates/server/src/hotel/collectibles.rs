@@ -24,7 +24,7 @@ use crate::store::{Store, StoreError};
 
 /// What somebody has come by, and what they have with that.
 #[derive(Debug)]
-struct Acquired {
+pub(super) struct Acquired {
     gains: Gains,
     /// Everything they have. `None` when the database does not say, which is no reason not to give them what is theirs.
     after: Option<Collector>,
@@ -81,7 +81,7 @@ fn price(user: i32, currency: Currency, amount: i32, reason: &str) -> Option<Boo
 }
 
 /// Gives somebody something, by a way that may not work.
-fn acquire(
+pub(super) fn acquire(
     store: &dyn Store,
     user: i32,
     way: &Way,
@@ -787,6 +787,18 @@ impl Hotel {
         });
     }
 
+    /// Somebody has this without having asked for it, and sees it in the editor of looks as well if it is one.
+    pub(super) fn has_been_given(&mut self, user: i32, acquired: Acquired, now: Moment) {
+        let looks = acquired.outfits.clone();
+        let tokens: Vec<i64> = acquired.gains.tokens.iter().map(|token| token.id).collect();
+        self.has_acquired(user, acquired, now);
+        let has_look = looks.iter().any(|look| tokens.contains(&look.token));
+        let id = self.connections.get(&user).copied();
+        if let Some(id) = id.filter(|_| has_look && self.house.collectibles.dresses()) {
+            self.tell(id, packet::outfits(&looks));
+        }
+    }
+
     /// Somebody of the staff hears what came of it.
     fn is_given(
         &mut self,
@@ -812,13 +824,8 @@ impl Hotel {
             );
             return self.notify(staff, text.replace("%product%", product));
         };
-        let looks = acquired.outfits.clone();
-        self.has_acquired(user, acquired, now);
-        let is_look = looks.iter().any(|look| look.token == token.id);
+        self.has_been_given(user, acquired, now);
         let id = self.connections.get(&user).copied();
-        if let Some(id) = id.filter(|_| is_look && self.house.collectibles.dresses()) {
-            self.tell(id, packet::outfits(&looks));
-        }
         let called = id.and_then(|id| self.guest(id));
         let called = called.map_or(name, |guest| guest.account.name.as_str());
         let text = self.texts.say(

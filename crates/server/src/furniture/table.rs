@@ -12,6 +12,7 @@ use polaris_game::furniture::{
 use polaris_game::{Definition, Item, ItemId, Lease};
 use polaris_persistence::Prepared;
 
+use super::catalogue::is_for_pets;
 use super::letting::{Hindrance, Let, Tenancy};
 use super::plants;
 use super::rental::{self, Extended, Extension};
@@ -489,6 +490,7 @@ fn article(
         is_stackable: row.flag("allow_inventory_stack")?,
         is_giftable: row.flag("allow_gift")?,
         is_of_a_guild: matches!(behaviour.as_str(), "guild_furni" | "guild_gate"),
+        is_for_pets: is_for_pets(&Kind::behaviour(&behaviour, &public_name, &name)),
         sort: Sort::of(&mount),
         effect: effect_on_men,
         effect_on_women,

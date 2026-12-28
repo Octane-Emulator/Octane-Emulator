@@ -179,6 +179,7 @@ pub fn article(id: i32) -> Article {
         is_stackable: true,
         is_giftable: true,
         is_of_a_guild: false,
+        is_for_pets: false,
         sort: crate::furniture::Sort::Floor,
         details: String::new(),
         effect: 0,

@@ -345,6 +345,7 @@ fn come_by(
     let one = |token: Option<Token>| token.into_iter().collect();
     Ok(match way {
         Way::Given(product) => one(mint(work, user, product, ("staff", now))?),
+        Way::Sent(product) => one(mint(work, user, product, ("rcon", now))?),
         Way::Bought(product, booking) => {
             let Some(paid) = pay(work, Some(booking))? else {
                 return Ok(Vec::new());
@@ -447,14 +448,7 @@ fn deliver(
             if known.is_none() {
                 return Ok(());
             }
-            Good::Furniture {
-                article,
-                state: String::new(),
-                badge: None,
-                is_pair: false,
-                is_hopper: false,
-                guild: None,
-            }
+            Good::piece(article, String::new())
         }
         (kind::EFFECT | kind::WALL | kind::FLOOR | kind::CLOTHING, None) => {
             tracing::warn!(product = token.product, thing, "a collectible is no number");

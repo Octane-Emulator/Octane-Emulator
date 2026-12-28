@@ -60,6 +60,7 @@ pub use estate::EstateRequest;
 pub use forums::ForumRequest;
 pub use friends::FriendRequest;
 pub use furniture::FurnitureRequest;
+pub(crate) use furniture::is_figure;
 pub use guilds::GuildRequest;
 pub use horses::HorseRequest;
 pub use housekeeping::{HousekeepingRequest, RoomWish};

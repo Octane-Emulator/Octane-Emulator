@@ -11,6 +11,7 @@ mod account;
 mod achievement_memory;
 mod achievements;
 mod adorning;
+mod bestowal;
 mod bots;
 mod bounty;
 mod bounty_memory;

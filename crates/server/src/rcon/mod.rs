@@ -23,6 +23,7 @@ pub mod order;
 pub mod packet;
 pub mod records;
 mod table;
+pub mod thing;
 
 use serde::Serialize;
 use tokio::sync::oneshot::Sender;
