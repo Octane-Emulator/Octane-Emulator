@@ -82,37 +82,42 @@ impl<C: Client> Room<C> {
     }
 
     /// Changes the number of something that is there by itself, and has whatever comes of that come of it. Not
-    /// all of them can be changed.
+    /// all of them can be changed. It says whether this one could.
     pub(in crate::room::wired::variables) fn set_fact(
         &mut self,
         of: Target,
         name: &str,
         number: i32,
         manner: &Manner,
-    ) {
+    ) -> bool {
         match of {
             Target::Lasting(Keeper::Piece(id)) => {
                 let before = self.fact_of_piece(id, name);
-                if self.has_piece_fact(id, name) && self.set_piece_fact(id, name, number, manner) {
+                let is_done =
+                    self.has_piece_fact(id, name) && self.set_piece_fact(id, name, number, manner);
+                if is_done {
                     let after = self.fact_of_piece(id, name);
                     self.tell_of_fact(None, Some(id), name, before, after);
                 }
+                is_done
             }
             Target::Lasting(keeper @ Keeper::Somebody(_)) => {
                 let Some(who) = self.who_is(keeper) else {
-                    return;
+                    return false;
                 };
                 if self.puts_off(who, name, number, manner) {
-                    return;
+                    return true;
                 }
                 let before = self.fact_of_somebody(who, name);
-                if self.set_somebody_fact(who, name, number, manner) {
+                let is_done = self.set_somebody_fact(who, name, number, manner);
+                if is_done {
                     let after = self.fact_of_somebody(who, name);
                     self.tell_of_fact(Some(who), None, name, before, after);
                 }
+                is_done
             }
             // No game is played here yet whose scores these could be.
-            Target::Lasting(Keeper::Room) | Target::Occasion => {}
+            Target::Lasting(Keeper::Room) | Target::Occasion => false,
         }
     }
 
@@ -292,6 +297,9 @@ impl<C: Client> Room<C> {
             return false;
         };
         let is_only_raised = to == at && rotation == facing && !is_as_high(z, piece.z);
+        if manner.is_by_itself && !is_only_raised && !self.is_clear(manner, &piece, to, rotation) {
+            return false;
+        }
         let step = Move {
             to,
             rotation,

@@ -53,6 +53,8 @@ pub struct WiredCare {
     pub links: LinkRules,
     /// How many networks of Links somebody may have.
     pub networks: usize,
+    /// How many boxes of a room may show what variables are beside whoever has them.
+    pub gauges: usize,
     /// Whether whoever runs the group of a room may set its boxes, where the owner has not said who
     /// may.
     pub group_admins: bool,

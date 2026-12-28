@@ -1,5 +1,7 @@
 //! Reading a form somebody has filled in to set a box.
 
+mod alias;
+mod gauge;
 mod link;
 mod selector;
 mod shared;
@@ -192,6 +194,12 @@ pub enum Fault {
     ReferredTwice,
     /// The text of another room that was chosen is not there.
     NoNotice,
+    /// The variable that was chosen only goes by one more name itself.
+    EchoOfEcho,
+    /// It only stands for something while a stack goes off, and the box goes by it all the time.
+    NotOutOfStacks,
+    /// What a gauge goes to is no more than what it goes from.
+    Range,
     /// What was typed describes a variable in a way nobody can make out.
     Description,
     /// No table can be laid out like that.
@@ -271,6 +279,11 @@ impl Fault {
             Self::TooManyLasting => "wiredfurni.error.variables.permanent_limit".to_owned(),
             Self::NotShared => "wiredfurni.error.variables.reference.valid".to_owned(),
             Self::ReferredTwice => "wiredfurni.error.variables.reference.already_exists".to_owned(),
+            Self::EchoOfEcho => "wiredfurni.error.echo.self_reference".to_owned(),
+            Self::NotOutOfStacks => {
+                "wiredfurni.error.variables.requires_execution_context".to_owned()
+            }
+            Self::Range => "wiredfurni.params.variablefx.validation.range".to_owned(),
             Self::NoNotice => "Pick a placeholder that another of your rooms shares.".to_owned(),
             Self::Description => "Invalid variable definition metadata.".to_owned(),
             Self::Layout(fault) => fault.text(),
@@ -377,6 +390,8 @@ impl Form {
             BoxKind::Selector(kind) => reading.selector(kind, terms).map(Setup::Selector),
             BoxKind::Maker(holder) => reading.maker(holder, before, terms).map(Setup::Maker),
             BoxKind::Reference => reading.reference(terms).map(Setup::Reference),
+            BoxKind::Echo => reading.echo(terms).map(Setup::Echo),
+            BoxKind::Pointer => reading.pointer(terms).map(Setup::Pointer),
         }
     }
 
@@ -1107,6 +1122,7 @@ impl Reading<'_> {
             ExtraKind::Notice => Extra::Notice(self.notice(terms)?),
             ExtraKind::Share => Extra::Share(self.ticks()),
             ExtraKind::Import => Extra::Import(self.ticks()),
+            ExtraKind::Gauge(kind) => Extra::Gauge(Box::new(self.gauge(kind, before, terms)?)),
             ExtraKind::Catch => Extra::Catch(self.catcher(terms)?),
             ExtraKind::Bookmark => Extra::Bookmark(Box::new(self.bookmark(terms)?)),
             ExtraKind::Captions => Extra::Captions(self.captions(terms)?),

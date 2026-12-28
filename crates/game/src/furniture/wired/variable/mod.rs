@@ -7,11 +7,14 @@
 //! Extras that lie with the box say more about it: what its numbers [are called](Captions), and which
 //! variables are [worked out](part) of it.
 //!
+//! Other boxes have a variable go by [one more name](Echo), or have a name stand for [whichever](Pointer) is called for.
+//!
 //! One has three names. It is stored as `custom:` and the box that makes it, or as `internal:` and what it
 //! is called, if it is there by itself. The client has a number for most of the latter, and otherwise says
 //! whose it is first, as in `furni:12` or `user:@name`.
 
 mod age;
+mod alias;
 mod built_in;
 mod calendar;
 mod captions;
@@ -33,16 +36,18 @@ use super::table::is_marked;
 use crate::furniture::ItemId;
 
 pub use age::{Age, Unit};
+pub use alias::{Echo, Pointer};
 pub use calendar::{Calendar, Occasion};
 pub(super) use captions::HARD_SPACE;
 pub use captions::{Captions, Naming};
 pub use choice::{Having, Rank, Ranking};
 pub use described::Described;
+pub(crate) use levels::Standing;
 pub use levels::{Ladder, Levels, Rise};
 pub use listed::Listed;
 pub use maker::{Lasting, Maker, NameFault};
 pub use operation::{Hunt, Operation, Order};
-pub(crate) use part::{Part, PartId, Trimmings};
+pub(crate) use part::{Part, PartId, Trimmings, setups_beside};
 pub use subject::{Operand, Subject};
 pub use watch::{Moments, Origins, VariableWatch};
 

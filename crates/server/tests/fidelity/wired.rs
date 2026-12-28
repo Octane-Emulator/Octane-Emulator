@@ -7,8 +7,9 @@
 //! people, `wired_made.txt` for what makes variables and does something with them, `wired_chosen.txt` for
 //! what finds something by a variable or leaves the first of it, and `wired_worded.txt` for what has to do
 //! with messages and says more about variables, `wired_linked.txt` for what sends something through Links,
-//! `wired_shared.txt` for what is about more than one room, or all of it, and `wired_tables.txt` for all that has to do
-//! with variables that are whole tables. A `:` is followed by what a client is shown of
+//! `wired_shared.txt` for what is about more than one room, or all of it, `wired_tables.txt` for all that has to do
+//! with variables that are whole tables, and `wired_aliases.txt` for variables that go by another name and for what shows
+//! them beside whoever has them. A `:` is followed by what a client is shown of
 //! a box, a `=` by the text it is written down as, a `<` by one it is read from, a `>` by a form somebody sends in for it
 //! and a `*` by the answer. `again` is another box of the same kind. `lies` is a box in the room, with its square and its
 //! text, and `look` has the number of one that a client is shown then, and what has the variable it makes. `near` is
@@ -44,6 +45,7 @@ const WORDS: &str = include_str!("../golden/wired_worded.txt");
 const LINKS: &str = include_str!("../golden/wired_linked.txt");
 const COMMON: &str = include_str!("../golden/wired_shared.txt");
 const TABLES: &str = include_str!("../golden/wired_tables.txt");
+const ALIASES: &str = include_str!("../golden/wired_aliases.txt");
 
 /// What another box in the room is set to, for those that count who sends them something.
 const SENDER: &str = r#"{"itemIds":[111],"antennaSource":111}"#;
@@ -464,7 +466,10 @@ impl Bench {
             let care = &self.house.wired;
             care.word(&mut form, &self.author, &self.editor, 100, 0);
             let terms = Terms::new(self.limits, true);
-            let terms = terms.beside(self.boxes.values()).knowing(self.known());
+            let own = self.shown.item.id;
+            let boxes = self.boxes.iter().map(|(&id, setup)| (id, setup));
+            let terms = terms.beside(own, boxes.chain([(own, &self.setup)]));
+            let terms = terms.knowing(self.known());
             let stacked = self.arrangement.at(self.shown.position);
             let stacked = stacked.filter_map(|item| self.boxes.get(&item.item.id));
             let terms = terms.stacked_with(stacked).holding(self.holdings);
@@ -705,6 +710,11 @@ fn boxes_about_messages_and_more_of_variables_are_too() {
 #[test]
 fn boxes_about_tables_are_too() {
     replay(TABLES);
+}
+
+#[test]
+fn boxes_about_other_names_and_gauges_are_too() {
+    replay(ALIASES);
 }
 
 fn replay(golden: &'static str) {

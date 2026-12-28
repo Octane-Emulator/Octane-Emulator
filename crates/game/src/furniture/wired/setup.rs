@@ -5,6 +5,7 @@
 
 use super::catching::Catcher;
 use super::flight::{Curve, Throw};
+use super::gauge::Gauge;
 use super::kind::{BoxKind, CheckKind, EffectKind, ExtraKind, TriggerKind};
 use super::link::{Frame, Intake, Letter, Speaker};
 use super::path::{Detour, Heading, Turn};
@@ -15,8 +16,8 @@ use super::signal::{Listening, Signal};
 use super::source::{FurniSource, Picks, Reach, Source, UserSource};
 use super::table::{Bookmark, Survey, Upkeep};
 use super::variable::{
-    Age, Calendar, Captions, Holder, Levels, Maker, Operand, Operation, Order, Ranking, Subject,
-    VariableWatch,
+    Age, Calendar, Captions, Echo, Holder, Levels, Maker, Operand, Operation, Order, Pointer,
+    Ranking, Subject, VariableWatch,
 };
 use super::wording::{Insert, Written};
 use crate::floor::Direction;
@@ -39,6 +40,10 @@ pub enum Setup {
     Maker(Maker),
     /// A box that has a variable of another room be one of this.
     Reference(Reference),
+    /// A box that has a variable go by one more name.
+    Echo(Echo),
+    /// A box that stands for whichever variable is called for.
+    Pointer(Pointer),
 }
 
 /// What a trigger waits for.
@@ -921,6 +926,8 @@ pub enum Extra {
     Share(Ticks),
     /// What lies with a variable in its own room counts here as well.
     Import(Ticks),
+    /// What the variable is that lies with it is drawn beside whoever has it.
+    Gauge(Box<Gauge>),
 }
 
 /// What furniture that is moved goes through, and what stops it.
@@ -1041,6 +1048,8 @@ impl Setup {
             }),
             BoxKind::Maker(holder) => Self::Maker(Maker::fresh(holder)),
             BoxKind::Reference => Self::Reference(Reference::unset()),
+            BoxKind::Echo => Self::Echo(Echo::unset()),
+            BoxKind::Pointer => Self::Pointer(Pointer::unset()),
         }
     }
 
@@ -1058,6 +1067,8 @@ impl Setup {
             Self::Selector(selector) => BoxKind::Selector(selector.seeks.kind()),
             Self::Maker(maker) => BoxKind::Maker(maker.of),
             Self::Reference(_) => BoxKind::Reference,
+            Self::Echo(_) => BoxKind::Echo,
+            Self::Pointer(_) => BoxKind::Pointer,
         }
     }
 
@@ -1109,7 +1120,7 @@ impl Setup {
                 _ => false,
             },
             Self::Selector(selector) => selector.seeks.picks().is_some_and(has),
-            Self::Maker(_) | Self::Reference(_) => false,
+            Self::Maker(_) | Self::Reference(_) | Self::Echo(_) | Self::Pointer(_) => false,
         }
     }
 
@@ -1174,7 +1185,7 @@ impl Setup {
                     drop_from(picks);
                 }
             }
-            Self::Maker(_) | Self::Reference(_) => {}
+            Self::Maker(_) | Self::Reference(_) | Self::Echo(_) | Self::Pointer(_) => {}
         }
     }
 }
@@ -1730,6 +1741,7 @@ impl Extra {
             ExtraKind::Notice => Self::Notice(Notice::default()),
             ExtraKind::Share => Self::Share(Ticks::default()),
             ExtraKind::Import => Self::Import(Ticks::default()),
+            ExtraKind::Gauge(kind) => Self::Gauge(Box::new(Gauge::unset(kind))),
         }
     }
 
@@ -1766,6 +1778,7 @@ impl Extra {
             Self::Notice(_) => ExtraKind::Notice,
             Self::Share(_) => ExtraKind::Share,
             Self::Import(_) => ExtraKind::Import,
+            Self::Gauge(gauge) => ExtraKind::Gauge(gauge.kind),
         }
     }
 

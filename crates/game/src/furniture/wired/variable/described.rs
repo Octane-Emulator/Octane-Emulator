@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use super::part::Trimmings;
-use super::{Captions, Holder, Maker, Naming};
+use super::{Captions, Echo, Holder, Maker, Naming, Variable};
 use crate::furniture::wired::setup::Setup;
 use crate::furniture::wired::shared::{Offered, Offers, Reference};
 use crate::furniture::wired::table::Layout;
@@ -18,6 +18,32 @@ pub(super) enum Origin {
     Read,
     /// It is worked out of another.
     WorkedOut,
+    /// A box that has it stand for whichever is called for while a stack goes off.
+    Pointed,
+}
+
+/// What a variable that an echo stands for is like.
+#[derive(Debug, Clone, Copy)]
+struct Echoed {
+    has_number: bool,
+    is_fixed: bool,
+}
+
+impl Echoed {
+    /// What is known of one that is not there any more: it is taken for a number.
+    const MISSING: Self = Self {
+        has_number: true,
+        is_fixed: true,
+    };
+
+    /// One that is there by itself, if it can be asked for.
+    fn built_in(holder: Holder, name: &str) -> Option<Self> {
+        let is_set = matches!(holder, Holder::User | Holder::Furni) && holder.can_set(name);
+        holder.can_be_asked_for(name).then_some(Self {
+            is_fixed: !is_set,
+            ..Self::MISSING
+        })
+    }
 }
 
 /// A variable that a box makes, or that is worked out of such a one, with all that the boxes of the room say
@@ -33,6 +59,8 @@ pub struct Described<'a> {
     /// Whether that can be set.
     pub(super) is_set: bool,
     pub(super) origin: Origin,
+    /// Whether it is another by one more name.
+    pub(super) is_echo: bool,
     /// What its numbers are called.
     pub(super) naming: Naming<'a>,
     /// How it is laid out, if it is a table, and all that say what its numbers are called.
@@ -83,6 +111,20 @@ impl<'a> Described<'a> {
             .is_some_and(|table| Naming::in_column(captions, table, column).is_there())
     }
 
+    /// Whether it stands for others while a stack goes off, and for nothing otherwise.
+    pub(in crate::furniture::wired) const fn is_pointer(&self) -> bool {
+        matches!(self.origin, Origin::Pointed)
+    }
+
+    /// Whether nothing can be done with it but read it.
+    pub(super) const fn is_fixed(&self) -> bool {
+        match self.origin {
+            Origin::Written | Origin::Pointed => false,
+            Origin::Read => true,
+            Origin::WorkedOut => !self.is_set,
+        }
+    }
+
     /// Something of a row that is marked for stacks that go off, by what a client calls it. It is no box that makes it,
     /// and it has a number below zero.
     pub(crate) const fn marked(number: i32, name: String, is_set: bool) -> Self {
@@ -98,6 +140,7 @@ impl<'a> Described<'a> {
             } else {
                 Origin::Read
             },
+            is_echo: false,
             naming: Naming::NONE,
             table: None,
             captions: Vec::new(),
@@ -109,14 +152,19 @@ impl<'a> Described<'a> {
         self.has_number
     }
 
+    /// Whether it is neither worked out of another nor another by one more name.
+    pub(in crate::furniture::wired) const fn is_its_own(&self) -> bool {
+        !self.is_worked_out() && !self.is_pointer() && !self.is_echo
+    }
+
     /// Whether it is worked out of another.
-    pub(in crate::furniture::wired) const fn is_worked_out(&self) -> bool {
+    pub(super) const fn is_worked_out(&self) -> bool {
         matches!(self.origin, Origin::WorkedOut)
     }
 
     /// Whether its numbers are called something.
     pub(in crate::furniture::wired) const fn has_names(&self) -> bool {
-        self.has_number && self.naming.is_there()
+        self.has_number && !self.is_pointer() && self.naming.is_there()
     }
 
     /// The one a box makes, `naming` being what its numbers are called.
@@ -133,6 +181,7 @@ impl<'a> Described<'a> {
             has_number: maker.has_value,
             is_set: maker.has_value,
             origin: Origin::Written,
+            is_echo: false,
             naming,
             table: maker.table.as_deref(),
             captions: Vec::new(),
@@ -169,6 +218,13 @@ impl<'a> Described<'a> {
         if !maker.is_named() {
             return Vec::new();
         }
+        if matches!(setup, Setup::Pointer(_)) {
+            return vec![Self {
+                origin: Origin::Pointed,
+                availability: 0,
+                ..Self::made(id, maker, trimmings.naming)
+            }];
+        }
         let parts = trimmings.parts(id, maker.of, maker.has_value, &maker.name);
         let parts = parts.into_iter().map(|(id, part, name)| Self {
             id,
@@ -178,6 +234,7 @@ impl<'a> Described<'a> {
             has_number: !part.is_a_sign(),
             is_set: part.can_be_set() && !is_read_only,
             origin: Origin::WorkedOut,
+            is_echo: false,
             naming: Naming::default(),
             table: None,
             captions: Vec::new(),
@@ -199,6 +256,35 @@ impl<'a> Described<'a> {
         std::iter::once(made).chain(parts).collect()
     }
 
+    /// An echo of something. Nothing is worked out of it.
+    fn echo((id, echo, naming): (ItemId, &'a Echo, Naming<'a>), there: Echoed) -> Self {
+        Self {
+            has_number: there.has_number,
+            is_set: there.has_number && !there.is_fixed,
+            origin: if there.is_fixed {
+                Origin::Read
+            } else {
+                Origin::Written
+            },
+            is_echo: true,
+            ..Self::made(id, &echo.made, naming)
+        }
+    }
+
+    /// The variable an echo stands for, if it is known by now.
+    fn echoed(echo: &Echo, all: &[Self]) -> Option<Echoed> {
+        let holder = echo.made.of;
+        let id = match echo.of.as_ref()? {
+            Variable::BuiltIn(name) => return Echoed::built_in(holder, name),
+            Variable::Made(id) => *id,
+        };
+        let there = all.iter().find(|known| known.is(id, holder))?;
+        Some(Echoed {
+            has_number: there.has_number,
+            is_fixed: there.is_fixed(),
+        })
+    }
+
     /// All that some boxes make, `offers` being what other rooms offer and `setup` what any box in the room is set to.
     pub fn all(
         boxes: impl IntoIterator<Item = ItemId>,
@@ -206,14 +292,38 @@ impl<'a> Described<'a> {
         offers: &'a Offers,
         setup: impl Fn(ItemId) -> Option<&'a Setup>,
     ) -> Vec<Self> {
-        let described = boxes.into_iter().flat_map(|id| {
+        let (mut all, mut echoes) = (Vec::new(), Vec::new());
+        for id in boxes {
             let own = setup(id).filter(|setup| setup.made().is_some());
             let (Some(own), Some(lies)) = (own, arrangement.floor_item(id)) else {
-                return Vec::new();
+                continue;
             };
             let trimmings = Trimmings::beside(lies, arrangement, offers, &setup);
-            Self::of(id, own, trimmings)
-        });
-        described.collect()
+            match own {
+                Setup::Echo(echo) if echo.made.is_named() => {
+                    echoes.push((id, echo, trimmings.naming));
+                }
+                _ => all.extend(Self::of(id, own, trimmings)),
+            }
+        }
+        // An echo may stand for another that comes after it.
+        loop {
+            let before = echoes.len();
+            let (mut found, mut others) = (Vec::new(), Vec::new());
+            for echo in echoes {
+                match Self::echoed(echo.1, &all) {
+                    Some(there) => found.push(Self::echo(echo, there)),
+                    None => others.push(echo),
+                }
+            }
+            all.extend(found);
+            echoes = others;
+            if echoes.len() == before {
+                break;
+            }
+        }
+        let lost = echoes.into_iter();
+        all.extend(lost.map(|echo| Self::echo(echo, Echoed::MISSING)));
+        all
     }
 }

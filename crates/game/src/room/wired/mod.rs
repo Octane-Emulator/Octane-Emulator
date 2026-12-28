@@ -51,6 +51,7 @@ mod effects;
 mod event;
 mod following;
 mod freezing;
+mod gauges;
 mod gravity;
 mod links;
 mod memory;
@@ -82,6 +83,7 @@ use clock::Clock;
 pub use command::WiredCommand;
 pub(super) use event::{Cause, Event, Who};
 use following::Follower;
+use gauges::Gauges;
 use gravity::Gravity;
 use jiff::tz::TimeZone;
 use links::Links;
@@ -130,6 +132,8 @@ pub struct WiredRules {
     pub zone: TimeZone,
     /// How much may go through its Links.
     pub links: LinkRules,
+    /// How many extras may show what variables are beside whoever has them.
+    pub gauges: usize,
 }
 
 impl Default for WiredRules {
@@ -140,6 +144,7 @@ impl Default for WiredRules {
             owner_unkickable: "I'm the room owner".to_owned(),
             zone: TimeZone::UTC,
             links: LinkRules::default(),
+            gauges: gauges::USUAL_MOST,
         }
     }
 }
@@ -318,6 +323,7 @@ pub(super) struct Wired {
     /// How many things are being seen to in the middle of one another.
     nesting: u32,
     gravity: Gravity,
+    gauges: Gauges,
     /// Where people are to be once the effects are done that say so.
     strides: Strides,
 }
@@ -357,6 +363,7 @@ impl Wired {
             folds: Vec::new(),
             nesting: 0,
             gravity: Gravity::default(),
+            gauges: Gauges::default(),
             strides: Strides::default(),
         }
     }
@@ -442,6 +449,7 @@ impl Wired {
         self.settings = self.settings.wrapping_add(1);
         self.stop_listening(id);
         self.stop_referring(id);
+        self.gauges.note(id, &setup);
         if let Setup::Reference(reference) = &setup {
             self.commons.refer(id, reference);
         }
@@ -481,6 +489,7 @@ impl Wired {
         self.stop_referring(id);
         self.boxes.remove(&id);
         self.gravity.let_go(id);
+        self.gauges.forget(id);
         self.stop_listening(id);
         self.followers
             .retain(|follower| follower.item != id && follower.effect != id);
@@ -697,6 +706,11 @@ impl<C: Client> Room<C> {
 
     /// Lets some cycles go by: what has waited happens, and triggers go off that wait for a time.
     pub(super) fn run_wired(&mut self, cycles: u32) {
+        self.run_pulses(cycles);
+        self.show_gauges();
+    }
+
+    fn run_pulses(&mut self, cycles: u32) {
         let pulses = self.wired.clock.advance(cycles);
         self.wired.deafened.clear();
         let is_stopped = self.rules(Rule::WiredStop);

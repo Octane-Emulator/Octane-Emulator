@@ -1,11 +1,13 @@
 //! What a form goes by that is not on it.
 
+use std::collections::BTreeSet;
+
 use super::{Fault, FormLimits, Holdings};
 use crate::furniture::ItemId;
 use crate::furniture::wired::setup::{Extra, Setup};
 use crate::furniture::wired::shared::{Neighbour, Reference, SharedId};
 use crate::furniture::wired::table::Layout;
-use crate::furniture::wired::variable::{Described, Holder, Maker, Subject, Variable};
+use crate::furniture::wired::variable::{Described, Holder, Maker, Naming, Subject, Variable};
 
 /// What holds for somebody who sets a box in a room.
 #[derive(Debug, Clone, Default)]
@@ -16,8 +18,14 @@ pub struct Terms<'a> {
     may_give_rights: bool,
     /// The other boxes that make variables, and what those are.
     makers: Vec<&'a Maker>,
+    /// What the variables of all other boxes are called, whoever makes them.
+    names: Vec<&'a str>,
     /// Those that have a variable of another room be one of this.
     references: Vec<&'a Reference>,
+    /// Those that have a variable go by one more name, and those that stand for whichever is called for. The box itself is
+    /// among them if it is one.
+    echoes: BTreeSet<ItemId>,
+    pointers: BTreeSet<ItemId>,
     /// What the other rooms of the owner offer. It is only known for forms that go by that.
     pub(super) neighbours: &'a [Neighbour],
     /// The variables there are in the room.
@@ -36,7 +44,10 @@ impl<'a> Terms<'a> {
             limits,
             may_give_rights,
             makers: Vec::new(),
+            names: Vec::new(),
             references: Vec::new(),
+            echoes: BTreeSet::new(),
+            pointers: BTreeSet::new(),
             neighbours: &[],
             known: Vec::new(),
             stacked: Vec::new(),
@@ -44,22 +55,74 @@ impl<'a> Terms<'a> {
         }
     }
 
-    /// The same with what the other boxes of the room are set to.
+    /// The same with what the boxes of the room are set to, `own` being the one that is to be set.
     #[must_use]
-    pub fn beside(self, others: impl IntoIterator<Item = &'a Setup>) -> Self {
-        let (mut makers, mut references) = (Vec::new(), Vec::new());
-        for setup in others {
+    pub fn beside(
+        mut self,
+        own: ItemId,
+        boxes: impl IntoIterator<Item = (ItemId, &'a Setup)>,
+    ) -> Self {
+        for (id, setup) in boxes {
             match setup {
-                Setup::Maker(maker) => makers.push(maker),
-                Setup::Reference(reference) => references.push(reference),
+                Setup::Echo(_) => {
+                    self.echoes.insert(id);
+                }
+                Setup::Pointer(_) => {
+                    self.pointers.insert(id);
+                }
+                _ => {}
+            }
+            if id == own {
+                continue;
+            }
+            self.names
+                .extend(setup.made().map(|made| made.name.as_str()));
+            match setup {
+                Setup::Maker(maker) => self.makers.push(maker),
+                Setup::Reference(reference) => self.references.push(reference),
                 _ => {}
             }
         }
-        Self {
-            makers,
-            references,
-            ..self
+        self
+    }
+
+    /// Whether a box has a variable go by one more name.
+    pub(super) fn is_echo(&self, id: ItemId) -> bool {
+        self.echoes.contains(&id)
+    }
+
+    /// Whether it stands for whichever variable is called for, and for none out of a stack that goes off.
+    pub(super) fn is_pointer(&self, id: ItemId) -> bool {
+        self.pointers.contains(&id)
+    }
+
+    /// What has the variable of a box, if there is one.
+    pub(super) fn holder_of(&self, id: ItemId) -> Option<Holder> {
+        let holders = [Holder::User, Holder::Furni, Holder::Room, Holder::Context];
+        let mut holders = holders.into_iter();
+        holders.find(|&holder| self.described(holder, &Variable::Made(id)).is_some())
+    }
+
+    /// What a variable is called that is a number, if there is such a one.
+    pub(super) fn called<'b>(&'b self, of: Holder, variable: &'b Variable) -> Option<&'b str> {
+        match variable {
+            Variable::BuiltIn(name) => of.can_be_asked_for(name).then_some(name),
+            Variable::Made(_) => {
+                let known = self.described(of, variable);
+                known
+                    .filter(|known| known.has_number())
+                    .map(Described::name)
+            }
         }
+    }
+
+    /// Whether something lies on the square of the box that says what numbers are called.
+    pub(super) fn has_captions(&self) -> bool {
+        let captions = self.stacked.iter().filter_map(|setup| match setup {
+            Setup::Extra(Extra::Captions(captions)) => Some(captions),
+            _ => None,
+        });
+        Naming::of(captions).is_there()
     }
 
     /// The same with what the other rooms of the owner offer.
@@ -123,10 +186,8 @@ impl<'a> Terms<'a> {
     }
 
     /// What the variables of the other boxes are called.
-    pub(super) fn names(&self) -> Vec<&str> {
-        let references = self.references.iter().map(|reference| &reference.made);
-        let makers = self.makers.iter().copied().chain(references);
-        makers.map(|maker| maker.name.as_str()).collect()
+    pub(super) fn names(&self) -> &[&'a str] {
+        &self.names
     }
 
     /// Whether something of some sort can have a variable, and a number with it if that matters.
@@ -149,10 +210,10 @@ impl<'a> Terms<'a> {
     }
 
     /// Whether a box makes this variable for something of some sort, with a number, and it is not just worked out of
-    /// one that a box makes.
+    /// one that a box makes, or stands for one.
     pub(super) fn makes(&self, of: Holder, variable: ItemId) -> bool {
         let known = self.described(of, &Variable::Made(variable));
-        known.is_some_and(|known| known.has_number() && !known.is_worked_out())
+        known.is_some_and(|known| known.has_number() && known.is_its_own())
     }
 
     fn described(&self, of: Holder, variable: &Variable) -> Option<&Described<'a>> {

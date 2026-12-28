@@ -537,7 +537,62 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
             format!("box {id} asks for a name{which}")
         }
         1924 => format!("horse {} looks otherwise", body.read_i32().unwrap()),
-        other => panic!("a packet the tests do not know: {other}"),
+        other => of_gauges(other, body),
+    }
+}
+
+/// Reads a packet about what variables are, drawn beside whoever has them.
+fn of_gauges(header: u16, body: &mut PacketReader<'_>) -> String {
+    let long = |body: &mut PacketReader<'_>| {
+        let high = i64::from(body.read_i32().unwrap()) << 32;
+        high | i64::from(body.read_i32().unwrap().cast_unsigned())
+    };
+    let skip_notes = |body: &mut PacketReader<'_>| {
+        for _ in 0..2 * body.read_i32().unwrap() {
+            body.read_string().unwrap();
+        }
+    };
+    let is_known = (9473..=9476).contains(&header);
+    assert!(is_known, "a packet the tests do not know: {header}");
+    let is_anew = header == 9475 && body.read_bool().unwrap();
+    let all = (0..body.read_i32().unwrap()).map(|_| match header {
+        9473 => {
+            let id = body.read_i32().unwrap();
+            // How it looks is held against the emulator elsewhere.
+            body.read_bytes(1 + 2 * 4 + 1 + 6 * 4).unwrap();
+            let bounds = (long(body), long(body));
+            skip_notes(body);
+            format!("{id} from {} to {}", bounds.0, bounds.1)
+        }
+        9474 => body.read_i32().unwrap().to_string(),
+        9475 => {
+            let name = body.read_string().unwrap().into_owned();
+            let first = if body.read_bool().unwrap() {
+                "new "
+            } else {
+                ""
+            };
+            let _is_somebody = body.read_bool().unwrap();
+            let of = body.read_i32().unwrap();
+            let number = long(body);
+            let bounds = if body.read_bool().unwrap() {
+                let (least, most) = (long(body), long(body));
+                format!(" from {least} to {most}")
+            } else {
+                String::new()
+            };
+            skip_notes(body);
+            format!("{first}{name} of {of} is {number}{bounds}")
+        }
+        _ => body.read_string().unwrap().into_owned(),
+    });
+    let all = all.collect::<Vec<_>>().join(", ");
+    match header {
+        9473 => format!("gauges: {all}"),
+        9474 => format!("gauges gone: {all}"),
+        9475 if is_anew => format!("shown anew: {all}"),
+        9475 => format!("shown: {all}"),
+        _ => format!("shown no more: {all}"),
     }
 }
 

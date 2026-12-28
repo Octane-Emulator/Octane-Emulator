@@ -1,6 +1,6 @@
 //! What variables are for whatever a box is about, and the conditions that ask for it.
 
-use super::Keeper;
+use super::{Keeper, Place};
 use crate::furniture::ItemId;
 use crate::furniture::wired::{
     Age, Holder, Operand, Order, Quantifier, Subject, Variable, is_marked,
@@ -43,10 +43,11 @@ pub(super) enum References {
     },
 }
 
-/// What is known by a name, for those who only count so far. A number out of a table is the greatest or least there is for
-/// them if it is beyond that, and any other is none.
-pub(super) fn small(name: &str, number: i64) -> Option<i32> {
-    let is_in_a_table = is_marked(name) || name.starts_with("@array.");
+/// What a variable is, for those who only count so far. A number out of a table is the greatest or least there is for them if
+/// it is beyond that, and any other is none.
+pub(super) fn small(of: &Variable, number: i64) -> Option<i32> {
+    let is_in_a_table =
+        matches!(of, Variable::BuiltIn(name) if is_marked(name) || name.starts_with("@array."));
     let number = if is_in_a_table {
         number.clamp(i32::MIN.into(), i32::MAX.into())
     } else {
@@ -145,7 +146,10 @@ impl<C: Client> Room<C> {
         match variable {
             Variable::BuiltIn(name) => self.has_fact(target, name, scene),
             Variable::Made(id) => {
-                let is_the_rooms = || self.wired.maker(*id, Holder::Room).is_some();
+                let is_the_rooms = || {
+                    let is_own = self.wired.maker(*id, Holder::Room).is_some();
+                    is_own && !self.wired.is_echo(*id)
+                };
                 self.held(target, *id, scene).is_some()
                     || (target == Target::Lasting(Keeper::Room) && is_the_rooms())
             }
@@ -175,6 +179,20 @@ impl<C: Client> Room<C> {
         .map(i64::from)
     }
 
+    /// The number of a variable something has for longer than an occasion, if it has it. The room has all of its own, but
+    /// not what is worked out of one that nobody has set yet.
+    pub(in crate::room::wired) fn number_kept(&self, place: Place) -> Option<i32> {
+        let (keeper, variable) = place;
+        let is_the_rooms = || {
+            let maker = self.wired.own_maker(variable, Holder::Room);
+            let is_own = keeper == Keeper::Room && maker.is_some();
+            is_own.then_some(0)
+        };
+        let held = self.kept(place);
+        let number = held.map(|held| held.number.unwrap_or_default());
+        number.or_else(is_the_rooms)
+    }
+
     /// The number of a variable that a box makes, if something has it. The room has a number for all of its own,
     /// also for what is worked out of one that nobody has set yet.
     pub(super) fn number_had(
@@ -199,11 +217,12 @@ impl<C: Client> Room<C> {
 
     /// The number of a variable for the first of what has it that a box goes by, as near to it as those it is for can count.
     pub(in crate::room::wired) fn number_by(&self, what: &Subject, scene: &Scene) -> Option<i32> {
+        let what = &*self.pointed(what, scene);
         let variable = what.variable.as_ref()?;
         let number = |target| match variable {
-            Variable::BuiltIn(name) => {
+            Variable::BuiltIn(_) => {
                 let number = self.number_of(target, variable, scene)?;
-                small(name, number)
+                small(variable, number)
             }
             Variable::Made(id) => {
                 let known = self.known(*id, what.holder)?;
@@ -276,6 +295,7 @@ impl<C: Client> Room<C> {
         quantifier: Quantifier,
         scene: &Scene,
     ) -> bool {
+        let what = &*self.pointed(what, scene);
         let Some(variable) = &what.variable else {
             return false;
         };
@@ -295,6 +315,8 @@ impl<C: Client> Room<C> {
         quantifier: Quantifier,
         scene: &Scene,
     ) -> bool {
+        let (what, with) = (self.pointed(what, scene), self.pointed_number(with, scene));
+        let (what, with) = (&*what, &*with);
         let Some(variable) = &what.variable else {
             return false;
         };
@@ -315,6 +337,7 @@ impl<C: Client> Room<C> {
 
     /// Whether it is as long as it is to be since something got a variable, or since it changed.
     pub(in crate::room::wired) fn is_aged(&self, age: &Age, scene: &Scene) -> bool {
+        let age = &*self.pointed_age(age, scene);
         let time = self.first_number(&age.time, &age.what, scene);
         let (Some(variable), Some(time)) = (age.what.made(), time) else {
             return false;
@@ -348,11 +371,12 @@ impl<C: Client> Room<C> {
 
 #[cfg(test)]
 mod tests {
-    use super::small;
+    use super::{Variable, small};
 
     #[test]
     fn a_number_out_of_a_table_is_as_near_as_can_be() {
         let many = 5_000_000_000;
+        let small = |name: &str, number| small(&Variable::BuiltIn(name.to_owned()), number);
         for name in ["best.points", "@array.best.points", "@array.new_value"] {
             assert_eq!(small(name, many), Some(i32::MAX), "{name}");
             assert_eq!(small(name, -many), Some(i32::MIN), "{name}");

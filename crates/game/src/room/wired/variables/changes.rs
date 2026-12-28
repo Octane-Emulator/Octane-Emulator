@@ -64,6 +64,10 @@ impl<C: Client> Room<C> {
         effect: ItemId,
         deed: &Deed,
     ) -> bool {
+        let Some(deed) = self.pointed_deed(effect, deed, scene) else {
+            return true;
+        };
+        let deed = &*deed;
         if let Deed::Give { what, .. } | Deed::Take(what) | Deed::Change { what, .. } = deed
             && let Some(Variable::BuiltIn(name)) = &what.variable
         {
@@ -127,7 +131,7 @@ impl<C: Client> Room<C> {
         }
         let Some(Known {
             has_number: has_value,
-            ..
+            is_fixed: false,
         }) = self.known(variable, what.holder)
         else {
             return;
@@ -242,7 +246,7 @@ impl<C: Client> Room<C> {
             return;
         };
         let known = self.known(variable, what.holder);
-        if !known.is_some_and(|known| known.is_set) {
+        if !known.is_some_and(Known::is_set) {
             return;
         }
         let mut references = self.references_for(what, operation, by, scene);
@@ -327,15 +331,15 @@ impl<C: Client> Room<C> {
 
     /// Gives something a variable, and says whether it did. It only gets one anew if that is wanted. What is
     /// worked out of another cannot be given, but it is set if it is there.
-    fn assign(&mut self, place: Place, number: Option<i32>, replaces: bool) -> bool {
+    pub(super) fn assign(&mut self, place: Place, number: Option<i32>, replaces: bool) -> bool {
         if let Some(part) = self.part_at(place) {
             return replaces && number.is_some_and(|number| self.set_part(part, number));
         }
+        if self.wired.is_echo(place.1) {
+            return self.assign_by_echo(place, number, replaces);
+        }
         let before = self.wired.values.get(place).copied();
-        // Those of other rooms are not counted here.
-        let is_own = |id| self.wired.reference(id).is_none();
-        let has_too_many = self.wired.values.count(place.0, is_own) >= MOST_HELD;
-        if (before.is_some() && !replaces) || (before.is_none() && has_too_many) {
+        if (before.is_some() && !replaces) || (before.is_none() && self.has_too_many(place.0)) {
             return false;
         }
         if !self.may_write(place) {
@@ -350,6 +354,12 @@ impl<C: Client> Room<C> {
         self.write(place, held);
         self.tell_triggers(place, before, Some(held), now);
         true
+    }
+
+    /// Whether something has as many variables as it can. Those of other rooms are not counted here.
+    pub(super) fn has_too_many(&self, keeper: Keeper) -> bool {
+        let is_own = |id| self.wired.reference(id).is_none();
+        self.wired.values.count(keeper, is_own) >= MOST_HELD
     }
 
     /// A variable at some place that is worked out of another, and where that is.
@@ -374,9 +384,12 @@ impl<C: Client> Room<C> {
 
     /// Sets the number of a variable that something has, and says whether it was another. The room has all of
     /// its own, if only from now on.
-    fn set(&mut self, place: Place, number: i32) -> bool {
+    pub(super) fn set(&mut self, place: Place, number: i32) -> bool {
         if let Some(part) = self.part_at(place) {
             return self.set_part(part, number);
+        }
+        if self.wired.is_echo(place.1) {
+            return self.set_by_echo(place, number);
         }
         let before = self.wired.values.get(place).copied();
         let before = before.or_else(|| {
@@ -407,7 +420,10 @@ impl<C: Client> Room<C> {
     }
 
     /// Takes a variable from something, and says whether it had it.
-    fn withdraw(&mut self, place: Place) -> bool {
+    pub(super) fn withdraw(&mut self, place: Place) -> bool {
+        if self.wired.is_echo(place.1) {
+            return self.withdraw_by_echo(place);
+        }
         if !self.may_write(place) {
             return false;
         }
@@ -467,8 +483,14 @@ impl<C: Client> Room<C> {
         self.wired.chain = chain;
     }
 
-    /// Has the box that makes a variable show what has become of it, and the extras that lie with it flash.
+    /// Has the box that makes a variable show what has become of it, and the extras that lie with it flash. If it is one
+    /// that another box makes by one more name, that shows it, and this one only lights up.
     pub(super) fn show_sign(&mut self, variable: ItemId, sign: Sign) {
+        if let Some(there) = self.wired.echoed_box(variable) {
+            self.flash(variable);
+            self.show_sign(there, sign);
+            return;
+        }
         self.light(variable, |state| sign.after(state));
         let arrangement = &self.ground.arrangement;
         let Some(lies) = arrangement.floor_item(variable) else {

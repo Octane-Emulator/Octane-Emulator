@@ -106,7 +106,7 @@ impl Listing {
 
     /// All that boxes make, by what has them and by name.
     pub(in crate::furniture::wired) fn all(variables: &[Described<'_>]) -> Vec<Self> {
-        let made = variables.iter().filter(|known| !known.is_worked_out());
+        let made = variables.iter().filter(|known| known.is_its_own());
         let mut all: Vec<Self> = made.map(Self::of).collect();
         all.sort_by_cached_key(|own| {
             let name = own.name.to_uppercase().to_lowercase();
