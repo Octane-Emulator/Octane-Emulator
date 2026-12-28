@@ -35,6 +35,8 @@ pub struct RankTerm {
     pub until: i64,
     /// Which rank they have after that.
     pub then: i32,
+    /// Why, in a word.
+    pub why: &'static str,
 }
 
 /// A permission as it is in the database.

@@ -209,11 +209,16 @@ impl Hotel {
 
     /// Somebody has a badge they did not have.
     pub(super) fn badge_given(&mut self, user: i32, badge: &NewBadge) {
-        if let Some(guest) = self.guest_called(user) {
-            guest.gain_badge(badge.into());
-        }
         if let Some(&id) = self.connections.get(&user) {
-            self.tell(id, packet::new(badge));
+            self.badge_here(id, badge, "");
+        }
+    }
+
+    /// The same for whoever is on a connection, from somebody.
+    pub(super) fn badge_here(&mut self, id: ConnectionId, badge: &NewBadge, giver: &str) {
+        if let Some(guest) = self.guest_mut(id) {
+            guest.gain_badge(badge.into());
+            self.tell(id, packet::from(badge, giver));
         }
     }
 }

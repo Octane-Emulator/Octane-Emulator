@@ -10,16 +10,19 @@
     clippy::indexing_slicing
 )]
 
+mod achievements;
 mod bots;
 mod building;
 mod bundles;
 mod buying;
+mod camera;
 mod chat;
 mod chests;
 mod clothing;
 mod club;
 mod commands;
 mod contracts;
+mod craft;
 mod deals;
 mod door;
 mod estate;
@@ -28,18 +31,27 @@ mod friends;
 mod gates;
 mod gifts;
 mod guilds;
+mod handouts;
 mod housekeeping;
 mod inventory;
+mod market;
 mod moderation;
 mod money;
 mod moves;
 mod navigator;
 mod notes;
 mod pets;
-mod prizes;
+mod polls;
+mod promises;
+mod quests;
+mod recycler;
 mod regime;
 mod screen;
 mod settings;
+mod soundboard;
+mod talents;
+mod tasks;
+mod tracks;
 mod trade;
 mod variables;
 mod wired;

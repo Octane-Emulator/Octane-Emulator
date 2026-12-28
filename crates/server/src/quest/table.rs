@@ -1,0 +1,130 @@
+//! Quests in the database.
+
+use mysql::{PooledConn, Row, TxOpts};
+use polaris_game::Goal;
+use polaris_persistence::Prepared;
+
+use super::{Completion, Pursuit, Pursuits, Quest, Rewards};
+use crate::purse::table::book_within;
+use crate::purse::{Currency, Verdict};
+use crate::shop::till::award;
+use crate::store::{Columns, StoreError};
+
+type Conn = Prepared<PooledConn>;
+
+/// Writes down how far somebody is with a quest.
+const KEEP: &str = "INSERT INTO users_quests (user_id, quest_id, progress, accepted, accepted_at, completed_at) \
+     VALUES (?, ?, ?, ?, ?, ?) \
+     ON DUPLICATE KEY UPDATE progress = VALUES(progress), accepted = VALUES(accepted), \
+         accepted_at = VALUES(accepted_at), completed_at = VALUES(completed_at)";
+
+/// All that people can take, without those for something nobody knows.
+pub(crate) fn all(conn: &mut Conn) -> Result<Vec<Quest>, StoreError> {
+    // Not every hotel has the columns that say when a quest is there.
+    let rows: Vec<Row> = conn.exec(
+        "SELECT * FROM quests WHERE enabled = 1 ORDER BY campaign_code, sort_order, id",
+        (),
+    )?;
+    let quests = rows.into_iter().map(|row| read(&mut Columns(row)));
+    quests.filter_map(Result::transpose).collect()
+}
+
+fn read(row: &mut Columns) -> Result<Option<Quest>, StoreError> {
+    let id = row.get("id")?;
+    let goal: String = row.get_or("goal_type", String::new())?;
+    let Some(goal) = Goal::named(&goal) else {
+        tracing::warn!(
+            quest = id,
+            goal,
+            "nobody can take this quest: its goal is not known"
+        );
+        return Ok(None);
+    };
+    let mut time = |column| {
+        if row.has(column) {
+            row.get_or(column, 0_i64)
+        } else {
+            Ok(0)
+        }
+    };
+    let (starts_at, ends_at) = (time("starts_at")?, time("ends_at")?);
+    Ok(Some(Quest {
+        id,
+        campaign: row.get_or("campaign_code", String::new())?,
+        code: row.get_or("code", String::new())?,
+        chain: row.get_or("chain_code", String::new())?,
+        order: row.get("sort_order")?,
+        goal,
+        needed: row.get::<i32>("goal_count")?.max(1),
+        currency: Currency::new(row.get("reward_type")?),
+        reward: row.get("reward_amount")?,
+        badge: row.get_or("reward_badge", String::new())?,
+        is_easy: row.flag("easy")?,
+        is_daily: row.flag("daily")?,
+        lasts: row.get("seasonal_seconds")?,
+        page: row.get_or("catalog_page_name", String::new())?,
+        image: row.get_or("image_version", String::new())?,
+        starts_at,
+        ends_at,
+    }))
+}
+
+/// How far somebody is with the quests they have taken.
+pub(crate) fn of(conn: &mut Conn, user: i32) -> Result<Pursuits, StoreError> {
+    let rows: Vec<(i32, i32, bool, i64, i64)> = conn.exec(
+        "SELECT quest_id, progress, accepted, accepted_at, completed_at \
+         FROM users_quests WHERE user_id = ?",
+        (user,),
+    )?;
+    let rows = rows.into_iter();
+    let pursuits = rows.map(
+        |(quest, progress, is_accepted, accepted_at, completed_at)| {
+            let pursuit = Pursuit {
+                progress,
+                is_accepted,
+                accepted_at,
+                completed_at,
+            };
+            (quest, pursuit)
+        },
+    );
+    Ok(Pursuits(pursuits.collect()))
+}
+
+const fn kept(user: i32, quest: i32, how: Pursuit) -> (i32, i32, i32, bool, i64, i64) {
+    (
+        user,
+        quest,
+        how.progress,
+        how.is_accepted,
+        how.accepted_at,
+        how.completed_at,
+    )
+}
+
+/// Writes down how far somebody is with a quest.
+pub(crate) fn keep(conn: &mut Conn, user: i32, quest: i32, how: Pursuit) -> Result<(), StoreError> {
+    conn.exec_drop(KEEP, kept(user, quest, how))?;
+    Ok(())
+}
+
+/// Writes down that somebody has completed a quest, and gives them all there is for it. `None`, and nothing of it, when they
+/// cannot be paid.
+pub(crate) fn complete(conn: &mut Conn, done: &Completion) -> Result<Option<Rewards>, StoreError> {
+    let mut work = conn.transaction(TxOpts::default())?;
+    let mut rewards = Rewards::default();
+    if let Some(pay) = &done.pay {
+        let verdict = book_within(&mut work, std::slice::from_ref(pay))?;
+        if matches!(verdict, Verdict::Refused(_)) {
+            work.rollback()?;
+            return Ok(None);
+        }
+        rewards.paid = verdict.first();
+    }
+    work.exec_drop(KEEP, kept(done.user, done.quest, done.pursuit))?;
+    if !done.badge.trim().is_empty() {
+        rewards.badge = award(&mut work, done.user, &done.badge)?;
+    }
+    work.commit()?;
+    Ok(Some(rewards))
+}

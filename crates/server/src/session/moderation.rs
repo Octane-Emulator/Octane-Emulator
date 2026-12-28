@@ -19,6 +19,7 @@ const CHANGE_TOPIC: Header = Header::new(1392);
 const REPORT_POST: Header = Header::new(1412);
 const RELEASE: Header = Header::new(1572);
 const USUAL: Header = Header::new(1681);
+const REPORT_PHOTO: Header = Header::new(2492);
 const REPORT: Header = Header::new(1691);
 const ALERT: Header = Header::new(1840);
 const MUTE: Header = Header::new(1945);
@@ -61,7 +62,9 @@ const DAY: i32 = 24 * HOUR;
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         WARN | MUTE | BAN | LOCK_TRADING | KICK | USUAL | USUAL_FOR_TICKET | REPORT_THREAD
-        | REPORT_POST | REPORT_LETTERS | REPORT_BULLY | APPEAL => Some(Duration::from_secs(2)),
+        | REPORT_POST | REPORT_LETTERS | REPORT_BULLY | REPORT_PHOTO | APPEAL => {
+            Some(Duration::from_secs(2))
+        }
         WITHDRAW | CALLS => Some(Duration::from_secs(1)),
         RECORDS | MOVE_WINDOW => Some(Duration::from_millis(500)),
         _ => None,
@@ -86,6 +89,8 @@ pub enum Pick {
     Mute,
     /// To ban them.
     Ban(Term),
+    /// To ban them for ever, and everybody who is at the same computer.
+    BanComputer,
     /// To keep them from trading, for so many seconds.
     TradeLock(i32),
 }
@@ -115,6 +120,13 @@ pub enum About {
     },
     /// What somebody writes to a friend.
     Letters(i32),
+    /// A photo on a wall.
+    Photo {
+        /// In which room.
+        room: i32,
+        /// Which one.
+        item: i32,
+    },
     /// A thread of the forum of a group.
     Thread {
         /// Which group.
@@ -390,16 +402,39 @@ fn call_about_forum(
     })))
 }
 
+fn call_about_photo(body: &mut PacketReader<'_>) -> Result<ModerationRequest, ReadError> {
+    // Some clients say first which photo it is, in words nobody needs.
+    if !body.peek_rest().starts_with(&[0, 0]) {
+        body.read_string()?;
+    }
+    let room = body.read_i32()?;
+    body.read_i32()?;
+    let (topic, item) = (body.read_i32()?, body.read_i32()?);
+    let text = with_contact(String::new(), body)?;
+    if room <= 0 || topic <= 0 || item <= 0 {
+        return Ok(ModerationRequest::Nonsense);
+    }
+    Ok(ModerationRequest::Call(Box::new(Call {
+        about: About::Photo { room, item },
+        topic,
+        text,
+        picked: Vec::new(),
+    })))
+}
+
 /// How long the ban with this number is.
 const fn term(number: i32) -> Option<Term> {
     Some(match number {
         3 => Term::Seconds(18 * HOUR),
         4 => Term::Seconds(7 * DAY),
         5 | 7 => Term::Seconds(30 * DAY),
-        6 | 106 => Term::ForEver,
+        WITH_COMPUTER | 106 => Term::ForEver,
         _ => return None,
     })
 }
+
+/// The ban that is for ever and for the computer as well.
+const WITH_COMPUTER: i32 = 6;
 
 fn punish(header: Header, body: &mut PacketReader<'_>) -> Result<ModerationRequest, ReadError> {
     let user = body.read_i32()?;
@@ -415,10 +450,14 @@ fn punish(header: Header, body: &mut PacketReader<'_>) -> Result<ModerationReque
         MUTE => Some(Pick::Mute),
         LOCK_TRADING => Some(Pick::TradeLock(lasts)),
         _ => {
-            let term = term(body.read_i32()?);
+            let number = body.read_i32()?;
             // Whether it is only for this one user, which it always is.
             body.read_bool()?;
-            term.map(Pick::Ban)
+            if number == WITH_COMPUTER {
+                Some(Pick::BanComputer)
+            } else {
+                term(number).map(Pick::Ban)
+            }
         }
     };
     let ticket = number_at_end(body)?;
@@ -578,6 +617,7 @@ impl ModerationRequest {
             REPORT_LETTERS => call_about_letters(body)?,
             REPORT_THREAD => call_about_forum(body, false)?,
             REPORT_POST => call_about_forum(body, true)?,
+            REPORT_PHOTO => call_about_photo(body)?,
             REPORT_BULLY => Self::ReportBully(body.read_i32()?, body.read_i32()?),
             MAY_REPORT => Self::MayReport,
             OPEN_CALLS => Self::OpenCalls,
@@ -655,6 +695,7 @@ mod tests {
         };
         assert_eq!(picked(3), Some(Pick::Ban(Term::Seconds(64_800))));
         assert_eq!(picked(106), Some(Pick::Ban(Term::ForEver)));
+        assert_eq!(picked(6), Some(Pick::BanComputer));
         assert_eq!(picked(1), None);
     }
 

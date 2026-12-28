@@ -6,6 +6,7 @@ use polaris_server::account::{Account, Grant};
 use polaris_server::friend::{Friend, FriendCare, FriendList, Prospect};
 use polaris_server::sample;
 
+use crate::achievements::count;
 use crate::memory::Tables;
 use crate::world::{Client, World, number};
 
@@ -472,4 +473,24 @@ async fn whoever_wants_to_meet_people_is_sent_where_there_are_some() {
     one.say(516, |_| {}).await;
     assert_eq!(one.until(MEETING_PLACE).await[..], [1]);
     assert_eq!(number(&one.until(FORWARD).await), 2);
+}
+
+#[tokio::test]
+async fn a_new_friend_counts_for_both() {
+    let world = World::with(|tables| {
+        people(&[(1, &[3]), (2, &[3, 4])], nothing)(tables);
+        count(tables, &["FriendListSize"]);
+        for (user, friends) in [(1, 1), (2, 2)] {
+            let known = (user, "FriendListSize".to_owned());
+            tables.achieved.progress.insert(known, friends);
+        }
+    })
+    .await;
+    let mut one = world.log_in(1).await;
+    let mut two = world.log_in(2).await;
+    ask(&mut one, "user-2").await;
+    two.until(ASKS).await;
+    about(&mut two, 137, &[1]).await;
+    let far = |tables: &Tables| [1, 2].map(|user| tables.achieved.of(user, "FriendListSize"));
+    world.keeps(far, [2, 3]).await;
 }

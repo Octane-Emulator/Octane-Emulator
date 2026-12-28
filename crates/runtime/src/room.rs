@@ -1,5 +1,7 @@
 //! What the runtime needs to know about a room, which is as little as possible.
 
+use std::time::Duration;
+
 use core::fmt;
 
 /// A room's id, as the database and the protocol use it.
@@ -59,6 +61,20 @@ pub trait Room: Send + 'static {
     ///
     /// Called from the owning shard before [`Room::tick`], in the order the commands were sent.
     fn apply(&mut self, command: Self::Command);
+
+    /// Tells the room how long ago its cycle began. Called before each command, and when something is [`due`](Room::due).
+    ///
+    /// Most of what a room does keeps to its cycles, and a room that has nothing else to do need not know.
+    fn reach(&mut self, into_cycle: Duration) {
+        let _ = into_cycle;
+    }
+
+    /// How long after its cycle began the room has something to do before the next, if it has: a ball that rolls on, for
+    /// one. Asked after each command, cycle and [`reach`](Room::reach). Whatever is due after the next cycle has begun
+    /// is for that one to see to.
+    fn due(&self) -> Option<Duration> {
+        None
+    }
 
     /// Advances the room by one cycle.
     ///

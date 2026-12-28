@@ -6,7 +6,7 @@
 use std::hash::{BuildHasher, RandomState};
 
 use polaris_game::furniture::Gift;
-use polaris_game::{Item, ItemId};
+use polaris_game::{Item, ItemId, Step};
 use polaris_net::ConnectionId;
 
 use super::ledger::MOVABLES;
@@ -394,7 +394,14 @@ impl Hotel {
                         guest.gave_at = now.seconds();
                     }
                 }
+                let is_for_another = order.user != parcel.to;
+                if is_for_another {
+                    self.achieve(order.user, "GiftGiver", Step::By(1));
+                }
                 self.deliver(parcel, furniture, now);
+                if is_for_another {
+                    self.achieve(parcel.to, "GiftReceiver", Step::By(1));
+                }
                 if let Some(id) = giver {
                     let offer = self.shop.offer(Wing::Normal, order.offer);
                     let done = offer.map_or_else(notice::done, |offer| {
@@ -421,11 +428,8 @@ impl Hotel {
         }
     }
 
-    /// Somebody has got a gift. If they are in the hotel they hear of it.
-    fn deliver(&mut self, parcel: &Parcel, gift: Vec<StoredItem>, now: Moment) {
-        let Some(&id) = self.connections.get(&parcel.to) else {
-            return;
-        };
+    /// Puts all of this with what somebody has, and tells them once.
+    pub(super) fn pocket(&mut self, id: ConnectionId, gift: Vec<StoredItem>, now: Moment) {
         let new: Vec<ItemId> = gift.iter().map(|item| ItemId::new(item.id)).collect();
         let items = self.catalogue.items(gift, now.seconds());
         self.studio.show(items.iter().map(|item| &item.definition));
@@ -436,6 +440,14 @@ impl Hotel {
             }
         }
         self.tell(id, furniture_packet::out_of_date());
+    }
+
+    /// Somebody has got a gift. If they are in the hotel they hear of it.
+    fn deliver(&mut self, parcel: &Parcel, gift: Vec<StoredItem>, now: Moment) {
+        let Some(&id) = self.connections.get(&parcel.to) else {
+            return;
+        };
+        self.pocket(id, gift, now);
         let text = if parcel.card.is_signed {
             let text = self
                 .texts
@@ -556,6 +568,9 @@ impl Hotel {
             let text = format!("{received} HC ({} {days})", joining.bill.days);
             self.tell(id, notice::gift_notice(true, &text));
         }
+        if joining.payer != joining.user {
+            self.achieve(joining.payer, "GiftGiver", Step::By(1));
+        }
         if let Some(id) = giver {
             self.tell(id, notice::done());
         }
@@ -624,7 +639,7 @@ impl Hotel {
             if let Some(article) = self.catalogue.article(first.definition.id) {
                 self.tell(id, furniture_packet::item_changed(first, article));
             }
-            self.tell(id, furniture_packet::unwrapped(first));
+            self.tell(id, furniture_packet::unwrapped(first, None));
         }
         let Some((currency, amount)) = money else {
             return;

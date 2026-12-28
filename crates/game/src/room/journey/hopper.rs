@@ -87,7 +87,7 @@ impl<C: Client> Room<C> {
         self.set_out(visit, id, Step::Hop(Hop::Before), TAKES_AFTER);
     }
 
-    pub(super) fn is_hopper(&self, id: ItemId) -> bool {
+    pub(in crate::room) fn is_hopper(&self, id: ItemId) -> bool {
         self.teleporter_of(id).is_some_and(Teleporter::is_hopper)
     }
 
@@ -172,6 +172,7 @@ impl<C: Client> Room<C> {
         self.flare(to, true);
         self.put(journey.visit, at, height, facing);
         self.shut_later(journey.by, FLASHES_BEHIND);
+        self.count_hop(journey.visit, to);
         journey.by = to;
         journey.step = Step::Hop(Hop::Shut);
         journey.left = Countdown::of(OPENS_AFTER);
@@ -185,6 +186,13 @@ impl<C: Client> Room<C> {
             visitor.is_travelling = true;
         }
         self.set_out(visit, id, Step::Hop(Hop::Shut), OPENS_AFTER);
+        self.count_hop(visit, id);
+    }
+
+    fn count_hop(&self, visit: VisitId, to: ItemId) {
+        if self.teleporter_of(to) == Some(Teleporter::CostumeHopper) {
+            self.feat_of(visit, "CostumeHopper", 1);
+        }
     }
 
     /// Somebody gets nowhere from the hopper they are in, and is to step out of it again. They are free to go already.

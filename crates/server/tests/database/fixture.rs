@@ -1,6 +1,7 @@
 //! A hotel's database, for one test.
 
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mysql::prelude::Queryable;
@@ -25,7 +26,13 @@ pub(crate) struct Fixture {
     server: DatabaseConfig,
     pub(crate) name: String,
     pub(crate) store: MySqlStore,
+    /// Kept open: a recording that is played over runs and asks tens of thousands of things.
+    running: Kept,
+    asking: Kept,
 }
+
+/// A connection, once there has been a need for it.
+type Kept = Mutex<Option<mysql::Conn>>;
 
 impl Fixture {
     /// One with the emulator's tables, and nothing in them.
@@ -80,7 +87,18 @@ impl Fixture {
             server,
             name,
             store: MySqlStore::new(database),
+            running: Kept::default(),
+            asking: Kept::default(),
         })
+    }
+
+    /// Another way to the same database, for a hotel of its own.
+    pub(crate) fn another_store(&self) -> MySqlStore {
+        let config = DatabaseConfig {
+            database: self.name.clone(),
+            ..self.server.clone()
+        };
+        MySqlStore::new(Database::connect(&config).expect("our database"))
     }
 
     /// Runs statements, separated by semicolons at the end of a line.
@@ -88,7 +106,8 @@ impl Fixture {
     /// These may name people and rooms there are not, which an old hotel would not take. It is only the
     /// server that is held to that.
     pub(crate) fn run(&self, sql: &str) {
-        let mut conn = self.conn();
+        let mut conn = self.conn(&self.running);
+        let conn = conn.as_mut().unwrap();
         conn.query_drop(
             "SET FOREIGN_KEY_CHECKS = 0, SQL_MODE = CONCAT(@@SQL_MODE, ',NO_AUTO_VALUE_ON_ZERO')",
         )
@@ -106,18 +125,34 @@ impl Fixture {
 
     /// The first column of the first row, as text.
     pub(crate) fn ask(&self, question: &str) -> String {
-        self.conn()
-            .query_first::<String, _>(question)
+        let mut conn = self.conn(&self.asking);
+        let conn = conn.as_mut().unwrap();
+        conn.query_first::<String, _>(question)
             .unwrap()
             .expect("a row")
     }
 
-    fn conn(&self) -> mysql::Conn {
-        Database::migration_conn(&DatabaseConfig {
-            database: self.name.clone(),
-            ..self.server.clone()
-        })
-        .expect("a connection")
+    /// The same, however long it is.
+    pub(crate) fn ask_long(&self, question: &str) -> String {
+        let mut conn = self.conn(&self.asking);
+        let conn = conn.as_mut().unwrap();
+        conn.query_drop("SET SESSION group_concat_max_len = 1000000")
+            .unwrap();
+        conn.query_first::<String, _>(question)
+            .unwrap()
+            .expect("a row")
+    }
+
+    fn conn<'k>(&self, kept: &'k Kept) -> MutexGuard<'k, Option<mysql::Conn>> {
+        let mut kept = kept.lock().unwrap();
+        kept.get_or_insert_with(|| {
+            Database::migration_conn(&DatabaseConfig {
+                database: self.name.clone(),
+                ..self.server.clone()
+            })
+            .expect("a connection")
+        });
+        kept
     }
 }
 

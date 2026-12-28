@@ -90,6 +90,17 @@ impl Default for Pose {
     }
 }
 
+/// What is different about somebody. The rest stays as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Introduction {
+    /// What they say about themselves.
+    pub motto: Option<String>,
+    /// What they look like.
+    pub figure: Option<String>,
+    /// How many points they have for what they have achieved. By itself nobody is told of that.
+    pub achievement_score: Option<i32>,
+}
+
 /// What a name is dressed up with. Empty texts are nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NameStyle {

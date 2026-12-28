@@ -51,6 +51,8 @@ pub struct Rank {
     pub most_favourites: i32,
     /// How many friends somebody of it may have, if that is more than they may anyway.
     pub most_friends: i32,
+    /// How many seconds somebody of it waits between two pads of the soundboard, or fewer than none for the usual.
+    pub sound_pause: i32,
     /// What somebody of it gets for being in the hotel.
     pub allowance: Allowance,
     /// Every permission the hotel has, by its key, with what this rank has of it.

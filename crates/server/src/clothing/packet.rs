@@ -7,15 +7,21 @@ use crate::shop::notice::notice;
 
 const WARDROBE: Header = Header::new(1450);
 
-/// Which clothing somebody may wear that is sold, and which there is.
+/// Which clothing somebody may wear that is sold, and which there is. They may wear these parts of a figure as well.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when it is too much to send.
-pub fn wardrobe(clothing: &Clothing, theirs: &[i32]) -> Result<Packet, WriteError> {
+pub fn wardrobe(clothing: &Clothing, theirs: &[i32], parts: &[i32]) -> Result<Packet, WriteError> {
     let theirs: Vec<&Cloth> = theirs.iter().filter_map(|&id| clothing.get(id)).collect();
     let mut packet = PacketWriter::new(WARDROBE);
-    numbers(&mut packet, theirs.iter().flat_map(|cloth| &cloth.sets));
+    let mut sets: Vec<&i32> = theirs.iter().flat_map(|cloth| &cloth.sets).collect();
+    for part in parts {
+        if !sets.contains(&part) {
+            sets.push(part);
+        }
+    }
+    numbers(&mut packet, sets.into_iter());
     count(&mut packet, theirs.len());
     for cloth in theirs {
         packet.write_string(&cloth.name)?;

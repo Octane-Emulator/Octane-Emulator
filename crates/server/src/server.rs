@@ -12,6 +12,7 @@ use tokio::sync::oneshot;
 use crate::hotel::{Hotel, Message, OpenError};
 use crate::house::House;
 use crate::knowledge::Knowledge;
+use crate::rcon::listen::listen;
 use crate::reception::Reception;
 use crate::session::{ENTRY_BURST, PONG, packet};
 use crate::store::{Store, StoreError};
@@ -33,17 +34,33 @@ pub enum RunError {
     Panicked,
 }
 
-/// Runs a hotel for whoever connects to `listener`, until `shutdown` completes and everybody is out.
+/// Where the hotel listens.
+#[derive(Debug)]
+pub struct Doors {
+    /// To clients, and to the pages they are on.
+    pub web: TcpListener,
+    /// To its own website, if it does.
+    pub rcon: Option<TcpListener>,
+}
+
+impl From<TcpListener> for Doors {
+    fn from(web: TcpListener) -> Self {
+        Self { web, rcon: None }
+    }
+}
+
+/// Runs a hotel for whoever comes to its `doors`, until `shutdown` completes and everybody is out.
 ///
 /// # Errors
 ///
 /// [`RunError`] when it could not open, or broke down.
 pub async fn run(
-    listener: TcpListener,
+    doors: impl Into<Doors>,
     house: House,
     store: Arc<dyn Store>,
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), RunError> {
+    let doors = doors.into();
     let mut config = ServerConfig {
         origins: house.origins.clone(),
         proxies: house.proxies.clone(),
@@ -57,6 +74,7 @@ pub async fn run(
     };
     let reception = house.reception.clone();
     let origins = house.origins.clone();
+    let rcon = house.rcon.clone();
 
     let asked = Arc::clone(&store);
     let gather = move || {
@@ -90,6 +108,9 @@ pub async fn run(
         })
         .map_err(OpenError::from)?;
 
+    let site = doors
+        .rcon
+        .map(|listener| tokio::spawn(listen(listener, rcon, inbox.clone())));
     let events = inbox.clone();
     let closing = async {
         tokio::select! {
@@ -99,7 +120,10 @@ pub async fn run(
         // It may have closed by itself.
         drop(inbox.send(Message::Close));
     };
-    serve(listener, config, events, closing).await;
+    serve(doors.web, config, events, closing).await;
+    if let Some(site) = site {
+        site.abort();
+    }
 
     // The last connection has ended, which was the hotel's doing: it has nothing left to do but
     // write down who was in it.

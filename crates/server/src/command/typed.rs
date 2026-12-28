@@ -63,6 +63,18 @@ impl Typed {
             .flat_map(|word| [word.as_str(), " "])
             .collect()
     }
+
+    /// The words after it, with a space before each, but for a number at their end, which is given apart.
+    #[must_use]
+    pub fn timed(&self) -> (String, Option<i32>) {
+        let mut words = self.words.get(1..).unwrap_or_default();
+        let number = words.last().and_then(|word| word.parse().ok());
+        if number.is_some() {
+            words = words.split_last().map_or(words, |(_, before)| before);
+        }
+        let text = words.iter().flat_map(|word| [" ", word.as_str()]);
+        (text.collect(), number)
+    }
 }
 
 /// For how many seconds somebody is to be muted, by what was typed for it, which may be nothing.

@@ -11,7 +11,7 @@ use super::ledger::Entry;
 use super::packet as room_packet;
 use super::visitor::{Client, VisitId, Visitor};
 use crate::floor::{Direction, Position, TileState};
-use crate::furniture::details::{Details, Settings, Values};
+use crate::furniture::details::{Details, Settings, Toner, Values};
 use crate::furniture::placing::Refusal;
 use crate::furniture::{
     Definition, FloorItem, Item, ItemId, Nature, Owner, Rule, Shown, Stage, packet,
@@ -204,6 +204,9 @@ impl<C: Client> Room<C> {
             let is_there = self.ground.arrangement.item(item.id).is_some();
             self.tell(hidden_area(item, is_there));
         }
+        if item.definition.kind.shown == Shown::Details(Details::Toner) {
+            self.ledger.enter(Entry::Toned(self.toned()));
+        }
         let rule = match item.definition.kind.nature {
             Nature::Ruling(rule) => Some(rule),
             _ => None,
@@ -220,13 +223,27 @@ impl<C: Client> Room<C> {
                 ));
                 self.tell_rules();
             }
-            Some(Rule::Chooser | Rule::Camera) => self.tell_rules(),
+            Some(Rule::Chooser) => self.tell_rules(),
+            Some(Rule::Camera) => {
+                self.tell_rules();
+                self.ledger
+                    .enter(Entry::CameraOff(self.rules(Rule::Camera)));
+            }
             Some(Rule::KickWars) => {
                 let is_on = self.rules(Rule::KickWars);
                 self.ledger.enter(Entry::KickWars(is_on));
             }
             _ => {}
         }
+    }
+
+    /// The colour behind the room on a photo, which is black unless something says otherwise.
+    fn toned(&self) -> [u8; 3] {
+        let items = self.ground.arrangement.floor_items();
+        let toners =
+            items.filter(|item| item.item.definition.kind.shown == Shown::Details(Details::Toner));
+        let mut colours = toners.filter_map(|item| Toner::read(&item.item.state).on_photos());
+        colours.next().unwrap_or_default()
     }
 
     /// What is not to be seen, if anything is on that hides it.
@@ -281,8 +298,17 @@ impl<C: Client> Room<C> {
             }
         }
         // The hotel does not know until the first is in.
-        if self.visitors.len() == 1 && self.rules(Rule::KickWars) {
-            self.ledger.enter(Entry::KickWars(true));
+        if self.visitors.len() == 1 {
+            if self.rules(Rule::KickWars) {
+                self.ledger.enter(Entry::KickWars(true));
+            }
+            if self.rules(Rule::Camera) {
+                self.ledger.enter(Entry::CameraOff(true));
+            }
+            let toned = self.toned();
+            if toned != [0; 3] {
+                self.ledger.enter(Entry::Toned(toned));
+            }
         }
     }
 }

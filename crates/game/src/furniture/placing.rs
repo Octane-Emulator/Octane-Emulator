@@ -6,7 +6,7 @@
 
 use super::arrangement::Arrangement;
 use super::item::{FloorItem, Item, ItemId, footprint};
-use super::kind::{Helper, Nature};
+use super::kind::{Banzai, Freeze, Helper, Nature};
 use crate::floor::{Direction, Layout, Position, Tile, TileState, height};
 use crate::walking::Occupied;
 
@@ -364,23 +364,29 @@ impl Site<'_> {
     }
 
     /// Whether these squares have nothing on them, if that is what this takes. A roller goes on the floor itself, and
-    /// water on that or in other water.
+    /// water on that or in other water. A tile of a game goes on the floor as well, and to somebody who would move it
+    /// it is in its own way: nobody turns one where it lies.
     fn is_bare_for(&self, item: &Item, tiles: &[&Tile]) -> bool {
         let kind = &item.definition.kind;
         let is_water = kind.nature == Nature::Water && !kind.has_heights;
         let bears_water = |other: &Item| {
             other.definition.kind.nature == Nature::Water && !other.definition.kind.has_heights
         };
+        let is_tile = matches!(
+            kind.nature,
+            Nature::Banzai(Banzai::Tile) | Nature::Freeze(Freeze::Tile)
+        );
         let needs_bare = if is_water {
             !item.definition.name.eq_ignore_ascii_case(STACKABLE_WATER)
         } else {
-            kind.nature == Nature::Roller && !self.limits.rollers_are_free
+            is_tile || kind.nature == Nature::Roller && !self.limits.rollers_are_free
         };
+        let minds_itself = is_tile && self.passage.is_none();
         !needs_bare
             || tiles.iter().all(|tile| {
                 let mut there = self.arrangement.at(tile.position());
                 there.all(|other| {
-                    other.item.id == item.id
+                    other.item.id == item.id && !minds_itself
                         || self.is_passed(item, other)
                         || is_water && bears_water(&other.item)
                 })

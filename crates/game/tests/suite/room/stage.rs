@@ -8,9 +8,9 @@ use polaris_game::room::bot::BotEntry;
 use polaris_game::room::pet::{PetEntry, Words};
 use polaris_game::room::profile::{Backdrop, Gender, GroupRole, NameStyle, Pose};
 use polaris_game::{
-    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Keys, Layout, Ledger,
-    Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Understanding, VisitId, Voice,
-    WiredPass,
+    Arrangement, Arrival, Client, Command, Departure, Ears, Emotion, Entry, Goal, Keys, Layout,
+    Ledger, Line, Pace, Position, Presence, Profile, Rights, Room, Settings, Step, Understanding,
+    VisitId, Voice, WiredPass,
 };
 use polaris_protocol::{Packet, PacketReader};
 use polaris_runtime::{Next, Room as _, RoomId, Tick};
@@ -60,9 +60,23 @@ impl Client for Ear {
 
 /// A ledger that keeps what is entered.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Pages(Arc<Mutex<Vec<Entry>>>);
+pub(super) struct Pages(
+    Arc<Mutex<Vec<Entry>>>,
+    Arc<Mutex<Vec<String>>>,
+    Arc<Mutex<Vec<(i32, Goal)>>>,
+);
 
 impl Pages {
+    /// What somebody has got further with since last asked, as `who name how far`.
+    pub(super) fn take_feats(&self) -> Vec<String> {
+        std::mem::take(&mut *self.1.lock().unwrap())
+    }
+
+    /// What somebody has done since last asked that a quest may ask for.
+    pub(super) fn take_goals(&self) -> Vec<(i32, Goal)> {
+        std::mem::take(&mut *self.2.lock().unwrap())
+    }
+
     /// What was entered since last asked, in a room with nothing but bots in it.
     pub(super) fn take(&self) -> Vec<BotEntry> {
         let entries = std::mem::take(&mut *self.0.lock().unwrap());
@@ -94,7 +108,21 @@ impl Pages {
 
 impl Ledger for Pages {
     fn enter(&self, entry: Entry) {
-        self.0.lock().unwrap().push(entry);
+        let feat = match &entry {
+            Entry::Feat(feat) => {
+                let (user, name) = (feat.user, &feat.name);
+                let step = match feat.step {
+                    Step::By(more) => format!("+{more}"),
+                    Step::UpTo(all) => format!("={all}"),
+                };
+                let waits = if feat.waits { "" } else { " if here" };
+                format!("{user} {name} {step}{waits}")
+            }
+            Entry::Skated(user, name, seconds) => format!("{user} {name} {seconds}s"),
+            Entry::Strove(user, goal) => return self.2.lock().unwrap().push((*user, *goal)),
+            _ => return self.0.lock().unwrap().push(entry),
+        };
+        self.1.lock().unwrap().push(feat);
     }
 }
 
@@ -102,7 +130,11 @@ struct NoLedger;
 
 impl Ledger for NoLedger {
     fn enter(&self, entry: Entry) {
-        panic!("there is nothing here: {entry:?}");
+        // That somebody comes in counts for quests, and nothing else happens.
+        assert!(
+            matches!(entry, Entry::Strove(_, Goal::VisitRoom)),
+            "there is nothing here: {entry:?}"
+        );
     }
 }
 
@@ -232,6 +264,25 @@ fn of_music(header: u16, body: &mut PacketReader<'_>) -> String {
     }
 }
 
+/// Somebody says something.
+fn said(header: u16, body: &mut PacketReader<'_>) -> String {
+    let manner = match header {
+        1036 => "shouts",
+        1446 => "says",
+        _ => "whispers",
+    };
+    let unit = body.read_i32().unwrap();
+    let said = body.read_string().unwrap().into_owned();
+    let [_, bubble] = std::array::from_fn(|_| body.read_i32().unwrap());
+    // Teams speak in bubbles of their own.
+    let of_team = if bubble < 130 {
+        String::new()
+    } else {
+        format!(" in bubble {bubble}")
+    };
+    format!("{unit} {manner} {said}{of_team}")
+}
+
 /// Reads a packet the way the client does, as far as the tests ask.
 fn in_words(packet: &Packet) -> String {
     let (frame, _) = polaris_protocol::frame::decode(packet.frame())
@@ -309,15 +360,7 @@ fn in_words(packet: &Packet) -> String {
             body.read_bytes(8).unwrap();
             format!("named {}", body.read_string().unwrap())
         }
-        header @ (1036 | 1446 | 2704) => {
-            let manner = match header {
-                1036 => "shouts",
-                1446 => "says",
-                _ => "whispers",
-            };
-            let unit = body.read_i32().unwrap();
-            format!("{unit} {manner} {}", body.read_string().unwrap())
-        }
+        header @ (1036 | 1446 | 2704) => said(header, &mut body),
         header @ (1167 | 1474 | 1631 | 2233) => {
             let what = match header {
                 1167 => "wears",
@@ -483,6 +526,19 @@ fn of_wired(header: u16, body: &mut PacketReader<'_>) -> String {
             .collect::<Vec<_>>()
             .join(", "),
         9493 => format!("opens link {}", body.read_i32().unwrap()),
+        448 => {
+            let plays = body.read_bool().unwrap();
+            format!("you {}", if plays { "play" } else { "play no more" })
+        }
+        2324 => {
+            let unit = body.read_i32().unwrap();
+            format!("{unit} has {} lives", body.read_i32().unwrap())
+        }
+        2547 => {
+            let id = body.read_string().unwrap().into_owned();
+            body.read_i32().unwrap();
+            format!("item {id} says {}", body.read_string().unwrap())
+        }
         1451 => format!("{} are picked up at once", body.read_i32().unwrap()),
         _ => of_boxes(header, body),
     }
@@ -561,6 +617,10 @@ fn of_boxes(header: u16, body: &mut PacketReader<'_>) -> String {
             format!("box {id} asks for a name{which}")
         }
         9348 => format!("contract {} is to be set", body.read_i32().unwrap()),
+        // The question, or its number and the votes, are compared with the emulator's in `polaris-server`.
+        2665 => format!("asked{}", body.read_string().unwrap()),
+        2589 => format!("vote of {}", body.read_i32().unwrap()),
+        1066 => "votes are counted".to_owned(),
         1924 => format!("horse {} looks otherwise", body.read_i32().unwrap()),
         9319 | 9322 | 9323 | 9327 | 9335 | 9337 | 9338 | 9346 => of_chest(header, body),
         other => of_gauges(other, body),
@@ -735,6 +795,8 @@ pub(super) fn arrival<C: Clone>(user: i32, visit: u64, client: &C) -> Arrival<C>
         effect_for: 0,
         pace: Pace::Walk,
         welcome: Vec::new(),
+        afterword: Vec::new(),
+        poll: None,
         client: client.clone(),
     }
 }

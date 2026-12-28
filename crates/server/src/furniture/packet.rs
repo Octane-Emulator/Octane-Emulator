@@ -19,9 +19,6 @@ const OUT_OF_DATE: Header = Header::new(3151);
 /// How many items one packet holds.
 const ITEMS_PER_PACKET: usize = 1000;
 
-/// Furniture that stands for money, which nobody sells for money.
-const MONEY_NAMES: [&str; 4] = ["CF_", "CFC_", "PF_", "DF_"];
-
 /// The number of a kind of new thing, of which furniture is the first.
 pub const FURNITURE: i32 = 1;
 /// The client's number for pets among what is new.
@@ -92,12 +89,12 @@ pub fn item_removed(shown_id: i32) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
-/// Somebody has opened a gift, and this was in it.
+/// Somebody has opened a gift, and this was in it; or a box of the recycler on which this is written.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when it is called more than fits in a packet.
-pub fn unwrapped(item: &Item) -> Result<Packet, WriteError> {
+pub fn unwrapped(item: &Item, recycled: Option<&str>) -> Result<Packet, WriteError> {
     let definition = &item.definition;
     let mount = match definition.mount {
         Mount::Floor => "s",
@@ -110,8 +107,8 @@ pub fn unwrapped(item: &Item) -> Result<Packet, WriteError> {
     packet.write_i32(item.id.get());
     packet.write_string(mount)?;
     // Whether it comes from the recycler.
-    packet.write_bool(false);
-    packet.write_string("")?;
+    packet.write_bool(recycled.is_some());
+    packet.write_string(recycled.unwrap_or(""))?;
     Packet::seal(packet)
 }
 
@@ -200,13 +197,10 @@ fn write_item(
     packet.write_i32(article.category.number());
     write_state(packet, item, article.category)?;
 
-    let is_money = MONEY_NAMES
-        .iter()
-        .any(|start| definition.name.starts_with(start));
     packet.write_bool(article.is_recyclable && article.is_tradable);
     packet.write_bool(article.is_tradable);
     packet.write_bool(article.is_stackable && item.limited.is_none());
-    packet.write_bool(article.is_sellable && article.is_tradable && !is_money);
+    packet.write_bool(article.goes_to_market());
 
     packet.write_i32(item.rented_for);
     packet.write_bool(is_rented);

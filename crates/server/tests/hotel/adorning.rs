@@ -14,6 +14,7 @@ const CHANGED: u16 = 3776;
 const LOOKS: u16 = 3920;
 const THEMSELVES: u16 = 2725;
 const ALERT: u16 = 3801;
+const OWN_LOOKS: u16 = 2429;
 const WHISPER: u16 = 2704;
 
 /// Room 1 belongs to user 1, and has one thing in it: number 6.
@@ -205,4 +206,41 @@ async fn what_somebody_holds_is_put_away() {
     two.until(5105).await;
     one.say(2814, |_| {}).await;
     two.until(1474).await;
+}
+
+/// What the client of somebody hears of how they look.
+async fn sees_themselves(client: &mut Client) -> String {
+    let body = client.until(OWN_LOOKS).await;
+    let mut body = PacketReader::new(&body);
+    let figure = body.read_string().unwrap().into_owned();
+    assert_eq!(body.read_string().unwrap(), "M");
+    figure
+}
+
+#[tokio::test]
+async fn a_kit_is_worn_in_the_room_and_only_what_is_somebodys_own_is_kept() {
+    let world = World::with(|tables| {
+        furnished("football_gate", "ch-1-1;ch-2-2")(tables);
+        tables.rooms.insert(2, sample::room(2));
+    })
+    .await;
+    let mut one = inside(&world, 1).await;
+    let pick = |figure: &'static str| {
+        move |body: &mut polaris_protocol::PacketWriter| {
+            body.write_i32(6);
+            body.write_string("M").unwrap();
+            body.write_string(figure).unwrap();
+        }
+    };
+    one.say(924, pick("no figure")).await;
+    // It is not to be picked again at once.
+    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+    one.say(924, pick("ch-5-6.lg-7-8")).await;
+    becomes(&world, "ch-5-6.lg-7-8;ch-2-2").await;
+
+    one.walk(2, 2).await;
+    assert_eq!(sees_themselves(&mut one).await, "hd-180-1.ch-5-6.lg-7-8");
+    assert_eq!(world.book(1).await, ["1 in"]);
+    one.ask_for_room(2, "").await;
+    assert_eq!(sees_themselves(&mut one).await, "hd-180-1");
 }

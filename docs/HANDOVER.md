@@ -3,7 +3,7 @@
 Where the work stands, for whoever goes on with it. Rewrite this file rather than adding to it: git keeps
 the old ones. Decisions that last belong in [ARCHITECTURE.md](ARCHITECTURE.md), not here.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 
 ## The goal
 
@@ -15,12 +15,57 @@ brought up to date with every piece of work. [PORTING.md](PORTING.md) counts it,
 python3 .claude/skills/port-feature/coverage.py <Polaris-Emulator checkout> > docs/PORTING.md
 ```
 
-The reference is the emulator's `dev` at `7dcb420`. The golden files were made at `3b10d6a3`; "Fidelity
+The reference is the emulator's `dev` at `404e846`. The golden files were made at `3b10d6a3`; "Fidelity
 discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The rest of furniture that stands on its own. What each piece does and where it differs is in "Furniture" and "Pets" of
+Rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`). `giveroomad` waits for promotions of rooms, a subject of its own. Next of RCON is what has the hotel read things again (`updatewordfilter`, `updatewheel`, `updatesoundboard`, `updatecatalog`,
+`updateitems`, `reloadcontent`), then `housekeeping` and `executecommand`.
+
+Before that furniture, presents, pets, bots and collectibles (`rcon/thing.rs`, `hotel/rcon/things.rs`).
+
+Before that what is only theirs: badges, effects, time in a club and ten more (`rcon/gift.rs`, `rcon/bounty.rs`, `hotel/rcon/gifts.rs`).
+
+Before that the first half of RCON (`rcon/`, `hotel/rcon/`). "RCON" in ARCHITECTURE.md says how it works, which orders there are and which are not. The next ones go into `rcon/order.rs` (reading them, and `Order::KEYS`), `hotel/rcon/` (doing them)
+and the recording of `rcon.txt`.
+
+Before that the wheel of fortune (`wheel/`, `hotel/wheel.rs`). "The wheel of fortune" in ARCHITECTURE.md says how it works.
+
+Before that polls (`poll/`, `hotel/polls.rs`) and what a whole room is asked (`room/quizzing.rs`). "Polls" in ARCHITECTURE.md says how they work.
+Their golden file also showed that two levels of how rare a badge is were the wrong way round (`rarity` in `shop/notice.rs`).
+
+Before that the soundboard (`soundboard/`, `hotel/soundboard.rs`). "The soundboard" in ARCHITECTURE.md says how it works.
+
+Before that collectibles (`collectible/`, `hotel/collectibles.rs`). "Collectibles" in ARCHITECTURE.md says how it works.
+
+Before that the recycler (`recycler/`, `hotel/recycler.rs`). "The recycler" in ARCHITECTURE.md says how it works.
+
+Before that crafting (`craft/`, `hotel/crafting.rs`). "Crafting" in ARCHITECTURE.md says how it works.
+
+Before that wallpaper, floors and landscapes (`hotel/papers.rs`). "Papers" in ARCHITECTURE.md says how it works.
+
+Before that the marketplace (`market/`), with collectibles, private offers and tokens. "The marketplace" in ARCHITECTURE.md says how it works.
+
+Before that the camera (`camera/`), and drawing photos (`crates/photo`, `camera/darkroom.rs`). "The camera" in ARCHITECTURE.md says how it works.
+
+Before that tasks of the day (`task/`) and reward tracks with the window to change them (`track/`). "Tasks of the day and reward tracks" in ARCHITECTURE.md says how it works.
+`prize/` gives somebody what they have earned, whatever that is, in the transaction of whoever calls it: the next thing that gives rewards should use it.
+
+Before that quests (`quest/`, `hotel/quests.rs`): campaigns, those of a season and of the day. "Quests" in ARCHITECTURE.md says how it works.
+`Hotel::strive(user, goal, now)` is where everything comes together that somebody does, and a room says it by an `Entry::Strove`: whatever is ported
+next calls these where the emulator calls `QuestProgressEvents`. The tasks of the day and the tracks
+hear of the same goals.
+
+Before that achievements, with what counts for them, citizens and helpers (`talent/`), and promises on statues (`promise/`). "Achievements" in
+ARCHITECTURE.md says how it works and what does not count yet. `Hotel::achieve(user, name, step)` counts what somebody has done, and a
+room says it by an `Entry::Feat`: whatever is ported next calls these where the emulator calls
+`AchievementManager.progressAchievement`. The boxes of wired that give achievements are for whoever does wired.
+
+Before that games: clocks, Battle Banzai, Freeze, football and tag (`room/games/` in `game`), and rooms that are woken between their cycles
+(`room/timetable.rs`, `Room::due` and `Room::reach` in `runtime`). "Games" in ARCHITECTURE.md says how it works.
+
+Before that the rest of furniture that stands on its own. What each piece does and where it differs is in "Furniture" and "Pets" of
 ARCHITECTURE.md; the last pieces, latest first:
 
 - the effects somebody has, and wearing one (`effect/closet.rs` in `server`)
@@ -35,7 +80,7 @@ What went wrong on the way, and what to do instead, is in [LESSONS.md](LESSONS.m
 
 Beside that, chests and what wired does with them (`furniture/chest/`, `room/chests.rs` and `room/wired/chests.rs` in `game`,
 `chest/` and `hotel/chests.rs` in `server`), contracts by which people deal with them (`furniture/wired/contract/` and
-`room/wired/contracts.rs` in `game`, `chest/exchange.rs` and `hotel/contracts.rs` in `server`), boxes that give people things and ask what they have (`room/wired/gifts.rs`, and `prize` and `badge` in
+`room/wired/contracts.rs` in `game`, `chest/exchange.rs` and `hotel/contracts.rs` in `server`), boxes that give people things and ask what they have (`room/wired/gifts.rs`, and `handout` and `badge` in
 `server`), bots and pets that do what wired says (`room/wired/bots.rs`), other names for variables and what shows them, and
 variables that are whole tables ("Wired" in ARCHITECTURE.md): the boxes that make them, those that change, ask for and
 mark their rows, and tables in all other boxes for variables. Before that what the rooms of one owner share, Links, messages that have things
@@ -123,6 +168,12 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
+Nothing of games. What is played in teams is a `Sport` in
+`room/games/mod.rs`, which says what goes for all of them; the game that wired has of its own would be another.
+
+What the emulator changed up to `404e846` is here. Its migration for the official topics of
+calls for help only changes rows, so nothing here depends on it.
+
 Wired, a block at a time and each in a pull request of its own. The next are games and scores, and then the
 creator tools.
 
@@ -133,6 +184,25 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `details.txt`, `ruling.txt`, `rollers.txt` and `cracks.txt`: `POLARIS_CRACKS_GOLDEN=<file> POLARIS_DETAILS_GOLDEN=<file> POLARIS_RULING_GOLDEN=<file> POLARIS_ROLLERS_GOLDEN=<file> cargo test -p polaris-game --test suite -- --ignored`
 - `parcels.txt`: the same with `POLARIS_PARCELS_GOLDEN`.
 - `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
+- `achievements.txt`: `POLARIS_ACHIEVEMENTS_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
+- `talents.txt`: the same with `POLARIS_TALENTS_GOLDEN`.
+- `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
+- `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
+- `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `rcon_homes.txt`: `POLARIS_RCON_HOMES_GOLDEN`, for `--test database a_website_gives_people_rooms -- --ignored`.
+- `rcon_things.txt`: `POLARIS_RCON_THINGS_GOLDEN`, for `--test database a_website_gives_people_things -- --ignored`.
+- `rcon_gifts.txt`: `POLARIS_RCON_GIFTS_GOLDEN`, for `--test database a_website_gives_people_what -- --ignored`.
+- `rcon.txt`: `POLARIS_RCON_GOLDEN`, for `--test database a_website_is -- --ignored`.
+- `wheel.txt`: `POLARIS_WHEEL_GOLDEN`, for `--test database the_wheel_gives -- --ignored`.
+- `polls.txt`: `POLARIS_POLLS_GOLDEN`, for `--test fidelity polls -- --ignored` and `--test database polls_are_asked -- --ignored`.
+- `sounds.txt`: `POLARIS_SOUNDS_GOLDEN`, for `--test fidelity soundboard -- --ignored` and `--test database pads_are_kept -- --ignored`.
+- `collect.txt`: `POLARIS_COLLECT_GOLDEN`, and it is a database test: `--test database collectibles_come -- --ignored`.
+- `recycler.txt`: the same with `POLARIS_RECYCLER_GOLDEN`.
+- `craft.txt`: the same with `POLARIS_CRAFT_GOLDEN`.
+- `market.txt`: the same with `POLARIS_MARKET_GOLDEN`. What it found in a database is a database test as well: `--test database what_is_found -- --ignored`,
+  over the rows in `tests/database/market.sql`.
+- `scenes.txt`, in `crates/photo/tests/golden/`: `POLARIS_SCENES_GOLDEN=<file> cargo test --release -p polaris-photo --test scenes -- --ignored`
+- `tasks.txt` and `tracks.txt`: the same with `POLARIS_TASKS_GOLDEN` and `POLARIS_TRACKS_GOLDEN`.
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 - `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.
@@ -156,10 +226,11 @@ Files with the emulator's answers that are made and agree, and that somebody who
 ## Next, as proposed
 
 1. The rest of wired, as above.
-2. Games, with the furniture that belongs to them. What else is left of furniture waits for another subject: seeds for monster
-   plants, the key to press for wired, emeralds for collectibles, statues with a promise for achievements, and
+2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
+   plants, the key to press for wired, and
    checking sold clothing for changing one's looks.
-3. What is left: quests, achievements, camera, marketplace, crafting and so on.
+3. The rest of RCON.
+4. What is left: habbicons and so on.
 
 ## Watch out for
 

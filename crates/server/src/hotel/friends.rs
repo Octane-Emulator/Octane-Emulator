@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use polaris_game::Goal;
 use polaris_net::ConnectionId;
 
 use super::entrance::key;
@@ -61,8 +62,8 @@ impl Hotel {
                 }
             }
             FriendRequest::Remove(users) => self.remove_friends(id, users),
-            FriendRequest::Relate { friend, relation } => self.relate(id, friend, relation),
-            FriendRequest::Follow(user) => self.go_after(id, user),
+            FriendRequest::Relate { friend, relation } => self.relate(id, friend, relation, now),
+            FriendRequest::Follow(user) => self.go_after(id, user, now),
             FriendRequest::Search(name) => self.search_people(id, &name, now),
             FriendRequest::MeetPeople => self.find_meeting_place(id, true, now),
             FriendRequest::AddHeading(name) => self.add_heading(id, &name),
@@ -212,7 +213,7 @@ impl Hotel {
 
     /// Whoever somebody would like to be a friend of has been looked up.
     pub(super) fn prospect_found(
-        &self,
+        &mut self,
         id: ConnectionId,
         them: Result<Option<Prospect>, StoreError>,
         now: Moment,
@@ -252,6 +253,7 @@ impl Hotel {
                     .note(FRIENDSHIPS, "who would like a friend", move |store| {
                         store.ask_for_friendship(user, other)
                     });
+                self.strive(user, Goal::RequestFriend, now);
             }
             Approach::Agreed => self.desk.ask(
                 FRIENDSHIPS,
@@ -303,8 +305,14 @@ impl Hotel {
         };
         for two in accepted.befriended {
             let (acceptor, asker) = (two.acceptor, two.asker);
+            let both = [acceptor.id, asker.id];
             self.add_friend(acceptor.id, asker.clone());
             self.add_friend(asker.id, acceptor);
+            for user in both {
+                if let Some(&id) = self.connections.get(&user) {
+                    self.count_friends(id);
+                }
+            }
         }
         let Some(&id) = self.connections.get(&user) else {
             return;
@@ -383,7 +391,7 @@ impl Hotel {
         }
     }
 
-    fn relate(&mut self, id: ConnectionId, friend: i32, relation: i32) {
+    fn relate(&mut self, id: ConnectionId, friend: i32, relation: i32, now: Moment) {
         let Some(user) = self.user_on(id) else {
             return;
         };
@@ -396,16 +404,20 @@ impl Hotel {
         let Some(known) = known else {
             return;
         };
+        let is_new = relation > 0 && relation != known.relation;
         known.relation = relation;
         self.show_friends(id, News::Changed, |_| vec![friend]);
         self.desk
             .note(FRIENDSHIPS, "what a friend is", move |store| {
                 store.set_relation(user, friend, relation)
             });
+        if is_new {
+            self.strive(user, Goal::SetRelation, now);
+        }
     }
 
     /// Somebody wants to go where a friend is, or, if they moderate, where anybody is.
-    fn go_after(&self, id: ConnectionId, user: i32) {
+    fn go_after(&mut self, id: ConnectionId, user: i32, now: Moment) {
         let Some(guest) = self.guest(id) else {
             return;
         };
@@ -434,7 +446,11 @@ impl Hotel {
             let text = self.texts.say("stalk.failed.same.room", "");
             self.notify(id, text.replace("%user%", &there.account.name));
         } else {
+            let follower = guest.account.id;
             self.tell(id, forward(stay.room));
+            if is_friend {
+                self.strive(follower, Goal::FollowFriend, now);
+            }
         }
     }
 

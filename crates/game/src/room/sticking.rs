@@ -4,6 +4,7 @@
 //! room sticks one there if it has a pole for that, writes on it once, and it belongs to the owner of the room.
 
 use super::Room;
+use super::feat::Step;
 use super::ledger::Entry;
 use super::packet as room_packet;
 use super::rights::Rights;
@@ -47,6 +48,12 @@ impl<C: Client> Room<C> {
             self.tell_one(visit, room_packet::leave_a_note(Some(note.item.id)));
         }
         self.ground.arrangement.hang(note);
+        let owner = self.settings.owner.id;
+        let by = self.visitor(visit).map(|visitor| visitor.profile.id);
+        if let Some(by) = by.filter(|&by| by != owner) {
+            self.feat(owner, "NotesReceived", Step::By(1));
+            self.feat(by, "NotesLeft", Step::By(1));
+        }
     }
 
     /// Whether there is anything like this in the room.

@@ -65,7 +65,7 @@ fn main() -> ExitCode {
 }
 
 async fn run_unwatched() -> Result<(), Trouble> {
-    Ready::make().await?.run(asked_to_close()).await
+    Box::pin(Ready::make().await?.run(asked_to_close())).await
 }
 
 /// Whether whoever reads the reports sees colours, and not the signs that make them.

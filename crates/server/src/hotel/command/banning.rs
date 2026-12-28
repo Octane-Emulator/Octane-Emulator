@@ -188,7 +188,7 @@ impl Hotel {
             return self.refuse(&by);
         }
         let name = whom.name.clone();
-        let count = self.ban((by.user, by.rank), whom, &verdict, now);
+        let (count, _) = self.ban((by.user, by.rank), whom, &verdict, now);
         if let Some(far) = far {
             let (text, otherwise) = far.done;
             return self.answer_about(&by, text, otherwise, ("%count%", &count.to_string()));

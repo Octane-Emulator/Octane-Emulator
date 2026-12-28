@@ -102,6 +102,14 @@ impl OpenRoom {
     }
 }
 
+/// What it counts for when an owner looks up who is banned from their room.
+const COUNTS_WITH_THE_BANNED: [&str; 4] = [
+    "SelfModChatFloodFilterSeen",
+    "SelfModChatHearRangeSeen",
+    "SelfModChatScrollSpeedSeen",
+    "SelfModDoorModeSeen",
+];
+
 impl Hotel {
     /// A client asks something about who may do what in a room.
     pub(super) fn keep_order(&mut self, id: ConnectionId, request: RegimeRequest, now: Moment) {
@@ -179,20 +187,26 @@ impl Hotel {
     /// Shows somebody who has rights in a room, which has been looked up, or who is banned from it, if
     /// they may see that.
     pub(super) fn show_roll(
-        &self,
+        &mut self,
         id: ConnectionId,
         (room, standing): (&RoomRecord, Standing),
         roll: Roll,
         now: Moment,
     ) {
+        let is_owner = self
+            .guest(id)
+            .is_some_and(|guest| standing.rights(room, &guest.account.rank) == Rights::Owner);
         let may_see = match roll {
-            Roll::Rights => self
-                .guest(id)
-                .is_some_and(|guest| standing.rights(room, &guest.account.rank) == Rights::Owner),
+            Roll::Rights => is_owner,
             Roll::Banned => self.has_rights_in(id, room, standing),
         };
         if may_see {
             self.read_roll(id, room.id, roll, now);
+        }
+        if roll == Roll::Banned && is_owner {
+            for name in COUNTS_WITH_THE_BANNED {
+                self.achieve_once(id, name);
+            }
         }
     }
 
@@ -377,7 +391,7 @@ impl Hotel {
         }
     }
 
-    fn rights_given(&mut self, room: i32, user: i32, name: Option<String>, now: Moment) {
+    pub(super) fn rights_given(&mut self, room: i32, user: i32, name: Option<String>, now: Moment) {
         self.look_at_networks_again(user);
         self.amendment(room, user, |of| of.has_rights = Some(true));
         let there = self.user_in(room, user);
@@ -487,7 +501,7 @@ impl Hotel {
     }
 
     /// Somebody shows somebody out of the room they are in.
-    fn kick(&self, id: ConnectionId, user: i32) {
+    fn kick(&mut self, id: ConnectionId, user: i32) {
         let Some((room, _)) = self.whereabouts(id).filter(|_| user > 0) else {
             return;
         };
@@ -503,6 +517,7 @@ impl Hotel {
             Ok(()) => {
                 self.tell(whom, kicked());
                 self.have(whom, Order::GetOut);
+                self.achieve_once(id, "SelfModKickSeen");
             }
             Err(Spared::Unkickable) => {
                 let name = self.guest(whom).map(|guest| guest.account.name.as_str());
@@ -600,6 +615,7 @@ impl Hotel {
         }
         self.act(whom, |visit| Command::Mute(visit, until));
         self.tell(whom, muted(seconds));
+        self.achieve_once(id, "SelfModMuteSeen");
     }
 
     /// For how many seconds more somebody may say nothing in the room they are in, if they are muted

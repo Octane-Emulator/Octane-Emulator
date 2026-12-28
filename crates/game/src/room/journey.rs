@@ -9,6 +9,7 @@ mod hopper;
 use self::hopper::Hop;
 use super::Room;
 use super::clock::Countdown;
+use super::goal::Goal;
 use super::ledger::Entry;
 use super::visitor::{Client, VisitId, Visitor};
 use super::wired::Who;
@@ -450,6 +451,10 @@ impl<C: Client> Room<C> {
         self.shut_later(journey.by, FLASHES_FOR);
         self.put(journey.visit, at, height, facing);
         self.flare(to, from != Some(Teleporter::Arrow));
+        // An arrow only counts that leads to another room.
+        if from != Some(Teleporter::Arrow) {
+            self.strive(journey.visit, Goal::UseTeleporter);
+        }
         if from == Some(Teleporter::Arrow) {
             self.shut_later(to, FLASHES_FOR);
             self.let_go(journey.visit);

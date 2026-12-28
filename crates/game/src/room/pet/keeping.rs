@@ -4,9 +4,12 @@ use std::sync::Arc;
 
 use super::companion::Companion;
 use super::packet::{self as pet_packet, NameFault, PetRefusal};
+use super::species::{GNOME, LEPRECHAUN};
 use super::{Lodging, Looks, Pet, PetEntry, PetId, Species, Vocal};
 use crate::floor::{Direction, Position, Tile};
 use crate::furniture::Rule;
+use crate::room::feat::Step;
+use crate::room::goal::Goal;
 use crate::room::intent::Act;
 use crate::room::ledger::Entry;
 use crate::room::rights::{Licence, Rights};
@@ -257,14 +260,27 @@ impl<C: Client> Room<C> {
     }
 
     /// Has a pet scratched, which it likes.
-    pub(in crate::room) fn scratch_pet(&mut self, id: PetId) {
+    pub(in crate::room) fn scratch_pet(&mut self, id: PetId, by: i32) {
         self.with_companion(id, |companion, scene| {
             companion.pet.cheer(CHEERED);
             companion.pet.respect = companion.pet.respect.saturating_add(1);
             companion.learn(FROM_SCRATCHING, scene);
         });
         if let Some(companion) = self.companion(id) {
-            self.tell(pet_packet::scratched(&companion.pet));
+            let pet = &companion.pet;
+            self.tell(pet_packet::scratched(pet));
+            self.strive_for(by, Goal::RespectPet);
+            self.feat(by, "PetRespectGiver", Step::By(1));
+            self.feat_if_here(pet.owner.id, "PetRespectReceiver", 1);
+            let giver = match pet.species.number {
+                GNOME => Some("GnomeRespectGiver"),
+                LEPRECHAUN => Some("LeprechaunRespectGiver"),
+                _ => None,
+            };
+            if let Some(giver) = giver {
+                self.feat(by, giver, Step::By(1));
+            }
+            self.feat_of_dwarf(pet, "GnomeRespectReceiver", "LeprechaunRespectReceiver", 1);
             self.write_down_pet(id);
         }
     }

@@ -1,6 +1,48 @@
 -- The tables the hotel reads and writes, as the emulator's database has them. Structure only.
 -- Taken from its own schema and migrations with `mariadb-dump --no-data`; not written by hand.
 
+CREATE TABLE `achievement_resolutions` (
+  `item_id` int(11) NOT NULL,
+  `achievement_id` int(11) NOT NULL,
+  `badge_code` varchar(64) NOT NULL DEFAULT '',
+  `completed_at` int(11) NOT NULL DEFAULT 0,
+  `ends_at` int(11) NOT NULL DEFAULT 0,
+  `started_at` int(11) NOT NULL DEFAULT 0,
+  `target_level` int(11) NOT NULL DEFAULT 0,
+  `user_id` int(11) NOT NULL,
+  PRIMARY KEY (`item_id`),
+  KEY `user_achievement` (`user_id`,`achievement_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `achievements` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) NOT NULL DEFAULT 'ACH_',
+  `category` enum('identity','explore','music','social','games','room_builder','pets','tools','events','other','test','invisible','misc','archive','wired_games') NOT NULL DEFAULT 'identity',
+  `level` int(11) NOT NULL DEFAULT 1,
+  `reward_amount` int(11) NOT NULL DEFAULT 100,
+  `reward_type` int(11) NOT NULL DEFAULT 0,
+  `points` int(11) DEFAULT 10,
+  `progress_needed` int(11) NOT NULL DEFAULT 1,
+  `state` smallint(6) NOT NULL DEFAULT 1,
+  `display_method` int(11) NOT NULL DEFAULT 0,
+  `subcategory` varchar(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`name`,`level`) USING BTREE,
+  UNIQUE KEY `id` (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `achievements_talents` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `type` enum('citizenship','helper') NOT NULL DEFAULT 'citizenship',
+  `level` int(11) NOT NULL DEFAULT 0,
+  `achievement_ids` varchar(100) NOT NULL DEFAULT '',
+  `achievement_levels` varchar(100) NOT NULL DEFAULT '',
+  `reward_furni` varchar(100) NOT NULL DEFAULT '',
+  `reward_perks` varchar(100) NOT NULL DEFAULT '',
+  `reward_badges` varchar(100) NOT NULL DEFAULT '',
+  `reward_hc_days` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `bans` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -59,6 +101,26 @@ CREATE TABLE `builders_club_items` (
   KEY `idx_builders_club_items_user_id` (`user_id`),
   KEY `idx_builders_club_items_room_id` (`room_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `camera_competition_entries` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `submitted_at` int(11) NOT NULL DEFAULT 0,
+  `url` varchar(255) NOT NULL DEFAULT '',
+  `user_id` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `user_submitted` (`user_id`,`submitted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `camera_web` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `room_id` int(11) NOT NULL DEFAULT 0,
+  `timestamp` int(11) NOT NULL,
+  `url` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `user_id` (`user_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci ROW_FORMAT=DYNAMIC;
 
 CREATE TABLE `catalog_clothing` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -869,6 +931,16 @@ CREATE TABLE `room_furni_wired_variables` (
   KEY `idx_room_furni_wired_variables_furni` (`furni_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `room_game_scores` (
+  `room_id` int(11) NOT NULL,
+  `game_start_timestamp` int(11) NOT NULL,
+  `game_name` varchar(64) NOT NULL DEFAULT '',
+  `user_id` int(11) NOT NULL,
+  `team_id` int(11) NOT NULL,
+  `score` int(11) NOT NULL,
+  `team_score` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `room_models` (
   `name` varchar(100) NOT NULL,
   `door_x` int(11) NOT NULL,
@@ -1348,6 +1420,22 @@ CREATE TABLE `users` (
   KEY `idx_users_mail` (`mail`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `users_achievements` (
+  `user_id` int(11) NOT NULL,
+  `achievement_name` varchar(255) NOT NULL,
+  `progress` int(11) NOT NULL DEFAULT 1,
+  UNIQUE KEY `uq_users_achievements_user_achievement` (`user_id`,`achievement_name`),
+  KEY `achievement_name` (`achievement_name`) USING BTREE,
+  KEY `progress` (`progress`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_achievements_queue` (
+  `user_id` int(11) NOT NULL,
+  `achievement_id` int(11) NOT NULL,
+  `amount` int(11) NOT NULL,
+  UNIQUE KEY `unique_index` (`user_id`,`achievement_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `users_badges` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL DEFAULT 0,
@@ -1788,3 +1876,423 @@ CREATE TABLE `youtube_playlists` (
   `order` int(11) NOT NULL,
   UNIQUE KEY `item_id` (`item_id`,`playlist_id`,`order`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `quests` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `campaign_code` varchar(64) NOT NULL,
+  `code` varchar(64) NOT NULL,
+  `chain_code` varchar(64) NOT NULL DEFAULT '',
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `goal_type` varchar(32) NOT NULL,
+  `goal_data` varchar(255) NOT NULL DEFAULT '',
+  `goal_count` int(11) NOT NULL DEFAULT 1,
+  `reward_type` int(11) NOT NULL DEFAULT 0,
+  `reward_amount` int(11) NOT NULL DEFAULT 0,
+  `reward_badge` varchar(32) NOT NULL DEFAULT '',
+  `easy` tinyint(1) NOT NULL DEFAULT 1,
+  `daily` tinyint(1) NOT NULL DEFAULT 0,
+  `seasonal_seconds` int(11) NOT NULL DEFAULT 0,
+  `wait_seconds` int(11) NOT NULL DEFAULT 0,
+  `catalog_page_name` varchar(64) NOT NULL DEFAULT '',
+  `image_version` varchar(16) NOT NULL DEFAULT '1',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `starts_at` int(11) NOT NULL DEFAULT 0,
+  `ends_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `campaign_code` (`campaign_code`,`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_quests` (
+  `user_id` int(11) NOT NULL,
+  `quest_id` int(11) NOT NULL,
+  `progress` int(11) NOT NULL DEFAULT 0,
+  `accepted` tinyint(1) NOT NULL DEFAULT 0,
+  `accepted_at` int(11) NOT NULL DEFAULT 0,
+  `completed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`quest_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `daily_tasks` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(64) NOT NULL,
+  `goal_type` varchar(32) NOT NULL,
+  `goal_data` varchar(255) NOT NULL DEFAULT '',
+  `required_repeats` int(11) NOT NULL DEFAULT 1,
+  `is_bonus` tinyint(1) NOT NULL DEFAULT 0,
+  `reward_type` varchar(32) NOT NULL DEFAULT 'duckets',
+  `reward_extra` varchar(255) NOT NULL DEFAULT '',
+  `reward_amount` int(11) NOT NULL DEFAULT 0,
+  `catalog_name` varchar(64) NOT NULL DEFAULT '',
+  `image_version` varchar(16) NOT NULL DEFAULT '1',
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_daily_tasks_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_daily_tasks` (
+  `user_id` int(11) NOT NULL,
+  `task_id` int(11) NOT NULL,
+  `task_day` date NOT NULL,
+  `repeats` int(11) NOT NULL DEFAULT 0,
+  `status` tinyint(4) NOT NULL DEFAULT 0,
+  `updated_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`task_id`,`task_day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_tracks` (
+  `id` varchar(64) NOT NULL,
+  `theme` varchar(64) NOT NULL DEFAULT 'blue',
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `starts_at` int(11) NOT NULL DEFAULT 0,
+  `ends_at` int(11) NOT NULL DEFAULT 0,
+  `has_premium` tinyint(1) NOT NULL DEFAULT 0,
+  `premium_task_points_boost` double NOT NULL DEFAULT 0,
+  `premium_instant_points` int(11) NOT NULL DEFAULT 0,
+  `premium_cost_diamonds` int(11) NOT NULL DEFAULT 0,
+  `premium_cost_credits` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `created_ms` bigint(20) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_track_tasks` (
+  `track_id` varchar(64) NOT NULL,
+  `id` varchar(64) NOT NULL,
+  `action_type` varchar(64) NOT NULL,
+  `parameter` varchar(255) NOT NULL DEFAULT '',
+  `premium` tinyint(1) NOT NULL DEFAULT 0,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`track_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_track_task_levels` (
+  `track_id` varchar(64) NOT NULL,
+  `task_id` varchar(64) NOT NULL,
+  `level` int(11) NOT NULL,
+  `required_count` int(11) NOT NULL DEFAULT 1,
+  `points_reward` int(11) NOT NULL DEFAULT 0,
+  `premium` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`track_id`,`task_id`,`level`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_track_prizes` (
+  `track_id` varchar(64) NOT NULL,
+  `id` varchar(64) NOT NULL,
+  `required_points` int(11) NOT NULL DEFAULT 0,
+  `product_item_type_id` int(11) NOT NULL DEFAULT 0,
+  `reward_type` varchar(32) NOT NULL DEFAULT 'duckets',
+  `extra_params` varchar(255) NOT NULL DEFAULT '',
+  `reward_amount` int(11) NOT NULL DEFAULT 0,
+  `premium` tinyint(1) NOT NULL DEFAULT 0,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`track_id`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `reward_track_texts` (
+  `track_id` varchar(64) NOT NULL,
+  `text_key` varchar(128) NOT NULL,
+  `value` varchar(1000) NOT NULL DEFAULT '',
+  PRIMARY KEY (`track_id`,`text_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_reward_tracks` (
+  `user_id` int(11) NOT NULL,
+  `track_id` varchar(64) NOT NULL,
+  `points` int(11) NOT NULL DEFAULT 0,
+  `premium` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`track_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_reward_track_tasks` (
+  `user_id` int(11) NOT NULL,
+  `track_id` varchar(64) NOT NULL,
+  `task_id` varchar(64) NOT NULL,
+  `progress_count` int(11) NOT NULL DEFAULT 0,
+  `peak_count` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`track_id`,`task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `users_reward_track_prizes` (
+  `user_id` int(11) NOT NULL,
+  `track_id` varchar(64) NOT NULL,
+  `prize_id` varchar(64) NOT NULL,
+  `claimed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`track_id`,`prize_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `marketplace_items` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `item_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `price` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  `sold_timestamp` int(11) NOT NULL DEFAULT 0,
+  `state` int(11) NOT NULL DEFAULT 1,
+  `seller_claimed` tinyint(1) NOT NULL DEFAULT 0,
+  `nft` tinyint(1) NOT NULL DEFAULT 0,
+  `recipient_id` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `itemdata` (`item_id`,`user_id`) USING BTREE,
+  KEY `price` (`price`) USING BTREE,
+  KEY `time` (`timestamp`,`sold_timestamp`) USING BTREE,
+  KEY `idx_marketplace_items_user_id` (`user_id`,`id`),
+  KEY `idx_marketplace_items_state_timestamp_price` (`state`,`timestamp`,`price`),
+  KEY `idx_marketplace_items_state_sold_timestamp` (`state`,`sold_timestamp`),
+  KEY `idx_marketplace_items_recipient` (`recipient_id`,`state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_marketplace_tokens` (
+  `user_id` int(11) NOT NULL,
+  `tokens` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `crafting_altars_recipes` (
+  `altar_id` int(11) NOT NULL,
+  `recipe_id` int(11) NOT NULL,
+  UNIQUE KEY `altar_id` (`altar_id`,`recipe_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `crafting_recipes` (
+  `id` int(11) NOT NULL,
+  `product_name` varchar(64) NOT NULL COMMENT 'WARNING! This field must match a entry in your productdata or crafting WILL NOT WORK!',
+  `reward` int(11) NOT NULL,
+  `enabled` enum('0','1') NOT NULL DEFAULT '1',
+  `achievement` varchar(255) NOT NULL DEFAULT '',
+  `secret` enum('0','1') NOT NULL DEFAULT '0',
+  `limited` enum('0','1') NOT NULL DEFAULT '0',
+  `remaining` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `name` (`product_name`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `crafting_recipes_ingredients` (
+  `recipe_id` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `amount` int(11) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `users_recipes` (
+  `user_id` int(11) NOT NULL,
+  `recipe` int(11) NOT NULL,
+  UNIQUE KEY `user_id` (`user_id`,`recipe`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `items_presents` (
+  `item_id` int(11) NOT NULL,
+  `base_item_reward` int(11) NOT NULL,
+  KEY `idx_items_presents_item_id` (`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `recycler_prizes` (
+  `rarity` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `chat_style_id` int(11) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `collectible_avatar_outfits` (
+  `product_code` varchar(64) NOT NULL,
+  `figure` varchar(255) NOT NULL,
+  `gender` char(1) NOT NULL DEFAULT 'M',
+  `contract_key` varchar(32) NOT NULL DEFAULT 'habbo:avatar',
+  PRIMARY KEY (`product_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_claim_assets` (
+  `claim_key` varchar(96) NOT NULL,
+  `asset_id` bigint(20) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `claimed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`claim_key`,`asset_id`),
+  KEY `idx_collectible_claim_assets_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_collections` (
+  `collection_id` varchar(64) NOT NULL,
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `completion_xp` int(11) NOT NULL DEFAULT 0,
+  `reward_product_code` varchar(64) DEFAULT NULL,
+  `bonus_product_code` varchar(64) DEFAULT NULL,
+  `bonus_start` int(11) NOT NULL DEFAULT 0,
+  `bonus_end` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`collection_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_level_rewards` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `min_level` int(11) NOT NULL DEFAULT 1,
+  `product_code` varchar(64) NOT NULL,
+  `claim_limit` int(11) NOT NULL DEFAULT 1,
+  `valid_from` int(11) NOT NULL DEFAULT 0,
+  `valid_to` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_mint_token_offers` (
+  `offer_id` int(11) NOT NULL AUTO_INCREMENT,
+  `product_code` varchar(64) NOT NULL DEFAULT '',
+  `silver_price` int(11) NOT NULL DEFAULT 0,
+  `amount` int(11) NOT NULL DEFAULT 1,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`offer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_mintables` (
+  `item_id` int(11) NOT NULL,
+  `product_code` varchar(64) NOT NULL,
+  `price` int(11) NOT NULL DEFAULT 1,
+  `start_time` int(11) NOT NULL DEFAULT 0,
+  `end_time` int(11) NOT NULL DEFAULT 0,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_products` (
+  `product_code` varchar(64) NOT NULL,
+  `product_type` smallint(6) NOT NULL DEFAULT 1,
+  `item_type_id` varchar(64) NOT NULL DEFAULT '',
+  `score` int(11) NOT NULL DEFAULT 0,
+  `rarity` varchar(16) NOT NULL DEFAULT 'common',
+  `pet_figure` varchar(64) NOT NULL DEFAULT '',
+  `figure_set_ids` varchar(255) NOT NULL DEFAULT '',
+  `collection_id` varchar(64) DEFAULT NULL,
+  `emerald_price` int(11) NOT NULL DEFAULT 0,
+  `shop_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `mint_limit` int(11) NOT NULL DEFAULT -1,
+  `minted_count` int(11) NOT NULL DEFAULT 0,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`product_code`),
+  KEY `idx_collectible_products_collection` (`collection_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `collectible_reward_boxes` (
+  `item_id` int(11) NOT NULL,
+  `product_code` varchar(64) NOT NULL,
+  `weight` int(11) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`item_id`,`product_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_collectible_claims` (
+  `user_id` int(11) NOT NULL,
+  `claim_key` varchar(96) NOT NULL,
+  `claimed_amount` int(11) NOT NULL DEFAULT 0,
+  `claimed_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`,`claim_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_collectible_outfits` (
+  `user_id` int(11) NOT NULL,
+  `asset_id` bigint(20) NOT NULL,
+  `fallback_figure` varchar(255) NOT NULL DEFAULT '',
+  `fallback_gender` char(1) NOT NULL DEFAULT 'M',
+  `worn_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_collectibles` (
+  `asset_id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `product_code` varchar(64) NOT NULL,
+  `serial` int(11) NOT NULL DEFAULT 0,
+  `source` varchar(16) NOT NULL DEFAULT 'admin',
+  `created_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`asset_id`),
+  KEY `idx_users_collectibles_user` (`user_id`),
+  KEY `idx_users_collectibles_product` (`product_code`,`serial`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users_collector_stats` (
+  `user_id` int(11) NOT NULL,
+  `highest_score` int(11) NOT NULL DEFAULT 0,
+  `mint_tokens` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `logs_soundboard` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `staff_user_id` int(11) NOT NULL,
+  `action` varchar(16) NOT NULL,
+  `sound_id` int(11) DEFAULT NULL,
+  `before_snapshot` mediumtext DEFAULT NULL,
+  `after_snapshot` mediumtext DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_logs_soundboard_staff_created` (`staff_user_id`,`created_at`),
+  KEY `idx_logs_soundboard_sound_created` (`sound_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `soundboard_sounds` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(64) NOT NULL DEFAULT '',
+  `classname` varchar(64) DEFAULT NULL,
+  `url` varchar(255) NOT NULL DEFAULT '',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `min_rank` int(11) NOT NULL DEFAULT 1,
+  `cooldown_seconds` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `idx_soundboard_sounds_classname` (`classname`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `polls_answers` (
+  `poll_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `question_id` int(11) NOT NULL,
+  `answer` varchar(255) NOT NULL,
+  UNIQUE KEY `unique_index` (`poll_id`,`user_id`,`question_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `polls_questions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `parent_id` int(11) NOT NULL DEFAULT 0,
+  `poll_id` int(11) NOT NULL,
+  `order` int(11) NOT NULL,
+  `question` varchar(255) NOT NULL,
+  `type` int(11) NOT NULL DEFAULT 2,
+  `min_selections` int(11) NOT NULL DEFAULT 1,
+  `options` varchar(255) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `polls` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `title` varchar(255) NOT NULL DEFAULT 'Hey! We''d appreciate it if you could take some time to answer these questions. It will help improve our hotel.',
+  `thanks_message` varchar(255) NOT NULL,
+  `reward_badge` varchar(10) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `wheel_prizes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `type` varchar(16) NOT NULL DEFAULT 'nothing',
+  `value` varchar(64) NOT NULL DEFAULT '',
+  `amount` int(11) NOT NULL DEFAULT 1,
+  `points_type` int(11) NOT NULL DEFAULT 5,
+  `weight` int(11) NOT NULL DEFAULT 1,
+  `label` varchar(64) NOT NULL DEFAULT '',
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `wheel_recent_wins` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `username` varchar(64) NOT NULL DEFAULT '',
+  `look` varchar(255) NOT NULL DEFAULT '',
+  `prize_label` varchar(64) NOT NULL DEFAULT '',
+  `won_at` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `wheel_user_state` (
+  `user_id` int(11) NOT NULL,
+  `free_spins` int(11) NOT NULL DEFAULT 0,
+  `extra_spins` int(11) NOT NULL DEFAULT 0,
+  `last_reset` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;

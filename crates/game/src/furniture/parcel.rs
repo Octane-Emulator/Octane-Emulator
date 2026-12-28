@@ -56,6 +56,13 @@ const NESTS: [(&str, i32, &str); 7] = [
 ];
 
 impl Parcel {
+    /// The box an animal of this kind is given away in, if there is one for it.
+    #[must_use]
+    pub fn for_gift_of(species: i32) -> Option<&'static str> {
+        let known = NESTS.iter().find(|&&(_, inside, _)| inside == species);
+        known.map(|&(name, ..)| name)
+    }
+
     /// The box that a piece of this name is, of which the catalogue says this besides.
     #[must_use]
     pub fn of(name: &str, details: &str) -> Option<Self> {
