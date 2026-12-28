@@ -16,6 +16,7 @@
 //! What a box makes for good is entered in the room's ledger whenever it changes, and handed back to the room
 //! when it opens again.
 
+mod aliases;
 pub(super) mod changes;
 mod choosing;
 pub(super) mod commons;
@@ -138,6 +139,8 @@ pub(super) struct Values {
     unread: BTreeMap<Place, usize>,
     /// When the room opened, in thousandths of a second since 1970.
     opened_at: i64,
+    /// How often any of it has changed.
+    changes: u64,
     /// Whether a variable is just being given to something, and what comes of that done.
     is_giving: bool,
     /// The furniture that wired has been told lets others through. Nothing goes by that yet but boxes that ask.
@@ -149,6 +152,15 @@ impl Values {
         self.held.get(&keeper)?.get(&variable)
     }
 
+    /// The number that is another whenever any of it has changed.
+    pub(super) const fn changes(&self) -> u64 {
+        self.changes
+    }
+
+    const fn have_changed(&mut self) {
+        self.changes = self.changes.wrapping_add(1);
+    }
+
     /// How many variables something has that `whether` is true of.
     fn count(&self, keeper: Keeper, whether: impl Fn(ItemId) -> bool) -> usize {
         let held = self.held.get(&keeper).into_iter().flat_map(BTreeMap::keys);
@@ -156,12 +168,14 @@ impl Values {
     }
 
     fn put(&mut self, (keeper, variable): Place, held: Held) {
+        self.have_changed();
         self.held.entry(keeper).or_default().insert(variable, held);
     }
 
     fn take(&mut self, (keeper, variable): Place) -> Option<Held> {
         let held = self.held.get_mut(&keeper)?;
         let taken = held.remove(&variable);
+        self.changes = self.changes.wrapping_add(1);
         if held.is_empty() {
             self.held.remove(&keeper);
         }
@@ -182,6 +196,7 @@ impl Values {
 
     /// Lets go of whatever `whether` is not true of.
     fn retain(&mut self, mut whether: impl FnMut(Keeper, ItemId) -> bool) {
+        self.have_changed();
         self.held.retain(|&keeper, held| {
             held.retain(|&variable, _| whether(keeper, variable));
             !held.is_empty()
@@ -193,7 +208,7 @@ impl Values {
     }
 
     /// What has a variable, and what it is for them, in the order of their numbers.
-    fn of(&self, variable: ItemId) -> impl Iterator<Item = (Keeper, Held)> {
+    pub(super) fn of(&self, variable: ItemId) -> impl Iterator<Item = (Keeper, Held)> {
         let held = self.held.iter();
         held.filter_map(move |(&keeper, held)| Some((keeper, *held.get(&variable)?)))
     }

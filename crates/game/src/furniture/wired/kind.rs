@@ -49,6 +49,10 @@ pub enum BoxKind {
     Maker(Holder),
     /// One that has a variable of another room be one of this.
     Reference,
+    /// One that has a variable go by one more name.
+    Echo,
+    /// One that stands for whichever variable is called for.
+    Pointer,
 }
 
 /// What a trigger waits for.
@@ -271,6 +275,40 @@ pub enum ExtraKind {
     Share,
     /// It counts in this one.
     Import,
+    /// What a variable is can be seen beside whoever has it.
+    Gauge(GaugeKind),
+}
+
+/// What such a thing looks like.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GaugeKind {
+    /// How much is left of something.
+    Health,
+    /// How far something has got.
+    Progress,
+    /// A badge with a level on it, and how far it is to the next.
+    Level,
+    /// A bar with a picture that says what it is of.
+    Status,
+    /// A great one.
+    Boss,
+    /// The number itself.
+    Number,
+}
+
+impl GaugeKind {
+    /// The number the client tells them apart by.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Health => 0,
+            Self::Progress => 1,
+            Self::Level => 2,
+            Self::Status => 3,
+            Self::Boss => 4,
+            Self::Number => 5,
+        }
+    }
 }
 
 /// What a selector finds.
@@ -864,6 +902,7 @@ impl ExtraKind {
             Self::Notice => Traits::of(2_000, 0),
             Self::Share => Traits::of(1_003, 0),
             Self::Import => Traits::of(1_004, 0),
+            Self::Gauge(kind) => Traits::of(FIRST_GAUGE + kind.number(), 0),
         }
     }
 }
@@ -911,6 +950,8 @@ impl BoxKind {
             "xtra" => extra_named(name).map(Self::Extra),
             "slc" => selector_named(name).map(Self::Selector),
             "var" if name == "reference" => Some(Self::Reference),
+            "var" if name == "echo" => Some(Self::Echo),
+            "var" if name == "pointer" => Some(Self::Pointer),
             "var" => holder_named(name).map(Self::Maker),
             _ => None,
         }
@@ -925,7 +966,7 @@ impl BoxKind {
             Self::Condition { .. } => Family::Condition,
             Self::Extra(_) => Family::Extra,
             Self::Selector(_) => Family::Selector,
-            Self::Maker(_) | Self::Reference => Family::Maker,
+            Self::Maker(_) | Self::Reference | Self::Echo | Self::Pointer => Family::Maker,
         }
     }
 
@@ -953,12 +994,19 @@ impl BoxKind {
             Self::Selector(kind) => kind.traits(),
             Self::Maker(holder) => Traits::of(maker_code(holder), 0),
             Self::Reference => Traits::of(REFERENCE_CODE, 0),
+            Self::Echo => Traits::of(ECHO_CODE, 0),
+            Self::Pointer => Traits::of(POINTER_CODE, 0),
         }
     }
 }
 
-/// The number of the form of a reference.
+/// The numbers of the forms of a reference, an echo and a pointer.
 const REFERENCE_CODE: i32 = 4;
+const ECHO_CODE: i32 = 7;
+const POINTER_CODE: i32 = 9;
+
+/// The number of the form of the first gauge. Those of the others come after it.
+const FIRST_GAUGE: i32 = 1_200;
 
 /// The number of the form of a maker.
 const fn maker_code(holder: Holder) -> i32 {
@@ -1119,6 +1167,12 @@ fn extra_named(name: &str) -> Option<ExtraKind> {
         "text_output_global" => ExtraKind::Notice,
         "var_share" => ExtraKind::Share,
         "var_import" => ExtraKind::Import,
+        "varfx_hp" | "var_fx_health" => ExtraKind::Gauge(GaugeKind::Health),
+        "varfx_prog" | "var_fx_progress" => ExtraKind::Gauge(GaugeKind::Progress),
+        "varfx_levelling" | "var_fx_level" => ExtraKind::Gauge(GaugeKind::Level),
+        "varfx_status" | "var_fx_status" => ExtraKind::Gauge(GaugeKind::Status),
+        "varfx_boss" | "var_fx_boss" => ExtraKind::Gauge(GaugeKind::Boss),
+        "varfx_number" | "var_fx_number" => ExtraKind::Gauge(GaugeKind::Number),
         _ => return None,
     })
 }

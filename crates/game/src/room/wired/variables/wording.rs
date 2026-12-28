@@ -23,7 +23,7 @@ impl Wired {
         variable: ItemId,
         number: i32,
     ) -> Option<Held> {
-        let maker = self.maker(variable, Holder::Context)?;
+        let maker = self.own_maker(variable, Holder::Context)?;
         let now = self.seconds();
         maker.has_value.then_some(Held {
             number: Some(number),
@@ -121,6 +121,7 @@ impl<C: Client> Room<C> {
         in_words: bool,
         scene: &Scene,
     ) -> Option<String> {
+        let what = &*self.pointed(what, scene);
         let number = self.number_by(what, scene)?;
         let naming = match &what.variable {
             Some(Variable::Made(id)) if in_words => self.naming(*id, what.holder),
@@ -156,7 +157,7 @@ impl<C: Client> Room<C> {
         variable: ItemId,
         number: i32,
     ) {
-        let maker = self.wired.maker(variable, Holder::Context);
+        let maker = self.wired.own_maker(variable, Holder::Context);
         let Some(has_value) = maker.map(|maker| maker.has_value) else {
             return;
         };

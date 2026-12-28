@@ -7,7 +7,7 @@ use crate::furniture::wired::letters::{cut, length};
 use crate::furniture::wired::table::Layout;
 
 /// The longest name a variable can have, in the client's units.
-const LONGEST_NAME: usize = 40;
+pub(super) const LONGEST_NAME: usize = 40;
 
 /// How long what a variable is for somebody is remembered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -129,17 +129,22 @@ impl Maker {
         !self.name.is_empty()
     }
 
+    /// What somebody has typed as a name, as it is kept if it is not too long.
+    pub(in crate::furniture::wired) fn tidied(typed: &str) -> String {
+        let name = joined(typed);
+        if length(&name) > LONGEST_NAME {
+            name
+        } else {
+            name.to_ascii_lowercase().trim_matches('_').to_owned()
+        }
+    }
+
     /// The name somebody has typed, as it is kept if it can be one.
     pub(in crate::furniture::wired) fn typed_name(
         typed: &str,
         taken: &[&str],
     ) -> Result<String, NameFault> {
-        let name = joined(typed);
-        let name = if length(&name) > LONGEST_NAME {
-            name
-        } else {
-            name.to_ascii_lowercase().trim_matches('_').to_owned()
-        };
+        let name = Self::tidied(typed);
         if name.is_empty() || length(&name) > LONGEST_NAME {
             return Err(NameFault::Length);
         }
@@ -158,7 +163,7 @@ impl Maker {
     pub fn stored_name(stored: &str) -> String {
         let name = joined(stored);
         let name = name.split('=').next().unwrap_or_default();
-        let name = name.strip_prefix(['@', '~']).unwrap_or(name);
+        let name = name.trim_start_matches(['@', '~']);
         cut(name, LONGEST_NAME)
     }
 }
@@ -183,4 +188,15 @@ fn joined(name: &str) -> String {
         }
     }
     joined
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Maker;
+
+    #[test]
+    fn an_old_name_loses_all_that_it_cannot_begin_with() {
+        let names = ["~@position_x", "@@", "two words=x", "points"].map(Maker::stored_name);
+        assert_eq!(names, ["position_x", "", "two_words", "points"]);
+    }
 }

@@ -245,6 +245,24 @@ impl Commons {
 }
 
 impl Commons {
+    /// The variables of other rooms that something of this sort has, each with the boxes that have it be one of this.
+    pub(in crate::room::wired) fn referring_to(
+        &self,
+        holder: Holder,
+    ) -> impl Iterator<Item = (SharedId, ItemId)> {
+        let references = self.references.iter();
+        let references = references.filter(move |((_, of), _)| *of == holder);
+        references.flat_map(|((id, _), boxes)| boxes.iter().map(move |&item| (*id, item)))
+    }
+
+    /// The box that has a variable of another room be one of this, whatever has it.
+    pub(in crate::room::wired) fn reference_to(&self, room: i32, item: ItemId) -> Option<ItemId> {
+        let id = SharedId { room, item };
+        let first = (id, Holder::User)..=(id, Holder::Room);
+        let boxes = self.references.range(first).flat_map(|(_, boxes)| boxes);
+        boxes.min().copied()
+    }
+
     /// A box has a variable of another room be one of this.
     pub(in crate::room::wired) fn refer(&mut self, id: ItemId, reference: &Reference) {
         let of = (reference.of, reference.made.of);

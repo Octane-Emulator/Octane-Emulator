@@ -138,12 +138,14 @@ impl VariableWatch {
         }
     }
 
-    /// Whether this is a variable it waits for.
-    fn is_about(&self, variable: &Variable, holder: Holder) -> bool {
+    /// Whether this is a variable it waits for, or the one that stands for, if it is an [`Echo`](super::Echo).
+    fn is_about(&self, variable: &Variable, holder: Holder, echoed: Option<ItemId>) -> bool {
+        let is_echoed = |id| matches!(variable, Variable::Made(made) if *made == id);
         if self.is_by_picks {
             matches!(variable, Variable::Made(id) if self.items.contains(id))
         } else {
-            self.holder == holder && self.variable.as_ref() == Some(variable)
+            self.holder == holder
+                && (self.variable.as_ref() == Some(variable) || echoed.is_some_and(is_echoed))
         }
     }
 
@@ -156,23 +158,25 @@ impl VariableWatch {
         origin: u8,
     ) -> bool {
         let table = self.table.unwrap_or_default();
-        self.is_about(variable, holder) && self.origins.has(origin) && table.awaits(news)
+        self.is_about(variable, holder, None) && self.origins.has(origin) && table.awaits(news)
     }
 
-    /// Whether it waits for what has become of a variable because of what was done there.
+    /// Whether it waits for what has become of a variable because of what was done there. If it waits for an echo it does so
+    /// for what that has `echoed` as well.
     pub(crate) fn awaits(
         &self,
         variable: &Variable,
         holder: Holder,
         became: Moments,
         origin: u8,
+        echoed: Option<ItemId>,
     ) -> bool {
         let has = |moment| became.has(moment) && self.moments.has(moment);
         let is_changed = || {
             let ways = [Moments::RAISED, Moments::LOWERED, Moments::SAME];
             self.moments.has(Moments::SET) && ways.into_iter().any(has)
         };
-        self.is_about(variable, holder)
+        self.is_about(variable, holder, echoed)
             && self.origins.has(origin)
             && (has(Moments::GOT) || has(Moments::LOST) || is_changed())
     }

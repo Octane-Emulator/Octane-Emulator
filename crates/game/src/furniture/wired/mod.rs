@@ -16,6 +16,7 @@ mod catching;
 mod drawing;
 mod flight;
 mod form;
+mod gauge;
 mod kind;
 mod letters;
 mod link;
@@ -34,7 +35,11 @@ pub use catching::Catcher;
 pub(crate) use catching::catch;
 pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
-pub use kind::{BoxKind, CheckKind, EffectKind, ExtraKind, Family, SelectorKind, TriggerKind};
+pub use gauge::{Audience, Bound, Gauge, Looks as GaugeLooks, Showing};
+pub(crate) use gauge::{Face, Reading, Shown, packet as gauge_packet};
+pub use kind::{
+    BoxKind, CheckKind, EffectKind, ExtraKind, Family, GaugeKind, SelectorKind, TriggerKind,
+};
 pub(crate) mod packet;
 
 pub use link::{Frame, Intake, Letter, LinkFault, Parcel, Row, Speaker, Taken, Worth};
@@ -60,11 +65,11 @@ pub use table::{
 };
 pub(crate) use table::{Exchange, TableNews, is_marked, mark_and_column};
 pub use variable::{
-    Age, Calendar, Captions, Described, Having, Held, Holder, Hunt, Ladder, Lasting, Levels,
-    Listed, Maker, Moments, NameFault, Naming, Occasion, Operand, Operation, Order, Origins, Rank,
-    Ranking, Rise, Subject, Unit, Variable, VariableWatch,
+    Age, Calendar, Captions, Described, Echo, Having, Held, Holder, Hunt, Ladder, Lasting, Levels,
+    Listed, Maker, Moments, NameFault, Naming, Occasion, Operand, Operation, Order, Origins,
+    Pointer, Rank, Ranking, Rise, Subject, Unit, Variable, VariableWatch,
 };
-pub(crate) use variable::{Part, PartId, Trimmings};
+pub(crate) use variable::{Part, PartId, Trimmings, setups_beside};
 pub(crate) use wording::{Draft, SAID, place};
 pub use wording::{Insert, InsertFault, Written};
 

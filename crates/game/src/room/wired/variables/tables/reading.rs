@@ -233,7 +233,7 @@ impl<C: Client> Room<C> {
             return self.marked_number(mark, scene);
         }
         let variable = named.item()?;
-        if !self.wired.maker(variable, holder)?.has_value {
+        if !self.wired.own_maker(variable, holder)?.has_value {
             return None;
         }
         match targets().into_iter().next()? {

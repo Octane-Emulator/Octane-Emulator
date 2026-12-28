@@ -42,7 +42,7 @@ impl Reading<'_> {
         terms: &Terms<'_>,
     ) -> Result<Maker, Fault> {
         let description = self.description()?;
-        let name = Maker::typed_name(&description.name, &terms.names()).map_err(Fault::Name)?;
+        let name = Maker::typed_name(&description.name, terms.names()).map_err(Fault::Name)?;
         let number = |index: usize| self.number(index).unwrap_or_default();
         let maker = match of {
             Holder::User => Maker::new(of, name, number(1) == 1, number(0)),
@@ -99,7 +99,7 @@ impl Reading<'_> {
         (half(index) << 32) | (half(index + 1) & i64::from(u32::MAX))
     }
 
-    fn whole(&self, index: usize) -> i32 {
+    pub(super) fn whole(&self, index: usize) -> i32 {
         let number = self
             .long(index)
             .clamp(i64::from(i32::MIN), i64::from(i32::MAX));
@@ -516,6 +516,9 @@ impl Reading<'_> {
         };
         let watch = watch.settled();
         let named = watch.variable.as_ref().filter(|_| !watch.is_by_picks);
+        if matches!(named, Some(Variable::Made(id)) if terms.is_pointer(*id)) {
+            return Err(Fault::NotOutOfStacks);
+        }
         let table = named.and_then(|variable| terms.table(watch.holder, variable));
         let Some(table) = table else {
             return watch

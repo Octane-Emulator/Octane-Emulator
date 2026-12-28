@@ -35,6 +35,7 @@ mod navigator;
 mod notes;
 mod pets;
 mod regime;
+mod screen;
 mod settings;
 mod trade;
 mod variables;

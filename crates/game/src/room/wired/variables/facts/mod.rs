@@ -46,12 +46,16 @@ impl<C: Client> Room<C> {
         match of {
             Target::Occasion if is_marked(name) => self.marked_number(name, scene),
             Target::Occasion => fact_of_occasion(name, scene),
-            Target::Lasting(Keeper::Room) => self.fact_of_room(name).map(i64::from),
-            Target::Lasting(Keeper::Piece(id)) => self.fact_of_piece(id, name).map(i64::from),
-            Target::Lasting(keeper @ Keeper::Somebody(_)) => {
-                let who = self.who_is(keeper)?;
-                self.fact_of_somebody(who, name).map(i64::from)
-            }
+            Target::Lasting(keeper) => self.lasting_fact(keeper, name).map(i64::from),
+        }
+    }
+
+    /// The same of what is there for longer than an occasion.
+    pub(super) fn lasting_fact(&self, keeper: Keeper, name: &str) -> Option<i32> {
+        match keeper {
+            Keeper::Room => self.fact_of_room(name),
+            Keeper::Piece(id) => self.fact_of_piece(id, name),
+            Keeper::Somebody(_) => self.fact_of_somebody(self.who_is(keeper)?, name),
         }
     }
 

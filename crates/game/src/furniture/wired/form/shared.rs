@@ -42,7 +42,7 @@ impl Reading<'_> {
             source_target_type: holder,
             read_only,
         } = self.described(terms);
-        let name = Maker::typed_name(&name, &terms.names()).map_err(Fault::Name)?;
+        let name = Maker::typed_name(&name, terms.names()).map_err(Fault::Name)?;
         if room <= 0 || item <= 0 {
             return Err(Fault::NoVariable);
         }

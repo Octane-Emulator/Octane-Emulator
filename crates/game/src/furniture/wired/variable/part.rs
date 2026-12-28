@@ -7,7 +7,8 @@
 
 use jiff::tz::TimeZone;
 
-use super::{Calendar, Captions, Held, Holder, Levels, Naming};
+use super::{Calendar, Captions, Held, Holder, Levels, Naming, Standing};
+use crate::furniture::wired::gauge::Gauge;
 use crate::furniture::wired::setup::{Extra, Setup};
 use crate::furniture::wired::shared::{Lent, Offers, Ticks};
 use crate::furniture::wired::table::Layout;
@@ -144,6 +145,8 @@ pub(crate) struct Trimmings<'a> {
     pub(super) captions: Vec<&'a Captions>,
     levels: Option<&'a Levels>,
     calendar: Option<Calendar>,
+    /// What shows it in the room it is of, if it is another's and that counts here.
+    pub(crate) gauges: &'a [(ItemId, Gauge)],
 }
 
 impl<'a> Trimmings<'a> {
@@ -169,8 +172,10 @@ impl<'a> Trimmings<'a> {
             captions.extend(&lent.captions);
         }
         let own = Self::among(&extras);
+        let gauges = lent.filter(|_| ticks.drawings);
         let lent = lent.filter(|_| ticks.parts);
         Self {
+            gauges: gauges.map_or(&[], |lent| &lent.gauges),
             naming: Naming::of(captions.iter().copied()),
             captions,
             levels: own
@@ -191,12 +196,15 @@ impl<'a> Trimmings<'a> {
         arrangement: &Arrangement,
         setup: impl Fn(ItemId) -> Option<&'a Setup>,
     ) -> Lent {
-        let extras = extras_beside(lies, arrangement, setup);
+        let extras = extras_beside(lies, arrangement, &setup);
         let ticks = Ticks::of(extras.iter().copied(), |extra| match extra {
             Extra::Share(ticks) => Some(*ticks),
             _ => None,
         });
         let mut lent = Lent::default();
+        if ticks.drawings {
+            lent.gauges = lent_gauges(lies, arrangement, setup);
+        }
         if ticks.names {
             lent.captions = captions_among(&extras).into_iter().cloned().collect();
         }
@@ -243,6 +251,11 @@ impl<'a> Trimmings<'a> {
         })
     }
 
+    /// How far so many of a variable get somebody, if it counts points.
+    pub(crate) fn standing(&self, points: i32) -> Option<Standing> {
+        self.levels.map(|levels| levels.standing(points))
+    }
+
     /// One of them, if there is one like that.
     pub(crate) fn part(&self, id: PartId, has_number: bool) -> Option<Part<'a>> {
         match id.sort {
@@ -286,20 +299,54 @@ impl<'a> Trimmings<'a> {
     }
 }
 
-/// The extras on the square of a box, from the floor up.
+/// What the boxes on the square of another are set to, from the floor up.
+pub(crate) fn setups_beside<'a>(
+    lies: &FloorItem,
+    arrangement: &Arrangement,
+    setup: impl Fn(ItemId) -> Option<&'a Setup>,
+) -> Vec<(ItemId, &'a Setup)> {
+    let mut beside: Vec<_> = arrangement.at(lies.position).collect();
+    beside.sort_by(|one, other| one.z.total_cmp(&other.z));
+    let beside = beside.into_iter();
+    let setups = beside.filter_map(|item| Some((item.item.id, setup(item.item.id)?)));
+    setups.collect()
+}
+
+/// The extras among them.
 fn extras_beside<'a>(
     lies: &FloorItem,
     arrangement: &Arrangement,
     setup: impl Fn(ItemId) -> Option<&'a Setup>,
 ) -> Vec<&'a Extra> {
-    let mut beside: Vec<_> = arrangement.at(lies.position).collect();
-    beside.sort_by(|one, other| one.z.total_cmp(&other.z));
-    let beside = beside.into_iter();
-    let extras = beside.filter_map(|item| match setup(item.item.id)? {
+    let beside = setups_beside(lies, arrangement, setup).into_iter();
+    let extras = beside.filter_map(|(_, setup)| match setup {
         Setup::Extra(extra) => Some(extra),
         _ => None,
     });
     extras.collect()
+}
+
+/// The gauges on the square of a box that show what people have of its variable, each with its own box. They do so for
+/// other rooms if it is the first there that people have.
+fn lent_gauges<'a>(
+    lies: &FloorItem,
+    arrangement: &Arrangement,
+    setup: impl Fn(ItemId) -> Option<&'a Setup>,
+) -> Vec<(ItemId, Gauge)> {
+    let beside = setups_beside(lies, arrangement, setup);
+    let is_for_people =
+        |setup: &Setup| matches!(setup, Setup::Maker(made) if made.of == Holder::User);
+    let first = beside.iter().find(|(_, setup)| is_for_people(setup));
+    if first.is_none_or(|&(id, _)| id != lies.item.id) {
+        return Vec::new();
+    }
+    let gauges = beside.iter().filter_map(|(id, setup)| match setup {
+        Setup::Extra(Extra::Gauge(gauge)) if gauge.of == Holder::User => {
+            Some((*id, (**gauge).clone()))
+        }
+        _ => None,
+    });
+    gauges.collect()
 }
 
 /// Those among some extras that say what numbers are called.

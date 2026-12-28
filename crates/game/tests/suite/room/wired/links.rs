@@ -1,9 +1,9 @@
 //! Stacks that send things through Links, and those that something comes out of a Link for.
 
 use polaris_game::furniture::wired::{
-    Deed, Extra, Family, Form, FormLimits, Frame, Holder, Intake, Letter, Listening, Message,
-    Parcel, Row, Selector, Setup, Signal, Sorts, Sought, Speaker, Subject, Taken, Trigger,
-    UserSource, Variable, Worth,
+    Captions, Deed, Extra, Family, Form, FormLimits, Frame, Holder, Intake, Lasting, Letter,
+    Listening, Maker, Message, Operand, Parcel, Pointer, Row, Selector, Setup, Signal, Sorts,
+    Sought, Speaker, Subject, Taken, Trigger, UserSource, Variable, Worth,
 };
 use polaris_game::{
     Command, Delivery, Entry, ItemId, LinkRules, LinkStanding, LinkWish, Rights, Settings,
@@ -363,6 +363,68 @@ fn a_room_sends_and_receives_so_much_in_a_second() {
     let lit = news(&ear);
     let lit = lit.iter().filter(|told| told.starts_with("item 5"));
     assert_eq!(lit.count(), 2);
+}
+
+#[test]
+fn a_number_in_words_is_called_what_that_of_a_pointer_is() {
+    let makes = |of, name: &str, lasts| {
+        Setup::Maker(Maker {
+            table: None,
+            of,
+            name: name.to_owned(),
+            has_value: true,
+            lasts,
+        })
+    };
+    let what = |holder, id: i32| Subject {
+        variable: Some(Variable::Made(ItemId::new(id))),
+        holder,
+        ..Subject::default()
+    };
+    let gives = |what, number| {
+        effect(Deed::Give {
+            what,
+            number: Operand {
+                number,
+                ..Operand::default()
+            },
+            replaces: true,
+        })
+    };
+    let row = |key: &str, id| Row {
+        key: key.to_owned(),
+        worth: Worth::InWords,
+        number: 0,
+        what: what(Holder::User, id),
+    };
+    let sends = effect(Deed::Frame(Frame {
+        links: picked(&[NORTH]),
+        rows: vec![row("itself", 10), row("pointer", 11)],
+        furni: Vec::new(),
+    }));
+    let mut from = stage(&[
+        &[
+            makes(Holder::User, "points", Lasting::Always),
+            Setup::Pointer(Pointer::new(
+                Holder::User,
+                "pointer".to_owned(),
+                Some(ItemId::new(12)),
+            )),
+            makes(Holder::Context, "choice", Lasting::Visit),
+            Setup::Extra(Extra::Captions(Captions::new("5=five", 0))),
+        ],
+        &[
+            says("go"),
+            gives(what(Holder::User, 10), 5),
+            gives(what(Holder::Context, 12), 10),
+            sends,
+        ],
+    ]);
+    let (visit, _) = enter(&mut from.room, 2);
+    from.say(visit, "go");
+    let five = |key: &str| (key.to_owned(), "five".to_owned());
+    let expected = Parcel::frame([five("itself"), five("pointer")]);
+    assert_eq!(sent(&from).remove(0).parcel, expected);
 }
 
 #[test]
