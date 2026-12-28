@@ -134,7 +134,7 @@ impl Companion {
         self.unit.keep_statuses(|status| {
             matches!(
                 status,
-                Status::Move | Status::Sit | Status::Lay | Status::Gesture
+                Status::Move | Status::Sit | Status::Lay | Status::Gesture | Status::Rip
             )
         });
     }
@@ -233,7 +233,7 @@ impl Companion {
     }
 
     /// Shows how it feels, and sees to it.
-    fn show_feelings(&mut self, scene: &mut Scene<'_>) {
+    pub(super) fn show_feelings(&mut self, scene: &mut Scene<'_>) {
         self.clock.face = 0;
         let needs = self.pet.needs;
         if needs.energy < TIRED {

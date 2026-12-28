@@ -841,6 +841,12 @@ CREATE TABLE `pet_actions` (
   PRIMARY KEY (`ID`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
 
+CREATE TABLE `pet_breeding_races` (
+  `pet_type` int(11) NOT NULL,
+  `rarity_level` int(11) NOT NULL,
+  `breed` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
 CREATE TABLE `pet_breeds` (
   `race` int(11) NOT NULL,
   `color_one` int(11) NOT NULL,

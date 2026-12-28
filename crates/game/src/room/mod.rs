@@ -153,7 +153,7 @@ use clock::Countdown;
 use ground::Ground;
 use idle::Idleness;
 use intent::Act;
-use pet::{Companion, PetRules, WRITE_DOWN_EVERY};
+use pet::{Companion, Courtship, PetRules, WRITE_DOWN_EVERY};
 use visitor::{Clicks, Visitor};
 use wired::{Cause, Event, Ration, Who, Wired};
 
@@ -261,6 +261,8 @@ pub struct Room<C> {
     residents: Vec<Resident>,
     /// The pets, in the order they came in.
     companions: Vec<Companion>,
+    /// Whose plants somebody wants to breed theirs with.
+    courtships: Vec<Courtship>,
     wired: Wired,
     /// The gifts that somebody is opening.
     gifts: Vec<gift::Opening>,
@@ -347,6 +349,7 @@ impl<C: Client> Room<C> {
             visitors: Vec::new(),
             residents: Vec::new(),
             companions: Vec::new(),
+            courtships: Vec::new(),
             wired: Wired::none(),
             gifts: Vec::new(),
             cracked: Vec::new(),
@@ -987,7 +990,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::PlacePet(visit, pet, at, licence) => self.place_pet(visit, *pet, at, licence),
             Command::MovePet(visit, pet, to, facing) => self.move_pet(visit, pet, to, facing),
             Command::TakePet(visit, pet, licence) => self.take_pet(visit, pet, licence),
-            Command::ScratchPet(visit, pet) => self.approach_pet(visit, pet, Act::Scratch(pet)),
+            Command::ScratchPet(visit, pet, may) => self.go_scratch(visit, pet, may),
             Command::PetScratched(pet, by) => self.scratch_pet(pet, by),
             Command::GivePet(visit, pet) => self.approach_pet(visit, pet, Act::HandOver(pet)),
             Command::Redraw(visit, redrawing) => self.redraw(visit, redrawing),
@@ -1001,8 +1004,14 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::HandTo(visit, user) => self.go_to_give(visit, user),
             Command::InspectPet(visit, pet, now) => self.inspect_pet(visit, pet, now),
             Command::AskPet(visit, pet) => self.show_tricks(visit, pet),
-            Command::RenamePet(visit, pet, name) => self.rename_pet(visit, pet, name),
+            Command::RenamePet(visit, pet, name) => self.rename_pet(visit, pet, &name),
             Command::Groom(visit, horse, grooming) => self.groom(visit, horse, grooming),
+            Command::Garden(visit, plant, what) => self.garden(visit, plant, what),
+            Command::Court(visit, plants, wish, seeds) => self.court(visit, plants, wish, seeds),
+            Command::Nest(visit, nest, order) => self.order_nest(visit, nest, order),
+            Command::Sprout(seed, plant) => self.sprout(seed, plant.map(|plant| *plant)),
+            Command::Born(litter, young) => self.have_young(&litter, young.map(|young| *young)),
+            Command::LeaveCompost(compost) => self.put_out(&compost),
             Command::NameTricks(visit, words) => self.name_tricks(visit, words),
             Command::KnowSpecies(species) => self.learn_species(&species),
             Command::Redefine(changed) => self.redefine(&changed),
@@ -1031,6 +1040,8 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_tally(cycles);
         self.run_screens();
         self.tend_plants();
+        self.run_courtships(cycles);
+        self.run_nests(cycles);
         self.run_rollers(cycles);
         self.run_journeys(cycles);
         self.run_fences(cycles);

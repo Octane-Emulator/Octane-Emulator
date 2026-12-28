@@ -260,6 +260,8 @@ pub enum Nature {
     Promise,
     /// Something pets have a use for.
     ForPets(PetFixture),
+    /// A monster plant grows from it.
+    Seed,
     /// A switch that keeps the pets of the room from strolling about while it is on.
     PetStop,
     /// Something that can be put in one of its states by chance.
@@ -593,6 +595,8 @@ pub enum PetFixture {
     Tree,
     /// They jump on it. Its state is whether one does.
     Trampoline,
+    /// Two of a kind have young in it. Its state is whether their owners are asked for a name, or it is on its way.
+    Breeding,
 }
 
 impl PetFixture {
@@ -600,7 +604,10 @@ impl PetFixture {
     /// is closed or it is somewhere else.
     #[must_use]
     pub const fn is_plaything(self) -> bool {
-        matches!(self, Self::Toy | Self::Tree | Self::Trampoline)
+        matches!(
+            self,
+            Self::Toy | Self::Tree | Self::Trampoline | Self::Breeding
+        )
     }
 }
 
@@ -659,6 +666,8 @@ impl Nature {
             "viking_cotie" => Self::Runestone,
             "achievement_resolution" => Self::Promise,
             "nest" => Self::ForPets(PetFixture::Nest),
+            "breeding_nest" => Self::ForPets(PetFixture::Breeding),
+            "monsterplant_seed" => Self::Seed,
             "pet_food" => Self::ForPets(PetFixture::Food),
             "pet_drink" => Self::ForPets(PetFixture::Drink),
             "pet_toy" => Self::ForPets(PetFixture::Toy),

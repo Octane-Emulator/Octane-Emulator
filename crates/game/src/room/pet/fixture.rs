@@ -13,6 +13,7 @@ use crate::furniture::{FloorItem, ItemId, Nature, PetFixture, packet as furnitur
 use crate::room::Room;
 use crate::room::clock::seconds;
 use crate::room::gate::Caller;
+use crate::room::ground::Ground;
 use crate::room::ledger::Entry;
 use crate::room::visitor::Client;
 use crate::walking::Status;
@@ -92,7 +93,7 @@ impl Scene<'_> {
 impl Companion {
     /// Has it set off for a piece of furniture, and says whether it gets there. If it is there
     /// already, it begins with it at the next cycle.
-    fn go_to(&mut self, id: ItemId, scene: &mut Scene<'_>) -> bool {
+    pub(super) fn go_to(&mut self, id: ItemId, scene: &mut Scene<'_>) -> bool {
         let Some(item) = scene.ground.arrangement.floor_item(id) else {
             return false;
         };
@@ -179,7 +180,7 @@ impl Companion {
             let [left, reached] = [from, to].map(|at| arrangement.top(at, None));
             if let Some(item) = reached
                 && left.is_none_or(|left| left.item.id != item.item.id)
-                && self.wants(item)
+                && self.wants(item, scene.ground)
             {
                 self.arriving = Some(item.item.id);
                 self.unit.halt();
@@ -189,7 +190,7 @@ impl Companion {
     }
 
     /// Whether it stops on something it steps onto.
-    fn wants(&self, item: &FloorItem) -> bool {
+    fn wants(&self, item: &FloorItem, ground: &Ground) -> bool {
         let Some(fixture) = fixture(item) else {
             return false;
         };
@@ -209,18 +210,26 @@ impl Companion {
             PetFixture::Drink => needs.thirst >= HUNGRY,
             PetFixture::Toy => needs.energy > LIVELY,
             PetFixture::Tree | PetFixture::Trampoline => needs.energy > LIVELY && is_its_goal,
+            PetFixture::Breeding => !ground.is_full(item.item.id),
         }
     }
 
     /// Begins with something it has arrived at, if it is still there for it.
     pub(super) fn begin(&mut self, id: ItemId, scene: &mut Scene<'_>) {
         let item = scene.ground.arrangement.top(self.unit.position(), None);
-        let Some(item) = item.filter(|item| item.item.id == id && self.wants(item)) else {
+        let Some(item) = item.filter(|item| item.item.id == id && self.wants(item, scene.ground))
+        else {
             return;
         };
         let Some(fixture) = fixture(item) else {
             return;
         };
+        if fixture == PetFixture::Breeding {
+            self.unit.stop();
+            self.using = Some(id);
+            self.settle_in(id, scene);
+            return;
+        }
         let facing = item.rotation;
         let level = self.level_here(scene.ground);
 
@@ -264,6 +273,7 @@ impl Companion {
                 scene.set_state(id, IN_USE);
                 self.expect(seconds(4), Later::Bounced(id));
             }
+            PetFixture::Breeding => {}
         }
     }
 
@@ -346,13 +356,18 @@ impl Companion {
             !matches!(what, Later::Drunk(_) | Later::Played | Later::Bounced(_))
         });
         let fixture = scene.ground.arrangement.floor_item(id).and_then(fixture);
-        if fixture.is_some_and(PetFixture::is_plaything) {
+        if fixture == Some(PetFixture::Breeding) {
+            scene.ground.move_out(id, self.pet.id);
+            let state = AT_REST.to_owned();
+            scene.ground.arrangement.set_state(id, state);
+            scene.news.push(News::Left(id));
+        } else if fixture.is_some_and(PetFixture::is_plaything) {
             scene.set_state(id, AT_REST);
         }
         self.unit.get_done();
         if matches!(
             self.doing,
-            Some(Doing::Nesting | Doing::Eating | Doing::Playing | Doing::Jumping)
+            Some(Doing::Nesting | Doing::Eating | Doing::Playing | Doing::Jumping | Doing::InNest)
         ) {
             self.turn_to(None);
         }

@@ -126,7 +126,7 @@ tricks! {
     WagTail = 44;
     /// To count. It only looks pleased.
     Count = 45;
-    /// To breed. There is no breeding yet.
+    /// To go to a nest and breed.
     Breed = 46;
 }
 

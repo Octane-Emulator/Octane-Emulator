@@ -13,7 +13,7 @@ use super::intent::Act;
 use super::ledger::Entry;
 use super::letting::VACANT;
 use super::neighbours::{DRY, floats};
-use super::pet::is_filled;
+use super::pet::{PetEntry, is_filled};
 use super::promising::renewed;
 use super::rights::Rights;
 use super::visitor::{Client, VisitId};
@@ -499,6 +499,10 @@ impl<C: Client> Room<C> {
             return;
         }
         let used = self.ground.arrangement.floor_item(id);
+        if used.is_some_and(|used| used.item.definition.kind.nature == Nature::Seed) {
+            self.ledger.enter(Entry::Pet(PetEntry::Planted(visit, id)));
+            return;
+        }
         if used.is_some_and(|used| is_box(&used.item)) {
             self.touch_box(visit, id);
             return;

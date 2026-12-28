@@ -963,6 +963,13 @@ fn pet_care(settings: &Settings) -> PetCare {
             happiness: settings.number("pet.command.min_happiness", otherwise.happiness),
             obeys: settings.number("pet.command.base_obey_chance", otherwise.obeys),
         },
+        retirement: settings
+            .flag("pets.retirement.enabled", false)
+            .then(|| settings.number("pets.retirement.credits", 0).max(0)),
+        seeds: [
+            settings.number("monsterplant.seed.item_id", 0),
+            settings.number("monsterplant.seed_rare.item_id", 0),
+        ],
     }
 }
 

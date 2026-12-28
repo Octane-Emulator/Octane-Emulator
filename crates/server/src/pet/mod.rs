@@ -8,7 +8,10 @@ pub mod packet;
 
 pub(crate) mod attire;
 mod fauna;
+mod nursery;
 mod parcel;
+pub mod records;
+mod seedling;
 pub(crate) mod table;
 
 use std::ops::RangeInclusive;
@@ -19,6 +22,7 @@ use polaris_game::room::pet::packet::NameFault;
 
 pub use fauna::{Breed, Fauna};
 pub use parcel::{Newborn, Unpacking};
+pub use seedling::sprouting;
 
 /// The hotel's rules for pets.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +39,11 @@ pub struct PetCare {
     pub obey_owner_only: bool,
     /// How willing they are.
     pub temper: Temper,
+    /// What it costs to have one retire, if any may.
+    pub retirement: Option<i32>,
+    /// The seeds that come of two plants, by their numbers in the catalogue: common ones, and rare ones. Where
+    /// there is no such piece they are found by their names.
+    pub seeds: [i32; 2],
 }
 
 impl PetCare {

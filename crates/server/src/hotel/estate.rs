@@ -281,7 +281,7 @@ impl Hotel {
             self.bot_entered(room, BotEntry::MovedOut(Box::new(bot)));
         }
         for pet in cleared.belongings.pets {
-            self.pet_entered(room, PetEntry::MovedOut(Box::new(pet)));
+            self.pet_entered(room, PetEntry::MovedOut(Box::new(pet)), now);
         }
 
         if let Some((guild, withdrawn)) = cleared.guild {

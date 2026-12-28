@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**612 of 719** headers a client may send are read.
+**621 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -23,7 +23,7 @@ for, such as wired, games and what happens by the clock.
 | friends | 25 | 25 |  |
 | rooms | 25 | 25 |  |
 | collectibles | 23 | 23 |  |
-| rooms/pets | 14 | 21 | BreedMonsterplants, CompostMonsterplant, ConfirmPetBreeding, PetSupplement, PetSupplement, StopBreeding and 1 more |
+| rooms/pets | 21 | 21 |  |
 | catalog/marketplace | 17 | 17 |  |
 | catalog/catalogadmin | 0 | 16 | CatalogAdminCreateOffer, CatalogAdminCreatePage, CatalogAdminDeleteOffer, CatalogAdminDeletePage, CatalogAdminLoadOffer, CatalogAdminLoadPage and 10 more |
 | hotelview | 14 | 14 |  |
@@ -58,7 +58,7 @@ for, such as wired, games and what happens by the clock.
 | floorplaneditor | 3 | 3 |  |
 | guardians | 3 | 3 |  |
 | inventory/nickicons | 3 | 3 |  |
-| inventory/pets | 1 | 3 | GetPetRetirementPrice, RetirePet |
+| inventory/pets | 3 | 3 |  |
 | polls | 3 | 3 |  |
 | rooms/items/rentable | 3 | 3 |  |
 | rooms/items/rentablespace | 3 | 3 |  |

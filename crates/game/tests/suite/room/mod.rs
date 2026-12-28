@@ -23,6 +23,7 @@ mod hoppers;
 mod horses;
 mod letting;
 mod machines;
+mod monsters;
 mod music;
 mod mystery;
 mod neighbours;

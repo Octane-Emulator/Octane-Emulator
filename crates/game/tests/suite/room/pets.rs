@@ -528,11 +528,11 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
         ..pet(50, OWNER)
     };
     let (mut room, pages, owner, ear) = playground(nearly_grown, None);
-    room.apply(Command::ScratchPet(owner, REX));
+    room.apply(Command::ScratchPet(owner, REX, true));
     assert_eq!(pages.take_pets().0, [], "they are not there yet");
     ticks(&mut room, 4);
     assert_eq!(pages.take_pets().0, [PetEntry::Reached(owner, REX)]);
-    room.apply(Command::ScratchPet(owner, REX));
+    room.apply(Command::ScratchPet(owner, REX, true));
     assert_eq!(pages.take_pets().0, [PetEntry::Reached(owner, REX)]);
 
     ear.take();
@@ -561,7 +561,7 @@ fn one_walks_up_to_a_pet_to_scratch_it() {
 #[test]
 fn whoever_is_sent_elsewhere_does_not_scratch_anybody() {
     let (mut room, pages, owner, _) = playground(pet(50, OWNER), None);
-    room.apply(Command::ScratchPet(owner, REX));
+    room.apply(Command::ScratchPet(owner, REX, true));
     room.apply(Command::Walk(owner, at(1, 2)));
     ticks(&mut room, 6);
     room.apply(Command::Walk(owner, at(2, 1)));

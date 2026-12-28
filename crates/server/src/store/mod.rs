@@ -76,6 +76,7 @@ use crate::music::{Pause, Song};
 use crate::naming::records::NamingRecords;
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::newcomer::records::NewcomerRecords;
+use crate::pet::records::NurseryRecords;
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::poll::{Earned, Finish, Polls, Reply};
 use crate::prize::Present;
@@ -184,6 +185,7 @@ pub trait Store:
     + ProfileRecords
     + LooksRecords
     + PlanRecords
+    + NurseryRecords
     + Send
     + Sync
     + 'static

@@ -2,7 +2,7 @@
 
 use polaris_game::room::Licence;
 use polaris_game::room::pet::packet::{self, NameFault};
-use polaris_game::room::pet::{Pet, PetEntry, PetId, PetRules, Words};
+use polaris_game::room::pet::{NestOrder, Pet, PetEntry, PetId, PetRules, Words};
 use polaris_game::{Command, Position, VisitId};
 use polaris_net::ConnectionId;
 
@@ -52,6 +52,18 @@ impl Hotel {
             PetRequest::Rename(pet, name) => self.rename_pet(id, pet, &name),
             PetRequest::LetGo(pet) => self.let_pet_go(id, pet),
             PetRequest::Find => self.find_pets(id),
+            PetRequest::Garden(plant, what) => {
+                self.act(id, |visit| Command::Garden(visit, plant, what));
+            }
+            PetRequest::Court(plants, wish) => self.court_plants(id, plants, wish),
+            PetRequest::NameYoung(nest, name, parents) => {
+                self.name_young(id, nest, &name, parents);
+            }
+            PetRequest::LeaveNest(nest) => {
+                self.act(id, |visit| Command::Nest(visit, nest, NestOrder::Stop));
+            }
+            PetRequest::RetirementPrice => self.tell_retirement_price(id),
+            PetRequest::Retire(pet) => self.retire_pet(id, pet),
         }
     }
 
@@ -108,7 +120,7 @@ impl Hotel {
         self.act(id, |visit| Command::TakePet(visit, pet, licence));
     }
 
-    /// Somebody goes to scratch a pet, if they have not scratched too many today.
+    /// Somebody goes to scratch a pet, if they have not scratched too many today, or to treat a plant.
     pub(super) fn scratch_pet(&self, id: ConnectionId, pet: PetId, now: Moment) {
         let (Some(session), Some(guest)) = (self.sessions.get(&id), self.guest(id)) else {
             return;
@@ -122,8 +134,9 @@ impl Hotel {
         );
         if days < takes {
             session.send(packet::too_young(takes, days));
-        } else if guest.account.respect.for_pets > 0 {
-            self.act(id, |visit| Command::ScratchPet(visit, pet));
+        } else {
+            let may = guest.account.respect.for_pets > 0;
+            self.act(id, |visit| Command::ScratchPet(visit, pet, may));
         }
     }
 
@@ -232,7 +245,7 @@ impl Hotel {
     }
 
     /// Something has become of a pet in a room.
-    pub(super) fn pet_entered(&mut self, room: i32, entry: PetEntry) {
+    pub(super) fn pet_entered(&mut self, room: i32, entry: PetEntry, now: Moment) {
         match entry {
             PetEntry::MovedIn(_, lodging) => {
                 let pet = lodging.pet;
@@ -269,6 +282,7 @@ impl Hotel {
             PetEntry::WornOut(visit, item) => self.worn_out(visit, item),
             PetEntry::SaddleOff(user, article) => self.saddle_off(user, article),
             PetEntry::Reached(visit, pet) => self.scratch(room, visit, pet),
+            other => self.has_flourished(room, other, now),
         }
     }
 

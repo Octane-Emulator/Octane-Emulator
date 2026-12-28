@@ -177,7 +177,7 @@ fn a_pet_is_told_of_as_the_emulator_tells_of_it() {
             packet::grown(pet.id, unit, pet.level()),
             packet::grown_up(&pet),
             packet::scratched(&pet),
-            packet::pleased(pet.id, unit),
+            packet::pleased(&pet, unit, 0),
             packet::added(&pet),
             packet::removed(pet.id),
         ] {

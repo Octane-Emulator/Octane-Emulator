@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 612 | 719 | 85% |
+| Requests of a client that are read | 621 | 719 | 86% |
 | `:commands` | 111 | 145 | 77% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2554 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2579 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -40,7 +40,7 @@ There are 2554 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Chat | talking, shouting, whispering, the filters, bubbles, naming people | |
 | 🟡 | Commands | 78 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
-| 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding | breeding, monster plants |
+| 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding, breeding, monster plants, retiring | swimming |
 | 🟡 | Wired | see below | see below |
 | ✅ | Friends and messages | asking, accepting, writing to each other, following | |
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens | the builders' club's own shop |

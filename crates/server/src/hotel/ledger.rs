@@ -49,7 +49,7 @@ impl Hotel {
         write_down(&self.desk, &mut self.commons.written, room, &entry);
         match entry {
             Entry::Bot(entry) => self.bot_entered(room, entry),
-            Entry::Pet(entry) => self.pet_entered(room, entry),
+            Entry::Pet(entry) => self.pet_entered(room, entry, now),
             Entry::Met(by, other) => self.met(by, other, now),
             Entry::Awake(number, users) => self.are_awake(number, &users),
             Entry::Boarded(visit, item) => self.boarded(visit, item, now),
@@ -93,6 +93,7 @@ impl Hotel {
             Entry::Endowed(visit, endowment) => self.endow(visit, endowment, now),
             Entry::Broken(broken) => self.broken(room, broken),
             Entry::UsedUp(_, End::Reward, item) => self.open_reward_box(room, &item),
+            Entry::UsedUp(_, End::Plant(_), item) => self.plant(room, &item, now),
             Entry::UsedUp(_, End::Emeralds, item) => self.redeem_emeralds(room, &item),
             Entry::Respects(by, whom) => self.respects(room, by, whom, now),
             Entry::Redrawn(visit, drawn) => self.redrawn(room, visit, drawn),
@@ -300,7 +301,11 @@ fn write_down_pet(desk: &Desk, room: i32, entry: &PetEntry) {
         | PetEntry::Kept(_)
         | PetEntry::Reached(..)
         | PetEntry::WornOut(..)
-        | PetEntry::SaddleOff(..) => {}
+        | PetEntry::SaddleOff(..)
+        | PetEntry::Planted(..)
+        | PetEntry::Composted(..)
+        | PetEntry::Sown(_)
+        | PetEntry::Bred(_) => {}
     }
 }
 

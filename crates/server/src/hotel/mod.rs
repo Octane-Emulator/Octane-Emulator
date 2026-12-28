@@ -69,6 +69,7 @@ mod naming;
 mod navigator;
 mod newcomers;
 mod notes;
+mod nursery;
 mod papers;
 mod parcels;
 mod pets;

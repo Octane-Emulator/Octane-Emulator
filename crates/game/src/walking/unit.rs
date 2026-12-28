@@ -101,6 +101,7 @@ pub struct Unit {
     still_until: Option<u64>,
     bond: Bond,
     is_horse: bool,
+    breeds: bool,
 }
 
 /// While something takes a unit along, the clients are told of that and not of where the unit is, or it
@@ -167,6 +168,7 @@ impl Unit {
             still_until: None,
             bond: Bond::None,
             is_horse: false,
+            breeds: false,
         }
     }
 
@@ -181,6 +183,16 @@ impl Unit {
     pub(crate) const fn of_horse(mut self) -> Self {
         self.is_horse = true;
         self
+    }
+
+    /// Whether it can go into a nest from now on that another is in.
+    pub(crate) const fn let_breed(&mut self, breeds: bool) {
+        self.breeds = breeds;
+    }
+
+    /// Whether it can go into a nest that another is in.
+    pub(crate) const fn breeds(&self) -> bool {
+        self.breeds
     }
 
     /// Says what it has to do with another.

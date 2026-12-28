@@ -52,6 +52,7 @@ mod music;
 mod naming;
 mod navigator;
 mod newcomers;
+mod nursery;
 mod older;
 mod papers;
 mod pets;

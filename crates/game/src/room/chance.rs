@@ -23,6 +23,12 @@ impl Chance {
         usize::try_from(scaled).unwrap_or_default()
     }
 
+    /// A number from nought up to one, which it never is.
+    pub(super) fn fraction(&mut self) -> f64 {
+        let half = u32::try_from(self.next() >> 32).unwrap_or_default();
+        f64::from(half) / (f64::from(u32::MAX) + 1.0)
+    }
+
     /// One of these, or nothing if there are none.
     pub(super) fn pick<'a, T>(&mut self, from: &'a [T]) -> Option<&'a T> {
         from.get(self.below(from.len()))

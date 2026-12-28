@@ -90,7 +90,7 @@ fn pets_are_found_where_they_are() {
     }]);
 
     let in_room = hotel.store.pets_in(5, &fauna).unwrap();
-    assert_eq!(in_room.len(), 2, "but for the plant and nobody's");
+    assert_eq!(in_room.len(), 3, "but for nobody's");
     assert_eq!(in_room[0], rex());
     let horse = &in_room[1];
     assert_eq!(
@@ -112,8 +112,10 @@ fn pets_are_found_where_they_are() {
     let nowhere = Position::new(u16::MAX, u16::MAX);
     assert_eq!(horse.position, nowhere, "on no floor there is");
 
+    assert!(in_room[2].pet.plant().is_some());
+
     let theirs = hotel.store.pets_of(7, &fauna).unwrap();
-    assert_eq!(theirs.len(), 1);
+    assert_eq!(theirs.len(), 2);
     assert_eq!(theirs[0].looks, Looks::Gnome("5 0 -1".to_owned()));
     assert_eq!(theirs[0].species, fauna.species(26));
     assert_eq!(hotel.store.pets_of(8, &fauna).unwrap(), []);
@@ -246,6 +248,8 @@ INSERT INTO pet_items (pet_id, item_id) VALUES (-1, 10), (0, 11), (0, 12), (0, 1
                 toys: only(&[13]),
             },
             swims: true,
+            name: "Dog".to_owned(),
+            young: None,
         }
     );
     let cat = &known[1];

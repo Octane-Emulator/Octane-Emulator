@@ -97,6 +97,8 @@ mod navigator;
 mod newcomer_memory;
 mod newcomers;
 mod notes;
+mod nursery;
+mod nursery_memory;
 mod papers;
 mod parcels;
 mod people;

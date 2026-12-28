@@ -28,6 +28,36 @@ pub struct Species {
     pub uses: Uses,
     /// Whether it can swim.
     pub swims: bool,
+    /// What it is called, which the names of the nests for it have in them.
+    pub name: String,
+    /// What two of them can have, if they can have any.
+    pub young: Option<Young>,
+}
+
+/// What two animals of a kind can have.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Young {
+    /// What kind of animal it is, by its number.
+    pub species: i32,
+    /// The breeds that count as rare to some degree, from one for the commonest to four: how rare, and which.
+    pub breeds: Vec<(i32, i32)>,
+}
+
+impl Young {
+    /// How rare one of a breed is, from nought for the rarest. One nobody knows is commoner than any.
+    pub(super) fn rarity(&self, breed: i32) -> i32 {
+        let known = self.breeds.iter().find(|&&(_, known)| known == breed);
+        4_i32.saturating_sub(known.map_or(0, |&(rarity, _)| rarity))
+    }
+
+    /// The breeds that are as rare as this.
+    pub(super) fn as_rare_as(&self, rarity: i32) -> impl Iterator<Item = i32> + Clone {
+        let breeds = self
+            .breeds
+            .iter()
+            .filter(move |&&(known, _)| known == rarity);
+        breeds.map(|&(_, breed)| breed)
+    }
 }
 
 /// What an animal is seen doing, one of them at a time.
@@ -68,6 +98,8 @@ impl Species {
             PetFixture::Toy | PetFixture::Trampoline => &self.uses.toys,
             PetFixture::Tree if self.number == Self::DRAGON => &None,
             PetFixture::Tree => return false,
+            // What is in one is the nest's to say, not the animal's.
+            PetFixture::Breeding => &None,
         };
         which
             .as_ref()

@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 885 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 897 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1428 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1441 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1087,7 +1087,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
-Not here yet: what is counted for things that are not here themselves, which are `:happyhour`, monster plants and
+Not here yet: what is counted for things that are not here themselves, which are `:happyhour` and
 the quiz of guides; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
@@ -2064,7 +2064,7 @@ room, and take it off again. One that lasts for a while begins when it is first 
 not. What comes with a rank (`room_effect`) is there for as long as the rank is, and is put on by itself. What
 `:enable` puts on goes before all that. This was read from the Java and tested, not compared with the emulator's own classes.
 
-Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; planting seeds, as monster plants do not grow here yet; and what is not said to be here already, of which each piece stands where it should and does nothing.
+Not here yet: `hotel.users.clothingvalidation.onmannequin`, which has the hotel look at whether somebody may wear what a mannequin does; what a hidden command has the colour behind a room do; the way a piece usually faces, which `furnidata` says; `hotel.catalog.clothing.unlock_on_purchase`; that nobody wears what is sold and they do not have, as looks are not changed here yet; the editor that songs are made with; packs of sounds for a jukebox that wired plays; and what is not said to be here already, of which each piece stands where it should and does nothing.
 
 ## Games
 
@@ -2337,8 +2337,31 @@ aside knocks it. Somebody who stops at the bar is only sent on if the square bef
 fence, as those squares count as taken there too; that is so in the emulator. Riding and fences were read from the Java
 and tested, not compared with the emulator's own classes.
 
-Not here yet: breeding and monster plants, which are left alone in the database; what is fed to
-pets and what they retire to; swimming; toys that only pets can walk on; and buying one, as there is no shop.
+**Monster plants are pets that grow** (`room/pet/monster.rs`, `gardening.rs`). One comes out of a seed that its owner uses, the better the rarer the seed was
+([`pet/seedling.rs`](../crates/server/src/pet/seedling.rs)). It takes half an hour to be grown, in seven stages, and dies three days after somebody last
+treated it or gave it water or light. How far it is goes by when it was planted and is never written down. Potions grow it, bring it back or let it breed
+again; a dead one can be made into compost. Two that are grown breed once: whoever has only one of them asks whoever has the other, and each gets a seed that
+is as rare as their plant.
+
+**Two animals of a kind breed in a nest** (`room/pet/breeding.rs`). Their owners tell them to. Once both are in it, the owners are asked for a name, with how
+likely each kind of young is, which goes by the parents' levels (`room/pet/odds.rs`). The nest is gone when the young one is there.
+
+**A pet retires** for a price, for good, where the hotel offers it (`pets.retirement.enabled`, `pets.retirement.credits`).
+
+`golden/monsters.txt` holds every body and colour of a plant with all the packets about it, how plants grow, the chances for every two levels, and the other
+packets of breeding and retiring, as the emulator's own classes made them. How a seed's luck and a young one's breed are drawn was read from the Java and
+tested, not compared, as the emulator draws them from numbers nobody can set.
+
+| Thing | The emulator | Here |
+|---|---|---|
+| The nest two breed in | is deleted as soon as there is a name, two seconds before the young one is made | is gone when the young one is written down, both or neither; if the database fails, the nest stays |
+| A plant's death | is seen to again at every cycle | is told once |
+| A pet that leaves a nest | leaves the nest in the state it was in now and then | leaves it empty |
+| Telling a pet in a nest that it is free | leaves the nest counting it for one of the two | frees its place |
+| Seeds, compost and young ones | are made before the database has them | are there once it has |
+| What it costs to have a pet retire, if that fails | is paid back afterwards | is never taken |
+
+Not here yet: swimming; and toys that only pets can walk on.
 
 ## Wired
 

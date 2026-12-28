@@ -23,7 +23,9 @@ use super::music::{Disc, MusicOrder};
 use super::mystery::Pair;
 use super::order::{Order, Shove};
 use super::pads::Pad;
-use super::pet::{Grooming, Pet, PetId, Species, Words};
+use super::pet::{
+    Courting, Gardening, Grooming, Litter, NestOrder, Pet, PetId, Seeds, Species, Words,
+};
 use super::profile::{Gender, Group, GroupRole, Introduction, Profile};
 use super::redrawing::Redrawing;
 use super::revision::Revision;
@@ -36,7 +38,7 @@ use super::survey::Question;
 use super::visitor::VisitId;
 use super::wired::{Understanding, WiredCommand, WiredPass};
 use crate::floor::{Direction, Position};
-use crate::furniture::{Crest, Definition, Engraving, Item, ItemId, WallPlace};
+use crate::furniture::{Crest, Definition, Engraving, FloorItem, Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
 /// Somebody about to come in.
@@ -335,7 +337,9 @@ pub enum Command<C> {
     /// Somebody takes a pet out of the room.
     TakePet(VisitId, PetId, Licence),
     /// Somebody goes to scratch a pet. The [`Ledger`](super::Ledger) hears when they are there.
-    ScratchPet(VisitId, PetId),
+    ///
+    /// Unless they may, they only do if it is a plant.
+    ScratchPet(VisitId, PetId, bool),
     /// Somebody has scratched a pet, and may.
     PetScratched(PetId, i32),
     /// Somebody goes to give a pet what they hold.
@@ -367,6 +371,18 @@ pub enum Command<C> {
     RenamePet(VisitId, PetId, String),
     /// Somebody does something with a horse.
     Groom(VisitId, PetId, Grooming),
+    /// Somebody does something for a plant.
+    Garden(VisitId, PetId, Gardening),
+    /// Somebody wants something with two plants, of which these are the seeds.
+    Court(VisitId, [PetId; 2], Courting, Seeds),
+    /// Somebody wants something with a nest that two pets are in to breed.
+    Nest(VisitId, ItemId, NestOrder),
+    /// What came of planting a seed. `None` is nothing.
+    Sprout(ItemId, Option<Box<Pet>>),
+    /// What came of two pets in a nest. `None` is nothing.
+    Born(Box<Litter>, Option<Box<Pet>>),
+    /// This is what is left of a plant, where it stood.
+    LeaveCompost(Box<FloorItem>),
     /// Somebody has other words for what pets can do from now on.
     NameTricks(VisitId, Words),
     /// The kinds of animals there are, which have changed.

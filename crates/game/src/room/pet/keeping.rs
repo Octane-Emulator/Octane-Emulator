@@ -47,11 +47,12 @@ impl<C: Client> Room<C> {
 
     fn house(&mut self, pet: Pet, position: Position, height: f64, facing: Direction) {
         let unit = Unit::new(self.next_unit, position, height, facing);
-        let unit = if matches!(pet.looks, Looks::Horse(_)) {
+        let mut unit = if matches!(pet.looks, Looks::Horse(_)) {
             unit.of_horse()
         } else {
             unit
         };
+        unit.let_breed(pet.species.young.is_some());
         self.next_unit = self.next_unit.wrapping_add(1);
         self.ground.occupied.insert(position);
         self.companions.push(Companion::new(pet, unit));
@@ -92,9 +93,13 @@ impl<C: Client> Room<C> {
     }
 
     /// Has a pet come out of something that stood here.
-    pub(in crate::room) fn bring_out(&mut self, pet: Pet, position: Position, height: f64) {
+    pub(in crate::room) fn bring_out(
+        &mut self,
+        pet: Pet,
+        (position, height, facing): (Position, f64, Direction),
+    ) {
         let id = pet.id;
-        self.house(pet, position, height, Direction::North);
+        self.house(pet, position, height, facing);
         if let Some(companion) = self.companions.last() {
             let lodging = companion.lodging();
             self.ledger
@@ -189,17 +194,22 @@ impl<C: Client> Room<C> {
     }
 
     fn send_home(&mut self, id: PetId) {
+        if let Some(gone) = self.see_off(id) {
+            self.ledger
+                .enter(Entry::Pet(PetEntry::MovedOut(Box::new(gone.pet))));
+        }
+    }
+
+    /// Takes a pet off the floor, and says where it was.
+    pub(super) fn see_off(&mut self, id: PetId) -> Option<Lodging> {
         self.throw_off(id, false);
         self.with_companion(id, Companion::leave_off);
-        let Some(index) = self.companions.iter().position(|c| c.pet.id == id) else {
-            return;
-        };
+        let index = self.companions.iter().position(|c| c.pet.id == id)?;
         let companion = self.companions.remove(index);
         self.leave_variables(self.keeper_of(Who::Pet(id)));
         self.ground.occupied.remove(companion.unit.position());
         self.tell(packet::user_removed(companion.unit.id()));
-        self.ledger
-            .enter(Entry::Pet(PetEntry::MovedOut(Box::new(companion.pet))));
+        Some(companion.lodging())
     }
 
     /// Sets a pet down somewhere else, or turns it.
@@ -210,9 +220,13 @@ impl<C: Client> Room<C> {
         to: Position,
         facing: Direction,
     ) {
-        let has_rights = self
-            .visitor(visit)
-            .is_some_and(|visitor| visitor.rights != Rights::None);
+        let plant = self.companion(id).map(|companion| &companion.pet);
+        let owner = plant.filter(|pet| pet.plant().is_some());
+        let owner = owner.map(|plant| plant.owner.id);
+        // Whoever has a plant in a room moves it about, whatever they may do there otherwise.
+        let has_rights = self.visitor(visit).is_some_and(|visitor| {
+            visitor.rights != Rights::None || owner == Some(visitor.profile.id)
+        });
         let Some(tile) = self.ground.layout.tile(to).copied() else {
             return;
         };
@@ -244,7 +258,17 @@ impl<C: Client> Room<C> {
         }
     }
 
-    /// Has somebody walk up to a pet, to scratch it or to give it what they hold.
+    /// Has somebody walk up to a pet to scratch it.
+    ///
+    /// Who has scratched as many as they may today still sees to plants.
+    pub(in crate::room) fn go_scratch(&mut self, visit: VisitId, id: PetId, may: bool) {
+        let is_plant = self.companion(id).is_some_and(|c| c.pet.plant().is_some());
+        if may || is_plant {
+            self.approach_pet(visit, id, Act::Scratch(id));
+        }
+    }
+
+    /// Has somebody walk up to a pet for something.
     pub(in crate::room) fn approach_pet(&mut self, visit: VisitId, id: PetId, act: Act) {
         let at = self.companion(id).map(|c| c.unit.position());
         if let Some(at) = at {
@@ -253,8 +277,10 @@ impl<C: Client> Room<C> {
     }
 
     /// Asks the hotel whether somebody may scratch a pet, who has come up to it.
-    pub(in crate::room) fn reach_pet(&self, visit: VisitId, id: PetId) {
-        if self.companion(id).is_some() {
+    pub(in crate::room) fn reach_pet(&mut self, visit: VisitId, id: PetId) {
+        if self.companion(id).is_some_and(|c| c.pet.plant().is_some()) {
+            self.treat_plant(visit, id);
+        } else if self.companion(id).is_some() {
             self.ledger.enter(Entry::Pet(PetEntry::Reached(visit, id)));
         }
     }
@@ -304,13 +330,11 @@ impl<C: Client> Room<C> {
             companion.pet.cheer(CHEERED);
             companion.act_out(|moods| &moods.happy, scene);
         });
-        if let Some(companion) = self.companion(id) {
-            self.tell(pet_packet::pleased(id, companion.unit.id()));
-        }
+        self.show_plant(id);
     }
 
     /// Calls a pet something else, if it is whose it is who asks.
-    pub(in crate::room) fn rename_pet(&mut self, visit: VisitId, id: PetId, name: String) {
+    pub(in crate::room) fn rename_pet(&mut self, visit: VisitId, id: PetId, name: &str) {
         let user = self.visitor(visit).map(|visitor| visitor.profile.id);
         let companion = self
             .companions
@@ -321,7 +345,7 @@ impl<C: Client> Room<C> {
             self.tell_one(visit, answer);
             return;
         };
-        companion.pet.name = name;
+        companion.pet.rename(name);
         // The clients know it by what they were first told of it.
         self.tell_gone_and_back(id);
         self.write_down_pet(id);
@@ -359,12 +383,18 @@ impl<C: Client> Room<C> {
         self.tell_where_pet_is(id);
     }
 
-    fn tell_where_pet_is(&mut self, id: PetId) {
+    pub(super) fn tell_where_pet_is(&mut self, id: PetId) {
         let companion = self.companions.iter_mut().find(|c| c.pet.id == id);
         let now = self.wired.seen();
         if let Some(status) = companion.and_then(|companion| companion.unit.report(now)) {
             self.tell(packet::user_status(&[status]));
         }
+    }
+
+    pub(super) fn pet_mut(&mut self, id: PetId) -> Option<&mut Pet> {
+        let mut all = self.companions.iter_mut();
+        all.find(|companion| companion.pet.id == id)
+            .map(|companion| &mut companion.pet)
     }
 
     pub(super) fn write_down_pet(&self, id: PetId) {
@@ -380,6 +410,7 @@ impl<C: Client> Room<C> {
             let known = &mut companion.pet.species;
             if let Some(species) = species.iter().find(|s| s.number == known.number) {
                 *known = Arc::clone(species);
+                companion.unit.let_breed(species.young.is_some());
             }
         }
     }

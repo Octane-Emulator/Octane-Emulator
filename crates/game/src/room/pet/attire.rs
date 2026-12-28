@@ -63,6 +63,10 @@ impl<C: Client> Room<C> {
     pub(in crate::room) fn groom(&mut self, visit: VisitId, id: PetId, grooming: Grooming) {
         let user = self.visitor(visit).map(|visitor| visitor.profile.id);
         let horse = self.companion(id).map(|companion| &companion.pet);
+        if horse.is_some_and(|pet| pet.plant().is_some()) {
+            self.nurse(visit, id, grooming);
+            return;
+        }
         let is_theirs = horse.is_some_and(|horse| {
             Some(horse.owner.id) == user && matches!(horse.looks, Looks::Horse(_))
         });
