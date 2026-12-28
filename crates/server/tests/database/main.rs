@@ -31,6 +31,7 @@ mod friends;
 mod games;
 mod guilds;
 mod housekeeping;
+mod insignia;
 mod letters;
 mod letting;
 mod mannequins;

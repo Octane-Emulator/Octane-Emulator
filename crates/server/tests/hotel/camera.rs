@@ -19,7 +19,7 @@ use polaris_server::purse::{Currency, Purse};
 use polaris_server::sample;
 
 use crate::memory::Tables;
-use crate::people::{grant, rooms, with};
+use crate::people::{grant, heard, rooms, talk, with};
 use crate::world::{Client, World};
 
 const ENTERED: u16 = 133;
@@ -373,6 +373,9 @@ async fn the_hotel_draws_what_a_client_says_there_is_to_see() {
     .await;
     let mut one = world.let_in(1).await;
     one.go_to(1).await;
+    // By the time they are heard in the room, the hotel has heard from it what colour is behind it.
+    talk(&mut one, "cheese").await;
+    heard(&mut one).await;
     send(&mut one, 3226, &scene("flag", 1)).await;
     let file = text(&one.until(PHOTO).await);
     let read = |name: &str| {

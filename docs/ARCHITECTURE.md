@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1309 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1312 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1088,6 +1088,20 @@ The packets are held to the emulator's own classes, those of talents and statues
 Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, monster plants, guides and
 their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
+
+### Badges that people wear
+
+[`insignia/`](../crates/server/src/insignia/mod.rs) has the badges somebody has, whoever gave them. A client sends five places with a code or
+nothing at each; what is no badge of theirs, is there already or is for a place that is taken is passed over, and a place that is none has the whole choice passed over.
+Everybody in the room sees what is worn from then on. Whoever comes in loses the badges of ranks that are not theirs, which are known by
+the codes the ranks have.
+
+`golden/badges.txt` holds 1,270 answers of the emulator's own handler and composers. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| The badges somebody has | in the order of a hash set | in the order they came |
+| How many people have a badge | as it was up to a minute ago | as it is |
 
 ## Quests
 

@@ -54,6 +54,8 @@ mod homes;
 mod horses;
 mod housekeeping;
 mod housekeeping_memory;
+mod insignia;
+mod insignia_memory;
 mod invitation_memory;
 mod invitations;
 mod letters;

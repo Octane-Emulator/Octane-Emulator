@@ -53,6 +53,7 @@ pub mod guild;
 pub mod hotel;
 pub mod house;
 pub mod housekeeping;
+pub mod insignia;
 mod inventory;
 pub mod knowledge;
 pub mod link;

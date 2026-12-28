@@ -33,6 +33,7 @@ mod gestures;
 mod gifts;
 mod guilds;
 mod housekeeping;
+mod insignia;
 mod inventory;
 mod market;
 mod moderation;

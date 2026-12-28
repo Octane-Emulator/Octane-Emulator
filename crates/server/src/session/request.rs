@@ -22,6 +22,7 @@ use super::gestures::{self, GestureRequest};
 use super::guilds::{self, GuildRequest};
 use super::horses::HorseRequest;
 use super::housekeeping::{self, HousekeepingRequest};
+use super::insignia::{self, InsigniaRequest};
 use super::invitations::{self, InvitationRequest};
 use super::letters::{self, LetterRequest};
 use super::market::{self, MarketRequest};
@@ -138,6 +139,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             events::pause_after(header),
             gestures::pause_after(header),
             drawing::pause_after(header),
+            insignia::pause_after(header),
             pets::pause_after(header),
         ]),
     }
@@ -217,6 +219,8 @@ pub enum Request {
     BotSetting(BotId, i32),
     /// Somebody changes something about a bot, by the client's number for it, to this.
     TeachBot(BotId, i32, String),
+    /// Something about badges.
+    Insignia(InsigniaRequest),
     /// Something about the floor plan of a room.
     Drawing(DrawingRequest),
     /// Something about words that are filtered.
@@ -469,6 +473,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
 fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = PetRequest::read(header, body)? {
         return Ok(Some(Request::Pet(request)));
+    }
+    if let Some(request) = InsigniaRequest::read(header, body)? {
+        return Ok(Some(Request::Insignia(request)));
     }
     if let Some(request) = DrawingRequest::read(header, body)? {
         return Ok(Some(Request::Drawing(request)));

@@ -161,6 +161,7 @@ impl Hotel {
         self.desk.note(key(user), "who came in", move |store| {
             store.came_in(user, &caller, now.seconds())
         });
+        self.strip_of_ranks(id);
         self.tell_standing(id, Club::Habbo.name(), Occasion::Arrival, now);
         if self.office.maintenance.is_on {
             self.tell(id, self.closed_notice(false, now));

@@ -53,6 +53,7 @@ use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
 use crate::house::House;
 use crate::housekeeping::records::HousekeepingRecords;
+use crate::insignia::records::InsigniaRecords;
 use crate::link::{Endpoint, Networks};
 use crate::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
@@ -147,6 +148,7 @@ pub trait Store:
     + EventRecords
     + WordRecords
     + RespectRecords
+    + InsigniaRecords
     + PlanRecords
     + Send
     + Sync

@@ -20,7 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The floor plan editor (`room/drawing.rs`, `room/redrawing.rs` in both crates, `hotel/drawing.rs`).
+Badges somebody has and wears (`insignia/`).
+
+Before that the floor plan editor (`room/drawing.rs`, `room/redrawing.rs` in both crates, `hotel/drawing.rs`).
 
 Before that the words of a room and one's own, and picks of the staff (`chat/words.rs`, `hotel/words.rs`); see "Chat" in ARCHITECTURE.md.
 
@@ -179,6 +181,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
 - `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
+- `badges.txt`: `POLARIS_BADGES_GOLDEN`, for `--test fidelity badges_are -- --ignored`.
 - `plans.txt`: `POLARIS_PLANS_GOLDEN`, for `--test fidelity plans_ -- --ignored`.
 - `words.txt`: `POLARIS_WORDS_GOLDEN`, for `--test fidelity words_are -- --ignored`.
 - `gestures.txt`: `POLARIS_GESTURES_GOLDEN`, for `--test fidelity gestures -- --ignored`.

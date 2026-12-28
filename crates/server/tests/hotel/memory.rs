@@ -265,6 +265,8 @@ pub(crate) struct Tables {
     pub(crate) blocked: Vec<(i32, i32)>,
     /// The badges users have.
     pub(crate) badges: Vec<(i32, String)>,
+    /// Where they wear those, by the numbers they have.
+    pub(crate) pinned: HashMap<i32, i32>,
     /// Everything that was sold.
     pub(crate) orders: Vec<Order>,
     pub(crate) memberships: HashMap<i32, Membership>,
