@@ -32,8 +32,11 @@ use crate::account::Account;
 use crate::chat::{self, packet as chat_packet};
 use crate::command::packet::forward;
 use crate::commons;
+use crate::effect::packet::follow;
 use crate::house::House;
+use crate::knowledge::Texts;
 use crate::link::{self, Networks};
+use crate::newcomer::pointer;
 use crate::room::door::{self, Turned};
 use crate::room::occupant::Occupant;
 use crate::room::packet::{self, Occasion, Refusal};
@@ -44,6 +47,7 @@ use crate::session::{Invitation, Place, Session, Stage, Stay};
 use crate::soundboard::Soundboard;
 use crate::store::{Desk, StoreError};
 use crate::wired::{self, Remembered, RememberedTable};
+use polaris_game::Rights;
 
 /// Whoever holds this owns every room.
 const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
@@ -449,7 +453,7 @@ impl Hotel {
         for paper in packet::papers(&room.papers) {
             session.send(paper);
         }
-        if rights == polaris_game::Rights::Owner {
+        if rights == Rights::Owner {
             session.send(packet::is_owner());
         }
         session.send(packet::rights(rights));
@@ -626,15 +630,7 @@ impl Hotel {
         };
         let rights = standing.rights(&room, &guest.account.rank);
         if rights != expected {
-            let may_build = may_build_high(&guest.account.rank, rights);
-            let news = [
-                packet::rights(rights),
-                packet::build_height(may_build, self.house.building),
-            ];
-            for packet in news.into_iter().flatten() {
-                // One that cannot be written to is closing, and says so by itself.
-                let _ = outbound.send(&packet);
-            }
+            tell_rights(&outbound, &guest.account.rank, rights, self.house.building);
         }
         self.next_visit = self.next_visit.wrapping_add(1);
         let visit = VisitId::new(self.next_visit);
@@ -695,11 +691,18 @@ impl Hotel {
             },
             welcome: welcome(&room, standing, &guest.account, &self.house, open, now),
             poll: super::polls::offer(&self.polls, open, &room, standing),
-            afterword: afterword(&self.soundboard, &guest.account, open),
+            afterword: afterword(
+                &self.soundboard,
+                &self.texts,
+                &mut guest.account,
+                open,
+                rights,
+            ),
             client: Occupant::new(visit, outbound, self.inbox.clone()),
         };
         self.tell_room(room.id, Command::Enter(Box::new(arrival)));
         self.tell_friends(id);
+        self.write_tour_of(id);
         if is_new_to_them {
             self.achieve(user, "RoomEntry", Step::By(1));
         }
@@ -1107,10 +1110,41 @@ fn settings(
     }
 }
 
+/// Tells somebody what they may do in a room, now that it is not what they were told.
+fn tell_rights(
+    outbound: &polaris_net::Outbound,
+    rank: &crate::account::Rank,
+    rights: Rights,
+    building: (i32, i32),
+) {
+    let may_build = may_build_high(rank, rights);
+    let news = [
+        packet::rights(rights),
+        packet::build_height(may_build, building),
+    ];
+    for packet in news.into_iter().flatten() {
+        // One that cannot be written to is closing, and says so by itself.
+        let _ = outbound.send(&packet);
+    }
+}
+
 /// What somebody is sent once they know the rest of a room.
-fn afterword(soundboard: &Soundboard, account: &Account, open: &OpenRoom) -> Vec<Packet> {
+fn afterword(
+    soundboard: &Soundboard,
+    texts: &Texts,
+    account: &mut Account,
+    open: &OpenRoom,
+    rights: Rights,
+) -> Vec<Packet> {
     let pads = soundboard.settings_for(&account.rank, open.record.soundboard);
-    pads.into_iter().collect()
+    // The tour is where it is quiet.
+    let has_tour = rights == Rights::Owner || open.record.is_public;
+    let next = has_tour.then(|| account.tour.take_up()).flatten();
+    let sight = next.and_then(|(sight, step)| {
+        let words = texts.say(&format!("nux.step.{step}"), "");
+        follow(&pointer(sight, &words)).ok()
+    });
+    pads.into_iter().chain(sight).collect()
 }
 
 /// What somebody is told once the room has been described to them.

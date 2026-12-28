@@ -273,6 +273,8 @@ pub(crate) struct Tables {
     pub(crate) finery: HashMap<i32, polaris_server::finery::Finery>,
     /// What there is of that.
     pub(crate) finery_offers: polaris_server::finery::Offers,
+    /// What there is of people who are new.
+    pub(crate) newcomers: crate::newcomer_memory::Newcomers,
     /// What people are called.
     pub(crate) called: Vec<(i32, String)>,
     /// When they last took another name.

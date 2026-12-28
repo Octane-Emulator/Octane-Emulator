@@ -16,6 +16,7 @@ use crate::club::Membership;
 use crate::friend::FriendList;
 use crate::furniture::{Article, Category, Place, StoredItem};
 use crate::navigator::Personal;
+use crate::newcomer::Tour;
 use crate::profile::Flourish;
 use crate::purse::Purse;
 use crate::quest::Pursuits;
@@ -56,7 +57,8 @@ pub fn account(id: i32) -> Account {
         collected_parts: Vec::new(),
         recipes: Vec::new(),
         effects: Vec::new(),
-        has_seen_the_tour: true,
+        tour: Tour::left(true, 1, true),
+        is_new: false,
         backdrop: Backdrop::default(),
         flourish: Flourish::default(),
         pose: Pose::default(),

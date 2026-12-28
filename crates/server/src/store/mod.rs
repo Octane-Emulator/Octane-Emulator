@@ -65,6 +65,7 @@ use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::naming::records::NamingRecords;
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
+use crate::newcomer::records::NewcomerRecords;
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::poll::{Earned, Finish, Polls, Reply};
 use crate::prize::Present;
@@ -155,6 +156,7 @@ pub trait Store:
     + InsigniaRecords
     + FineryRecords
     + NamingRecords
+    + NewcomerRecords
     + ProfileRecords
     + LooksRecords
     + PlanRecords

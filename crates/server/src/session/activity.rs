@@ -5,13 +5,18 @@ use std::time::Duration;
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 const ACTIVITY: Header = Header::new(3457);
+const ADVERTISEMENT: Header = Header::new(2084);
 
 /// The quiz about safety, as clients number it.
 const SAFETY_QUIZ: &str = "7";
 
 /// How soon a client may say such a thing again.
 pub(super) fn pause_after(header: Header) -> Option<Duration> {
-    (header == ACTIVITY).then_some(Duration::from_millis(250))
+    match header {
+        ACTIVITY => Some(Duration::from_millis(250)),
+        ADVERTISEMENT => Some(Duration::from_secs(1)),
+        _ => None,
+    }
 }
 
 /// What it counts for that somebody has seen something, by what clients call that.
@@ -39,6 +44,10 @@ pub(super) fn read(
     header: Header,
     body: &mut PacketReader<'_>,
 ) -> Result<Option<Vec<&'static str>>, ReadError> {
+    if header == ADVERTISEMENT {
+        // They have read what helpers do.
+        return Ok(Some(vec!["GuideAdvertisementReader"]));
+    }
     if header != ACTIVITY {
         return Ok(None);
     }

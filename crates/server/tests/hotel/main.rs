@@ -76,6 +76,8 @@ mod mystery;
 mod naming;
 mod naming_memory;
 mod navigator;
+mod newcomer_memory;
+mod newcomers;
 mod notes;
 mod papers;
 mod parcels;

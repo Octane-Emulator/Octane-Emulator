@@ -12,6 +12,7 @@ use crate::effect::{Closet, packet as effect};
 use crate::friend::Friend;
 use crate::guild::invitation::packet as invitation;
 use crate::moderation;
+use crate::newcomer;
 use crate::room::estate::packet as estate;
 use crate::session::packet::{self, Dismissal};
 use crate::session::{Guest, Stage};
@@ -131,6 +132,11 @@ impl Hotel {
             effect::all(&closet, now.seconds()),
             wardrobe,
             effect::wears(closet.wears()),
+            newcomer::packet::novelty(self.house.newcomers.novelty(
+                account.joined,
+                now.seconds(),
+                account.tour.is_through(),
+            )),
             account_packet::permissions(&account, now.seconds()),
             packet::availability(),
             packet::ping(),
@@ -179,6 +185,7 @@ impl Hotel {
         if let Some(guest) = self.guest(id) {
             self.tell(id, invitation::count(guest.account.invitations));
         }
+        self.receive_newcomer(id);
         self.pick_up_where_left(id, now);
         self.count_arrival(id, now);
     }

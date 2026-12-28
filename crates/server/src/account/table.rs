@@ -22,6 +22,7 @@ use crate::guild::table as guilds;
 use crate::moderation::records::Sanction;
 use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
+use crate::newcomer::Tour;
 use crate::profile::table::setting;
 use crate::purse::{Purse, table as money};
 use crate::quest::{Pursuits, table as quests};
@@ -120,7 +121,8 @@ pub(crate) fn add_settings(conn: &mut Conn, user: i32) -> Result<(), StoreError>
 /// Everything about a user that the hotel needs while they are in it.
 pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreError> {
     let mut found = row(conn, user)?;
-    if found.is_none() {
+    let is_new = found.is_none();
+    if is_new {
         // Websites make an account without its settings, and leave it to the hotel to add them.
         add_settings(conn, user)?;
         found = row(conn, user)?;
@@ -168,6 +170,7 @@ pub(crate) fn find(conn: &mut Conn, user: i32) -> Result<Option<Account>, StoreE
         efforts: tasks::of(conn, user)?,
         journeys: tracks::of(conn, user)?,
         sanctions: moderation::sanctions(conn, user)?,
+        is_new,
     };
     account(&mut row, known).map(Some)
 }
@@ -325,6 +328,8 @@ struct Known {
     journeys: Journeys,
     /// What was done to them.
     sanctions: Vec<Sanction>,
+    /// Whether they have not been here before.
+    is_new: bool,
 }
 
 fn account(
@@ -350,6 +355,7 @@ fn account(
         efforts,
         journeys,
         sanctions,
+        is_new,
     }: Known,
 ) -> Result<Account, StoreError> {
     let setting = setting(row)?;
@@ -370,7 +376,12 @@ fn account(
         collected_parts,
         recipes,
         effects,
-        has_seen_the_tour: row.flag("nux")?,
+        tour: Tour::left(
+            row.flag("nux")?,
+            row.get_or("nux_step", 1)?,
+            row.get_or("nux_reward", 0)? == 1,
+        ),
+        is_new,
         backdrop: setting.backdrop,
         flourish: setting.flourish,
         pose: setting.pose,

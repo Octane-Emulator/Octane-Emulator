@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1334 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1341 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -942,7 +942,6 @@ there are only so many of: the copy is an ordinary one.
 | Somebody who has as many rooms as they may | is told before they pay, by a count from before | is told by a count in that transaction |
 | The order of what is in the room | is by chance, and another after each start | is by the numbers of the furniture |
 | Buying one with the page of what was looked up (-1) | sells the furniture in it as an offer | is refused |
-| Whoever gets the room as a new user | is given it | not here yet, as that is not |
 
 ## Events in rooms
 
@@ -1085,8 +1084,8 @@ hotel has no such achievement, or has it switched off, nothing happens.
 
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
-Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, monster plants, guides and
-their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
+Not here yet: what is counted for things that are not here themselves, which are `:happyhour`, monster plants, guides and
+their quiz; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
 ### What people look like and say of themselves
@@ -1152,6 +1151,22 @@ of paying. All agree.
 | Paying | is given back when the permission cannot be written down | is one change with the permission |
 | Taking a name, with rooms and the log of it | are changes by themselves | is one change |
 | Somebody who says their own name again in a room | hears it alone | everybody there does, and nothing is different for them |
+
+### People who are new
+
+[`newcomer/`](../crates/server/src/newcomer/mod.rs) has what the hotel does for them. A client is told at the door how new somebody is. The tour
+begins in the first room that is theirs or public, points at eleven things, and goes on where it was left. After it comes a gift,
+if the hotel gives any: a piece of furniture or a room like another. Somebody whose account was made by a website chooses a look and
+a room when they first come in, and is asked again until they have answered. Where their mail goes can be said in the client once.
+
+`golden/newcomers.txt` holds 995 answers of the emulator's own classes: how new somebody is, 150 tours of six steps each, and addresses. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| How far a tour is | is written down when somebody leaves | is written down at each step |
+| The gifts there are | are read when the hotel starts | are read when they are held out and when one is taken |
+| What somebody can begin with | comes among the first things a client is told | comes when the database has answered, a little later |
+| Where mail goes | is kept from when somebody came in | is looked up when it is asked, so that what a website has changed counts |
 
 ### What names are dressed up with
 

@@ -337,6 +337,7 @@ mod tests {
             include_str!("room/drawing.rs"),
             include_str!("looks/mod.rs"),
             include_str!("naming/mod.rs"),
+            include_str!("newcomer/mod.rs"),
             include_str!("profile/mod.rs"),
         ];
         let source: String = sources

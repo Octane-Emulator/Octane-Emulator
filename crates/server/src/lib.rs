@@ -64,6 +64,7 @@ pub mod moderation;
 pub mod music;
 pub mod naming;
 pub mod navigator;
+pub mod newcomer;
 mod order;
 pub mod pet;
 pub mod poll;

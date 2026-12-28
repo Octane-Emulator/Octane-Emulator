@@ -17,6 +17,7 @@ use crate::effect::Owned;
 use crate::friend::FriendList;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
+use crate::newcomer::Tour;
 use crate::profile::{Flourish, Setting};
 use crate::purse::Purse;
 use crate::quest::Pursuits;
@@ -60,8 +61,10 @@ pub struct Account {
     pub recipes: Vec<i32>,
     /// The effects they have.
     pub effects: Vec<Owned>,
-    /// Whether they have been through the tour a new user gets.
-    pub has_seen_the_tour: bool,
+    /// How far they are with the tour a new user gets.
+    pub tour: Tour,
+    /// Whether they are here for the first time.
+    pub is_new: bool,
     /// What is behind them on their profile and info stand.
     pub backdrop: Backdrop,
     /// What else is around them on their profile.

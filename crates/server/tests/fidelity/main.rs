@@ -43,6 +43,7 @@ mod money;
 mod moves;
 mod naming;
 mod navigator;
+mod newcomers;
 mod notes;
 mod pets;
 mod polls;

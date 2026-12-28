@@ -26,7 +26,7 @@ pub mod mail;
 pub mod records;
 mod reset;
 pub mod robot;
-mod table;
+pub(crate) mod table;
 pub mod token;
 
 use std::fmt;

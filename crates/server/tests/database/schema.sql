@@ -1673,6 +1673,8 @@ CREATE TABLE `users_settings` (
   `volume_wired` int(11) NOT NULL DEFAULT 100,
   `group_invite_mode` tinyint(4) NOT NULL DEFAULT 0,
   `chat_font_size` int(11) NOT NULL DEFAULT -1,
+  `nux_step` int(11) NOT NULL DEFAULT 1,
+  `nux_reward` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE KEY `user_id` (`user_id`) USING BTREE,
   KEY `achievement_score` (`achievement_score`) USING BTREE,
@@ -2283,3 +2285,11 @@ CREATE TABLE `infostand_backgrounds` (
   `is_ambassador_only` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`,`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `nux_gifts` (
+  `id` int(3) NOT NULL AUTO_INCREMENT,
+  `type` enum('item','room') NOT NULL DEFAULT 'item',
+  `value` varchar(32) NOT NULL COMMENT 'If type item then items.item_name. If type room then room id to copy.',
+  `image` varchar(256) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

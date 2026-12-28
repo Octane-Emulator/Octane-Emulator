@@ -43,6 +43,7 @@ mod money;
 mod music;
 mod naming;
 mod navigator;
+mod newcomers;
 mod papers;
 mod pets;
 mod plants;
@@ -148,7 +149,7 @@ fn an_account_is_read_whole() {
     assert_eq!(account.figure, "hd-1");
     assert_eq!(account.gender, Gender::Female);
     assert_eq!(account.home_room, 50);
-    assert!(account.has_seen_the_tour);
+    assert!(account.tour.is_over);
     assert_eq!((account.joined, account.last_here), (400, 900));
     let backdrop = account.backdrop;
     assert_eq!(
