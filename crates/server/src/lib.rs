@@ -34,6 +34,7 @@ pub mod account;
 pub mod achievement;
 pub mod bot;
 pub mod bundle;
+pub mod calendar;
 pub mod camera;
 pub mod chat;
 pub mod clothing;

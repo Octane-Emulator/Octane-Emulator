@@ -52,6 +52,12 @@ const EVERYTHING: [Subject; 14] = [
     Subject::Words,
 ];
 
+/// What is said once the calendars are read again.
+const CALENDARS_READ: (&str, &str) = (
+    "commands.success.cmd_update_calendar",
+    "Calendar updated successfully!",
+);
+
 /// What is said when something cannot be read again.
 const fn failure(subject: Subject) -> (&'static str, &'static str) {
     match subject {
@@ -59,6 +65,8 @@ const fn failure(subject: Subject) -> (&'static str, &'static str) {
             "commands.error.cmd_update_texts.failed",
             "Failed to update texts!",
         ),
+        // As it is with calendars.
+        Subject::Calendars => CALENDARS_READ,
         // The emulator says so either way, and goes on with those it has.
         Subject::Polls => super::polls::READ_AGAIN,
         _ => (
@@ -458,6 +466,10 @@ impl Hotel {
                     "commands.succes.cmd_update_hotel_view",
                     "Hotelview reloaded!",
                 )
+            }
+            Lesson::Calendars(campaigns) => {
+                self.lobby.campaigns = campaigns;
+                self.texts.say(CALENDARS_READ.0, CALENDARS_READ.1)
             }
             Lesson::Rules(house) => {
                 self.be_run_as(*house, now);

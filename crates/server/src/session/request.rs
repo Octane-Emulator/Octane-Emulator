@@ -7,6 +7,7 @@ use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, Promise
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::activity;
+use super::calendar::{self, CalendarRequest};
 use super::camera::{self, CameraRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
@@ -154,6 +155,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             naming::pause_after(header),
             newcomer::pause_after(header),
             front::pause_after(header),
+            calendar::pause_after(header),
             habbicon::pause_after(header),
             pets::pause_after(header),
         ]),
@@ -248,6 +250,8 @@ pub enum Request {
     Mention(MentionRequest),
     /// Something about what people see who are in no room.
     Front(FrontRequest),
+    /// Something about a calendar with doors.
+    Calendar(CalendarRequest),
     /// Something about people.
     Profile(ProfileRequest),
     /// Something about badges.
@@ -516,6 +520,9 @@ fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = FrontRequest::read(header, body)? {
         return Ok(Some(Request::Front(request)));
+    }
+    if let Some(request) = CalendarRequest::read(header, body)? {
+        return Ok(Some(Request::Calendar(request)));
     }
     if let Some(request) = HabbiconRequest::read(header, body)? {
         return Ok(Some(Request::Habbicon(request)));

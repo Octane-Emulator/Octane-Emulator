@@ -9,6 +9,7 @@ use polaris_net::ConnectionId;
 use super::entrance::key;
 use super::ledger::MOVABLES;
 use super::{Hotel, Moment, after};
+use crate::calendar::Campaign;
 use crate::front::records::{Ballot, FrontRecords};
 use crate::front::{
     ARRANGES, COMPETITION, Choices, Front, PLACES, Scene, Slot, View, Winner, clocks, config,
@@ -35,16 +36,19 @@ pub(super) struct Lobby {
     front: Front,
     /// What everybody works for.
     pub(super) goal: Option<Goal>,
+    /// The calendars with doors.
+    pub(super) campaigns: Vec<Campaign>,
     counts_at: Option<Instant>,
     winners_at: Instant,
     news_at: Instant,
 }
 
 impl Lobby {
-    pub(super) fn new(front: Front, goal: Option<Goal>) -> Self {
+    pub(super) fn new(front: Front, goal: Option<Goal>, campaigns: Vec<Campaign>) -> Self {
         Self {
             front,
             goal,
+            campaigns,
             counts_at: None,
             winners_at: after(WINNERS_LAST),
             news_at: after(NEWS_LASTS),

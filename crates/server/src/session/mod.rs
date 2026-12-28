@@ -3,6 +3,7 @@
 pub mod packet;
 
 mod activity;
+mod calendar;
 mod camera;
 mod club;
 mod collectibles;
@@ -64,6 +65,7 @@ use polaris_net::Outbound;
 use polaris_protocol::{Header, Packet, WriteError};
 use polaris_session::{Ticket, Visitor};
 
+pub use calendar::CalendarRequest;
 pub use camera::CameraRequest;
 pub use club::ClubRequest;
 pub use collectibles::CollectibleRequest;

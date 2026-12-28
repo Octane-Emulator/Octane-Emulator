@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**540 of 719** headers a client may send are read.
+**543 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -17,7 +17,7 @@ for, such as wired, games and what happens by the clock.
 | housekeeping | 34 | 34 |  |
 | guilds | 32 | 33 | GetUserGuildBadgesMessage |
 | modtool | 33 | 33 |  |
-| catalog | 25 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount, GetSeasonalCalendarDailyOffer |
+| catalog | 26 | 29 | BuildersClubPlaceRoomItem, BuildersClubPlaceWallItem, BuildersClubQueryFurniCount |
 | navigator | 28 | 29 | RoomNetworkOpenConnection |
 | rooms/users | 25 | 26 | ClickUser |
 | friends | 24 | 25 | RequestFriends |
@@ -68,7 +68,7 @@ for, such as wired, games and what happens by the clock.
 | ambassadors | 0 | 2 | AmbassadorAlertCommand, AmbassadorVisitCommand |
 | catalog/specialitems | 0 | 2 | ClaimFreeProduct, RequestHasClaimedProduct |
 | discord | 0 | 2 | GetDiscordPreferences, UpdateDiscordPreferences |
-| events/calendar | 0 | 2 | AdventCalendarForceOpen, AdventCalendarOpenDay |
+| events/calendar | 2 | 2 |  |
 | hotelway | 0 | 2 | GetQuizQuestions, PostQuizAnswers |
 | inventory/furni | 0 | 2 | GetFurniRooms, PickUpFurniFromRoom |
 | rooms/raidprotection | 0 | 2 | GetRaidProtectionSettings, SaveRaidProtectionSettings |

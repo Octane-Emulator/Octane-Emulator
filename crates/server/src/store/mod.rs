@@ -29,6 +29,7 @@ use crate::account::{Account, Ban, Ranks};
 use crate::achievement::{Achievement, Advance, Due, Step};
 use crate::bot::Visitor;
 use crate::bundle::{ForSale, Sale, Sold};
+use crate::calendar::records::CalendarRecords;
 use crate::camera::{Exposure, Purchase};
 use crate::chat::records::WordRecords;
 use crate::chat::{Bubble, Entry, Word};
@@ -158,6 +159,7 @@ pub trait Store:
     + WordRecords
     + MentionRecords
     + FrontRecords
+    + CalendarRecords
     + GoalRecords
     + RespectRecords
     + InsigniaRecords

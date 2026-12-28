@@ -14,6 +14,7 @@ mod belongings;
 mod bots;
 mod bundles;
 mod buying;
+mod calendar;
 mod camera;
 mod chat;
 
@@ -804,7 +805,7 @@ impl Hotel {
             connections: HashMap::new(),
             names: HashMap::new(),
             callers: mentions::Callers::default(),
-            lobby: front::Lobby::new(knowledge.front, knowledge.goal),
+            lobby: front::Lobby::new(knowledge.front, knowledge.goal, knowledge.calendars),
             visits: HashMap::new(),
             open: HashMap::new(),
             openings: HashMap::new(),
@@ -1174,6 +1175,7 @@ impl Hotel {
             Request::Habbicon(request) => self.use_habbicons(id, request, now),
             Request::Mention(request) => self.look_up_mentions(id, request, now),
             Request::Front(request) => self.attend_front(id, request, now),
+            Request::Calendar(request) => self.attend_calendar(id, request, now),
             Request::Newcomer(request) => self.help_newcomer(id, request, now),
             Request::Profile(request) => self.look_at(id, request),
             Request::Finery(request) => self.dress_name(id, request),

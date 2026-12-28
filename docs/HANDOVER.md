@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The lists of older clients (`navigator/older.rs`), the front of the hotel (`front/`) and goals for everybody (`goal/`), naming people in chat (`mention/`), habbicons (`habbicon/`), throwing things away, what there is for people who are new (`newcomer/`), taking another name (`naming/`), the window about somebody, blocking and preferences (`profile/`), texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
+The calendar (`calendar/`), the lists of older clients (`navigator/older.rs`), the front of the hotel (`front/`) and goals for everybody (`goal/`), naming people in chat (`mention/`), habbicons (`habbicon/`), throwing things away, what there is for people who are new (`newcomer/`), taking another name (`naming/`), the window about somebody, blocking and preferences (`profile/`), texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
 
 Before that the floor plan editor (`room/drawing.rs`, `room/redrawing.rs` in both crates, `hotel/drawing.rs`).
 
@@ -182,6 +182,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `older.txt`: `POLARIS_OLDER_GOLDEN`, for `--test database older_clients_are -- --ignored`, with a database.
+- `calendar.txt`: `POLARIS_CALENDAR_GOLDEN`, for `--test database calendars_are -- --ignored`, with a database.
 - `front.txt`: `POLARIS_FRONT_GOLDEN`, for `--test database the_front_is -- --ignored`, with a database.
 - `mentions.txt`: `POLARIS_MENTIONS_GOLDEN`, for `--test database people_are_named -- --ignored`, with a database.
 - `habbicons.txt`: `POLARIS_HABBICONS_GOLDEN`, for `--test database habbicons_are -- --ignored`, with a database.

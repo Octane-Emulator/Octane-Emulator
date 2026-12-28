@@ -19,6 +19,8 @@ mod building;
 mod bundles;
 mod buying;
 mod cabinet;
+mod calendar;
+mod calendar_memory;
 mod camera;
 mod camera_memory;
 mod chat;

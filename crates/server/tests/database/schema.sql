@@ -2453,3 +2453,41 @@ CREATE TABLE `community_goal_prizes` (
     `trophy_inscription` VARCHAR(255) NOT NULL DEFAULT '',
     PRIMARY KEY (`goal_id`, `prize_level`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `calendar_campaigns` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL DEFAULT '',
+  `image` varchar(255) NOT NULL DEFAULT '',
+  `start_timestamp` int(11) NOT NULL DEFAULT 0,
+  `total_days` int(11) NOT NULL DEFAULT 30,
+  `lock_expired` enum('1','0') NOT NULL DEFAULT '1',
+  `enabled` enum('1','0') NOT NULL DEFAULT '1',
+  UNIQUE KEY `id` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `calendar_rewards` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `campaign_id` int(11) NOT NULL DEFAULT 0,
+  `day` int(11) DEFAULT NULL,
+  `product_name` varchar(128) NOT NULL DEFAULT '',
+  `custom_image` varchar(128) NOT NULL DEFAULT '',
+  `credits` int(11) NOT NULL DEFAULT 0,
+  `pixels` int(11) NOT NULL DEFAULT 0,
+  `points` int(11) NOT NULL DEFAULT 0,
+  `points_type` int(11) NOT NULL DEFAULT 0,
+  `badge` varchar(25) NOT NULL DEFAULT '',
+  `item_id` int(11) NOT NULL DEFAULT 0,
+  `subscription_type` varchar(128) DEFAULT '',
+  `subscription_days` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_calendar_rewards_campaign_id` (`campaign_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `calendar_rewards_claimed` (
+  `user_id` int(11) NOT NULL,
+  `campaign_id` int(11) NOT NULL DEFAULT 0,
+  `day` int(11) NOT NULL,
+  `reward_id` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  UNIQUE KEY `uq_calendar_rewards_claimed_day` (`user_id`,`campaign_id`,`day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -35,7 +35,6 @@ impl Hotel {
                 self.note_reading(name, now);
                 return by.tell(Reply::done());
             }
-            Content::Missing => return by.tell(broken(name)),
         };
         self.ask_then(
             key(OPERATOR.0),

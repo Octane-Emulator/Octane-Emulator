@@ -15,6 +15,7 @@ mod achievements;
 mod bots;
 mod bundles;
 mod buying;
+mod calendar;
 mod camera;
 mod clothing;
 mod club;

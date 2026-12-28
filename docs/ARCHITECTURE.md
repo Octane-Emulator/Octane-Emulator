@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1374 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1379 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -901,7 +901,6 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | `modticket` with more than the database holds | says that it is done, and the call is only there until the hotel closes | keeps as much as fits |
 | The settings, read again | are looked up each time, so open rooms follow | are followed by rooms that open from then on; addresses, thread counts and what else is settled at the start stay as they were |
 | `updateitems`, `:update_items` | reads the furniture | reads the shop, recipes, prizes, clothing and talents with it, as those point at it |
-| `reloadcontent` for `calendar` | reads it | says that it could not be read, as it is not here yet |
 | `reloadcontent` when the database does not answer | says for most things that it is done | says that they could not be read |
 | `housekeeping` with `hotel.reload` that fails | names a class of Java | says what could not be read |
 | `executecommand` for somebody who is in no room | tries, and what comes of it depends on the command | says that the command failed |
@@ -1250,6 +1249,25 @@ same, packet for packet; long packets are kept in it as a digest.
 | `:update_all` | reads everything in turn | reads the settings first, and the rest as one piece of work |
 
 Not here yet: a goal that begins while the hotel is open is only seen once it opens again, which is the same in the emulator. Nobody has tried it in a real client.
+
+### The calendar
+
+A calendar ([`calendar/`](../crates/server/src/calendar/mod.rs)) has a door for each day, and it opens in the window of whoever comes in while it runs. A door
+can be opened on its day and, where doors close again, up to two days later. Behind it is one of the rewards for that day, or else one of
+those for no day: money, a badge, a piece of furniture, time in a club, or all of them. That a door is open and what was behind it are
+written down in one transaction. A door that stays closed is answered as well, with the calendar as it is now. `:calendar`, `:update_calendar`, RCON's
+`reloadcontent` and the offer of the day for the seasonal catalogue are here too.
+
+`golden/calendar.txt` holds 1,870 answers of the emulator's own classes, in 70 hotels, over both structures of the database.
+
+| | The emulator | Here |
+|---|---|---|
+| A reward that cannot be given | leaves the door open, and whoever opened it without the rest of it | leaves the door closed |
+| Time in a club that is neither of the two there are | is written down, and means nothing | is nothing |
+| Doors that were opened | are read when somebody comes in | are looked up when they are to be shown |
+
+In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Not
+here yet: that somebody is in the builders' club is only written down. Nobody has tried it in a real client.
 
 ### What people throw away
 
@@ -2015,7 +2033,7 @@ A line that begins with a colon and a word the hotel knows is something to do, a
 
 | Where | Holds |
 |---|---|
-| `command/` in `server` | the 99 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
+| `command/` in `server` | the 111 instructions there are, the words that mean them, how a line is taken apart, and what clients are told |
 | `hotel/command/` in `server` | what comes of each: what people do, what they are told, how order is kept, and what is run |
 | `room/order.rs` and `room/survey.rs` in `game` | what a room has somebody do, and what somebody can ask of it |
 

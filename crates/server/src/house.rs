@@ -21,6 +21,7 @@ use polaris_photo::{Limits as SceneLimits, Places};
 use polaris_session::{Limits, release};
 
 use crate::bot::{BotCare, PatterLimits};
+use crate::calendar::CalendarCare;
 use crate::camera::darkroom::DarkroomCare;
 use crate::camera::fetch::FetchCare;
 use crate::camera::{CameraCare, Mode};
@@ -215,6 +216,8 @@ pub struct House {
     pub mentions: MentionCare,
     /// What people see who are in no room, and what everybody works for.
     pub front: Box<FrontCare>,
+    /// The calendar with doors.
+    pub calendar: CalendarCare,
     /// What clients are told of how things are here when they come in.
     pub customs: Customs,
     /// How much furniture fits in a room.
@@ -412,6 +415,7 @@ impl House {
             newcomers: NewcomerCare::read(settings),
             mentions: MentionCare::read(settings),
             front: Box::new(FrontCare::read(settings)),
+            calendar: CalendarCare::read(settings),
             customs: Customs::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),

@@ -12,15 +12,13 @@ pub enum Content {
     Discounts,
     /// The playlists for screens.
     Playlists,
-    /// Something this hotel does not have yet.
-    Missing,
 }
 
 /// By what names a website asks, in the order it is told of them.
 const NAMES: [(&str, Content); 20] = [
     ("achievements", Content::Of(Subject::Achievements)),
     ("bots", Content::Of(Subject::Menu)),
-    ("calendar", Content::Missing),
+    ("calendar", Content::Of(Subject::Calendars)),
     ("catalog", Content::Of(Subject::Assortment)),
     ("chatbubbles", Content::Of(Subject::Bubbles)),
     ("config", Content::Of(Subject::Rules)),

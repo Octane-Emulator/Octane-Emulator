@@ -7,6 +7,7 @@ use polaris_game::room::bot::Serve;
 
 use crate::account::Ranks;
 use crate::achievement::Achievements;
+use crate::calendar::Campaign;
 use crate::chat::{Bubble, Word};
 use crate::clothing::Clothing;
 use crate::craft::Recipes;
@@ -83,6 +84,8 @@ pub struct Knowledge {
     pub tickets: Vec<Ticket>,
     /// What people see who are in no room.
     pub front: Front,
+    /// The calendars with doors.
+    pub calendars: Vec<Campaign>,
     /// What everybody works for together.
     pub goal: Option<Goal>,
 }
@@ -149,6 +152,10 @@ impl Knowledge {
             manual: store.manual()?,
             tickets: store.open_tickets()?,
             front: look_at_front(store),
+            calendars: store.campaigns().unwrap_or_else(|error| {
+                tracing::error!(%error, "it is not known what calendars there are");
+                Vec::new()
+            }),
             goal: store.goal().unwrap_or_else(|error| {
                 tracing::error!(%error, "it is not known what everybody works for");
                 None
@@ -196,6 +203,8 @@ pub enum Subject {
     Furniture,
     /// What people see who are in no room.
     Front,
+    /// The calendars with doors.
+    Calendars,
     /// The hotel's settings.
     Rules,
 }
@@ -265,6 +274,8 @@ pub enum Lesson {
     Furniture(Box<Warehouse>),
     /// What people see who are in no room, and what each has chosen there.
     Front(Box<Front>, HashMap<i32, Choices>),
+    /// The calendars with doors.
+    Calendars(Vec<Campaign>),
     /// The hotel's settings.
     Rules(Box<House>),
 }
@@ -309,6 +320,7 @@ impl Subject {
             Self::Front => {
                 Lesson::Front(Box::new(look_at_front(store)), store.front_choices(None)?)
             }
+            Self::Calendars => Lesson::Calendars(store.campaigns()?),
             Self::Rules => Lesson::Rules(store.rules()?),
             Self::Furniture => Lesson::Furniture(Box::new(Warehouse {
                 catalogue: store.catalogue()?.into_iter().collect(),

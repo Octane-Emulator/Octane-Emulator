@@ -198,6 +198,7 @@ impl Hotel {
         self.receive_newcomer(id);
         self.pick_up_where_left(id, now);
         self.count_arrival(id, now);
+        self.hang_calendar(id, now);
     }
 
     /// Whoever is on a connection is no longer in the hotel. The connection is left as it is.

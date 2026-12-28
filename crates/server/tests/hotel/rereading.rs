@@ -113,6 +113,7 @@ async fn a_website_names_what_is_to_be_read() {
     for what in [
         "achievements",
         "bots",
+        "calendar",
         "Chat_Bubbles",
         "config",
         "daily-tasks",
@@ -135,8 +136,6 @@ async fn a_website_names_what_is_to_be_read() {
     assert_eq!(read("catalog").await, answer(1, again));
     assert_eq!(read("discounts").await, answer(0, ""));
     one.until(DISCOUNT).await;
-    let missing = answer(4, "The calendar could not be reloaded.");
-    assert_eq!(read("calendar").await, missing);
     let (status, names) = read("walls").await;
     assert_eq!(status, 1);
     assert!(names.starts_with("Unknown target. Use one of: achievements, bots,"));
@@ -148,5 +147,5 @@ async fn a_website_names_what_is_to_be_read() {
     };
     assert_eq!(written("chatbubbles"), 1);
     assert_eq!(written("catalog"), 1);
-    assert_eq!(written("calendar"), 0);
+    assert_eq!(written("calendar"), 1);
 }
