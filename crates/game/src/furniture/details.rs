@@ -816,6 +816,9 @@ pub(crate) fn kitted_over(figure: &str, kit: &str) -> Option<String> {
     Some(look.join("."))
 }
 
+/// What belongs to somebody's head, which a mannequin neither has nor gives.
+const HEAD: [&str; 6] = ["hd", "hr", "he", "ea", "ha", "fa"];
+
 /// What somebody looks like in the clothes of a mannequin: what they wear of what it does not have, with all that it
 /// has. `None` when it wears nothing.
 #[must_use]
@@ -826,7 +829,7 @@ pub fn dressed(figure: &str, clothes: &str) -> Option<String> {
     let mut worn: Vec<(String, &str)> = Vec::new();
     for part in clothes.split('.').filter(|part| !part.trim().is_empty()) {
         let sort = sort(part);
-        if sort == "hd" {
+        if HEAD.contains(&sort.as_str()) {
             continue;
         }
         match worn.iter_mut().find(|(known, _)| *known == sort) {
@@ -850,8 +853,8 @@ pub fn dressed(figure: &str, clothes: &str) -> Option<String> {
 
 /// The clothes of somebody, without what belongs to their head.
 pub(crate) fn clothes_of(figure: &str) -> String {
-    const HEAD: [&str; 6] = ["hr", "hd", "he", "ea", "ha", "fa"];
-    let is_clothing = |part: &&str| HEAD.iter().all(|head| !part.contains(head));
+    let sort = |part: &&str| part.split('-').next().unwrap_or_default().to_owned();
+    let is_clothing = |part: &&str| !part.trim().is_empty() && !HEAD.contains(&sort(part).as_str());
     figure
         .split('.')
         .filter(is_clothing)
@@ -915,9 +918,11 @@ mod tests {
     fn a_mannequin_dresses_somebody_and_leaves_their_head() {
         let look = "hr-1-2.hd-3-4.ch-5-6.lg-7-8";
         assert_eq!(clothes_of(look), "ch-5-6.lg-7-8");
-        let worn = dressed(look, "ch-9-9.ha-1-1.hd-9-9.ch-8-8");
-        assert_eq!(worn.as_deref(), Some("hr-1-2.hd-3-4.ch-8-8.ha-1-1"));
+        assert_eq!(clothes_of("hr-1..ch-210-ha.fa-3"), "ch-210-ha");
+        let worn = dressed(look, "ch-9-9.ha-1-1.hd-9-9.ch-8-8.hr-7-7");
+        assert_eq!(worn.as_deref(), Some("hr-1-2.hd-3-4.ch-8-8"));
         assert_eq!(dressed(look, " "), None);
+        assert_eq!(dressed(look, "hr-7-7.ea-1"), None, "it wears nothing");
         let kept = Mannequin::read("f:ch-1-1:a");
         assert_eq!((kept.gender, kept.name), ("f", Some("a")));
         assert_eq!(Mannequin::read("0").name, Some("My look"));

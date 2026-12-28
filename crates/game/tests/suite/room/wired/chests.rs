@@ -6,8 +6,10 @@ use polaris_game::furniture::FloorItem;
 use polaris_game::furniture::chest::{Chest, Inside, Keeps, Lid, Order as Turn};
 use polaris_game::furniture::wired::{
     Aspects, Check, Deed, Earnings, Extra, Family, Form, FurniSource, Holder, Looks, Models,
-    Operand, Order, Payment, Payout, Picks, Quantifier, Selector, Setup, Snapshot, Sorts, Sought,
-    Stocktaking, Stored, Subject, Trigger, UserSource, Variable,
+    Operand, Order, Payment, Payout, Picks, Quantifier,
+    Quantifier::{All, Any},
+    Selector, Setup, Snapshot, Sorts, Sought, Stocktaking, Stored, Subject, Trigger, UserSource,
+    Variable,
 };
 use polaris_game::{
     ChestCommand, ChestGift, ChestWish, Command, Entry, ItemId, Moved, VisitId, WiredCommand,
@@ -195,7 +197,11 @@ fn everything_is_for_one_and_nothing_for_whoever_may_not_trade() {
     assert_eq!(given(&stage), []);
 }
 
-fn stored(chests: &[i32], order: Order, much: i32, sorts: Option<Models>) -> Setup {
+fn stored(
+    chests: &[i32],
+    (quantifier, order, much): (Quantifier, Order, i32),
+    sorts: Option<Models>,
+) -> Setup {
     let source = if sorts.is_some() {
         FurniSource::SecondPicks
     } else {
@@ -211,7 +217,7 @@ fn stored(chests: &[i32], order: Order, much: i32, sorts: Option<Models>) -> Set
             sorts,
             order,
             amount: amount(much),
-            quantifier: Quantifier::All,
+            quantifier,
         })),
     )
 }
@@ -225,32 +231,74 @@ fn holds(floor: Vec<FloorItem>, condition: Setup) -> bool {
 }
 
 #[test]
-fn a_condition_goes_by_how_much_there_is() {
-    let is_so = |chests: &[i32], order, much| holds(furniture(), stored(chests, order, much, None));
-    // Coins and furniture count alike, whosever they are.
-    assert!(is_so(&[COINS, FURNITURE, OTHER], Order::Same, 48));
-    assert!(!is_so(&[COINS], Order::AtLeast, 41));
+fn a_condition_goes_by_how_much_there_is_in_each_chest() {
+    let is_so = |chests: &[i32], wanted| holds(furniture(), stored(chests, wanted, None));
+    // Coins and furniture count alike, whosever they are: 40, 3 and 5.
+    let chests = &[COINS, FURNITURE, OTHER];
+    assert!(is_so(chests, (All, Order::AtLeast, 3)));
+    assert!(!is_so(chests, (All, Order::AtLeast, 4)));
+    assert!(is_so(chests, (Any, Order::AtLeast, 40)));
+    assert!(
+        !is_so(chests, (Any, Order::Same, 48)),
+        "nor are they added up"
+    );
+    assert!(!is_so(&[COINS], (All, Order::AtLeast, 41)));
     // Without a chest it is always so.
-    assert!(is_so(&[LAMP], Order::Same, 48));
-    let floor = furniture();
-    let care = |id, answers| chest_of(&floor, id).inside_mut().care.answers_wired = answers;
-    care(COINS, false);
-    assert!(holds(floor, stored(&[COINS], Order::Same, 0, None)));
+    assert!(is_so(&[LAMP], (All, Order::Same, 48)));
+
+    let with_one_shut = |wanted| {
+        let floor = furniture();
+        chest_of(&floor, COINS).inside_mut().care.answers_wired = false;
+        holds(floor, stored(&[COINS, OTHER], wanted, None))
+    };
+    assert!(
+        with_one_shut((Any, Order::Same, 0)),
+        "wired finds nothing in it"
+    );
+    assert!(!with_one_shut((All, Order::AtLeast, 1)));
 }
 
 #[test]
-fn a_condition_goes_by_what_sort_there_is() {
+fn a_condition_goes_by_how_much_there_is_of_each_sort() {
     let like = |picks: &[i32], article| {
         Some(Models {
             picks: picked(picks),
             article,
         })
     };
-    let is_so = |much, sorts| holds(furniture(), stored(&[FURNITURE], Order::Same, much, sorts));
-    assert!(is_so(2, like(&[LAMP], 0)));
-    assert!(is_so(1, like(&[], 8)));
-    assert!(is_so(3, like(&[LAMP], 8)));
-    assert!(is_so(0, like(&[], 0)));
+    let is_so = |quantifier, much, sorts| {
+        let wanted = (quantifier, Order::Same, much);
+        holds(furniture(), stored(&[FURNITURE, COINS], wanted, sorts))
+    };
+    assert!(is_so(All, 2, like(&[LAMP], 0)));
+    assert!(is_so(All, 1, like(&[], 8)));
+    assert!(is_so(Any, 1, like(&[LAMP], 8)));
+    assert!(is_so(Any, 2, like(&[LAMP], 8)));
+    assert!(!is_so(All, 2, like(&[LAMP], 8)));
+    assert!(!is_so(Any, 3, like(&[LAMP], 8)), "nor are they added up");
+    assert!(
+        is_so(Any, 0, like(&[LAMP], 77)),
+        "there is none of the other"
+    );
+    assert!(is_so(All, 0, like(&[], 0)));
+}
+
+#[test]
+fn sorts_are_added_up_over_all_chests() {
+    let sorts = Models {
+        picks: picked(&[LAMP]),
+        article: 0,
+    };
+    let mut floor = furniture();
+    let more = with_pieces(pieces(60, 1, 2));
+    let id = ItemId::new(OTHER);
+    floor.retain(|item| item.item.id != id);
+    floor.push(chest(id, Keeps::Furniture, 2, for_wired(more), at(2, 0)));
+    let wanted = (All, Order::Same, 3);
+    assert!(holds(
+        floor,
+        stored(&[FURNITURE, OTHER], wanted, Some(sorts))
+    ));
 }
 
 #[test]
@@ -388,7 +436,7 @@ fn the_lid_goes_back_with_everything_else() {
             altitude: false,
         },
         source: FurniSource::Picked,
-        quantifier: Quantifier::All,
+        quantifier: All,
         looks: vec![Looks {
             id: ItemId::new(COINS),
             state: "1".to_owned(),
@@ -416,7 +464,7 @@ fn an_article_that_somebody_typed_stays_until_something_is_picked() {
         picks: picked(&[]),
         article: 8,
     });
-    let condition = stored(&[FURNITURE], Order::Same, 1, sorts);
+    let condition = stored(&[FURNITURE], (All, Order::Same, 1), sorts);
     let mut stage = Stage::around(
         furniture(),
         &[&[says("so"), condition, effect(tells("yes"))]],

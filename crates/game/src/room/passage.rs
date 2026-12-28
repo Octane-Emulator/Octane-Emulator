@@ -20,14 +20,20 @@ pub(super) struct Passage {
     beyond: Option<Position>,
 }
 
+/// The way through a gate that faces some way.
+fn across(facing: Direction) -> Direction {
+    Direction::from_rotation(i32::from(facing.rotation()) + 4)
+}
+
 impl<C: Client> Room<C> {
-    /// Somebody wants to be let through a gate.
+    /// Somebody wants to be let through a gate. One with no way out behind it stays shut.
     pub(super) fn pass_through(&mut self, visit: VisitId, id: ItemId) {
         let Some(gate) = self.ground.arrangement.floor_item(id) else {
             return;
         };
         let at = gate.position;
         let before = self.ground.layout.step(at, gate.rotation, 0);
+        let beyond = self.ground.layout.step(at, across(gate.rotation), 0);
         let is_gate = gate.item.definition.kind.conduct == Conduct::LetThrough;
         let is_free = is_gate
             && !self.ground.occupied.contains(at)
@@ -40,9 +46,11 @@ impl<C: Client> Room<C> {
         };
         let may_go =
             visitor.unit.may_walk() && visitor.cycles_to_go.is_none() && !visitor.is_travelling;
-        if !is_free || !may_go || before != Some(visitor.unit.position()) {
+        let has_way_out = beyond.is_some_and(|beyond| self.ground.lets_onto(&visitor.unit, beyond));
+        if !is_free || !may_go || !has_way_out || before != Some(visitor.unit.position()) {
             return;
         }
+        visitor.unit.look_at(at);
         visitor.unit.let_across(Some(at));
         self.ground.drive(&mut visitor.unit, at);
         self.passages.push(Passage {
@@ -85,8 +93,8 @@ impl<C: Client> Room<C> {
         let is_moving = unit.path().next().is_some() || unit.status(Status::Move).is_some();
         match passage.beyond {
             None if is_inside => {
-                let across = Direction::from_rotation(i32::from(facing.rotation()) + 4);
-                let Some(beyond) = self.ground.layout.step(passage.at, across, 0) else {
+                let beyond = self.ground.layout.step(passage.at, across(facing), 0);
+                let Some(beyond) = beyond else {
                     return false;
                 };
                 unit.let_across(None);

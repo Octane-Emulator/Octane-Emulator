@@ -37,6 +37,21 @@ struct Wanted {
 }
 
 impl Wanted {
+    /// Each sort by itself. A poster is no sort of its own where all copies of its article count.
+    fn each(&self) -> Vec<Self> {
+        let articles = self.articles.iter().map(|&article| Self {
+            articles: [article].into(),
+            posters: BTreeSet::new(),
+        });
+        let posters = self.posters.iter();
+        let posters = posters.filter(|(article, _)| !self.articles.contains(article));
+        let posters = posters.map(|poster| Self {
+            articles: BTreeSet::new(),
+            posters: [poster.clone()].into(),
+        });
+        articles.chain(posters).collect()
+    }
+
     fn has(&self, stowed: &Stowed) -> bool {
         self.articles.contains(&stowed.article)
             || (stowed.is_wall
@@ -242,23 +257,39 @@ impl<C: Client> Room<C> {
         wanted
     }
 
-    /// Whether there is so much in chests. If it is about everything in them and there are none, it is so.
+    /// Whether there is so much in each of some chests, or of each sort in all of them together, or in any and of any. If it
+    /// is about everything in them and there are none, it is so.
     pub(super) fn is_stored(&self, stored: &Stored, scene: &Scene) -> bool {
         let chests = self.chests_among(&stored.chests, scene);
-        let usable = chests.iter().filter(|chest| chest.answers_wired());
-        let (amount, first) = if let Some(Models { picks, article }) = &stored.sorts {
+        let (amounts, first): (Vec<i32>, _) = if let Some(Models { picks, article }) = &stored.sorts
+        {
             let mut wanted = self.wanted(picks, true, scene);
             if *article > 0 {
                 wanted.articles.insert(*article);
             }
-            let amounts = usable.map(|chest| count(&chest.inside().furniture, &wanted));
-            (amounts.fold(0, i32::saturating_add), &picks.items)
+            let usable = chests.iter().filter(|chest| chest.answers_wired());
+            let inside: Vec<_> = usable.map(|chest| chest.inside()).collect();
+            let much = |sort: &Wanted| {
+                let amounts = inside.iter().map(|inside| count(&inside.furniture, sort));
+                amounts.fold(0, i32::saturating_add)
+            };
+            let amounts: Vec<i32> = wanted.each().iter().map(much).collect();
+            // Of no sort there is nothing.
+            let amounts = if amounts.is_empty() { vec![0] } else { amounts };
+            (amounts, &picks.items)
         } else {
             if chests.is_empty() {
                 return true;
             }
-            let amounts = usable.map(|chest| chest.amount());
-            (amounts.fold(0, i32::saturating_add), &stored.chests.items)
+            // To wired there is nothing in one that does not answer it.
+            let much = |chest: &Arc<Chest>| {
+                if chest.answers_wired() {
+                    chest.amount()
+                } else {
+                    0
+                }
+            };
+            (chests.iter().map(much).collect(), &stored.chests.items)
         };
         // What the second condition has for its second lot are its chests.
         let mut by = stored.amount.clone();
@@ -266,7 +297,10 @@ impl<C: Client> Room<C> {
             by.what.furni.items.clone_from(&stored.chests.items);
         }
         let other = self.number_beside(&by, first, scene);
-        other.is_some_and(|other| stored.order.holds(amount.into(), other.into()))
+        other.is_some_and(|other| {
+            let is_so = |much: i32| stored.order.holds(much.into(), other.into());
+            stored.quantifier.holds(amounts, is_so)
+        })
     }
 
     /// Has the extras of a stack count what is in chests.

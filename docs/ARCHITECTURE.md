@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1017 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 1019 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1355 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1360 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -134,8 +134,8 @@ opening comment says what every field is, which is all it takes to ask the same 
 **The rewrite is at `7dcb420` of `dev`.** Whatever could be asked again was, there and at `3b10d6a`: nothing
 had changed but that there is a kind of furniture more. The composers behind `packets.txt`, the handlers and
 composers behind `navigator.txt`, `estate.txt`, `settings.txt` and `regime.txt`, and the classes behind
-`badges.txt` are the same in both. What has changed up to `404e846` was read, and is here but for
-the storage chests of wired. Deleting a room takes it out of competitions there, and so it does here.
+`badges.txt` are the same in both. What has changed up to `841c57a` was read, and is here but for
+three variables on the list of those that are there by themselves. Deleting a room takes it out of competitions there, and so it does here.
 
 The golden files have since been renamed after what is in them, and their opening comments shortened;
 the answers are the same.
@@ -271,7 +271,8 @@ emulator's other pages, such as those for badges, profile pictures and the hotel
 ## Where the settings come from
 
 [`config`](../crates/server/src/config.rs) reads the emulator's `config.ini`, in the same way as Java reads its
-`.properties`. As there, what is in `emulator_settings` goes before the file. A test holds `example/config.ini`
+`.properties`. As there, what is in `emulator_settings` goes before the file, and for wired what is in
+`wired_emulator_settings` before both. A test holds `example/config.ini`
 to the settings the server asks for, and to what it takes without them.
 
 | | The emulator | Here |
@@ -280,7 +281,7 @@ to the settings the server asks for, and to what it takes without them.
 | Letters outside ASCII | Latin-1 | UTF-8 |
 | Connections | 25 to 100 in its example | 10 to 50 unless the file says so |
 
-Not here yet: TLS to the database, `db.params`, `wired_emulator_settings`, and the settings of what is not
+Not here yet: TLS to the database, `db.params`, and the settings of what is not
 here itself.
 
 ## The program
@@ -1175,6 +1176,9 @@ The calls nobody is done with are read once and kept by the hotel, so two modera
 What somebody is to be done to is looked up first, whether they are in the hotel or not, and is only judged once their
 rank is known. What was done is written down by the clerk who writes about them, so whoever looks at their records at once finds it.
 
+Whoever holds `acc_supporttool` does all of that. With `modtools.permissions.per_action` each thing takes a permission of its own
+(`moderation/permits.rs`), and what is due to somebody takes that of what it is.
+
 There are two ways to what is due. A topic names a preset: a warning, a mute or a ban. In a hotel with
 `hotel.sanctions.enabled` it gets worse step by step instead, for as long as somebody is on probation. Somebody who
 comes in has what is still left of it. A call about something that is not for moderators is answered by itself after half a
@@ -1197,7 +1201,7 @@ and what was said is marked as evidence only when it really is in the log.
 
 | | The emulator | Here |
 |---|---|---|
-| The text of a call that is longer than its column | the call is lost when the hotel restarts | is cut to what fits |
+| The text of a call that is longer than its column, as it may be in an older database | the call is lost when the hotel restarts | is cut to what fits |
 | Whoever is at the highest step | is told nothing, since the next is not there | is told that the next is the same |
 | How somebody stands in a hotel without steps | an empty packet | nothing is sent |
 | Reporting a bully, and topics for guardians | go to guardians | are calls for help like others, since there are none yet |
@@ -2143,7 +2147,8 @@ in it, so nothing is lost with one: what has run out, or was deleted by somethin
 was in it to its owner.
 
 **Boxes give people what is in chests** (`room/wired/chests.rs`), out of those that belong to whoever has the box, that wired
-may do something with and that are not locked. Conditions ask how much is in there, and an extra counts what is of some sort
+may do something with and that are not locked. Conditions ask how much is in each of them, or how much there is of each sort in all of
+them together, and want it of every one or of any. An extra counts what is of some sort
 for the boxes beside it. Wired moves the lid of a chest whose owner has left that to it. All that was put in and taken out is
 written down for whoever may see what boxes are set to, and an owner is told of it if they want to be, or once they are back.
 

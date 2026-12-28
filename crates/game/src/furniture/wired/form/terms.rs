@@ -225,8 +225,11 @@ impl<'a> Terms<'a> {
         }
     }
 
-    /// Whether the numbers of one that a box makes are called something, or those in some column if it is a table.
+    /// Whether the numbers of a variable are called something, or those in some column if it is a table.
     pub(super) fn has_names(&self, of: Holder, variable: &Variable, column: Option<i32>) -> bool {
+        if let Variable::BuiltIn(name) = variable {
+            return of.has_names(name);
+        }
         let known = self.described(of, variable);
         known.is_some_and(|known| match column {
             Some(column) => known.has_names_in(column),

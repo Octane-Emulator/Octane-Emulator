@@ -163,6 +163,20 @@ impl Holder {
         built_in::find(self, name).is_none_or(BuiltIn::has_number)
     }
 
+    /// Whether numbers of a variable that is there by itself are called something.
+    #[must_use]
+    pub fn has_names(self, name: &str) -> bool {
+        let texts = built_in::find(self, name).and_then(BuiltIn::texts);
+        texts.is_some_and(|texts| !texts.is_empty())
+    }
+
+    /// What a number of such a variable is called, if it is called anything.
+    pub(crate) fn name_of(self, name: &str, number: i64) -> Option<&'static str> {
+        let texts = built_in::find(self, name)?.texts()?;
+        let named = texts.iter().find(|&&(of, _)| i64::from(of) == number);
+        named.map(|&(_, text)| text)
+    }
+
     /// Whether the number of a variable that is there by itself, and that something of some sort has, can be
     /// changed.
     pub(crate) fn can_set(self, name: &str) -> bool {

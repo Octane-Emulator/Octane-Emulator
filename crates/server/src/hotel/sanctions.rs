@@ -9,7 +9,7 @@ use crate::account::Ban;
 use crate::command::packet::alert;
 use crate::moderation::packet::{self, Clock, Verdict as Ending};
 use crate::moderation::records::{Caution, Deed, NewBan, Reach, Sanction, Tally};
-use crate::moderation::{Measure, Origin, Penalty, Subject, until};
+use crate::moderation::{Measure, Origin, Penalty, Subject, permits, until};
 use crate::session::packet::{Dismissal, banned, dismissed};
 use crate::session::{Order, Pick, Session, Term};
 use crate::store::StoreError;
@@ -227,6 +227,10 @@ impl Hotel {
                 }
                 let level = self.house.watch.has_steps.then(|| level(&sanctions));
                 let measure = Measure::due(&self.watch.book, topic, level);
+                if !self.may_do(id, permits::needed_for(measure.penalty)) {
+                    self.tell(id, packet::result(user, false));
+                    return;
+                }
                 let is_done = self.carry_out_measure(&by, whom, &measure, &order, now);
                 if !is_done {
                     self.tell_not_done(id, user);
@@ -608,7 +612,8 @@ impl Hotel {
         if account.rank.holds(SUPPORT) {
             let watch = &self.watch;
             let tickets = watch.tickets.values();
-            let tool = packet::tool(&watch.book, tickets, &account.rank, now.seconds());
+            let staff = (&account.rank, self.house.watch.asks_each);
+            let tool = packet::tool(&watch.book, tickets, staff, now.seconds());
             self.tell(id, tool);
         }
     }

@@ -585,3 +585,100 @@ async fn whoever_took_a_photo_is_to_blame_for_it() {
     ];
     world.keeps(calls, right).await;
 }
+
+/// What is due to somebody for something is to be done to them.
+fn usual(user: i32) -> impl FnOnce(&mut PacketWriter) {
+    move |body| {
+        body.write_i32(user);
+        body.write_i32(1);
+        body.write_string("Enough").unwrap();
+    }
+}
+
+/// A hotel that asks for every single thing moderators do, where user 8 may warn people, and 9 may ban them.
+fn particular() -> House {
+    let mut house = strict();
+    house.watch.asks_each = true;
+    house
+}
+
+fn divided(tables: &mut Tables) {
+    watched(tables);
+    for (user, permission) in [(8, "acc_modtool_user_alert"), (9, "acc_modtool_user_ban")] {
+        with(tables, user, |account| {
+            account.rank.permissions.remove("acc_modtool_ticket_q");
+            grant(account, permission);
+        });
+    }
+}
+
+#[tokio::test]
+async fn a_hotel_may_ask_for_each_thing_moderators_do() {
+    let world = World::open(particular(), divided).await;
+    let mut guest = world.log_in(7).await;
+    let mut warns = world.log_in(8).await;
+    let mut bans = world.log_in(9).await;
+
+    warns.say(229, order(7)).await;
+    assert_eq!(text(&guest.until(ALERT).await), "Enough");
+    assert!(is_done(&warns.until(RESULT).await));
+    bans.say(229, order(7)).await;
+    assert!(!is_done(&bans.until(RESULT).await));
+
+    tokio::time::sleep(PAUSE).await;
+    // For a ban it is said how long.
+    let ban = |body: &mut PacketWriter| {
+        body.write_i32(3);
+        body.write_string("Out").unwrap();
+        body.write_i32(1);
+        body.write_i32(3);
+        body.write_bool(false);
+    };
+    warns.say(2766, ban).await;
+    assert!(!is_done(&warns.until(RESULT).await));
+    bans.say(2766, ban).await;
+    assert!(is_done(&bans.until(RESULT).await));
+}
+
+#[tokio::test]
+async fn what_is_due_to_somebody_takes_what_it_is() {
+    let world = World::open(particular(), |tables| {
+        divided(tables);
+        let twice = Sanction {
+            level: 2,
+            ..Sanction::default()
+        };
+        tables.sanctions.push((3, twice));
+    })
+    .await;
+    let mut warns = world.log_in(8).await;
+    warns.say(1681, usual(3)).await;
+    assert!(!is_done(&warns.until(RESULT).await), "a ban is next");
+    tokio::time::sleep(PAUSE).await;
+    warns.say(1681, usual(2)).await;
+    assert!(is_done(&warns.until(RESULT).await), "and here a warning");
+}
+
+#[tokio::test]
+async fn what_is_said_and_who_calls_for_help_takes_something_too() {
+    let world = World::open(particular(), divided).await;
+    let mut staff = world.log_in(8).await;
+    for (request, numbers) in [
+        (15, &[1, 1][..]),
+        (211, &[1]),
+        (2587, &[0, 1]),
+        (707, &[1]),
+        (1391, &[2]),
+        (3260, &[1, 0, 0, 1]),
+    ] {
+        ask(&mut staff, request, numbers).await;
+        let told = staff.until(CLOSED).await;
+        let mut told = PacketReader::new(&told);
+        assert_eq!(told.read_i32().unwrap(), 0);
+        let why = told.read_string().unwrap();
+        assert_eq!(why, "You have insufficient permissions.", "{request}");
+    }
+    // What there is to know of somebody is open to all of them.
+    ask(&mut staff, 3295, &[2]).await;
+    assert_eq!(number(&staff.until(DOSSIER).await), 2);
+}

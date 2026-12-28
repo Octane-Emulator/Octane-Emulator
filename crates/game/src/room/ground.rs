@@ -206,6 +206,15 @@ impl Ground {
         tile.state() == TileState::Open && tile.is_walkable() && is_empty
     }
 
+    /// Whether somebody can go on to a square as far as what is there now goes. Resting on it will do.
+    pub(super) fn lets_onto(&self, unit: &Unit, to: Position) -> bool {
+        let floor =
+            FurnishedFloor::new(&self.layout, &self.arrangement, &self.occupied).crossed_by(unit);
+        let is_empty = self.rules.allow_walkthrough || !self.occupied.contains(to);
+        let tile = self.layout.tile(to);
+        is_empty && tile.is_some_and(|tile| may_go_to(tile) || floor.may_override(to))
+    }
+
     /// The next square along, if one can walk there.
     pub(super) fn square_in_front(&self, from: Position, facing: Direction) -> Option<Position> {
         self.layout

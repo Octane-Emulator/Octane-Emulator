@@ -127,6 +127,31 @@ fn a_message_has_names_written_into_it() {
 }
 
 #[test]
+fn numbers_that_are_there_by_themselves_are_told_in_words_if_they_have_any() {
+    let of = |holder, name: &str| Subject {
+        variable: Some(Variable::BuiltIn(name.into())),
+        holder,
+        ..Subject::default()
+    };
+    let day = || of(Holder::Room, "@current_time.day_of_week");
+    let mut stage = stage(&[&[
+        says("go"),
+        writes_number("way", of(Holder::User, "@direction")),
+        writes_number("day", day()),
+        writes(
+            "number",
+            Written::Number {
+                what: day(),
+                in_words: false,
+            },
+        ),
+        effect(tells("$(way) $(day) $(number)")),
+    ]]);
+    let (visit, ear) = enter(&mut stage.room, 2);
+    assert_eq!(reads(&mut stage, visit, "go", &ear), ["E Friday 5"]);
+}
+
+#[test]
 fn what_stands_for_a_name_goes_along_with_a_call() {
     let who = || writes("who", Written::People(UserSource::Trigger));
     let mut stage = stage(&[

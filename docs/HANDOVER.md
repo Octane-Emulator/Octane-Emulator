@@ -15,7 +15,7 @@ brought up to date with every piece of work. [PORTING.md](PORTING.md) counts it,
 python3 .claude/skills/port-feature/coverage.py <Polaris-Emulator checkout> > docs/PORTING.md
 ```
 
-The reference is the emulator's `dev` at `404e846`. The golden files were made at `3b10d6a3`; "Fidelity
+The reference is the emulator's `dev` at `841c57a`. The golden files were made at `3b10d6a3`; "Fidelity
 discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
@@ -182,7 +182,8 @@ that is over is written into `room_game_scores` by when it began, and `Room::fil
 scores. What is on such a board belongs to the item (`Item::scores`), as what is in a chest does: whatever changes it
 gives a `Marking` to `Entry::HighScores`, and `Room::show_boards` has everybody see it.
 
-What the emulator changed up to `404e846` is here. Its migration for the official topics of
+What the emulator changed up to `841c57a` is here, but for three more variables that are there by themselves (`-2107`, `-246` and
+`-247`): the recordings with the list of them have to be made again for those. Its migration for the official topics of
 calls for help only changes rows, so nothing here depends on it.
 
 Wired, a block at a time and each in a pull request of its own. The next are the
