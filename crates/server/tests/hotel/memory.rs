@@ -559,7 +559,7 @@ impl Tables {
                 let is_shown = room.access != Access::Invisible || self.has_rights(room, seeker);
                 self.favourites.contains(&(user, room.id)) && is_shown
             }
-            Shelf::Visited => {
+            Shelf::Visited(_) => {
                 let mut visits = self.visits.iter();
                 room.owner_id != user && visits.any(|v| (v.room, v.user) == (room.id, user))
             }
@@ -580,6 +580,14 @@ impl Tables {
             }
             Shelf::BestLiked => true,
             Shelf::These(rooms) => rooms.contains(&room.id),
+            Shelf::OfPeople(people) => people.contains(&room.owner_id),
+            Shelf::NewestOf(owner) => room.owner_name == *owner,
+            Shelf::Newest { text, of_groups } => {
+                !of_groups && room.name.to_lowercase().contains(&text.to_lowercase())
+            }
+            Shelf::Called(name) => {
+                room.access != Access::Invisible && room.name.eq_ignore_ascii_case(name)
+            }
             Shelf::Found {
                 search,
                 with_hidden,

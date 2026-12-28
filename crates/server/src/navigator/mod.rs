@@ -9,6 +9,7 @@
 pub mod packet;
 
 mod browse;
+pub mod older;
 mod personal;
 mod search;
 pub(crate) mod table;

@@ -130,7 +130,7 @@ INSERT INTO room_enter_log (room_id, user_id, timestamp, exit_timestamp)
     assert_eq!(ids(Shelf::Public), [5]);
     assert_eq!(ids(Shelf::WithEvents), [6]);
     assert_eq!(ids(Shelf::Own), [1]);
-    assert_eq!(ids(Shelf::Visited), [4, 2]);
+    assert_eq!(ids(Shelf::Visited(10)), [4, 2]);
     assert_eq!(ids(Shelf::WithRights), [7, 4]);
     assert_eq!(ids(Shelf::BestLiked)[..3], [4, 1, 2]);
     assert_eq!(ids(Shelf::These(Vec::new())), [0; 0]);

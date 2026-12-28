@@ -2,8 +2,12 @@
 
 use polaris_protocol::{Header, Packet, PacketWriter, WriteError};
 
+use super::older::Listed;
 use super::{Block, Category, EventCategory, Lifted, Listing, More, Results, Saved, Window};
 
+const ROOMS: Header = Header::new(52);
+const OFFICIAL: Header = Header::new(438);
+const TAGS: Header = Header::new(2012);
 const WINDOW: Header = Header::new(518);
 const MEETING_PLACE: Header = Header::new(1210);
 const PEOPLE: Header = Header::new(1455);
@@ -299,6 +303,102 @@ fn write_listing(packet: &mut PacketWriter, room: &Listing, now: i64) -> Result<
         packet.write_i32(i32::try_from(minutes.unwrap_or(0)).unwrap_or(i32::MAX));
     }
     Ok(())
+}
+
+/// A list an older client has asked for.
+///
+/// # Errors
+///
+/// [`WriteError`] when a text is too long to send, or there is more than fits in a packet.
+pub fn listed(listed: &Listed, now: i64) -> Result<Packet, WriteError> {
+    match listed {
+        Listed::Rooms(found) => rooms(found, now),
+        Listed::Official(headings, events) => official(headings, events, now),
+        Listed::Tags(tags) => {
+            let mut packet = PacketWriter::new(TAGS);
+            packet.write_i32(count(tags.len()));
+            for (tag, place) in tags.iter().zip(1..) {
+                packet.write_string(tag)?;
+                packet.write_i32(place);
+            }
+            Packet::seal(packet)
+        }
+    }
+}
+
+fn rooms(rooms: &[Listing], now: i64) -> Result<Packet, WriteError> {
+    let mut packet = PacketWriter::new(ROOMS);
+    packet.write_i32(2);
+    packet.write_string("")?;
+    packet.write_i32(count(rooms.len()));
+    for room in rooms {
+        write_listing(&mut packet, room, now)?;
+    }
+    // An advertisement, of which every hotel has the same one.
+    packet.write_bool(true);
+    packet.write_i32(0);
+    packet.write_string("A")?;
+    packet.write_string("B")?;
+    packet.write_i32(1);
+    packet.write_string("C")?;
+    packet.write_string("D")?;
+    for _ in 0..3 {
+        packet.write_i32(1);
+    }
+    packet.write_string("E")?;
+    Packet::seal(packet)
+}
+
+/// What the hotel lists itself: headings and rooms in one row, where each room says which heading it is under.
+fn official(
+    headings: &[(String, Vec<Listing>)],
+    events: &[Listing],
+    now: i64,
+) -> Result<Packet, WriteError> {
+    const ROOM: i32 = 2;
+    const HEADING: i32 = 4;
+    let mut packet = PacketWriter::new(OFFICIAL);
+    let rooms = headings.iter().map(|(_, rooms)| rooms.len());
+    packet.write_i32(count(rooms.sum::<usize>().saturating_add(headings.len())));
+    let mut places = 1..;
+    let mut next = || places.next().unwrap_or(i32::MAX);
+    for (name, rooms) in headings {
+        let heading = next();
+        packet.write_i32(heading);
+        packet.write_string(name)?;
+        packet.write_string("")?;
+        packet.write_i32(0);
+        packet.write_string("")?;
+        packet.write_string("")?;
+        packet.write_i32(0);
+        packet.write_i32(0);
+        packet.write_i32(HEADING);
+        packet.write_bool(true);
+        for room in rooms {
+            packet.write_i32(next());
+            packet.write_string(&room.name)?;
+            packet.write_string(&room.description)?;
+            packet.write_i32(1);
+            packet.write_string("")?;
+            packet.write_string("")?;
+            packet.write_i32(heading);
+            packet.write_i32(room.people);
+            packet.write_i32(ROOM);
+            write_listing(&mut packet, room, now)?;
+        }
+    }
+    // No room is an advertisement.
+    packet.write_i32(0);
+    packet.write_i32(i32::from(!events.is_empty()));
+    if !events.is_empty() {
+        packet.write_string("promoted")?;
+        packet.write_string("")?;
+        packet.write_i32(count(events.len()));
+        for room in events {
+            write_listing(&mut packet, room, now)?;
+        }
+    }
+    Packet::seal(packet)
 }
 
 /// Whether there is a room to meet people in.

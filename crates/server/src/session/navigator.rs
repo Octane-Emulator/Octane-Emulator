@@ -4,8 +4,22 @@ use std::time::Duration;
 
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use crate::navigator::older::Older;
 use crate::navigator::{ListMode, Window, trimmed};
 
+const OF_GROUP: Header = Header::new(39);
+const WITH_RIGHTS: Header = Header::new(272);
+const GO_TO: Header = Header::new(314);
+const TAGS: Header = Header::new(826);
+const OFFICIAL: Header = Header::new(1229);
+const FRIENDS_HERE: Header = Header::new(1786);
+const VISITED: Header = Header::new(2264);
+const FRIENDS_OWN: Header = Header::new(2266);
+const OWN: Header = Header::new(2277);
+const FAVOURITES: Header = Header::new(2578);
+const POPULAR: Header = Header::new(2758);
+const BEST_LIKED: Header = Header::new(2939);
+const NAMED: Header = Header::new(3943);
 const BROWSE: Header = Header::new(249);
 const UNFOLD_BLOCK: Header = Header::new(637);
 const DRAW_BLOCK: Header = Header::new(1202);
@@ -23,8 +37,8 @@ const CATEGORY_PEOPLE: Header = Header::new(3782);
 pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     match header {
         BROWSE => Some(Duration::from_millis(200)),
-        FORGET_SEARCH => Some(Duration::from_millis(500)),
-        KEEP_SEARCH => Some(Duration::from_secs(1)),
+        FORGET_SEARCH | NAMED => Some(Duration::from_millis(500)),
+        KEEP_SEARCH | GO_TO => Some(Duration::from_secs(1)),
         _ => None,
     }
 }
@@ -64,6 +78,10 @@ pub enum NavigatorRequest {
     ForgetSearch(i32),
     /// Somebody wants the hotel to say where to go, and this is what kind of place they want.
     Suggest(String),
+    /// Somebody wants to go to a room of this number or this name.
+    GoTo(String),
+    /// It wants one list of rooms, as older clients do.
+    List(Older),
 }
 
 impl NavigatorRequest {
@@ -105,6 +123,30 @@ impl NavigatorRequest {
             },
             FORGET_SEARCH => Self::ForgetSearch(body.read_i32()?),
             SUGGEST => Self::Suggest(body.read_string()?.into_owned()),
+            GO_TO => Self::GoTo(body.read_string()?.into_owned()),
+            OF_GROUP => Self::List(Older::OfGroup),
+            WITH_RIGHTS => Self::List(Older::WithRights),
+            TAGS => Self::List(Older::Tags),
+            FRIENDS_HERE => Self::List(Older::FriendsHere),
+            VISITED => Self::List(Older::Visited),
+            FRIENDS_OWN => Self::List(Older::FriendsOwn),
+            OWN => Self::List(Older::Own),
+            FAVOURITES => Self::List(Older::Favourites),
+            NAMED => Self::List(Older::Named(body.read_string()?.into_owned())),
+            // Which advertisement is to go with these follows.
+            OFFICIAL => {
+                body.read_i32()?;
+                Self::List(Older::Official)
+            }
+            BEST_LIKED => {
+                body.read_i32()?;
+                Self::List(Older::BestLiked)
+            }
+            POPULAR => {
+                body.read_string()?;
+                body.read_i32()?;
+                Self::List(Older::Popular)
+            }
             _ => return Ok(None),
         }))
     }

@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1372 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1374 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -374,10 +374,15 @@ everybody, though they cannot be opened.
 | Hidden rooms among staff picks | gone for everybody once somebody has looked who may not see them, until the navigator is read again | hidden from those who may not see them |
 | Popular rooms | are up to a second old | are as they are |
 | Where the window is | is written down together with somebody's statistics | at once |
+| What a text finds for older clients | is kept for as long as the hotel is open, or until 200 others have been found by people of that rank | is looked up each time |
 | A search that could not be written down | is listed until they leave | is not listed |
 
-Not here yet: putting something on, picking them as staff, the lists older clients ask for (`SearchRooms*`, `RequestPopularRooms` and their
-like), rooms by the ids of another hotel, and plugins that change what is found.
+Older clients ask for one list at a time ([`older`](../crates/server/src/navigator/older.rs)): what is popular, their own, where friends are, what a
+text finds, what the hotel lists itself, tags, and a room by its number or name. `golden/older.txt` holds 1,600 of those requests to the emulator's
+own handlers over a database, in 40 hotels. Where the names of rooms tell small from capital letters, as the newer structure of the database has it, so
+do those of these lists that ask it; the old structure does not.
+
+Not here yet: plugins that change what is found.
 
 ## Having rooms
 

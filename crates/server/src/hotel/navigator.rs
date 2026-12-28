@@ -10,10 +10,11 @@ use super::entrance::key;
 use super::{Hotel, Message, Moment};
 use crate::account::packet::home_of;
 use crate::command::packet::forward;
+use crate::navigator::older::{self, Around, Listed, Older};
 use crate::navigator::{
-    Browser, MOST_SEARCHES, Results, Saved, Seeker, Shown, Window, browse, packet,
+    Browser, MOST_SEARCHES, Results, Saved, Seeker, Shown, Window, browse, is_same, packet,
 };
-use crate::session::NavigatorRequest;
+use crate::session::{Guest, NavigatorRequest, Stay};
 use crate::store::StoreError;
 
 /// Whoever holds this gets into every room.
@@ -23,6 +24,12 @@ const OWNS_ANY_ROOM: &str = "acc_anyroomowner";
 
 /// The tabs that show where somebody's friends are.
 const SHOW_FRIENDS: [&str; 2] = ["myworld_view", "with_friends"];
+
+/// Whether hidden rooms are shown to somebody.
+fn sees_hidden(guest: &Guest) -> bool {
+    let rank = &guest.account.rank;
+    rank.holds(OWNS_ANY_ROOM) || rank.holds(ENTERS_ANY_ROOM)
+}
 
 impl Hotel {
     /// A client asks something of the navigator.
@@ -42,6 +49,8 @@ impl Hotel {
             }
             NavigatorRequest::KeepSearch { view, text } => self.keep_search(id, view, text),
             NavigatorRequest::ForgetSearch(search) => self.forget_search(id, search),
+            NavigatorRequest::GoTo(text) => self.go_to_named(id, text, now),
+            NavigatorRequest::List(what) => self.list_rooms(id, what, now),
             NavigatorRequest::Suggest(what) => self.suggest_room(id, &what, now),
         }
     }
@@ -100,33 +109,18 @@ impl Hotel {
             return;
         };
         let account = &guest.account;
-        let owns_any = account.rank.holds(OWNS_ANY_ROOM);
         let browser = Browser {
             rank: account.rank.id,
-            sees_hidden: owns_any || account.rank.holds(ENTERS_ANY_ROOM),
+            sees_hidden: sees_hidden(guest),
             personal: account.navigator.clone(),
         };
-        let seeker = Seeker {
-            user: account.id,
-            owns_any,
-            at_home_in: guest
-                .stay()
-                .filter(|stay| stay.rights != Rights::None)
-                .map(|stay| stay.room),
-            now: now.seconds(),
-            crowds: self
-                .crowds()
-                .map(|(room, _, people)| (room, people))
-                .collect(),
-            whereabouts: if SHOW_FRIENDS.contains(&view.as_str()) {
-                let people = self.connections.iter();
-                people
-                    .filter_map(|(&user, &id)| Some((user, self.whereabouts(id)?.0)))
-                    .collect()
-            } else {
-                HashMap::new()
-            },
-        };
+        let mut seeker = self.seeker(guest, now);
+        if SHOW_FRIENDS.contains(&view.as_str()) {
+            let people = self.connections.iter();
+            seeker.whereabouts = people
+                .filter_map(|(&user, &id)| Some((user, self.whereabouts(id)?.0)))
+                .collect();
+        }
         let directory = Arc::clone(&self.directory);
         let care = self.house.navigator.clone();
         self.desk.ask(
@@ -160,6 +154,85 @@ impl Hotel {
         {
             session.send(packet::results(&results, now.seconds()));
         }
+    }
+
+    /// Somebody, as whoever looks for a room.
+    fn seeker(&self, guest: &Guest, now: Moment) -> Seeker {
+        let is_at_home = |stay: &&Stay| stay.rights != Rights::None;
+        Seeker {
+            user: guest.account.id,
+            owns_any: guest.account.rank.holds(OWNS_ANY_ROOM),
+            at_home_in: guest.stay().filter(is_at_home).map(|stay| stay.room),
+            now: now.seconds(),
+            crowds: self
+                .crowds()
+                .map(|(room, _, people)| (room, people))
+                .collect(),
+            whereabouts: HashMap::new(),
+        }
+    }
+
+    /// An older client wants a list.
+    fn list_rooms(&self, id: ConnectionId, what: Older, now: Moment) {
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        let mut around = Around::default();
+        match &what {
+            Older::FriendsHere | Older::FriendsOwn => {
+                let friends = guest.account.friends.friends.keys().copied();
+                around.friends = friends.filter(|&user| self.presence(user).0).collect();
+                let connections = around.friends.iter();
+                around.rooms = connections
+                    .filter_map(|user| Some(self.whereabouts(*self.connections.get(user)?)?.0))
+                    .collect();
+            }
+            Older::Named(text) => {
+                around.owner = older::owner_in(text).and_then(|name| self.whoever_is_called(name));
+            }
+            _ => {}
+        }
+        let (seeker, sees_hidden) = (self.seeker(guest, now), sees_hidden(guest));
+        let directory = Arc::clone(&self.directory);
+        self.ask_then(
+            key(seeker.user),
+            move |store| {
+                older::list(&what, (&around, sees_hidden), &directory, |shelf| {
+                    store.shelf(&shelf, &seeker)
+                })
+            },
+            move |hotel, listed: Result<Listed, StoreError>, now| match listed {
+                Ok(listed) => hotel.tell(id, packet::listed(&listed, now.seconds())),
+                Err(error) => tracing::error!(%error, "nobody knows what rooms there are"),
+            },
+        );
+    }
+
+    /// Whoever is in and has this name.
+    fn whoever_is_called(&self, name: &str) -> Option<i32> {
+        let accounts = self.connections.values();
+        accounts
+            .filter_map(|&id| self.guest(id))
+            .map(|guest| &guest.account)
+            .find(|account| is_same(&account.name, name))
+            .map(|account| account.id)
+    }
+
+    /// Somebody wants to go to a room they know the number or the name of.
+    fn go_to_named(&self, id: ConnectionId, text: String, now: Moment) {
+        let Some(guest) = self.guest(id) else {
+            return;
+        };
+        let seeker = self.seeker(guest, now);
+        self.ask_then(
+            key(seeker.user),
+            move |store| older::meant(&text, |shelf| store.shelf(&shelf, &seeker)),
+            move |hotel, room: Result<Option<i32>, StoreError>, _| match room {
+                Ok(Some(room)) => hotel.tell(id, forward(room)),
+                Ok(None) => {}
+                Err(error) => tracing::error!(%error, "nobody knows which room is meant"),
+            },
+        );
     }
 
     /// Somebody has moved their navigator.

@@ -99,6 +99,19 @@ pub(crate) fn shelf(
             .with(") hand ON hand.id = r.id", []),
         Shelf::Crowded => rooms.with("WHERE r.id IN", []).with_list(&crowded()),
         Shelf::These(these) => rooms.with("WHERE r.id IN", []).with_list(these),
+        Shelf::OfPeople(who) => rooms.with("WHERE r.owner_id IN", []).with_list(who),
+        Shelf::NewestOf(owner) => rooms.with(
+            "WHERE r.owner_name = ? ORDER BY r.id DESC LIMIT 25",
+            [owner.into()],
+        ),
+        Shelf::Newest { text, of_groups } => rooms.with(
+            "WHERE r.name LIKE ? AND (NOT ? OR r.guild_id <> 0) ORDER BY r.id DESC LIMIT 25",
+            [anywhere(text).into(), (*of_groups).into()],
+        ),
+        Shelf::Called(name) => rooms.with(
+            "WHERE r.name = ? AND r.state <> 'invisible' ORDER BY r.id LIMIT 1",
+            [name.into()],
+        ),
         Shelf::Public => rooms.with("WHERE r.is_public = '1'", []),
         Shelf::WithEvents => rooms.with("WHERE p.room_id IS NOT NULL", []),
         Shelf::Own => rooms.with("WHERE r.owner_id = ?", [user()]),
@@ -114,14 +127,15 @@ pub(crate) fn shelf(
             )
             .with(HAS_RIGHTS, [user(), user()])
             .with(")", []),
-        Shelf::Visited => rooms.with(
+        Shelf::Visited(most) => rooms.with(
             "JOIN (SELECT room_id, MAX(timestamp) AS last_came FROM room_enter_log \
                  WHERE user_id = ? AND timestamp >= ? GROUP BY room_id) v ON v.room_id = r.id \
-             WHERE r.owner_id <> ? ORDER BY v.last_came DESC, r.id LIMIT 10",
+             WHERE r.owner_id <> ? ORDER BY v.last_came DESC, r.id LIMIT ?",
             [
                 user(),
                 seeker.now.saturating_sub(VISITS_KEPT).into(),
                 user(),
+                most.into(),
             ],
         ),
         // Which are the busiest is not known here, so all of them are read and most left out.
