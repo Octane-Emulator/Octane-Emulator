@@ -39,6 +39,7 @@ use crate::market::{CollectibleCare, MarketCare};
 use crate::moderation::WatchCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
+use crate::profile::ProfileCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
 use crate::rcon::RconCare;
 use crate::reception::ReceptionCare;
@@ -200,6 +201,8 @@ pub struct House {
     pub drawing: Bounds,
     /// What is settled about what people look like.
     pub looks: LooksCare,
+    /// Which parts the window about somebody has.
+    pub profiles: ProfileCare,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
     /// How many people a roller takes along at a time.
@@ -369,6 +372,7 @@ impl House {
             respect: RespectCare::read(settings),
             drawing: Bounds::read(settings),
             looks: LooksCare::read(settings),
+            profiles: ProfileCare::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),

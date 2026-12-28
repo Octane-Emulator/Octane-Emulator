@@ -212,6 +212,29 @@ pub fn info(guild: &Guild, view: View, timezone: &str) -> Result<Packet, WriteEr
     Packet::seal(packet)
 }
 
+/// One of the groups somebody is in. `second` is among which colours the emulator looks for the second one of it.
+pub(crate) fn entry(
+    packet: &mut PacketWriter,
+    guild: &Guild,
+    is_shown: bool,
+    parts: &Parts,
+    second: PartKind,
+) -> Result<(), WriteError> {
+    packet.write_i32(guild.id);
+    packet.write_string(&guild.name)?;
+    packet.write_string(&guild.badge)?;
+    for (kind, id) in [
+        (PartKind::SymbolColour, guild.colours.0),
+        (second, guild.colours.1),
+    ] {
+        packet.write_string(parts.get(kind, id).map_or("", |part| &part.first))?;
+    }
+    packet.write_bool(is_shown);
+    packet.write_i32(guild.owner);
+    packet.write_bool(guild.has_forum);
+    Ok(())
+}
+
 /// The groups somebody is in.
 ///
 /// # Errors
@@ -221,18 +244,13 @@ pub fn listed(guilds: &[Guild], shown: i32, parts: &Parts) -> Result<Packet, Wri
     let mut packet = PacketWriter::new(LISTED);
     packet.write_i32(length(guilds.len()));
     for guild in guilds {
-        packet.write_i32(guild.id);
-        packet.write_string(&guild.name)?;
-        packet.write_string(&guild.badge)?;
-        for (kind, id) in [
-            (PartKind::SymbolColour, guild.colours.0),
-            (PartKind::BackgroundColour, guild.colours.1),
-        ] {
-            packet.write_string(parts.get(kind, id).map_or("", |part| &part.first))?;
-        }
-        packet.write_bool(guild.id == shown);
-        packet.write_i32(guild.owner);
-        packet.write_bool(guild.has_forum);
+        entry(
+            &mut packet,
+            guild,
+            guild.id == shown,
+            parts,
+            PartKind::BackgroundColour,
+        )?;
     }
     Packet::seal(packet)
 }

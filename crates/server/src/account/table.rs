@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use mysql::{PooledConn, Row};
-use polaris_game::room::profile::{Backdrop, Gender, Group, NameStyle, Pose};
+use polaris_game::room::profile::{Gender, Group, NameStyle};
 use polaris_persistence::Prepared;
 use polaris_session::Ticket;
 
@@ -22,6 +22,7 @@ use crate::guild::table as guilds;
 use crate::moderation::records::Sanction;
 use crate::moderation::table as moderation;
 use crate::navigator::{Personal, table as navigator};
+use crate::profile::table::setting;
 use crate::purse::{Purse, table as money};
 use crate::quest::{Pursuits, table as quests};
 use crate::room::estate::table as estate;
@@ -181,7 +182,7 @@ fn row(conn: &mut Conn, user: i32) -> Result<Option<Row>, StoreError> {
                  u.account_created, u.last_online, \
              u.background_id, u.background_stand_id, u.background_overlay_id, \
              u.background_card_id, u.background_border_id, \
-             u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
+             u.profile_banner_id, u.profile_accent_id, u.profile_avatar_direction, u.profile_avatar_offset_x, u.profile_avatar_offset_y, \
              s.*, \
              {RANK}, \
              g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
@@ -351,6 +352,7 @@ fn account(
         sanctions,
     }: Known,
 ) -> Result<Account, StoreError> {
+    let setting = setting(row)?;
     Ok(Account {
         id: row.get("id")?,
         name: row.get("username")?,
@@ -369,18 +371,9 @@ fn account(
         recipes,
         effects,
         has_seen_the_tour: row.flag("nux")?,
-        backdrop: Backdrop {
-            background: row.get("background_id")?,
-            stand: row.get("background_stand_id")?,
-            overlay: row.get("background_overlay_id")?,
-            card: row.get("background_card_id")?,
-            border: row.get("background_border_id")?,
-        },
-        pose: Pose {
-            direction: row.get("profile_avatar_direction")?,
-            offset_x: row.get("profile_avatar_offset_x")?,
-            offset_y: row.get("profile_avatar_offset_y")?,
-        },
+        backdrop: setting.backdrop,
+        flourish: setting.flourish,
+        pose: setting.pose,
         name_style: name_style(row)?,
         badge_rank: None,
         favourite_group: group(row)?,

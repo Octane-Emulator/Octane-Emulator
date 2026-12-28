@@ -67,6 +67,7 @@ use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
 use crate::poll::{Earned, Finish, Polls, Reply};
 use crate::prize::Present;
+use crate::profile::records::ProfileRecords;
 use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::quest::{self, Completion, Pursuit, Quest};
@@ -152,6 +153,7 @@ pub trait Store:
     + RespectRecords
     + InsigniaRecords
     + FineryRecords
+    + ProfileRecords
     + LooksRecords
     + PlanRecords
     + Send

@@ -343,7 +343,13 @@ impl<C: Client> Room<C> {
         let profile = &mut visitor.profile;
         profile.achievement_score = news.achievement_score.unwrap_or(profile.achievement_score);
         profile.gender = news.gender.unwrap_or(profile.gender);
-        let is_seen = news.motto.is_some() || news.figure.is_some() || news.name_style.is_some();
+        let is_seen = news.motto.is_some()
+            || news.figure.is_some()
+            || news.name_style.is_some()
+            || news.picture.is_some();
+        if let Some(picture) = news.picture {
+            (profile.backdrop, profile.pose) = picture;
+        }
         if let Some(style) = news.name_style {
             profile.name_style = style;
         }

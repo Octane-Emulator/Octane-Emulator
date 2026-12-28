@@ -20,7 +20,7 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
+The window about somebody, blocking and preferences (`profile/`), texts and icons beside names (`finery/`), looks, mottos and wardrobes (`looks/`), and badges somebody has and wears (`insignia/`).
 
 Before that the floor plan editor (`room/drawing.rs`, `room/redrawing.rs` in both crates, `hotel/drawing.rs`).
 
@@ -181,6 +181,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
 - `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
 - `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
+- `portraits.txt`: `POLARIS_PORTRAITS_GOLDEN`, for `--test fidelity people_are_told -- --ignored`.
 - `finery.txt`: `POLARIS_FINERY_GOLDEN`, for `--test fidelity names_are -- --ignored`.
 - `looks.txt`: `POLARIS_LOOKS_GOLDEN`, for `--test fidelity people_look_as -- --ignored`.
 - `badges.txt`: `POLARIS_BADGES_GOLDEN`, for `--test fidelity badges_are -- --ignored`.

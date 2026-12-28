@@ -101,6 +101,8 @@ pub struct Introduction {
     pub gender: Option<Gender>,
     /// What their name is dressed up with.
     pub name_style: Option<NameStyle>,
+    /// What is behind them on their picture, and how they stand there.
+    pub picture: Option<(Backdrop, Pose)>,
     /// How many points they have for what they have achieved. By itself nobody is told of that.
     pub achievement_score: Option<i32>,
 }

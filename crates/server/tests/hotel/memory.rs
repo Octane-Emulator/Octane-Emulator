@@ -273,6 +273,16 @@ pub(crate) struct Tables {
     pub(crate) finery: HashMap<i32, polaris_server::finery::Finery>,
     /// What there is of that.
     pub(crate) finery_offers: polaris_server::finery::Offers,
+    /// What is said of people.
+    pub(crate) portraits: Vec<polaris_server::profile::Portrait>,
+    /// Whether they hide it, and whom they have a feeling for.
+    pub(crate) bonds: HashMap<i32, (bool, Vec<polaris_server::profile::Bond>)>,
+    /// What there is to pick for behind them.
+    pub(crate) gallery: polaris_server::profile::Gallery,
+    /// What they have picked.
+    pub(crate) settings: HashMap<i32, polaris_server::profile::Setting>,
+    /// How they have come to like their client.
+    pub(crate) tastes: HashMap<i32, polaris_server::account::Preferences>,
     /// Everything that was sold.
     pub(crate) orders: Vec<Order>,
     pub(crate) memberships: HashMap<i32, Membership>,

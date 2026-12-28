@@ -17,6 +17,7 @@ use crate::effect::Owned;
 use crate::friend::FriendList;
 use crate::moderation::records::Sanction;
 use crate::navigator::Personal;
+use crate::profile::{Flourish, Setting};
 use crate::purse::Purse;
 use crate::quest::Pursuits;
 use crate::talent::Standing;
@@ -63,6 +64,8 @@ pub struct Account {
     pub has_seen_the_tour: bool,
     /// What is behind them on their profile and info stand.
     pub backdrop: Backdrop,
+    /// What else is around them on their profile.
+    pub flourish: Flourish,
     /// How they stand on their profile picture.
     pub pose: Pose,
     /// How their name is written.
@@ -238,6 +241,16 @@ impl Account {
         const SECONDS_IN_A_DAY: i64 = 86_400;
         let days = now.saturating_sub(self.joined).div_euclid(SECONDS_IN_A_DAY);
         i32::try_from(days).unwrap_or(i32::MAX)
+    }
+
+    /// Everything they have picked for their picture.
+    #[must_use]
+    pub const fn setting(&self) -> Setting {
+        Setting {
+            backdrop: self.backdrop,
+            flourish: self.flourish,
+            pose: self.pose,
+        }
     }
 
     /// The number of the group they show, or 0.

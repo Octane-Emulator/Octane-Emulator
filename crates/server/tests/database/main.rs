@@ -46,6 +46,7 @@ mod papers;
 mod pets;
 mod plants;
 mod polls;
+mod profile;
 mod promises;
 mod quests;
 mod rcon;

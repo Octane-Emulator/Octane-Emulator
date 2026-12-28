@@ -45,6 +45,7 @@ mod navigator;
 mod notes;
 mod pets;
 mod polls;
+mod profile;
 mod promises;
 mod quests;
 mod recycler;

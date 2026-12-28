@@ -60,6 +60,7 @@ mod parcels;
 mod pets;
 mod polls;
 mod prizes;
+mod profile;
 mod promises;
 mod quests;
 mod rcon;
@@ -1152,6 +1153,7 @@ impl Hotel {
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
             Request::Looks(request) => self.change_looks(id, request, now),
+            Request::Profile(request) => self.look_at(id, request),
             Request::Finery(request) => self.dress_name(id, request),
             Request::Insignia(request) => self.see_to_insignia(id, request),
             Request::Drawing(request) => self.draw(id, request, now),

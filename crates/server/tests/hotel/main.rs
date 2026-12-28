@@ -81,6 +81,8 @@ mod people;
 mod pets;
 mod plants;
 mod polls;
+mod profile;
+mod profile_memory;
 mod promise_memory;
 mod promises;
 mod quest_memory;

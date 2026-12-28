@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1322 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1329 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -521,7 +521,7 @@ looked for in small letters: a database whose `users` table tells those from cap
 | A new heading | the client is told after the database has it, on its own thread | the same, but others may be told of the heading as number 0 in between |
 | A search that nobody has made lately | that thread waits for the database | the hotel goes on, and the answer comes when it is there |
 
-Not here yet: what the friend bar shows them doing beside achievements and quests, and relationships on a profile.
+Not here yet: what the friend bar shows them doing beside achievements and quests.
 
 ## What friends write to each other
 
@@ -1016,7 +1016,7 @@ where only members may, and then cannot.
 | Putting somebody out of a group whose room is closed | opens the room to give them back their furniture | leaves it there |
 | A colour of a group that the hotel does not have any more | leaves whoever is in it without a list of their groups | is told as none |
 
-Not here yet: being asked by wired; reporting what is written in a forum; profiles, which show the groups somebody is in and are sent again when they show another; wired that asks who
+Not here yet: being asked by wired; reporting what is written in a forum; sending a profile again when somebody shows another group; wired that asks who
 is in a group; and what plugins may do about any of it.
 
 ## Achievements
@@ -1111,6 +1111,31 @@ Not here yet: `items.figuredata.path` and `items.furnidata.path` as an address o
 (`furni.editor.renderer.config.path`); without the file sold clothing has to be somebody's own, which the hotel says as it starts. The
 settings `hotel.users.clothingvalidation.on…`, which have the hotel repair what people wear by the client's `figuredata.xml` and
 which the emulator leaves off.
+
+### The window about somebody
+
+[`profile/`](../crates/server/src/profile/mod.rs) has what others see of somebody: who they are, their groups, how far they are, and what they
+have picked for around their picture. The database is asked for all of it, and what the hotel itself knows of somebody who is there goes over
+it. A profile that is hidden is the same packet with the counts, the groups and the last visit left out, but for whoever it is about and the
+staff with `acc_supporttool`.
+
+What can be picked is in `infostand_backgrounds`: with nothing in it anything can be, and otherwise only what is there, by rank, club or
+ambassadors. Whoever sends something else keeps what they had. A colour of somebody's own is a number with 1 above its 24 bits.
+
+Whoever is blocked leaves the room of whoever does it, as they could not come in any more. How somebody likes their client
+([`session/profile.rs`](../crates/server/src/session/profile.rs)) is written down as they change it.
+
+`golden/portraits.txt` holds 4,540 answers of the emulator's own classes: windows, whom people have a feeling for, what comes of picking, and how each
+preference is taken. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| What there is to pick | is read when it starts | is read each time |
+| Preferences | most are written down when somebody leaves | are written down at once |
+| A preference that nothing was changed by | is not always written | is |
+
+Not here yet: uploading pictures, which is done over HTTP; one that is there already is shown. The switch in the wired menu to try a room as a
+visitor is kept, and does nothing.
 
 ### What names are dressed up with
 

@@ -67,6 +67,7 @@ mod order;
 pub mod pet;
 pub mod poll;
 pub mod prize;
+pub mod profile;
 pub mod promise;
 pub mod purse;
 pub mod quest;

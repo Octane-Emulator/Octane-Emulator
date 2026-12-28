@@ -62,14 +62,19 @@ impl Hotel {
             motto: Some(motto),
             ..Introduction::default()
         };
+        self.shows_otherwise(id, news);
+        self.tell(id, packet::profile_changed(user));
+        self.achieve(user, "Motto", Step::By(1));
+    }
+
+    /// Whoever is where somebody is sees that they are otherwise now, or they themselves do when they are nowhere.
+    pub(super) fn shows_otherwise(&self, id: ConnectionId, news: Introduction) {
         if self.whereabouts(id).is_some() {
             self.act(id, |visit| Command::Introduce(visit, news));
         } else if let Some(guest) = self.guest(id) {
             // To the client they are nobody in particular then.
             self.tell(id, looks(&guest.account.profile(GroupRole::default()), -1));
         }
-        self.tell(id, packet::profile_changed(user));
-        self.achieve(user, "Motto", Step::By(1));
     }
 
     fn change_figure(&mut self, id: ConnectionId, gender: Gender, figure: String, now: Moment) {
