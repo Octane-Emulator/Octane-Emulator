@@ -35,9 +35,11 @@ mod events;
 mod finery;
 mod forums;
 mod friends;
+mod front;
 mod furniture;
 mod gestures;
 mod gifts;
+mod goals;
 mod guilds;
 mod habbicons;
 mod horses;
@@ -645,6 +647,8 @@ pub struct Hotel {
     names: HashMap<String, ConnectionId>,
     /// When people have last named somebody.
     callers: mentions::Callers,
+    /// What people see who are in no room.
+    lobby: front::Lobby,
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, Visit>,
@@ -800,6 +804,7 @@ impl Hotel {
             connections: HashMap::new(),
             names: HashMap::new(),
             callers: mentions::Callers::default(),
+            lobby: front::Lobby::new(knowledge.front, knowledge.goal),
             visits: HashMap::new(),
             open: HashMap::new(),
             openings: HashMap::new(),
@@ -850,6 +855,7 @@ impl Hotel {
                     self.close_events(Moment::now());
                     self.begin_day(Moment::now());
                     self.answer_calls(Moment::now());
+                    self.tend_front(Moment::now());
                     self.keep_time(Moment::now());
                     self.count_time(Moment::now());
                 }
@@ -892,6 +898,7 @@ impl Hotel {
             .chain(self.closes_at)
             .chain(self.raffles.values().map(|raffle| raffle.drawn_at))
             .chain([self.cleans_at, self.rents_at, self.counts_time_at])
+            .chain([self.lobby.wakes_at()])
             .chain(self.effects_at)
             .chain(self.clubs_at)
             .chain(self.events_at)
@@ -1166,6 +1173,7 @@ impl Hotel {
             Request::Naming(request) => self.name_anew(id, request, now),
             Request::Habbicon(request) => self.use_habbicons(id, request, now),
             Request::Mention(request) => self.look_up_mentions(id, request, now),
+            Request::Front(request) => self.attend_front(id, request, now),
             Request::Newcomer(request) => self.help_newcomer(id, request, now),
             Request::Profile(request) => self.look_at(id, request),
             Request::Finery(request) => self.dress_name(id, request),

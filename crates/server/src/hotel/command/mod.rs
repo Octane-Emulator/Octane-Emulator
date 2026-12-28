@@ -266,6 +266,8 @@ impl Hotel {
             Verb::UpdateConfig => self.learn(by, Subject::Rules),
             Verb::UpdateFurniture => self.learn(by, Subject::Furniture),
             Verb::UpdateGuildParts => self.learn(by, Subject::GuildParts),
+            Verb::UpdateAll => self.learn_everything(by),
+            Verb::UpdateFront => self.learn(by, Subject::Front),
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),
             Verb::UpdatePetData => self.learn(by, Subject::Fauna),

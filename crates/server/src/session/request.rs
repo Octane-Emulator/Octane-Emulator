@@ -18,6 +18,7 @@ use super::events::{self, EventRequest};
 use super::finery::{self, FineryRequest};
 use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
+use super::front::{self, FrontRequest};
 use super::furniture::{self, FurnitureRequest};
 use super::gestures::{self, GestureRequest};
 use super::guilds::{self, GuildRequest};
@@ -152,6 +153,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             profile::pause_after(header),
             naming::pause_after(header),
             newcomer::pause_after(header),
+            front::pause_after(header),
             habbicon::pause_after(header),
             pets::pause_after(header),
         ]),
@@ -244,6 +246,8 @@ pub enum Request {
     Habbicon(HabbiconRequest),
     /// Something about who has named somebody.
     Mention(MentionRequest),
+    /// Something about what people see who are in no room.
+    Front(FrontRequest),
     /// Something about people.
     Profile(ProfileRequest),
     /// Something about badges.
@@ -509,6 +513,9 @@ fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = MentionRequest::read(header, body)? {
         return Ok(Some(Request::Mention(request)));
+    }
+    if let Some(request) = FrontRequest::read(header, body)? {
+        return Ok(Some(Request::Front(request)));
     }
     if let Some(request) = HabbiconRequest::read(header, body)? {
         return Ok(Some(Request::Habbicon(request)));

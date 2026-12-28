@@ -97,6 +97,8 @@ pub enum Verb {
     UpdateConfig,
     UpdateFurniture,
     UpdateGuildParts,
+    UpdateAll,
+    UpdateFront,
     UpdateNavigator,
     UpdatePermissions,
     UpdatePetData,
@@ -156,7 +158,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 107] = [
+pub(super) static ALL: [Instruction; 109] = [
     permitted!(
         GivePrefix,
         "cmd_give_prefix",
@@ -576,6 +578,18 @@ pub(super) static ALL: [Instruction; 107] = [
         "cmd_update_guildparts",
         "update_guildparts;update_guild_parts",
         "UpdateGuildPartsCommand"
+    ),
+    permitted!(
+        UpdateAll,
+        "cmd_update_all",
+        "update_all",
+        "UpdateAllCommand"
+    ),
+    permitted!(
+        UpdateFront,
+        "cmd_update_hotel_view",
+        "update_view;update_hotel_view;update_hotelview",
+        "UpdateHotelViewCommand"
     ),
     permitted!(
         UpdateNavigator,

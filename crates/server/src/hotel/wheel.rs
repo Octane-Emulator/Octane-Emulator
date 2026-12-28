@@ -8,7 +8,7 @@ use crate::furniture::packet::{BADGE, items_are_new, out_of_date, things_are_new
 use crate::prize::luck;
 use crate::purse::Booking;
 use crate::session::WheelRequest;
-use crate::shop::{Receipt, notice};
+use crate::shop::{NewBadge, Receipt, notice};
 use crate::store::{Store, StoreError};
 use crate::wheel::{Balance, GIVER, MOST_SPINS, Slice, Spin, Winner, day, packet};
 
@@ -169,12 +169,17 @@ impl Hotel {
             self.tell(id, items_are_new(new.into_iter()));
             self.tell(id, out_of_date());
         }
+        self.tell_new_badges(id, &receipt.badges, GIVER);
+    }
+
+    /// Tells somebody of badges they have just been given by somebody of this name.
+    pub(super) fn tell_new_badges(&self, id: ConnectionId, badges: &[NewBadge], giver: &str) {
         let received = self.texts.say(
             "commands.generic.cmd_badge.received",
             "Yahoooo! You've received a badge!",
         );
-        for badge in &receipt.badges {
-            self.tell(id, notice::badge_from(badge, GIVER));
+        for badge in badges {
+            self.tell(id, notice::badge_from(badge, giver));
             self.tell(id, things_are_new(&[(BADGE, vec![badge.id])]));
             self.tell(id, notice::badge_notice(&badge.code, &received));
         }

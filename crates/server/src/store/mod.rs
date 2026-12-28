@@ -46,9 +46,11 @@ use crate::event::records::EventRecords;
 use crate::finery::records::FineryRecords;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
+use crate::front::records::FrontRecords;
 use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem};
+use crate::goal::records::GoalRecords;
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
@@ -155,6 +157,8 @@ pub trait Store:
     + EventRecords
     + WordRecords
     + MentionRecords
+    + FrontRecords
+    + GoalRecords
     + RespectRecords
     + InsigniaRecords
     + FineryRecords

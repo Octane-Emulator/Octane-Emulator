@@ -342,6 +342,8 @@ mod tests {
             include_str!("naming/mod.rs"),
             include_str!("newcomer/mod.rs"),
             include_str!("mention/mod.rs"),
+            include_str!("front/mod.rs"),
+            include_str!("goal/mod.rs"),
             include_str!("profile/mod.rs"),
         ];
         let source: String = sources

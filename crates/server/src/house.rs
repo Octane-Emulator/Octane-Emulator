@@ -31,6 +31,7 @@ use crate::collectible::CollectorCare;
 use crate::date::DateFormat;
 use crate::event::EventCare;
 use crate::friend::FriendCare;
+use crate::front::FrontCare;
 use crate::furniture::drawing::Drawings;
 use crate::guild::GuildCare;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
@@ -95,7 +96,7 @@ impl Settings {
     }
 
     /// The settings that begin with this, each with the name that comes after it.
-    fn named<'a>(&'a self, start: &'a str) -> impl Iterator<Item = (String, &'a str)> {
+    pub(crate) fn named<'a>(&'a self, start: &'a str) -> impl Iterator<Item = (String, &'a str)> {
         let names = self.0.keys();
         names.filter_map(move |setting| {
             let name = setting.strip_prefix(start)?;
@@ -212,6 +213,8 @@ pub struct House {
     pub newcomers: NewcomerCare,
     /// What is settled about naming people in what is said.
     pub mentions: MentionCare,
+    /// What people see who are in no room, and what everybody works for.
+    pub front: Box<FrontCare>,
     /// What clients are told of how things are here when they come in.
     pub customs: Customs,
     /// How much furniture fits in a room.
@@ -408,6 +411,7 @@ impl House {
             naming: NamingCare::read(settings),
             newcomers: NewcomerCare::read(settings),
             mentions: MentionCare::read(settings),
+            front: Box::new(FrontCare::read(settings)),
             customs: Customs::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),

@@ -10,7 +10,9 @@ use crate::achievement::Achievements;
 use crate::chat::{Bubble, Word};
 use crate::clothing::Clothing;
 use crate::craft::Recipes;
+use crate::front::{Choices, Front, View};
 use crate::furniture::Catalogue;
+use crate::goal::Goal;
 use crate::guild::badge::Parts;
 use crate::house::House;
 use crate::moderation::{Manual, Ticket};
@@ -79,6 +81,29 @@ pub struct Knowledge {
     pub manual: Manual,
     /// The calls for help nobody has seen to yet.
     pub tickets: Vec<Ticket>,
+    /// What people see who are in no room.
+    pub front: Front,
+    /// What everybody works for together.
+    pub goal: Option<Goal>,
+}
+
+/// What people see who are in no room. A hotel can do without any part of it.
+fn look_at_front(store: &dyn Store) -> Front {
+    let care = store.rules().map(|rules| rules.front).unwrap_or_default();
+    Front {
+        view: store.front_view(&care.countdown).unwrap_or_else(|error| {
+            tracing::error!(%error, "it is not known what the front of the hotel looks like");
+            View::default()
+        }),
+        winners: store.winners(&care.question).unwrap_or_else(|error| {
+            tracing::error!(%error, "it is not known who has done best");
+            Vec::new()
+        }),
+        news: store.front_news().unwrap_or_else(|error| {
+            tracing::error!(%error, "it is not known what is new");
+            Vec::new()
+        }),
+    }
 }
 
 impl Knowledge {
@@ -123,6 +148,11 @@ impl Knowledge {
             guild_parts: store.guild_parts()?.into_iter().collect(),
             manual: store.manual()?,
             tickets: store.open_tickets()?,
+            front: look_at_front(store),
+            goal: store.goal().unwrap_or_else(|error| {
+                tracing::error!(%error, "it is not known what everybody works for");
+                None
+            }),
         })
     }
 }
@@ -164,6 +194,8 @@ pub enum Subject {
     Pads,
     /// What furniture there is, the songs for discs, and all that is made of furniture.
     Furniture,
+    /// What people see who are in no room.
+    Front,
     /// The hotel's settings.
     Rules,
 }
@@ -231,6 +263,8 @@ pub enum Lesson {
     Pads(Vec<Sound>, Ranks),
     /// What furniture there is, and what goes with that.
     Furniture(Box<Warehouse>),
+    /// What people see who are in no room, and what each has chosen there.
+    Front(Box<Front>, HashMap<i32, Choices>),
     /// The hotel's settings.
     Rules(Box<House>),
 }
@@ -272,6 +306,9 @@ impl Subject {
             Self::Tasks => Lesson::Tasks(store.tasks()?.into_iter().collect()),
             Self::Wheel => Lesson::Wheel(store.wheel()?, store.rules()?.wheel),
             Self::Pads => Lesson::Pads(store.sounds()?, store.ranks()?),
+            Self::Front => {
+                Lesson::Front(Box::new(look_at_front(store)), store.front_choices(None)?)
+            }
             Self::Rules => Lesson::Rules(store.rules()?),
             Self::Furniture => Lesson::Furniture(Box::new(Warehouse {
                 catalogue: store.catalogue()?.into_iter().collect(),

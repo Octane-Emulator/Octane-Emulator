@@ -2331,7 +2331,6 @@ CREATE TABLE `users_habbicons` (
   CONSTRAINT `CONSTRAINT_1` CHECK (`state` in (1,2,3))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-
 CREATE TABLE `habbo_mentions` (
   `id`               INT(11)       NOT NULL AUTO_INCREMENT,
   `target_user_id`   INT(11)       NOT NULL,
@@ -2349,3 +2348,108 @@ CREATE TABLE `habbo_mentions` (
   KEY `idx_target_timestamp` (`target_user_id`, `timestamp`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `hotelview_landing_settings` (
+    `id` TINYINT UNSIGNED NOT NULL,
+    `background_url` VARCHAR(512) NOT NULL DEFAULT '',
+    `left_url` VARCHAR(512) NOT NULL DEFAULT '',
+    `right_url` VARCHAR(512) NOT NULL DEFAULT '',
+    `drape_url` VARCHAR(512) NOT NULL DEFAULT '',
+    `left_x` INT NOT NULL DEFAULT -1,
+    `left_y` INT NOT NULL DEFAULT -1,
+    `right_x` INT NOT NULL DEFAULT -1,
+    `right_y` INT NOT NULL DEFAULT -1,
+    `drape_x` INT NOT NULL DEFAULT -1,
+    `drape_y` INT NOT NULL DEFAULT -1,
+    `hall_of_fame_x` INT NOT NULL DEFAULT -1,
+    `hall_of_fame_y` INT NOT NULL DEFAULT -1,
+    `hall_of_fame_enabled` TINYINT(1) NOT NULL DEFAULT 0,
+    `hall_of_fame_mode` VARCHAR(32) NOT NULL DEFAULT 'latest_registered',
+    `hall_of_fame_currency_type` INT NOT NULL DEFAULT 0,
+    `background_under_toolbar` TINYINT(1) NOT NULL DEFAULT 1,
+    `christmas_enabled` TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `hotelview_landing_slots` (
+    `id` TINYINT UNSIGNED NOT NULL,
+    `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+    `type` VARCHAR(48) NOT NULL DEFAULT 'promotion',
+    `title` VARCHAR(100) NOT NULL DEFAULT '',
+    `body` VARCHAR(500) NOT NULL DEFAULT '',
+    `image_url` VARCHAR(512) NOT NULL DEFAULT '',
+    `button_text` VARCHAR(100) NOT NULL DEFAULT '',
+    `link` VARCHAR(512) NOT NULL DEFAULT '',
+    `progress` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `progress_label` VARCHAR(100) NOT NULL DEFAULT '',
+    `config_json` TEXT NOT NULL,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `hotelview_landing_votes` (
+    `slot_id` TINYINT UNSIGNED NOT NULL,
+    `user_id` INT UNSIGNED NOT NULL,
+    `option_id` TINYINT UNSIGNED NOT NULL,
+    PRIMARY KEY (`slot_id`, `user_id`),
+    KEY `hotelview_landing_votes_option` (`slot_id`, `option_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `hotelview_news` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `title` varchar(100) NOT NULL,
+  `text` varchar(500) NOT NULL,
+  `button_text` varchar(50) NOT NULL,
+  `button_type` enum('client','web') NOT NULL DEFAULT 'web',
+  `button_link` varchar(200) NOT NULL,
+  `image` varchar(200) NOT NULL,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `community_goals` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `code` VARCHAR(64) NOT NULL,
+    `enabled` TINYINT(1) NOT NULL DEFAULT 1,
+    `active` TINYINT(1) NOT NULL DEFAULT 0,
+    `total_score` INT NOT NULL DEFAULT 0,
+    `level_thresholds` VARCHAR(255) NOT NULL DEFAULT '',
+    `reward_user_limits` VARCHAR(255) NOT NULL DEFAULT '',
+    `vote_options` VARCHAR(255) NOT NULL DEFAULT '',
+    `expires_at` INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `code` (`code`),
+    KEY `active` (`active`, `enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `community_goal_contributions` (
+    `goal_id` INT NOT NULL,
+    `user_id` INT NOT NULL,
+    `score` INT NOT NULL DEFAULT 0,
+    `updated_at` INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (`goal_id`, `user_id`),
+    KEY `score` (`goal_id`, `score`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `community_goal_votes` (
+    `goal_id` INT NOT NULL,
+    `user_id` INT NOT NULL,
+    `option_id` INT NOT NULL,
+    `voted_at` INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (`goal_id`, `user_id`),
+    KEY `option_id` (`goal_id`, `option_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `community_goal_rewards_claimed` (
+    `goal_code` VARCHAR(64) NOT NULL,
+    `user_id` INT NOT NULL,
+    `claimed_at` INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (`goal_code`, `user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `community_goal_prizes` (
+    `goal_id` INT NOT NULL,
+    `prize_level` INT NOT NULL,
+    `reward_code` VARCHAR(100) NOT NULL DEFAULT '',
+    `is_badge` TINYINT(1) NOT NULL DEFAULT 0,
+    `localized_name` VARCHAR(100) NOT NULL DEFAULT '',
+    `trophy_inscription` VARCHAR(255) NOT NULL DEFAULT '',
+    PRIMARY KEY (`goal_id`, `prize_level`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

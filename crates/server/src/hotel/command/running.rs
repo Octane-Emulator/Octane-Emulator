@@ -34,6 +34,24 @@ const STANDSTILL: i32 = -1;
 /// The rank of those whose own is no longer there.
 const FIRST_RANK: i32 = 1;
 
+/// What is read again when everything is.
+const EVERYTHING: [Subject; 14] = [
+    Subject::Rules,
+    Subject::Achievements,
+    Subject::Menu,
+    Subject::Furniture,
+    Subject::Assortment,
+    Subject::GuildParts,
+    Subject::Front,
+    Subject::Directory,
+    Subject::Ranks,
+    Subject::Fauna,
+    Subject::Polls,
+    Subject::Tracks,
+    Subject::Texts,
+    Subject::Words,
+];
+
 /// What is said when something cannot be read again.
 const fn failure(subject: Subject) -> (&'static str, &'static str) {
     match subject {
@@ -200,6 +218,31 @@ impl Hotel {
             key(by.user),
             move |store| subject.learn(store),
             move |lesson| Message::Learnt(id, subject, lesson),
+        );
+    }
+
+    /// Has everything read again.
+    pub(super) fn learn_everything(&self, by: &Typist) {
+        let id = by.id;
+        self.ask_then(
+            key(by.user),
+            |store| Ok(EVERYTHING.map(|subject| (subject, subject.learn(store)))),
+            move |hotel, lessons, now| {
+                for (subject, lesson) in lessons.into_iter().flatten() {
+                    match lesson {
+                        Ok(lesson) => drop(hotel.go_by(lesson, now)),
+                        Err(error) => {
+                            tracing::error!(?subject, %error, "it could not be read again");
+                        }
+                    }
+                }
+                hotel.read_playlists();
+                let done = hotel.texts.say(
+                    "commands.succes.cmd_update_all",
+                    "Successfully updated everything!",
+                );
+                hotel.notify(id, done);
+            },
         );
     }
 
@@ -407,6 +450,13 @@ impl Hotel {
                 self.texts.say(
                     "commands.succes.cmd_update_items",
                     "Items have been refreshed!",
+                )
+            }
+            Lesson::Front(front, choices) => {
+                self.learn_front(*front, &choices);
+                self.texts.say(
+                    "commands.succes.cmd_update_hotel_view",
+                    "Hotelview reloaded!",
                 )
             }
             Lesson::Rules(house) => {

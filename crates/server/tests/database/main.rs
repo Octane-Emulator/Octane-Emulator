@@ -29,6 +29,7 @@ mod events;
 mod finery;
 mod fixture;
 mod friends;
+mod front;
 mod games;
 mod guilds;
 mod habbicons;

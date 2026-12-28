@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1355 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1372 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -896,7 +896,7 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | `modticket` with more than the database holds | says that it is done, and the call is only there until the hotel closes | keeps as much as fits |
 | The settings, read again | are looked up each time, so open rooms follow | are followed by rooms that open from then on; addresses, thread counts and what else is settled at the start stay as they were |
 | `updateitems`, `:update_items` | reads the furniture | reads the shop, recipes, prizes, clothing and talents with it, as those point at it |
-| `reloadcontent` for `calendar` and `hotelview` | reads them | says that they could not be read, as neither is here yet |
+| `reloadcontent` for `calendar` | reads it | says that it could not be read, as it is not here yet |
 | `reloadcontent` when the database does not answer | says for most things that it is done | says that they could not be read |
 | `housekeeping` with `hotel.reload` that fails | names a class of Java | says what could not be read |
 | `executecommand` for somebody who is in no room | tries, and what comes of it depends on the command | says that the command failed |
@@ -1221,6 +1221,30 @@ database come to the same, packet for packet.
 | What somebody types to a friend that has nothing but blanks around a number | the hotel takes any digits Unicode has | only plain digits are a number |
 
 Not here yet: that wired hears of one that is held up, which belongs to wired.
+
+### The front of the hotel
+
+Whoever is in no room sees what the hotel puts in front ([`front/`](../crates/server/src/front/mod.rs)): a scene with who has done best, and up to
+six slots of which staff change five, one of which can ask people to choose. What a slot does is JSON that staff write; the hotel adds how many
+have chosen what, when it ends and what is sold next, and leaves the rest and its order as it was. The older front is here as well: news, a list of
+what is going on, the bonus rare, the countdown and badges that can be asked for by name. `:update_hotel_view`, `:update_all` and RCON read all of it again.
+
+What everybody works for is in [`goal/`](../crates/server/src/goal/mod.rs): how far they are, who did most, what somebody has won and still has to fetch,
+and the badge for being in at the same time. The hotel only shows how far a goal is. Nothing in the emulator adds to it, so what people do for one is written into the
+database from outside.
+
+`golden/front.txt` holds 1,190 requests to the emulator's own handlers over a database, in 35 hotels. Both structures of the database give the
+same, packet for packet; long packets are kept in it as a digest.
+
+| | The emulator | Here |
+|---|---|---|
+| A choice in front, or something won, that cannot be given | counts as given | can be made or fetched again |
+| The front, when the database does not answer | is empty from then on | stays as it was |
+| Times without a zone | are in the zone the machine is in | are in `hotel.timezone` |
+| JSON of a slot that breaks the rules of JSON a little | is read all the same | is left out, as other JSON is |
+| `:update_all` | reads everything in turn | reads the settings first, and the rest as one piece of work |
+
+Not here yet: a goal that begins while the hotel is open is only seen once it opens again, which is the same in the emulator. Nobody has tried it in a real client.
 
 ### What people throw away
 

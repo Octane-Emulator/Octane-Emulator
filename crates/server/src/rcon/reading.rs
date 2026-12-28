@@ -27,7 +27,7 @@ const NAMES: [(&str, Content); 20] = [
     ("dailytasks", Content::Of(Subject::Tasks)),
     ("discounts", Content::Discounts),
     ("guildparts", Content::Of(Subject::GuildParts)),
-    ("hotelview", Content::Missing),
+    ("hotelview", Content::Of(Subject::Front)),
     ("items", Content::Of(Subject::Furniture)),
     ("navigator", Content::Of(Subject::Directory)),
     ("permissions", Content::Of(Subject::Ranks)),

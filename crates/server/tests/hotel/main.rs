@@ -46,6 +46,8 @@ mod finery_memory;
 mod forum_memory;
 mod forums;
 mod friends;
+mod front;
+mod front_memory;
 mod furniture;
 mod games;
 mod gates;
