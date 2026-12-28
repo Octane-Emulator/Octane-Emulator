@@ -1,8 +1,10 @@
 //! What boxes about games are set to: who is put in which team, who gets points, and what clocks are to do.
 
+use super::gift::GiftLimits;
 use super::source::{Picks, UserSource};
+use super::variable::Order;
 use super::{Comparison, Quantifier};
-use crate::furniture::TeamColour;
+use crate::furniture::{ItemId, TeamColour};
 
 /// A game that is played in teams.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -427,6 +429,10 @@ pub enum PlayKind {
     OrderClock,
     /// There is another time on them.
     ShiftClock,
+    /// People get points on the boards for the best scores.
+    RaiseHighScores,
+    /// Those boards are wiped.
+    WipeHighScores,
 }
 
 /// What an effect does in the games of a room, and with what.
@@ -473,6 +479,15 @@ pub enum Play {
         /// The time.
         by: Reading,
     },
+    /// People get points on the boards for the best scores, all of them together as one team.
+    RaiseHighScores {
+        /// How many.
+        points: i32,
+        /// The people.
+        users: UserSource,
+    },
+    /// Those boards are wiped.
+    WipeHighScores,
 }
 
 impl Play {
@@ -499,6 +514,19 @@ impl Play {
                 shift: ClockShift::default(),
                 by: Reading::default(),
             },
+            PlayKind::RaiseHighScores => Self::RaiseHighScores { points: 0, users },
+            PlayKind::WipeHighScores => Self::WipeHighScores,
+        }
+    }
+
+    /// The same with no more given than there may be.
+    pub(super) fn within(self, limits: GiftLimits) -> Self {
+        match self {
+            Self::RaiseHighScores { points, users } => Self::RaiseHighScores {
+                points: points.clamp(0, limits.amount),
+                users,
+            },
+            other => other,
         }
     }
 
@@ -514,6 +542,8 @@ impl Play {
             Self::RewardTeam { .. } => PlayKind::RewardTeam,
             Self::OrderClock { .. } => PlayKind::OrderClock,
             Self::ShiftClock { .. } => PlayKind::ShiftClock,
+            Self::RaiseHighScores { .. } => PlayKind::RaiseHighScores,
+            Self::WipeHighScores => PlayKind::WipeHighScores,
         }
     }
 
@@ -545,6 +575,9 @@ impl Play {
             } | Self::Reward {
                 users: UserSource::Trigger,
                 ..
+            } | Self::RaiseHighScores {
+                users: UserSource::Trigger,
+                ..
             }
         )
     }
@@ -567,6 +600,8 @@ pub enum GameCheckKind {
     BanzaiRuns,
     /// What time it is on clocks.
     Clocks,
+    /// What people have scored on boards for the best scores.
+    HighScore,
 }
 
 /// What a condition asks about the games of a room, and of whom.
@@ -589,6 +624,8 @@ pub enum GameCheck {
     BanzaiRuns,
     /// It is some time on clocks.
     Clocks(ClockCheck),
+    /// People have scored so much on boards for the best scores.
+    HighScore(HighScoreCheck),
 }
 
 impl GameCheck {
@@ -604,6 +641,7 @@ impl GameCheck {
             GameCheckKind::Place => Self::Contest(Contest::fresh(true)),
             GameCheckKind::BanzaiRuns => Self::BanzaiRuns,
             GameCheckKind::Clocks => Self::Clocks(ClockCheck::default()),
+            GameCheckKind::HighScore => Self::HighScore(HighScoreCheck::default()),
         }
     }
 
@@ -618,6 +656,7 @@ impl GameCheck {
             },
             Self::BanzaiRuns => GameCheckKind::BanzaiRuns,
             Self::Clocks(_) => GameCheckKind::Clocks,
+            Self::HighScore(_) => GameCheckKind::HighScore,
         }
     }
 
@@ -648,4 +687,32 @@ pub struct ClockCheck {
     pub with: Reading,
     /// Whether all of them have to.
     pub quantifier: Quantifier,
+}
+
+/// A question of what people have scored on boards for the best scores, however long ago.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HighScoreCheck {
+    /// The boards. One stays picked though it leaves the room, and nobody has scored anything on it then. If none were
+    /// picked, nobody has scored what is asked for, nor anything else.
+    pub boards: Vec<ItemId>,
+    /// How the best of what somebody has scored is to compare.
+    pub order: Order,
+    /// With what.
+    pub points: i32,
+    /// The people.
+    pub users: UserSource,
+    /// Whether all of them have to.
+    pub quantifier: Quantifier,
+}
+
+impl Default for HighScoreCheck {
+    fn default() -> Self {
+        Self {
+            boards: Vec::new(),
+            order: Order::AtLeast,
+            points: 0,
+            users: UserSource::default(),
+            quantifier: Quantifier::default(),
+        }
+    }
 }

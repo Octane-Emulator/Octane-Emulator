@@ -91,6 +91,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use jiff::tz::TimeZone;
 use polaris_protocol::{Packet, WriteError};
 use polaris_runtime::{Next, RoomId, Tick};
 use tracing::error;
@@ -216,6 +217,8 @@ pub struct Settings {
     pub pets: PetRules,
     /// What holds for its wired.
     pub wired: WiredRules,
+    /// The clocks of the hotel, which boards for the best scores go by.
+    pub zone: TimeZone,
     /// What chance starts from in this room. Two rooms with the same have their bots and pets do the same.
     pub seed: u64,
 }
@@ -249,6 +252,7 @@ impl Default for Settings {
             bots: BotRules::default(),
             pets: PetRules::default(),
             wired: WiredRules::default(),
+            zone: TimeZone::UTC,
             seed: 0,
         }
     }
@@ -390,6 +394,7 @@ impl<C: Client> Room<C> {
     fn enter(&mut self, arrival: Arrival<C>) {
         // Nobody is in a room twice.
         let user = arrival.profile.id;
+        self.turn_boards_over();
         self.show_out(Departure::Replaced, |visitor| visitor.profile.id == user);
 
         let landing = arrival.by.and_then(|by| Some((by, self.landing_on(by)?)));
@@ -1057,6 +1062,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.run_signs(cycles);
         self.run_music();
         self.run_tally(cycles);
+        self.turn_boards_over();
         self.run_screens();
         self.tend_plants();
         self.run_rollers(cycles);

@@ -24,6 +24,11 @@ impl Sheet {
                 let [seconds, minutes, half] = by.numbers();
                 Self::with(picks).and(&[seconds, minutes, half, shift.number()])
             }
+            Play::RaiseHighScores { points, users } => Self {
+                text: points.to_string(),
+                ..Self::default().about(*users)
+            },
+            Play::WipeHighScores => Self::default(),
         }
     }
 
@@ -45,6 +50,12 @@ impl Sheet {
             GameCheck::Contest(contest) => Self::of_contest(contest),
             GameCheck::BanzaiRuns => Self::default(),
             GameCheck::Clocks(check) => Self::of_clocks(check),
+            GameCheck::HighScore(check) => Self {
+                picks: check.boards.clone(),
+                ..Self::default().about(check.users)
+            }
+            .for_all(check.quantifier)
+            .and(&[check.points, check.order.on_the_wire()]),
         }
     }
 

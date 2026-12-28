@@ -7,19 +7,19 @@ What of the Polaris emulator is here, and what is not. The reference is its `dev
 ## In short
 
 The core is finished, and so is most of what happens in a room and of what is around the rooms: friends, money, the
-shop, trading, guilds and moderation. The rest of wired and of games are still to be done. It is
+shop, trading, guilds and moderation. The rest of wired is still to be done. It is
 a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
 | Requests of a client that are read | 453 | 719 | 63% |
 | `:commands` | 72 | 145 | 50% |
-| Wired boxes | 209 | 327 | 64% |
+| Wired boxes | 213 | 327 | 65% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2592 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2613 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -46,7 +46,7 @@ There are 2592 tests. Those named `fidelity` hold the Rust to what the emulator'
 | 🟡 | Money, the shop, trading | buying, vouchers, the club and its gifts and payday, gifts, deals, whole rooms, trading, the marketplace with collectibles, private offers and tokens | the builders' club's own shop |
 | 🟡 | Guilds and their forums | making and running them, members, invitations, forums; their badges are drawn, but the hotel does not serve them | the badges somebody's groups have |
 | 🟡 | Moderation, housekeeping, help | calls for help, what is done to people, the staff's own window, maintenance | guardians and helpers |
-| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates, the game of wired | the boards for the best scores |
+| 🟡 | Games | clocks, teams and their scores, Battle Banzai with its puck and its teleporters, Freeze, football with its goals, boards, kits and pets, tag on grass, ice and roller skates, the game of wired, the boards for the best scores | whether somebody may wear the clothes of a kit |
 | 🟡 | Achievements | the levels, what one is paid and the badge and points for it, the list of them, what friends and the room are told, what waits for somebody who is away; what is done in rooms, in games, with pets and furniture, in the shop, among friends and in the club counts; citizens and helpers; promises on statues | what counts for things that are not here yet |
 | 🟡 | Quests | campaigns, those of a season and of the day, what counts for them, the reward and the badge | what counts for things that are not here yet |
 | 🟡 | Tasks of the day, reward tracks | doing them, taking what there is for it, paying for more, the window of staff to change tracks, `:reloadrewards` and `:rewardpoints` | habbicons as a reward, the boxes of wired |
@@ -65,8 +65,8 @@ There are 2592 tests. Those named `fidelity` hold the Rust to what the emulator'
 | | Boxes | Here | In the emulator |
 |---|---|---:|---:|
 | 🟡 | Triggers | 28 | 45 |
-| 🟡 | Effects | 68 | 123 |
-| 🟡 | Conditions | 48 | 90 |
+| 🟡 | Effects | 70 | 123 |
+| 🟡 | Conditions | 50 | 90 |
 | 🟡 | Extras | 45 | 49 |
 | ✅ | Selectors | 20 | 20 |
 
@@ -86,12 +86,12 @@ mark. It can go by another name, or be whichever one is called for, and bars, nu
 show what it is. Bots walk, talk, dance, bring things and go after people as boxes tell them, and pets walk to furniture.
 People get badges, money, respect and prizes out of boxes, and conditions ask what they have. Chests keep coins and
 furniture, which boxes give away and count, and people deal with them by contracts. Boxes put people in teams, give them
-points, start and set clocks, and hear of rounds that begin and end, of who wins and of what is scored.
+points, start and set clocks, and hear of rounds that begin and end, of who wins and of what is scored. Boards show the best of it.
 
 Still to come, in this order:
 
-1. the boards for the best scores
-2. the creator tools
+1. the creator tools
+2. what is left of small boxes
 
 ## What comes next
 

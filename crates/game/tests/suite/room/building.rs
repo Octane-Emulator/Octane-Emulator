@@ -55,6 +55,7 @@ pub(super) fn item(kind: &str, id: ItemId, state: &str) -> Item {
         video: None,
         growth: None,
         chest: None,
+        scores: None,
     }
 }
 

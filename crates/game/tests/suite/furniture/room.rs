@@ -64,6 +64,7 @@ fn item(id: i32, owner: i32, definition: Definition) -> Item {
         video: None,
         growth: None,
         chest: None,
+        scores: None,
     }
 }
 

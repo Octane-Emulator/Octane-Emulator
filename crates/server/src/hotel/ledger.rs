@@ -189,6 +189,12 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
                 store.keep_scores(room, &results)
             });
         }
+        Entry::HighScores(board, marking) => {
+            let (board, marking) = (*board, marking.clone());
+            desk.note(MOVABLES, "what is on a board", move |store| {
+                store.mark_scores(board, &marking)
+            });
+        }
         &Entry::Grown(plant, is) => {
             desk.note(MOVABLES, "how far a plant is", move |store| {
                 store.keep_plant(plant, is)

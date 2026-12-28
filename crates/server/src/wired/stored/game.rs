@@ -3,9 +3,9 @@
 use polaris_game::ItemId;
 use polaris_game::furniture::wired::{
     BoxKind, Check, CheckKind, Choice, ClockCheck, ClockOrder, ClockReading, ClockShift,
-    Comparison, Contest, Deed, EffectKind, Enlisting, FurniSource, GameCheck, GameCheckKind, Picks,
-    Play, PlayKind, Quantifier, Reward, Setup, Side, Sport, Standing, Trigger, TriggerKind,
-    UserSource,
+    Comparison, Contest, Deed, EffectKind, Enlisting, FurniSource, GameCheck, GameCheckKind,
+    HighScoreCheck, Picks, Play, PlayKind, Quantifier, Reward, Setup, Side, Sport, Standing,
+    Trigger, TriggerKind, UserSource, Wealth,
 };
 use polaris_game::furniture::{Clock, Nature};
 use serde::{Deserialize, Serialize};
@@ -175,6 +175,34 @@ struct ClocksText {
     item_ids: Vec<i32>,
 }
 
+/// The text of an effect that gives people points on boards for the best scores.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct RaisingText {
+    amount: i32,
+    delay: i32,
+    user_source: i32,
+}
+
+/// The text of one that only waits.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct WaitingText {
+    delay: i32,
+}
+
+/// The text of a condition about what people have scored on such boards.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct HighScoreText {
+    points: i32,
+    comparison: i32,
+    user_source: i32,
+    quantifier: i32,
+    #[serde(deserialize_with = "those_there")]
+    board_ids: Vec<i32>,
+}
+
 /// One that cannot be read asks whether the red team has no points. In one that can be, what is left out is zero.
 impl Default for ScoreText {
     fn default() -> Self {
@@ -245,6 +273,10 @@ pub(super) fn fields(kind: BoxKind, text: &str) -> serde_json::Result<Text> {
                     | PlayKind::RewardTeam
                     | PlayKind::OrderClock
             ))
+            | BoxKind::Condition {
+                what: CheckKind::Game(GameCheckKind::HighScore),
+                ..
+            }
     );
     let common = common(text);
     if is_strict {
@@ -284,7 +316,7 @@ fn old_reward(kind: PlayKind, old: &str) -> Option<Vec<&str>> {
 pub(super) fn old_delay(kind: PlayKind, old: &str) -> &str {
     match kind {
         PlayKind::Enlist => old.split('\t').next().unwrap_or_default(),
-        PlayKind::Discharge { .. } => old,
+        PlayKind::Discharge { .. } | PlayKind::WipeHighScores => old,
         PlayKind::Reward { .. } | PlayKind::RewardTeam => old_reward(kind, old)
             .and_then(|parts| parts.last().copied())
             .unwrap_or_default(),
@@ -380,6 +412,14 @@ impl Source<'_> {
                     says_who,
                 }
             }
+            PlayKind::RaiseHighScores => {
+                let text: RaisingText = self.own_fields().unwrap_or_default();
+                Play::RaiseHighScores {
+                    points: text.amount,
+                    users: users(text.user_source),
+                }
+            }
+            PlayKind::WipeHighScores => Play::WipeHighScores,
             PlayKind::RewardTeam => {
                 let text: Option<TeamRewardText> = self.own_fields();
                 let is_old = text.is_none();
@@ -485,6 +525,18 @@ impl Source<'_> {
                 })
             }
             GameCheckKind::BanzaiRuns => GameCheck::BanzaiRuns,
+            GameCheckKind::HighScore => {
+                let Some(text) = self.own_fields::<HighScoreText>() else {
+                    return GameCheck::HighScore(HighScoreCheck::default());
+                };
+                GameCheck::HighScore(HighScoreCheck {
+                    boards: text.board_ids.into_iter().map(ItemId::new).collect(),
+                    order: Wealth::order(text.comparison),
+                    points: text.points.max(0),
+                    users: users(text.user_source),
+                    quantifier: super::quantifier(text.quantifier == 1),
+                })
+            }
         }
     }
 
@@ -588,6 +640,12 @@ fn write_play(play: &Play, delay: i32) -> serde_json::Result<String> {
             minutes: by.minutes.into(),
             half_second_steps: by.halves.into(),
         }),
+        Play::RaiseHighScores { points, users } => serde_json::to_string(&RaisingText {
+            amount: *points,
+            delay,
+            user_source: users.number(),
+        }),
+        Play::WipeHighScores => serde_json::to_string(&WaitingText { delay }),
     }
 }
 
@@ -624,6 +682,13 @@ fn write_check(check: &GameCheck) -> serde_json::Result<String> {
             }
         }
         GameCheck::BanzaiRuns => Ok(String::new()),
+        GameCheck::HighScore(check) => serde_json::to_string(&HighScoreText {
+            points: check.points,
+            comparison: check.order.on_the_wire(),
+            user_source: check.users.number(),
+            quantifier: any(check.quantifier),
+            board_ids: numbers(&check.boards),
+        }),
         GameCheck::Clocks(check) => serde_json::to_string(&ClocksText {
             comparison: check.comparison.number(),
             minutes: check.with.minutes.into(),

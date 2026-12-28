@@ -230,8 +230,19 @@ impl Wired {
 
     /// The same in seconds.
     pub(in crate::room) fn seconds(&self) -> i32 {
-        i32::try_from(self.time().div_euclid(1_000)).unwrap_or(i32::MAX)
+        seconds(self.time())
     }
+
+    /// What time it is, in seconds since 1970, so many thousandths of a second after the room was opened.
+    pub(in crate::room) fn seconds_after(&self, thousandths: u64) -> i32 {
+        let gone_by = i64::try_from(thousandths).unwrap_or(i64::MAX);
+        seconds(self.values.opened_at.saturating_add(gone_by))
+    }
+}
+
+/// Thousandths of a second as whole seconds.
+fn seconds(thousandths: i64) -> i32 {
+    i32::try_from(thousandths.div_euclid(1_000)).unwrap_or(i32::MAX)
 }
 
 impl<C: Client> Room<C> {

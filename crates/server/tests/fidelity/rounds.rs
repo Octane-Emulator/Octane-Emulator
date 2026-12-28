@@ -17,6 +17,8 @@
 //!
 //! What comes of it is told with the number of the cycle it is told in, which is `0` for what is told at once:
 //!
+//! What a board for the best scores shows comes after its state, as `;3=Altra+Prova` for each line.
+//!
 //! - `plays`: who is told whether they play something; `reads`: who reads a message, whose it is, and the message;
 //! - `wears`: the effect somebody has on them from now on;
 //! - `states`: pieces that are in another state, told together; `state`: one that is, by itself; `data`: the time on a
@@ -32,6 +34,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use jiff::tz::TimeZone;
+use polaris_game::furniture::highscore::{HighScores, Marks, Sort};
 use polaris_game::furniture::wired::BoxKind;
 use polaris_game::furniture::{
     Dial, Drawing, FloorItem, Kind, Mount, Nature, Owner, Service, Stage as Condition, Worth,
@@ -90,8 +94,7 @@ impl Ear {
             1453 if is_first => {
                 let states = (0..number()).map(|_| {
                     let id = body.read_i32().unwrap();
-                    body.read_i32().unwrap();
-                    (id, body.read_string().unwrap().into_owned())
+                    (id, look(&mut body))
                 });
                 let states: BTreeMap<i32, String> = states.collect();
                 let states = states.iter().filter(|&(&id, _)| id < FIRST_BOX);
@@ -118,15 +121,34 @@ impl Ear {
                 body.read_bytes(16).unwrap();
                 body.read_string().unwrap();
                 body.read_string().unwrap();
-                body.read_bytes(8).unwrap();
+                body.read_i32().unwrap();
                 if id >= FIRST_BOX {
                     return None;
                 }
-                format!("item {id} {}", body.read_string().unwrap())
+                format!("item {id} {}", look(&mut body))
             }
             _ => return None,
         })
     }
+}
+
+/// The state of a piece, and what is on it if it is a board for the best scores.
+fn look(body: &mut PacketReader<'_>) -> String {
+    use std::fmt::Write;
+    let mut number = || body.read_i32().unwrap();
+    let sort = number();
+    let mut look = body.read_string().unwrap().into_owned();
+    if sort == 6 {
+        body.read_bytes(8).unwrap();
+        for _ in 0..body.read_i32().unwrap() {
+            let value = body.read_i32().unwrap();
+            let names = (0..body.read_i32().unwrap())
+                .map(|_| body.read_string().unwrap().into_owned())
+                .collect::<Vec<_>>();
+            write!(look, ";{value}={}", names.join("+")).unwrap();
+        }
+    }
+    look
 }
 
 impl Client for Ear {
@@ -167,7 +189,7 @@ fn definition(line: &str) -> Definition {
     Definition {
         id: id.parse().unwrap(),
         sprite: 1,
-        name: "piece".to_owned(),
+        name: details.to_owned(),
         title: format!("piece{id}"),
         mount: Mount::Floor,
         width: 1,
@@ -215,6 +237,7 @@ fn piece(id: &str, definition: Arc<Definition>, place: [&str; 3], state: String)
             video: None,
             growth: None,
             chest: None,
+            scores: None,
         },
         position: Position::new(x.parse().unwrap(), y.parse().unwrap()),
         rotation: Direction::North,
@@ -238,6 +261,7 @@ fn settings() -> Settings {
             name: NAMES[0].into(),
         },
         hold_for: None,
+        zone: TimeZone::get("Europe/Amsterdam").unwrap(),
         ..Settings::default()
     }
 }
@@ -265,8 +289,16 @@ impl Stage {
                     let definition = Arc::clone(&catalogue[what]);
                     let state = state.replace(':', "\t");
                     let mut laid = piece(id, definition, [x, y, "0"], state);
-                    if let Nature::Clock(clock) = laid.item.definition.kind.nature {
-                        laid.item.state = Dial::begun(clock, &laid.item.state).text();
+                    match laid.item.definition.kind.nature {
+                        Nature::Clock(clock) => {
+                            laid.item.state = Dial::begun(clock, &laid.item.state).text();
+                        }
+                        Nature::HighScores => {
+                            let sort = Sort::named(&laid.item.definition.name);
+                            let board = HighScores::new(sort, Marks::default());
+                            laid.item.scores = Some(Arc::new(board));
+                        }
+                        _ => {}
                     }
                     floor.push(laid);
                 }
@@ -370,6 +402,7 @@ impl Stage {
                 Command::Walk(who(by), to)
             }
             ["click", by, item] => Command::Click(who(by), ItemId::new(number(item))),
+            ["use", by, item] => Command::UseAt(who(by), ItemId::new(number(item)), 0),
             ["clock", by, item, what] => {
                 Command::UseAt(who(by), ItemId::new(number(item)), number(what))
             }

@@ -82,6 +82,7 @@ fn thing(kind: &str, id: ItemId, position: Position, service: Service) -> FloorI
             video: None,
             growth: None,
             chest: None,
+            scores: None,
         },
         position,
         z: 0.0,

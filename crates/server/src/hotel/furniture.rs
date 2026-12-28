@@ -269,6 +269,7 @@ impl Hotel {
             | Entry::Played(_)
             | Entry::Plays(..)
             | Entry::Scored(_)
+            | Entry::HighScores(..)
             | Entry::Awake(..)
             | Entry::Identified(..)
             | Entry::Met(..)

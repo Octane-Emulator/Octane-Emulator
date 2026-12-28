@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use polaris_game::furniture::highscore::{Mark, Marking};
 use polaris_game::furniture::wired::{Rows, SharedId, StoredRows};
 use polaris_game::furniture::{Crest, Gift, Lights, Record, Spot};
 use polaris_game::room::bot::{Lodger, Serve};
@@ -1240,6 +1241,36 @@ impl Store for Memory {
 
     fn keep_scores(&self, room: i32, results: &Results) -> Result<(), StoreError> {
         self.tables()?.scores.push((room, results.clone()));
+        Ok(())
+    }
+
+    fn mark_scores(&self, board: ItemId, marking: &Marking) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        let Some(board) = tables.furniture.get_mut(&board.get()) else {
+            return Ok(());
+        };
+        let marks = &mut board.scores.get_or_insert_default().all;
+        match marking {
+            Marking::Added(mark) => marks.push(mark.clone()),
+            Marking::Raised { users, from, to } => {
+                let is_it = |mark: &&mut Mark| mark.users == *users && mark.score == *from;
+                match marks.iter_mut().find(is_it) {
+                    Some(mark) => *mark = to.clone(),
+                    None => marks.push(to.clone()),
+                }
+            }
+            Marking::Dropped(gone) => {
+                for gone in gone {
+                    let place = marks.iter().position(|mark| mark == gone);
+                    place.map(|place| marks.remove(place));
+                }
+            }
+            Marking::Wiped => marks.clear(),
+        }
+        Ok(())
+    }
+
+    fn clear_lost_scores(&self) -> Result<(), StoreError> {
         Ok(())
     }
 

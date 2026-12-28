@@ -38,7 +38,7 @@ impl Timetable {
 
     /// What time it is for whoever plans something. In a cycle that comes late, things are done one after the other as if
     /// it did not.
-    fn moment(&self) -> u64 {
+    pub(super) fn moment(&self) -> u64 {
         if self.ahead == 0 {
             self.now
         } else {

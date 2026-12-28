@@ -773,7 +773,12 @@ impl Source<'_> {
             EffectKind::Message
                 | EffectKind::Frame
                 | EffectKind::Cue(_)
-                | EffectKind::Play(PlayKind::Discharge { .. } | PlayKind::ShiftClock)
+                | EffectKind::Play(
+                    PlayKind::Discharge { .. }
+                        | PlayKind::ShiftClock
+                        | PlayKind::RaiseHighScores
+                        | PlayKind::WipeHighScores
+                )
         ) {
             0
         } else {

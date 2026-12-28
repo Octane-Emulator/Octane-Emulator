@@ -3,7 +3,49 @@
 use std::fmt::Write;
 
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
+use jiff::tz::{Offset, TimeZone};
+
+/// The clocks that go by some name: that of a place, such as `Europe/Rome`, or how far they are from UTC, such as `+02:00`
+/// or `GMT+2`, which is to the east. Those of a place nobody knows are set to UTC.
+#[must_use]
+pub fn zone(name: &str) -> TimeZone {
+    let name = name.trim();
+    let zone = TimeZone::get(name).ok().or_else(|| offset(name));
+    zone.unwrap_or(TimeZone::UTC)
+}
+
+fn offset(name: &str) -> Option<TimeZone> {
+    let mut prefixes = ["GMT", "UTC", "UT"].iter();
+    let written = prefixes.find_map(|prefix| name.strip_prefix(prefix));
+    let written = written.unwrap_or(name);
+    let (is_west, digits) = match written.strip_prefix('-') {
+        Some(digits) => (true, digits),
+        None => (false, written.strip_prefix('+')?),
+    };
+    let digits = digits.replace(':', "");
+    if !digits.bytes().all(|digit| digit.is_ascii_digit()) || digits.len() > 6 {
+        return None;
+    }
+    // A single digit is an hour. Otherwise there are two for each of the hours, the minutes and the seconds.
+    let digits = if digits.len() == 1 {
+        format!("0{digits}")
+    } else {
+        digits
+    };
+    let part = |from: usize| match digits.get(from..) {
+        None | Some("") => Some(0),
+        Some(rest) => rest.get(..2)?.parse::<i32>().ok(),
+    };
+    let (hours, minutes, seconds) = (part(0)?, part(2)?, part(4)?);
+    if digits.is_empty() || minutes > 59 || seconds > 59 {
+        return None;
+    }
+    let east = hours * 3_600 + minutes * 60 + seconds;
+    let east = if is_west { -east } else { east };
+    // Nowhere are clocks more than 18 hours away.
+    let offset = (east.abs() <= 18 * 3_600).then(|| Offset::from_seconds(east).ok());
+    offset.flatten().map(TimeZone::fixed)
+}
 
 /// How a hotel writes the date and the time.
 ///
@@ -34,7 +76,7 @@ impl DateFormat {
     /// nobody knows of such a place they are set to UTC.
     #[must_use]
     pub fn write(&self, at: i64, timezone: &str) -> String {
-        let timezone = TimeZone::get(timezone).unwrap_or(TimeZone::UTC);
+        let timezone = zone(timezone);
         let at = Timestamp::from_second(at)
             .unwrap_or_default()
             .to_zoned_datetime(timezone);
@@ -75,7 +117,7 @@ impl DateFormat {
     /// Writes when something was as Java does by itself: `Sun Jul 05 21:15:07 UTC 2026`.
     #[must_use]
     pub fn long(at: i64, timezone: &str) -> String {
-        let timezone = TimeZone::get(timezone).unwrap_or(TimeZone::UTC);
+        let timezone = zone(timezone);
         let at = Timestamp::from_second(at).unwrap_or_default();
         at.to_zoned_datetime(timezone)
             .strftime("%a %b %d %H:%M:%S %Z %Y")
@@ -85,7 +127,9 @@ impl DateFormat {
 
 #[cfg(test)]
 mod tests {
-    use super::DateFormat;
+    use jiff::Timestamp;
+
+    use super::{DateFormat, zone};
 
     /// The fifth of July 2026, a quarter past nine and seven seconds in the evening, in London an
     /// hour later.
@@ -112,6 +156,35 @@ mod tests {
         let written = |timezone| DateFormat::long(EVENING, timezone);
         assert_eq!(written("UTC"), "Sun Jul 05 21:15:07 UTC 2026");
         assert_eq!(written("Europe/Amsterdam"), "Sun Jul 05 23:15:07 CEST 2026");
+    }
+
+    #[test]
+    fn clocks_are_known_by_a_place_or_by_how_far_they_are_from_utc() {
+        let away = |name| zone(name).to_offset(Timestamp::UNIX_EPOCH).seconds();
+        for name in [
+            "Europe/Rome",
+            " Europe/Rome ",
+            "GMT+1",
+            "UTC+01",
+            "UT+01:00",
+            "+1",
+            "+0100",
+            "+01:00:00",
+        ] {
+            assert_eq!(away(name), 3_600, "{name}");
+        }
+        assert_eq!(away("-02:30"), -9_000);
+        for name in [
+            "",
+            "+",
+            "+19",
+            "+123",
+            "+1:x",
+            "GMT+-1",
+            "Middle-earth/Shire",
+        ] {
+            assert_eq!(away(name), 0, "{name}");
+        }
     }
 
     #[test]

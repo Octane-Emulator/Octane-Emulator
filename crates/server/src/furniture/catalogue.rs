@@ -4,8 +4,10 @@ use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
 use std::sync::Arc;
 
+use jiff::tz::TimeZone;
 use polaris_game::furniture::chest::{Chest, Inside, Seeds, Stowed};
 use polaris_game::furniture::details::{Details, coloured};
+use polaris_game::furniture::highscore::{self, HighScores, Marks};
 use polaris_game::furniture::wired::contract::{Ware, Wares};
 use polaris_game::furniture::{
     Crest, FloorItem, Limited, Mount, Nature, Owner, Shown, WallItem, WallPlace, rarity, seeded,
@@ -162,6 +164,8 @@ pub struct Catalogue {
     names: HashMap<String, i32>,
     /// What the hotel says about chests.
     chests: ChestCare,
+    /// The clocks of the hotel, which boards for the best scores go by. `None` is UTC.
+    zone: Option<TimeZone>,
     /// What the rooms have to know of all of it.
     wares: Arc<Wares>,
 }
@@ -204,6 +208,8 @@ pub struct StoredItem {
     pub crest: Option<Arc<Crest>>,
     /// What is in it, if it is a chest that has been put to use.
     pub chest: Option<StoredChest>,
+    /// What is written on it, if it is a board for the best scores with anything on it.
+    pub scores: Option<Box<Marks>>,
     /// What it is set to, if it is a wired box that somebody has set.
     pub setup: String,
     /// Which copy of a limited edition it is, if it is one.
@@ -250,6 +256,13 @@ impl Catalogue {
     #[must_use]
     pub const fn with_chests(mut self, chests: ChestCare) -> Self {
         self.chests = chests;
+        self
+    }
+
+    /// The same in a hotel with these clocks.
+    #[must_use]
+    pub fn with_zone(mut self, zone: TimeZone) -> Self {
+        self.zone = Some(zone);
         self
     }
 
@@ -381,10 +394,17 @@ impl Catalogue {
     #[must_use]
     pub fn items(&self, stored: Vec<StoredItem>, now: i64) -> Vec<Item> {
         let mut names = HashMap::new();
+        let zone = self.zone.clone().unwrap_or(TimeZone::UTC);
         stored
             .into_iter()
             .filter_map(|stored| self.item(stored, &mut names, now))
-            .map(|(item, _)| item)
+            .map(|(mut item, _)| {
+                // A room sees to that itself, which has also to forget what will never be shown again.
+                if let Some(board) = &mut item.scores {
+                    Arc::make_mut(board).show(now, &zone);
+                }
+                item
+            })
             .collect()
     }
 
@@ -464,6 +484,10 @@ impl Catalogue {
             video: None,
             growth: None,
             chest: self.chest(stored.id, article, stored.chest).map(Arc::new),
+            scores: (article.definition.kind.nature == Nature::HighScores).then(|| {
+                let sort = highscore::Sort::named(&article.definition.name);
+                Arc::new(HighScores::new(sort, *stored.scores.unwrap_or_default()))
+            }),
             limited: stored.limited,
             rented_for: stored.rented_until.map_or(-1, |until| {
                 i32::try_from(until.saturating_sub(now).max(0)).unwrap_or(i32::MAX)

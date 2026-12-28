@@ -10,7 +10,7 @@ use crate::furniture::wired::source::{FurniSource, Picks, UserSource};
 
 impl Reading<'_> {
     /// How much of something is typed, which has to be more than nothing.
-    fn typed_amount(&self) -> Option<i32> {
+    pub(super) fn typed_amount(&self) -> Option<i32> {
         let typed: Option<i32> = self.form.text.trim_matches(|c: char| c <= ' ').parse().ok();
         typed.filter(|&amount| amount > 0)
     }

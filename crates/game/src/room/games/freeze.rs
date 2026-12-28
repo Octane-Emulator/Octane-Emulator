@@ -143,7 +143,7 @@ impl<C: Client> Room<C> {
         if self.games.freeze.game.is_on() {
             return;
         }
-        let now = self.wired.seconds();
+        let now = self.time_of_play();
         let freeze = &mut self.games.freeze;
         freeze.round = freeze.round.wrapping_add(1);
         freeze.game.begin(now);

@@ -105,7 +105,7 @@ impl<C: Client> Room<C> {
         for counter in self.pieces(|n| matches!(n, Nature::Banzai(Banzai::Counter(_)))) {
             self.put_in(counter, DARK);
         }
-        let now = self.wired.seconds();
+        let now = self.time_of_play();
         let banzai = &mut self.games.banzai;
         banzai.lights_in = 3;
         banzai.sparks = 2;

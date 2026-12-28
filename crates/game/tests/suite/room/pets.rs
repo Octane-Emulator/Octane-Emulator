@@ -176,6 +176,7 @@ fn furniture(
             video: None,
             growth: None,
             chest: None,
+            scores: None,
         },
         position,
         rotation: Direction::South,

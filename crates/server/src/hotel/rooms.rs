@@ -33,6 +33,7 @@ use crate::account::{Account, Rank};
 use crate::chat::{self, packet as chat_packet};
 use crate::command::packet::forward;
 use crate::commons;
+use crate::date;
 use crate::house::House;
 use crate::link::{self, Networks};
 use crate::room::door::{self, Turned};
@@ -1096,6 +1097,7 @@ fn settings(
         bots: BotRules::default(),
         pets: PetRules::default(),
         wired: WiredRules::default(),
+        zone: date::zone(&house.timezone),
         seed: 0,
     }
 }

@@ -177,14 +177,15 @@ is what has `after` count from there.
 
 ## In progress
 
-Of games the boards for the best scores (`wf_highscore`), with the boxes that give points on them, wipe them and ask for them. A
-round that is over is written into `room_game_scores` already, by when it began. What is played in teams is a `Sport`
-in `room/games/mod.rs`, which says what goes for all of them.
+Of games everything is here but whether somebody may wear the clothes of a kit. What is played in teams is a `Sport` in `room/games/mod.rs`, which says what goes for all of them. A round
+that is over is written into `room_game_scores` by when it began, and `Room::file_round` writes it on the boards for the best
+scores. What is on such a board belongs to the item (`Item::scores`), as what is in a chest does: whatever changes it
+gives a `Marking` to `Entry::HighScores`, and `Room::show_boards` has everybody see it.
 
 What the emulator changed up to `404e846` is here. Its migration for the official topics of
 calls for help only changes rows, so nothing here depends on it.
 
-Wired, a block at a time and each in a pull request of its own. The next are the boards for the best scores, and then the
+Wired, a block at a time and each in a pull request of its own. The next are the
 creator tools.
 
 Files with the emulator's answers that are made and agree, and that somebody who may still has to put in
@@ -236,7 +237,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 ## Next, as proposed
 
 1. The rest of wired, as above.
-2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
+2. What is left of furniture waits for another subject: seeds for monster
    plants, the key to press for wired, and
    checking sold clothing for changing one's looks.
 3. The rest of RCON.

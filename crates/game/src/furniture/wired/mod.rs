@@ -44,7 +44,8 @@ pub use flight::{Bend, Curve, Shape, Throw};
 pub use form::{Fault, Form, FormLimits, Holdings, Lastings, TableFault, Terms};
 pub use game::{
     Choice, ClockCheck, ClockOrder, ClockShift, Contest, Enlisting, GameCheck, GameCheckKind,
-    GameFault, Play, PlayKind, Reading as ClockReading, Reward, Side, Sport, Standing,
+    GameFault, HighScoreCheck, Play, PlayKind, Reading as ClockReading, Reward, Side, Sport,
+    Standing,
 };
 pub use gauge::{Audience, Bound, Gauge, Looks as GaugeLooks, Showing};
 pub(crate) use gauge::{Face, Reading, Shown, packet as gauge_packet};

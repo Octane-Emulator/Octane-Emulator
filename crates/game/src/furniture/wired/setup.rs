@@ -1138,6 +1138,13 @@ impl Setup {
                     ..gift
                 }),
             }),
+            Self::Effect(Effect {
+                delay,
+                deed: Deed::Play(play),
+            }) => Self::Effect(Effect {
+                delay,
+                deed: Deed::Play(play.within(limits.gifts)),
+            }),
             other => other,
         }
     }

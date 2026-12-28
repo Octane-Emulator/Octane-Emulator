@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use super::crest::Crest;
+use super::highscore::HighScores;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature, Rule};
 use crate::floor::{Direction, Layout, Position, Tile, TileState};
@@ -150,6 +151,12 @@ impl Arrangement {
         } else if let Some(item) = self.walls.get_mut(&id) {
             item.item.state = state;
         }
+    }
+
+    /// What is on a board for the best scores, if this is one.
+    pub(crate) fn scores_mut(&mut self, id: ItemId) -> Option<&mut HighScores> {
+        let scores = self.floor.get_mut(&id)?.item.scores.as_mut()?;
+        Some(Arc::make_mut(scores))
     }
 
     /// Has a screen show the poster of a video, or of none.

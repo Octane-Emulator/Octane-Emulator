@@ -485,6 +485,12 @@ pub fn state(packet: &mut PacketWriter, item: &Item) -> Result<(), WriteError> {
         edition(packet, item);
         return Ok(());
     }
+    if let Some(scores) = &item.scores {
+        let limited = item.limited.map_or(0, |_| LIMITED_FLAG);
+        scores.write(packet, &item.state, limited)?;
+        edition(packet, item);
+        return Ok(());
+    }
     let without_tabs;
     let shown = match item.definition.kind.shown {
         Shown::AsSaved if item.definition.kind.nature == Nature::Note => {
