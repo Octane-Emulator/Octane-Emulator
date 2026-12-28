@@ -47,6 +47,7 @@ mod navigator;
 mod notes;
 mod parcels;
 mod pets;
+mod promises;
 mod reception;
 mod regime;
 mod renting;
@@ -1074,6 +1075,7 @@ impl Hotel {
             Request::Guild(request) => self.see_to_guilds(id, request, now),
             Request::Forum(request) => self.see_to_forums(id, request, now),
             Request::Talent(request) => self.see_to_talents(id, &request, now),
+            Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Invitation(request) => self.see_to_invitations(id, request, now),
             Request::Moderation(request) => self.look_after(id, request, now),
             Request::Housekeeping(request) => self.keep_house(id, request, now),

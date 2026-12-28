@@ -72,10 +72,10 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 829 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 834 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; nothing asks for a picture yet |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 990 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1003 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -787,6 +787,12 @@ whether somebody has got to another level when they come in, when they get furth
 database puts them there from the level the hotel knew of, with all rewards or none, so nobody has a reward twice. All of it is only there
 with `hotel.talenttrack.enabled`.
 
+**Somebody promises on a statue** to get to the next level of something in time (`promise/`, `hotel/promises.rs`). The promise is in
+`achievement_resolutions`, one to a statue, and is made, kept and forgotten there. The statue only has engraved what clients show of it,
+and until when it holds (`furniture/promise.rs` in `game`), so it shows by itself that a promise was broken. The room knows whose the
+statue is, and says so before the hotel does anything. Getting to a level keeps every promise of that at once, wherever the statues are.
+A statue that somebody else gets is as good as new, unless its promise was kept.
+
 **A client says what only it can know**: that somebody has seen a setting or done the quiz about safety (`session/activity.rs`). It may
 say so as often as it likes, so each of these counts once.
 
@@ -803,13 +809,15 @@ hotel has no such achievement, or has it switched off, nothing happens.
 | The levels of everything, told to whoever comes in | in the order of a hash table | by their numbers |
 | The tasks and rewards of a level of a track | in the order of a hash table | as the database lists them |
 | A level or a piece in `achievements_talents` that is no number | keeps the hotel from opening | puts the level out of reach, or is left out |
+| What somebody may promise on a statue | in the order of a hash table | by the numbers of the achievements |
+| A broken promise whose statue is picked up, and one whose statue is gone | is deleted at once | counts for nothing, and is deleted when somebody next looks at a statue |
 | Somebody who opens the window of a track while they are rewarded | waits for the database | is shown it once that is done |
 
-The packets are held to the emulator's own classes, those of talents as well. The rest was read from the Java and tested.
+The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
 Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
 the filter of a room, paper on walls and floors, respect between people, monster plants, crafting, the recycler, the camera, guides and
-their quiz; the address for mail that a client can set as a task of a track; statues with a promise (`achievement_resolutions`); the earnings somebody can collect; the boxes of wired that
+their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
 ## Looking after the hotel

@@ -57,6 +57,9 @@ impl Hotel {
             Entry::TouchedPole(visit) => self.explain_pole(visit),
             Entry::Dressed(visit, figure) => self.dressed(visit, figure),
             Entry::Feat(feat) => self.did(&feat),
+            Entry::PromiseAsked(visit, item, name, wish) => {
+                self.promise_asked(room, (visit, item, name), wish, now);
+            }
             Entry::Skated(user, name, seconds) => self.skated_for(user, name, seconds),
             Entry::Kitted(visit, figure, is_own) => self.kitted(visit, figure, is_own),
             Entry::KickWars(is_on) => self.kick_wars(room, is_on, now),
@@ -112,6 +115,10 @@ impl Hotel {
 }
 
 /// Has the database take down what a room has written.
+#[expect(
+    clippy::too_many_lines,
+    reason = "it is a list of what a room writes down, with what is done for each"
+)]
 pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &Entry) {
     match entry {
         Entry::Placed(_, record) | Entry::Changed(record) => {
@@ -196,6 +203,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Objected(..)
         | Entry::KickWars(_)
         | Entry::Feat(_)
+        | Entry::PromiseAsked(..)
         | Entry::Skated(..)
         | Entry::Unwrapped(..)
         | Entry::Broken(_)

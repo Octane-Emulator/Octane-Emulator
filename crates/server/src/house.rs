@@ -174,6 +174,8 @@ pub struct House {
     pub starts_in_a_room: bool,
     /// Whether the client shows its little notices.
     pub notices: bool,
+    /// How many seconds people have to keep what they promise on a statue.
+    pub promises_last: i32,
     /// Whether people become citizens and helpers in it.
     pub has_talents: bool,
     /// Whether trading has to be earned.
@@ -299,9 +301,9 @@ impl House {
             home_room: settings.number("hotel.home.room", 0),
             starts_in_a_room: settings.flag("retro.style.homeroom", false),
             notices: settings.flag("bubblealerts.enabled", false),
+            promises_last: promises_last(settings),
             has_talents: settings.flag("hotel.talenttrack.enabled", false),
-            trading_is_earned: settings.flag("hotel.talenttrack.enabled", false)
-                && settings.flag("hotel.trading.requires.perk", false),
+            trading_is_earned: trading_is_earned(settings),
             shop: shop(settings),
             guilds: guilds(settings),
             watch: watch(settings),
@@ -830,6 +832,18 @@ fn payday(settings: &Settings) -> Payday {
             && settings.flag("earnings.hc_payday.enabled", true)
             && settings.flag("earnings.hc_payday.native.enabled", true),
     }
+}
+
+/// Whether trading has to be earned, which it can only be where people become something.
+fn trading_is_earned(settings: &Settings) -> bool {
+    settings.flag("hotel.talenttrack.enabled", false)
+        && settings.flag("hotel.trading.requires.perk", false)
+}
+
+/// How many seconds people have to keep a promise: at least a day.
+fn promises_last(settings: &Settings) -> i32 {
+    let days = settings.number("hotel.resolution.days", 7);
+    i32::max(days, 1).saturating_mul(86_400)
 }
 
 fn club(settings: &Settings) -> ClubCare {

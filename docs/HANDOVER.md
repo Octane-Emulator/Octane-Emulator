@@ -20,7 +20,12 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Games: clocks, Battle Banzai, Freeze, football and tag (`room/games/` in `game`), and rooms that are woken between their cycles
+Achievements, with what counts for them, citizens and helpers (`talent/`), and promises on statues (`promise/`). "Achievements" in
+ARCHITECTURE.md says how it works and what does not count yet. `Hotel::achieve(user, name, step)` counts what somebody has done, and a
+room says it by an `Entry::Feat`: whatever is ported next calls these where the emulator calls
+`AchievementManager.progressAchievement`. The boxes of wired that give achievements are for whoever does wired.
+
+Before that games: clocks, Battle Banzai, Freeze, football and tag (`room/games/` in `game`), and rooms that are woken between their cycles
 (`room/timetable.rs`, `Room::due` and `Room::reach` in `runtime`). "Games" in ARCHITECTURE.md says how it works.
 
 Before that the rest of furniture that stands on its own. What each piece does and where it differs is in "Furniture" and "Pets" of
@@ -101,11 +106,6 @@ laughing have to be remembered in `Visitor::lately` once the hotel reads the req
 
 ## In progress
 
-Achievements. The core is here (`hotel/achievements.rs`): `Hotel::achieve(user, name, step)` counts what somebody has done, and a room says
-it by an `Entry::Feat`. Everything that is here counts by now; "Achievements" in ARCHITECTURE.md says what does not yet. Whatever is ported next calls these where
-the emulator calls `AchievementManager.progressAchievement`. Talents are here as well. What comes next is statues with a promise. The boxes of wired are for
-whoever does wired.
-
 Nothing of games. What is played in teams is a `Sport` in
 `room/games/mod.rs`, which says what goes for all of them; the game that wired has of its own would be another.
 
@@ -126,6 +126,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `neighbours.txt`: the same with `POLARIS_NEIGHBOURS_GOLDEN`.
 - `achievements.txt`: `POLARIS_ACHIEVEMENTS_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `talents.txt`: the same with `POLARIS_TALENTS_GOLDEN`.
+- `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `door.txt`: `POLARIS_DOOR_GOLDEN=<file> cargo test -p polaris-server --test fidelity -- --ignored`
 - `friends.txt`: the same with `POLARIS_FRIENDS_GOLDEN`. It holds what is written to friends as well.
 - `clothes.txt`: the same with `POLARIS_CLOTHES_GOLDEN`.
@@ -150,9 +151,9 @@ Files with the emulator's answers that are made and agree, and that somebody who
 
 1. The rest of wired, as above.
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
-   plants, chests and the key to press for wired, emeralds for collectibles, statues with a promise for achievements, and
+   plants, chests and the key to press for wired, emeralds for collectibles, and
    checking sold clothing for changing one's looks.
-3. What is left: the rest of achievements, quests, camera, marketplace, crafting and so on.
+3. What is left: quests, camera, marketplace, crafting and so on.
 
 ## Watch out for
 

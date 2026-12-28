@@ -55,6 +55,7 @@ pub mod moderation;
 pub mod music;
 pub mod navigator;
 pub mod pet;
+pub mod promise;
 pub mod purse;
 pub mod reception;
 pub mod room;

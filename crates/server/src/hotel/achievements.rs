@@ -11,7 +11,7 @@ use polaris_net::ConnectionId;
 
 use super::entrance::key;
 use super::talents::Climbed;
-use super::{Hotel, Message, Moment};
+use super::{Hotel, Message, Moment, promises};
 use crate::account::packet::achievement_score;
 use crate::achievement::{Achievement, Advance, Badge, Due, packet};
 use crate::friend::packet as friend_packet;
@@ -34,6 +34,8 @@ pub enum News {
     Achieved(Achieved),
     /// Somebody was to be rewarded for what they have become.
     Climbed(Climbed),
+    /// Something is known of what somebody has promised.
+    Promise(promises::News),
 }
 
 /// Somebody was to get further.
@@ -160,6 +162,7 @@ impl Hotel {
         match news {
             News::Achieved(achieved) => self.achieved(achieved, now),
             News::Climbed(climbed) => self.climbed(climbed, now),
+            News::Promise(news) => self.promises_moved(news, now),
         }
     }
 
@@ -199,6 +202,9 @@ impl Hotel {
             self.honour(id, &achievement, &advance, (*score, badge));
         }
         self.tell(id, packet::further(&achievement, progress));
+        if let Some(level) = advance.levels.last() {
+            self.may_have_promised(user, (achievement.id, level.level), now);
+        }
         self.look_at_talents(id, now);
     }
 

@@ -64,6 +64,7 @@ mod neighbours;
 mod order;
 mod passage;
 mod plants;
+mod promising;
 mod renting;
 mod revision;
 mod rights;
@@ -110,6 +111,7 @@ pub use mystery::{Pair, mystery_colour};
 pub use order::{Force, Order, Shove};
 pub use plants::{Plant, PlantRules};
 pub use profile::Profile;
+pub use promising::PromiseWish;
 pub use revision::Revision;
 pub use rights::{Licence, Rights};
 pub use rolling::RollerRules;
@@ -829,6 +831,10 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
         self.due_in_cycle()
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it is a list of what can be asked, with a line for each"
+    )]
     fn apply(&mut self, command: Self::Command) {
         self.wired.interrupt();
         match command {
@@ -874,6 +880,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::AskSpace(visit, item) => self.ask_space(visit, item),
             Command::WantSpace(visit, item) => self.want_space(visit, item),
             Command::CancelSpace(visit, item) => self.cancel_space(visit, item),
+            Command::Promise(item, engraving) => self.show_promise(item, &engraving),
             Command::LetSpace(item, lease) => self.let_space(item, lease),
             Command::Engrave(visit, item, text) => self.engrave(visit, item, text),
             Command::CancelMystery(visit) => self.cancel_mystery(visit),

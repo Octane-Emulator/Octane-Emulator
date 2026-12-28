@@ -1481,7 +1481,7 @@ fn special_formats(behaviour: &str) -> Option<Kind> {
             showing(Details::Values(Values::Terminal), SOLID),
         ),
         "background_toner" => used_by(Usage::Rights, showing(Details::Toner, IDLE)),
-        "achievement_resolution" => special(IDLE),
+        "achievement_resolution" => showing(Details::Promise, IDLE),
         "plants" => showing(Details::Plant, IDLE),
         "recolorable" => Kind {
             has_heights: true,

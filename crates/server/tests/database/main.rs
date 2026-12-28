@@ -34,6 +34,7 @@ mod music;
 mod navigator;
 mod pets;
 mod plants;
+mod promises;
 mod reception;
 mod regime;
 mod renting;

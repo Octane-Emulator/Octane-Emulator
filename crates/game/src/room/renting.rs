@@ -38,6 +38,7 @@ impl<C: Client> Room<C> {
         self.ground.arrangement.count_down(seconds);
         if is_first || seconds > 0 {
             self.end_leases();
+            self.break_promises();
         }
         if !is_time {
             return;

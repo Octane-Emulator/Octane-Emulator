@@ -21,6 +21,7 @@ mod moderation;
 mod money;
 mod music;
 mod navigator;
+mod promises;
 mod regime;
 mod request;
 mod screens;

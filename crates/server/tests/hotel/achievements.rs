@@ -236,7 +236,7 @@ async fn staff_can_have_it_read_again() {
 }
 
 /// Says that somebody has done this in their client.
-async fn did(client: &mut Client, what: [&str; 3]) {
+pub(crate) async fn did(client: &mut Client, what: [&str; 3]) {
     client
         .say(3457, |body| {
             for word in what {

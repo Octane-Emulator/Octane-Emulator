@@ -31,7 +31,7 @@ use super::survey::Question;
 use super::visitor::VisitId;
 use super::wired::{Understanding, WiredCommand, WiredPass};
 use crate::floor::{Direction, Position};
-use crate::furniture::{Crest, Item, ItemId, WallPlace};
+use crate::furniture::{Crest, Engraving, Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
 /// Somebody about to come in.
@@ -211,6 +211,8 @@ pub enum Command<C> {
     CancelSpace(VisitId, ItemId),
     /// Somebody has paid for a space, and rents it from now on.
     LetSpace(ItemId, Lease),
+    /// This is on a statue from now on, for what somebody has promised.
+    Promise(ItemId, Box<Engraving>),
     /// Somebody has this written on a trophy of theirs, which says who they are and when it was as well.
     Engrave(VisitId, ItemId, String),
     /// Somebody does not wait any longer for whoever has to open a box with them.

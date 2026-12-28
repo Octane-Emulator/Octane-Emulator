@@ -49,6 +49,7 @@ use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window};
 use crate::pet::{Fauna, Unpacking, Whereabouts};
+use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booking, Verdict};
 use crate::reception::records::ReceptionRecords;
 use crate::room::estate::NewRoom;
@@ -167,6 +168,42 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database does not take it. Nothing is changed then.
     fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError>;
+
+    /// What is on a statue that somebody looks at, once it is written down what they promise on it or have kept.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it. Nothing is changed then.
+    fn see_promise(&self, look: &Look) -> Result<Seen, StoreError>;
+
+    /// Forgets the promise on a statue that is still to be kept, and says whether there was one.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn take_back_promise(&self, item: i32) -> Result<bool, StoreError>;
+
+    /// A user has got to a level of an achievement: which promises they have kept by that at this time.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn keep_promises(&self, reached: (i32, i32, i32), now: i64) -> Result<Vec<Kept>, StoreError>;
+
+    /// Writes down what is on a statue that is in no open room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn engrave(&self, item: i32, state: &str) -> Result<(), StoreError>;
+
+    /// Somebody else has a statue from now on, and nothing is promised on it any more. It has this on it, if that is
+    /// something else.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn hand_on_promise(&self, item: i32, state: Option<&str>) -> Result<(), StoreError>;
 
     /// Has what was done for somebody who is away wait for them.
     ///

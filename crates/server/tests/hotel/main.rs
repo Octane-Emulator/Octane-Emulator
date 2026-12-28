@@ -57,6 +57,8 @@ mod parcels;
 mod people;
 mod pets;
 mod plants;
+mod promise_memory;
+mod promises;
 mod reception;
 mod reception_memory;
 mod regime;

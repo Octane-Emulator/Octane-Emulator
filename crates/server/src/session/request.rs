@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use polaris_game::furniture::WallPlace;
 use polaris_game::room::pet::Words;
-use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position};
+use polaris_game::{BotId, Direction, ItemId, PetId, Placement, Position, PromiseWish};
 use polaris_protocol::{Header, PacketReader, ReadError};
 
 use super::activity;
@@ -24,6 +24,7 @@ use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
 use super::music::MusicRequest;
 use super::navigator::{self, NavigatorRequest};
+use super::promises;
 use super::regime::{self, RegimeRequest};
 use super::screens::ScreenRequest;
 use super::shop::{self, ShopRequest};
@@ -129,6 +130,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             housekeeping::pause_after(header),
             activity::pause_after(header),
             talents::pause_after(header),
+            promises::pause_after(header),
         ]),
     }
 }
@@ -287,6 +289,8 @@ pub enum Request {
     Invitation(InvitationRequest),
     /// It wants to know what somebody becomes in the hotel.
     Talent(TalentRequest),
+    /// It wants something with the promise on a statue.
+    Promise(ItemId, PromiseWish),
     /// Something of the clubs.
     Club(ClubRequest),
     /// Something about money.
@@ -420,6 +424,9 @@ impl Request {
 fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Request>, ReadError> {
     if let Some(request) = NavigatorRequest::read(header, body)? {
         return Ok(Some(Request::Navigator(request)));
+    }
+    if let Some((item, wish)) = promises::read(header, body)? {
+        return Ok(Some(Request::Promise(item, wish)));
     }
     if let Some(request) = TalentRequest::read(header, body)? {
         return Ok(Some(Request::Talent(request)));

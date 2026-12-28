@@ -12,6 +12,7 @@ use super::letting::Space;
 use super::mystery::Pair;
 use super::pet::PetEntry;
 use super::plants::Plant;
+use super::promising::PromiseWish;
 use super::rights::Rights;
 use super::spending::End;
 use super::visitor::VisitId;
@@ -149,6 +150,9 @@ pub enum Entry {
     Feat(Feat),
     /// This user has skated for so many seconds, of which each minute counts for this.
     Skated(i32, &'static str, i32),
+    /// Somebody wants something with what they have promised on this, which is of this name. It is answered with
+    /// [`Command::Promise`](super::Command::Promise).
+    PromiseAsked(VisitId, ItemId, String, PromiseWish),
     /// Something that happened to a bot.
     Bot(BotEntry),
     /// Something that happened to a pet.

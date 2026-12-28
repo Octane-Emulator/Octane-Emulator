@@ -27,6 +27,7 @@ mod gift;
 mod item;
 mod kind;
 mod parcel;
+mod promise;
 mod service;
 mod totem;
 
@@ -47,5 +48,6 @@ pub use kind::{
     Usage, Yields,
 };
 pub use parcel::{Figure, Parcel, rarity, seeded};
+pub use promise::Engraving;
 pub use service::{Cracks, Membership, Service, Shuffle};
 pub use totem::{Totem, effect as totem_effect, next_head, set_on};

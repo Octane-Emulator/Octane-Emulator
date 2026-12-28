@@ -35,6 +35,7 @@ use crate::link::{Endpoint, Networks, table as link};
 use crate::music::{Pause, Song, table as music};
 use crate::navigator::{Directory, Listing, Seeker, Shelf, Shown, Window, table as navigator};
 use crate::pet::{Fauna, Unpacking, Whereabouts, table as pets};
+use crate::promise::{Kept, Look, Seen, table as promises};
 use crate::purse::{Booking, Verdict, table as money};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
@@ -213,6 +214,26 @@ impl Store for MySqlStore {
 
     fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError> {
         talents::climb(&mut self.database.conn()?, climb)
+    }
+
+    fn see_promise(&self, look: &Look) -> Result<Seen, StoreError> {
+        promises::see(&mut self.database.conn()?, look)
+    }
+
+    fn take_back_promise(&self, item: i32) -> Result<bool, StoreError> {
+        promises::take_back(&mut self.database.conn()?, item)
+    }
+
+    fn keep_promises(&self, reached: (i32, i32, i32), now: i64) -> Result<Vec<Kept>, StoreError> {
+        promises::kept(&mut self.database.conn()?, reached, now)
+    }
+
+    fn engrave(&self, item: i32, state: &str) -> Result<(), StoreError> {
+        promises::engrave(&mut self.database.conn()?, item, state)
+    }
+
+    fn hand_on_promise(&self, item: i32, state: Option<&str>) -> Result<(), StoreError> {
+        promises::hand_on(&mut self.database.conn()?, item, state)
     }
 
     fn join_club(&self, joining: &Joining) -> Result<Joined, StoreError> {

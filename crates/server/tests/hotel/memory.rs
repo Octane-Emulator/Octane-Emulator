@@ -41,6 +41,7 @@ use polaris_server::navigator::{
     Directory, Event, ListedGroup, Listing, Seeker, Shelf, Shown, Window,
 };
 use polaris_server::pet::{Breed, Fauna, Unpacking, Whereabouts};
+use polaris_server::promise::{Kept, Look, Seen};
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
@@ -58,6 +59,7 @@ use polaris_server::wired::{Remembered, RememberedTable};
 use polaris_session::Ticket;
 
 use crate::achievement_memory::Achieved;
+use crate::promise_memory::Promises;
 
 /// What is in it. A test says what it needs, and may change it while the hotel runs.
 #[derive(Debug, Default)]
@@ -68,6 +70,7 @@ pub(crate) struct Memory {
 #[derive(Debug, Default)]
 pub(crate) struct Tables {
     /// What there is to achieve, and who has.
+    pub(crate) promises: Promises,
     pub(crate) achieved: Achieved,
     /// What web pages ask about.
     pub(crate) reception: crate::reception_memory::Desk,
@@ -585,6 +588,39 @@ impl Store for Memory {
 
     fn talents(&self) -> Result<Vec<StoredLevel>, StoreError> {
         Ok(self.tables()?.achieved.talents.clone())
+    }
+
+    fn see_promise(&self, look: &Look) -> Result<Seen, StoreError> {
+        Ok(self.tables()?.promises.see(look))
+    }
+
+    fn take_back_promise(&self, item: i32) -> Result<bool, StoreError> {
+        Ok(self.tables()?.promises.take_back(item))
+    }
+
+    fn keep_promises(&self, reached: (i32, i32, i32), now: i64) -> Result<Vec<Kept>, StoreError> {
+        let mut tables = self.tables()?;
+        let promises = tables.promises.keep(reached, now).into_iter();
+        let kept = promises.map(|promise| {
+            let statue = &tables.furniture[&promise.item];
+            Kept {
+                article: statue.article,
+                room: statue.place.room,
+                promise,
+            }
+        });
+        Ok(kept.collect())
+    }
+
+    fn engrave(&self, item: i32, state: &str) -> Result<(), StoreError> {
+        let mut tables = self.tables()?;
+        state.clone_into(&mut tables.furniture.get_mut(&item).unwrap().state);
+        Ok(())
+    }
+
+    fn hand_on_promise(&self, item: i32, state: Option<&str>) -> Result<(), StoreError> {
+        self.tables()?.promises.0.remove(&item);
+        state.map_or(Ok(()), |state| self.engrave(item, state))
     }
 
     fn climb(&self, climb: &Climb) -> Result<Option<Rewards>, StoreError> {

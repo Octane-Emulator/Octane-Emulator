@@ -6,6 +6,7 @@ use std::sync::Arc;
 use super::Room;
 use super::ledger::Entry;
 use super::packet as room_packet;
+use super::promising::PromiseWish;
 use super::visitor::{Client, VisitId};
 use crate::furniture::details::{
     self, Details, Kits, Mannequin, Toner, Values, Votes, clothes_of, dressed,
@@ -35,6 +36,8 @@ pub enum Adorning {
         /// Today, as it is written on it.
         date: String,
     },
+    /// They want something with what they have promised on it.
+    Promise(PromiseWish),
     /// They change its settings, each by its name.
     Set {
         /// What they are to be.
@@ -115,7 +118,7 @@ pub(super) fn switched(item: &Item) -> Option<String> {
 
 impl<C: Client> Room<C> {
     /// Puts something in a state that everybody is to see.
-    fn adorn_with(&mut self, id: ItemId, state: String) {
+    pub(super) fn adorn_with(&mut self, id: ItemId, state: String) {
         self.ground.arrangement.set_state(id, state);
         self.show_anew(id);
         self.save(id);
@@ -192,6 +195,7 @@ impl<C: Client> Room<C> {
             Details::Tenant => self.ask_space(visit, id),
             Details::Mannequin => self.put_on(visit, id),
             Details::Lock => self.propose(visit, id),
+            Details::Promise if has_rights && has_states => self.notice_change(visit, id),
             _ => {}
         }
         true
@@ -203,6 +207,9 @@ impl<C: Client> Room<C> {
 
     /// Somebody does something with such a piece.
     pub(super) fn adorn(&mut self, visit: VisitId, id: ItemId, adorning: Adorning) {
+        if let Adorning::Promise(wish) = adorning {
+            return self.ask_promise(visit, id, wish);
+        }
         let Some(item) = self.ground.arrangement.item(id) else {
             return;
         };

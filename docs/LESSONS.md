@@ -71,5 +71,7 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   at what was changed before going on.
 - **Golden files are the owner's to upload.** Make the answers with the emulator's classes, keep them elsewhere, and hand
   them over.
+- **Compare with the emulator as it is now.** Classes that were compiled before the last pull answer for the source of that day. Compile the ones
+  that are asked from the source (`javac -sourcepath … -Xprefer:source`), into a folder of their own.
 - **Say what was compared.** "Read from the Java and tested" is less than "compared with the emulator's own classes", and
   neither is "tried in a client". Write down which it is.

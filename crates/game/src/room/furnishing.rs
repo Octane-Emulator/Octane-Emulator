@@ -12,6 +12,7 @@ use super::ledger::Entry;
 use super::letting::VACANT;
 use super::neighbours::{DRY, floats};
 use super::pet::is_filled;
+use super::promising::renewed;
 use super::rights::Rights;
 use super::visitor::{Client, VisitId};
 use super::wired::{Cause, DARK, Event, Who, is_box};
@@ -290,7 +291,11 @@ impl<C: Client> Room<C> {
 
     /// Takes something out of the room, for everybody to see.
     pub(super) fn take_out(&mut self, id: ItemId) -> Option<Item> {
-        self.remove(id, packet::floor_item_removed)
+        let mut item = self.remove(id, packet::floor_item_removed)?;
+        if let Some(state) = renewed(&item) {
+            item.state = state;
+        }
+        Some(item)
     }
 
     /// Takes something out of the room that goes to nobody.

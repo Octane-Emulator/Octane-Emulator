@@ -7,6 +7,8 @@ use polaris_protocol::{PacketWriter, WriteError};
 
 use super::packet::length;
 use super::parcel::rarity;
+use super::promise::Engraving;
+use crate::wall_clock::now;
 
 /// What says that a state is made up of names and what each stands for, a list of texts, one text with a
 /// number, or a list of numbers.
@@ -42,6 +44,8 @@ pub enum Details {
     Plant,
     /// Who rents it, if somebody does.
     Tenant,
+    /// What somebody has promised to achieve, and what became of it.
+    Promise,
     /// Settings with a name each.
     Values(Values),
 }
@@ -658,6 +662,14 @@ pub(super) fn write(
             }
             _ => listed(packet, &["0", "", "", "", "", ""]),
         },
+        Details::Promise => {
+            let promise = Engraving::read(state).at(now());
+            let outcome = promise.outcome.to_string();
+            let Engraving {
+                badge, owner, date, ..
+            } = &promise;
+            listed(packet, &[&outcome, badge, owner, date])
+        }
         Details::Colour => {
             let (state, colour) = coloured(state);
             let colour = colour.map(|colour| colour.map(|part| part.to_string()));
