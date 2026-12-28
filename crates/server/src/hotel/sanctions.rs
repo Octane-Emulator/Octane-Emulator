@@ -464,14 +464,14 @@ impl Hotel {
     }
 
     /// Bans somebody, and as far as it reaches those who are here from where they are. Whoever is
-    /// here is shown out. Says how many there were.
+    /// here is shown out. Says how many there were, and how far it did reach.
     pub(super) fn ban(
         &mut self,
         by: (i32, i32),
         mut whom: Subject,
         verdict: &Verdict,
         now: Moment,
-    ) -> usize {
+    ) -> (usize, Reach) {
         let user = whom.user;
         let id = self.connections.get(&user).copied();
         if let Some(session) = id.and_then(|id| self.sessions.get(&id)) {
@@ -521,7 +521,7 @@ impl Hotel {
             }
             count = count.saturating_add(1);
         }
-        count
+        (count, reach)
     }
 
     /// Those who are here from where somebody is, and to whom whoever bans them may do that.

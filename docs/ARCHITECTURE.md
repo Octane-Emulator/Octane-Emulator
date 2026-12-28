@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 878 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 880 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1203 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1231 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -868,6 +868,36 @@ Every request, all that comes of it for the client, and what thousands of them l
 the wheel stops is up to chance there: it was read from the Java and tested by itself.
 
 Not here yet: giving spins and reading the slices again over RCON. Nobody has tried it in a real client.
+
+## RCON
+
+The hotel's own website (the CMS) has the hotel do things: give people money, alert, mute and ban them, change their rank and so on. It connects to `rcon.host` and `rcon.port` from an address in `rcon.allowed`, sends one JSON object
+`{"key": what, "secret": rcon.secret, "data": {...}}`, is answered with `{"status": number, "message": text}`, and is let go. The names, the numbers and the texts are the emulator's, so a website that works with that one works with this.
+
+[`rcon/`](../crates/server/src/rcon/mod.rs) takes the connections and makes an `Order` of what was sent, which needs nothing of the hotel. [`hotel/rcon/`](../crates/server/src/hotel/rcon/mod.rs) carries it out on the hotel's own thread: whoever is there
+sees it at once, and of whoever is not only the database is changed.
+
+What comes with an order is read as leniently as the emulator does it: a number may be a text and the other way round, and of several things that are wrong the one is said whose field comes first in the alphabet.
+
+These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `forwarduser`, `friendrequest`, `givecredits`, `givepixels`, `givepoints`, `giverespect`, `giveroomrights`, `hotelalert`, `ignoreuser`,
+`imagealertuser`, `imagehotelalert`, `modticket`, `muteuser`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser` and `updateuser`.
+
+| | The emulator | Here |
+|---|---|---|
+| `rcon.disabled_commands` with `setrank` | does not stop `set_rank`, which is the same | stops both |
+| `updateuser` with nothing (`null`) for a look | changes the rest and says that it failed | says that it failed, and has changed nothing |
+| `modticket` with more than the database holds | says that it is done, and the call is only there until the hotel closes | keeps as much as fits |
+| Somebody who connects and does not say anything whole | may stay | is let go after 30 seconds |
+| Something after the object that was asked | is another thing that is asked | is not looked at |
+| What is not quite JSON, such as names without quotes | is read | is an invalid request |
+| A number that is taken as a text | stays as it was written | is written as short as it can be: `1e2` is `100.0` |
+| `RCON_HOST`, `RCON_PORT`, `RCON_ALLOWED` and `RCON_SECRET` of the environment | go before the settings | are not looked at |
+
+Over 2,000 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
+stood in for there. What people see who are in the hotel was read from the Java and tested over real connections, and so was how often somebody may ask.
+
+Not here yet: giving anything but money and respects (badges, furniture, effects, clubs, tokens, spins, collectibles and so on), reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
+same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale
 

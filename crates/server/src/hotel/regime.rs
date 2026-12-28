@@ -391,7 +391,7 @@ impl Hotel {
         }
     }
 
-    fn rights_given(&mut self, room: i32, user: i32, name: Option<String>, now: Moment) {
+    pub(super) fn rights_given(&mut self, room: i32, user: i32, name: Option<String>, now: Moment) {
         self.look_at_networks_again(user);
         self.amendment(room, user, |of| of.has_rights = Some(true));
         let there = self.user_in(room, user);

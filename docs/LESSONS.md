@@ -92,6 +92,8 @@ What holds for one subject only belongs in [ARCHITECTURE.md](ARCHITECTURE.md), a
   that two people had, until that of polls. Where a number is looked up by ranges, a test names both ends of each.
 - **Look at everything in one query.** A test that opened a connection for each of nine tables after each of thousands of steps used up all ports of the machine, and
   then every test failed with "server disconnected", not only that one. That passes after a minute.
+- **Play a recording against the whole server.** For RCON the emulator got thousands of odd requests at a real database, and the hotel gets the same ones. That found what reading had missed five times over: what Java calls blank, a row
+  that is written twice, somebody without settings who got another look all the same.
 - **A test must not draw lots.** One of the recycler failed once in forty times, for a level it had left without a prize. Give what is not to be drawn no
   chance at all.
 

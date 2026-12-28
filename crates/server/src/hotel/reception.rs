@@ -43,7 +43,7 @@ impl Hotel {
     }
 
     /// Shows somebody out, if they are in, who has to log in again.
-    fn log_out(&mut self, user: i32, now: Moment) {
+    pub(super) fn log_out(&mut self, user: i32, now: Moment) {
         let Some(&id) = self.connections.get(&user) else {
             return;
         };

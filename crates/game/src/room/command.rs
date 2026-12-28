@@ -22,7 +22,7 @@ use super::mystery::Pair;
 use super::order::{Order, Shove};
 use super::pads::Pad;
 use super::pet::{Grooming, Pet, PetId, Species, Words};
-use super::profile::{Gender, Group, GroupRole, Profile};
+use super::profile::{Gender, Group, GroupRole, Introduction, Profile};
 use super::revision::Revision;
 use super::rights::{Licence, Rights};
 use super::screens::ScreenOrder;
@@ -145,6 +145,8 @@ pub enum Command<C> {
     Notify(VisitId, String),
     /// The same, in a bubble that looks like this.
     NotifyIn(VisitId, String, i32),
+    /// This is different about somebody from now on.
+    Introduce(VisitId, Introduction),
     /// Somebody puts something of theirs in the room. The [`Ledger`](super::Ledger) says what became
     /// of it, unless the room is gone before it could be put there.
     Place(VisitId, Box<Item>, Placement),

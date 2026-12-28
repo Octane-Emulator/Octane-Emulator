@@ -6,7 +6,7 @@
 //! all is for its owner to say.
 
 mod address;
-mod folder;
+pub(crate) mod folder;
 mod manifest;
 pub mod packet;
 pub(crate) mod table;

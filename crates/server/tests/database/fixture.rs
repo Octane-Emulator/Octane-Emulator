@@ -80,6 +80,15 @@ impl Fixture {
         })
     }
 
+    /// Another way to the same database, for a hotel of its own.
+    pub(crate) fn another_store(&self) -> MySqlStore {
+        let config = DatabaseConfig {
+            database: self.name.clone(),
+            ..self.server.clone()
+        };
+        MySqlStore::new(Database::connect(&config).expect("our database"))
+    }
+
     /// Runs statements, separated by semicolons at the end of a line.
     ///
     /// These may name people and rooms there are not, which an old hotel would not take. It is only the
@@ -105,6 +114,16 @@ impl Fixture {
     pub(crate) fn ask(&self, question: &str) -> String {
         self.conn()
             .query_first::<String, _>(question)
+            .unwrap()
+            .expect("a row")
+    }
+
+    /// The same, however long it is.
+    pub(crate) fn ask_long(&self, question: &str) -> String {
+        let mut conn = self.conn();
+        conn.query_drop("SET SESSION group_concat_max_len = 1000000")
+            .unwrap();
+        conn.query_first::<String, _>(question)
             .unwrap()
             .expect("a row")
     }

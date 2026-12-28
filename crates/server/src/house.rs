@@ -38,6 +38,7 @@ use crate::moderation::WatchCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
 use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
+use crate::rcon::RconCare;
 use crate::reception::ReceptionCare;
 use crate::reception::care::Secret;
 use crate::recycler::RecyclerCare;
@@ -297,6 +298,8 @@ pub struct House {
     pub trading: TradeCare,
     /// How web pages are received that somebody logs in on.
     pub reception: ReceptionCare,
+    /// What the hotel's own website may have done.
+    pub rcon: Box<RconCare>,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
 }
@@ -336,6 +339,7 @@ impl House {
             club: club(settings),
             payday: payday(settings),
             reception: ReceptionCare::new(settings),
+            rcon: Box::new(RconCare::new(settings)),
             trading: TradeCare {
                 is_open: settings.flag("hotel.trading.enabled", false),
                 is_logged: settings.flag("hotel.log.trades", false),

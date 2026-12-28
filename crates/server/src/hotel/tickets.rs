@@ -119,7 +119,7 @@ fn complete(
 }
 
 /// Writes a call down. One that cannot be is seen to all the same, without a number.
-fn file(store: &dyn Store, mut ticket: Ticket) -> Ticket {
+pub(super) fn file(store: &dyn Store, mut ticket: Ticket) -> Ticket {
     ticket.id = store.file_ticket(&ticket).unwrap_or_else(|error| {
         tracing::error!(%error, "a call for help could not be written down");
         0
@@ -370,7 +370,7 @@ impl Hotel {
     }
 
     /// Shows a ticket to all who see to them.
-    fn tell_watch(&self, ticket: &Ticket, now: Moment) {
+    pub(super) fn tell_watch(&self, ticket: &Ticket, now: Moment) {
         self.tell_holders(SEES_TICKETS, &packet::ticket(ticket, now.seconds()));
     }
 

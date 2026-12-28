@@ -43,6 +43,7 @@ mod plants;
 mod polls;
 mod promises;
 mod quests;
+mod rcon;
 mod reception;
 mod recycler;
 mod regime;

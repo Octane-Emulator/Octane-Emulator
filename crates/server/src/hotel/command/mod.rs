@@ -338,7 +338,7 @@ impl Hotel {
     }
 
     /// Sends the same to each of these.
-    pub(super) fn tell_each(
+    pub(in crate::hotel) fn tell_each(
         &self,
         people: impl IntoIterator<Item = ConnectionId>,
         packet: &Result<Packet, WriteError>,

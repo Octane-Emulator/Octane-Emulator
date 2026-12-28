@@ -332,7 +332,7 @@ const fn is_separator(sign: char) -> bool {
 }
 
 /// Whether there is nothing to see of a text. Blanks at which no line may end are something.
-fn is_blank(text: &str) -> bool {
+pub(crate) fn is_blank(text: &str) -> bool {
     text.chars().all(|sign| match sign {
         '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}' => false,
         '\u{1c}'..='\u{1f}' => true,

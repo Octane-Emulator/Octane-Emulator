@@ -351,7 +351,13 @@ impl Hotel {
     }
 
     /// Somebody has another rank from now on, and is told if they are here.
-    fn give_rank(&mut self, user: i32, rank: i32, badge: Option<&NewBadge>, now: Moment) {
+    pub(in crate::hotel) fn give_rank(
+        &mut self,
+        user: i32,
+        rank: i32,
+        badge: Option<&NewBadge>,
+        now: Moment,
+    ) {
         let Some(&id) = self.connections.get(&user) else {
             return;
         };

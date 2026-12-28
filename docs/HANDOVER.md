@@ -20,7 +20,10 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The wheel of fortune (`wheel/`, `hotel/wheel.rs`). "The wheel of fortune" in ARCHITECTURE.md says how it works.
+The first half of RCON (`rcon/`, `hotel/rcon/`). "RCON" in ARCHITECTURE.md says how it works, which orders there are and which are not. The next ones go into `rcon/order.rs` (reading them, and `Order::KEYS`), `hotel/rcon/` (doing them)
+and the recording of `rcon.txt`. The next group is what gives people things, and after that what has things read again.
+
+Before that the wheel of fortune (`wheel/`, `hotel/wheel.rs`). "The wheel of fortune" in ARCHITECTURE.md says how it works.
 
 Before that polls (`poll/`, `hotel/polls.rs`) and what a whole room is asked (`room/quizzing.rs`). "Polls" in ARCHITECTURE.md says how they work.
 Their golden file also showed that two levels of how rare a badge is were the wrong way round (`rarity` in `shop/notice.rs`).
@@ -159,6 +162,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `rcon.txt`: `POLARIS_RCON_GOLDEN`, for `--test database a_website_is -- --ignored`.
 - `wheel.txt`: `POLARIS_WHEEL_GOLDEN`, for `--test database the_wheel_gives -- --ignored`.
 - `polls.txt`: `POLARIS_POLLS_GOLDEN`, for `--test fidelity polls -- --ignored` and `--test database polls_are_asked -- --ignored`.
 - `sounds.txt`: `POLARIS_SOUNDS_GOLDEN`, for `--test fidelity soundboard -- --ignored` and `--test database pads_are_kept -- --ignored`.
@@ -195,7 +199,8 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, and
    checking sold clothing for changing one's looks.
-3. What is left: habbicons, RCON and so on.
+3. The rest of RCON.
+4. What is left: habbicons and so on.
 
 ## Watch out for
 

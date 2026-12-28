@@ -307,7 +307,7 @@ impl Hotel {
     }
 
     /// Whether somebody may be ignored. Of those who are not in the hotel nothing is known, so they may.
-    fn may_be_ignored(&mut self, user: i32) -> bool {
+    pub(super) fn may_be_ignored(&mut self, user: i32) -> bool {
         let guest = self
             .connections
             .get(&user)

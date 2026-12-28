@@ -895,6 +895,7 @@ impl<C: Client> polaris_runtime::Room for Room<C> {
             Command::Hear(visit, ears) => self.hear(visit, *ears),
             Command::Notify(visit, text) => self.notify(visit, text),
             Command::NotifyIn(visit, text, bubble) => self.notify_in(visit, text, bubble),
+            Command::Introduce(visit, news) => self.introduce(visit, news),
             Command::Place(visit, item, at) => self.place(visit, &item, at),
             Command::Move(visit, item, to, rotation) => self.move_item(visit, item, to, rotation),
             Command::Build(visit, tool) => self.take_tool(visit, tool),

@@ -1,0 +1,189 @@
+//! What the settings say of RCON.
+
+use std::net::IpAddr;
+use std::time::Duration;
+
+use crate::house::Settings;
+use crate::reception::care::Secret;
+
+/// A secret that is shorter than this is said to be easy to guess.
+const SHORT: usize = 24;
+
+/// How often one address may ask something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pace {
+    /// How many times in each stretch of time.
+    pub most: u32,
+    /// How long such a stretch is.
+    pub every: Duration,
+    /// How long somebody waits for the next one rather than being refused.
+    pub patience: Duration,
+}
+
+/// What the settings say of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RconCare {
+    /// The address and port it listens on.
+    pub bind: String,
+    /// The addresses it listens to.
+    pub allowed: Vec<String>,
+    /// What everything asked has to come with, or nothing.
+    pub secret: Secret,
+    /// What this hotel never does, as [`plain`] names.
+    pub disabled: Vec<String>,
+    /// How often it may be asked, if that matters.
+    pub pace: Option<Pace>,
+    /// How many bytes may be sent at most.
+    pub longest: usize,
+    /// How much may be given to somebody at once.
+    pub most_given: i32,
+    /// For how many seconds somebody can be muted.
+    pub longest_mute: i32,
+    /// The highest rank it gives.
+    pub highest_rank: i32,
+    /// How many achievement points may be added at once.
+    pub most_score: i32,
+    /// Where the pictures are that are shown large and are named without an address.
+    pub popup_folder: String,
+}
+
+/// The name of something that is asked, as it is told apart from others.
+#[must_use]
+pub fn plain(key: &str) -> String {
+    key.replace('_', "").to_lowercase()
+}
+
+/// A number, or this where it is none or below the least it may be.
+fn at_least(settings: &Settings, name: &str, least: i32, otherwise: i32) -> i32 {
+    let text = settings.text(name, "");
+    let number = text.trim().parse().ok();
+    number.filter(|&n| n >= least).unwrap_or(otherwise)
+}
+
+/// The same, as a time.
+fn millis(settings: &Settings, name: &str, least: u64, otherwise: u64) -> Duration {
+    Duration::from_millis(settings.number(name, otherwise).max(least))
+}
+
+impl RconCare {
+    /// What these say.
+    #[must_use]
+    pub fn new(settings: &Settings) -> Self {
+        let host = settings.text("rcon.host", "127.0.0.1");
+        let port: u16 = settings.number("rcon.port", 30001);
+        let longest = at_least(settings, "rcon.max_payload_bytes", 1, 65_536);
+        let pace = settings
+            .flag("rcon.rate_limit.enabled", true)
+            .then(|| Pace {
+                most: settings
+                    .number("rcon.rate_limit.limit_for_period", 60)
+                    .max(1),
+                every: millis(settings, "rcon.rate_limit.refresh_period_ms", 100, 1000),
+                patience: millis(settings, "rcon.rate_limit.timeout_ms", 0, 0),
+            });
+        Self {
+            bind: format!("{host}:{port}"),
+            allowed: settings
+                .text("rcon.allowed", "127.0.0.1")
+                .split(';')
+                .map(|address| address.trim().to_owned())
+                .collect(),
+            secret: Secret(settings.text("rcon.secret", "").trim().to_owned()),
+            disabled: settings
+                .text("rcon.disabled_commands", "")
+                .split([';', ','])
+                .map(|key| plain(key.trim()))
+                .filter(|key| !key.is_empty())
+                .collect(),
+            pace,
+            longest: usize::try_from(longest).unwrap_or(usize::MAX),
+            most_given: at_least(settings, "rcon.grant.max_amount", 1, 1_000_000),
+            longest_mute: at_least(settings, "rcon.mute.max_duration_seconds", 0, 604_800),
+            highest_rank: at_least(settings, "rcon.setrank.max_rank", 1, 12),
+            most_score: at_least(
+                settings,
+                "rcon.updateuser.max_achievement_score_delta",
+                0,
+                10_000,
+            ),
+            popup_folder: settings.text("hotel.epic_popup.folder", "notifications/"),
+        }
+    }
+
+    /// Whether it listens to somebody from there.
+    #[must_use]
+    pub fn listens_to(&self, address: IpAddr) -> bool {
+        self.allowed
+            .iter()
+            .any(|allowed| allowed.parse::<IpAddr>().is_ok_and(|it| it == address))
+    }
+
+    /// Says what whoever runs the hotel had better know.
+    pub fn warn(&self) {
+        if self.secret.0.is_empty() {
+            tracing::warn!(
+                at = self.bind,
+                from = ?self.allowed,
+                "RCON has no rcon.secret: any program that reaches it from there can have the hotel do anything. \
+                 Set rcon.secret, and the same as RCON_SECRET for the website"
+            );
+        } else if self.secret.0.encode_utf16().count() < SHORT {
+            tracing::warn!(
+                "rcon.secret is shorter than {SHORT} signs: a long random one is better"
+            );
+        }
+    }
+}
+
+impl Default for RconCare {
+    fn default() -> Self {
+        Self::new(&Settings::default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::RconCare;
+    use crate::house::Settings;
+
+    fn care(settings: &[(&str, &str)]) -> RconCare {
+        let settings = settings.iter();
+        let settings: HashMap<String, String> = settings
+            .map(|&(name, value)| (name.to_owned(), value.to_owned()))
+            .collect();
+        RconCare::new(&Settings::new(settings))
+    }
+
+    #[test]
+    fn an_address_is_the_same_however_it_is_written() {
+        let care = care(&[("rcon.allowed", "10.0.0.1; ::1 ;localhost;;")]);
+        let listens = |address: &str| address.parse().is_ok_and(|it| care.listens_to(it));
+        assert!(listens("10.0.0.1"));
+        assert!(listens("0:0:0:0:0:0:0:1"));
+        assert!(!listens("127.0.0.1"));
+    }
+
+    #[test]
+    fn a_ceiling_that_makes_no_sense_is_the_usual_one() {
+        let usual = RconCare::default();
+        let odd = care(&[
+            ("rcon.grant.max_amount", "0"),
+            ("rcon.setrank.max_rank", "all"),
+            ("rcon.max_payload_bytes", "-1"),
+            ("rcon.mute.max_duration_seconds", "-1"),
+        ]);
+        assert_eq!(odd, usual);
+        assert_eq!(
+            care(&[("rcon.mute.max_duration_seconds", "0")]).longest_mute,
+            0
+        );
+    }
+
+    #[test]
+    fn what_is_switched_off_is_so_under_each_of_its_names() {
+        let care = care(&[("rcon.disabled_commands", " Set_Rank ,banuser;")]);
+        assert_eq!(care.disabled, ["setrank", "banuser"]);
+    }
+}

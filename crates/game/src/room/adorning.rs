@@ -7,7 +7,7 @@ use super::Room;
 use super::goal::Goal;
 use super::ledger::Entry;
 use super::packet as room_packet;
-use super::profile::Gender;
+use super::profile::{Gender, Introduction};
 use super::promising::PromiseWish;
 use super::visitor::{Client, VisitId};
 use crate::furniture::details::{
@@ -330,6 +330,29 @@ impl<C: Client> Room<C> {
         };
         visitor.profile.figure = figure;
         visitor.profile.gender = gender;
+        let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
+        self.tell(looks);
+    }
+
+    /// Something about somebody is different from now on, and everybody sees it.
+    pub(super) fn introduce(&mut self, visit: VisitId, news: Introduction) {
+        let Some(visitor) = self.visitors.iter_mut().find(|v| v.visit == visit) else {
+            return;
+        };
+        let profile = &mut visitor.profile;
+        profile.achievement_score = news.achievement_score.unwrap_or(profile.achievement_score);
+        let is_seen = news.motto.is_some() || news.figure.is_some();
+        for (known, new) in [
+            (&mut profile.motto, news.motto),
+            (&mut profile.figure, news.figure),
+        ] {
+            if let Some(new) = new {
+                *known = new;
+            }
+        }
+        if !is_seen {
+            return;
+        }
         let looks = room_packet::looks(&visitor.profile, visitor.unit.id());
         self.tell(looks);
     }

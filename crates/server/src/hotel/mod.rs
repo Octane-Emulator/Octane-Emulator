@@ -56,6 +56,7 @@ mod polls;
 mod prizes;
 mod promises;
 mod quests;
+mod rcon;
 mod reception;
 mod recycler;
 mod regime;
@@ -162,6 +163,8 @@ pub enum Message {
     Connection(ConnectionEvent),
     /// The reception has to know something, for a web page.
     Asked(Enquiry),
+    /// The hotel's website wants something done, and waits for an answer.
+    Ordered(Box<crate::rcon::Order>, crate::rcon::Waiting),
     /// It has been looked up where a way out leads that somebody has come to.
     LeadsOut {
         /// The visit they are on.
@@ -976,6 +979,7 @@ impl Hotel {
             Message::Learnt(id, subject, lesson) => self.learnt(id, subject, lesson, now),
             // Taken before it gets here.
             Message::Asked(enquiry) => self.asked_at_reception(enquiry, now),
+            Message::Ordered(order, by) => self.do_for_site(*order, by, now),
             Message::Close => {}
         }
     }

@@ -64,6 +64,7 @@ use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::quest::{self, Completion, Pursuit, Quest};
+use crate::rcon::records::RconRecords;
 use crate::reception::records::ReceptionRecords;
 use crate::recycler::{Exchange, Exchanged, Opened, Prize};
 use crate::room::estate::NewRoom;
@@ -135,6 +136,7 @@ pub trait Store:
     + ModerationRecords
     + HousekeepingRecords
     + ReceptionRecords
+    + RconRecords
     + Send
     + Sync
     + 'static

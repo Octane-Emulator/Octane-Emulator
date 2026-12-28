@@ -106,7 +106,8 @@ pub(crate) fn book_within(
                 (
                     name,
                     booking.user,
-                    booking.by,
+                    // Nobody is nobody.
+                    (booking.by > 0).then_some(booking.by),
                     booking.what,
                     &booking.reason,
                     booking.currency.get(),
