@@ -21,6 +21,8 @@ pub enum Verb {
     Credits,
     Dance,
     Diagonal,
+    DisableMassMentions,
+    DisableMentions,
     Disconnect,
     Duckets,
     EjectAll,
@@ -154,7 +156,7 @@ macro_rules! permitted {
 }
 
 /// Every instruction there is. Where a hotel uses a word twice, the later one has it.
-pub(super) static ALL: [Instruction; 105] = [
+pub(super) static ALL: [Instruction; 107] = [
     permitted!(
         GivePrefix,
         "cmd_give_prefix",
@@ -245,6 +247,18 @@ pub(super) static ALL: [Instruction; 105] = [
         "cmd_diagonal",
         "diagonal;disablediagonal;diagonally",
         "DiagonalCommand"
+    ),
+    permitted!(
+        DisableMassMentions,
+        "cmd_disablemassmentions",
+        "disablemassmentions;togglemassmentions",
+        "DisableMassMentionsCommand"
+    ),
+    permitted!(
+        DisableMentions,
+        "cmd_disablementions",
+        "disablementions;togglementions",
+        "DisableMentionsCommand"
     ),
     permitted!(
         Disconnect,

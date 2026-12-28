@@ -154,6 +154,41 @@ impl Hotel {
         );
     }
 
+    /// Has somebody told no more, or again, when they are named: at all, or only as one of many.
+    pub(super) fn shun_mentions(&mut self, by: &Typist, is_all: bool) {
+        let Some(guest) = self.guest_mut(by.id) else {
+            return;
+        };
+        let likes = &mut guest.account.preferences;
+        let shuns = if is_all {
+            &mut likes.shuns_mentions
+        } else {
+            &mut likes.shuns_crowds
+        };
+        *shuns = !*shuns;
+        let shuns = *shuns;
+        let (names, crowds) = (!likes.shuns_mentions, !likes.shuns_crowds);
+        let user = by.user;
+        self.desk.note(
+            key(user),
+            "whether they hear who names them",
+            move |store| store.hear_mentions(user, names, crowds),
+        );
+        let text = match (is_all, shuns) {
+            (true, false) => "@mention notifications are now ENABLED for you.",
+            (true, true) => {
+                "@mention notifications are now DISABLED for you. You will not receive direct or broadcast mentions."
+            }
+            (false, false) => {
+                "Broadcast mentions (@all / @friends / @room) are now ENABLED for you."
+            }
+            (false, true) => {
+                "Broadcast mentions (@all / @friends / @room) are now DISABLED for you. Direct @nick mentions still work."
+            }
+        };
+        self.notify(by.id, text.to_owned());
+    }
+
     /// Chooses a bubble for them, or the plain one.
     pub(super) fn colour_chat(&mut self, by: &Typist, typed: &Typed, now: Moment) {
         let bubble = match typed.argument(0) {

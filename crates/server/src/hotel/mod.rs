@@ -51,6 +51,7 @@ mod links;
 mod looks;
 mod market;
 mod member;
+mod mentions;
 mod moderation;
 mod money;
 mod music;
@@ -125,7 +126,7 @@ use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::link::{Granted, Networks};
 use crate::looks::figures::Figures;
 use crate::market::Shelf;
-use crate::moderation::Handbook;
+use crate::moderation::{Handbook, Ticket};
 use crate::music::Songs;
 use crate::navigator::{Directory, Results, Saved};
 use crate::pet::{Fauna, Whereabouts};
@@ -642,6 +643,8 @@ pub struct Hotel {
     connections: HashMap<i32, ConnectionId>,
     /// The same by their names, in small letters.
     names: HashMap<String, ConnectionId>,
+    /// When people have last named somebody.
+    callers: mentions::Callers,
     rooms: ShardPool<Room<Occupant>>,
     /// Whose visits there are, and to which room.
     visits: HashMap<VisitId, Visit>,
@@ -712,6 +715,12 @@ fn after(wait: Duration) -> Instant {
     now.checked_add(wait).unwrap_or(now)
 }
 
+/// Calls for help, to be found by their number.
+fn numbered(tickets: impl IntoIterator<Item = Ticket>) -> HashMap<i32, Ticket> {
+    let by_number = |ticket: Ticket| (ticket.id, ticket);
+    tickets.into_iter().map(by_number).collect()
+}
+
 impl Hotel {
     /// Opens a hotel that knows this much and takes in what is sent to `inbox`.
     ///
@@ -743,11 +752,7 @@ impl Hotel {
             rooms: ShardPool::spawn(ShardConfig::default())?,
             watch: Watch {
                 book: Handbook::new(knowledge.manual),
-                tickets: knowledge
-                    .tickets
-                    .into_iter()
-                    .map(|ticket| (ticket.id, ticket))
-                    .collect(),
+                tickets: numbered(knowledge.tickets),
                 ..Watch::default()
             },
             editor: Editor::new(&house.chat, knowledge.words, knowledge.bubbles),
@@ -794,6 +799,7 @@ impl Hotel {
             sessions: HashMap::new(),
             connections: HashMap::new(),
             names: HashMap::new(),
+            callers: mentions::Callers::default(),
             visits: HashMap::new(),
             open: HashMap::new(),
             openings: HashMap::new(),
@@ -1159,6 +1165,7 @@ impl Hotel {
             Request::Looks(request) => self.change_looks(id, request, now),
             Request::Naming(request) => self.name_anew(id, request, now),
             Request::Habbicon(request) => self.use_habbicons(id, request, now),
+            Request::Mention(request) => self.look_up_mentions(id, request, now),
             Request::Newcomer(request) => self.help_newcomer(id, request, now),
             Request::Profile(request) => self.look_at(id, request),
             Request::Finery(request) => self.dress_name(id, request),

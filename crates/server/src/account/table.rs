@@ -487,6 +487,8 @@ fn preferences(row: &mut Columns) -> Result<Preferences, StoreError> {
         blocks_alerts: row.flag("block_alerts")?,
         ignores_bots: row.flag("ignore_bots")?,
         ignores_pets: row.flag("ignore_pets")?,
+        shuns_mentions: !row.flag("mentions_enabled")?,
+        shuns_crowds: !row.flag("mass_mentions_enabled")?,
     })
 }
 

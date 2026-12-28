@@ -197,6 +197,8 @@ impl Hotel {
             Verb::StaffOnline => self.tell_staff(by, typed),
             Verb::AllowTrading => self.allow_trading(by, typed),
             Verb::BlockAlerts => self.block_alerts(by),
+            Verb::DisableMentions => self.shun_mentions(by, true),
+            Verb::DisableMassMentions => self.shun_mentions(by, false),
             Verb::ChatColour => self.colour_chat(by, typed, now),
             Verb::Alert => self.alert(by, typed),
             Verb::RoomAlert => self.alert_room(by, typed),

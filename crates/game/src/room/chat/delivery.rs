@@ -8,7 +8,7 @@ use crate::floor::{Direction, Position};
 use crate::room::profile::NameStyle;
 use crate::room::visitor::{Client, VisitId, Visitor};
 use crate::room::wired::{Cause, Event, Who};
-use crate::room::{Rights, Room, packet};
+use crate::room::{Entry, Rights, Room, packet};
 use crate::walking::Status;
 
 /// How many cycles somebody looks at whoever has said something. It is five seconds, and whoever speaks does so
@@ -121,6 +121,9 @@ impl<C: Client> Room<C> {
             stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
             return;
         }
+        if !is_whispered && line.text.contains('@') {
+            self.name_aloud(visit, line.text.clone());
+        }
         let is_heard = self.utter(visit, line, tent.as_ref());
         self.tell_replies();
         if is_heard {
@@ -128,6 +131,20 @@ impl<C: Client> Room<C> {
             self.command_pets(visit, &said);
             stirs.inspect(|&chosen| self.stir_talkers(visit, chosen));
         }
+    }
+
+    /// Has the hotel see whom a line names. Whoever is called what a bot or a pet here is, is not meant.
+    fn name_aloud(&mut self, visit: VisitId, text: String) {
+        let bots = self
+            .residents
+            .iter()
+            .map(|resident| resident.bot.name.clone());
+        let pets = self
+            .companions
+            .iter()
+            .map(|companion| companion.pet.name.clone());
+        let beasts = bots.chain(pets).collect();
+        self.ledger.enter(Entry::Called(visit, text, beasts));
     }
 
     /// Lets everybody hear a line who can. Says whether bots and pets may hear it as well.

@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1351 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1355 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1961,7 +1961,23 @@ they do not read. A word has 25 letters at most, and one's own is trimmed twice,
 | The words of a room, when its owner looks | in the order of a hash set | in the order of the database, and new ones last |
 | A word of which the 25th letter is half an emoji | has a question mark in its place when it is told | ends before it |
 
-Not here yet: mentions; the notice to staff that a
+### Naming somebody
+
+Whoever is named with an `@` in what is said aloud hears of it wherever they are, and finds it later in a list ([`mention/`](../crates/server/src/mention/mod.rs)).
+One of a few words names the room, all friends or everybody; the last two need a permission. The room says what has been said,
+since only it knows whether wired has kept it from the others, and which bots and pets have a name that is not a user's. The words
+are told to a client at the door, with how long texts may be.
+
+`golden/mentions.txt` holds 1,133 deeds of the emulator's own manager on a database: lines of all kinds, and looking at, reading and throwing away what
+came of them. The same on both structures of the database comes to the same, packet for packet.
+
+| | The emulator | Here |
+|---|---|---|
+| Who hears of a line that names more people than it may | the first of a map | those with the lowest numbers |
+| How soon somebody may name people again, when all of them are away | counts from before the database is asked | counts from its answer |
+| A name of a room or a line that is cut within an emoji | ends in a question mark | ends before it |
+
+Not here yet: the notice to staff that a
 reported word raises.
 
 ## Commands

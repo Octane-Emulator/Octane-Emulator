@@ -55,6 +55,11 @@ impl Hotel {
             Entry::Boarded(visit, item) => self.boarded(visit, item, now),
             Entry::Hopped(visit, item, kind) => self.hopped(visit, item, kind, now),
             Entry::TouchedPole(visit) => self.explain_pole(visit),
+            Entry::Called(visit, text, beasts) => {
+                if let Some(id) = self.visits.get(&visit).map(|visit| visit.id) {
+                    self.name_people(room, id, &text, &beasts, now);
+                }
+            }
             Entry::Dressed(visit, figure) => self.dressed(visit, figure),
             Entry::Feat(feat) => self.did(&feat),
             Entry::Strove(user, goal) => self.strive(user, goal, now),
@@ -249,6 +254,7 @@ pub(super) fn write_down(desk: &Desk, written: &mut Written, room: i32, entry: &
         | Entry::Boarded(..)
         | Entry::Hopped(..)
         | Entry::TouchedPole(_)
+        | Entry::Called(..)
         | Entry::Departed(_)
         | Entry::Plays(..)
         | Entry::Relinked(..)

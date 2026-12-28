@@ -305,6 +305,7 @@ impl Hotel {
             | Entry::Skated(..)
             | Entry::RentAsked(..)
             | Entry::TouchedPole(_)
+            | Entry::Called(..)
             | Entry::Departed(_)
             | Entry::Relinked(..)
             | Entry::Rights(..)

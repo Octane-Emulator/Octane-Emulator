@@ -62,6 +62,7 @@ use crate::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
     Recall, Search, Stats, Upshot,
 };
+use crate::mention::records::MentionRecords;
 use crate::moderation::records::ModerationRecords;
 use crate::music::{Pause, Song};
 use crate::naming::records::NamingRecords;
@@ -153,6 +154,7 @@ pub trait Store:
     + BountyRecords
     + EventRecords
     + WordRecords
+    + MentionRecords
     + RespectRecords
     + InsigniaRecords
     + FineryRecords

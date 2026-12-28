@@ -2331,3 +2331,21 @@ CREATE TABLE `users_habbicons` (
   CONSTRAINT `CONSTRAINT_1` CHECK (`state` in (1,2,3))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+
+CREATE TABLE `habbo_mentions` (
+  `id`               INT(11)       NOT NULL AUTO_INCREMENT,
+  `target_user_id`   INT(11)       NOT NULL,
+  `sender_user_id`   INT(11)       NOT NULL,
+  `sender_username`  VARCHAR(64)   NOT NULL DEFAULT '',
+  `room_id`          INT(11)       NOT NULL DEFAULT 0,
+  `room_name`        VARCHAR(64)   NOT NULL DEFAULT '',
+  `message`          VARCHAR(255)  NOT NULL DEFAULT '',
+  `mention_type`     TINYINT(1)    NOT NULL DEFAULT 0  COMMENT '0 = direct (@nick), 1 = broadcast (@all/@friends/@room)',
+  `timestamp`        INT(11)       NOT NULL DEFAULT 0,
+  `read`             TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_target_id`        (`target_user_id`, `id`),
+  KEY `idx_target_unread`    (`target_user_id`, `read`),
+  KEY `idx_target_timestamp` (`target_user_id`, `timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+

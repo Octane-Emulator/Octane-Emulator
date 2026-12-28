@@ -111,6 +111,8 @@ pub enum Entry {
     /// Somebody asked by [`Command::Identify`](super::Command::Identify) who goes by this number: it is this user, who
     /// looks like this.
     Identified(VisitId, i32, i32, String),
+    /// They have said this aloud, which has an `@` in it, in a room with bots and pets of these names.
+    Called(VisitId, String, Vec<String>),
     /// Somebody wants to respect somebody who is here too. It is answered with
     /// [`Command::Respected`](super::Command::Respected) if they may.
     Respects(VisitId, VisitId),

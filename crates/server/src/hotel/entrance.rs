@@ -150,6 +150,7 @@ impl Hotel {
             packet::availability(),
             packet::ping(),
             packet::notices(self.house.notices),
+            packet::customs(&self.house.customs, &self.house.mentions.words),
             account_packet::achievement_score(&account),
             crate::furniture::packet::mystery_colours(self.house.mystery_colours),
             moderation::packet::topics(&self.watch.book),

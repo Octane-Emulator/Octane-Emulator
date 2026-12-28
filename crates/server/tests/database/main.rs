@@ -39,6 +39,7 @@ mod letting;
 mod looks;
 mod mannequins;
 mod market;
+mod mentions;
 mod moderation;
 mod money;
 mod music;

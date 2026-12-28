@@ -36,6 +36,7 @@ use crate::guild::GuildCare;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
 use crate::looks::LooksCare;
 use crate::market::{CollectibleCare, MarketCare};
+use crate::mention::MentionCare;
 use crate::moderation::WatchCare;
 use crate::naming::NamingCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
@@ -209,6 +210,10 @@ pub struct House {
     pub naming: NamingCare,
     /// What is settled about people who are new.
     pub newcomers: NewcomerCare,
+    /// What is settled about naming people in what is said.
+    pub mentions: MentionCare,
+    /// What clients are told of how things are here when they come in.
+    pub customs: Customs,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
     /// How many people a roller takes along at a time.
@@ -323,6 +328,33 @@ pub struct House {
     pub reserved_tags: Vec<String>,
 }
 
+/// What clients are told of how things are here when they come in, beside the words of [`MentionCare`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Customs {
+    /// Where photos are found.
+    pub photos: String,
+    /// How long a line may be.
+    pub line: i32,
+    /// How long a motto.
+    pub motto: i32,
+    /// How long the name of a bot.
+    pub bot: i32,
+    /// And that of a pet.
+    pub pet: i32,
+}
+
+impl Customs {
+    fn read(settings: &Settings) -> Self {
+        Self {
+            photos: settings.text("camera.url", ""),
+            line: settings.number("hotel.chat.max.length", 100),
+            motto: settings.number("motto.max_length", 38),
+            bot: settings.number("hotel.bot.max.namelength", 15),
+            pet: settings.number("hotel.pets.name.length.max", 15),
+        }
+    }
+}
+
 fn estate(settings: &Settings) -> EstateCare {
     EstateCare {
         rooms: settings.number("hotel.users.max.rooms", 50),
@@ -375,6 +407,8 @@ impl House {
             profiles: ProfileCare::read(settings),
             naming: NamingCare::read(settings),
             newcomers: NewcomerCare::read(settings),
+            mentions: MentionCare::read(settings),
+            customs: Customs::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),

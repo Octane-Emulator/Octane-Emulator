@@ -187,6 +187,10 @@ pub struct Preferences {
     pub ignores_bots: bool,
     /// Whether they want to hear nothing of what pets say.
     pub ignores_pets: bool,
+    /// Whether they are not told when somebody names them in what is said.
+    pub shuns_mentions: bool,
+    /// Whether they are not told when that names many at once.
+    pub shuns_crowds: bool,
 }
 
 /// How loud things are, in percent.

@@ -71,6 +71,8 @@ mod looks_memory;
 mod market;
 mod market_memory;
 mod memory;
+mod mention_memory;
+mod mentions;
 mod moderation;
 mod moderation_memory;
 mod money;

@@ -320,7 +320,10 @@ mod tests {
             assert_eq!(database.password, "change-me");
             let settings = Settings::new(config.settings(HashMap::new()));
             assert_eq!(settings.bind(), Settings::default().bind());
-            let house = format!("{:#?}", House::new(&settings));
+            let mut house = House::new(&settings);
+            // A client is told no address unless one is set, whatever the camera makes of that.
+            house.customs.photos.clear();
+            let house = format!("{house:#?}");
             assert_eq!(house, format!("{:#?}", House::default()));
         }
     }
@@ -338,6 +341,7 @@ mod tests {
             include_str!("looks/mod.rs"),
             include_str!("naming/mod.rs"),
             include_str!("newcomer/mod.rs"),
+            include_str!("mention/mod.rs"),
             include_str!("profile/mod.rs"),
         ];
         let source: String = sources

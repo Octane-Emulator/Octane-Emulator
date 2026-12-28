@@ -29,6 +29,7 @@ use super::invitations::{self, InvitationRequest};
 use super::letters::{self, LetterRequest};
 use super::looks::{self, LooksRequest};
 use super::market::{self, MarketRequest};
+use super::mention::MentionRequest;
 use super::moderation::{self, ModerationRequest};
 use super::money::MoneyRequest;
 use super::music::MusicRequest;
@@ -241,6 +242,8 @@ pub enum Request {
     Newcomer(NewcomerRequest),
     /// Something about habbicons.
     Habbicon(HabbiconRequest),
+    /// Something about who has named somebody.
+    Mention(MentionRequest),
     /// Something about people.
     Profile(ProfileRequest),
     /// Something about badges.
@@ -503,6 +506,9 @@ fn in_a_room(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some(request) = NamingRequest::read(header, body)? {
         return Ok(Some(Request::Naming(request)));
+    }
+    if let Some(request) = MentionRequest::read(header, body)? {
+        return Ok(Some(Request::Mention(request)));
     }
     if let Some(request) = HabbiconRequest::read(header, body)? {
         return Ok(Some(Request::Habbicon(request)));

@@ -61,6 +61,7 @@ pub mod knowledge;
 pub mod link;
 pub mod looks;
 pub mod market;
+pub mod mention;
 pub mod moderation;
 pub mod music;
 pub mod naming;
