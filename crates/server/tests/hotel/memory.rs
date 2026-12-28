@@ -187,6 +187,8 @@ pub(crate) struct Tables {
     pub(crate) mysteries: Vec<(String, i32, i32)>,
     /// The songs there are.
     pub(crate) songs: Vec<Song>,
+    /// The competition between rooms.
+    pub(crate) contest: crate::contest_memory::Contests,
     /// Whose the songs are that people have made.
     pub(crate) own_songs: Vec<(i32, i32)>,
     /// How far each plant is.

@@ -10,6 +10,7 @@ mod cinema;
 mod club;
 mod collectibles;
 mod composer;
+mod contest;
 mod crafting;
 mod door;
 mod drawing;

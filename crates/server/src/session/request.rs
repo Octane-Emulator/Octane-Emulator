@@ -14,6 +14,7 @@ use super::cinema::{self, CinemaRequest};
 use super::club::{self, ClubRequest};
 use super::collectibles::{self, CollectibleRequest};
 use super::composer::{self, ComposerRequest};
+use super::contest;
 use super::door::DoorRequest;
 use super::drawing::{self, DrawingRequest};
 use super::earnings::{self, EarningsRequest};
@@ -61,6 +62,7 @@ use super::wheel::{self, WheelRequest};
 use super::wired::{self, WiredRequest};
 use super::words::WordRequest;
 use crate::chat::{Said, Tone};
+use crate::contest::Question;
 
 const USE_FLOOR_ITEM: Header = Header::new(99);
 const PONG_ASKED: Header = Header::new(295);
@@ -168,6 +170,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             cinema::pause_after(header),
             translation::pause_after(header),
             composer::pause_after(header),
+            contest::pause_after(header),
             earnings::pause_after(header),
             habbicon::pause_after(header),
             pets::pause_after(header),
@@ -200,6 +203,8 @@ pub enum Window {
     Arcade(ArcadeRequest),
     /// The songs somebody makes.
     Composer(ComposerRequest),
+    /// The competition between rooms.
+    Contest(Question),
     /// Something small that has little to do with the rest.
     Sundry(SundryRequest),
 }
@@ -223,6 +228,9 @@ impl Window {
         }
         if let Some(request) = ArcadeRequest::read(header, body)? {
             return Ok(Some(Self::Arcade(request)));
+        }
+        if let Some(question) = contest::read(header, body)? {
+            return Ok(Some(Self::Contest(question)));
         }
         if let Some(request) = ComposerRequest::read(header, body)? {
             return Ok(Some(Self::Composer(request)));

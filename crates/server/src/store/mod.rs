@@ -43,6 +43,7 @@ use crate::collectible::{
 use crate::command;
 use crate::commons::{NeighbourRoom, SharedValue};
 use crate::composer::records::ComposerRecords;
+use crate::contest::records::ContestRecords;
 use crate::craft::{Made, Making, Recipes};
 use crate::earnings::records::EarningsRecords;
 use crate::effect::{Gift as EffectGift, Given};
@@ -167,6 +168,7 @@ pub trait Store:
     + CalendarRecords
     + SundryRecords
     + ComposerRecords
+    + ContestRecords
     + RaidRecords
     + CinemaRecords
     + EarningsRecords

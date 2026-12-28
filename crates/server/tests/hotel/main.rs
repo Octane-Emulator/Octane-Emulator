@@ -33,6 +33,8 @@ mod commands;
 mod commons;
 mod composing;
 mod composing_memory;
+mod contest_memory;
+mod contests;
 mod cracking;
 mod crafting;
 mod deals;

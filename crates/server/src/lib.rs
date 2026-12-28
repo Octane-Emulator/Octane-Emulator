@@ -46,6 +46,7 @@ pub mod command;
 pub mod commons;
 pub mod composer;
 pub mod config;
+pub mod contest;
 pub mod craft;
 pub mod date;
 pub mod earnings;

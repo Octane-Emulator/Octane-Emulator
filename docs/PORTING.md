@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**590 of 719** headers a client may send are read.
+**598 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -35,7 +35,7 @@ for, such as wired, games and what happens by the clock.
 | trading | 9 | 9 |  |
 | gamecenter | 8 | 8 |  |
 | habbicons | 8 | 8 |  |
-| rooms/competition | 0 | 8 | CompetitionRoomsSearch, ForwardToACompetitionRoom, ForwardToASubmittableRoom, ForwardToRandomCompetitionRoom, GetIsUserPartOfCompetition, RoomCompetitionInit and 2 more |
+| rooms/competition | 8 | 8 |  |
 | catalog/catalogadmin/studio | 0 | 7 | CatalogStudioDocumentApply, CatalogStudioDocumentDryRun, CatalogStudioExport, CatalogStudioLoadHistory, CatalogStudioOpenSession, CatalogStudioUndo and 1 more |
 | communitygoals | 7 | 7 |  |
 | handshake | 5 | 7 | CompleteDiffieHandshake, InitDiffieHandshake |

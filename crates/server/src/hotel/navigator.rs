@@ -158,7 +158,7 @@ impl Hotel {
     }
 
     /// Somebody, as whoever looks for a room.
-    fn seeker(&self, guest: &Guest, now: Moment) -> Seeker {
+    pub(super) fn seeker(&self, guest: &Guest, now: Moment) -> Seeker {
         let is_at_home = |stay: &&Stay| stay.rights != Rights::None;
         Seeker {
             user: guest.account.id,

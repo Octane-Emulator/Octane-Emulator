@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1420 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1423 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1267,6 +1267,23 @@ written down in one transaction. A door that stays closed is answered as well, w
 
 In the old structure of the database nobody can have the same reward of a calendar twice, whatever the day, which is the same in the emulator. Not
 here yet: that somebody is in the builders' club is only written down. Nobody has tried it in a real client.
+
+### Competitions between rooms
+
+For a while people enter a room of theirs, and then others vote for the ones they visit ([`contest/`](../crates/server/src/contest/mod.rs)). What one
+asks of a room and when it runs is in `room_competitions`; nobody can set that from the hotel. `contest::answer` decides everything over the
+database, and `golden/contests.txt` holds 3,600 answers of the emulator's own handlers to it.
+
+What looks odd and is the emulator's: each page of the list has the rooms with the most votes first, but within a page the navigator puts the busiest
+first; somebody who may vote no more today can still be told that they may, with no votes left; the goal of a hall of fame sends the number of a user
+where a room's belongs, so a number that is no room in it is looked up as a user.
+
+| | The emulator | Here |
+|---|---|---|
+| Changes to a competition in the database | are seen within a minute | are seen at once |
+| Furniture in a room of theirs that nobody has opened | is not there, so that room is passed over when something is asked for | is there |
+
+Not here yet: nothing. Nobody has tried it in a real client.
 
 ### Making songs, and games played elsewhere
 

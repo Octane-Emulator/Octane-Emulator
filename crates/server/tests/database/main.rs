@@ -22,6 +22,7 @@ mod club;
 mod collectibles;
 mod collectibles_golden;
 mod composing;
+mod contests;
 mod cracking;
 mod crafting;
 mod drawing;

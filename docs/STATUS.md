@@ -12,14 +12,14 @@ a hotel to try things out in, and not one to open.
 
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
-| Requests of a client that are read | 590 | 719 | 82% |
+| Requests of a client that are read | 598 | 719 | 83% |
 | `:commands` | 111 | 145 | 77% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2546 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2549 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -64,6 +64,7 @@ There are 2546 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Wheel of fortune | spinning, buying spins, prizes, the last winners, changing what is on it | |
 | ✅ | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements, furniture, presents, pets, bots, copied rooms, places in guilds and the like, reading things again, housekeeping, typing commands, events, texts and icons for names, habbicons | |
 | ✅ | Habbicons | collecting, buying, claiming and liking them, holding them up, sending them to friends, and as prizes | what wired makes of them |
+| ✅ | Competitions between rooms | entering a room, voting for one you visit, the list of those taking part | |
 | ✅ | Making songs, the hub of games | buying, changing and removing songs of your own with their discs; hopping to any of the hotel's rooms | |
 | ✅ | Videos in a room, translations | putting a video on for the room, who watches; a line of chat translated by Google | |
 | ✅ | Raids | a room notices them, shows raiders out or bans them, keeps others out, tells the owner | |

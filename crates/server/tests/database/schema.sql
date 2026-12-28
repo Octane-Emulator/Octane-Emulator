@@ -897,6 +897,22 @@ CREATE TABLE `room_competition_entries` (
   UNIQUE KEY `competition_user` (`competition_id`,`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE `room_competitions` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `code` varchar(64) NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `name` varchar(128) NOT NULL DEFAULT '',
+  `required_furni` varchar(512) NOT NULL DEFAULT '',
+  `submit_ends` int(11) NOT NULL DEFAULT 0,
+  `submit_starts` int(11) NOT NULL DEFAULT 0,
+  `vote_ends` int(11) NOT NULL DEFAULT 0,
+  `vote_starts` int(11) NOT NULL DEFAULT 0,
+  `votes_per_user` int(11) NOT NULL DEFAULT 3,
+  `rooms_created_after` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE `room_competition_votes` (
   `competition_id` int(11) NOT NULL,
   `entry_id` int(11) NOT NULL,

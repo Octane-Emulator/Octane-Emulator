@@ -26,6 +26,7 @@ mod collectibles;
 mod command;
 mod commons;
 mod composer;
+mod contest;
 mod cracking;
 mod crafting;
 mod deals;
@@ -1222,6 +1223,7 @@ impl Hotel {
             Window::Translation(request) => self.attend_translation(id, request),
             Window::Arcade(request) => self.attend_arcade(id, request),
             Window::Composer(request) => self.attend_composer(id, request, now),
+            Window::Contest(question) => self.attend_contest(id, question, now),
             Window::Raid(request) => self.attend_raid(id, &request, now),
             Window::Sundry(request) => self.attend_sundry(id, request, now),
         }

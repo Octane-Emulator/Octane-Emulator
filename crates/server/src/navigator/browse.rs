@@ -203,7 +203,7 @@ fn finish(mut drafts: Vec<Draft>) -> Vec<Block> {
         .collect()
 }
 
-pub(super) const fn busiest(room: &Listing) -> (Reverse<i32>, i32) {
+pub(crate) const fn busiest(room: &Listing) -> (Reverse<i32>, i32) {
     (Reverse(room.people), room.id)
 }
 

@@ -14,6 +14,7 @@ mod personal;
 mod search;
 pub(crate) mod table;
 
+pub(crate) use browse::busiest;
 use browse::top;
 pub use browse::{Block, Browser, MOST_FOUND, More, Results, Shelf, browse};
 pub(crate) use personal::cut;
