@@ -69,6 +69,7 @@ mod quest_memory;
 mod quests;
 mod reception;
 mod reception_memory;
+mod recycler;
 mod regime;
 mod renting;
 mod rooms;

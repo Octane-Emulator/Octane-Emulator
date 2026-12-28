@@ -2007,3 +2007,15 @@ CREATE TABLE `users_recipes` (
   `recipe` int(11) NOT NULL,
   UNIQUE KEY `user_id` (`user_id`,`recipe`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `items_presents` (
+  `item_id` int(11) NOT NULL,
+  `base_item_reward` int(11) NOT NULL,
+  KEY `idx_items_presents_item_id` (`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;
+
+CREATE TABLE `recycler_prizes` (
+  `rarity` int(11) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `chat_style_id` int(11) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;

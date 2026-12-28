@@ -11,8 +11,16 @@ const COAT: ItemId = ItemId::new(5);
 
 /// The first user's, if nothing is changed about it.
 fn coat(rented_for: i32) -> Arrangement {
+    called("coat", rented_for)
+}
+
+/// The same with a name of its own.
+fn called(name: &str, rented_for: i32) -> Arrangement {
     let mut item = item("clothing", COAT, "");
     item.rented_for = rented_for;
+    let mut definition = (*item.definition).clone();
+    name.clone_into(&mut definition.name);
+    item.definition = definition.into();
     let coat = FloorItem {
         item,
         position: at(2, 1),
@@ -73,5 +81,28 @@ fn only_what_is_somebodys_own_for_good_is_used_up() {
         pages.take_all();
         room.apply(Command::UseUp(visit, COAT, End::Clothes));
         assert_eq!(entries(&pages), right, "{user} {rights:?} {rented_for}");
+    }
+}
+
+#[test]
+fn a_box_of_the_recycler_is_opened_like_a_gift() {
+    let opened = |pages: &Pages| {
+        let is_open = |entry: &Entry| matches!(entry, Entry::UsedUp(_, End::Prize, _));
+        pages
+            .take_all()
+            .iter()
+            .filter(|entry| is_open(entry))
+            .count()
+    };
+    for name in ["ecotron_box", "matic_box", "ECOTRON_BOX", "coat"] {
+        let (mut room, pages) = furnished(Settings::default(), called(name, -1));
+        let (visit, ear) = enter(&mut room, 1, Rights::Owner);
+        room.apply(Command::Unwrap(visit, COAT));
+        room.apply(Command::Unwrap(visit, COAT));
+        let is_box = name == "ecotron_box" || name == "matic_box";
+        assert_eq!(opened(&pages), usize::from(is_box), "{name}");
+        ear.take();
+        room.apply(Command::Spent(COAT, true));
+        assert_eq!(ear.take().is_empty(), !is_box, "{name}");
     }
 }

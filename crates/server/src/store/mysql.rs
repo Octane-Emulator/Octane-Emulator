@@ -45,6 +45,7 @@ use crate::prize::Present;
 use crate::promise::{Kept, Look, Seen, table as promises};
 use crate::purse::{Booked, Booking, Currency, Verdict, table as money};
 use crate::quest::{self, Completion, Pursuit, Quest, table as quests};
+use crate::recycler::{Exchange, Exchanged, Opened, Prize, table as recycling};
 use crate::room::estate::{NewRoom, table as estate};
 use crate::room::regime::{Named, table as regime};
 use crate::room::settings::table as settings;
@@ -608,6 +609,18 @@ impl Store for MySqlStore {
 
     fn recipes(&self) -> Result<Recipes, StoreError> {
         crafts::all(&mut self.database.conn()?)
+    }
+
+    fn recycler_prizes(&self) -> Result<Vec<(i32, Prize)>, StoreError> {
+        recycling::all(&mut self.database.conn()?)
+    }
+
+    fn recycle(&self, exchange: &Exchange) -> Result<Option<Exchanged>, StoreError> {
+        recycling::exchange(&mut self.database.conn()?, exchange)
+    }
+
+    fn open_box(&self, gift: i32, user: i32, now: i64) -> Result<Opened, StoreError> {
+        recycling::open(&mut self.database.conn()?, gift, user, now)
     }
 
     fn make(&self, making: &Making) -> Result<Made, StoreError> {

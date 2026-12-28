@@ -9,7 +9,7 @@ use super::pet::{Pet, PetEntry};
 use super::rights::{Licence, Rights};
 use super::visitor::{Client, VisitId};
 use crate::floor::Direction;
-use crate::furniture::{FloorItem, Item, ItemId};
+use crate::furniture::{FloorItem, Item, ItemId, packet};
 
 /// What somebody uses something up for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,6 +18,8 @@ pub enum End {
     Clothes,
     /// To have the pet that is in it, and call it something.
     Parcel(Box<Naming>),
+    /// To have what the recycler has put in it.
+    Prize,
 }
 
 /// What somebody calls the pet that is in a box.
@@ -72,7 +74,7 @@ impl<C: Client> Room<C> {
                 .enter(Entry::Objected(visit, Objection::MayNotRedeem));
             return;
         }
-        if item.rented_for >= 0 || self.is_going(id) {
+        if item.rented_for >= 0 && end != End::Prize || self.is_going(id) {
             return;
         }
         self.ledger
@@ -187,7 +189,13 @@ impl<C: Client> Room<C> {
         let known = self.spending.len();
         self.spending.retain(|&other| other != id);
         if is_gone && self.spending.len() < known {
-            self.do_away_with(id);
+            let item = self.ground.arrangement.item(id);
+            if item.is_some_and(|item| item.definition.is_recycler_box()) {
+                // Clients are told whose it was, unlike of anything else that is used up.
+                self.remove(id, packet::floor_item_removed);
+            } else {
+                self.do_away_with(id);
+            }
         }
     }
 }

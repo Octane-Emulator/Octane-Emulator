@@ -55,6 +55,7 @@ mod prizes;
 mod promises;
 mod quests;
 mod reception;
+mod recycler;
 mod regime;
 mod renting;
 mod rooms;
@@ -113,6 +114,7 @@ use crate::pet::{Fauna, Whereabouts};
 use crate::purse::Verdict;
 use crate::quest::Quests;
 use crate::reception::Enquiry;
+use crate::recycler::Prizes;
 use crate::room::door::PasswordTries;
 use crate::room::estate::Founding;
 use crate::room::line::Lines;
@@ -632,6 +634,10 @@ pub struct Hotel {
     clothing: Clothing,
     /// What can be made out of furniture.
     workshop: Workshop,
+    /// What there is to win from the recycler.
+    prizes: Prizes,
+    /// When who can use that again, in seconds since 1970.
+    recycles_at: HashMap<i32, i64>,
     /// Who was asked of late to join which group.
     throttle: Throttle,
     /// When a group was last given another badge, or, where that is said, a forum or none.
@@ -720,6 +726,8 @@ impl Hotel {
             tasks: knowledge.tasks,
             tracks: knowledge.tracks,
             workshop: Workshop::new(knowledge.recipes, &knowledge.catalogue),
+            prizes: Prizes::new(knowledge.prizes, &knowledge.catalogue),
+            recycles_at: HashMap::new(),
             catalogue: Arc::new(knowledge.catalogue),
             songs: Arc::new(knowledge.songs),
             playlists: Arc::default(),

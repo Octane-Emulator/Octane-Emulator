@@ -51,6 +51,7 @@ use polaris_server::prize::Present;
 use polaris_server::promise::{Kept, Look, Seen};
 use polaris_server::purse::{Booked, Booking, Currency, Verdict};
 use polaris_server::quest::{self, Completion, Pursuit, Quest};
+use polaris_server::recycler::{Exchange, Exchanged, Opened, Prize};
 use polaris_server::room::estate::NewRoom;
 use polaris_server::room::regime::Named;
 use polaris_server::room::{Access, RoomRecord, Standing, Surface};
@@ -184,6 +185,9 @@ pub(crate) struct Tables {
     pub(crate) clothing: Vec<Cloth>,
     /// What can be made out of furniture.
     pub(crate) recipes: Recipes,
+    /// What there is to win from the recycler, and what is in which box of it.
+    pub(crate) prizes: Vec<(i32, Prize)>,
+    pub(crate) boxed: HashMap<i32, i32>,
     /// Which recipes people have found out, each with whom.
     pub(crate) found: Vec<(i32, i32)>,
     /// Who has had which of it put in their wardrobe.
@@ -1543,6 +1547,54 @@ impl Store for Memory {
 
     fn recipes(&self) -> Result<Recipes, StoreError> {
         Ok(self.tables()?.recipes.clone())
+    }
+
+    fn recycler_prizes(&self) -> Result<Vec<(i32, Prize)>, StoreError> {
+        Ok(self.tables()?.prizes.clone())
+    }
+
+    fn recycle(&self, exchange: &Exchange) -> Result<Option<Exchanged>, StoreError> {
+        let mut tables = self.tables()?;
+        let user = exchange.user;
+        let is_theirs = |id| tables.furniture.get(id).is_some_and(|i| i.owner == user);
+        if !exchange.spent.iter().all(is_theirs) {
+            return Ok(None);
+        }
+        let mut paid = None;
+        if let Some(booking) = &exchange.booking {
+            let Verdict::Done(lines) = tables.book_money(std::slice::from_ref(booking)) else {
+                return Ok(None);
+            };
+            paid = lines.into_iter().next();
+        }
+        for item in &exchange.spent {
+            tables.furniture.remove(item);
+        }
+        let mut item = sample::stored(5000, user);
+        item.article = exchange.gives;
+        item.state.clone_from(&exchange.day);
+        tables.boxed.insert(5000, exchange.prize.number());
+        tables.furniture.insert(5000, item.clone());
+        let gives = vec![item];
+        Ok(Some(Exchanged { gives, paid }))
+    }
+
+    fn open_box(&self, gift: i32, user: i32, _: i64) -> Result<Opened, StoreError> {
+        let mut tables = self.tables()?;
+        let prize = tables.boxed.remove(&gift).and_then(Prize::in_box);
+        if tables.furniture.remove(&gift).is_none() {
+            return Ok(Opened::Shut);
+        }
+        Ok(match prize {
+            None => Opened::Empty,
+            Some(Prize::Bubble(bubble)) => Opened::Bubble(bubble, true),
+            Some(Prize::Furniture(article)) => {
+                let mut item = sample::stored(6000, user);
+                item.article = article;
+                tables.furniture.insert(6000, item.clone());
+                Opened::Furniture(vec![item])
+            }
+        })
     }
 
     fn make(&self, making: &Making) -> Result<Made, StoreError> {

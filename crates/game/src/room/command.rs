@@ -138,6 +138,8 @@ pub enum Command<C> {
     Hear(VisitId, Box<Ears>),
     /// The hotel has something to tell somebody, to be shown to them alone in a bubble of their own.
     Notify(VisitId, String),
+    /// The same, in a bubble that looks like this.
+    NotifyIn(VisitId, String, i32),
     /// Somebody puts something of theirs in the room. The [`Ledger`](super::Ledger) says what became
     /// of it, unless the room is gone before it could be put there.
     Place(VisitId, Box<Item>, Placement),

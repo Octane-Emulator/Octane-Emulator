@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 841 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 842 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1117 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1131 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -627,9 +627,8 @@ somebody has changes only when it says so. The number of a limited copy is taken
 comes of it. What somebody who buys something is told is held to the emulator's own packets.
 
 Not here yet: clothes that are worn at once, icons of
-one's own and boxes that belong to somebody's web API, all of which are refused; how a member of the
-builders' club stands, which follows their index; and
-what the recycler is told after `:update_catalogue`.
+one's own and boxes that belong to somebody's web API, all of which are refused; and how a member of the
+builders' club stands, which follows their index.
 
 ## The club and vouchers
 
@@ -683,7 +682,7 @@ number negated for the client, until it is put down.
 | What is in a gift, and its box | are saved one by one, so both or neither may be left | change hands in one transaction |
 | A gift whose number of things cannot be read | fails when it is opened, and is stuck after that | is not opened, and can be picked up |
 
-Not here yet: boxes of the recycler, which open by the same request; gifts from
+Not here yet: gifts from
 the commands and from outside the hotel; what `gifts` cannot hold because it is not in the hotel at all, which is
 furniture of a guild and the builders' club.
 
@@ -752,6 +751,29 @@ a recipe counts once; and the same thing laid down twice counts twice while it i
 What comes of what, and the packets, are held to the emulator's own classes, over its own 246 recipes. The rest was read from the Java and tested over a real connection and in both structures of the database.
 
 Not here yet: giving somebody a recipe from the hotel's website. Nobody has tried it in a real client.
+
+## The recycler
+
+People give so many things at once and get a box for them, in which a prize is already. [`recycler/`](../crates/server/src/recycler/mod.rs) has the prizes and draws them, and
+[`hotel/recycler.rs`](../crates/server/src/hotel/recycler.rs) is what is done with it. How good a prize is, is drawn first: the best level is tried first, each with a chance of its own, and what is on none of
+them is of level 1. Of that level any prize is as likely as another. It is furniture, or a bubble to talk in, which the box has below zero. Nobody gets a bubble they have.
+
+What they give, what they pay and the box are one transaction, and so are what is in a box, the box and the bubble when it is opened. That is asked for by the same request as opening a gift, by its owner, where they
+have rights. The room keeps the box where it is until the database has done it.
+
+What looks odd and is the emulator's: a level that has no prizes makes the exchange fail when it is drawn, so its chance has to be 0; how rare level 1 is, is told and never used;
+`hotel.ecotron.enabled` is only for the pages in the shop, and `hotel.catalog.recycler.enabled` for whether it takes anything.
+
+| | The emulator | Here |
+|---|---|---|
+| When a prize is drawn | after they have paid, who get it back if there is none | before anything is taken |
+| Until when somebody waits | is counted from when it is done | is counted from when they ask, and not at all if nothing comes of it |
+| A bubble that cannot be written down | is lost with its box | stays in it |
+| The box of a hotel | is looked for when it opens | is looked for each time |
+
+What is drawn and all packets are held to the emulator's own classes. The rest was read from the Java and tested over a real connection and in both structures of the database.
+
+Not here yet: a chest of wired that is given gives back what it holds. Nobody has tried it in a real client.
 
 ## Rooms for sale
 
@@ -884,7 +906,7 @@ hotel has no such achievement, or has it switched off, nothing happens.
 The packets are held to the emulator's own classes, those of talents and statues as well. The rest was read from the Java and tested.
 
 Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, picks of the staff,
-the filter of a room, respect between people, monster plants, the recycler, guides and
+the filter of a room, respect between people, monster plants, guides and
 their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
 
@@ -1078,8 +1100,7 @@ long it is, and then sends home whoever is below `hotel.maintenance.min_rank`; t
 Compared with the emulator's own classes: every packet of it, with 176 answers. What each action decides, and in which order, was
 read from the emulator and is held by the tests over a real connection. It was not compared by running both.
 
-Not here yet: taking away a picture of somebody's profile, which is refused as if there were none; the packets of the
-recycler that goes with a new rank; and RCON.
+Not here yet: taking away a picture of somebody's profile, which is refused as if there were none; and RCON.
 
 ## The database of a hotel that already exists
 

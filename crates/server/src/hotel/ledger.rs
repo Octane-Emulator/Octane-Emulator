@@ -87,6 +87,7 @@ impl Hotel {
             Entry::WayOut(visit, room) => self.way_out(visit, room, now),
             Entry::Endowed(visit, endowment) => self.endow(visit, endowment, now),
             Entry::Broken(broken) => self.broken(room, broken),
+            Entry::UsedUp(_, End::Prize, item) => self.open_box(room, &item, now),
             Entry::UsedUp(visit, End::Clothes, item) => self.redeem_clothing(visit, &item),
             Entry::UsedUp(visit, End::Parcel(naming), item) => {
                 self.open_parcel(visit, *naming, &item, now);

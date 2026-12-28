@@ -58,7 +58,18 @@ pub struct Definition {
     pub drawing: Drawing,
 }
 
+/// What the box is called that the recycler gives.
+pub const RECYCLER_BOX: &str = "ecotron_box";
+/// What the newer one is called.
+pub const MYSTERY_BOX: &str = "matic_box";
+
 impl Definition {
+    /// Whether it is a box of the recycler, of which something comes when somebody opens it.
+    #[must_use]
+    pub fn is_recycler_box(&self) -> bool {
+        self.name == RECYCLER_BOX || self.name == MYSTERY_BOX
+    }
+
     /// What people read for it.
     #[must_use]
     pub fn title(&self) -> &str {

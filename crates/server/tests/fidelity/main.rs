@@ -40,6 +40,7 @@ mod notes;
 mod pets;
 mod promises;
 mod quests;
+mod recycler;
 mod regime;
 mod settings;
 mod talents;

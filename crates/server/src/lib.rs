@@ -64,6 +64,7 @@ pub mod promise;
 pub mod purse;
 pub mod quest;
 pub mod reception;
+pub mod recycler;
 pub mod room;
 #[doc(hidden)]
 pub mod sample;

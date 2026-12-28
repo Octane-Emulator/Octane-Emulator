@@ -634,7 +634,7 @@ impl Hotel {
             if let Some(article) = self.catalogue.article(first.definition.id) {
                 self.tell(id, furniture_packet::item_changed(first, article));
             }
-            self.tell(id, furniture_packet::unwrapped(first));
+            self.tell(id, furniture_packet::unwrapped(first, None));
         }
         let Some((currency, amount)) = money else {
             return;

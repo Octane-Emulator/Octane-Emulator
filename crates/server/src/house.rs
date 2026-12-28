@@ -39,6 +39,7 @@ use crate::pet::PetCare;
 use crate::purse::{Currency, MoneyCare, Payout, Source};
 use crate::reception::ReceptionCare;
 use crate::reception::care::Secret;
+use crate::recycler::RecyclerCare;
 use crate::room::estate::EstateCare;
 use crate::shop::{Discount, ShopCare};
 use crate::trade::TradeCare;
@@ -273,6 +274,8 @@ pub struct House {
     pub money: MoneyCare,
     /// How its shop is run.
     pub shop: ShopCare,
+    /// How the recycler is run.
+    pub recycler: RecyclerCare,
     /// How groups are gone about.
     pub guilds: GuildCare,
     /// How it is looked after.
@@ -316,6 +319,7 @@ impl House {
             has_talents: settings.flag("hotel.talenttrack.enabled", false),
             trading_is_earned: trading_is_earned(settings),
             shop: shop(settings),
+            recycler: recycler(settings),
             guilds: guilds(settings),
             watch: watch(settings),
             club: club(settings),
@@ -603,6 +607,21 @@ fn talkers(settings: &Settings) -> BTreeMap<String, TalkManner> {
         (manner.lines > 0).then(|| (name.to_owned(), manner))
     });
     talkers.collect()
+}
+
+fn recycler(settings: &Settings) -> RecyclerCare {
+    let chances = settings.named("hotel.ecotron.rarity.chance.");
+    let chances = chances.filter_map(|(level, setting)| {
+        let level = level.parse().ok()?;
+        Some((level, settings.number(setting, 0)))
+    });
+    RecyclerCare::new(
+        settings.flag("hotel.catalog.recycler.enabled", false),
+        &settings.text("hotel.ecotron.box", ""),
+        settings.number("recycler.ducket_cost", 0),
+        settings.number("recycler.timeout_seconds", 0),
+        chances.collect(),
+    )
 }
 
 fn traps(settings: &Settings) -> BTreeMap<String, u32> {

@@ -33,7 +33,7 @@ mod totem;
 
 pub use arrangement::Arrangement;
 pub use crest::{Crest, CrestLook};
-pub use definition::{Definition, Mount};
+pub use definition::{Definition, MYSTERY_BOX, Mount, RECYCLER_BOX};
 pub use dial::Dial;
 pub use dimmer::{Light, Lights};
 pub use facing::{Drawing, Facings};

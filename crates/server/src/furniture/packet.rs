@@ -89,12 +89,12 @@ pub fn item_removed(shown_id: i32) -> Result<Packet, WriteError> {
     Packet::seal(packet)
 }
 
-/// Somebody has opened a gift, and this was in it.
+/// Somebody has opened a gift, and this was in it; or a box of the recycler on which this is written.
 ///
 /// # Errors
 ///
 /// [`WriteError`] when it is called more than fits in a packet.
-pub fn unwrapped(item: &Item) -> Result<Packet, WriteError> {
+pub fn unwrapped(item: &Item, recycled: Option<&str>) -> Result<Packet, WriteError> {
     let definition = &item.definition;
     let mount = match definition.mount {
         Mount::Floor => "s",
@@ -107,8 +107,8 @@ pub fn unwrapped(item: &Item) -> Result<Packet, WriteError> {
     packet.write_i32(item.id.get());
     packet.write_string(mount)?;
     // Whether it comes from the recycler.
-    packet.write_bool(false);
-    packet.write_string("")?;
+    packet.write_bool(recycled.is_some());
+    packet.write_string(recycled.unwrap_or(""))?;
     Packet::seal(packet)
 }
 

@@ -17,6 +17,7 @@ use crate::music::Songs;
 use crate::navigator::Directory;
 use crate::pet::Fauna;
 use crate::quest::Quests;
+use crate::recycler::Prize;
 use crate::shop::Assortment;
 use crate::store::{Store, StoreError};
 use crate::talent::StoredLevel;
@@ -34,6 +35,8 @@ pub struct Knowledge {
     pub clothing: Clothing,
     /// What can be made out of furniture.
     pub recipes: Recipes,
+    /// What there is to win from the recycler, each with its level.
+    pub prizes: Vec<(i32, Prize)>,
     /// What there is to achieve.
     pub achievements: Achievements,
     /// What people become by that.
@@ -80,6 +83,7 @@ impl Knowledge {
             songs: store.songs()?.into_iter().collect(),
             clothing: store.clothing()?.into_iter().collect(),
             recipes: store.recipes()?,
+            prizes: store.recycler_prizes()?,
             achievements: store.achievements()?.into_iter().collect(),
             talents: store.talents()?,
             quests: store.quests()?.into_iter().collect(),
@@ -117,7 +121,7 @@ pub enum Subject {
     Fauna,
     /// How it sorts its rooms.
     Directory,
-    /// What is in its shop, and what can be made out of furniture.
+    /// What is in its shop, what can be made out of furniture and what there is to win from the recycler.
     Assortment,
     /// What the badges of groups can be made of.
     GuildParts,
@@ -125,6 +129,17 @@ pub enum Subject {
     Achievements,
     /// The reward tracks.
     Tracks,
+}
+
+/// What is in its shop and what goes with that.
+#[derive(Debug, Clone)]
+pub struct Stock {
+    /// What is in its shop.
+    pub assortment: Assortment,
+    /// What can be made out of furniture.
+    pub recipes: Recipes,
+    /// What there is to win from the recycler, each with its level.
+    pub prizes: Vec<(i32, Prize)>,
 }
 
 /// What came of reading it again.
@@ -144,8 +159,8 @@ pub enum Lesson {
     Fauna(Fauna),
     /// How it sorts its rooms.
     Directory(Directory),
-    /// What is in its shop, and what can be made out of furniture.
-    Assortment(Box<(Assortment, Recipes)>),
+    /// What is in its shop and what goes with that.
+    Assortment(Box<Stock>),
     /// What the badges of groups can be made of.
     GuildParts(Parts),
     /// What there is to achieve, and what people become by that.
@@ -175,9 +190,11 @@ impl Subject {
                 Lesson::Achievements(achievements, store.talents()?)
             }
             Self::Tracks => Lesson::Tracks(store.tracks()?),
-            Self::Assortment => {
-                Lesson::Assortment(Box::new((store.assortment()?, store.recipes()?)))
-            }
+            Self::Assortment => Lesson::Assortment(Box::new(Stock {
+                assortment: store.assortment()?,
+                recipes: store.recipes()?,
+                prizes: store.recycler_prizes()?,
+            })),
         })
     }
 }

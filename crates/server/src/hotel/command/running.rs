@@ -9,11 +9,12 @@ use polaris_net::ConnectionId;
 use super::{Hotel, Moment, Outcome, Typist, key, number};
 use crate::account::packet::permissions;
 use crate::command::{Closing, Typed, Vocabulary, packet};
-use crate::craft::{Recipes, Workshop};
+use crate::craft::Workshop;
 use crate::hotel::Message;
-use crate::knowledge::{Lesson, Subject};
+use crate::knowledge::{Lesson, Stock, Subject};
 use crate::market;
-use crate::shop::{Assortment, Shop, packet as shop};
+use crate::recycler::Prizes;
+use crate::shop::{Shop, packet as shop};
 use crate::store::StoreError;
 use crate::talent::Talents;
 
@@ -230,15 +231,17 @@ impl Hotel {
             shop::discount(care),
             market::packet::settings(&self.house.market),
             shop::gifts(&self.shop, care),
+            self.recycler_prizes(),
         ] {
             self.tell_each(self.everybody(), &packet);
         }
     }
 
     /// The shop has something else from now on, and other things can be made.
-    fn stock_with(&mut self, (assortment, recipes): (Assortment, Recipes)) {
-        self.shop = Shop::new(assortment, &self.catalogue, &self.house.shop);
-        self.workshop = Workshop::new(recipes, &self.catalogue);
+    fn stock_with(&mut self, stock: Stock) {
+        self.shop = Shop::new(stock.assortment, &self.catalogue, &self.house.shop);
+        self.workshop = Workshop::new(stock.recipes, &self.catalogue);
+        self.prizes = Prizes::new(stock.prizes, &self.catalogue);
         self.announce_shop();
     }
 

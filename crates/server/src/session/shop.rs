@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use polaris_protocol::{Header, PacketReader, ReadError};
 
+use super::recycler::RecyclerRequest;
+
 const DISCOUNT: Header = Header::new(223);
 const OPEN: Header = Header::new(412);
 const GIFTS: Header = Header::new(418);
@@ -44,6 +46,8 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
 /// Something a client wants of the shop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShopRequest {
+    /// Something of the recycler, which has pages in it.
+    Recycler(RecyclerRequest),
     /// Every page there is, in the shop of this name.
     Index(String),
     /// A page.
@@ -135,6 +139,9 @@ impl ShopRequest {
         header: Header,
         body: &mut PacketReader<'_>,
     ) -> Result<Option<Self>, ReadError> {
+        if let Some(request) = RecyclerRequest::read(header, body)? {
+            return Ok(Some(Self::Recycler(request)));
+        }
         Ok(Some(match header {
             INDEX => Self::Index(body.read_string()?.into_owned()),
             OPEN => Self::Open {

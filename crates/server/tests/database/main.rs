@@ -41,6 +41,7 @@ mod plants;
 mod promises;
 mod quests;
 mod reception;
+mod recycler;
 mod regime;
 mod renting;
 mod settings;

@@ -7,7 +7,7 @@ A header that is read here is not always a feature that is finished: what a subj
 under "Not here yet" in [ARCHITECTURE.md](ARCHITECTURE.md). Nor does this count what no client asks
 for, such as wired, games and what happens by the clock.
 
-**389 of 719** headers a client may send are read.
+**392 of 719** headers a client may send are read.
 
 | Subject | Read | Of | Still to do |
 |---|---:|---:|---|
@@ -47,7 +47,7 @@ for, such as wired, games and what happens by the clock.
 | crafting | 5 | 5 |  |
 | rooms/items/jukebox | 5 | 5 |  |
 | wheel | 0 | 5 | WheelAdminGetPrizes, WheelAdminSavePrizes, WheelBuySpin, WheelOpen, WheelSpin |
-| catalog/recycler | 1 | 4 | Recycle, ReloadRecycler, RequestRecyclerLogic |
+| catalog/recycler | 4 | 4 |  |
 | helper | 4 | 4 |  |
 | mentions | 0 | 4 | DeleteMention, MarkMentionsRead, RequestMentions, RequestMentionsPage |
 | rooms/promotions | 0 | 4 | BuyRoomPromotion, CancelRoomPromotion, RequestPromotionRooms, UpdateRoomPromotion |

@@ -384,6 +384,7 @@ impl Hotel {
         self.tell(id, shop::discount(care));
         self.tell(id, market::packet::settings(&self.house.market));
         self.tell(id, shop::gifts(&self.shop, care));
+        self.tell(id, self.recycler_prizes());
         let told = self
             .texts
             .say("commands.generic.cmd_give_rank.new_rank", "");

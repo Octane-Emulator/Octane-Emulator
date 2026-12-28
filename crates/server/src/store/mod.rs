@@ -60,6 +60,7 @@ use crate::promise::{Kept, Look, Seen};
 use crate::purse::{Booked, Booking, Currency, Verdict};
 use crate::quest::{self, Completion, Pursuit, Quest};
 use crate::reception::records::ReceptionRecords;
+use crate::recycler::{Exchange, Exchanged, Opened, Prize};
 use crate::room::estate::NewRoom;
 use crate::room::regime::Named;
 use crate::room::{RoomRecord, Standing, Surface};
@@ -873,6 +874,27 @@ pub trait Store:
     ///
     /// [`StoreError`] when the database cannot say.
     fn recipes(&self) -> Result<Recipes, StoreError>;
+
+    /// What there is to win from the recycler, each with its level.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn recycler_prizes(&self) -> Result<Vec<(i32, Prize)>, StoreError>;
+
+    /// Takes what somebody gives the recycler and gives them a box for it, or nothing of it. `None` when they do not have it.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn recycle(&self, exchange: &Exchange) -> Result<Option<Exchanged>, StoreError>;
+
+    /// Opens a box of the recycler that is somebody's.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when it is not done.
+    fn open_box(&self, gift: i32, user: i32, now: i64) -> Result<Opened, StoreError>;
 
     /// Uses up what something is made of and gives somebody what comes of it, or nothing of it.
     ///
