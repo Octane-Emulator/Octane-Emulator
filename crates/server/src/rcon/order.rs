@@ -7,7 +7,9 @@ use serde_json::Value;
 use super::care::plain;
 use super::data::Data;
 use super::gift::{self, Gift};
-use super::{RconCare, Reply};
+use super::reading::Reading;
+use super::{Errand, RconCare, Reply};
+use crate::knowledge::Subject;
 use crate::moderation::records::Reach;
 use crate::navigator::trim;
 use crate::purse::{Booking, Currency, Name};
@@ -19,6 +21,17 @@ const LONG: usize = 4096;
 /// Something for the hotel to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Order {
+    /// Read something again.
+    ReadAgain(Reading),
+    /// Do something the staff do from their own window.
+    KeepHouse(Errand),
+    /// Have somebody type a command.
+    Type {
+        /// Who.
+        user: i32,
+        /// What, with the colon in front.
+        line: String,
+    },
     /// Tell somebody something.
     Alert {
         /// Whom.
@@ -434,6 +447,18 @@ fn say(data: &mut Data<'_>) -> Result<Order, Reply> {
     })
 }
 
+fn type_line(data: &mut Data<'_>, care: &RconCare) -> Result<Order, Reply> {
+    let user = data.user();
+    let line = data.words("command", 512, "invalid command");
+    data.verdict()?;
+    let line = trim(&line);
+    if !line.starts_with(':') || line.encode_utf16().count() > care.typing.longest {
+        return Err(Reply::refused("invalid command"));
+    }
+    let line = line.to_owned();
+    Ok(Order::Type { user, line })
+}
+
 fn silence(data: &mut Data<'_>, care: &RconCare) -> Result<Order, Reply> {
     let user = data.user();
     let seconds = data.number("duration", 0);
@@ -577,7 +602,19 @@ fn in_room(data: &mut Data<'_>) -> Result<(i32, i32), Reply> {
 
 /// What only says a little.
 fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
+    let read_again = |subject| Ok(Order::ReadAgain(Reading::unasked(subject)));
     let order = match key {
+        "updatecatalog" => read_again(Subject::Assortment),
+        "updateitems" => read_again(Subject::Furniture),
+        "updatesoundboard" => read_again(Subject::Pads),
+        "updatewheel" => read_again(Subject::Wheel),
+        "updatewordfilter" => read_again(Subject::Words),
+        "reloadcontent" => {
+            let what = data.words("target", usize::MAX, "target is required");
+            let named = data.verdict().and_then(|()| Reading::named(&what));
+            named.map(Order::ReadAgain)
+        }
+        "housekeeping" => Errand::read(data).map(Order::KeepHouse),
         "alertuser" => {
             let user = data.user();
             let text = data.words("message", LONG, "invalid message");
@@ -660,13 +697,14 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
 
 impl Order {
     /// Every name of something the hotel can be asked to do.
-    pub const KEYS: [&'static str; 53] = [
+    pub const KEYS: [&'static str; 61] = [
         "alertuser",
         "banuser",
         "changeroomowner",
         "changeusername",
         "disconnect",
         "epicpopup",
+        "executecommand",
         "forwarduser",
         "friendrequest",
         "giveachievement",
@@ -696,6 +734,7 @@ impl Order {
         "giveuserclothing",
         "givewheelspins",
         "hotelalert",
+        "housekeeping",
         "ignoreuser",
         "imagealertuser",
         "imagehotelalert",
@@ -703,6 +742,7 @@ impl Order {
         "modticket",
         "muteuser",
         "progressachievement",
+        "reloadcontent",
         "sendgift",
         "sendroombundle",
         "setmotto",
@@ -713,7 +753,12 @@ impl Order {
         "takepoints",
         "talkuser",
         "unbanuser",
+        "updatecatalog",
+        "updateitems",
+        "updatesoundboard",
         "updateuser",
+        "updatewheel",
+        "updatewordfilter",
     ];
 
     /// What this is that is asked, with what comes with it.
@@ -744,6 +789,7 @@ impl Order {
             }
             "epicpopup" => popup(data, care),
             "talkuser" => say(data),
+            "executecommand" => type_line(data, care),
             "givecredits" => pay(data, Sort::Credits, false, care),
             "givepixels" => pay(data, Sort::Pixels, false, care),
             "givepoints" => pay(data, Sort::Points, false, care),

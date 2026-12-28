@@ -217,7 +217,7 @@ pub trait HousekeepingRecords {
     /// # Errors
     ///
     /// [`StoreError`] when the database does not take it.
-    fn drop_note(&self, note: i32, user: i32, by: i32) -> Result<bool, StoreError>;
+    fn drop_note(&self, note: i32, user: i32, by: Option<i32>) -> Result<bool, StoreError>;
 
     /// Has a word be read as another.
     ///

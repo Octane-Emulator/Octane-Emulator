@@ -6,6 +6,7 @@ use polaris_net::ConnectionId;
 use polaris_protocol::{Packet, WriteError};
 
 use super::super::{Hotel, Moment};
+use crate::command::Typed;
 use crate::command::packet::{alert, forward, hotel_alert};
 use crate::rcon::order::{Bubble, Whom};
 use crate::rcon::{Order, Outcome, Reply, packet};
@@ -23,6 +24,28 @@ impl Hotel {
         };
         self.tell(id, alert(text));
         Reply::done()
+    }
+
+    /// Has somebody type a command. They have to be in a room, and hear nothing of it if they may not.
+    pub(super) fn type_for_site(&mut self, user: i32, line: &str, now: Moment) -> Reply {
+        let Some(typed) = Typed::read(line) else {
+            return Reply::refused("invalid command");
+        };
+        let instruction = self.vocabulary.meaning(typed.word());
+        let permission = instruction.and_then(|it| it.permission);
+        if !(self.house.rcon.typing).allows(permission.unwrap_or(typed.word())) {
+            return Reply::refused("command not allowed");
+        }
+        let Some(id) = self.here(user) else {
+            return Reply::new(Outcome::NoUser, "");
+        };
+        let is_done = instruction
+            .is_some_and(|instruction| self.carry_out_for_site(id, instruction, &typed, now));
+        if is_done {
+            Reply::done()
+        } else {
+            Reply::refused("command failed")
+        }
     }
 
     /// Those of these who want to hear what the hotel has to say.

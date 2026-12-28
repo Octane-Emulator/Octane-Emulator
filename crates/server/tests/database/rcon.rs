@@ -125,6 +125,28 @@ async fn compare(hotel: &Fixture, looks: &[String], expected: &BTreeMap<usize, S
     }
 }
 
+/// An answer without what differs from one time to the next: passwords, moments and how long the hotel is open.
+fn plain(answer: &str) -> String {
+    let mut answer = answer.to_owned();
+    for (name, sign) in [
+        ("password\\\":\\\"", "P"),
+        ("countdown_ends_at\\\":", "T"),
+        ("created_at\\\":", "T"),
+        ("server_uptime_seconds\\\":", "U"),
+    ] {
+        let parts = answer.split(name).map(str::to_owned);
+        let mut parts: Vec<String> = parts.collect();
+        for part in parts.iter_mut().skip(1) {
+            let rest = part.trim_start_matches(|sign: char| sign.is_ascii_alphanumeric());
+            if sign != "T" || !part.starts_with('0') {
+                *part = format!("{sign}{rest}");
+            }
+        }
+        answer = parts.join(name);
+    }
+    answer
+}
+
 /// What the emulator was asked and answered.
 fn golden(variable: &str, name: &str) -> String {
     let path = std::env::var(variable)
@@ -176,7 +198,7 @@ async fn play(hotel: &Fixture, golden: &str) -> usize {
                 } else {
                     text(answer)
                 };
-                let told = open.as_ref().unwrap().ask(&request).await;
+                let told = plain(&open.as_ref().unwrap().ask(&request).await);
                 assert_eq!(told, answer, "to {request}");
                 last = request;
                 count += 1;
@@ -246,6 +268,15 @@ async fn a_website_gives_people_rooms_as_the_emulator_does() {
     let golden = golden("POLARIS_RCON_HOMES_GOLDEN", "rcon_homes.txt");
     let count = play(&hotel, &golden).await;
     assert!(count > 400, "{count}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "waits for the emulator's answers in golden/rcon_desk.txt, which its owner uploads"]
+async fn a_website_does_what_the_staff_do_as_the_emulator_does() {
+    let Some(hotel) = Fixture::new() else { return };
+    let golden = golden("POLARIS_RCON_DESK_GOLDEN", "rcon_desk.txt");
+    let count = play(&hotel, &golden).await;
+    assert!(count > 1500, "{count}");
 }
 
 #[test]

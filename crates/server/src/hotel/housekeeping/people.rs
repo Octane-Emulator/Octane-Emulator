@@ -2,6 +2,7 @@
 
 use polaris_game::room::packet::hotel_view;
 use polaris_net::ConnectionId;
+use serde::Serialize;
 
 use super::super::entrance::key;
 use super::super::sanctions::Verdict;
@@ -17,6 +18,7 @@ use crate::housekeeping::{
 use crate::market;
 use crate::moderation::records::Reach;
 use crate::purse::Currency;
+use crate::rcon::json;
 use crate::room::regime::UNKICKABLE;
 use crate::shop::{NewBadge, notice, packet as shop};
 use crate::store::{Store, StoreError};
@@ -34,6 +36,12 @@ const LETTERS: &[u8; 55] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz2345
 const PASSWORD_LENGTH: usize = 12;
 /// How much work it is to try one.
 const COST: u32 = 10;
+
+/// A new password as a website is told it.
+#[derive(Serialize)]
+struct NewPassword {
+    password: String,
+}
 
 /// A password nobody can guess, and how it is kept.
 fn new_password() -> Option<(String, String)> {
@@ -517,9 +525,13 @@ impl Hotel {
                 let is_there = store.set_password(user, &hash)?;
                 Ok(is_there.then_some(password).ok_or(NOBODY))
             },
-            move |_, _, password, _| {
+            move |_, by, password, _| {
                 let mut act = Act::new(Target::User(user), "password_reset=1");
-                act.says = password;
+                act.says = if by.window().is_some() {
+                    password
+                } else {
+                    json(&NewPassword { password })
+                };
                 act
             },
         );
@@ -547,6 +559,8 @@ impl Hotel {
             None
         };
         let (author, at) = ((by.user, by.name.clone()), now.seconds());
+        // A website may take away anybody's.
+        let whose = by.window().map(|_| by.user);
         let length = text.encode_utf16().count();
         self.have_done(
             Task {
@@ -564,10 +578,12 @@ impl Hotel {
                     store.add_note(user, (author.0, &author.1), &text, at)?;
                     return Ok(Ok(()));
                 }
-                let is_theirs = store.drop_note(note, user, author.0)?;
-                Ok(is_theirs
-                    .then_some(())
-                    .ok_or("housekeeping.error.note_not_yours"))
+                let is_theirs = store.drop_note(note, user, whose)?;
+                Ok(is_theirs.then_some(()).ok_or(if whose.is_some() {
+                    "housekeeping.error.note_not_yours"
+                } else {
+                    "housekeeping.error.note_not_found"
+                }))
             },
             move |_, _, (), _| {
                 let detail = if is_new {

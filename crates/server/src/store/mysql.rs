@@ -1,6 +1,7 @@
 //! [`Store`] over the database the Java emulator uses.
 
 use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
 
 use ::mysql::PooledConn;
 use polaris_game::furniture::wired::SharedId;
@@ -28,6 +29,7 @@ use crate::collectible::{
 };
 use crate::command::{self, table as commands};
 use crate::commons::{NeighbourRoom, SharedValue, table as commons};
+use crate::config::Config;
 use crate::craft::{Made, Making, Recipes, table as crafts};
 use crate::effect::{Gift as EffectGift, Given, table as effect};
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
@@ -38,6 +40,7 @@ use crate::furniture::letting::{Let, Tenancy};
 use crate::furniture::rental::{Extended, Extension};
 use crate::furniture::{Article, Haul, Remains, StoredItem, plants, table as furniture};
 use crate::games::table as games;
+use crate::house::{House, Settings};
 use crate::link::{Endpoint, Networks, table as link};
 use crate::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
@@ -76,6 +79,8 @@ use crate::wired::{Remembered, RememberedTable, table as wired};
 pub struct MySqlStore {
     database: Database,
     keep_tickets: bool,
+    /// Where the settings are that the database does not have.
+    file: Option<PathBuf>,
 }
 
 impl MySqlStore {
@@ -85,7 +90,15 @@ impl MySqlStore {
         Self {
             database,
             keep_tickets: false,
+            file: None,
         }
+    }
+
+    /// Takes the settings that the database does not have from this file, when they are read again.
+    #[must_use]
+    pub fn beside(mut self, file: Option<PathBuf>) -> Self {
+        self.file = file;
+        self
     }
 
     /// A connection to it.
@@ -128,6 +141,16 @@ impl MySqlStore {
 }
 
 impl Store for MySqlStore {
+    fn rules(&self) -> Result<Box<House>, StoreError> {
+        let read = self.file.as_deref().map(|file| Config::read(file, true));
+        let config = read.transpose().unwrap_or_else(|error| {
+            tracing::error!(%error, "only the settings in the database are read again");
+            None
+        });
+        let settings = config.unwrap_or_default().settings(self.settings()?);
+        Ok(Box::new(House::new(&Settings::new(settings))))
+    }
+
     fn redeem(&self, ticket: &Ticket, caller: &Caller, now: i64) -> Result<Login, StoreError> {
         let mut conn = self.database.conn()?;
         let Some(user) = accounts::redeem(&mut conn, ticket, self.keep_tickets)? else {

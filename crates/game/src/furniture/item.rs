@@ -129,6 +129,20 @@ pub struct Growth {
 }
 
 impl Item {
+    /// What it is a copy of has changed. It goes on behaving as it did, until it is read again.
+    pub fn redefine(&mut self, to: &Arc<Definition>) {
+        let was = &self.definition;
+        self.definition = if to.kind == was.kind && to.mount == was.mount {
+            Arc::clone(to)
+        } else {
+            Arc::new(Definition {
+                kind: was.kind,
+                mount: was.mount,
+                ..(**to).clone()
+            })
+        };
+    }
+
     /// Its state as it is written down: with its colour, if it has one.
     #[must_use]
     pub fn saved_state(&self) -> Cow<'_, str> {

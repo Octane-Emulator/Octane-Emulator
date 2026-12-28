@@ -96,7 +96,7 @@ pub struct Bubble {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Bubbles {
     listed: HashMap<i32, Bubble>,
-    banned: Vec<i32>,
+    pub(super) banned: Vec<i32>,
 }
 
 impl Bubbles {

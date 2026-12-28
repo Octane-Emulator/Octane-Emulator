@@ -826,7 +826,7 @@ async fn what_the_hotel_goes_by_is_read_again() {
             "wordfilter",
             refused("hotel.reload.wordfilter", "no_permission"),
         ),
-        ("items", refused("hotel.reload.items", "reload_failed")),
+        ("items", done("hotel.reload.items", 0)),
         ("walls", refused("hotel.reload.walls", "reload_unknown")),
     ] {
         assert_eq!(order(&mut boss, 9126, what(name)).await, expected);

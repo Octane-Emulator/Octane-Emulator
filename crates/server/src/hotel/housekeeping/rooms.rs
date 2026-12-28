@@ -13,7 +13,7 @@ use crate::housekeeping::{
 };
 use crate::room::regime::packet::room_muted;
 use crate::room::{Access, RoomRecord, estate};
-use crate::session::RoomWish;
+use crate::session::{RoomWish, Tags};
 use crate::store::{Store, StoreError};
 
 /// How many rooms are shown at once at most.
@@ -334,26 +334,32 @@ impl Hotel {
     pub(super) fn set_premises(&self, by: Operator, wish: &RoomWish, now: Moment) {
         const ACTION: &str = "room.settings";
         let room = wish.room;
-        let (name, description) = (normal(&wish.name), normal(&wish.description));
-        let chosen = wish.tags.as_deref().and_then(tags);
+        let name = wish.name.as_deref().map(normal);
+        let description = wish.description.as_deref().map(normal);
+        let chosen = match &wish.tags {
+            Tags::Same => Some(None),
+            Tags::These(these) => tags(these).map(Some),
+            Tags::TooMany => None,
+        };
         let is_sound = room > 0
-            && !name.is_empty()
-            && fits(name, LONGEST_ROOM_NAME)
-            && fits(description, LONGEST_DESCRIPTION)
-            && MAX_USERS.contains(&wish.max_users)
-            && TRADE_MODES.contains(&wish.trade_mode);
+            && name.is_none_or(|name| !name.is_empty() && fits(name, LONGEST_ROOM_NAME))
+            && description.is_none_or(|text| fits(text, LONGEST_DESCRIPTION))
+            && wish.max_users.is_none_or(|most| MAX_USERS.contains(&most))
+            && wish.trade_mode.is_none_or(|it| TRADE_MODES.contains(&it));
         let Some(chosen) = chosen.filter(|_| is_sound) else {
             return self.refuse_act(&by, ACTION, INVALID);
         };
         let directory = Arc::clone(&self.directory);
-        if !directory.categories.iter().any(|it| it.id == wish.category) {
+        let is_one = |category| directory.categories.iter().any(|it| it.id == category);
+        if !wish.category.is_none_or(is_one) {
             return self.refuse_act(&by, ACTION, "housekeeping.error.invalid_category");
         }
         if let Some(why) = self.fault_of(room) {
             return self.refuse_act(&by, ACTION, why);
         }
         let (guard, at) = (self.guard(&by), now.seconds());
-        let (name, description) = (name.to_owned(), description.to_owned());
+        let name = name.map(str::to_owned);
+        let description = description.map(str::to_owned);
         let (max_users, category, trade_mode) = (wish.max_users, wish.category, wish.trade_mode);
         self.have_done(
             Task::new(by, ACTION, key(room)),
@@ -362,12 +368,15 @@ impl Hotel {
                     Ok(record) => record,
                     Err(why) => return Ok(Err(why)),
                 };
-                let more_fit_in = max_users > record.max_users;
-                (record.name, record.description) = (name, description);
-                record.max_users = max_users;
-                record.category = category;
-                record.trade_mode = trade_mode;
-                record.tags = chosen;
+                let before = record.max_users;
+                // What nothing is said of stays as it is.
+                record.name = name.unwrap_or(record.name);
+                record.description = description.unwrap_or(record.description);
+                record.max_users = max_users.unwrap_or(record.max_users);
+                record.category = category.unwrap_or(record.category);
+                record.trade_mode = trade_mode.unwrap_or(record.trade_mode);
+                record.tags = chosen.unwrap_or(record.tags);
+                let more_fit_in = record.max_users > before;
                 store.set_room(&record)?;
                 Ok(Ok((record, more_fit_in)))
             },

@@ -164,7 +164,9 @@ fn prepare() -> Result<Prepared, Trouble> {
     if house.keeps_tickets {
         tracing::warn!("debug_sso is on: a ticket stays good after it has been used");
     }
-    let store = store.keeping_tickets(house.keeps_tickets);
+    let store = store
+        .keeping_tickets(house.keeps_tickets)
+        .beside(file.clone());
     Ok((house, store, bind, name, file))
 }
 

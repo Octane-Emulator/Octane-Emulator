@@ -105,7 +105,9 @@ async fn whoever_comes_another_day_gets_to_a_level_and_is_paid_for_it() {
     assert_eq!(reached.read_string().unwrap(), "ACH_Login1");
     assert_eq!(further(&mut one).await, (7, "ACH_Login2".to_owned(), 2));
     world.keeps(|tables| tables.has(1, 0), 10).await;
-    world.keeps(|tables| tables.achieved.days[&1], 2).await;
+    world
+        .keeps(|tables| tables.achieved.days.get(&1).copied(), Some(2))
+        .await;
 }
 
 #[tokio::test]

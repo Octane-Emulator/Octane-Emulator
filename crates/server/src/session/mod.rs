@@ -63,7 +63,7 @@ pub use furniture::FurnitureRequest;
 pub(crate) use furniture::is_figure;
 pub use guilds::GuildRequest;
 pub use horses::HorseRequest;
-pub use housekeeping::{HousekeepingRequest, RoomWish};
+pub use housekeeping::{HousekeepingRequest, RoomWish, Tags};
 pub use invitations::InvitationRequest;
 pub use latency::Latency;
 pub use letters::LetterRequest;

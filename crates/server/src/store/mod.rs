@@ -49,6 +49,7 @@ use crate::furniture::{Article, Haul, Remains, StoredItem};
 use crate::guild::forum::records::ForumRecords;
 use crate::guild::invitation::records::InvitationRecords;
 use crate::guild::records::GuildRecords;
+use crate::house::House;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::link::{Endpoint, Networks};
 use crate::market::{
@@ -143,6 +144,13 @@ pub trait Store:
     + Sync
     + 'static
 {
+    /// The hotel's settings, as they are now.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot say.
+    fn rules(&self) -> Result<Box<House>, StoreError>;
+
     /// Finds whose ticket this is and lets nobody use it again.
     ///
     /// # Errors

@@ -88,6 +88,33 @@ impl<'a> Data<'a> {
         read.unwrap_or(otherwise)
     }
 
+    /// A number, if there is one.
+    pub(super) fn some_number(&mut self, name: &str) -> Option<i32> {
+        let read = self.read(name, |value| match value {
+            Value::Null => Some(None),
+            value => number(value).map(Some),
+        });
+        read.flatten()
+    }
+
+    /// Texts, if there are any. One that is said to be nothing is empty.
+    pub(super) fn texts(&mut self, name: &str) -> Option<Vec<String>> {
+        let read = self.read(name, |value| match value {
+            Value::Null => Some(None),
+            Value::Array(texts) => {
+                let texts = texts.iter().map(|text| match text {
+                    Value::Null => Some(String::new()),
+                    Value::String(text) => Some(text.clone()),
+                    Value::Number(_) | Value::Bool(_) => Some(text.to_string()),
+                    _ => None,
+                });
+                texts.collect::<Option<Vec<_>>>().map(Some)
+            }
+            _ => None,
+        });
+        read.flatten()
+    }
+
     /// A number above zero.
     pub(super) fn positive(&mut self, name: &'static str, fault: &'static str) -> i32 {
         let number = self.number(name, 0);
@@ -102,13 +129,18 @@ impl<'a> Data<'a> {
 
     /// Whether something is so. What does not say yes says no.
     pub(super) fn flag(&mut self, name: &str) -> bool {
+        self.some_flag(name).unwrap_or(false)
+    }
+
+    /// Whether something is so, if that is said.
+    pub(super) fn some_flag(&mut self, name: &str) -> Option<bool> {
         let read = self.read(name, |value| match value {
-            Value::Null => Some(false),
-            Value::Bool(is_so) => Some(*is_so),
-            Value::String(text) => Some(text.eq_ignore_ascii_case("true")),
+            Value::Null => Some(None),
+            Value::Bool(is_so) => Some(Some(*is_so)),
+            Value::String(text) => Some(Some(text.eq_ignore_ascii_case("true"))),
             _ => None,
         });
-        read.unwrap_or(false)
+        read.flatten()
     }
 
     /// A text, or this if there is none. One that is said to be nothing is that.

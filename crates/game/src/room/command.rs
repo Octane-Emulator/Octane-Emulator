@@ -1,5 +1,6 @@
 //! What can be asked of a room.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -33,7 +34,7 @@ use super::survey::Question;
 use super::visitor::VisitId;
 use super::wired::{Understanding, WiredCommand, WiredPass};
 use crate::floor::{Direction, Position};
-use crate::furniture::{Crest, Engraving, Item, ItemId, WallPlace};
+use crate::furniture::{Crest, Definition, Engraving, Item, ItemId, WallPlace};
 use crate::walking::Pace;
 
 /// Somebody about to come in.
@@ -353,4 +354,6 @@ pub enum Command<C> {
     NameTricks(VisitId, Words),
     /// The kinds of animals there are, which have changed.
     KnowSpecies(Arc<[Arc<Species>]>),
+    /// The furniture that has changed, by its number in the catalogue. Everybody is told how high everything is now.
+    Redefine(Arc<HashMap<i32, Arc<Definition>>>),
 }

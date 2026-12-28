@@ -45,6 +45,53 @@ pub struct Most {
     pub furniture: i32,
 }
 
+/// What a website may have people type, by the permissions that takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Typing {
+    /// How long a line may be.
+    pub longest: usize,
+    /// What it may not, unless `allowed` has something in it.
+    pub denied: Vec<String>,
+    /// If there is anything in this, it may do that and nothing else.
+    pub allowed: Vec<String>,
+}
+
+/// What a website may not have people type, unless the settings say something else.
+const DENIED: &str = "cmd_shutdown;cmd_update_config;cmd_update_permissions;cmd_give_rank;cmd_badge;cmd_gift;\
+    cmd_credits;cmd_points;cmd_duckets;cmd_massbadge;cmd_masscredits;cmd_massgift;cmd_massduckets;\
+    cmd_masspoints;cmd_empty;cmd_empty_bots;cmd_empty_pets;cmd_unload;cmd_ban;cmd_super_ban;cmd_ip_ban;\
+    cmd_machine_ban;cmd_disconnect";
+
+impl Typing {
+    fn new(settings: &Settings) -> Self {
+        let longest = at_least(settings, "rcon.execute_command.max_length", 1, 256);
+        let permissions = |name, otherwise| {
+            settings
+                .text(name, otherwise)
+                .split([';', ','])
+                .map(|name| name.trim().to_lowercase())
+                .filter(|name| !name.is_empty())
+                .collect()
+        };
+        Self {
+            longest: usize::try_from(longest).unwrap_or(usize::MAX),
+            denied: permissions("rcon.execute_command.denied_permissions", DENIED),
+            allowed: permissions("rcon.execute_command.allowed_permissions", ""),
+        }
+    }
+
+    /// Whether a website may have something typed that takes this permission.
+    #[must_use]
+    pub fn allows(&self, permission: &str) -> bool {
+        let permission = permission.to_lowercase();
+        if self.allowed.is_empty() {
+            !self.denied.contains(&permission)
+        } else {
+            self.allowed.contains(&permission)
+        }
+    }
+}
+
 /// What the settings say of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RconCare {
@@ -76,6 +123,8 @@ pub struct RconCare {
     pub bot_name: usize,
     /// How long the name of a pet may be.
     pub pet_name: RangeInclusive<usize>,
+    /// What it may have people type.
+    pub typing: Typing,
 }
 
 /// The name of something that is asked, as it is told apart from others.
@@ -174,6 +223,7 @@ impl RconCare {
             bot_name: settings.number("hotel.bot.max.namelength", 15).min(25),
             pet_name: settings.number("hotel.pets.name.length.min", 3)
                 ..=settings.number("hotel.pets.name.length.max", 15),
+            typing: Typing::new(settings),
         }
     }
 
@@ -252,6 +302,17 @@ mod tests {
             care(&[("rcon.mute.max_duration_seconds", "0")]).longest_mute,
             0
         );
+    }
+
+    #[test]
+    fn what_may_be_typed_is_all_but_some_or_only_some() {
+        let usual = RconCare::default().typing;
+        assert!(usual.allows("cmd_about") && !usual.allows("CMD_Shutdown"));
+        let some = care(&[(
+            "rcon.execute_command.allowed_permissions",
+            " Cmd_Shutdown ,;",
+        )]);
+        assert!(some.typing.allows("cmd_shutdown") && !some.typing.allows("cmd_about"));
     }
 
     #[test]

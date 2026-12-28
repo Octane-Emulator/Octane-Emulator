@@ -44,7 +44,7 @@ pub enum Judgement {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WordFilter {
     words: Vec<Word>,
-    sees_through: bool,
+    pub(super) sees_through: bool,
 }
 
 impl WordFilter {

@@ -10,9 +10,11 @@ mod economy;
 mod people;
 mod rooms;
 mod sheets;
+mod site;
 
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use polaris_net::ConnectionId;
@@ -21,6 +23,8 @@ use super::{Hotel, Message, Moment};
 use crate::house::House;
 use crate::housekeeping::maintenance::TICK;
 use crate::housekeeping::{Maintenance, Target, WINDOW, deed, packet};
+use crate::rcon::errand::refusal;
+use crate::rcon::{Outcome, Reply, Waiting};
 use crate::session::HousekeepingRequest;
 use crate::store::{Store, StoreError};
 pub(super) use closing::Countdown;
@@ -92,10 +96,19 @@ impl fmt::Debug for Rest {
     }
 }
 
-/// Whoever is at the window.
+/// Where whoever has something done is told what came of it.
+#[derive(Debug, Clone)]
+enum Seat {
+    /// At the window.
+    Window(ConnectionId),
+    /// On the hotel's own website, which is told once.
+    Site(Arc<Mutex<Option<Waiting>>>),
+}
+
+/// Whoever is at the window, or the hotel's own website.
 #[derive(Debug, Clone)]
 struct Operator {
-    id: ConnectionId,
+    seat: Seat,
     user: i32,
     name: String,
     rank: i32,
@@ -103,9 +116,29 @@ struct Operator {
     address: String,
 }
 
+impl Operator {
+    /// The connection of whoever is at the window.
+    const fn window(&self) -> Option<ConnectionId> {
+        match self.seat {
+            Seat::Window(id) => Some(id),
+            Seat::Site(_) => None,
+        }
+    }
+
+    /// Answers a website, unless it has been.
+    fn answer(site: &Mutex<Option<Waiting>>, reply: Reply) {
+        let waiting = site.lock().ok().and_then(|mut site| site.take());
+        if let Some(waiting) = waiting {
+            waiting.tell(reply);
+        }
+    }
+}
+
 /// Who may do something to whom.
 #[derive(Debug, Clone, Copy)]
 struct Guard {
+    /// Whether it is the website, which may do anything to anybody.
+    is_site: bool,
     /// The rank of whoever is at the window.
     rank: i32,
     /// The highest there is.
@@ -115,20 +148,21 @@ struct Guard {
 impl Guard {
     /// Whether they may do something to somebody of a rank, or give it to somebody.
     const fn may(self, rank: i32) -> bool {
-        self.rank > 0
-            && rank > 0
-            && self.highest > 0
-            && (rank < self.rank || self.is_highest() && rank <= self.rank)
+        self.is_site
+            || self.rank > 0
+                && rank > 0
+                && self.highest > 0
+                && (rank < self.rank || self.is_highest() && rank <= self.rank)
     }
 
     /// Whether theirs is the highest there is.
     const fn is_highest(self) -> bool {
-        self.rank >= self.highest
+        self.is_site || self.rank >= self.highest
     }
 
     /// Whether they may do something to this user. Somebody there is not stands in nobody's way.
     fn may_target(self, store: &dyn Store, user: i32) -> Result<bool, StoreError> {
-        Ok(user > 0 && store.rank_of(user)?.is_none_or(|rank| self.may(rank)))
+        Ok(self.is_site || user > 0 && store.rank_of(user)?.is_none_or(|rank| self.may(rank)))
     }
 }
 
@@ -205,6 +239,34 @@ impl Hotel {
         match request {
             HousekeepingRequest::FindByName(name) => self.find_citizen_called(id, &name, now),
             HousekeepingRequest::FindUser(user) => self.find_citizen(id, user, now),
+            HousekeepingRequest::FindRoom(room) => self.find_premises(id, room, now),
+            HousekeepingRequest::SearchRooms {
+                name,
+                is_whole,
+                most,
+            } => self.search_premises(id, &name, is_whole, most, now),
+            HousekeepingRequest::Overview => self.show_overview(id, now),
+            HousekeepingRequest::Log(most) => self.show_log(id, most),
+            HousekeepingRequest::Sheet {
+                name,
+                target,
+                reveals,
+            } => self.show_sheet(id, &by, (&name, target), reveals, now),
+            request => self.see_to(by, request, now),
+        }
+    }
+
+    /// Does what is asked, for somebody who may ask it.
+    fn see_to(&mut self, by: Operator, request: HousekeepingRequest, now: Moment) {
+        match request {
+            // Those who look something up have been seen to.
+            HousekeepingRequest::FindByName(_)
+            | HousekeepingRequest::FindUser(_)
+            | HousekeepingRequest::FindRoom(_)
+            | HousekeepingRequest::SearchRooms { .. }
+            | HousekeepingRequest::Overview
+            | HousekeepingRequest::Log(_)
+            | HousekeepingRequest::Sheet { .. } => {}
             HousekeepingRequest::Ban(user, reason, hours) => {
                 self.bar(by, user, &reason, hours);
             }
@@ -231,12 +293,6 @@ impl Hotel {
                 note,
                 text,
             } => self.edit_notes(by, &action, (user, note), &text, now),
-            HousekeepingRequest::FindRoom(room) => self.find_premises(id, room, now),
-            HousekeepingRequest::SearchRooms {
-                name,
-                is_whole,
-                most,
-            } => self.search_premises(id, &name, is_whole, most, now),
             HousekeepingRequest::SetOpen(room, is_open) => self.open_up(by, room, is_open, now),
             HousekeepingRequest::MuteRoom(room, minutes) => {
                 self.mute_premises(by, room, minutes, now);
@@ -258,13 +314,6 @@ impl Hotel {
             } => self.grant_items(by, user, article, count),
             HousekeepingRequest::SetClub(user, days) => self.set_club(by, user, days, now),
             HousekeepingRequest::Alert(what, whom) => self.address(&by, &what, &whom, now),
-            HousekeepingRequest::Overview => self.show_overview(id, now),
-            HousekeepingRequest::Log(most) => self.show_log(id, most),
-            HousekeepingRequest::Sheet {
-                name,
-                target,
-                reveals,
-            } => self.show_sheet(&by, &name, target, reveals, now),
             HousekeepingRequest::Reload(what) => self.reload(by, &what, now),
             HousekeepingRequest::LiftBan(ban) => self.revoke_ban(by, ban, now),
             HousekeepingRequest::Maintain {
@@ -309,7 +358,7 @@ impl Hotel {
         let session = self.sessions.get(&id)?;
         let account = &session.who()?.account;
         Some(Operator {
-            id,
+            seat: Seat::Window(id),
             user: account.id,
             name: account.name.clone(),
             rank: account.rank.id,
@@ -331,12 +380,16 @@ impl Hotel {
     }
 
     fn holds(&self, by: &Operator, permission: &str) -> bool {
-        self.guest(by.id)
+        let Some(id) = by.window() else {
+            return true;
+        };
+        self.guest(id)
             .is_some_and(|guest| guest.account.rank.holds(permission))
     }
 
     fn guard(&self, by: &Operator) -> Guard {
         Guard {
+            is_site: by.window().is_none(),
             rank: by.rank,
             highest: self.ranks.iter().map(|rank| rank.id).max().unwrap_or(0),
         }
@@ -382,12 +435,22 @@ impl Hotel {
     }
 
     fn refuse_act(&self, by: &Operator, action: &str, why: &str) {
-        self.tell(by.id, packet::result(action, Err(why), ""));
+        match &by.seat {
+            Seat::Window(id) => self.tell(*id, packet::result(action, Err(why), "")),
+            Seat::Site(site) => Operator::answer(site, refusal(why)),
+        }
     }
 
     /// Something is done.
     fn finish_act(&self, by: &Operator, action: &str, act: &Act, now: Moment) {
-        self.tell(by.id, packet::result(action, Ok(act.number), &act.says));
+        match &by.seat {
+            Seat::Window(id) => {
+                self.tell(*id, packet::result(action, Ok(act.number), &act.says));
+            }
+            Seat::Site(site) => {
+                Operator::answer(site, Reply::new(Outcome::Done, act.says.clone()));
+            }
+        }
         let logged_as = if act.action.is_empty() {
             action
         } else {
@@ -397,17 +460,33 @@ impl Hotel {
     }
 
     fn write_act(&self, by: &Operator, what: (&str, Target, &str), detail: &str, now: Moment) {
-        let staff = (by.user, by.name.clone());
-        let deed = deed(staff, &by.address, what, detail, now.seconds());
+        self.write_act_of((by.user, &by.name), &by.address, what, detail, now);
+    }
+
+    fn write_act_of(
+        &self,
+        (user, name): (i32, &str),
+        address: &str,
+        what: (&str, Target, &str),
+        detail: &str,
+        now: Moment,
+    ) {
+        let deed = deed(
+            (user, name.to_owned()),
+            address,
+            what,
+            detail,
+            now.seconds(),
+        );
         tracing::info!(
-            user = by.user,
+            user,
             action = deed.action,
             target = deed.target,
             id = deed.id,
             "done"
         );
         self.desk.note(
-            super::entrance::key(by.user),
+            super::entrance::key(user),
             "what staff have done",
             move |store| store.enter(&deed),
         );
@@ -420,7 +499,11 @@ mod tests {
 
     #[test]
     fn those_of_the_highest_rank_may_do_so_to_each_other() {
-        let guard = |rank| Guard { rank, highest: 7 };
+        let guard = |rank| Guard {
+            is_site: false,
+            rank,
+            highest: 7,
+        };
         assert!(guard(7).may(7));
         assert!(guard(6).may(5));
         assert!(!guard(6).may(6));

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use super::crest::Crest;
+use super::definition::Definition;
 use super::item::{FloorItem, Item, ItemId, Stage, WallItem};
 use super::kind::{Helper, Nature, Rule};
 use crate::floor::{Direction, Layout, Position, Tile, TileState};
@@ -116,6 +117,32 @@ impl Arrangement {
             square.insert(place, item.item.id);
         }
         self.floor.insert(item.item.id, item);
+    }
+
+    /// Some furniture is not what it was. Gives back whether any of it is on the floor.
+    pub(crate) fn redefine(&mut self, changed: &HashMap<i32, Arc<Definition>>) -> bool {
+        for wall in self.walls.values_mut() {
+            if let Some(to) = changed.get(&wall.item.definition.id) {
+                wall.item.redefine(to);
+            }
+        }
+        let is_changed = |item: &&FloorItem| changed.contains_key(&item.item.definition.id);
+        let there: Vec<ItemId> = self
+            .floor_items()
+            .filter(is_changed)
+            .map(|it| it.item.id)
+            .collect();
+        for &id in &there {
+            // It may cover other squares.
+            let Some(mut item) = self.take(id) else {
+                continue;
+            };
+            if let Some(to) = changed.get(&item.item.definition.id) {
+                item.item.redefine(to);
+            }
+            self.put(item);
+        }
+        !there.is_empty()
     }
 
     /// Takes something off the floor.

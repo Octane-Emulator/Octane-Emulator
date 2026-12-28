@@ -61,23 +61,39 @@ pub(super) const fn pause_after(header: Header) -> Option<Duration> {
     Some(Duration::from_millis(millis))
 }
 
-/// How a room is to be from now on.
+/// The tags a room is to have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Tags {
+    /// Those it has.
+    Same,
+    /// These.
+    These(Vec<String>),
+    /// More than there can be.
+    TooMany,
+}
+
+impl Tags {
+    /// How many there can be.
+    pub const MOST: usize = 2;
+}
+
+/// How a room is to be from now on. What is `None` stays as it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoomWish {
     /// Which room.
     pub room: i32,
     /// What it is called.
-    pub name: String,
+    pub name: Option<String>,
     /// What is said of it.
-    pub description: String,
+    pub description: Option<String>,
     /// How many people fit in.
-    pub max_users: i32,
+    pub max_users: Option<i32>,
     /// Which category it is listed under.
-    pub category: i32,
+    pub category: Option<i32>,
     /// Who may trade in it.
-    pub trade_mode: i32,
-    /// What it can be found by, or `None` when there are more of those than there can be.
-    pub tags: Option<Vec<String>>,
+    pub trade_mode: Option<i32>,
+    /// What it can be found by.
+    pub tags: Tags,
 }
 
 /// Something staff ask from their own window.
@@ -323,11 +339,11 @@ impl HousekeepingRequest {
             DELETE_ROOM => Self::DeleteRoom(body.read_i32()?),
             SET_ROOM => Self::SetRoom(RoomWish {
                 room: body.read_i32()?,
-                name: text(body)?,
-                description: text(body)?,
-                max_users: body.read_i32()?,
-                category: body.read_i32()?,
-                trade_mode: body.read_i32()?,
+                name: Some(text(body)?),
+                description: Some(text(body)?),
+                max_users: Some(body.read_i32()?),
+                category: Some(body.read_i32()?),
+                trade_mode: Some(body.read_i32()?),
                 tags: tags(body)?,
             }),
             ALERT => {
@@ -373,13 +389,13 @@ fn text(body: &mut PacketReader<'_>) -> Result<String, ReadError> {
     Ok(normal(&body.read_string()?).to_owned())
 }
 
-fn tags(body: &mut PacketReader<'_>) -> Result<Option<Vec<String>>, ReadError> {
+fn tags(body: &mut PacketReader<'_>) -> Result<Tags, ReadError> {
     let count = body.read_i32()?;
     if !(0..=MOST_TAGS).contains(&count) {
-        return Ok(None);
+        return Ok(Tags::TooMany);
     }
     let tags: Result<_, _> = (0..count).map(|_| text(body)).collect();
-    tags.map(Some)
+    tags.map(Tags::These)
 }
 
 #[cfg(test)]
@@ -387,7 +403,7 @@ fn tags(body: &mut PacketReader<'_>) -> Result<Option<Vec<String>>, ReadError> {
 mod tests {
     use polaris_protocol::{Header, PacketReader, PacketWriter};
 
-    use super::{HousekeepingRequest, RoomWish};
+    use super::{HousekeepingRequest, RoomWish, Tags};
     use crate::housekeeping::{AREA_BANS, AREA_ROOMS};
 
     fn read(header: u16, write: impl FnOnce(&mut PacketWriter)) -> HousekeepingRequest {
@@ -453,12 +469,12 @@ mod tests {
             request,
             HousekeepingRequest::SetRoom(RoomWish {
                 room: 5,
-                name: "Name".to_owned(),
-                description: String::new(),
-                max_users: 25,
-                category: 1,
-                trade_mode: 0,
-                tags: None,
+                name: Some("Name".to_owned()),
+                description: Some(String::new()),
+                max_users: Some(25),
+                category: Some(1),
+                trade_mode: Some(0),
+                tags: Tags::TooMany,
             })
         );
     }

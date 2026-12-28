@@ -291,3 +291,18 @@ fn whoever_may_not_choose_a_height_has_it_stand_on_top() {
     room.apply(Command::PutAt(guest, CRATE, spot(2, 1, 1.0)));
     assert_eq!(theirs.take(), ["refused", "moved 6"]);
 }
+
+#[test]
+fn furniture_that_has_changed_takes_other_squares_at_once() {
+    let mut chair = standing(item("default", ItemId::new(9), "0"), at(2, 2), 0.0);
+    let mut arrangement = Arrangement::new([chair.clone()], [], false);
+    assert!(arrangement.top(at(3, 2), None).is_none());
+    let mut wider = (*chair.item.definition).clone();
+    wider.width = 2;
+    wider.kind = Kind::named("dice");
+    chair.item.redefine(&Arc::new(wider));
+    arrangement.put(chair);
+    let there = arrangement.top(at(3, 2), None).unwrap();
+    // It goes on behaving as it did.
+    assert_eq!(there.item.definition.kind, Kind::named("default"));
+}

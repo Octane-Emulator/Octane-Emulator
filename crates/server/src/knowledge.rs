@@ -12,6 +12,7 @@ use crate::clothing::Clothing;
 use crate::craft::Recipes;
 use crate::furniture::Catalogue;
 use crate::guild::badge::Parts;
+use crate::house::House;
 use crate::moderation::{Manual, Ticket};
 use crate::music::Songs;
 use crate::navigator::Directory;
@@ -25,7 +26,7 @@ use crate::store::{Store, StoreError};
 use crate::talent::StoredLevel;
 use crate::task::Tasks;
 use crate::track::{Track, Tracks};
-use crate::wheel::Wheel;
+use crate::wheel::{Wheel, WheelCare};
 
 /// Everything the hotel has to know before anybody comes in.
 #[derive(Debug, Default)]
@@ -153,6 +154,18 @@ pub enum Subject {
     Tracks,
     /// The polls there are.
     Polls,
+    /// The quests there are.
+    Quests,
+    /// The tasks of the day.
+    Tasks,
+    /// What is on the wheel of fortune, with the settings that go for it.
+    Wheel,
+    /// The pads of the soundboard, with the ranks that may press them.
+    Pads,
+    /// What furniture there is, the songs for discs, and all that is made of furniture.
+    Furniture,
+    /// The hotel's settings.
+    Rules,
 }
 
 /// What is in its shop and what goes with that.
@@ -160,10 +173,25 @@ pub enum Subject {
 pub struct Stock {
     /// What is in its shop.
     pub assortment: Assortment,
+    /// The clothing that is sold as furniture.
+    pub clothing: Clothing,
     /// What can be made out of furniture.
     pub recipes: Recipes,
     /// What there is to win from the recycler, each with its level.
     pub prizes: Vec<(i32, Prize)>,
+}
+
+/// What furniture there is, and what goes with that.
+#[derive(Debug, Clone)]
+pub struct Warehouse {
+    /// What furniture there is.
+    pub catalogue: Catalogue,
+    /// The songs that may be on a disc.
+    pub songs: Songs,
+    /// What people become, for which some of it is given.
+    pub talents: Vec<StoredLevel>,
+    /// What is sold and made of it.
+    pub stock: Stock,
 }
 
 /// What came of reading it again.
@@ -193,6 +221,29 @@ pub enum Lesson {
     Tracks(Vec<Track>),
     /// The polls there are.
     Polls(Polls),
+    /// The quests there are.
+    Quests(Quests),
+    /// The tasks of the day.
+    Tasks(Tasks),
+    /// What is on the wheel of fortune, with the settings that go for it.
+    Wheel(Wheel, WheelCare),
+    /// The pads of the soundboard, with the ranks that may press them.
+    Pads(Vec<Sound>, Ranks),
+    /// What furniture there is, and what goes with that.
+    Furniture(Box<Warehouse>),
+    /// The hotel's settings.
+    Rules(Box<House>),
+}
+
+impl Stock {
+    fn read(store: &dyn Store) -> Result<Self, StoreError> {
+        Ok(Self {
+            assortment: store.assortment()?,
+            clothing: store.clothing()?.into_iter().collect(),
+            recipes: store.recipes()?,
+            prizes: store.recycler_prizes()?,
+        })
+    }
 }
 
 impl Subject {
@@ -217,11 +268,18 @@ impl Subject {
             }
             Self::Tracks => Lesson::Tracks(store.tracks()?),
             Self::Polls => Lesson::Polls(store.polls()?),
-            Self::Assortment => Lesson::Assortment(Box::new(Stock {
-                assortment: store.assortment()?,
-                recipes: store.recipes()?,
-                prizes: store.recycler_prizes()?,
+            Self::Quests => Lesson::Quests(store.quests()?.into_iter().collect()),
+            Self::Tasks => Lesson::Tasks(store.tasks()?.into_iter().collect()),
+            Self::Wheel => Lesson::Wheel(store.wheel()?, store.rules()?.wheel),
+            Self::Pads => Lesson::Pads(store.sounds()?, store.ranks()?),
+            Self::Rules => Lesson::Rules(store.rules()?),
+            Self::Furniture => Lesson::Furniture(Box::new(Warehouse {
+                catalogue: store.catalogue()?.into_iter().collect(),
+                songs: store.songs()?.into_iter().collect(),
+                talents: store.talents()?,
+                stock: Stock::read(store)?,
             })),
+            Self::Assortment => Lesson::Assortment(Box::new(Stock::read(store)?)),
         })
     }
 }

@@ -54,6 +54,8 @@ enum Outcome {
     Said,
     /// Nobody can make anything of it.
     Failed,
+    /// They may not, or are not where it can be done.
+    Withheld,
 }
 
 /// Whether somebody of a rank may do something in a room where these are their rights.
@@ -83,11 +85,31 @@ impl Hotel {
         is_in_passing: bool,
         now: Moment,
     ) -> bool {
-        let Some(guest) = self.guest(id) else {
-            return true;
-        };
-        let Some(stay) = guest.stay() else {
-            return true;
+        self.do_typed(id, instruction, typed, is_in_passing, now) != Outcome::Said
+    }
+
+    /// Does what somebody has typed according to a website, who does not hear why it is not. Says whether it is done.
+    pub(super) fn carry_out_for_site(
+        &mut self,
+        id: ConnectionId,
+        instruction: &Instruction,
+        typed: &Typed,
+        now: Moment,
+    ) -> bool {
+        self.do_typed(id, instruction, typed, true, now) == Outcome::Done
+    }
+
+    fn do_typed(
+        &mut self,
+        id: ConnectionId,
+        instruction: &Instruction,
+        typed: &Typed,
+        is_in_passing: bool,
+        now: Moment,
+    ) -> Outcome {
+        let guest = self.guest(id);
+        let Some((guest, stay)) = guest.and_then(|guest| Some((guest, guest.stay()?))) else {
+            return Outcome::Withheld;
         };
         let account = &guest.account;
         let by = Typist {
@@ -103,18 +125,20 @@ impl Hotel {
         let is_allowed = instruction
             .permission
             .is_none_or(|permission| may(&account.rank, permission, by.rights));
-        if !is_allowed && is_in_passing {
-            return true;
-        }
         if !is_allowed {
-            self.answer(
-                &by,
-                "commands.error.no_permission",
-                "You do not have permission to use this command.",
-            );
-            return true;
+            if !is_in_passing {
+                self.answer(
+                    &by,
+                    "commands.error.no_permission",
+                    "You do not have permission to use this command.",
+                );
+            }
+            return Outcome::Withheld;
         }
 
+        if is_in_passing {
+            self.act(id, Command::SayNothing);
+        }
         let outcome = self.do_as_typed(&by, instruction.verb, typed, now);
         if logs {
             let entry = command::Entry {
@@ -136,9 +160,10 @@ impl Hotel {
                 "Something went wrong running that command.",
             );
         }
-        outcome != Outcome::Said
+        outcome
     }
 
+    #[expect(clippy::too_many_lines, reason = "there is a line for each command")]
     fn do_as_typed(&mut self, by: &Typist, verb: Verb, typed: &Typed, now: Moment) -> Outcome {
         match verb {
             Verb::Sit => self.order(by, Order::Sit),
@@ -234,6 +259,8 @@ impl Hotel {
             Verb::UpdateBots => self.learn(by, Subject::Menu),
             Verb::UpdateBubbles => self.learn(by, Subject::Bubbles),
             Verb::UpdateCatalogue => self.restock(by, now),
+            Verb::UpdateConfig => self.learn(by, Subject::Rules),
+            Verb::UpdateFurniture => self.learn(by, Subject::Furniture),
             Verb::UpdateGuildParts => self.learn(by, Subject::GuildParts),
             Verb::UpdateNavigator => self.learn(by, Subject::Directory),
             Verb::UpdatePermissions => self.learn(by, Subject::Ranks),

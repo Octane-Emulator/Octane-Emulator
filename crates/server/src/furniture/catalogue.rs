@@ -257,6 +257,25 @@ impl Catalogue {
         named
     }
 
+    /// Follows another, and gives back what is not as it was there. What was known of drawings is known still.
+    pub(crate) fn succeed(&mut self, before: &Self) -> HashMap<i32, Arc<Definition>> {
+        let mut changed = HashMap::new();
+        for (&id, article) in &mut self.pieces {
+            let Some(old) = before.article(id).map(|article| &article.definition) else {
+                continue;
+            };
+            if old.name == article.definition.name {
+                Arc::make_mut(&mut article.definition).drawing = old.drawing.clone();
+            }
+            if *old == article.definition {
+                article.definition = Arc::clone(old);
+            } else {
+                changed.insert(id, Arc::clone(&article.definition));
+            }
+        }
+        changed
+    }
+
     /// How many pieces there are.
     #[must_use]
     pub fn len(&self) -> usize {

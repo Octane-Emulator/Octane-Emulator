@@ -351,6 +351,7 @@ mod tests {
             "ceiling(settings,",
             "cycles(",
             "list(",
+            "permissions(",
             "settings.read(",
         ];
         let known: BTreeSet<&str> = asks

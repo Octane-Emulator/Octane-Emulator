@@ -550,10 +550,11 @@ impl HousekeepingRecords for MySqlStore {
         )?)
     }
 
-    fn drop_note(&self, note: i32, user: i32, by: i32) -> Result<bool, StoreError> {
+    fn drop_note(&self, note: i32, user: i32, by: Option<i32>) -> Result<bool, StoreError> {
         let mut conn = self.conn()?;
         let dropped = conn.exec_iter(
-            "DELETE FROM housekeeping_user_notes WHERE id = ? AND user_id = ? AND author_id = ?",
+            "DELETE FROM housekeeping_user_notes \
+             WHERE id = ? AND user_id = ? AND author_id = COALESCE(?, author_id)",
             (note, user, by),
         )?;
         Ok(dropped.affected_rows() > 0)

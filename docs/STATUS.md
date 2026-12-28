@@ -13,13 +13,13 @@ a hotel to try things out in, and not one to open.
 | Counted | Here | In the emulator | |
 |---|---:|---:|---:|
 | Requests of a client that are read | 328 | 719 | 46% |
-| `:commands` | 72 | 145 | 50% |
+| `:commands` | 74 | 145 | 51% |
 | Wired boxes | 144 | 327 | 44% |
 
 These count things and not work. The engine below them does not show up in any of the three, and many of the
 requests that are left are small.
 
-There are 2384 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
+There are 2398 tests. Those named `fidelity` hold the Rust to what the emulator's own classes answered.
 
 ## By subject
 
@@ -38,7 +38,7 @@ There are 2384 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Walking | finding the way, sitting, lying | |
 | 🟡 | Furniture | putting down, moving, turning, using, picking up; dice, machines, plates, gates for everybody, a club, a group or a costume, furniture of a group, dimmers, teleporters, hoppers, notes on the walls, gifts, building at a height of one's own, renting, mannequins, love locks, the colour or a picture behind a room, switches that rule the room, areas where nobody is heard, others may build or things are hidden, passing on what one holds, rollers, eggs and other things that break, clothing for the wardrobe, boxes with a pet in them, water, totems, fireworks, pyramids, boxes with an effect, traps, slopes, gym equipment, effect tiles, ways out, puzzle boxes, cannons, mystery boxes, mystery trophies, spaces for rent, furniture in any colour, jukeboxes, screens with videos, plants to water, tents and furniture that talks, fences for horses, the effects one has | games, chests and keys to press for wired, and seeds |
 | 🟡 | Chat | talking, shouting, whispering, the filter, bubbles | mentions |
-| 🟡 | Commands | 72 of them | those that need what is not here yet |
+| 🟡 | Commands | 74 of them | those that need what is not here yet |
 | 🟡 | Bots | strolling, talking, serving, telling who has called | Frank's conversations |
 | 🟡 | Pets | tricks, needs, levels, toys, saddles and dyes for horses, riding | breeding, monster plants |
 | 🟡 | Wired | see below | see below |
@@ -57,7 +57,7 @@ There are 2384 tests. Those named `fidelity` hold the Rust to what the emulator'
 | ✅ | Soundboard | pads and who may press them, pauses, changing and ordering them, `:update_soundboard` | |
 | ✅ | Polls | asking them in a room, answers, badges, `:setpoll`, and `:wordquiz` for a whole room | |
 | ✅ | Wheel of fortune | spinning, buying spins, prizes, the last winners, changing what is on it | |
-| 🟡 | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements, furniture, presents, pets, bots, copied rooms, places in guilds and the like | promoting rooms, reading again, housekeeping, typing commands |
+| 🟡 | RCON | what a website has done: messages, money, bans, mutes, ranks, rooms, calls for help, badges, effects, clubs, achievements, furniture, presents, pets, bots, copied rooms, places in guilds and the like, reading things again, housekeeping, typing commands | promoting rooms, prefixes, habbicons |
 | ⬜ | The rest | habbicons | |
 
 ## Wired

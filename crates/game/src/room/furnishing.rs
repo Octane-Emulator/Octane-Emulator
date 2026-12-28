@@ -1,6 +1,7 @@
 //! Putting furniture in a room, moving it about, using it and taking it out again.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use polaris_protocol::{Packet, WriteError};
 use tracing::error;
@@ -23,8 +24,8 @@ use crate::furniture::details::{Details, Values};
 use crate::furniture::placing::{Refusal, Site};
 use crate::furniture::wired::Action;
 use crate::furniture::{
-    Conduct, FloorItem, Football, Item, ItemId, Nature, Shown, Stage, Teleporter, Totem, WallItem,
-    WallPlace, packet,
+    Conduct, Definition, FloorItem, Football, Item, ItemId, Nature, Shown, Stage, Teleporter,
+    Totem, WallItem, WallPlace, packet,
 };
 use crate::walking::{Occupied, Status};
 
@@ -839,6 +840,21 @@ impl<C: Client> Room<C> {
         let tiles = self.ground.settle_tiles(squares);
         match packet::stack_heights(&tiles) {
             Ok(packets) => packets.iter().for_each(|packet| self.broadcast(packet)),
+            Err(error) => error!(room = %self.id, %error, "a packet could not be written"),
+        }
+    }
+
+    /// Some furniture is not what it was.
+    pub(super) fn redefine(&mut self, changed: &HashMap<i32, Arc<Definition>>) {
+        let before: Vec<Position> = self.ground.arrangement.covered().collect();
+        if self.ground.arrangement.redefine(changed) {
+            self.unsettle();
+            let covered = self.ground.arrangement.covered();
+            let squares: Vec<Position> = before.into_iter().chain(covered).collect();
+            self.ground.settle_tiles(&squares);
+        }
+        match room_packet::height_map(&self.ground.layout) {
+            Ok(packet) => self.broadcast(&packet),
             Err(error) => error!(room = %self.id, %error, "a packet could not be written"),
         }
     }

@@ -3,6 +3,7 @@
 mod gifts;
 mod homes;
 mod people;
+mod reading;
 mod rooms;
 mod telling;
 mod things;
@@ -17,8 +18,8 @@ use crate::rcon::{Order, Outcome, Reply, Waiting};
 use crate::store::{Store, StoreError};
 
 /// Who a website is in the hotel's books: nobody of this number, by this name and from there.
-const OPERATOR: (i32, &str) = (0, "All-in-1 Manager");
-const ORIGIN: &str = "rcon";
+pub(super) const OPERATOR: (i32, &str) = (0, "All-in-1 Manager");
+pub(super) const ORIGIN: &str = "rcon";
 
 /// Whether there is somebody of this number. If the database cannot say there is not.
 fn is_somebody(store: &dyn Store, user: i32) -> bool {
@@ -33,6 +34,9 @@ impl Hotel {
     /// A website wants something done, and waits for what comes of it.
     pub(super) fn do_for_site(&mut self, order: Order, by: Waiting, now: Moment) {
         let reply = match order {
+            Order::ReadAgain(reading) => return self.read_for_site(by, reading, now),
+            Order::KeepHouse(errand) => return self.run_errand(by, errand, now),
+            Order::Type { user, line } => self.type_for_site(user, &line, now),
             Order::Alert { user, text } => self.alert_for_site(user, &text),
             Order::AlertAll { text, link } => self.alert_everybody(&text, &link),
             Order::AlertStaff(text) => self.alert_all_staff(&text),

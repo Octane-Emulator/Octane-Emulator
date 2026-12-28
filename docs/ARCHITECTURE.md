@@ -72,11 +72,11 @@ Each crate may only depend on the ones above it.
 | `runtime` | shard workers, room ownership, tick loop | **done**, 20 tests |
 | `net` | policy probe, rate limiting, keepalive, WebSocket transport, web requests | **done**, 70 tests; TLS not yet |
 | `session` | who may connect, and what must hold before a login counts | **done**, 39 tests |
-| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 880 tests |
+| `game` | rooms, units, items, wired | floor, walking, running rooms, plain furniture, chat, bots, pets and the first wired **done**, 881 tests |
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1263 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1276 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -825,7 +825,7 @@ and get a pad each. The list is written anew only when something is added, with 
 Which addresses and names will do, what files are called and what becomes of a folder, who may press what when, every packet, and what hundreds of changes leave in the database and its log are held to the emulator's own
 classes, the last in both structures of the database. The rest was read from the Java and tested over a real connection.
 
-Not here yet: going through the folder over RCON. Nobody has tried it in a real client.
+Over RCON the pads are only read again, there as here. Nobody has tried it in a real client.
 
 ## Polls
 
@@ -844,7 +844,7 @@ everybody hears each vote and, when the time is over, how many there were. A vot
 What is read from the tables, every packet, what thousands of answers leave in the database and who gets a badge for them are held to the emulator's own classes, in both structures of the database. So is a room that is
 asked one thing after another. The commands were read from the Java and tested over a real connection.
 
-Not here yet: reading polls again over RCON. Nobody has tried it in a real client.
+Nobody has tried it in a real client.
 
 ## The wheel of fortune
 
@@ -867,7 +867,7 @@ How often somebody can spin is in the database alone and looked up each time, so
 Every request, all that comes of it for the client, and what thousands of them leave in the database are held to the emulator's own classes, with their wallets and inventories, in both structures of the database. By which slice
 the wheel stops is up to chance there: it was read from the Java and tested by itself.
 
-Not here yet: reading the slices again over RCON. Nobody has tried it in a real client.
+Nobody has tried it in a real client.
 
 ## RCON
 
@@ -879,9 +879,9 @@ sees it at once, and of whoever is not only the database is changed.
 
 What comes with an order is read as leniently as the emulator does it: a number may be a text and the other way round, and of several things that are wrong the one is said whose field comes first in the alphabet.
 
-These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `forwarduser`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
-`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `ignoreuser`,
-`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser` and `updateuser`.
+These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `executecommand`, `forwarduser`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
+`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `housekeeping`, `ignoreuser`,
+`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `reloadcontent`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser`, `updatecatalog`, `updateitems`, `updatesoundboard`, `updateuser`, `updatewheel` and `updatewordfilter`.
 
 | | The emulator | Here |
 |---|---|---|
@@ -894,13 +894,19 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | `sendgift` when the box that is drawn is a piece that comes in colours | writes the colour over the present, which is lost | keeps the present |
 | `updateuser` with nothing (`null`) for a look | changes the rest and says that it failed | says that it failed, and has changed nothing |
 | `modticket` with more than the database holds | says that it is done, and the call is only there until the hotel closes | keeps as much as fits |
+| The settings, read again | are looked up each time, so open rooms follow | are followed by rooms that open from then on; addresses, thread counts and what else is settled at the start stay as they were |
+| `updateitems`, `:update_items` | reads the furniture | reads the shop, recipes, prizes, clothing and talents with it, as those point at it |
+| `reloadcontent` for `calendar` and `hotelview` | reads them | says that they could not be read, as neither is here yet |
+| `reloadcontent` when the database does not answer | says for most things that it is done | says that they could not be read |
+| `housekeeping` with `hotel.reload` that fails | names a class of Java | says what could not be read |
+| `executecommand` for somebody who is in no room | tries, and what comes of it depends on the command | says that the command failed |
 | Somebody who connects and does not say anything whole | may stay | is let go after 30 seconds |
 | Something after the object that was asked | is another thing that is asked | is not looked at |
 | What is not quite JSON, such as names without quotes | is read | is an invalid request |
 | A number that is taken as a text | stays as it was written | is written as short as it can be: `1e2` is `100.0` |
 | `RCON_HOST`, `RCON_PORT`, `RCON_ALLOWED` and `RCON_SECRET` of the environment | go before the settings | are not looked at |
 
-About 6,500 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
+About 8,200 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
 stood in for there. What people see who are in the hotel was read from the Java and tested over real connections, and so was how often somebody may ask.
 
 Furniture is given as plain single copies, whatever it is: a teleporter comes without the other one. That is how the emulator does it.
@@ -908,7 +914,15 @@ Furniture is given as plain single copies, whatever it is: a teleporter comes wi
 `giveroom` copies a room with all that is in it ([`room/replica`](../crates/server/src/room/replica/mod.rs)), wired boxes included, and those then work on the copies: what a box remembers has the numbers of other furniture in it, and they are told by the
 names of their fields. Pets, those with rights, the score and furniture of a limited number stay behind. `sendroombundle` gives what the shop sells, for nothing.
 
-Not here yet: promotions of a room (`giveroomad`), which the hotel does not have at all; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
+`housekeeping` is the window of the staff without the window ([`errand.rs`](../crates/server/src/rcon/errand.rs) reads the 31 things it can ask, [`housekeeping/site.rs`](../crates/server/src/hotel/housekeeping/site.rs) answers what only a website asks). Both go the same way: an `Operator` has a
+`Seat`, which is somebody's window or a website that waits, and only the last step differs. A website may do everything, and what it does is written down under the name `All-in-1 Manager`.
+
+`executecommand` has somebody type a command. What may be typed for them is in `rcon.execute_command.*`: those that change the hotel or give things away are not, until somebody allows them there.
+
+`updatecatalog`, `updateitems`, `updatesoundboard`, `updatewheel`, `updatewordfilter` and `reloadcontent` have the hotel read what a website has changed, as `:update_items`, `:update_config` and the window's own buttons do. Rooms that are open have their furniture changed under them, and go on
+([`rcon/reading.rs`](../crates/server/src/rcon/reading.rs)).
+
+Not here yet: promotions of a room (`giveroomad`), which the hotel does not have at all; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; `stress*`, which is for measuring; and the
 same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale
@@ -1077,7 +1091,7 @@ The packets are held to what the emulator's own manager answers, for people who 
 
 Not here yet: what counts for things that are not
 here themselves, which are dancing, waving, respect between people, changing one's motto, looks and badges, habbicons, pictures, and what
-is put down from the builders' club; the boxes and variables of wired for quests; and reading quests again while the hotel is open.
+is put down from the builders' club; and the boxes and variables of wired for quests.
 
 ## Tasks of the day and reward tracks
 
@@ -1223,7 +1237,6 @@ needs that: here there are thirty small things that each ask one question.
 
 | The emulator | Here | Why |
 |---|---|---|
-| says that `items` and `config` are read again | answers `reload_failed` | both are read only when the hotel opens |
 | looks at who may do something, and then does it | the same clerk does both | nobody changes rank in between |
 | takes the most people there were today and ever from its own count | says how many there are | nobody counts that yet |
 | says `Polaris 4.1.0` | says `Polaris` | it is not that version |

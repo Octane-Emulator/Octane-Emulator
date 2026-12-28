@@ -47,6 +47,14 @@ impl Editor {
         }
     }
 
+    /// Goes by these rules from now on.
+    pub fn follow(&mut self, etiquette: &Etiquette) {
+        self.max_length = etiquette.max_length;
+        self.filters_rooms = etiquette.filters_rooms;
+        self.filter.sees_through = etiquette.sees_through;
+        self.bubbles.banned.clone_from(&etiquette.banned_bubbles);
+    }
+
     /// Goes by these words from now on.
     pub fn learn_words(&mut self, words: Vec<Word>) {
         self.filter = self.filter.with_words(words);

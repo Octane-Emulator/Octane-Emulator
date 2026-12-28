@@ -487,22 +487,34 @@ impl Hotel {
                 }
                 continue;
             }
-            ticket.moderator.clone_from(&by);
-            ticket.condition = Condition::Picked;
             let (topic, whom) = (ticket.topic, ticket.reported.0);
-            self.keep_ticket(number, now);
+            self.hand_ticket_to(number, by.clone(), now);
             self.show_due(id, (number, -1), topic, whom);
+        }
+    }
+
+    /// Somebody is at a ticket from now on.
+    pub(super) fn hand_ticket_to(&mut self, number: i32, by: (i32, String), now: Moment) {
+        if let Some(ticket) = self.watch.tickets.get_mut(&number) {
+            ticket.moderator = by;
+            ticket.condition = Condition::Picked;
+            self.keep_ticket(number, now);
+        }
+    }
+
+    /// Nobody is at a ticket any more.
+    pub(super) fn put_ticket_back(&mut self, number: i32, now: Moment) {
+        if let Some(ticket) = self.watch.tickets.get_mut(&number) {
+            ticket.moderator = (0, String::new());
+            ticket.condition = Condition::Open;
+            self.keep_ticket(number, now);
         }
     }
 
     /// A moderator lets go of tickets.
     pub(super) fn release(&mut self, id: ConnectionId, tickets: Vec<i32>, now: Moment) {
         for number in self.theirs(id, tickets) {
-            if let Some(ticket) = self.watch.tickets.get_mut(&number) {
-                ticket.moderator = (0, String::new());
-                ticket.condition = Condition::Open;
-                self.keep_ticket(number, now);
-            }
+            self.put_ticket_back(number, now);
         }
     }
 

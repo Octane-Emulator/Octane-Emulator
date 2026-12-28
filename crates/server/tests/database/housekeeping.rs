@@ -242,8 +242,8 @@ INSERT INTO users_subscriptions (user_id, subscription_type, timestamp_start, du
     store.add_note(1, (3, "Bo"), "Watch", NOW).unwrap();
     let note = hotel.ask("SELECT MAX(id) FROM housekeeping_user_notes");
     let note = note.parse().unwrap();
-    assert!(!store.drop_note(note, 1, 2).unwrap());
-    assert!(store.drop_note(note, 1, 3).unwrap());
+    assert!(!store.drop_note(note, 1, Some(2)).unwrap());
+    assert!(store.drop_note(note, 1, Some(3)).unwrap());
 }
 
 #[test]

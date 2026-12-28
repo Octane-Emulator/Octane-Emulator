@@ -8,6 +8,7 @@
 //! - `listen` takes the connections, and `frame` finds the end of what is sent on them.
 //! - [`order`] makes an [`Order`] of what was sent, through `data`, which is as easy to please as the emulator is.
 //! - [`gift`] is what a website can have somebody given, money aside.
+//! - [`reading`] is what the hotel can be told to read again, and [`errand`] what the staff do from their own window.
 //! - [`records`] and [`bounty`] are what is asked of the database for it.
 //!
 //! What comes of an order is the hotel's to say, which answers through [`Waiting`].
@@ -16,11 +17,13 @@ pub mod bounty;
 mod bounty_table;
 pub mod care;
 mod data;
+pub mod errand;
 mod frame;
 pub mod gift;
 pub(crate) mod listen;
 pub mod order;
 pub mod packet;
+pub mod reading;
 pub mod records;
 mod table;
 pub mod thing;
@@ -29,6 +32,7 @@ use serde::Serialize;
 use tokio::sync::oneshot::Sender;
 
 pub use care::RconCare;
+pub use errand::Errand;
 pub use gift::Gift;
 pub use order::Order;
 
@@ -128,11 +132,16 @@ impl Reply {
             status: self.outcome.number(),
             message: &self.message,
         };
-        let json = serde_json::to_string(&written).unwrap_or_default();
-        // The emulator does not send these as they are.
-        json.replace('\u{2028}', "\\u2028")
-            .replace('\u{2029}', "\\u2029")
+        json(&written)
     }
+}
+
+/// Something as a website is told it.
+pub(crate) fn json(told: &impl Serialize) -> String {
+    let json = serde_json::to_string(told).unwrap_or_default();
+    // The emulator does not send these as they are.
+    json.replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029")
 }
 
 /// Whoever waits for an answer. If they get none, they are told that it broke down.

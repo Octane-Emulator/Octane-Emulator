@@ -13,6 +13,7 @@ use polaris_game::{
     Bot, BotId, Direction, Held, Item, ItemId, Keeper, Lease, Pet, PetId, Plant, Position, Results,
     TableEntry, VariableEntry,
 };
+use polaris_server::House;
 use polaris_server::account::{Account, Ban, Ranks};
 use polaris_server::achievement::{Achievement, Advance, Due, Step};
 use polaris_server::bot::Visitor;
@@ -93,6 +94,8 @@ pub(crate) struct Memory {
 
 #[derive(Debug, Default)]
 pub(crate) struct Tables {
+    /// The settings, once they are read again.
+    pub(crate) rules: House,
     /// What there is to achieve, and who has.
     pub(crate) promises: Promises,
     pub(crate) quests: KeptQuests,
@@ -594,6 +597,10 @@ impl Memory {
 }
 
 impl Store for Memory {
+    fn rules(&self) -> Result<Box<House>, StoreError> {
+        Ok(Box::new(self.tables()?.rules.clone()))
+    }
+
     fn redeem(&self, ticket: &Ticket, caller: &Caller, _now: i64) -> Result<Login, StoreError> {
         assert_ne!(ticket.as_str(), "trips-up-the-clerk");
         let mut tables = self.tables()?;
