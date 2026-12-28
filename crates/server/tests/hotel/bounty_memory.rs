@@ -4,9 +4,10 @@ use polaris_server::achievement::Achievement;
 use polaris_server::club::{Club, Membership};
 use polaris_server::effect::Owned;
 use polaris_server::furniture::StoredItem;
+use polaris_server::guild::Tie;
 use polaris_server::pet::Fauna;
 use polaris_server::purse::Currency;
-use polaris_server::rcon::bounty::{BountyRecords, Lent};
+use polaris_server::rcon::bounty::{BountyRecords, Entry, Lent};
 use polaris_server::shop::{Good, NewBadge, Order, Outcome, Parcel, Receipt, Way};
 use polaris_server::store::{Store as _, StoreError};
 
@@ -140,6 +141,41 @@ impl BountyRecords for Memory {
     fn kept(&self, user: i32) -> Result<(usize, usize), StoreError> {
         let pets = self.pets_of(user, &Fauna::default())?;
         Ok((pets.len(), self.bots_of(user)?.len()))
+    }
+
+    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<i32>, StoreError> {
+        let mut tables = self.tables()?;
+        let Some(mut made) = tables.rooms.get(&room).cloned() else {
+            return Ok(None);
+        };
+        made.id = tables.rooms.keys().max().unwrap() + 1;
+        made.owner_id = owner;
+        name.clone_into(&mut made.owner_name);
+        let id = made.id;
+        tables.rooms.insert(id, made);
+        Ok(Some(id))
+    }
+
+    fn put_in_guild(
+        &self,
+        guild: i32,
+        user: i32,
+        runs_it: bool,
+        now: i64,
+    ) -> Result<Entry, StoreError> {
+        let mut tables = self.tables()?;
+        let tie = tables.ties.get(&(guild, user)).map(|(tie, _)| *tie);
+        let why = match tie {
+            Some(Tie::Blocked) => "user is blocked from this group",
+            Some(Tie::Owner | Tie::Admin) => "already a member",
+            Some(Tie::Member) if !runs_it => "already a member",
+            _ => {
+                let tie = if runs_it { Tie::Admin } else { Tie::Member };
+                tables.ties.insert((guild, user), (tie, now));
+                return Ok(Entry::Made);
+            }
+        };
+        Ok(Entry::Refused(why))
     }
 
     fn send_present(

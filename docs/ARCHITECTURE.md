@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1254 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1263 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -880,8 +880,8 @@ sees it at once, and of whoever is not only the database is changed.
 What comes with an order is read as leniently as the emulator does it: a number may be a text and the other way round, and of several things that are wrong the one is said whose field comes first in the alphabet.
 
 These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `forwarduser`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
-`givecredits`, `giveeffect`, `givefurni`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `ignoreuser`,
-`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `sendgift`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser` and `updateuser`.
+`givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `ignoreuser`,
+`imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser` and `updateuser`.
 
 | | The emulator | Here |
 |---|---|---|
@@ -890,6 +890,7 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | `givewheelspins` for somebody who comes in while it is written down | tells their client | they see it when they go to the wheel |
 | `modifysubscription` with `BUILDERS_CLUB` for somebody who is there | tells their client how they stand | is only written down, as the builders' club is not here yet |
 | `givecollectible` when the token can be written down and what it stands for cannot | gives the token, and says `offline, item failed` | gives neither, and says that it failed |
+| What a wired box in a copied room remembers | is written anew | is as it was, but for the numbers that change |
 | `sendgift` when the box that is drawn is a piece that comes in colours | writes the colour over the present, which is lost | keeps the present |
 | `updateuser` with nothing (`null`) for a look | changes the rest and says that it failed | says that it failed, and has changed nothing |
 | `modticket` with more than the database holds | says that it is done, and the call is only there until the hotel closes | keeps as much as fits |
@@ -899,12 +900,15 @@ These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `d
 | A number that is taken as a text | stays as it was written | is written as short as it can be: `1e2` is `100.0` |
 | `RCON_HOST`, `RCON_PORT`, `RCON_ALLOWED` and `RCON_SECRET` of the environment | go before the settings | are not looked at |
 
-Over 6,000 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
+About 6,500 requests, right and wrong ones, were sent to the emulator's own classes with nobody in the hotel. The answer to each, and what it leaves in the database, are the same here, in both structures of it. Only what looks a room up was
 stood in for there. What people see who are in the hotel was read from the Java and tested over real connections, and so was how often somebody may ask.
 
 Furniture is given as plain single copies, whatever it is: a teleporter comes without the other one. That is how the emulator does it.
 
-Not here yet: giving rooms, places in a guild and promotions of a room; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
+`giveroom` copies a room with all that is in it ([`room/replica`](../crates/server/src/room/replica/mod.rs)), wired boxes included, and those then work on the copies: what a box remembers has the numbers of other furniture in it, and they are told by the
+names of their fields. Pets, those with rights, the score and furniture of a limited number stay behind. `sendroombundle` gives what the shop sells, for nothing.
+
+Not here yet: promotions of a room (`giveroomad`), which the hotel does not have at all; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; reading things again (`updatewheel`, `updatecatalog` and their like), `housekeeping`, `executecommand`, and the
 same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale
@@ -922,7 +926,7 @@ there are only so many of: the copy is an ordinary one.
 | Somebody who has as many rooms as they may | is told before they pay, by a count from before | is told by a count in that transaction |
 | The order of what is in the room | is by chance, and another after each start | is by the numbers of the furniture |
 | Buying one with the page of what was looked up (-1) | sells the furniture in it as an offer | is refused |
-| Whoever sells the room through RCON, or gets it as a new user | is given it | not here yet, as neither is |
+| Whoever gets the room as a new user | is given it | not here yet, as that is not |
 
 ## Groups
 

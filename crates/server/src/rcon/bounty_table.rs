@@ -2,7 +2,7 @@
 
 use mysql::{TxOpts, params};
 
-use super::bounty::{BountyRecords, Lent};
+use super::bounty::{BountyRecords, Entry, Lent, MOST_GUILDS, MOST_MEMBERS};
 use crate::account::table::add_settings;
 use crate::achievement::Achievement;
 use crate::club::table::membership;
@@ -10,6 +10,7 @@ use crate::club::{Club, Membership};
 use crate::effect::Owned;
 use crate::furniture::StoredItem;
 use crate::pet::Fauna;
+use crate::room::replica::table as replica;
 use crate::shop::{Good, NewBadge, Parcel, Receipt, till};
 use crate::store::{MySqlStore, StoreError};
 use crate::wheel::MOST_SPINS;
@@ -159,6 +160,72 @@ impl BountyRecords for MySqlStore {
             params! { user },
         )?;
         Ok(kept.unwrap_or_default())
+    }
+
+    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<i32>, StoreError> {
+        replica::copy(&mut self.conn()?, room, (owner, name))
+    }
+
+    fn put_in_guild(
+        &self,
+        guild: i32,
+        user: i32,
+        runs_it: bool,
+        now: i64,
+    ) -> Result<Entry, StoreError> {
+        let mut conn = self.conn()?;
+        let mut work = conn.transaction(TxOpts::default())?;
+        // Of somebody who is written down twice the highest counts.
+        let level: Option<i32> = work.exec_first(
+            "SELECT level_id FROM guilds_members WHERE guild_id = ? AND user_id = ? \
+             ORDER BY level_id LIMIT 1 FOR UPDATE",
+            (guild, user),
+        )?;
+        let refusal = match level {
+            None | Some(3) => None,
+            Some(2) if runs_it => None,
+            Some(0..=2) => Some("already a member"),
+            Some(_) => Some("user is blocked from this group"),
+        };
+        if let Some(why) = refusal {
+            return Ok(Entry::Refused(why));
+        }
+        if level != Some(2) {
+            let mut count = |of: &str, id: i32| -> Result<i32, StoreError> {
+                let count: Option<i32> = work.exec_first(
+                    format!("SELECT COUNT(*) FROM guilds_members WHERE {of} = ? AND level_id < 3"),
+                    (id,),
+                )?;
+                Ok(count.unwrap_or_default())
+            };
+            if count("user_id", user)? >= MOST_GUILDS {
+                return Ok(Entry::Refused("user is in too many groups"));
+            }
+            if count("guild_id", guild)? >= MOST_MEMBERS {
+                return Ok(Entry::Refused("group is full"));
+            }
+        }
+        let rank = if runs_it { 1 } else { 2 };
+        let written = match level {
+            None => work.exec_iter(
+                "INSERT INTO guilds_members (guild_id, user_id, member_since, level_id) \
+                 SELECT ?, ?, ?, ? FROM DUAL WHERE NOT EXISTS \
+                     (SELECT 1 FROM guilds_members WHERE guild_id = ? AND user_id = ?)",
+                (guild, user, now, rank, guild, user),
+            )?,
+            Some(from) => work.exec_iter(
+                "UPDATE guilds_members SET level_id = ?, member_since = IF(? = 3, ?, member_since) \
+                 WHERE guild_id = ? AND user_id = ? AND level_id = ? LIMIT 1",
+                (rank, from, now, guild, user, from),
+            )?,
+        };
+        let is_in = written.affected_rows() == 1;
+        drop(written);
+        if !is_in {
+            return Ok(Entry::Refused("membership changed meanwhile, try again"));
+        }
+        work.commit()?;
+        Ok(Entry::Made)
     }
 
     fn send_present(

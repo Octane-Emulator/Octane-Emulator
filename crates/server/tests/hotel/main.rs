@@ -45,6 +45,7 @@ mod gates;
 mod gifts;
 mod guild_memory;
 mod guilds;
+mod homes;
 mod horses;
 mod housekeeping;
 mod housekeeping_memory;

@@ -1,6 +1,7 @@
 //! Doing what the hotel's own website asks. See [`rcon`](crate::rcon).
 
 mod gifts;
+mod homes;
 mod people;
 mod rooms;
 mod telling;
@@ -54,6 +55,13 @@ impl Hotel {
             Order::Befriend { user, other } => return self.befriend_for(by, user, other),
             Order::Ignore { user, other } => return self.ignore_for(by, user, other),
             Order::GiveRights { user, room } => return self.give_rights_for(by, user, room),
+            Order::SendRoom { user, page } => return self.send_room_of(by, user, page, now),
+            Order::CopyRoom { user, room } => return self.copy_room_for(by, user, room, now),
+            Order::Admit {
+                user,
+                guild,
+                runs_it,
+            } => return self.admit_for(by, user, (guild, runs_it), now),
             Order::HandOver { room, user } => return self.hand_over_for(by, room, user),
             Order::Report(report) => return self.report_for(by, report, now),
             Order::Ban {

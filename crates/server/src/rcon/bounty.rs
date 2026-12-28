@@ -19,6 +19,21 @@ pub struct Lent {
     pub until: i64,
 }
 
+/// What comes of having somebody be in a guild.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Entry {
+    /// They are in it.
+    Made,
+    /// They are not, because of this.
+    Refused(&'static str),
+}
+
+/// In how many guilds somebody may be.
+pub const MOST_GUILDS: i32 = 100;
+
+/// How many may be in a guild.
+pub const MOST_MEMBERS: i32 = 50_000;
+
 /// The questions about them.
 pub trait BountyRecords {
     /// Gives somebody badges, all of them or none. Says for each which it is now, unless they had it.
@@ -104,6 +119,26 @@ pub trait BountyRecords {
     ///
     /// [`StoreError`] when the database cannot say.
     fn kept(&self, user: i32) -> Result<(usize, usize), StoreError>;
+
+    /// Makes a room of somebody's own that is like this one, and says its number. `None` when there is no such room.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn copy_room(&self, room: i32, owner: i32, name: &str) -> Result<Option<i32>, StoreError>;
+
+    /// Has somebody be in a guild, or run it, whether they have asked or not. It is not theirs.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database does not take it.
+    fn put_in_guild(
+        &self,
+        guild: i32,
+        user: i32,
+        runs_it: bool,
+        now: i64,
+    ) -> Result<Entry, StoreError>;
 
     /// Gives somebody a box with a copy of a piece of furniture in it, or with none. Gives back the box.
     ///

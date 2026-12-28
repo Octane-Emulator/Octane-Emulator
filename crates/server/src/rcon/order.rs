@@ -122,6 +122,29 @@ pub enum Order {
         /// Where.
         room: i32,
     },
+    /// Give somebody the room that a page of the shop stands for.
+    SendRoom {
+        /// Whom.
+        user: i32,
+        /// The page.
+        page: i32,
+    },
+    /// Give somebody a room of their own that is like another.
+    CopyRoom {
+        /// Whom.
+        user: i32,
+        /// Which other.
+        room: i32,
+    },
+    /// Have somebody be in a guild.
+    Admit {
+        /// Whom.
+        user: i32,
+        /// In which.
+        guild: i32,
+        /// Whether they are to run it.
+        runs_it: bool,
+    },
     /// Have a room be somebody else's.
     HandOver {
         /// Which.
@@ -583,6 +606,22 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
         }
         "forwarduser" => in_room(data).map(|(user, room)| Order::Forward { user, room }),
         "giveroomrights" => in_room(data).map(|(user, room)| Order::GiveRights { user, room }),
+        "giveroom" => in_room(data).map(|(user, room)| Order::CopyRoom { user, room }),
+        "sendroombundle" => {
+            let page = data.positive("catalog_page", "invalid catalog page");
+            let user = data.user();
+            data.verdict().map(|()| Order::SendRoom { user, page })
+        }
+        "givegroupmembership" => {
+            let runs_it = data.flag("admin");
+            let guild = data.positive("group_id", "invalid group");
+            let user = data.user();
+            data.verdict().map(|()| Order::Admit {
+                user,
+                guild,
+                runs_it,
+            })
+        }
         "changeroomowner" => {
             // It is read, but the hotel knows better what they are called.
             data.text("username", None);
@@ -621,7 +660,7 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
 
 impl Order {
     /// Every name of something the hotel can be asked to do.
-    pub const KEYS: [&'static str; 50] = [
+    pub const KEYS: [&'static str; 53] = [
         "alertuser",
         "banuser",
         "changeroomowner",
@@ -641,6 +680,7 @@ impl Order {
         "givecredits",
         "giveeffect",
         "givefurni",
+        "givegroupmembership",
         "givemarketplacetokens",
         "givepet",
         "givepetitem",
@@ -649,6 +689,7 @@ impl Order {
         "giverecipe",
         "giverespect",
         "giverewardtrackpoints",
+        "giveroom",
         "giveroomrights",
         "givetemporaryrank",
         "givetrophy",
@@ -663,6 +704,7 @@ impl Order {
         "muteuser",
         "progressachievement",
         "sendgift",
+        "sendroombundle",
         "setmotto",
         "setrank",
         "staffalert",

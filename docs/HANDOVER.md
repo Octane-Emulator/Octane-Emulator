@@ -20,8 +20,10 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-Furniture, presents, pets, bots and collectibles that a website gives people (`rcon/thing.rs`, `hotel/rcon/things.rs`). Next are the four about rooms: `sendroombundle`, `giveroom`, `givegroupmembership` and `giveroomad`. The last needs promotions of rooms,
-which are not here yet.
+Rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`). `giveroomad` waits for promotions of rooms, a subject of its own. Next of RCON is what has the hotel read things again (`updatewordfilter`, `updatewheel`, `updatesoundboard`, `updatecatalog`,
+`updateitems`, `reloadcontent`), then `housekeeping` and `executecommand`.
+
+Before that furniture, presents, pets, bots and collectibles (`rcon/thing.rs`, `hotel/rcon/things.rs`).
 
 Before that what is only theirs: badges, effects, time in a club and ten more (`rcon/gift.rs`, `rcon/bounty.rs`, `hotel/rcon/gifts.rs`).
 
@@ -167,6 +169,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `rcon_homes.txt`: `POLARIS_RCON_HOMES_GOLDEN`, for `--test database a_website_gives_people_rooms -- --ignored`.
 - `rcon_things.txt`: `POLARIS_RCON_THINGS_GOLDEN`, for `--test database a_website_gives_people_things -- --ignored`.
 - `rcon_gifts.txt`: `POLARIS_RCON_GIFTS_GOLDEN`, for `--test database a_website_gives_people_what -- --ignored`.
 - `rcon.txt`: `POLARIS_RCON_GOLDEN`, for `--test database a_website_is -- --ignored`.
