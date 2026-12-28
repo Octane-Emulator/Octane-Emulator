@@ -265,6 +265,8 @@ pub(crate) struct Tables {
     pub(crate) blocked: Vec<(i32, i32)>,
     /// The badges users have.
     pub(crate) badges: Vec<(i32, String)>,
+    /// What people have come to look like, at 0, and the looks they keep, by who and where.
+    pub(crate) looks: BTreeMap<(i32, i32), polaris_server::looks::Look>,
     /// Where they wear those, by the numbers they have.
     pub(crate) pinned: HashMap<i32, i32>,
     /// Everything that was sold.

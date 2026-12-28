@@ -34,6 +34,7 @@ mod housekeeping;
 mod insignia;
 mod letters;
 mod letting;
+mod looks;
 mod mannequins;
 mod market;
 mod moderation;

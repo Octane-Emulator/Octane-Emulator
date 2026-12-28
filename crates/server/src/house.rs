@@ -34,6 +34,7 @@ use crate::friend::FriendCare;
 use crate::furniture::drawing::Drawings;
 use crate::guild::GuildCare;
 use crate::housekeeping::maintenance::{Maintenance, USUAL_MESSAGE};
+use crate::looks::LooksCare;
 use crate::market::{CollectibleCare, MarketCare};
 use crate::moderation::WatchCare;
 use crate::navigator::{EventCategory, ListMode, NavigatorCare, trim};
@@ -197,6 +198,8 @@ pub struct House {
     pub respect: RespectCare,
     /// How large the floor plans are that people draw.
     pub drawing: Bounds,
+    /// What is settled about what people look like.
+    pub looks: LooksCare,
     /// How much furniture fits in a room.
     pub furniture: FurnitureLimits,
     /// How many people a roller takes along at a time.
@@ -365,6 +368,7 @@ impl House {
             },
             respect: RespectCare::read(settings),
             drawing: Bounds::read(settings),
+            looks: LooksCare::read(settings),
             furniture: furniture_limits(settings),
             rollers_carry: settings.number("hotel.room.rollers.roll_avatars.max", 1),
             mystery_colours: mystery_colours(settings),

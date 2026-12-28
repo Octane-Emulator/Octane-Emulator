@@ -97,6 +97,8 @@ pub struct Introduction {
     pub motto: Option<String>,
     /// What they look like.
     pub figure: Option<String>,
+    /// As which of the two they are drawn.
+    pub gender: Option<Gender>,
     /// How many points they have for what they have achieved. By itself nobody is told of that.
     pub achievement_score: Option<i32>,
 }

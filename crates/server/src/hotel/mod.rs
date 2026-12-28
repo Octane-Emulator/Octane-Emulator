@@ -45,6 +45,7 @@ mod ledger;
 mod letters;
 mod letting;
 mod links;
+mod looks;
 mod market;
 mod member;
 mod moderation;
@@ -116,6 +117,7 @@ use crate::guild::invitation::Throttle;
 use crate::house::House;
 use crate::knowledge::{Knowledge, Lesson, Subject, Texts};
 use crate::link::{Granted, Networks};
+use crate::looks::figures::Figures;
 use crate::market::Shelf;
 use crate::moderation::Handbook;
 use crate::music::Songs;
@@ -651,6 +653,8 @@ pub struct Hotel {
     guild_parts: Parts,
     /// The clothing that is sold as furniture.
     clothing: Clothing,
+    /// Which parts of figures are free, and which are for the club.
+    figures: Arc<Figures>,
     /// What can be made out of furniture.
     workshop: Workshop,
     /// What there is to win from the recycler.
@@ -724,6 +728,7 @@ impl Hotel {
             restocked_at: None,
             limits: ConnectionLimits::new(house.limits),
             desk: Desk::open(CLERKS, store, inbox.clone())?,
+            figures: Arc::new(Figures::open(&house.looks)),
             studio: Studio::open(house.drawings.clone())?,
             darkroom: Darkroom::open(&house.camera.darkroom, knowledge.guild_parts.clone())?,
             rooms: ShardPool::spawn(ShardConfig::default())?,
@@ -1142,6 +1147,7 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Looks(request) => self.change_looks(id, request, now),
             Request::Insignia(request) => self.see_to_insignia(id, request),
             Request::Drawing(request) => self.draw(id, request, now),
             Request::Words(request) => self.filter_words(id, request, now),

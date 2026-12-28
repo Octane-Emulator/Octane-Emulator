@@ -2225,3 +2225,13 @@ CREATE TABLE `wheel_user_state` (
   `last_reset` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+CREATE TABLE `users_wardrobe` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL DEFAULT 0,
+  `slot_id` int(11) NOT NULL DEFAULT 0,
+  `look` varchar(256) NOT NULL,
+  `gender` enum('M','F') NOT NULL DEFAULT 'F',
+  PRIMARY KEY (`id`) USING BTREE,
+  KEY `idx_users_wardrobe_user_slot` (`user_id`,`slot_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci ROW_FORMAT=DYNAMIC;

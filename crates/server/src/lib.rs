@@ -57,6 +57,7 @@ pub mod insignia;
 mod inventory;
 pub mod knowledge;
 pub mod link;
+pub mod looks;
 pub mod market;
 pub mod moderation;
 pub mod music;

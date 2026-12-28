@@ -55,6 +55,7 @@ use crate::house::House;
 use crate::housekeeping::records::HousekeepingRecords;
 use crate::insignia::records::InsigniaRecords;
 use crate::link::{Endpoint, Networks};
+use crate::looks::records::LooksRecords;
 use crate::market::{
     CollectibleErrand, CollectibleUpshot, Errand, Lot, MarketCare, Offer, Posting, PrivateOffer,
     Recall, Search, Stats, Upshot,
@@ -149,6 +150,7 @@ pub trait Store:
     + WordRecords
     + RespectRecords
     + InsigniaRecords
+    + LooksRecords
     + PlanRecords
     + Send
     + Sync

@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1312 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1317 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -1088,6 +1088,29 @@ The packets are held to the emulator's own classes, those of talents and statues
 Not here yet: what is counted for things that are not here themselves, which are changing one's looks and motto, `:happyhour`, monster plants, guides and
 their quiz; the address for mail that a client can set as a task of a track; the earnings somebody can collect; the boxes of wired that
 give achievements; and doing it from the hotel's website.
+
+### What people look like and say of themselves
+
+[`looks/`](../crates/server/src/looks/mod.rs) checks a figure somebody sends, keeps it, and has the looks in their wardrobe. A figure
+that is none is reported as a forgery. One with clothing in it that some furniture holds is only for those who have that, unless the client's
+`FigureData.json` says that it is free; `hotel.users.clothingvalidation.clubsets` has the hotel mind what is for the club as
+well, and keep looks only for those in it. That file is looked at when somebody wants to wear something that depends on it, at the desk and not on
+the hotel's thread, and is read again once it has changed. Whoever is refused is shown what they look like.
+
+A motto goes through the filter, and nothing happens when it stays what it was.
+
+`golden/looks.txt` holds 1,228 answers of the emulator's own classes: figures, data of figures with comments and errors in it, what is not
+somebody's own, and wardrobes. All agree.
+
+| | The emulator | Here |
+|---|---|---|
+| A figure with blanks around it that is longer than there is room for | worn, and not kept by the database | none |
+| Two looks at one place of a wardrobe, as an old database may have | whichever comes last | the one that was written last |
+
+Not here yet: `items.figuredata.path` and `items.furnidata.path` as an address on the web, and finding them by the client's own configuration
+(`furni.editor.renderer.config.path`); without the file sold clothing has to be somebody's own, which the hotel says as it starts. The
+settings `hotel.users.clothingvalidation.on…`, which have the hotel repair what people wear by the client's `figuredata.xml` and
+which the emulator leaves off.
 
 ### Badges that people wear
 
