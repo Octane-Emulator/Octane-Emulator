@@ -29,6 +29,7 @@ mod door;
 mod effects;
 mod entrance;
 mod estate;
+mod events;
 mod forums;
 mod friends;
 mod furniture;
@@ -80,7 +81,7 @@ mod wired;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use commons::Commons;
 use links::Switchboard;
@@ -584,6 +585,8 @@ pub struct Hotel {
     counts_time_at: Instant,
     /// When it is next looked who is out of the club.
     clubs_at: Option<Instant>,
+    /// When the next event in a room is over.
+    events_at: Option<Instant>,
     /// Whether the database is busy with the club's payday.
     is_payday: bool,
     /// Who has tried which codes, by their numbers.
@@ -685,6 +688,12 @@ pub struct Hotel {
     closes_at: Option<Instant>,
 }
 
+/// The moment so long from now.
+fn after(wait: Duration) -> Instant {
+    let now = Instant::now();
+    now.checked_add(wait).unwrap_or(now)
+}
+
 impl Hotel {
     /// Opens a hotel that knows this much and takes in what is sent to `inbox`.
     ///
@@ -782,16 +791,13 @@ impl Hotel {
             next_visit: 0,
             next_lookup: 0,
             opened_at: Instant::now(),
-            cleans_at: Instant::now()
-                .checked_add(BETWEEN_CLEANINGS)
-                .unwrap_or_else(Instant::now),
+            cleans_at: after(BETWEEN_CLEANINGS),
             effects_at: None,
-            rents_at: Instant::now()
-                .checked_add(renting::BETWEEN_LOOKS)
-                .unwrap_or_else(Instant::now),
+            rents_at: after(renting::BETWEEN_LOOKS),
             closes_at: None,
             raffles: HashMap::new(),
             clubs_at: None,
+            events_at: None,
             is_payday: false,
             codes_tried: HashMap::new(),
         };
@@ -814,6 +820,7 @@ impl Hotel {
                     self.pay_out(Moment::now());
                     self.draw_lots(Moment::now());
                     self.close_clubs(Moment::now());
+                    self.close_events(Moment::now());
                     self.answer_calls(Moment::now());
                     self.keep_time(Moment::now());
                     self.count_time(Moment::now());
@@ -859,6 +866,7 @@ impl Hotel {
             .chain([self.cleans_at, self.rents_at, self.counts_time_at])
             .chain(self.effects_at)
             .chain(self.clubs_at)
+            .chain(self.events_at)
             .chain(self.office.wakes_at(Moment::now()))
             .chain(self.watch.answers.front().map(|answer| answer.at))
             .chain(self.paydays.iter().map(|&(at, _)| at))
@@ -1140,6 +1148,7 @@ impl Hotel {
             Request::Promise(item, wish) => self.want_promise(id, item, wish),
             Request::Quest(request) => self.see_to_quests(id, &request, now),
             Request::Collectible(request) => self.see_to_collectibles(id, request, now),
+            Request::Event(request) => self.see_to_events(id, request, now),
             Request::Wheel(request) => self.use_wheel(id, request, now),
             Request::Poll(request) => self.use_polls(id, request),
             Request::Sound(request) => self.use_soundboard(id, request, now),

@@ -24,6 +24,7 @@ mod craft;
 mod deals;
 mod door;
 mod estate;
+mod events;
 mod facings;
 mod friends;
 mod gates;
@@ -164,7 +165,7 @@ fn what_is_the_same_for_everybody_is_the_same_here() {
         ("wrong_password", room_packet::wrong_password()),
         ("opened", room_packet::opened()),
         ("is_owner", room_packet::is_owner()),
-        ("no_event", room_packet::no_event()),
+        ("no_event", polaris_server::event::packet::none()),
     ]);
     let mut compared = 0;
     for mut line in lines("always") {

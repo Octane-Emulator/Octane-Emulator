@@ -37,6 +37,8 @@ mod effects;
 mod entrance;
 mod errands;
 mod estate;
+mod event_memory;
+mod events;
 mod forum_memory;
 mod forums;
 mod friends;

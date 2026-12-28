@@ -200,14 +200,24 @@ impl Hotel {
 
     /// What is left of a text without the words the hotel does not want to read. Whoever has written
     /// one that is muted for is.
-    fn reword(&mut self, id: ConnectionId, text: &str, now: Moment) -> String {
+    pub(super) fn reword(&mut self, id: ConnectionId, text: &str, now: Moment) -> String {
         let (text, mutes) = self.editor.reword(text);
+        self.mute_for_words(id, mutes, now);
+        text
+    }
+
+    /// Mutes somebody for each word they should not have written.
+    pub(super) fn mute_for_words(
+        &mut self,
+        id: ConnectionId,
+        mutes: impl IntoIterator<Item = i32>,
+        now: Moment,
+    ) {
         if let Some(session) = self.sessions.get_mut(&id) {
             for seconds in mutes {
                 mute(session, &self.desk, seconds, now);
             }
         }
-        text
     }
 
     /// Somebody writes a line to a friend, or to the staff.

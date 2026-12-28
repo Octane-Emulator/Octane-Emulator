@@ -24,6 +24,7 @@ mod cracking;
 mod crafting;
 mod effects;
 mod estate;
+mod events;
 mod fixture;
 mod friends;
 mod games;

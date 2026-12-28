@@ -114,6 +114,7 @@ pub fn room(id: i32) -> RoomRecord {
         silences_pets: false,
         trade_mode: 0,
         group: None,
+        event: None,
         model: Model {
             name: "model_a".to_owned(),
             door_x: 0,

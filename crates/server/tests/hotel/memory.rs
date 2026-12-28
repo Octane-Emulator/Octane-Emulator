@@ -114,6 +114,9 @@ pub(crate) struct Tables {
     pub(crate) sales: Vec<Sale>,
     /// What comes of the next. Nothing is sold without it.
     pub(crate) sold: Option<Sold>,
+    /// The events that somebody has bought or been given, and the rooms whose event is noted to be over.
+    pub(crate) hosted: Vec<polaris_server::event::Hosting>,
+    pub(crate) events_over: Vec<i32>,
     /// Whose tickets there are.
     pub(crate) tickets: HashMap<String, Account>,
     pub(crate) bans: HashMap<i32, Ban>,

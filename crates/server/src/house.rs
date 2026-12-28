@@ -29,6 +29,7 @@ use crate::club::ClubCare;
 use crate::club::payday::Payday;
 use crate::collectible::CollectorCare;
 use crate::date::DateFormat;
+use crate::event::EventCare;
 use crate::friend::FriendCare;
 use crate::furniture::drawing::Drawings;
 use crate::guild::GuildCare;
@@ -280,6 +281,8 @@ pub struct House {
     pub money: MoneyCare,
     /// How its shop is run.
     pub shop: ShopCare,
+    /// How events in rooms are gone about.
+    pub events: EventCare,
     /// How the wheel of fortune is run.
     pub wheel: WheelCare,
     /// How the recycler is run.
@@ -302,6 +305,14 @@ pub struct House {
     pub rcon: Box<RconCare>,
     /// What only the hotel has in the tags of a room.
     pub reserved_tags: Vec<String>,
+}
+
+fn estate(settings: &Settings) -> EstateCare {
+    EstateCare {
+        rooms: settings.number("hotel.users.max.rooms", 50),
+        rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
+        favourites: settings.number("hotel.rooms.max.favorite", 30),
+    }
 }
 
 impl House {
@@ -331,6 +342,7 @@ impl House {
             has_talents: settings.flag("hotel.talenttrack.enabled", false),
             trading_is_earned: trading_is_earned(settings),
             shop: shop(settings),
+            events: events(settings),
             wheel: wheel(settings),
             recycler: recycler(settings),
             sounds: sounds(settings),
@@ -398,11 +410,7 @@ impl House {
                 .filter(|tag| !tag.is_empty())
                 .map(str::to_owned)
                 .collect(),
-            estate: EstateCare {
-                rooms: settings.number("hotel.users.max.rooms", 50),
-                rooms_in_club: settings.number("hotel.users.max.rooms.hc", 75),
-                favourites: settings.number("hotel.rooms.max.favorite", 30),
-            },
+            estate: estate(settings),
             friends: friends(settings),
             tracks_grace: tracks_grace(settings),
             camera: camera(settings),
@@ -651,6 +659,14 @@ fn sounds(settings: &Settings) -> FolderCare {
         pause: settings
             .number("soundboard.sync.cooldown.seconds", 0)
             .clamp(0, LONGEST_PAUSE),
+    }
+}
+
+fn events(settings: &Settings) -> EventCare {
+    let tells = settings.flag("hotel.friendbar.activity.enabled", true);
+    EventCare {
+        badge: settings.text("room.promotion.badge", "RADZZ"),
+        tells_friends: tells && settings.flag("hotel.friendbar.activity.room_events", true),
     }
 }
 

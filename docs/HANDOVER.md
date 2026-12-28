@@ -20,8 +20,9 @@ discipline" in ARCHITECTURE.md says how it was seen that they hold.
 
 ## Done last
 
-The rest of RCON that needs nothing new: reading things again (`rcon/reading.rs`, `hotel/rcon/reading.rs`), housekeeping (`rcon/errand.rs`, `hotel/housekeeping/site.rs`) and typing commands (`hotel/rcon/telling.rs`). `giveroomad` waits for promotions of rooms, a subject of its own.
+Events in rooms, which the emulator calls promotions (`event/`, `hotel/events.rs`), and `giveroomad`. "Events in rooms" in ARCHITECTURE.md says how they work.
 
+Before that the rest of RCON that needs nothing new: reading things again (`rcon/reading.rs`, `hotel/rcon/reading.rs`), housekeeping (`rcon/errand.rs`, `hotel/housekeeping/site.rs`) and typing commands (`hotel/rcon/telling.rs`). 
 Before that rooms and places in a guild that a website gives people (`hotel/rcon/homes.rs`, `room/replica/`).
 
 Before that furniture, presents, pets, bots and collectibles (`rcon/thing.rs`, `hotel/rcon/things.rs`).
@@ -170,6 +171,8 @@ Files with the emulator's answers that are made and agree, and that somebody who
 - `promises.txt`: the same with `POLARIS_PROMISES_GOLDEN`.
 - `quests.txt`: the same with `POLARIS_QUESTS_GOLDEN`.
 - `camera.txt`: the same with `POLARIS_CAMERA_GOLDEN`.
+- `events.txt`: `POLARIS_EVENTS_GOLDEN`, for `--test fidelity events_are -- --ignored`.
+- `rcon_events.txt`: `POLARIS_RCON_EVENTS_GOLDEN`, for `--test database a_website_has_events -- --ignored`.
 - `rcon_desk.txt`: `POLARIS_RCON_DESK_GOLDEN`, for `--test database a_website_does_what -- --ignored`.
 - `rcon_homes.txt`: `POLARIS_RCON_HOMES_GOLDEN`, for `--test database a_website_gives_people_rooms -- --ignored`.
 - `rcon_things.txt`: `POLARIS_RCON_THINGS_GOLDEN`, for `--test database a_website_gives_people_things -- --ignored`.
@@ -211,8 +214,7 @@ Files with the emulator's answers that are made and agree, and that somebody who
 2. The rest of games, as above. What else is left of furniture waits for another subject: seeds for monster
    plants, chests and the key to press for wired, and
    checking sold clothing for changing one's looks.
-3. Promotions of rooms, and `giveroomad` with them.
-4. What is left: habbicons and so on.
+3. What is left: habbicons and so on.
 
 ## Watch out for
 

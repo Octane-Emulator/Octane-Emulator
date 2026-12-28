@@ -41,6 +41,7 @@ use crate::command;
 use crate::commons::{NeighbourRoom, SharedValue};
 use crate::craft::{Made, Making, Recipes};
 use crate::effect::{Gift as EffectGift, Given};
+use crate::event::records::EventRecords;
 use crate::friend::letter::{Conversation, Draft, Letter, Waiting};
 use crate::friend::{Asker, Friend, Person, Prospect, Whom};
 use crate::furniture::letting::{Let, Tenancy};
@@ -140,6 +141,7 @@ pub trait Store:
     + ReceptionRecords
     + RconRecords
     + BountyRecords
+    + EventRecords
     + Send
     + Sync
     + 'static

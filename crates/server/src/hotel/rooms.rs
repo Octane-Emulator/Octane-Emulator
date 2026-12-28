@@ -84,6 +84,8 @@ pub enum Lookup {
     Set(Box<SettingsForm>),
     /// To make it one of somebody's favourites, or no longer.
     Favourite,
+    /// To change what an event in it is called and what is said of that.
+    ChangeEvent(String, String),
     /// To show who has rights in it, or is banned from it.
     Roll(Roll),
 }
@@ -269,6 +271,7 @@ impl Hotel {
             && let Some(guest) = self.guest(id)
         {
             found.room.score = open.record.score;
+            found.room.event.clone_from(&open.record.event);
             open.amend(guest.account.id, &mut found.standing, now.seconds());
         }
         let lookup = match lookup {
@@ -291,6 +294,9 @@ impl Hotel {
             } => self.classify_room(id, (&room, standing), category, trade_mode),
             Lookup::Settings => self.show_settings(id, &room, standing),
             Lookup::Set(form) => self.set_room(id, (&room, standing), &form, now),
+            Lookup::ChangeEvent(title, text) => {
+                self.change_event(id, (&room, standing), (&title, &text), now);
+            }
             Lookup::Favourite => self.toggle_favourite(id, room.id),
             Lookup::Roll(roll) => self.show_roll(id, (&room, standing), roll, now),
             // Seen to above.
@@ -439,7 +445,7 @@ impl Hotel {
             session.send(regime::packet::right_holders(room.id, &people));
         }
         session.send(packet::score(&room, standing));
-        session.send(packet::no_event());
+        session.send(crate::event::packet::whatever_is_on(&room, now.seconds()));
     }
 
     /// The client has the walls up. Somebody goes in, once the room is open.
@@ -745,6 +751,9 @@ impl Hotel {
                 closing: None,
             },
         );
+        if let Some(event) = &room.event {
+            self.watch_event(event.until, now);
+        }
         self.census.count_rooms(self.open.len());
         for (user, networks) in interior.networks {
             self.know_networks(user, networks);

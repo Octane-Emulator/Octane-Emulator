@@ -22,7 +22,7 @@ pub(super) const OPERATOR: (i32, &str) = (0, "All-in-1 Manager");
 pub(super) const ORIGIN: &str = "rcon";
 
 /// Whether there is somebody of this number. If the database cannot say there is not.
-fn is_somebody(store: &dyn Store, user: i32) -> bool {
+pub(super) fn is_somebody(store: &dyn Store, user: i32) -> bool {
     let rank = store.rank_of(user).unwrap_or_else(|error| {
         tracing::error!(user, %error, "it is not known whether there is such a user");
         None
@@ -59,6 +59,7 @@ impl Hotel {
             Order::Befriend { user, other } => return self.befriend_for(by, user, other),
             Order::Ignore { user, other } => return self.ignore_for(by, user, other),
             Order::GiveRights { user, room } => return self.give_rights_for(by, user, room),
+            Order::Host(hosting) => return self.host_for_site(by, &hosting, now),
             Order::SendRoom { user, page } => return self.send_room_of(by, user, page, now),
             Order::CopyRoom { user, room } => return self.copy_room_for(by, user, room, now),
             Order::Admit {
@@ -84,7 +85,7 @@ impl Hotel {
 
     /// Asks the database something for a website, or says at once why nothing comes of it. If the database fails, the
     /// website is told `failure`.
-    fn ask_for_site<T: Send + 'static>(
+    pub(super) fn ask_for_site<T: Send + 'static>(
         &self,
         by: Waiting,
         (key, failure): (u64, Reply),

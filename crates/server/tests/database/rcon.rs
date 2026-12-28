@@ -279,6 +279,15 @@ async fn a_website_does_what_the_staff_do_as_the_emulator_does() {
     assert!(count > 1500, "{count}");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "waits for the emulator's answers in golden/rcon_events.txt, which its owner uploads"]
+async fn a_website_has_events_in_rooms_as_with_the_emulator() {
+    let Some(hotel) = Fixture::new() else { return };
+    let golden = golden("POLARIS_RCON_EVENTS_GOLDEN", "rcon_events.txt");
+    let count = play(&hotel, &golden).await;
+    assert!(count > 650, "{count}");
+}
+
 #[test]
 fn what_a_website_changes_is_written_down() {
     let Some(hotel) = Fixture::new() else { return };

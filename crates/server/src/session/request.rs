@@ -14,6 +14,7 @@ use super::collectibles::{self, CollectibleRequest};
 use super::door::DoorRequest;
 use super::effects::EffectRequest;
 use super::estate::{self, EstateRequest};
+use super::events::{self, EventRequest};
 use super::forums::{self, ForumRequest};
 use super::friends::{self, FriendRequest};
 use super::furniture::{self, FurnitureRequest};
@@ -146,6 +147,7 @@ pub(crate) fn pause_after(header: Header) -> Option<Duration> {
             soundboard::pause_after(header),
             polls::pause_after(header),
             wheel::pause_after(header),
+            events::pause_after(header),
         ]),
     }
 }
@@ -312,6 +314,8 @@ pub enum Request {
     Camera(CameraRequest),
     /// Something about collectibles.
     Collectible(CollectibleRequest),
+    /// Something about events in rooms.
+    Event(EventRequest),
     /// Something about the wheel of fortune.
     Wheel(WheelRequest),
     /// Something about a poll.
@@ -503,6 +507,9 @@ fn elsewhere(header: Header, body: &mut PacketReader<'_>) -> Result<Option<Reque
     }
     if let Some((horse, request)) = HorseRequest::read(header, body)? {
         return Ok(Some(Request::Horse(horse, request)));
+    }
+    if let Some(request) = EventRequest::read(header, body)? {
+        return Ok(Some(Request::Event(request)));
     }
     if let Some(request) = EffectRequest::read(header, body)? {
         return Ok(Some(Request::Effect(request)));

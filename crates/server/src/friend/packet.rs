@@ -106,6 +106,15 @@ pub fn friends(friends: &[Shown<'_>]) -> Vec<Result<Packet, WriteError>> {
     chunks.into_iter().enumerate().map(part).collect()
 }
 
+/// A friend has an event on, which is called this.
+///
+/// # Errors
+///
+/// [`WriteError`] when that is too long to send.
+pub fn hosts(friend: i32, event: &str) -> Result<Packet, WriteError> {
+    does(friend, 0, event)
+}
+
 /// A friend has got to a level of an achievement, which this is the badge for.
 ///
 /// # Errors

@@ -76,7 +76,7 @@ Each crate may only depend on the ones above it.
 | `persistence` | MariaDB access, migrations | **done**, 40 tests |
 | `badge` | guild badge codes and their pictures | drawing **done**, 8 tests; photos have them on |
 | `photo` | what a client says is on a photo, and the picture of it | **done**, 17 tests |
-| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1276 tests |
+| `server` | the hotel: sessions, accounts, going to rooms, the queries | logging in on a web page and with a ticket, a forgotten password and changes to an account, rooms, the navigator, making, setting and deleting rooms, rights, kicks, bans and mutes, friends and what they write to each other, money, trading, the shop, buying in it, vouchers, the club, gifts, deals and whole rooms, groups, looking after the hotel, walking, furniture, chat, bots, pets, the first wired and the first commands **done**, 1290 tests |
 
 `protocol` has no runtime, no sockets and no state on purpose: it is reusable by tools and testable
 exhaustively, and a packet bug can be reproduced without starting a server. `net` is being built the
@@ -879,7 +879,7 @@ sees it at once, and of whoever is not only the database is changed.
 
 What comes with an order is read as leniently as the emulator does it: a number may be a text and the other way round, and of several things that are wrong the one is said whose field comes first in the alphabet.
 
-These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `executecommand`, `forwarduser`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
+These are there: `alertuser`, `banuser`, `changeroomowner`, `changeusername`, `disconnect`, `epicpopup`, `executecommand`, `forwarduser`, `giveroomad`, `friendrequest`, `giveachievement`, `giveachievementscore`, `givebadge`, `givebadgedisplay`, `givebot`, `givecatalogitem`, `givechatstyle`, `givecollectible`,
 `givecredits`, `giveeffect`, `givefurni`, `givegroupmembership`, `givemarketplacetokens`, `givepet`, `givepetitem`, `givepixels`, `givepoints`, `giverecipe`, `giverespect`, `giverewardtrackpoints`, `giveroom`, `giveroomrights`, `givetemporaryrank`, `givetrophy`, `giveuserclothing`, `givewheelspins`, `hotelalert`, `housekeeping`, `ignoreuser`,
 `imagealertuser`, `imagehotelalert`, `modifysubscription`, `modticket`, `muteuser`, `progressachievement`, `reloadcontent`, `sendgift`, `sendroombundle`, `setmotto`, `setrank`, `staffalert`, `stalkuser`, `takecredits`, `takepoints`, `talkuser`, `unbanuser`, `updatecatalog`, `updateitems`, `updatesoundboard`, `updateuser`, `updatewheel` and `updatewordfilter`.
 
@@ -922,7 +922,9 @@ names of their fields. Pets, those with rights, the score and furniture of a lim
 `updatecatalog`, `updateitems`, `updatesoundboard`, `updatewheel`, `updatewordfilter` and `reloadcontent` have the hotel read what a website has changed, as `:update_items`, `:update_config` and the window's own buttons do. Rooms that are open have their furniture changed under them, and go on
 ([`rcon/reading.rs`](../crates/server/src/rcon/reading.rs)).
 
-Not here yet: promotions of a room (`giveroomad`), which the hotel does not have at all; how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; `stress*`, which is for measuring; and the
+`giveroomad` has there be an event in a room, or go on for longer; "Events in rooms" says how they work.
+
+Not here yet: how many boxes somebody may have that ask a website something, which belongs to wired; giving habbicons, prefixes and icons for a name, of which the hotel does not know who has which; the notice about what somebody has earned, with achievement points; `livecamticket`, as there is no such camera; `stress*`, which is for measuring; and the
 same orders over HTTP (`cms.api.*`). They are answered as unknown. `givewiredreward` belongs to wired. Nobody has tried it with a real website.
 
 ## Rooms for sale
@@ -941,6 +943,34 @@ there are only so many of: the copy is an ordinary one.
 | The order of what is in the room | is by chance, and another after each start | is by the numbers of the furniture |
 | Buying one with the page of what was looked up (-1) | sells the furniture in it as an offer | is refused |
 | Whoever gets the room as a new user | is given it | not here yet, as that is not |
+
+## Events in rooms
+
+Somebody pays for an event in a room, which the emulator calls a promotion and the shop a room ad: for two hours the room is
+found under events in the navigator, and whoever is in it sees what is on and for how long
+([`event`](../crates/server/src/event/mod.rs), [`events.rs`](../crates/server/src/hotel/events.rs)). They are sold on the page
+with the layout `roomads`, to the owner, whoever has rights and those who run the group of the room. Buying one where there is one has it go on for
+two hours longer and changes nothing else. Friends hear of a new one, and whoever has it gets the badge in
+`room.promotion.badge`. The title and what is said go through the word filter.
+
+The room keeps it in its `RoomRecord`, and `Hotel.events_at` is when the next one ends.
+
+Kept as they are there: the list of rooms to have one in leaves out those with an event only while there are people in them; an
+empty text is allowed, and an empty title is only refused for one that is changed, which keeps the old; in a room of a group, whoever may only build there
+can buy an event while they are in it.
+
+`golden/events.txt` holds what clients are told and how texts are cut, 1,124 of them, and `golden/rcon_events.txt` what comes of 705
+requests for `giveroomad`. Both agree. What happens when somebody buys, changes or ends one was read from the Java and is
+tested, not compared.
+
+| | The emulator | Here |
+|---|---|---|
+| Paying, the event and the badge | are written one after the other | are one transaction |
+| `rooms.promoted` | is written when the room is saved for something else | is written at once |
+| Changing an event in a room that nobody is in | works while the room is still in memory | is answered as for a room that is not open |
+| An event that is over | is noticed in the cycle of its room | is noticed by the hotel, within a second |
+
+Not here yet: the box of wired that sets an event, which belongs to wired.
 
 ## Groups
 

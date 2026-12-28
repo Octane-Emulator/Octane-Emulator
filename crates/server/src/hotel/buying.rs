@@ -240,7 +240,7 @@ impl Hotel {
     }
 
     /// A page, if what is on it is for somebody.
-    fn may_shop_on(&self, id: ConnectionId, page: i32, now: Moment) -> Option<&Page> {
+    pub(super) fn may_shop_on(&self, id: ConnectionId, page: i32, now: Moment) -> Option<&Page> {
         let shopper = self.shopper(id, now)?;
         self.shop
             .page(Wing::Normal, page)

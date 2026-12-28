@@ -8,6 +8,7 @@ use super::{
     Surface,
 };
 use crate::bot::Visitor;
+use crate::event::RoomEvent;
 use crate::soundboard::Pressers;
 use crate::store::{Columns, StoreError};
 use crate::wired::Masks;
@@ -32,11 +33,15 @@ pub(crate) fn find(conn: &mut Conn, room: i32) -> Result<Option<RoomRecord>, Sto
              COALESCE(own.heightmap, plan.heightmap) AS heightmap, \
              g.id AS group_id, g.name AS group_name, g.badge AS group_badge, \
              g.rights AS group_rights, \
+             p.title AS event_title, p.description AS event_text, \
+             p.start_timestamp AS event_since, p.end_timestamp AS event_until, \
+             p.category AS event_category, \
              w.inspect_mask, w.modify_mask, w.timezone AS wired_timezone \
          FROM rooms r \
          LEFT JOIN room_models_custom own ON own.id = r.id AND r.override_model = '1' \
          LEFT JOIN room_models plan ON plan.name = r.model \
          LEFT JOIN guilds g ON g.id = r.guild_id \
+         LEFT JOIN room_promotions p ON p.room_id = r.id \
          LEFT JOIN room_wired_settings w ON w.room_id = r.id \
          WHERE r.id = ? LIMIT 1",
         (room,),
@@ -240,6 +245,7 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         silences_pets: row.flag("mute_all_pets")?,
         trade_mode: row.get("trade_mode")?,
         group: group(row)?,
+        event: event(row)?,
         model,
         papers: Papers {
             wall: row.get_or("paper_wall", NO_PAPER.to_owned())?,
@@ -278,6 +284,19 @@ fn record(row: &mut Columns) -> Result<Option<RoomRecord>, StoreError> {
         is_locked_for_loans: row.flag("builders_club_trial_locked")?,
         timezone: row.get_or("wired_timezone", String::new())?,
         wired: masks(row)?,
+    }))
+}
+
+fn event(row: &mut Columns) -> Result<Option<RoomEvent>, StoreError> {
+    let Some(until) = row.get("event_until")? else {
+        return Ok(None);
+    };
+    Ok(Some(RoomEvent {
+        title: row.get("event_title")?,
+        text: row.get("event_text")?,
+        since: row.get("event_since")?,
+        until,
+        category: row.get("event_category")?,
     }))
 }
 

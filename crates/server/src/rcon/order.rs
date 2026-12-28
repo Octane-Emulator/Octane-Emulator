@@ -9,11 +9,12 @@ use super::data::Data;
 use super::gift::{self, Gift};
 use super::reading::Reading;
 use super::{Errand, RconCare, Reply};
+use crate::event::{Hosting, LASTS, LONGEST_FROM_SITE, MOST_TIMES};
 use crate::knowledge::Subject;
 use crate::moderation::records::Reach;
 use crate::navigator::trim;
 use crate::purse::{Booking, Currency, Name};
-use crate::soundboard::folder::is_blank;
+use crate::soundboard::folder::{is_blank, strip};
 
 /// The most signs in a longer text.
 const LONG: usize = 4096;
@@ -135,6 +136,8 @@ pub enum Order {
         /// Where.
         room: i32,
     },
+    /// Have there be an event in a room.
+    Host(Box<Hosting>),
     /// Give somebody the room that a page of the shop stands for.
     SendRoom {
         /// Whom.
@@ -600,6 +603,50 @@ fn in_room(data: &mut Data<'_>) -> Result<(i32, i32), Reply> {
     Ok((user, room))
 }
 
+/// An event in a room. Of what is wrong with it the emulator says another thing first when a text is far too long.
+fn event(data: &mut Data<'_>) -> Result<Hosting, Reply> {
+    const LONG_FROM_SITE: usize = 256;
+    let user = data.user();
+    let room = data.positive("room_id", "invalid room");
+    let title = data.short("title", None, LONG_FROM_SITE, "invalid title");
+    let text = data.short(
+        "description",
+        Some(""),
+        LONG_FROM_SITE,
+        "invalid description",
+    );
+    let category = data.number("category_id", 1);
+    let times = data.number("amount", 1);
+    data.verdict()?;
+    let fits = |text: &str| text.encode_utf16().count() <= LONGEST_FROM_SITE;
+    let title = strip(title.as_deref().unwrap_or_default()).to_owned();
+    if title.is_empty() || !fits(&title) {
+        return Err(Reply::refused("invalid title"));
+    }
+    let text = strip(text.as_deref().unwrap_or_default()).to_owned();
+    if !fits(&text) {
+        return Err(Reply::refused("invalid description"));
+    }
+    if times <= 0 {
+        return Err(Reply::refused("invalid amount"));
+    }
+    if times > MOST_TIMES {
+        return Err(Reply::refused("amount exceeds rcon grant ceiling"));
+    }
+    Ok(Hosting {
+        user,
+        room,
+        title,
+        text,
+        category,
+        lasts: LASTS.saturating_mul(times.into()),
+        credits: 0,
+        points: 0,
+        currency: Currency::CREDITS,
+        badge: None,
+    })
+}
+
 /// What only says a little.
 fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
     let read_again = |subject| Ok(Order::ReadAgain(Reading::unasked(subject)));
@@ -644,6 +691,7 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
         "forwarduser" => in_room(data).map(|(user, room)| Order::Forward { user, room }),
         "giveroomrights" => in_room(data).map(|(user, room)| Order::GiveRights { user, room }),
         "giveroom" => in_room(data).map(|(user, room)| Order::CopyRoom { user, room }),
+        "giveroomad" => event(data).map(|hosting| Order::Host(Box::new(hosting))),
         "sendroombundle" => {
             let page = data.positive("catalog_page", "invalid catalog page");
             let user = data.user();
@@ -697,7 +745,7 @@ fn short_order(key: &str, data: &mut Data<'_>) -> Option<Result<Order, Reply>> {
 
 impl Order {
     /// Every name of something the hotel can be asked to do.
-    pub const KEYS: [&'static str; 61] = [
+    pub const KEYS: [&'static str; 62] = [
         "alertuser",
         "banuser",
         "changeroomowner",
@@ -728,6 +776,7 @@ impl Order {
         "giverespect",
         "giverewardtrackpoints",
         "giveroom",
+        "giveroomad",
         "giveroomrights",
         "givetemporaryrank",
         "givetrophy",

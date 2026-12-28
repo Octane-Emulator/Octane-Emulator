@@ -2,6 +2,7 @@
 
 use polaris_game::IdleChoice;
 
+use crate::event::RoomEvent;
 use crate::soundboard::Pressers;
 use crate::wired::Masks;
 
@@ -100,13 +101,15 @@ pub struct Papers {
 
 impl RoomRecord {
     /// Sets the room as this one is, but for what has its own way of changing and may have done so since: how many like it,
-    /// its papers, its poll, and who may press pads in it.
+    /// its papers, its poll, what is on, and who may press pads in it.
     pub(crate) fn revise(&mut self, revised: &Self) {
         let (score, papers) = (self.score, self.papers.clone());
         let (poll, soundboard) = (self.poll, self.soundboard);
+        let event = self.event.take();
         self.clone_from(revised);
         (self.score, self.papers) = (score, papers);
         (self.poll, self.soundboard) = (poll, soundboard);
+        self.event = event;
     }
 }
 
@@ -281,6 +284,8 @@ pub struct RoomRecord {
     pub trade_mode: i32,
     /// The group it belongs to.
     pub group: Option<RoomGroup>,
+    /// What is on in it, or was until a moment ago.
+    pub event: Option<RoomEvent>,
     /// Its floor plan.
     pub model: Model,
     /// Its papers.
